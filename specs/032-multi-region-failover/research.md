@@ -163,7 +163,10 @@ implemented. Identifier range of this feature: D1560–D1599, G1560–G1599, O15
   removed or redefined). Sync Impact Report: ADR-0009 status, `docs/architecture/overview.md`,
   `capacity-and-topology.md`, `docs/runbooks/disaster-recovery.md`, the "V1 single-region HA" assumption
   lines of specs 001–012 (annotated, not rewritten). The amendment and ADR-0009's line wait for evidence
-  (D1592).
+  (D1592). *Superseded in part 2026-11-24:* the amendment is applied in constitution 5.0.0 (Owner
+  decision 2026-11-24-2), with "one writable region per cell" in the baseline, a "Regions" bullet and
+  "two regions accepting writes for the same cell" out of scope; the dependents listed here are updated
+  in the [5.0.0 Sync Impact Report](../../docs/governance/constitution-5.0.0-sync-impact.md).
 - **D1584 — No new crate** (placement in plan §Source placement).
 - **D1585 — Commit deadline** 10 s default, 60 s ceiling, at least twice the statement timeout.
 - **D1586 — RPO** = acknowledged ledger operations missing (count) and the window from the cut point to the
@@ -201,6 +204,9 @@ implemented. Identifier range of this feature: D1560–D1599, G1560–G1599, O15
   diverging ADR to carry benchmark data and failure tests. The owner may accept the direction now; the
   ADR's `Accepted` status, ADR-0009's "Superseded in part" line and the constitution amendment wait for the
   region drill report and the commit-latency benchmark (T032-063). The amendment text stays in the ADR.
+  *Superseded in part 2026-11-24:* the amendment was applied in constitution 5.0.0 before the evidence
+  (Owner decision 2026-11-24-2); the gate now stands in the constitution's "Regions" bullet (production only
+  after a passing drill and a published benchmark). The ADR's `Accepted` and ADR-0009's line still wait.
 - **D1593 — Epochs enforced in the database, not by an operator flag (review Should-fix 4).** Triggers on
   `scheduler_shards`, `engine_leases`, `scheduler_members` and `connector_leases` refuse a granting or
   renewing write (expiry after `clock_timestamp()`) unless `current_setting('sagat.region', true)` is the
@@ -309,7 +315,47 @@ not deployed and not checked.
 
 - **O1560** — Accept the direction of ADR-0067? Recommended default: yes, the direction now; `Accepted`,
   ADR-0009's line and the amendment of D1583 after the drill and benchmark reports (D1592).
+  **Answered 2026-11-24 (Owner decision 2026-11-24-2):** direction accepted; the amendment is applied
+  now in constitution 5.0.0, and D1592's evidence gate moves into the constitution's "Regions" bullet
+  (production only after the drill report and the commit-latency benchmark). `Accepted` and ADR-0009's
+  line still follow the evidence.
 - **O1561** — Default mode and publication of cross-region objectives? Recommended default:
   `sync_quorum` as reference mode; RPO/RTO across regions remain benchmark criteria, not published and
   not a release gate, until measured on a real two-region installation.
 - **O1562** — Placement granularity? Recommended default: tenant home cell (D1576).
+
+Note (2026-11-21, from Architecture decision 0099): worker-protocol minor 1.8 is reserved for delivery acknowledgement (feature 006, Owner decision 2026-11-20-12; Owner question 006-002); the next free minor is 1.9, and minors are cumulative, so a host of a later minor carries the 1.8 host procedure (a flagged lease is acknowledged before it runs). `TaskLease` fields 23 and 24 and `WorkerCapabilities` field 10 are taken. Its region activation promotes another database server, whose start time differs, so a mark of delivery acknowledgement (which counts only on the server it was written on) already ends there and its epoch need not be stamped on the marks; in a quorum cell the verdicts `duplicate` and `recovered` follow its Requirement 032-009 item (b); the acknowledgement commits with `synchronous_commit` at least `local`, and a replication wait cut short by its statement timeout is covered the same way.
+
+## 6. Readiness, 2026-11-24
+
+Read again against `develop` at `546d5aa5`; the corrections are in `plan.md`, "Readiness against `develop`
+(2026-11-24)". Nothing above is changed. The bare range D1560 to D1599 is used up (D1600 to D1602 belong to feature
+022), so new decisions take the feature-scoped form.
+
+**Owner questions, settled.** O1560: answered by the owner (Owner decision 2026-11-24-2, constitution 5.0.0); ADR-0067
+accepted (Owner decision 2026-11-24-507). O1561 and O1562: as recommended, delegate (Owner decision 2026-11-20-6), Owner
+decisions 2026-11-24-508 and 2026-11-24-509; the reasons are in the specification's "Owner questions".
+
+**Decisions.**
+
+- **D032-001 — An identity column is allowed when its values never leave the database as an identifier.** Physical
+  replication carries a sequence's state, so a promoted standby never repeats a value it saw committed; what a lossy
+  activation can repeat is a value of a lost transaction. That matters only for a value that was exported, used as a
+  cursor or compared across an activation. `platform_requirement_history.id` is none of these (an operator's history,
+  read ordered by time); the contract test of T032-009 lists the allowed columns by name with this reason and refuses
+  any other sequence, `serial` or identity column.
+- **D032-002 — The region check comes before the instance registry's gate,** `/v1/region` is exempt from both, a
+  passive process skips the registry heartbeat, activation removes the serving rows of earlier epochs, and
+  region-awareness is the registry capability `region-v1` that `region-init` requires of every live process
+  (Architecture decision 0082). Refines D1593 and FR-032-031's "replace every process before `region-init`".
+- **D032-003 — The region epoch is its own component of every cursor,** separate from the stream generation that
+  feature 026 calls "epoch" in its `<epoch>.<offset>` cursor; design 041's step-log cursor carries it too (T032-069).
+
+**Gaps.**
+
+- **G1585 — `sync_quorum` across regions needs a stretched HA cluster.** CloudNativePG replica clusters and Patroni
+  standby clusters stream asynchronously; a synchronous quorum across regions needs one cluster that spans them
+  (Patroni with an etcd of three regions, or CloudNativePG on a Kubernetes cluster that spans them). The HA manager owns
+  `synchronous_standby_names` (design 048); D1591's manual setting is replaced. T032-003's harness records the answer.
+- **G1586 — Feature 026's cursor does not carry the region epoch yet.** Until 026 is built with D032-003, a Workflow
+  Stream follower after a lossy activation resets by 026's own rule only.

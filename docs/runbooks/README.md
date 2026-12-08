@@ -15,6 +15,7 @@ first, see the [quickstarts](../quickstarts/README.md).
 | [scripts.md](scripts.md) | Scripts and the sandbox runner (feature 005) |
 | [workflow-primitives.md](workflow-primitives.md) | Workflow primitives: operating and validating the current build (feature 014) |
 | [api-rate-admission.md](api-rate-admission.md) | How each namespace's API calls are admitted against a durable rate limit |
+| [step-logs.md](step-logs.md) | Step logs per run: capture, the four quota resources and their sizing, the busy loss, the quota leases' top-up and wait slots, poolers, the 1 × 16 cost, and the incident path (design 041) |
 
 ## Schedules and run operations
 
@@ -25,6 +26,7 @@ first, see the [quickstarts](../quickstarts/README.md).
 | [business-ids.md](business-ids.md) | Business identifiers, start delay and the with-start calls (feature 018) |
 | [run-reset.md](run-reset.md) | Resetting a run to a point (feature 018) |
 | [instance-registry.md](instance-registry.md) | The instance-capability registry (feature 018, shared with features 029 and 031) |
+| [lease-withdrawal.md](lease-withdrawal.md) | Withdrawing the leases no worker received, its activation, its switch and its counters (feature 006, ADR-0098) |
 | [run-input-validation.md](run-input-validation.md) | Checking every run input against its version's schema (design 043) |
 
 ## Data, secrets and databases

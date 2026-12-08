@@ -146,6 +146,9 @@ pub struct PgRunStore {
     verify_skipped_loads: bool,
     /// The deployment's `lake.enabled` (feature 035): whether a run may carry an Iceberg write. Off unless set.
     pub(crate) lake_enabled: bool,
+    /// Design 041's spike only: the hook a report transaction runs before its commit.
+    #[cfg(feature = "perf-spike")]
+    report_hook: crate::report_hook::HookSlot,
 }
 
 impl PgRunStore {
@@ -160,7 +163,17 @@ impl PgRunStore {
             scoped_worker_protocol: false,
             verify_skipped_loads: false,
             lake_enabled: false,
+            #[cfg(feature = "perf-spike")]
+            report_hook: crate::report_hook::HookSlot::default(),
         }
+    }
+
+    /// Design 041's spike T041-35 only: runs `hook` in every root report transaction, before its commit.
+    #[cfg(feature = "perf-spike")]
+    #[must_use]
+    pub fn with_report_hook(mut self, hook: Arc<dyn crate::report_hook::ReportHook>) -> Self {
+        self.report_hook = crate::report_hook::HookSlot(Some(hook));
+        self
     }
 
     /// Makes every command check that a projection its definition excludes is in fact empty. For
@@ -456,6 +469,10 @@ impl PgRunStore {
             chain_lock,
             initialize_chain: false,
             cancelled_waits: Vec::new(),
+            #[cfg(feature = "perf-spike")]
+            report_hook: self.report_hook.clone(),
+            #[cfg(feature = "perf-spike")]
+            reported_attempt: None,
         }))
     }
 
@@ -1526,6 +1543,10 @@ impl RunStore for PgRunStore {
                     chain_lock: None,
                     initialize_chain: true,
                     cancelled_waits: Vec::new(),
+                    #[cfg(feature = "perf-spike")]
+                    report_hook: self.report_hook.clone(),
+                    #[cfg(feature = "perf-spike")]
+                    reported_attempt: None,
                 }));
             }
         }
@@ -3840,6 +3861,11 @@ pub struct PgRunTx {
     /// How long each approval request this transaction cancelled had waited, recorded as
     /// `workflow_approval_wait_seconds{outcome="cancelled"}` when (and only when) it commits.
     cancelled_waits: Vec<f64>,
+    /// Design 041's spike only: the store's report hook, and the attempt this transaction reported.
+    #[cfg(feature = "perf-spike")]
+    report_hook: crate::report_hook::HookSlot,
+    #[cfg(feature = "perf-spike")]
+    reported_attempt: Option<crate::report_hook::ReportedAttempt>,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -5018,6 +5044,22 @@ impl RunTx for PgRunTx {
         .map_err(store_error)
     }
 
+    async fn lease_withdrawals(&mut self, step_id: Uuid, attempt: u32) -> Result<u32, StoreError> {
+        lease_withdrawals(&mut self.tx, &self.info, step_id, attempt).await
+    }
+
+    async fn lease_holder_minor(
+        &mut self,
+        step_id: Uuid,
+        token_hash: &[u8],
+    ) -> Result<Option<u32>, StoreError> {
+        lease_holder_minor(&mut self.tx, &self.info, step_id, token_hash).await
+    }
+
+    async fn lease_withdrawal_required(&mut self) -> Result<bool, StoreError> {
+        lease_withdrawal_required(&mut self.tx).await
+    }
+
     async fn reported_by(
         &mut self,
         instance: &ExecutionInstanceId,
@@ -5246,6 +5288,7 @@ impl RunTx for PgRunTx {
                 }
                 RunEvent::StepReleased { node }
                 | RunEvent::StepRetryDue { node }
+                | RunEvent::StepLeaseWithdrawn { node, .. }
                 | RunEvent::StepRetryRequested { node } => {
                     hinted.insert(node.clone());
                     self.outbox_task_ready(node).await?;
@@ -5631,7 +5674,28 @@ impl RunTx for PgRunTx {
                     },
                 })?;
         }
+        #[cfg(feature = "perf-spike")]
+        let mut timed = None;
+        #[cfg(feature = "perf-spike")]
+        if let (Some(hook), Some(attempt)) =
+            (self.report_hook.0.clone(), self.reported_attempt.take())
+        {
+            hook.on_report_commit(&mut self.tx, &attempt)
+                .await
+                .map_err(store_error)?;
+            if hook.times_commit() {
+                let xid: i64 = sqlx::query_scalar("SELECT pg_current_xact_id()::text::bigint")
+                    .fetch_one(&mut *self.tx)
+                    .await
+                    .map_err(store_error)?;
+                timed = Some((hook, xid, crate::report_hook::now_us()));
+            }
+        }
         self.tx.commit().await.map_err(store_error)?;
+        #[cfg(feature = "perf-spike")]
+        if let Some((hook, xid, sent)) = timed {
+            hook.on_committed(xid, sent, crate::report_hook::now_us());
+        }
         for waited in self.cancelled_waits {
             metrics::histogram!(
                 WorkflowPrimitiveMetric::ApprovalWait.as_str(),
@@ -5965,6 +6029,7 @@ impl PgRunTx {
             if !matches!(
                 addressed.event(),
                 RunEvent::StepLeased { .. }
+                    | RunEvent::StepLeaseWithdrawn { .. }
                     | RunEvent::StepStarted { .. }
                     | RunEvent::StepCompleted { .. }
                     | RunEvent::StepFailed { .. }
@@ -6110,6 +6175,7 @@ impl PgRunTx {
                     event,
                     RunEvent::StepReleased { .. }
                         | RunEvent::StepRetryDue { .. }
+                        | RunEvent::StepLeaseWithdrawn { .. }
                         | RunEvent::StepRetryRequested { .. }
                 ) {
                     hinted.insert(instance.clone());
@@ -7287,6 +7353,18 @@ impl PgRunTx {
         let switch_case_id = stored_switch_case_id(&step);
         let attempt = i32::try_from(step.attempt()).map_err(|_| corrupt("attempt"))?;
         let generation = i64::try_from(step.generation()).map_err(|_| corrupt("generation"))?;
+        #[cfg(feature = "perf-spike")]
+        if reported.is_some() && self.report_hook.0.is_some() {
+            self.reported_attempt = Some(crate::report_hook::ReportedAttempt {
+                tenant: self.info.tenant_id.as_uuid(),
+                namespace: self.info.namespace_id.as_uuid(),
+                run: self.info.run_id.as_uuid(),
+                step: step_uuid,
+                node: node.as_str().to_owned(),
+                attempt,
+                generation,
+            });
+        }
         let inserted = !self.stored.contains(&instance);
         // The secrets the step declares, copied onto its row so that the claim query can leave out
         // the steps a worker is not entitled to receive (G48). None when it declares none.
@@ -7651,6 +7729,65 @@ impl DefinitionStore for PgRunStore {
     async fn record_denial(&self, audit: &AuditRecord) -> Result<(), StoreError> {
         DefinitionStore::record_denial(&self.definitions, audit).await
     }
+}
+
+/// The withdrawals of one step that carry one attempt (feature 006, decision D006-031), over the journal's instance index:
+/// a withdrawal gives its attempt back, so every withdrawal before the attempt is spent carries its number.
+pub(crate) async fn lease_withdrawals(
+    tx: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    info: &RunInfo,
+    step_id: Uuid,
+    attempt: u32,
+) -> Result<u32, StoreError> {
+    let n: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM run_events WHERE tenant_id = $1 AND run_id = $2 AND instance_id = $3 \
+            AND event_type = 'step.lease_withdrawn' AND attempt = $4",
+    )
+    .bind(info.tenant_id.as_uuid())
+    .bind(info.run_id.as_uuid())
+    .bind(step_id)
+    .bind(i32::try_from(attempt).map_err(|_| corrupt("attempt"))?)
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(store_error)?;
+    u32::try_from(n).map_err(|_| corrupt("withdrawal count"))
+}
+
+/// The protocol minor of the session that holds the lease (feature 006, decision D006-030): the session the step names in
+/// `leased_by`, of the same tenant, while the lease is this token's.
+pub(crate) async fn lease_holder_minor(
+    tx: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    info: &RunInfo,
+    step_id: Uuid,
+    token_hash: &[u8],
+) -> Result<Option<u32>, StoreError> {
+    let minor: Option<i32> = sqlx::query_scalar(
+        "SELECT w.accepted_protocol_minor FROM steps s \
+           JOIN worker_sessions w ON w.tenant_id = s.tenant_id AND w.id::text = s.leased_by \
+          WHERE s.tenant_id = $1 AND s.run_id = $2 AND s.step_id = $3 AND s.lease_token_hash = $4 \
+            AND s.status IN ('LEASED', 'RUNNING')",
+    )
+    .bind(info.tenant_id.as_uuid())
+    .bind(info.run_id.as_uuid())
+    .bind(step_id)
+    .bind(token_hash)
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(store_error)?;
+    minor
+        .map(|minor| u32::try_from(minor).map_err(|_| corrupt("protocol minor")))
+        .transpose()
+}
+
+/// Whether `lease-withdrawal-v1` is a recorded requirement, read under the share lock of its row (feature 006, decision
+/// D006-032): a removal deletes the row, so it waits for this transaction, and its guard then sees what this one wrote.
+pub(crate) async fn lease_withdrawal_required(
+    tx: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+) -> Result<bool, StoreError> {
+    sqlx::query_scalar("SELECT lease_withdrawal_required()")
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(store_error)
 }
 
 #[cfg(test)]

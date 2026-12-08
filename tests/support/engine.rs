@@ -133,6 +133,7 @@ pub async fn world_with_breaker(
     // `RUST_LOG=debug cargo test ...` shows the causes the API deliberately hides from clients.
     static LOGGING: std::sync::Once = std::sync::Once::new();
     LOGGING.call_once(|| {
+        super::logs::keep_interest_shared();
         if std::env::var_os("RUST_LOG").is_some() {
             sagat_telemetry::init_logging(sagat_telemetry::LogFormat::Pretty);
         }
@@ -762,6 +763,10 @@ impl World {
         });
         config.max_connections = max_connections;
         config.acquire_timeout = std::time::Duration::from_secs(2);
+        // Each in-process replica is named as a replica of its own (design 041, task T041-5), so that replicas never
+        // share step-log wait slots.
+        config.application_name =
+            sagat_infra_postgres::PoolName::Instance(Uuid::new_v4()).application_name();
         let pool = connect(&config).await.expect("a second pool");
         let cache = DefinitionCache::new(Arc::new(JsonIrCodec), 64);
         let store = PgRunStore::new(pool.clone(), cache.clone());

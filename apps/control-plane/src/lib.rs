@@ -33,17 +33,20 @@ use sagat_domain::identity::{Membership, Slug, Subject, Tenant, TenantId};
 use sagat_infra_ir::{JsonDeclaredOperationEvaluator, JsonEvaluator, JsonIrCodec};
 use sagat_infra_postgres::{
     LeastPrivilegeError, PgApprovalProgressStore, PgDeclaredOperationStore, PgIdentityStore,
-    PgPool, PgRunStore, PoolConfig, connect, migrate, spawn_pool_metrics,
+    PgPool, PgRunStore, PoolConfig, PoolName, connect, migrate, spawn_pool_metrics,
 };
 use sagat_telemetry::Metrics;
 use time::OffsetDateTime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
+pub mod capability_activation;
 pub mod cleanup;
 pub mod cli;
 pub mod config;
 pub mod handover;
+pub mod handover_auto;
+pub mod handover_role;
 pub mod inventory;
 pub mod registry;
 
@@ -90,6 +93,12 @@ pub enum RunError {
     /// do next (the engines that lack a capability, a count that is not the one expected, a role that may not run it).
     #[error("{0}")]
     Declined(String),
+    /// The automatic handover's wait ended before the database's conditions held; the sentence names the last reason (exit 3).
+    #[error("{0}")]
+    Deadline(String),
+    /// The automatic handover received SIGTERM or SIGINT and started no activation (exit 4).
+    #[error("{0}")]
+    Interrupted(String),
 }
 
 impl RunError {
@@ -108,12 +117,14 @@ impl RunError {
             | Self::Unhealthy(_)
             | Self::AlreadyExists => 1,
             Self::Cleanup => 1,
+            Self::Deadline(_) => 3,
+            Self::Interrupted(_) => 4,
         }
     }
 }
 
-fn pool_config(db: &DatabaseConfig, statement_timeout: Duration) -> PoolConfig {
-    let mut config = PoolConfig::new(db.url.clone());
+fn pool_config(db: &DatabaseConfig, statement_timeout: Duration, name: PoolName) -> PoolConfig {
+    let mut config = PoolConfig::new(db.url.clone()).named(name);
     config.max_connections = db.max_connections;
     config.statement_timeout = statement_timeout;
     // A pool with no statement cap is the migrations': one statement may be long, and nothing about it
@@ -124,15 +135,17 @@ fn pool_config(db: &DatabaseConfig, statement_timeout: Duration) -> PoolConfig {
     config
 }
 
-/// Connects a pool with the given per-statement cap.
+/// Connects a pool with the given per-statement cap, its connections named for `name` (design 041, task T041-5: a
+/// replica's pool by its instance id, a one-shot process's by its kind).
 ///
 /// # Errors
 /// [`RunError::Database`] (never containing the connection URL).
 pub async fn open_pool(
     db: &DatabaseConfig,
     statement_timeout: Duration,
+    name: PoolName,
 ) -> Result<PgPool, RunError> {
-    connect(&pool_config(db, statement_timeout))
+    connect(&pool_config(db, statement_timeout, name))
         .await
         .map_err(|e| RunError::Database(e.to_string()))
 }
@@ -145,10 +158,60 @@ pub async fn open_pool(
 /// # Errors
 /// [`RunError::Database`] if PostgreSQL is unreachable, [`RunError::Migrate`] if a migration fails.
 pub async fn run_migrations(db: &DatabaseConfig) -> Result<(), RunError> {
-    let pool = open_pool(db, Duration::ZERO).await?;
+    run_migrations_with(db, None).await
+}
+
+/// [`run_migrations`], then, given the password of the handover role (`SAGAT_HANDOVER_PASSWORD`), its login: set from a SCRAM
+/// verifier this process computes, only while the handover is `LEGACY` and the role was never retired (ADR-0091 decision 1,
+/// D2264, D2269, D2272). An empty password is no password.
+///
+/// # Errors
+/// As [`run_migrations`]; [`RunError::Config`] for a password it will not use.
+pub async fn run_migrations_with(
+    db: &DatabaseConfig,
+    handover_password: Option<&str>,
+) -> Result<(), RunError> {
+    run_migrations_for_handover(db, handover_password, None).await
+}
+
+/// [`run_migrations_with`], and the owner's floor of the live engines the automatic handover counts with
+/// (`SAGAT_HANDOVER_MIN_LIVE`, security review m3, D2291): a caller of the round function cannot ask for fewer.
+///
+/// # Errors
+/// As [`run_migrations_with`]; [`RunError::Config`] for a floor outside 1 to 1000.
+pub async fn run_migrations_for_handover(
+    db: &DatabaseConfig,
+    handover_password: Option<&str>,
+    min_live_floor: Option<u32>,
+) -> Result<(), RunError> {
+    let pool = open_pool(db, Duration::ZERO, PoolName::Process("migrate")).await?;
     migrate(&pool)
         .await
         .map_err(|e| RunError::Migrate(e.to_string()))?;
+    if let Some(floor) = min_live_floor {
+        if !(1..=1000).contains(&floor) {
+            pool.close().await;
+            return Err(ConfigError::Invalid {
+                name: "SAGAT_HANDOVER_MIN_LIVE",
+                reason: "must be 1 to 1000".to_owned(),
+            }
+            .into());
+        }
+        sagat_infra_postgres::set_handover_floor(&pool, floor)
+            .await
+            .map_err(|error| RunError::Database(error.to_string()))?;
+        tracing::info!(
+            floor,
+            "the floor of the live engines of the automatic handover is set"
+        );
+    }
+    if let Some(password) = handover_password.filter(|password| !password.is_empty()) {
+        let set = handover_role::set_login(&pool, password).await;
+        if let Err(error) = set {
+            pool.close().await;
+            return Err(error);
+        }
+    }
     pool.close().await;
     Ok(())
 }
@@ -181,7 +244,12 @@ pub async fn seed_dev(config: &Config, seed: &SeedConfig) -> Result<SeedOutcome,
         reason: e.to_string(),
     })?;
 
-    let pool = open_pool(&config.database, config.database.statement_timeout).await?;
+    let pool = open_pool(
+        &config.database,
+        config.database.statement_timeout,
+        PoolName::Process("seed_dev"),
+    )
+    .await?;
     let store = PgIdentityStore::new(pool.clone());
     let now = OffsetDateTime::now_utc();
     let tenant = Tenant::provision(TenantId::generate(), slug, now);
@@ -228,7 +296,12 @@ pub async fn seed_dev_namespace(
             )
         })?;
 
-    let pool = open_pool(&config.database, config.database.statement_timeout).await?;
+    let pool = open_pool(
+        &config.database,
+        config.database.statement_timeout,
+        PoolName::Process("seed_dev_namespace"),
+    )
+    .await?;
     let service = IdentityService::new(PgIdentityStore::new(pool.clone()), SystemClock);
     let result = async {
         let session = service
@@ -312,7 +385,12 @@ pub async fn provision_tenant(config: &Config, request: &ProvisionConfig) -> Res
         name: "SAGAT_PROVISION_ADMIN",
         reason: e.to_string(),
     })?;
-    let pool = open_pool(&config.database, config.database.statement_timeout).await?;
+    let pool = open_pool(
+        &config.database,
+        config.database.statement_timeout,
+        PoolName::Process("provision_tenant"),
+    )
+    .await?;
     let store = PgIdentityStore::new(pool.clone());
     let now = OffsetDateTime::now_utc();
     let tenant = Tenant::provision(TenantId::generate(), slug, now);
@@ -348,7 +426,12 @@ pub async fn grant_quota_ceiling(config: &Config, request: &CeilingConfig) -> Re
         .resource
         .parse::<sagat_domain::quota::QuotaResource>()
         .map_err(|_| invalid("SAGAT_CEILING_RESOURCE", "not a quota resource"))?;
-    let pool = open_pool(&config.database, config.database.statement_timeout).await?;
+    let pool = open_pool(
+        &config.database,
+        config.database.statement_timeout,
+        PoolName::Process("grant_quota_ceiling"),
+    )
+    .await?;
     let cache = DefinitionCache::new(Arc::new(JsonIrCodec), 1);
     let service = QuotaService::new(PgRunStore::new(pool.clone(), cache), SystemClock);
     let result = service.grant_ceiling(tenant, resource, request.value).await;
@@ -382,7 +465,12 @@ pub async fn set_scheduling_weight(
         .tenant_id
         .parse::<TenantId>()
         .map_err(|_| invalid("SAGAT_WEIGHT_TENANT_ID", "expected a tenant id (a UUID)"))?;
-    let pool = open_pool(&config.database, config.database.statement_timeout).await?;
+    let pool = open_pool(
+        &config.database,
+        config.database.statement_timeout,
+        PoolName::Process("set_scheduling_weight"),
+    )
+    .await?;
     let cache = DefinitionCache::new(Arc::new(JsonIrCodec), 1);
     let service = QuotaService::new(PgRunStore::new(pool.clone(), cache), SystemClock);
     let result = service.set_scheduling_weight(tenant, request.value).await;
@@ -414,7 +502,12 @@ pub async fn reseal_secrets(
     secrets: &sagat_infra_secrets::SecretsConfig,
 ) -> Result<u64, RunError> {
     const BATCH: u32 = 500;
-    let pool = open_pool(&config.database, config.database.statement_timeout).await?;
+    let pool = open_pool(
+        &config.database,
+        config.database.statement_timeout,
+        PoolName::Process("reseal_secrets"),
+    )
+    .await?;
     let cache = DefinitionCache::new(Arc::new(JsonIrCodec), 1);
     let service = SecretService::new(
         PgRunStore::new(pool.clone(), cache),
@@ -520,7 +613,15 @@ pub async fn serve_with_admin(
     if serve.migrate_on_start {
         run_migrations(&config.database).await?;
     }
-    let pool = open_pool(&config.database, config.database.statement_timeout).await?;
+    // The instance id names this replica's pools before they open, so that its connections, its step-log quota leases
+    // and its step-log wait slots are attributable to it in `pg_stat_activity` (design 041, task T041-5).
+    let instance = registry::new_instance_id();
+    let pool = open_pool(
+        &config.database,
+        config.database.statement_timeout,
+        PoolName::Instance(instance),
+    )
+    .await?;
     let store = PgIdentityStore::new(pool.clone());
     if config.environment == Environment::Dev {
         tracing::debug!("database role privileges are not checked when SAGAT_ENV=dev");
@@ -539,11 +640,12 @@ pub async fn serve_with_admin(
     // call until then.
     // The registry has a connection of its own: the heartbeat of a healthy process must not wait for the pool that its
     // requests may have saturated.
-    let registry_pool = connect(&registry::registry_pool_config(&config.database))
+    let registry_pool = connect(&registry::registry_pool_config(&config.database, instance))
         .await
         .map_err(|e| RunError::Database(e.to_string()))?;
     let member = registry::member(
         &registry_pool,
+        instance,
         sagat_application::instances::InstanceKind::ControlPlane,
         &registry::capabilities(serve.run_input_validation),
         None,
