@@ -452,6 +452,17 @@ and no document cited the old numbers.
 | OD-2026-11-24-753 | Feature 031: O1520 (a) OpenBao Transit and a test-only provider; O1521 (a) the customer's identity provider authenticates; O1522 (a) the reference codec server is an example; Architecture decision 0066 revised and accepted; the four checklist items accepted | delegate | Decided; not built | specs/031-client-side-encryption/research.md, checklists/requirements.md, docs/adr/ADR-0066 |
 | OD-2026-11-24-754 | Design 045: Owner questions 045-001 to 045-009 decided (no retry after a timeout that ends a live attempt; `SCHEDULE_TO_START_TIMEOUT` final; `error_code` as the error type; host and handler heartbeats; a retry policy per code; `activity` and `script` nodes); buffered signals belong to a design of their own, whose proposal is Architecture decision 0111 (proposed, to be numbered by the coordinating session) | delegate | Decided; not built | specs/045-activity-timeouts/research.md, docs/designs/045-activity-timeouts.md |
 
+## 2026-11-21 — Astryx design system for the Studio
+
+The owner asked: "Use astryx as design system for admin". The repository has no application called admin, so two questions were put and answered the same day.
+
+| # | Item | Decision | Recorded in | Status |
+|---|---|---|---|---|
+| 1 | What adopts Astryx | "The existing Studio": the Studio's own tokens and interface primitives move onto Astryx (`@astryxdesign/core`); no separate administration application is created. | [Architecture decision 0101](adr/ADR-0101-the-studio-builds-its-interface-on-the-astryx-design-system.md), `specs/007-workflow-studio/research.md` (Decision 2400) | Decided |
+| 2 | How far the first delivery goes | "Full migration now": the decision record, the build wiring, the primitives and every screen in one branch; the hand-written stylesheets of migrated screens are deleted. | `specs/007-workflow-studio/tasks.md` (Task 007-059 to Task 007-066) | Decided; see the task list for what is built |
+
+Decided by the agent under the owner's rule of 2026-11-20 (the architecturally stronger option, not the simplest), for the owner to confirm with Architecture decision 0101: Astryx is reached only through the Studio's interface module (Decision 2401), and the recorded visual direction of 2026-10-10 is kept as the Studio's own Astryx theme instead of a stock theme (Decision 2402).
+
 ## 2026-11-20 — Documentation first, words in full, identifiers as words
 
 The owner gave three instructions on 2026-11-20, one after the other. They are amended into the constitution together
