@@ -1,35 +1,31 @@
 ## What and why
 
-<!-- One coherent increment. Link the design doc docs/specs/<number>-<name>/design.md (or docs/specs/<number>-<name> for a feature not yet converted) and the tasks. Name the document that changed first (AGENTS.md rule 23). -->
+<!-- One coherent change. Name the feature (docs/specs/<number>-<name>/) and the steps of its plan this builds.
+     If the pull request needs something from the owner, say so in the first line. -->
 
-Refs: <!-- Task 0NN-xxx, Requirement 0NN-xxx (docs/contributing/specification-standard.md) -->
+Refs: <!-- feature 045, steps 14 to 16 -->
 
-## Evidence
+## How it was verified
 
-<!-- Commands and their real results. Say what was not run and why. Do not paste a summary you did not verify. -->
+<!-- The commands and what they printed: counts of passed, failed and ignored. Say what was not run and why.
+     `scripts/verify.sh` runs what CI will run for this branch. -->
 
-- [ ] `cargo fmt --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings`
-- [ ] `python3 scripts/check-architecture.py`, `python3 scripts/check-agent-config.py` and `python3 scripts/check-design-docs.py`
-- [ ] Suites for what changed, also with `SAGAT_TEST_AS_RUNTIME_ROLE=1`; failing test seen red first
-- [ ] Contracts, generated references and Studio types regenerated and read (no blind bless)
-- [ ] Per-SDK checks if an SDK or a scenario changed (`sdks/AGENTS.md`)
+- [ ] `scripts/verify.sh` on this branch; its last lines are pasted above
+- [ ] The tests of what changed also pass as the runtime role (`--runtime-role`), when a table, a grant or a query changed
+- [ ] A new test was seen failing before the change that makes it pass
+- [ ] Generated files (the reference pages, the Studio's types, golden files) were regenerated after reading their diff
 
-## Same delivery
+## What changes for a user or an operator
 
-- [ ] Design doc (tasks ticked with evidence; for a feature not yet converted, spec, plan and tasks), `traceability.md`, runbooks and docs updated
-- [ ] Tenant boundary, typed errors, audit and telemetry covered; no sensitive data in logs
-- [ ] Failure cases tested: crash, duplicate, race, lost delivery, restart (rule 9)
+- [ ] The page that describes the behaviour changed in this pull request: the guide, the reference, the runbook or the contract
+- [ ] Tenant boundary, typed errors, audit records and telemetry are covered; no sensitive data in a log
+- [ ] The failures are tested: a crash, a duplicate, a race, a lost delivery, a restart
 
 ## Decisions
 
-- [ ] Constitution Check still holds, or the violation is justified in the design doc's (or the `plan.md`'s) Complexity Tracking
-- [ ] ADR written or superseded if the decision is hard to reverse (`/adr`); owner decisions recorded in `docs/project/owner-decisions.md`
-- [ ] Gaps found are registered (`G…`) rather than hidden; migrations follow `/migration`
+- [ ] A decision that is hard to reverse has a record in `docs/adr/` (`/adr`); an owner decision is in `docs/project/owner-decisions.md`
+- [ ] A migration follows `/migration`; nothing edits a migration that `develop` already has
 
 ## Risk and rollback
 
-<!-- Compatibility with runs in flight and older readers; how to roll back. -->
-
-## AI assistance
-
-<!-- Tools used and what a person reviewed. Agent reports were verified by rerunning the gates on the merged tree. -->
+<!-- Compatibility with runs in flight and with older readers; how to roll back. -->

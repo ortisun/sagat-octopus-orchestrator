@@ -2,7 +2,7 @@
 """Move the documents into the structure of the documentation standard. Run once on `develop`,
 and once on any branch that was open on that day, before it merges `develop`.
 
-It works in three steps, each of which is committed alone so that the first is pure renames:
+It works in four steps, each of which is committed alone so that the first is pure renames:
 
     python3 scripts/migrate-docs.py move          # git mv / git rm, then mend links and paths
     python3 scripts/migrate-docs.py front-matter  # the block of fields at the top of each page

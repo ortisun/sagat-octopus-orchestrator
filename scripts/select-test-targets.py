@@ -8,7 +8,8 @@ The rule (docs/architecture/principles.md, CI gates; docs/contributing/testing.m
 
   * On a pull request the CI runs only the unit tests of the changed packages and of the packages that depend on them,
     the unit tests of the SDK, the Studio and the scripts whose files changed, and the integration suites (the
-    `sagat-tests` targets) that were themselves changed. Lints and the other verification jobs do not run.
+    `sagat-tests` targets) that were themselves changed. Beside them the workflow runs formatting, the lints of the
+    changed packages, the architecture rules and the document check; the other verification jobs do not run.
   * For a release the CI runs everything: every test, every lint, every verification job.
 
 A release is a push to main, release/** or hotfix/**, a push of a tag v*, a pull request into one of those
@@ -24,18 +25,18 @@ Scoped selection:
                 [[test]] entry, changed; or (b) a harness it drives changed (frontend/e2e, sdks/*/conformance, examples/,
                 runners/lake/ for the lake suites); or (c) for the budget of the hot path, a file of
                 crates/infra-postgres/ or of the claim and command path of crates/application changed
-                (OD-2026-11-12-4); or (d) for a contract suite (tests/contract/), a contract file under
-                docs/specs/<feature>/contracts/ that the suite reads changed (constitution 4.6.0). Nothing else selects a
+                (Owner decision 2026-11-12-4); or (d) for a contract suite (tests/contract/), a contract file under
+                contracts/ or docs/specs/<feature>/contracts/ that the suite reads changed. Nothing else selects a
                 suite: not a changed package that the suite uses or that depends on it, and not a shared input
                 (tests/support, tests/fixtures, runners/ other than runners/lake/, a dependency of tests/Cargo.toml,
                 Cargo.lock): the integration suites are expensive, and the release runs all of them.
-  contracts     a changed file under docs/specs/<feature>/contracts/ (Markdown included) selects the contract suites and the
+  contracts     a changed file under contracts/ or docs/specs/<feature>/contracts/ (Markdown included) selects the contract suites and the
                 workspace packages whose Rust sources read it, found from their string literals (Readers), and
                 nothing else; a package selected this way also selects its dependents, as a changed package does.
   SDKs, Studio  an SDK's unit tests run when a file under sdks/<language>/ changed; the Studio's when a file under
                 frontend/ changed; the scripts' when a file under scripts/ changed; the lake runtime's (Python,
                 its lock and its image) when a file other than Markdown under runners/lake/ changed.
-  nothing       Markdown, docs/, tasks/, .claude/, infra/ and the rest select no test.
+  nothing       Markdown, docs/, .claude/, infra/ and the rest select no test.
 
 Shards. The selected suites do not run one after another in one CI step (with every suite selected, that step outgrew
 its 110 minutes: run 44793165198). They are spread over parallel jobs, each of which builds `sagat-tests` once and runs
