@@ -1,4 +1,13 @@
-# ADR-0154: Nested capacity membership is created by the engine inside the admitting transaction, the sweeper serves every member state with a quantum, and the worker's lock sequence is a checked file
+---
+title: "Architecture decision 0154: Nested capacity membership is created by the engine inside the admitting transaction, the sweeper serves every member state with a quantum, and the worker's lock sequence is a checked file"
+type: decision
+area: architecture
+number: 0154
+status: proposed
+date: 2026-11-26
+---
+
+# Architecture decision 0154: Nested capacity membership is created by the engine inside the admitting transaction, the sweeper serves every member state with a quantum, and the worker's lock sequence is a checked file
 
 **Status:** Proposed (2026-11-26). Returned from Accepted the same day: the architecture review of design 039 (round 1) found decisions this record claims but does not yet make (the scoped-path guard, the release of the tenant unit, how the guard is enabled, descendant admission); it is accepted with design 039's approval
 **Decided by:** agent proposal with design 039, accepted by the agent preparing design 039 for build under the owner's

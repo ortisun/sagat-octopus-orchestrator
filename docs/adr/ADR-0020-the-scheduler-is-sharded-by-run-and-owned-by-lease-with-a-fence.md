@@ -1,4 +1,13 @@
-# ADR-0020 — The scheduler's work is sharded by run and owned by lease with a fence in the action's transaction, a pass shares its batch between tenants by weight, and what scales is measured before it is promised
+---
+title: "Architecture decision 0020: The scheduler's work is sharded by run and owned by lease with a fence in the action's transaction, a pass shares its batch between tenants by weight, and what scales is measured before it is promised"
+type: decision
+area: architecture
+number: 0020
+status: accepted
+date: 2026-10-12
+---
+
+# Architecture decision 0020: The scheduler's work is sharded by run and owned by lease with a fence in the action's transaction, a pass shares its batch between tenants by weight, and what scales is measured before it is promised
 
 Status: **Accepted** | Date: 2026-10-12 | Feature: 010 | Builds on ADR-0002 (PostgreSQL is the authority and the outbox carries the wake-ups), ADR-0004 (external effects are at least once), ADR-0009 (single region first: this is high availability inside one region) and ADR-0017 (conditions are found by looking, metrics carry no tenant, run or activity)
 

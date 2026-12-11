@@ -1,3 +1,10 @@
+---
+title: "Research & Decisions: Platform foundation and contracts"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Research & Decisions: Platform foundation and contracts
 
 ## Main decision

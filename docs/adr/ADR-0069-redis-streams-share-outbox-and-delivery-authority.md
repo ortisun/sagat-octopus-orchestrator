@@ -1,4 +1,13 @@
-# ADR-0069 — Redis Streams share outbox and delivery authority
+---
+title: "Architecture decision 0069: Redis Streams share outbox and delivery authority"
+type: decision
+area: architecture
+number: 0069
+status: accepted
+date: 2026-10-27
+---
+
+# Architecture decision 0069: Redis Streams share outbox and delivery authority
 
 Status: Accepted for implementation; owner transport choice2026-10-27. Feature033, release0.3.0.
 Extends ADR-0002 and ADR-0025. Implementation/release guarantees require actual named tests.

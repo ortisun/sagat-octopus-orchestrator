@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: multi-region replication and active-passive failover"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Validation quickstart: multi-region replication and active-passive failover
 
 **Nothing here runs yet.** This is the demo the implementation must make reproducible (Definition of

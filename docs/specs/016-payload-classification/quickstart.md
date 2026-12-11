@@ -1,3 +1,10 @@
+---
+title: "Validation guide: per-field payload classification"
+type: record
+area: specs
+date: 2026-10-17
+---
+
 # Validation guide: per-field payload classification
 
 Implementation is in progress. The focused commands below have actual evidence on the integration

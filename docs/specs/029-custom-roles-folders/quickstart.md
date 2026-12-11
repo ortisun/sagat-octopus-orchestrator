@@ -1,3 +1,10 @@
+---
+title: "Validation guide: custom roles, groups, folders and operation lists"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Validation guide: custom roles, groups, folders and operation lists
 
 Nothing here runs today: the feature is not implemented. This is the walkthrough the implementation must

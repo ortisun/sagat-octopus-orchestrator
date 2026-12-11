@@ -1,3 +1,11 @@
+---
+title: "Tasks — 028 developer tooling"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 028, tasks — 028 developer tooling, with the proof that closes each."
+---
+
 # Tasks — 028 developer tooling
 
 **Input:** [spec.md](spec.md), [plan.md](design.md), [research.md](research.md), [data-model.md](data-model.md),

@@ -1,3 +1,11 @@
+---
+title: "Reference"
+type: index
+area: reference
+date: 2026-11-20
+summary: "The exact surface of the platform."
+---
+
 # Reference
 
 The exact surface of the platform. These pages are generated from the code and checked against it by the

@@ -1,12 +1,17 @@
-# Feature Specification: Internal apps
+---
+title: "Internal apps"
+type: specification
+area: specs
+number: 027
+status: approved
+date: 2026-10-27
+summary: "What feature 027 does, internal apps: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/027-internal-apps`
-
-**Created**: 2026-10-26
+# Internal apps
 
 **Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); not implemented
 
-**Input**: A low-code app builder in the Studio, at parity with Windmill Apps: pages and components
 (table, form, chart, text, button, tabs) whose data bindings reach declared Queries/Updates, workflow
 starts and resource operations only through platform APIs; app documents versioned
 draft/publish/immutable like workflows (feature 011 manifests, GitOps); app permissions; embedding

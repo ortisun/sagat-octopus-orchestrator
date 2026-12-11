@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: Platform foundation and contracts"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Validation quickstart: Platform foundation and contracts
 
 > Feature 001 is implemented in part. The commands below are real and were run; items marked

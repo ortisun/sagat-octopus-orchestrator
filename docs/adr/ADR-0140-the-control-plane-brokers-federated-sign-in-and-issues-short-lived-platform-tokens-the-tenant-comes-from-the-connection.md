@@ -1,4 +1,13 @@
-# ADR-0140: The control plane brokers each organization's sign-in and issues its own short-lived tokens; the tenant comes from the connection, never from a claim
+---
+title: "Architecture decision 0140: The control plane brokers each organization's sign-in and issues its own short-lived tokens; the tenant comes from the connection, never from a claim"
+type: decision
+area: architecture
+number: 0140
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0140: The control plane brokers each organization's sign-in and issues its own short-lived tokens; the tenant comes from the connection, never from a claim
 
 **Status:** Accepted (2026-11-26, OD-2026-11-26-907)
 **Decided by:** agent proposal (design 013, 2026-11-24), accepted with design 013's approval under Owner decision 2026-11-24-4 (OD-2026-11-26-907)

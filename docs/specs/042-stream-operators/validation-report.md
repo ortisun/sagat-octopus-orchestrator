@@ -1,3 +1,10 @@
+---
+title: "Validation report: stream operators (design 042)"
+type: record
+area: specs
+date: 2026-11-14
+---
+
 # Validation report: stream operators (design 042)
 
 Measurements and acceptance runs of design 042, dated, with the environment. Numbers are what was measured, not

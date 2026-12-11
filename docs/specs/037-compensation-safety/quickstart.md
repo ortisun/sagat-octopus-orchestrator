@@ -1,3 +1,10 @@
+---
+title: "Compensation safety — validation recipe"
+type: record
+area: specs
+date: 2026-11-01
+---
+
 # Compensation safety — validation recipe
 
 Status: delivery-1 local validation is complete. The commands below are the reproduction recipe;

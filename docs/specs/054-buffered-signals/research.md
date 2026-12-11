@@ -1,3 +1,10 @@
+---
+title: "Research register: design 054, buffered signals"
+type: record
+area: specs
+date: 2026-11-26
+---
+
 # Research register: design 054, buffered signals
 
 The registers of [design 054](design.md): decisions (Decision 054-NNN), gaps (Gap 054-NNN) and

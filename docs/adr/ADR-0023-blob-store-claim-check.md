@@ -1,4 +1,13 @@
-# ADR-0023 — Large payloads live in a provider-neutral blob store and travel as descriptors
+---
+title: "Architecture decision 0023: Large payloads live in a provider-neutral blob store and travel as descriptors"
+type: decision
+area: architecture
+number: 0023
+status: accepted
+date: 2026-10-09
+---
+
+# Architecture decision 0023: Large payloads live in a provider-neutral blob store and travel as descriptors
 
 Status: **Accepted** | Date: 2026-10-09 | Builds on ADR-0002 and ADR-0004; diverges from none. Implements gap G19 in feature 002 (FR-002-008). Run-input and SDK conformance verification is tracked by T002-040.
 

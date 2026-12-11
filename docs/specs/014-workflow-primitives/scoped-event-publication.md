@@ -1,3 +1,10 @@
+---
+title: "Public collection event waits — v0.3 checkpoint"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Public collection event waits — v0.3 checkpoint
 
 Refs: T014-014–017/040/043/044, FR-014-004/005/014/015/017. Existing accepted feature-014 scope;

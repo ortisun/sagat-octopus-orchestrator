@@ -1,3 +1,11 @@
+---
+title: "Tasks — 017 database connections"
+type: plan
+area: specs
+date: 2026-10-17
+summary: "The steps that build feature 017, tasks — 017 database connections, with the proof that closes each."
+---
+
 # Tasks — 017 database connections
 
 Status: All tasks implemented and locally verified on 2026-10-17 after user approval on 2026-10-16. Integrated with the feature-014 base of `develop` on 2026-10-24: every tick below was kept only after its named suites were rerun on the merged tree (see "Integration into develop" in verification.md); where a suite or constant changed, the dated note says so. Evidence and explicit deployment limits are in verification.md and traceability.md.

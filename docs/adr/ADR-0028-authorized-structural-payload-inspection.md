@@ -1,4 +1,13 @@
-# ADR-0028: Authorized structural payload inspection
+---
+title: "Architecture decision 0028: Authorized structural payload inspection"
+type: decision
+area: architecture
+number: 0028
+status: accepted
+date: 2026-10-12
+---
+
+# Architecture decision 0028: Authorized structural payload inspection
 
 **Status:** Accepted; implemented and verified under T007-048.
 

@@ -1,8 +1,13 @@
-# Implementation Plan: Apache Iceberg writes and step-output destinations
+---
+title: "Design: Apache Iceberg writes and step-output destinations"
+type: design
+area: specs
+number: 035
+date: 2026-10-28
+summary: "How feature 035 is built, apache Iceberg writes and step-output destinations: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/035-iceberg-write-steps` | **Date**: 2026-10-27 | **Spec**: [spec.md](spec.md)
-
-**Input**: Feature specification from `docs/specs/035-iceberg-write-steps/spec.md`
+# Design: Apache Iceberg writes and step-output destinations
 
 Status: Proposed — not started. Revised the same day after review round 1 (an architecture review and
 a security review; findings and decisions D035-048..069 are in research.md). The registers are in

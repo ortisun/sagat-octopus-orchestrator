@@ -1,3 +1,10 @@
+---
+title: "Data Model: Performance, scalability and high availability"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Data Model: Performance, scalability and high availability
 
 ## Context

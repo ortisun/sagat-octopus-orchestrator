@@ -1,4 +1,13 @@
-# ADR-0013 — Scripts run in a container of their own, started by a runner the control plane never lets near its database
+---
+title: "Architecture decision 0013: Scripts run in a container of their own, started by a runner the control plane never lets near its database"
+type: decision
+area: architecture
+number: 0013
+status: accepted
+date: 2026-10-09
+---
+
+# Architecture decision 0013: Scripts run in a container of their own, started by a runner the control plane never lets near its database
 
 Status: **Accepted** | Date: 2026-10-09 | Feature: 005 | Supersedes nothing; refines ADR-0006
 

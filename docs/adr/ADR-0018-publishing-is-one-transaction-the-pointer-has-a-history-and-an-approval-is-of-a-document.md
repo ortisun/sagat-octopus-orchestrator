@@ -1,4 +1,13 @@
-# ADR-0018 — Publishing is one transaction, the active pointer has a history that is only added to, and an approval is of a document
+---
+title: "Architecture decision 0018: Publishing is one transaction, the active pointer has a history that is only added to, and an approval is of a document"
+type: decision
+area: architecture
+number: 0018
+status: accepted
+date: 2026-10-11
+---
+
+# Architecture decision 0018: Publishing is one transaction, the active pointer has a history that is only added to, and an approval is of a document
 
 Status: **Accepted** | Date: 2026-10-11 | Feature: 011 | Builds on ADR-0002 (PostgreSQL is the authority), ADR-0003 (the IR is declarative, and a version is its canonical form with a digest) and ADR-0014 (transactions begin where nothing can cut them off); changes none
 

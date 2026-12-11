@@ -1,3 +1,11 @@
+---
+title: "Runbook: sagas, compensations and reconciliation"
+type: runbook
+area: runbooks
+date: 2026-10-09
+summary: "For the people who run workflows that undo their own work."
+---
+
 # Runbook: sagas, compensations and reconciliation
 
 For the people who run workflows that undo their own work. It covers what a saga does when something fails, what a person is asked to decide, and how to tell a provider that is down from a run that is stuck. The feature-037 delivery-1 behavior below is implementation in verification; the linked validation report, not this runbook, records acceptance. Design: [`docs/architecture/sagas.md`](../architecture/sagas.md); historical decisions: [`docs/specs/003-sagas-compensations/research.md`](../specs/003-sagas-compensations/research.md); the engine's own runbook: [`execution-engine.md`](execution-engine.md).

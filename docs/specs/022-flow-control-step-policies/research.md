@@ -1,3 +1,10 @@
+---
+title: "Feature 022 — Research: baseline, external semantics, decisions, gaps and owner questions"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Feature 022 — Research: baseline, external semantics, decisions, gaps and owner questions
 
 Baseline investigated on 2026-10-26 in the worktree cut from `origin/develop` at `70f09435` (release

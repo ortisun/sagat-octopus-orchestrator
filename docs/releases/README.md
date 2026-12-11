@@ -1,3 +1,11 @@
+---
+title: "Releases"
+type: index
+area: releases
+date: 2026-11-20
+summary: "The notes of each release, and the changes waiting for the next one."
+---
+
 # Releases
 
 The notes of each release, and the changes waiting for the next one. How a release is cut is in the

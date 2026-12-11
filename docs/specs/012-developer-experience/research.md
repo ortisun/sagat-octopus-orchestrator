@@ -1,3 +1,10 @@
+---
+title: "Research & Decisions: CLI, quickstarts, local testing and documentation"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Research & Decisions: CLI, quickstarts, local testing and documentation
 
 ## Main decision

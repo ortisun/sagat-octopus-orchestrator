@@ -1,4 +1,13 @@
-# ADR-0037: Stable parent identity guards in child-chain handoff
+---
+title: "Architecture decision 0037: Stable parent identity guards in child-chain handoff"
+type: decision
+area: architecture
+number: 0037
+status: accepted
+date: 2026-10-18
+---
+
+# Architecture decision 0037: Stable parent identity guards in child-chain handoff
 
 Status: **Accepted scoped clarification** | Date: 2026-10-18. The existing guard is retained;
 this decision introduces no new runtime capability.

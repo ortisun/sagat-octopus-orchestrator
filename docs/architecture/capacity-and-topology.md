@@ -1,3 +1,11 @@
+---
+title: "Topologies, capacity, DR and benchmark"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "The profiles above and below describe the original NATS-based topology."
+---
+
 # Topologies, capacity, DR and benchmark
 
 ## Minimum dev topology

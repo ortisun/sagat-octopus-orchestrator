@@ -1,3 +1,10 @@
+---
+title: "Decisions — Rust SDK"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Decisions — Rust SDK
 
 D034-001: owner requests Rust during the active0.3 delivery. Rust becomes the sixth official SDK

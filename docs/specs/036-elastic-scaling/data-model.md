@@ -1,3 +1,10 @@
+---
+title: "Data Model: Elastic scaling driven by telemetry"
+type: record
+area: specs
+date: 2026-10-28
+---
+
 # Data Model: Elastic scaling driven by telemetry
 
 Logical model first (the domain types, which have no storage in them), then the tables of the two migrations. Columns are listed to fix names and constraints, not as DDL. Ids and terms follow [`spec.md`](spec.md); decisions are in [`research.md`](research.md).

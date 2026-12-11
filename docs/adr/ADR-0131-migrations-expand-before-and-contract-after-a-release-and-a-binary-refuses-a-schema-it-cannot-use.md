@@ -1,4 +1,13 @@
-# ADR-0131: Migrations expand before a release and contract after it, and a binary refuses a schema it cannot use
+---
+title: "Architecture decision 0131: Migrations expand before a release and contract after it, and a binary refuses a schema it cannot use"
+type: decision
+area: architecture
+number: 0131
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0131: Migrations expand before a release and contract after it, and a binary refuses a schema it cannot use
 
 **Status:** Accepted (2026-11-26, with design 053's approval)
 **Decided by:** agent proposal (design 053, split from design 048); accepted by delegate (OD-2026-11-24-4) once design 053's review was complete (its approval reports and Owner decisions 2026-11-24-521 to 2026-11-24-524)

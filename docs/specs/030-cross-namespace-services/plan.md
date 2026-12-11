@@ -1,9 +1,16 @@
+---
+title: "Tasks — 030 cross-namespace service operations"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 030, tasks — 030 cross-namespace service operations, with the proof that closes each."
+---
+
 # Tasks — 030 cross-namespace service operations
 
 Status: Proposed — no task started. Every task stays unchecked until the evidence it names exists
 (a named test and its real result, a command and its output); a partly done task gets a dated note.
 
-**Input**: [spec.md](spec.md), [plan.md](design.md), [data-model.md](data-model.md),
 [research.md](research.md), [contracts/](contracts/README.md).
 
 Format: `- [ ] T030-NNN [P?] [USnn?] Description. Requirements. Files. Evidence.` `[P]` marks a task that

@@ -1,3 +1,11 @@
+---
+title: "Use a managed PostgreSQL connection from an SDK"
+type: guide
+area: guides
+date: 2026-10-17
+summary: "An administrator creates an OpenBao credential and a connection in Settings → Connections."
+---
+
 # Use a managed PostgreSQL connection from an SDK
 
 An administrator creates an OpenBao credential and a connection in **Settings →

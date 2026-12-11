@@ -1,4 +1,13 @@
-# ADR-0059: An agent step is an engine-driven loop whose every model call and tool call is a durable derived step, run outside the control plane within reserved budgets and a declared data ceiling
+---
+title: "Architecture decision 0059: An agent step is an engine-driven loop whose every model call and tool call is a durable derived step, run outside the control plane within reserved budgets and a declared data ceiling"
+type: decision
+area: architecture
+number: 0059
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0059: An agent step is an engine-driven loop whose every model call and tool call is a durable derived step, run outside the control plane within reserved budgets and a declared data ceiling
 
 **Status:** Accepted (2026-11-26, delegate, Owner decision 2026-11-24-4)
 **Decided by:** agent proposal (2026-10-26, revised 2026-10-27 after the independent architecture and

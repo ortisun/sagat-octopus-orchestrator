@@ -1,16 +1,14 @@
+---
+title: "OpenTelemetry for the three signals, and OpenBao as the key and secret authority"
+type: design
+area: specs
+number: 015
+status: approved
+date: 2026-11-26
+summary: "How feature 015 is built, OpenTelemetry for the three signals, and OpenBao as the key and secret authority: the parts it changes, the decisions taken and what stays out."
+---
+
 # OpenTelemetry for the three signals, and OpenBao as the key and secret authority
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-27
-*   **Reviewed-commit:** a6002f91db92d8df89bb5487d6e9e6cbaa20ef05
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.332
-*   **Reports:** docs/designs/015-opentelemetry-and-openbao.reviews/2026-11-27/approval/egm-review.md sha256:b73146f25b64f6c19c61a9278d77ce01c4fbf3214439738c2a3da1620a901651; docs/designs/015-opentelemetry-and-openbao.reviews/2026-11-27/approval/architecture.md sha256:87681bbb4db479d6e91124edfc15bc3e4603e61f3c2c0d525569712184a85a9e; docs/designs/015-opentelemetry-and-openbao.reviews/2026-11-27/approval/security.md sha256:788869ac7546c3a79247c52144052870d603c1e36f9393df321ead60b8f0a3ab; docs/designs/015-opentelemetry-and-openbao.reviews/2026-11-27/approval/correctness.md sha256:8d9638bbf00317fe06eb56f9d9ab3a43a489d2d94e8a8d0974a3dd29a613c06d
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 10; OD-2026-11-27-170, OD-2026-11-27-171, OD-2026-11-27-172, OD-2026-11-27-173, OD-2026-11-27-174, OD-2026-11-27-175, OD-2026-11-27-176, OD-2026-11-27-177, OD-2026-11-27-178, OD-2026-11-27-179
-
---------------------------------------------------------------------------------
 
 ## Overview
 

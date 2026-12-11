@@ -1,16 +1,14 @@
+---
+title: "OAuth resources and a curated integration hub"
+type: design
+area: specs
+number: 047
+status: approved
+date: 2026-11-24
+summary: "How feature 047 is built, OAuth resources and a curated integration hub: the parts it changes, the decisions taken and what stays out."
+---
+
 # OAuth resources and a curated integration hub
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-26
-*   **Reviewed-commit:** 6a57e37db990c842ad1066f8bba1cf62f3e33d28
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.332
-*   **Reports:** docs/designs/047-oauth-integration-hub.reviews/2026-11-26/round-3/egm-review.md sha256:088e1d39badb471ff63b5b5f5ed68027a95fd6a55b393eb66f26f2b9ce23bf1a; docs/designs/047-oauth-integration-hub.reviews/2026-11-26/round-3/architecture.md sha256:188f492350144a23cb996762248555b5b31995f35831f1a1c49f9ecce49796c8; docs/designs/047-oauth-integration-hub.reviews/2026-11-26/round-3/security.md sha256:e8668aae8b062bc576630665e894e1e0b4bbf01d97fc0329672152889d050979; docs/designs/047-oauth-integration-hub.reviews/2026-11-26/round-3/correctness.md sha256:ebb07c05e7ab6ed444ecf40717f7289a537b1cda485e9a23f526957ec94003d5
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 13; OD-2026-11-24-321, OD-2026-11-24-322, OD-2026-11-24-323, OD-2026-11-24-324, OD-2026-11-24-325, OD-2026-11-24-326, OD-2026-11-24-327, OD-2026-11-24-328, OD-2026-11-24-329, OD-2026-11-24-330, OD-2026-11-24-331, OD-2026-11-24-332, OD-2026-11-24-333
-
---------------------------------------------------------------------------------
 
 ## Overview
 

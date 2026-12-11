@@ -1,3 +1,10 @@
+---
+title: "Implementation ledger for release 0.3.0"
+type: record
+area: specs
+date: 2026-10-26
+---
+
 # Implementation ledger for release 0.3.0
 
 Owner instruction, 2026-10-26: “Continue com a implementacao do restante agora para a release v0.3”.

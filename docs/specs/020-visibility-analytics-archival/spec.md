@@ -1,12 +1,17 @@
-# Feature Specification: Run visibility, analytics and archival
+---
+title: "Run visibility, analytics and archival"
+type: specification
+area: specs
+number: 020
+status: approved
+date: 2026-10-27
+summary: "What feature 020 does, run visibility, analytics and archival: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/020-visibility-analytics-archival`
-
-**Created**: 2026-10-26
+# Run visibility, analytics and archival
 
 **Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); readiness review of 2026-11-24 done (research.md §5a: owner questions decided, ADR-0053 and ADR-0054 accepted, delegate under Owner decision 2026-11-24-4); not implemented. User stories 020-08 and 020-09 stay gated on the principle-I amendment (G1101)
 
-**Input**: Temporal-class visibility over runs without weakening the durable core. (1) Typed, classified
 **search attributes** declared per workflow version (additive IR), set at start and upserted by steps
 (journaled), indexed in PostgreSQL, with a bounded **list query language**, counts and **saved views**,
 consumed by 018 batch operations. (2) A journal-derived **analytics projection with pluggable sinks**

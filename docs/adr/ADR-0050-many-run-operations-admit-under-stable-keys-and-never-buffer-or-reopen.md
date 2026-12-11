@@ -1,4 +1,13 @@
-# ADR-0050: Many-run operations admit runs under stable keys in one lock-ordered transaction, and never buffer a signal or reopen a run
+---
+title: "Architecture decision 0050: Many-run operations admit runs under stable keys in one lock-ordered transaction, and never buffer a signal or reopen a run"
+type: decision
+area: architecture
+number: 0050
+status: accepted
+date: 2026-10-29
+---
+
+# Architecture decision 0050: Many-run operations admit runs under stable keys in one lock-ordered transaction, and never buffer a signal or reopen a run
 
 **Status:** Accepted (2026-10-29). Decisions that rely on the run permit of proposed ADR-0056 (feature 022) stay gated until that ADR is accepted. Decision 2 is refined for a refused run input by ADR-0092 decision 7 (2026-11-16): such an action is recorded `INPUT_INVALID` and its time acted on, not owed.
 **Decided by:** owner, accepting the agent proposal of 2026-10-26 (`docs/project/owner-decisions.md`, 2026-10-29)

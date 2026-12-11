@@ -1,8 +1,14 @@
-# Implementation Plan: Client-side payload encryption
+---
+title: "Design: Client-side payload encryption"
+type: design
+area: specs
+number: 031
+date: 2026-10-27
+summary: "How feature 031 is built, client-side payload encryption: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/031-client-side-encryption` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md)
+# Design: Client-side payload encryption
 
-**Input**: [spec.md](spec.md), [research.md](research.md), decision
 [ADR-0066](../../adr/ADR-0066-client-side-payload-encryption.md) (Accepted 2026-11-24, delegate, Owner decision
 2026-11-24-4).
 

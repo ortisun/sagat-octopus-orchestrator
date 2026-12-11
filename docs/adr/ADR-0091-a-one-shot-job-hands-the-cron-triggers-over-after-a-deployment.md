@@ -1,4 +1,13 @@
-# ADR-0091: A one-shot job, with a role that can do only that, hands the cron triggers over after a deployment, once the fleet is stable and converged
+---
+title: "Architecture decision 0091: A one-shot job, with a role that can do only that, hands the cron triggers over after a deployment, once the fleet is stable and converged"
+type: decision
+area: architecture
+number: 0091
+status: accepted
+date: 2026-11-14
+---
+
+# Architecture decision 0091: A one-shot job, with a role that can do only that, hands the cron triggers over after a deployment, once the fleet is stable and converged
 
 **Status:** Accepted (2026-11-14, OD-2026-11-14-13; proposed and revised four times the same day, after the first to fourth reviews)
 **Decided by:** owner for the behaviour and the mechanism (OD-2026-11-14-4 "Automático no upgrade"; OD-2026-11-14-5 "Job pós-deploy"; OD-2026-11-14-6, the opt-out; OD-2026-11-14-7, the tenant audit; OD-2026-11-14-12 "Aceitar as duas", the plain Job and the role `sagat_handover`, which answered O1957 and refines OD-2026-11-14-5); agent for the details (tasks T018-082 to T018-087). The first draft (a definer function the runtime role calls) was replaced after the architecture, security and correctness reviews; the second (`5ba3c52e`) had no Blocker; the third (`4c0a5d96`) found the text not ready to accept; the fourth (`8c8caf58`) found one Major and some Minors, answered here. Accepted by the owner (OD-2026-11-14-13).

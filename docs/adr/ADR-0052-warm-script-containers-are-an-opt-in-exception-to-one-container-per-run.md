@@ -1,4 +1,13 @@
-# ADR-0052: Warm script containers are an opt-in, per-artifact exception to one container per run
+---
+title: "Architecture decision 0052: Warm script containers are an opt-in, per-artifact exception to one container per run"
+type: decision
+area: architecture
+number: 0052
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0052: Warm script containers are an opt-in, per-artifact exception to one container per run
 
 **Status:** Accepted (2026-11-24, delegate (OD-2026-11-24-4), after the revision of 2026-11-24)
 **Decided by:** agent proposal (2026-10-26); revised and accepted by an agent in the owner's place on 2026-11-24, delegate

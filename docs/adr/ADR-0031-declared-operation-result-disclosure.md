@@ -1,4 +1,13 @@
-# ADR-0031 — Declared operations disclose only their authorized business results
+---
+title: "Architecture decision 0031: Declared operations disclose only their authorized business results"
+type: decision
+area: architecture
+number: 0031
+status: accepted
+date: 2026-10-14
+---
+
+# Architecture decision 0031: Declared operations disclose only their authorized business results
 
 Status: **Accepted policy; implementation and release evidence pending** | Date: 2026-10-14 | Feature: 014 | Refines ADR-0028 for declared Query/Update results; preserves its structural inspection policy
 

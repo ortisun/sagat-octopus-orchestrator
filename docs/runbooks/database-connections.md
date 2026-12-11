@@ -1,3 +1,11 @@
+---
+title: "Database connections and OpenBao credentials"
+type: runbook
+area: runbooks
+date: 2026-10-17
+summary: "Configure a namespace connection once and reuse it through the five SDKs, Studio workflows, ad hoc steps/workflows and probes."
+---
+
 # Database connections and OpenBao credentials
 
 Configure a namespace connection once and reuse it through the five SDKs, Studio workflows,

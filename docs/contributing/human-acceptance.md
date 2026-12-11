@@ -1,3 +1,11 @@
+---
+title: "Human acceptance protocol"
+type: guide
+area: contributing
+date: 2026-10-12
+summary: "This protocol collects the human evidence still required by SC-008-001 and SC-012-001."
+---
+
 # Human acceptance protocol
 
 This protocol collects the human evidence still required by

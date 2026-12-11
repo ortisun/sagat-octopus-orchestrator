@@ -1,3 +1,11 @@
+---
+title: "Runbook: execution engine (feature 002)"
+type: runbook
+area: runbooks
+date: 2026-10-08
+summary: "Operational procedures for the execution-engine process: the worker gRPC API, the scheduler loop, the housekeeping and the selected NATS/Redis outbox dispatcher, over the same PostgreSQL database..."
+---
+
 # Runbook: execution engine (feature 002)
 
 Operational procedures for the `execution-engine` process: the worker gRPC API, the scheduler loop,

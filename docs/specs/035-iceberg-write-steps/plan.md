@@ -1,6 +1,13 @@
-# Tasks: Apache Iceberg writes and step-output destinations
+---
+title: "Plan: Apache Iceberg writes and step-output destinations"
+type: plan
+area: specs
+date: 2026-10-28
+summary: "The steps that build feature 035, apache Iceberg writes and step-output destinations, with the proof that closes each."
+---
 
-**Input**: [spec.md](spec.md), [plan.md](design.md), [research.md](research.md),
+# Plan: Apache Iceberg writes and step-output destinations
+
 [data-model.md](data-model.md), [contracts/](contracts/README.md), [quickstart.md](quickstart.md).
 
 **Status**: In progress (generated 2026-10-28; ADR-0071 accepted and implementation started

@@ -1,3 +1,10 @@
+---
+title: "Quickstart — feature 018 demo"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Quickstart — feature 018 demo
 
 This page is the demo the Definition of Done asks for. It was run for real twice against the development stack of this

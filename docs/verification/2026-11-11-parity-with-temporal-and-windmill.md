@@ -1,3 +1,10 @@
+---
+title: "Assessment: parity with Temporal and Windmill, and the path to better scale, performance and resilience"
+type: record
+area: verification
+date: 2026-11-11
+---
+
 # Assessment: parity with Temporal and Windmill, and the path to better scale, performance and resilience
 
 - **Date:** 2026-11-11

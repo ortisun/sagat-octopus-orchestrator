@@ -1,3 +1,11 @@
+---
+title: "Runbook: the developer experience (feature 012)"
+type: runbook
+area: runbooks
+date: 2026-10-11
+summary: "For the people who write workflows and workers, and for the people who keep the local stack and the documentation honest."
+---
+
 # Runbook: the developer experience (feature 012)
 
 For the people who write workflows and workers, and for the people who keep the local stack and the documentation

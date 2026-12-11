@@ -1,3 +1,10 @@
+---
+title: "Research: Nested collections and the capacity program (design 039)"
+type: record
+area: specs
+date: 2026-11-26
+---
+
 # Research: Nested collections and the capacity program (design 039)
 
 The registers of design 039 (`docs/specs/039-nested-collections/design.md`). Append-only. Feature 014's registers

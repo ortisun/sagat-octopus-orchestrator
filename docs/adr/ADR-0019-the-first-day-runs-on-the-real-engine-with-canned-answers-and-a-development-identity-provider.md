@@ -1,4 +1,13 @@
-# ADR-0019 — The first day runs on the real engine with canned answers, a development identity provider is a separate thing that refuses to run anywhere else, and the documentation is checked by the tool it describes
+---
+title: "Architecture decision 0019: The first day runs on the real engine with canned answers, a development identity provider is a separate thing that refuses to run anywhere else, and the documentation is checked by the tool it describes"
+type: decision
+area: architecture
+number: 0019
+status: accepted
+date: 2026-10-11
+---
+
+# Architecture decision 0019: The first day runs on the real engine with canned answers, a development identity provider is a separate thing that refuses to run anywhere else, and the documentation is checked by the tool it describes
 
 Status: **Accepted** | Date: 2026-10-11 | Feature: 012 | Builds on ADR-0004 (external effects are at least once, so the key is the provider's), ADR-0007 (the SDKs implement one worker protocol), ADR-0015 (SDKs meet the server by minor version and are held to one conformance suite), ADR-0016 (the Studio is a same-origin app over the REST API) and ADR-0018 (the command line is a client of the API)
 

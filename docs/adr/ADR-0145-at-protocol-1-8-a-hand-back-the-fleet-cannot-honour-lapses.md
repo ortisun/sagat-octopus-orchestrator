@@ -1,4 +1,13 @@
-# ADR-0145: At protocol 1.8, a hand-back the fleet cannot honour lapses
+---
+title: "Architecture decision 0145: At protocol 1.8, a hand-back the fleet cannot honour lapses"
+type: decision
+area: architecture
+number: 0145
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0145: At protocol 1.8, a hand-back the fleet cannot honour lapses
 
 **Status:** Accepted (2026-11-24, delegate, OD-2026-11-24-4; revised before its merge by round 16 of the design review, Decision 006-068)
 **Decided by:** agent, delegate (OD-2026-11-24-4), on the coordinator's disposition of Major 1 of the round-15 architecture

@@ -1,4 +1,13 @@
-# Implementation Plan: CLI, quickstarts, local testing and documentation
+---
+title: "Design: CLI, quickstarts, local testing and documentation"
+type: design
+area: specs
+number: 012
+date: 2026-10-07
+summary: "How feature 012 is built, CLI, quickstarts, local testing and documentation: the parts it changes, the decisions taken and what stays out."
+---
+
+# Design: CLI, quickstarts, local testing and documentation
 
 **Branch:** `012-developer-experience` | **Date:** 2026-10-07 | **Spec:** [`spec.md`](spec.md)
 

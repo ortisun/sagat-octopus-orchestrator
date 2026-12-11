@@ -1,3 +1,11 @@
+---
+title: "SDK semantic contract"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "The official SDKs are TypeScript, Go, Python, C#, Java and Rust."
+---
+
 # SDK semantic contract
 
 ## Languages

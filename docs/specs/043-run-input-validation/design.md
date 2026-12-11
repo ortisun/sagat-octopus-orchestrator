@@ -1,16 +1,14 @@
+---
+title: "Run input validation"
+type: design
+area: specs
+number: 043
+status: building
+date: 2026-11-14
+summary: "How feature 043 is built, run input validation: the parts it changes, the decisions taken and what stays out."
+---
+
 # Run input validation
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-16
-*   **Reviewed-commit:** 4b6eb1a649b281660c4622e20d0b348322a7d8a4
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.325
-*   **Reports:** docs/designs/043-run-input-validation.reviews/2026-11-16/round-2/reread-egm-review.md sha256:374a7801168180a0c72246d7cc8dfbb95e1c02a9a885bde87c27e244fe728e29; docs/designs/043-run-input-validation.reviews/2026-11-16/round-2/reread-architecture.md sha256:e571280931fa6eff1fe39d045e99b0fe8e6cd2703bb9dca7bf72088f1ce4e28f; docs/designs/043-run-input-validation.reviews/2026-11-16/round-2/reread-security.md sha256:e4773b83d089c81467664f3f84adaeb9da653d2677718f879f690f04265776cb; docs/designs/043-run-input-validation.reviews/2026-11-16/round-2/reread-correctness.md sha256:e307f3b1a56630f3ffa5adc005218fb8680efd6b590367e691e67c68f2ed8d7d
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 7; OD-2026-11-16-100, OD-2026-11-16-101, OD-2026-11-16-102, OD-2026-11-16-103, OD-2026-11-16-104, OD-2026-11-16-105, OD-2026-11-16-106
-
---------------------------------------------------------------------------------
 
 ## Overview
 

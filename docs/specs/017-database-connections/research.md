@@ -1,3 +1,10 @@
+---
+title: "Feature 017 — Baseline, source notes and confirmed choices"
+type: record
+area: specs
+date: 2026-10-16
+---
+
 # Feature 017 — Baseline, source notes and confirmed choices
 
 Baseline investigation: 2026-10-16. The repository observations below describe the starting revision.

@@ -1,9 +1,16 @@
-# Feature Specification: Explicit compensation failure and uncertain effects
+---
+title: "Explicit compensation failure and uncertain effects"
+type: specification
+area: specs
+number: 037
+status: building
+date: 2026-11-01
+summary: "What feature 037 does, explicit compensation failure and uncertain effects: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/037-compensation-safety`
-**Created**: 2026-11-01
+# Explicit compensation failure and uncertain effects
+
 **Status**: delivery 1 (US01–US03) approved on 2026-11-01; implementation locally validated. US04 remains open.
-**Input**: Owner approved B02 S1-B and S2-B on 2026-11-01: human review by default,
 explicit terminal compensation failure, and qualified exceptions for uncertain effects.
 
 ## Business context

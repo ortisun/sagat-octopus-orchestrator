@@ -1,3 +1,10 @@
+---
+title: "Data model — feature 028"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data model — feature 028
 
 Proposed; nothing below exists yet. Every tenant-owned table has `tenant_id` in its primary key and composite foreign

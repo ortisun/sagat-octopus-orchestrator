@@ -1,3 +1,10 @@
+---
+title: "Data model — feature 025"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data model — feature 025
 
 Status: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision

@@ -1,4 +1,12 @@
-# Tasks: Native sagas and compensations
+---
+title: "Plan: Native sagas and compensations"
+type: plan
+area: specs
+date: 2026-10-07
+summary: "The steps that build feature 003, native sagas and compensations, with the proof that closes each."
+---
+
+# Plan: Native sagas and compensations
 
 **Input:** `docs/specs/003-sagas-compensations/spec.md`, `plan.md`, `research.md`, `data-model.md`, 001 contracts.
 **Format:** `[ID] [P?] [US?] Description with exact paths`. Run each phase's gates sequentially.

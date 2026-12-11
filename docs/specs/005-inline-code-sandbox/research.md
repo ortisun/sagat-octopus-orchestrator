@@ -1,3 +1,10 @@
+---
+title: "Research & Decisions: Script registry, code editor and inline execution"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Research & Decisions: Script registry, code editor and inline execution
 
 ## Main decision

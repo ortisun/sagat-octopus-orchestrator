@@ -1,4 +1,13 @@
-# ADR-0068: Workflow Stream events are a fenced, budgeted, value-carrying log beside the journal, read only through a classified feed
+---
+title: "Architecture decision 0068: Workflow Stream events are a fenced, budgeted, value-carrying log beside the journal, read only through a classified feed"
+type: decision
+area: architecture
+number: 0068
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0068: Workflow Stream events are a fenced, budgeted, value-carrying log beside the journal, read only through a classified feed
 
 **Status:** Accepted (2026-11-24) with the amendments of 2026-11-24 below, which change decisions 3, 4 and 6; delegate
 (OD-2026-11-24-4). No evidence exists yet: acceptance is of the decision for implementation in release 0.3.0; the

@@ -1,3 +1,10 @@
+---
+title: "Feature033 transport contracts"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Feature033 transport contracts
 
 ## Internal publisher configuration

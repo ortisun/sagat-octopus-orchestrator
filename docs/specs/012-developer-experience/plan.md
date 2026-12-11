@@ -1,4 +1,12 @@
-# Tasks: CLI, quickstarts, local testing and documentation
+---
+title: "Plan: CLI, quickstarts, local testing and documentation"
+type: plan
+area: specs
+date: 2026-10-07
+summary: "The steps that build feature 012, CLI, quickstarts, local testing and documentation, with the proof that closes each."
+---
+
+# Plan: CLI, quickstarts, local testing and documentation
 
 **Input:** `docs/specs/012-developer-experience/spec.md`, `plan.md`, `research.md`, `data-model.md`, 001 contracts.
 **Format:** `[ID] [P?] [US?] Description with exact paths`. Run each phase's gates sequentially.

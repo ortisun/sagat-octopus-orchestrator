@@ -1,3 +1,10 @@
+---
+title: "Qualified event deadline processing checkpoint"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Qualified event deadline processing checkpoint
 
 Refs: T014-014–017/040, FR-014-004/005/014/015/017. This connects current collection

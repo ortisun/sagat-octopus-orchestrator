@@ -1,3 +1,11 @@
+---
+title: "Human acceptance results — template"
+type: template
+area: contributing
+date: 2026-10-12
+summary: "Copy this file for one participant/session."
+---
+
 # Human acceptance results — template
 
 Copy this file for one participant/session. Do not replace `NOT RUN` with a result until the session

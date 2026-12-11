@@ -1,3 +1,12 @@
+---
+title: "Plan — official Rust SDK"
+type: design
+area: specs
+number: 034
+date: 2026-10-27
+summary: "How feature 034 is built, plan — official Rust SDK: the parts it changes, the decisions taken and what stays out."
+---
+
 # Plan — official Rust SDK
 
 Base origin/develop@70f09435, branch feature/034-rust-sdk. Read spec/tasks before implementation.

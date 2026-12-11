@@ -1,4 +1,13 @@
-# Implementation Plan: Native sagas and compensations
+---
+title: "Design: Native sagas and compensations"
+type: design
+area: specs
+number: 003
+date: 2026-10-07
+summary: "How feature 003 is built, native sagas and compensations: the parts it changes, the decisions taken and what stays out."
+---
+
+# Design: Native sagas and compensations
 
 **Branch:** `003-sagas-compensations` | **Date:** 2026-10-07 | **Spec:** [`spec.md`](spec.md)
 

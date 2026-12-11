@@ -1,3 +1,10 @@
+---
+title: "Quickstart: worker deployments and dispatch (planned demo)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Quickstart: worker deployments and dispatch (planned demo)
 
 **Nothing here runs today.** This is the reproducible demonstration the implementing delivery must make work

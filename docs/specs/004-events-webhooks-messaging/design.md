@@ -1,4 +1,13 @@
-# Implementation Plan: Triggers, webhooks, messaging and correlation
+---
+title: "Design: Triggers, webhooks, messaging and correlation"
+type: design
+area: specs
+number: 004
+date: 2026-10-07
+summary: "How feature 004 is built, triggers, webhooks, messaging and correlation: the parts it changes, the decisions taken and what stays out."
+---
+
+# Design: Triggers, webhooks, messaging and correlation
 
 **Branch:** `004-events-webhooks-messaging` | **Date:** 2026-10-07 | **Spec:** [`spec.md`](spec.md)
 

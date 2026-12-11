@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: Security, isolation and multi-tenant governance"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Validation quickstart: Security, isolation and multi-tenant governance
 
 Everything below was run against this repository. The pieces that are **not** built are listed at the end.

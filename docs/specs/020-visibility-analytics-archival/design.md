@@ -1,10 +1,18 @@
+---
+title: "Implementation plan — 020 run visibility, analytics and archival"
+type: design
+area: specs
+number: 020
+date: 2026-10-27
+summary: "How feature 020 is built, implementation plan — 020 run visibility, analytics and archival: the parts it changes, the decisions taken and what stays out."
+---
+
 # Implementation plan — 020 run visibility, analytics and archival
 
 Status: Ready to build — not started. Revised 2026-10-27 after independent architecture review (research §6)
 and on 2026-11-24 by the readiness review (research §5a: connection-backed sinks in the managed executor,
 no shard fence, activation through the instance registry, six SDKs, step logs, design 045's facts).
 
-**Branch**: `feature/020-visibility-analytics-archival` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md)
 | **Research**: [research.md](research.md) | **ADRs**: [ADR-0053](../../adr/ADR-0053-analytics-is-a-journal-derived-projection-delivered-through-per-sink-cursors.md),
 [ADR-0054](../../adr/ADR-0054-run-content-leaves-the-hot-store-only-through-a-verified-archive-under-a-namespace-retention-policy.md) (both Accepted 2026-11-24, delegate, Owner decision 2026-11-24-4)
 

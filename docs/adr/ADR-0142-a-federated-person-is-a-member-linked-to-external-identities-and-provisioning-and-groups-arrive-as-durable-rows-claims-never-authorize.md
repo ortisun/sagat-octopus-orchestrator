@@ -1,4 +1,13 @@
-# ADR-0142: A federated person is a member linked to external identities; provisioning and groups arrive as durable rows, and a claim never authorizes by itself
+---
+title: "Architecture decision 0142: A federated person is a member linked to external identities; provisioning and groups arrive as durable rows, and a claim never authorizes by itself"
+type: decision
+area: architecture
+number: 0142
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0142: A federated person is a member linked to external identities; provisioning and groups arrive as durable rows, and a claim never authorizes by itself
 
 **Status:** Accepted (2026-11-26, OD-2026-11-26-909)
 **Decided by:** agent proposal (design 013, 2026-11-24), accepted with design 013's approval under Owner decision 2026-11-24-4 (OD-2026-11-26-909)

@@ -1,3 +1,11 @@
+---
+title: "SDK and protocol compatibility"
+type: reference
+area: reference
+date: 2026-10-15
+summary: "The 0.3 development snapshot 38d7b3f0 passes all 64 registered scenarios in all five SDKs, without blessing or selection filters."
+---
+
 # SDK and protocol compatibility
 
 The 0.3 development snapshot `38d7b3f0` passes all 64 registered scenarios in all five SDKs,

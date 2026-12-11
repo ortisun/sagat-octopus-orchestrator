@@ -1,6 +1,13 @@
-# Implementation Plan: Invocation and human-interaction surfaces
+---
+title: "Design: Invocation and human-interaction surfaces"
+type: design
+area: specs
+number: 026
+date: 2026-10-27
+summary: "How feature 026 is built, invocation and human-interaction surfaces: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/026-invocation-human-surfaces` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md)
+# Design: Invocation and human-interaction surfaces
 
 Status: Proposed — not started. Revised on 2026-10-26 after the independent architecture and
 security reviews (findings applied are listed in research.md under the revised decisions). Re-baselined
@@ -9,7 +16,6 @@ to D026-017 are in research.md ("Re-baseline against `develop`"); this plan carr
 "revised 2026-11-24") and in four new sections at the end: Run creators, Boundaries with other work,
 Fleet capabilities and Build slices (2026-11-24).
 
-**Input**: [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md),
 [contracts/](contracts/), proposed
 [ADR-0061](../../adr/ADR-0061-link-bearers-hold-one-narrow-capability-and-never-decide.md) (links)
 and [ADR-0068](../../adr/ADR-0068-workflow-streams-are-a-fenced-classified-log-beside-the-journal.md)

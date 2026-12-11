@@ -1,3 +1,11 @@
+---
+title: "Sagat Octopus Orchestrator Constitution"
+type: concept
+area: architecture
+date: 2026-10-09
+summary: "PostgreSQL is the source of truth for execution state; no other component holds the only copy of a transition."
+---
+
 # Sagat Octopus Orchestrator Constitution
 
 ## Core Principles

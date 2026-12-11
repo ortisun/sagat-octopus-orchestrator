@@ -1,10 +1,14 @@
+---
+title: "Stream operators"
+type: design
+area: specs
+number: 042
+status: building
+date: 2026-11-13
+summary: "How feature 042 is built, stream operators: the parts it changes, the decisions taken and what stays out."
+---
+
 # Stream operators
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Draft
-*   **Date:** 2026-11-26
-
---------------------------------------------------------------------------------
 
 ## Overview
 

@@ -1,4 +1,13 @@
-# Implementation Plan: Durable execution engine and scheduler
+---
+title: "Design: Durable execution engine and scheduler"
+type: design
+area: specs
+number: 002
+date: 2026-10-07
+summary: "How feature 002 is built, durable execution engine and scheduler: the parts it changes, the decisions taken and what stays out."
+---
+
+# Design: Durable execution engine and scheduler
 
 **Branch:** `002-durable-execution` | **Date:** 2026-10-07 | **Spec:** [`spec.md`](spec.md)
 

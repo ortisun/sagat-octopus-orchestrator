@@ -1,3 +1,10 @@
+---
+title: "Research: Multi-region replication and active-passive failover (feature 032)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Research: Multi-region replication and active-passive failover (feature 032)
 
 Baseline investigation: 2026-10-26, worktree `sagat-octopus-parity-specs`, branch

@@ -1,3 +1,11 @@
+---
+title: "Unreleased integration changes"
+type: reference
+area: releases
+date: 2026-10-24
+summary: "These changes are on the project completion feature branch."
+---
+
 # Unreleased integration changes
 
 These changes are on the project completion feature branch. This is not a published release.

@@ -1,4 +1,13 @@
-# ADR-0066: Payload encryption is client-side and declared; the engine never holds a codec key and treats encoded values as opaque
+---
+title: "Architecture decision 0066: Payload encryption is client-side and declared; the engine never holds a codec key and treats encoded values as opaque"
+type: decision
+area: architecture
+number: 0066
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0066: Payload encryption is client-side and declared; the engine never holds a codec key and treats encoded values as opaque
 
 **Status:** Accepted (2026-11-24, delegate, OD-2026-11-24-4; revised the same day before acceptance)
 **Decided by:** agent proposal (2026-10-26; revised 2026-10-27 after the independent architecture and security reviews

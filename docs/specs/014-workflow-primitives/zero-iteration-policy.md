@@ -1,3 +1,10 @@
+---
+title: "Explicit zero iteration policy — bounded O701 delivery"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Explicit zero iteration policy — bounded O701 delivery
 
 Refs: O701, D703–D705, T014-014–017/040, FR-014-005/015.

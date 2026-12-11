@@ -1,3 +1,10 @@
+---
+title: "Data model — feature 026"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data model — feature 026
 
 Status: Proposed — not started. Revised on 2026-10-26 after the architecture and security reviews

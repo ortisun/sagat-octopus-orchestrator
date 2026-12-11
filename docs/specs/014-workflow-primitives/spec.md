@@ -1,11 +1,17 @@
-# Feature Specification: Durable workflow primitives and practical SDK examples
+---
+title: "Durable workflow primitives and practical SDK examples"
+type: specification
+area: specs
+number: 014
+status: building
+date: 2026-10-14
+summary: "What feature 014 does, durable workflow primitives and practical SDK examples: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/workflow-primitives`
-**Created**: 2026-10-14
+# Durable workflow primitives and practical SDK examples
+
 **Revised**: 2026-10-15, after validation against accepted ADRs and canonical contracts ([analysis](analysis.md))
 **Status**: Architecture accepted in ADR-0030/0031/0032; runtime implementation partial
-**Input**: Specify additional workflow primitives with Spec Kit and improve practical workflow examples in TypeScript, Go, Python, C# and Java.
-
 Release 0.2.0 follows [ADR-0040](../../adr/ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) for the
 implemented-subset checkpoint. General nesting and the eight open feature-014 tasks remain
 pending; publication capabilities, authority checks and required technical gates are unchanged.

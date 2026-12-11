@@ -1,3 +1,10 @@
+---
+title: "Planning analysis — feature 037"
+type: record
+area: specs
+date: 2026-11-01
+---
+
 # Planning analysis — feature 037
 
 Status: approved delivery-1 implementation is locally validated, with all 32 delivery tasks evidenced.

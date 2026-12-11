@@ -1,3 +1,11 @@
+---
+title: "Runbook: scripts and the sandbox runner (feature 005)"
+type: runbook
+area: runbooks
+date: 2026-10-09
+summary: "Operational notes for the part of the platform that runs code its tenants wrote."
+---
+
 # Runbook: scripts and the sandbox runner (feature 005)
 
 Operational notes for the part of the platform that runs code its tenants wrote. Read `control-plane.md` and `execution-engine.md` first. Architecture and the reasons: `docs/adr/ADR-0013-…`; what is not built: the gaps of `docs/specs/005-inline-code-sandbox/research.md`, listed at the end so nobody assumes them.

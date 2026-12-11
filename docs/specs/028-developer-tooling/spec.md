@@ -1,12 +1,17 @@
-# Feature Specification: Developer tooling — time-skipping tests, interceptors, VS Code, Git sync and a curated template hub
+---
+title: "Developer tooling — time-skipping tests, interceptors, VS Code, Git sync and a curated template hub"
+type: specification
+area: specs
+number: 028
+status: approved
+date: 2026-10-27
+summary: "What feature 028 does, developer tooling — time-skipping tests, interceptors, VS Code, Git sync and a curated template hub: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/028-developer-tooling`
-
-**Created**: 2026-10-26
+# Developer tooling — time-skipping tests, interceptors, VS Code, Git sync and a curated template hub
 
 **Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); not implemented
 
-**Input**: Bring the developer tooling of Temporal and Windmill to the platform without a second engine. (1) A
 time-skipping test environment: an SDK test harness over the **real engine** with an injectable clock
 (`crates/application/src/clock.rs`), where virtual time can be advanced only in a test deployment and never in
 production, held to the six-SDK conformance suite, plus replay checks over exported run histories (feature 020).

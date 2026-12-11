@@ -1,3 +1,11 @@
+---
+title: "Traceability of features, requirements and test evidence"
+type: reference
+area: project
+date: 2026-10-07
+summary: "Feature 017 database-connections is approved (2026-10-16), implemented and merged into develop through PR #45 (95b5a238, 2026-10-25), then into the 0.2.0 main checkpoint through PR #51 (bfda3420,..."
+---
+
 # Traceability of features, requirements and test evidence
 
 > Base record to update per PR. Features 001–012 have implementations and evidence tables below. The status rows and requirement evidence distinguish delivered scope from remaining product, decision and validation gaps. In particular, native Go and Java sandbox runners are proven on Linux AMD64 and ARM64, while arbitrary TypeScript/Python dependencies remain unsupported; feature 006 is distributed through GitHub Releases (the 0.2.0 assets and provenance were verified on 2026-10-26); protocol 1.4 task streaming is implemented and passes five-language conformance, with its comparative performance report recorded (MIT was selected on 2026-10-11; reproducible packages and five clean-consumer smoke tests passed); feature 008 has no exemplars, pager integrations or OTLP protobuf/gRPC exporter, and its Operations menu is implemented and validated by T008-036; feature 010 has exact per-activity concurrency admission but no generic pool/queue quota, demonstrated 5 000 transitions/s result or partitioned journal. The full product/KEDA validation passed in a disposable one-node kind/Cilium cluster on 2026-10-12; node drain, cross-node rescheduling and multi-zone recovery remain unproven.

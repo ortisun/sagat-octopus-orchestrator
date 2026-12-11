@@ -1,3 +1,10 @@
+---
+title: "Data model — 035 Iceberg writes and step-output destinations"
+type: record
+area: specs
+date: 2026-10-28
+---
+
 # Data model — 035 Iceberg writes and step-output destinations
 
 Status: proposed design (2026-10-27, revised after review round 1). Nothing here exists yet. It

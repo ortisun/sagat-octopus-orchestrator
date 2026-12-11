@@ -1,3 +1,11 @@
+---
+title: "Runbook: control plane (feature 001)"
+type: runbook
+area: runbooks
+date: 2026-10-08
+summary: "Operational procedures for the control-plane process as it exists after feature 001: the REST API, PostgreSQL as the only state, and an external OIDC provider."
+---
+
 # Runbook: control plane (feature 001)
 
 Operational procedures for the `control-plane` process as it exists after feature 001: the REST API,

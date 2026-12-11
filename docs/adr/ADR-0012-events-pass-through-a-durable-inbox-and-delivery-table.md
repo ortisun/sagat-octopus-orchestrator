@@ -1,4 +1,13 @@
-# ADR-0012 — Events pass through a durable inbox and a durable delivery table; matching is asynchronous and idempotent
+---
+title: "Architecture decision 0012: Events pass through a durable inbox and a durable delivery table; matching is asynchronous and idempotent"
+type: decision
+area: architecture
+number: 0012
+status: accepted
+date: 2026-10-09
+---
+
+# Architecture decision 0012: Events pass through a durable inbox and a durable delivery table; matching is asynchronous and idempotent
 
 Status: **Accepted** | Date: 2026-10-09 | Builds on ADR-0002, ADR-0004 and ADR-0008; diverges from none.
 

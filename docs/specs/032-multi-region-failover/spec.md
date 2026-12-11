@@ -1,12 +1,17 @@
-# Feature Specification: Multi-region replication and active-passive failover
+---
+title: "Multi-region replication and active-passive failover"
+type: specification
+area: specs
+number: 032
+status: approved
+date: 2026-10-27
+summary: "What feature 032 does, multi-region replication and active-passive failover: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/032-multi-region-failover`
-
-**Created**: 2026-10-26
+# Multi-region replication and active-passive failover
 
 **Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); not implemented
 
-**Input**: Active-passive cross-region replication and failover: PostgreSQL physical replication,
 object-storage replication, NATS as a regional hint only, namespace region placement, failover with region
 epochs and fencing (extending ADR-0020) so that two regions never both acknowledge work for the same
 data, RPO/RTO as benchmark criteria, routing of clients, workers and webhook senders, inbox/outbox

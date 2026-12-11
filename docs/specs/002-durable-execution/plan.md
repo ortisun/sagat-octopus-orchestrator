@@ -1,4 +1,12 @@
-# Tasks: Durable execution engine and scheduler
+---
+title: "Plan: Durable execution engine and scheduler"
+type: plan
+area: specs
+date: 2026-10-07
+summary: "The steps that build feature 002, durable execution engine and scheduler, with the proof that closes each."
+---
+
+# Plan: Durable execution engine and scheduler
 
 **Input:** `docs/specs/002-durable-execution/spec.md`, `plan.md`, `research.md`, `data-model.md`, contracts from 001.
 **Format:** `[ID] [P?] [US?] Description with exact paths`. Run each phase's gates sequentially.

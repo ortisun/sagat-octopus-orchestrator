@@ -1,3 +1,11 @@
+---
+title: "Persistence, messaging and connectors"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "The configured internal transport can publish hints through NATS or Redis."
+---
+
 # Persistence, messaging and connectors
 
 ## PostgreSQL V1: single state authority

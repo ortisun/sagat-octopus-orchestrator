@@ -1,3 +1,10 @@
+---
+title: "Data model — feature 020"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data model — feature 020
 
 Draft. Every table is tenant-keyed, every foreign key carries the tenant, every query filters tenant and

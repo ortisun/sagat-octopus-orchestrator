@@ -1,4 +1,13 @@
-# ADR-0065: Cross-namespace service operations cross the boundary only through durable operation messages, under a pinned contract, an endpoint allow-list and a declared result disclosure
+---
+title: "Architecture decision 0065: Cross-namespace service operations cross the boundary only through durable operation messages, under a pinned contract, an endpoint allow-list and a declared result disclosure"
+type: decision
+area: architecture
+number: 0065
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0065: Cross-namespace service operations cross the boundary only through durable operation messages, under a pinned contract, an endpoint allow-list and a declared result disclosure
 
 **Status:** Accepted (2026-11-24)
 **Decided by:** agent proposal of 2026-10-26, accepted by an agent, delegate (Owner decision 2026-11-24-4), after the readiness review of feature 030 on 2026-11-24 (`docs/specs/030-cross-namespace-services/research.md`, Decision 030-007): its rules hold against `origin/develop` at `546d5aa5`. Two refinements are recorded with the acceptance: the handler run's start is a creating path checked by design 043's run-input gate (Decision 030-001), and the call's deadlines are named `scheduleToCloseMs` and `scheduleToStartMs`, on the database clock, as design 045 names the deadlines of a leased step (Decision 030-002)

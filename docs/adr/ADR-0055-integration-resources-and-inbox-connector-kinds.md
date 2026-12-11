@@ -1,4 +1,13 @@
-# ADR-0055: Integration resources reuse the managed-connection model, run in a separate managed executor, and new triggers are kinds of the existing inbox sources
+---
+title: "Architecture decision 0055: Integration resources reuse the managed-connection model, run in a separate managed executor, and new triggers are kinds of the existing inbox sources"
+type: decision
+area: architecture
+number: 0055
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0055: Integration resources reuse the managed-connection model, run in a separate managed executor, and new triggers are kinds of the existing inbox sources
 
 **Status:** Accepted (2026-11-24, delegate (OD-2026-11-24-4)), with the [amendment of 2026-11-24](#amendment-2026-11-24); proposed 2026-10-26
 **Decided by:** agent proposal (2026-10-26); revised 2026-10-27 after independent architecture and security reviews and the coordinator's decisions C3, C4, C12 and C21; accepted on 2026-11-24 by the readiness review of feature 021 under the owner's delegation, "delegate (OD-2026-11-24-4)", which lets the agents accept or reject architecture decisions for release 0.3.0. Reasoning: of the five options below, option 1 is the only one that keeps feature 017's released catalog and pins untouched, keeps every new customer credential, tenant-authored request and customer-directed socket out of the processes that hold platform credentials (constitution Principle V), and reuses the inbox, dedupe, dead letters, quotas and triggers without an IR change; the readiness review re-read every decision against `develop` at `2c94064f` and found none contradicted by what was built since, only stale details, which the amendment corrects. Rejection would leave 021, 019, 020, 025, 026, 028 and design 047 without the placement rule they cite. Acceptance is of the decision; the "Enforced by" checks and the "Evidence" list remain required before the feature is declared done. The placement rule of decision 11 (Owner question 1123) is accepted with clause (e) added

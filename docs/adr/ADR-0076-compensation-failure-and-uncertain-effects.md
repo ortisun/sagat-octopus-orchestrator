@@ -1,4 +1,13 @@
-# ADR-0076: Compensation failure and uncertain effects require explicit recovery authority
+---
+title: "Architecture decision 0076: Compensation failure and uncertain effects require explicit recovery authority"
+type: decision
+area: architecture
+number: 0076
+status: accepted
+date: 2026-11-01
+---
+
+# Architecture decision 0076: Compensation failure and uncertain effects require explicit recovery authority
 
 **Status:** ACCEPTED 2026-11-01 for decisions 1–3, 5 and 7 (delivery 1). Decisions 4 and 6 (qualification) stay proposed until US04.
 **Decided by:** The product owner: S1-B/S2-B direction, then implementation and adoption authorized on 2026-11-01 (`docs/project/owner-decisions.md`, items 1 and 3).

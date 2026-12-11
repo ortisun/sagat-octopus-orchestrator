@@ -1,3 +1,10 @@
+---
+title: "Validation report — feature 014"
+type: record
+area: specs
+date: 2026-10-14
+---
+
 # Validation report — feature 014
 
 > **Evidence paths.** References to `tasks/project-completion/` in this repository point at the working and

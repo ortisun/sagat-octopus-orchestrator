@@ -1,4 +1,13 @@
-# Implementation Plan: Security, isolation and multi-tenant governance
+---
+title: "Design: Security, isolation and multi-tenant governance"
+type: design
+area: specs
+number: 009
+date: 2026-10-07
+summary: "How feature 009 is built, security, isolation and multi-tenant governance: the parts it changes, the decisions taken and what stays out."
+---
+
+# Design: Security, isolation and multi-tenant governance
 
 **Branch:** `009-security-multitenancy` | **Date:** 2026-10-07 | **Spec:** [`spec.md`](spec.md)
 

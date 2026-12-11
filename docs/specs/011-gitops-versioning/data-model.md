@@ -1,3 +1,10 @@
+---
+title: "Data Model: GitOps, versioning and definition promotion"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Data Model: GitOps, versioning and definition promotion
 
 ## Context

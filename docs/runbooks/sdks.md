@@ -1,3 +1,11 @@
+---
+title: "Runbook: the SDKs (feature 006)"
+type: runbook
+area: runbooks
+date: 2026-10-10
+summary: "What a developer or an operator needs to use the five SDKs (TypeScript, Go, Python, C#, Java) against a platform, to upgrade either side, to read their errors and to release a new version."
+---
+
 # Runbook: the SDKs (feature 006)
 
 What a developer or an operator needs to use the five SDKs (TypeScript, Go, Python, C#, Java) against a

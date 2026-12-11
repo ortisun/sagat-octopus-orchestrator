@@ -1,3 +1,13 @@
+---
+title: "Redis Streams for internal notifications and outbound callbacks"
+type: specification
+area: specs
+number: 033
+status: building
+date: 2026-10-27
+summary: "What feature 033 does, redis Streams for internal notifications and outbound callbacks: who it is for, the requirements and how success is measured."
+---
+
 # Redis Streams for internal notifications and outbound callbacks
 
 Feature033; release0.3.0; owner-authorized2026-10-27. Branch feature/033-redis-streams.

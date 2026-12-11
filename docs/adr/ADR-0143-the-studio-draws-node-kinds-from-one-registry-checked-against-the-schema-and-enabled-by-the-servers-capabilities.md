@@ -1,4 +1,13 @@
-# ADR-0143: The Studio draws node kinds from one registry checked against the workflow schema and enabled by the capabilities the server advertises; a kind the server refuses is never offered
+---
+title: "Architecture decision 0143: The Studio draws node kinds from one registry checked against the workflow schema and enabled by the capabilities the server advertises; a kind the server refuses is never offered"
+type: decision
+area: architecture
+number: 0143
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0143: The Studio draws node kinds from one registry checked against the workflow schema and enabled by the capabilities the server advertises; a kind the server refuses is never offered
 
 **Status:** Accepted (2026-11-26, OD-2026-11-26-902)
 **Decided by:** agent proposal (design 050, 2026-11-24), accepted with design 050's approval under Owner decision 2026-11-24-4 (OD-2026-11-26-902)

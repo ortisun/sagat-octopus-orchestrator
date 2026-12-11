@@ -1,4 +1,12 @@
-# Tasks: GitOps, versioning and definition promotion
+---
+title: "Plan: GitOps, versioning and definition promotion"
+type: plan
+area: specs
+date: 2026-10-07
+summary: "The steps that build feature 011, GitOps, versioning and definition promotion, with the proof that closes each."
+---
+
+# Plan: GitOps, versioning and definition promotion
 
 **Input:** `docs/specs/011-gitops-versioning/spec.md`, `plan.md`, `research.md`, `data-model.md`, 001 contracts.
 **Format:** `[ID] [P?] [US?] Description with exact paths`. Run each phase's gates sequentially.

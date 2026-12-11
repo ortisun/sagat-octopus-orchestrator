@@ -1,3 +1,10 @@
+---
+title: "Feature 018 — Baseline, external semantics, decisions, gaps and owner questions"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Feature 018 — Baseline, external semantics, decisions, gaps and owner questions
 
 Baseline: 2026-10-26, branch `feature/018-032-parity-specs` from `origin/develop` `70f09435` (0.2.0).

@@ -1,4 +1,13 @@
-# ADR-0075: Worker leases retain ChildRoot possession through commit
+---
+title: "Architecture decision 0075: Worker leases retain ChildRoot possession through commit"
+type: decision
+area: architecture
+number: 0075
+status: accepted
+date: 2026-11-04
+---
+
+# Architecture decision 0075: Worker leases retain ChildRoot possession through commit
 
 **Status:** Accepted (2026-11-04, by delegation) for the ChildRoot worker-lease guard only; production activation is NOT accepted (see "Activation gate")
 **Decided by:** Owner for O705/O706 scope; accepted by delegate on 2026-11-04 after an architecture review and a PostgreSQL/transaction review (OD-2026-11-04-3). The creator bullet of the Decision was amended on 2026-11-05, before this acceptance reached `develop` (OD-2026-11-05-1). Reversible until the owner confirms those rows; the status returns to Proposed if the owner declines

@@ -1,4 +1,13 @@
-# ADR-0104: Replay follows the activation window of the journal, pending work is derived from the journal, and the server holds a command chain over data the worker is not sent
+---
+title: "Architecture decision 0104: Replay follows the activation window of the journal, pending work is derived from the journal, and the server holds a command chain over data the worker is not sent"
+type: decision
+area: architecture
+number: 0104
+status: proposed
+date: 2026-11-24
+---
+
+# Architecture decision 0104: Replay follows the activation window of the journal, pending work is derived from the journal, and the server holds a command chain over data the worker is not sent
 
 **Status:** Proposed
 **Decided by:** agent (Claude Code, design 044), under the owner's delegation (OD-2026-11-20-6, OD-2026-11-24-4); no person has reviewed it

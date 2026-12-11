@@ -1,3 +1,13 @@
+---
+title: "Official Rust SDK — release0.3"
+type: specification
+area: specs
+number: 034
+status: built
+date: 2026-10-27
+summary: "What feature 034 does, official Rust SDK — release0.3: who it is for, the requirements and how success is measured."
+---
+
 # Official Rust SDK — release0.3
 
 Owner request2026-10-27: “Também senti falta do SDK para Rust”. Continue the active0.3 scope;

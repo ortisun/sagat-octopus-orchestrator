@@ -1,3 +1,10 @@
+---
+title: "Quickstart: validating elastic scaling (slice 1)"
+type: record
+area: specs
+date: 2026-10-28
+---
+
 # Quickstart: validating elastic scaling (slice 1)
 
 How to prove the first delivery works end to end. Nothing here is implemented yet: the test targets and commands below are the ones the tasks create, named by the repository's `<kind>_<feature>` convention, and each scenario states the requirement and success criterion it closes. Contracts: [`contracts/`](contracts/README.md). Model: [`data-model.md`](data-model.md).

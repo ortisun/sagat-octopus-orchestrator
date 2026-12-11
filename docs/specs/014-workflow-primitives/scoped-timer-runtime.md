@@ -1,3 +1,10 @@
+---
+title: "Scoped collection timers — staged 0.3 increment"
+type: record
+area: specs
+date: 2026-10-26
+---
+
 # Scoped collection timers — staged 0.3 increment
 
 Status: unreleased 0.3 implementation. The working public collection body accepts timers;

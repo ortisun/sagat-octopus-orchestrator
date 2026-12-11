@@ -1,3 +1,10 @@
+---
+title: "Research: Additional script languages (feature 023)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Research: Additional script languages (feature 023)
 
 Baseline investigation: 2026-10-26, worktree `feature/018-032-parity-specs` cut from `origin/develop`

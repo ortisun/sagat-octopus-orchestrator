@@ -1,3 +1,11 @@
+---
+title: "Runbook: schedules (feature 018)"
+type: runbook
+area: runbooks
+date: 2026-11-05
+summary: "For the people who run the platform and for operators who answer \"why did, or did not, this schedule start a run\"."
+---
+
 # Runbook: schedules (feature 018)
 
 For the people who run the platform and for operators who answer "why did, or did not, this schedule start a run". It says how a schedule is turned on, what the engine does with it, what to look at when it misbehaves, and what is not built yet.

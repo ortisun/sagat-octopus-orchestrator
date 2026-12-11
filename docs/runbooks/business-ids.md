@@ -1,3 +1,11 @@
+---
+title: "Runbook: business identifiers, start delay and the with-start calls (feature 018)"
+type: runbook
+area: runbooks
+date: 2026-11-06
+summary: "For the people who build on the API (an order number that must never start two runs) and for the operators who answer \"which run holds order 4711\"."
+---
+
 # Runbook: business identifiers, start delay and the with-start calls (feature 018)
 
 For the people who build on the API (an order number that must never start two runs) and for the operators who answer

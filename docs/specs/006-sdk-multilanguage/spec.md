@@ -1,4 +1,14 @@
-# Feature Specification: TypeScript, Go, Python, C# and Java SDKs
+---
+title: "TypeScript, Go, Python, C# and Java SDKs"
+type: specification
+area: specs
+number: 006
+status: building
+date: 2026-10-07
+summary: "What feature 006 does, TypeScript, Go, Python, C# and Java SDKs: who it is for, the requirements and how success is measured."
+---
+
+# TypeScript, Go, Python, C# and Java SDKs
 
 **Feature Branch:** `006-sdk-multilanguage`  
 **Created:** 2026-10-07  

@@ -1,16 +1,14 @@
+---
+title: "A published benchmark against Temporal and Windmill"
+type: design
+area: specs
+number: 051
+status: approved
+date: 2026-11-24
+summary: "How feature 051 is built, a published benchmark against Temporal and Windmill: the parts it changes, the decisions taken and what stays out."
+---
+
 # A published benchmark against Temporal and Windmill
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-26
-*   **Reviewed-commit:** c91af7ac2be73ff9eb4a2163d5d124a15f9bbac8
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.332
-*   **Reports:** docs/designs/051-competitive-benchmark.reviews/2026-11-26/approval-egm-review.md sha256:67124ae5c076abad28ef8cc86b617797e022e3f6c3e391117785994c79c557e8; docs/designs/051-competitive-benchmark.reviews/2026-11-26/approval-architecture.md sha256:84d34fb366458ca87f9b7a91f31d626ec742745bef2de6b0b657bed598717a69; docs/designs/051-competitive-benchmark.reviews/2026-11-26/approval-security.md sha256:a33d9bf38d48c58df2e81efe584c11001d79e08d9da01d176e0b712e644981f2; docs/designs/051-competitive-benchmark.reviews/2026-11-26/approval-correctness.md sha256:5552b7c7c3c9ede87a126db4fe7573c1bdb4b1347d9f5d56d86cd53923976f9c
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 4; OD-2026-11-24-530, OD-2026-11-24-531, OD-2026-11-24-532, OD-2026-11-24-533
-
---------------------------------------------------------------------------------
 
 ## Overview
 

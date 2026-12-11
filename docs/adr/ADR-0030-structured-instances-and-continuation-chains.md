@@ -1,4 +1,13 @@
-# ADR-0030 — Structured instances share the reducer and continuation creates an explicit chain
+---
+title: "Architecture decision 0030: Structured instances share the reducer and continuation creates an explicit chain"
+type: decision
+area: architecture
+number: 0030
+status: accepted
+date: 2026-10-14
+---
+
+# Architecture decision 0030: Structured instances share the reducer and continuation creates an explicit chain
 
 Status: **Accepted architecture with version decision superseded by ADR-0032; implementation and release evidence pending** | Date: 2026-10-14 | Feature: 014 | Refines ADR-0003, ADR-0005, ADR-0010 and ADR-0015
 

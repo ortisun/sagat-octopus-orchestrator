@@ -1,4 +1,13 @@
-# ADR-0121: A namespace supply-chain policy gates publication, and a malicious-package advisory stops leases
+---
+title: "Architecture decision 0121: A namespace supply-chain policy gates publication, and a malicious-package advisory stops leases"
+type: decision
+area: architecture
+number: 0121
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0121: A namespace supply-chain policy gates publication, and a malicious-package advisory stops leases
 
 **Status:** Accepted (2026-11-26, delegate (OD-2026-11-24-4), Owner decision 2026-11-24-312), with the approval of design 046; proposed 2026-11-24
 **Decided by:** agent proposal (design 046, 2026-11-24, revised after review rounds 1 to 3 and the re-reads of 2026-11-26), accepted on 2026-11-26 under Owner decision 2026-11-24-4 with the approval of design 046 at `cd82af93` (Owner decision 2026-11-24-312), on the approval rule of Owner decision 2026-11-25-2

@@ -1,4 +1,13 @@
-# ADR-0095: The last step-log records of an attempt ride on its report
+---
+title: "Architecture decision 0095: The last step-log records of an attempt ride on its report"
+type: decision
+area: architecture
+number: 0095
+status: accepted
+date: 2026-11-20
+---
+
+# Architecture decision 0095: The last step-log records of an attempt ride on its report
 
 **Status:** Accepted (2026-11-20, OD-2026-11-20-15)
 **Decided by:** owner. The owner chose the direction (OD-2026-11-19-1, O041-036 option (d), "Redesenhar (CompleteStep)"); this text is the

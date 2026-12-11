@@ -1,3 +1,10 @@
+---
+title: "Research: step logs per run (design 041)"
+type: record
+area: specs
+date: 2026-11-13
+---
+
 # Research: step logs per run (design 041)
 
 Registers of the design [docs/specs/041-step-logs/design.md](design.md). Append-only:

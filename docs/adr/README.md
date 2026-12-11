@@ -1,3 +1,11 @@
+---
+title: "Architecture Decision Records"
+type: index
+area: adr
+date: 2026-10-17
+summary: "One file per decision, ADR-NNNN-<slug>.md, numbered in the order they are taken."
+---
+
 # Architecture Decision Records
 
 One file per decision, `ADR-NNNN-<slug>.md`, numbered in the order they are taken. Start from [TEMPLATE.md](TEMPLATE.md) or run `/adr`.

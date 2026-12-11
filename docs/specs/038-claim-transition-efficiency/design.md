@@ -1,10 +1,14 @@
+---
+title: "Claim and transition efficiency"
+type: design
+area: specs
+number: 038
+status: building
+date: 2026-11-12
+summary: "How feature 038 is built, claim and transition efficiency: the parts it changes, the decisions taken and what stays out."
+---
+
 # Claim and transition efficiency
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Draft
-*   **Date:** 2026-11-12
-
---------------------------------------------------------------------------------
 
 ## Overview
 

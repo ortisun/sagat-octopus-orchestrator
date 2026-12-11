@@ -1,3 +1,10 @@
+---
+title: "Feature 020 — Research: baseline, sources, decisions, gaps and owner questions"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Feature 020 — Research: baseline, sources, decisions, gaps and owner questions
 
 Baseline investigated on 2026-10-26 in the worktree `sagat-octopus-parity-specs` (branch

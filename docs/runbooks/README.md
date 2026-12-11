@@ -1,3 +1,11 @@
+---
+title: "Runbooks"
+type: index
+area: runbooks
+date: 2026-11-20
+summary: "How to operate each part of the platform: what to configure, what the alerts mean, how a failure shows and how to recover."
+---
+
 # Runbooks
 
 How to operate each part of the platform: what to configure, what the alerts mean, how a failure shows and how to

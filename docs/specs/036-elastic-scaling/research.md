@@ -1,3 +1,10 @@
+---
+title: "Research & Decisions: Elastic scaling driven by telemetry"
+type: record
+area: specs
+date: 2026-10-28
+---
+
 # Research & Decisions: Elastic scaling driven by telemetry
 
 Numbering: decisions `D1700`–`D1739`, gaps `G1700`–`G1718`, owner question `O1710` (O1700–O1709 are in the specification). The ranges were checked against `origin/*` and the sibling worktrees on 2026-10-28 (highest taken before: D1671, G1669, O1599, ADR-0071, migration `20261225000000`). Design records: ADR-0072, ADR-0073, ADR-0074 (proposed).

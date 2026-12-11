@@ -1,3 +1,10 @@
+---
+title: "Data model — feature 029"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data model — feature 029
 
 Proposed, not implemented. All tables are created by one additive migration whose timestamp is allocated at

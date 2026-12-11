@@ -1,3 +1,11 @@
+---
+title: "Roadmap with gates and dependencies"
+type: plan
+area: project
+date: 2026-10-07
+summary: "Feature033 adds Redis Streams to the0.3 release scope: selectable internal notification transport and an additional callback destination."
+---
+
 # Roadmap with gates and dependencies
 
 | Order | Feature | Demonstrable deliverable | Gate |

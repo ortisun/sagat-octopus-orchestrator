@@ -1,3 +1,10 @@
+---
+title: "Data Model: CLI, quickstarts, local testing and documentation"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Data Model: CLI, quickstarts, local testing and documentation
 
 ## Context

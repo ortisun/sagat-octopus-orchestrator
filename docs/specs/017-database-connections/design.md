@@ -1,3 +1,12 @@
+---
+title: "Implementation plan — 017 database connections"
+type: design
+area: specs
+number: 017
+date: 2026-10-17
+summary: "How feature 017 is built, implementation plan — 017 database connections: the parts it changes, the decisions taken and what stays out."
+---
+
 # Implementation plan — 017 database connections
 
 Status: Implemented and locally verified on 2026-10-17. Product scope and ADR-0035 approved by the user on 2026-10-16. See [verification.md](verification.md) for executed gates, reruns and limits.

@@ -1,6 +1,13 @@
-# Implementation Plan: 021 Integration resources, managed operations, variables and triggers
+---
+title: "Design: 021 Integration resources, managed operations, variables and triggers"
+type: design
+area: specs
+number: 021
+date: 2026-10-27
+summary: "How feature 021 is built, 021 Integration resources, managed operations, variables and triggers: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/021-integration-resources-triggers` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md)
+# Design: 021 Integration resources, managed operations, variables and triggers
 
 Status: Proposed — not started. Revised for build on 2026-11-24 against `develop` at `2c94064f`
 ([readiness review](research.md#readiness-review-2026-11-24), Decisions 021-001 to 021-021); the work is cut

@@ -1,4 +1,13 @@
-# Implementation Plan: Platform foundation and contracts
+---
+title: "Design: Platform foundation and contracts"
+type: design
+area: specs
+number: 001
+date: 2026-10-07
+summary: "How feature 001 is built, platform foundation and contracts: the parts it changes, the decisions taken and what stays out."
+---
+
+# Design: Platform foundation and contracts
 
 **Branch:** `001-platform-foundation` | **Date:** 2026-10-07 | **Spec:** [`spec.md`](spec.md)
 

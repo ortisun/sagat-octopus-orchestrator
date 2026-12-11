@@ -1,4 +1,13 @@
-# ADR-0035 — Reusable database connections and managed execution
+---
+title: "Architecture decision 0035: Reusable database connections and managed execution"
+type: decision
+area: architecture
+number: 0035
+status: accepted
+date: 2026-10-16
+---
+
+# Architecture decision 0035: Reusable database connections and managed execution
 
 Status: **Accepted — user approved implementation on 2026-10-16** | Date: 2026-10-16 | Feature: [017](../specs/017-database-connections/spec.md)
 

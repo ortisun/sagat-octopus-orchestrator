@@ -1,3 +1,10 @@
+---
+title: "Data Model: Platform foundation and contracts"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Data Model: Platform foundation and contracts
 
 ## Context

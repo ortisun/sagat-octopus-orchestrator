@@ -1,4 +1,13 @@
-# ADR-0003 — Declarative IR as visual and execution contract
+---
+title: "Architecture decision 0003: Declarative IR as visual and execution contract"
+type: decision
+area: architecture
+number: 0003
+status: accepted
+date: 2026-10-07
+---
+
+# Architecture decision 0003: Declarative IR as visual and execution contract
 
 Status: **Accepted for initial design** | Date: 2026-10-07
 

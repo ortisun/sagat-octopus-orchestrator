@@ -1,4 +1,13 @@
-# ADR-0014 — Transactions begin in a task of their own, because sqlx 0.9.0 can be cut off halfway
+---
+title: "Architecture decision 0014: Transactions begin in a task of their own, because sqlx 0.9.0 can be cut off halfway"
+type: decision
+area: architecture
+number: 0014
+status: accepted
+date: 2026-10-10
+---
+
+# Architecture decision 0014: Transactions begin in a task of their own, because sqlx 0.9.0 can be cut off halfway
 
 Status: **Accepted** | Date: 2026-10-10 | Feature: cross-cutting (found by `fault_events_webhooks_messaging`) | Supersedes nothing
 

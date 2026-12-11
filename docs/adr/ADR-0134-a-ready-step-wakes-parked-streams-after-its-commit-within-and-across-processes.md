@@ -1,4 +1,13 @@
-# ADR-0134: A ready step wakes parked streams after its commit, within and across processes
+---
+title: "Architecture decision 0134: A ready step wakes parked streams after its commit, within and across processes"
+type: decision
+area: architecture
+number: 0134
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0134: A ready step wakes parked streams after its commit, within and across processes
 
 **Status:** Accepted (2026-11-26, with design 052's approval)
 **Decided by:** agent proposal (design 052, first drafted as part B of design 051), accepted by delegate (OD-2026-11-24-4) once design 052's review was complete (its approval reports and Owner decisions 2026-11-24-525 to 2026-11-24-529)

@@ -1,4 +1,13 @@
-# Implementation Plan: Script registry, code editor and inline execution
+---
+title: "Design: Script registry, code editor and inline execution"
+type: design
+area: specs
+number: 005
+date: 2026-10-07
+summary: "How feature 005 is built, script registry, code editor and inline execution: the parts it changes, the decisions taken and what stays out."
+---
+
+# Design: Script registry, code editor and inline execution
 
 **Branch:** `005-inline-code-sandbox` | **Date:** 2026-10-07 | **Spec:** [`spec.md`](spec.md)
 

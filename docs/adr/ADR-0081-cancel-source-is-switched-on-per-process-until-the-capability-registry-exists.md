@@ -1,4 +1,13 @@
-# ADR-0081: `CANCEL_SOURCE` is switched on per process, engine first, until the instance-capability registry exists
+---
+title: "Architecture decision 0081: CANCELSOURCE is switched on per process, engine first, until the instance-capability registry exists"
+type: decision
+area: architecture
+number: 0081
+status: accepted
+date: 2026-11-13
+---
+
+# Architecture decision 0081: `CANCEL_SOURCE` is switched on per process, engine first, until the instance-capability registry exists
 
 **Status:** Accepted (2026-11-13, OD-2026-11-13-4; proposed 2026-11-06)
 **Decided by:** agent (task T018-057), after the correctness, security and architecture reviews of 2026-11-06; the owner has not accepted it. Whether the feature may be on by default before the registry exists is the owner's (G1989).

@@ -1,4 +1,13 @@
-# ADR-0132: The journal is partitioned by the month a run was created, a run owns its payloads, and a month is dropped only when every run in it is purged
+---
+title: "Architecture decision 0132: The journal is partitioned by the month a run was created, a run owns its payloads, and a month is dropped only when every run in it is purged"
+type: decision
+area: architecture
+number: 0132
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0132: The journal is partitioned by the month a run was created, a run owns its payloads, and a month is dropped only when every run in it is purged
 
 **Status:** Accepted (2026-11-26, with design 049's approval)
 **Decided by:** agent proposal (design 049); accepted by delegate (OD-2026-11-24-4) once design 049's review was complete (its approval reports and Owner decisions 2026-11-24-516 to 2026-11-24-518); the deletion it decides waits for constitution 5.1.0 (Owner decision 2026-11-25-3)

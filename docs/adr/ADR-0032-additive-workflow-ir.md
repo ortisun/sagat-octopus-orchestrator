@@ -1,4 +1,13 @@
-# ADR-0032 — Extend the existing workflow IR additively
+---
+title: "Architecture decision 0032: Extend the existing workflow IR additively"
+type: decision
+area: architecture
+number: 0032
+status: accepted
+date: 2026-10-14
+---
+
+# Architecture decision 0032: Extend the existing workflow IR additively
 
 Status: **Accepted architecture; implementation and release evidence pending** | Date: 2026-10-14 | Feature: 014 | Supersedes ADR-0030's separate IR v2 allocation and version-based dispatch only; refines ADR-0031's revision wording
 

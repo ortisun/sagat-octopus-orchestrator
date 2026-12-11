@@ -1,4 +1,13 @@
-# Implementation Plan: Performance, scalability and high availability
+---
+title: "Design: Performance, scalability and high availability"
+type: design
+area: specs
+number: 010
+date: 2026-10-07
+summary: "How feature 010 is built, performance, scalability and high availability: the parts it changes, the decisions taken and what stays out."
+---
+
+# Design: Performance, scalability and high availability
 
 **Branch:** `010-scalability-ha` | **Date:** 2026-10-07 | **Spec:** [`spec.md`](spec.md)
 

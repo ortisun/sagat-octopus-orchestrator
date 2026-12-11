@@ -1,3 +1,11 @@
+---
+title: "Architecture"
+type: index
+area: architecture
+date: 2026-11-20
+summary: "How the platform is built."
+---
+
 # Architecture
 
 How the platform is built. These pages describe the system as a whole; a single feature's design is in

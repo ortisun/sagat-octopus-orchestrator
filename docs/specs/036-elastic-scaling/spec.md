@@ -1,12 +1,17 @@
-# Feature Specification: Elastic scaling driven by telemetry
+---
+title: "Elastic scaling driven by telemetry"
+type: specification
+area: specs
+number: 036
+status: approved
+date: 2026-10-28
+summary: "What feature 036 does, elastic scaling driven by telemetry: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/036-elastic-scaling`
-
-**Created**: 2026-10-28
+# Elastic scaling driven by telemetry
 
 **Status**: Specification approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); not implemented
 
-**Input**: User description: "Specify horizontal and vertical scaling capabilities. Today a consumer of a queue or topic cannot be scaled by message lag, event reception and the other background roles have no scaling signal, and nothing can be sized from telemetry. The system must scale from telemetry that is configurable both by configuration and programmatically."
 
 ## Context and delivery boundary
 

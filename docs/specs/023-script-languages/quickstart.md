@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: Additional script languages (feature 023)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Validation quickstart: Additional script languages (feature 023)
 
 Status: proposed demo for the Definition of Done. Nothing below has been run: the images, targets and

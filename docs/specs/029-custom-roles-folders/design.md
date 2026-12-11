@@ -1,10 +1,16 @@
-# Implementation Plan: Custom roles, groups, folders and per-operation access lists
+---
+title: "Design: Custom roles, groups, folders and per-operation access lists"
+type: design
+area: specs
+number: 029
+date: 2026-10-27
+summary: "How feature 029 is built, custom roles, groups, folders and per-operation access lists: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/029-custom-roles-folders` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md)
+# Design: Custom roles, groups, folders and per-operation access lists
 
 Status: Proposed — not started.
 
-**Input**: `docs/specs/029-custom-roles-folders/spec.md`; decisions in [research.md](research.md); proposed
 [ADR-0064](../../adr/ADR-0064-access-grants-add-and-only-restricted-folders-and-operation-lists-narrow.md).
 Revised on 2026-10-26 after independent security and architecture reviews, and on 2026-10-27 after an
 architecture re-review (research.md, "Review findings" and "Re-review findings").

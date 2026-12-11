@@ -1,4 +1,13 @@
-# ADR-0033: Payload values are classified per field, and an unmarked field is personal data
+---
+title: "Architecture decision 0033: Payload values are classified per field, and an unmarked field is personal data"
+type: decision
+area: architecture
+number: 0033
+status: accepted
+date: 2026-10-16
+---
+
+# Architecture decision 0033: Payload values are classified per field, and an unmarked field is personal data
 
 **Status:** Accepted direction (owner decision, 2026-10-16); implemented in feature 016 and merged
 into the 0.2.0 checkpoint on 2026-10-26 after the final integration gates passed. Canary,

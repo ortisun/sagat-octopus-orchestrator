@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: Durable execution engine and scheduler"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Validation quickstart: Durable execution engine and scheduler
 
 Everything below was run against this repository. The pieces that are **not** built are listed at the end.

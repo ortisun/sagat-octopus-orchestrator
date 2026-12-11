@@ -1,3 +1,10 @@
+---
+title: "Bounded ChildRoot holder discovery for O705"
+type: record
+area: specs
+date: 2026-10-30
+---
+
 # Bounded ChildRoot holder discovery for O705
 
 Owner answer O705 selects a scheduler-tick sweeper with a separate transaction per native

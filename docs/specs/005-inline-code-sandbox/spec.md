@@ -1,4 +1,14 @@
-# Feature Specification: Script registry, code editor and inline execution
+---
+title: "Script registry, code editor and inline execution"
+type: specification
+area: specs
+number: 005
+status: built
+date: 2026-10-07
+summary: "What feature 005 does, script registry, code editor and inline execution: who it is for, the requirements and how success is measured."
+---
+
+# Script registry, code editor and inline execution
 
 **Feature Branch:** `005-inline-code-sandbox`  
 **Created:** 2026-10-07  

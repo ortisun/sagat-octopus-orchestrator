@@ -1,4 +1,12 @@
-# Tasks: Elastic scaling driven by telemetry (first delivery)
+---
+title: "Plan: Elastic scaling driven by telemetry (first delivery)"
+type: plan
+area: specs
+date: 2026-10-28
+summary: "The steps that build feature 036, elastic scaling driven by telemetry (first delivery), with the proof that closes each."
+---
+
+# Plan: Elastic scaling driven by telemetry (first delivery)
 
 **Input:** `docs/specs/036-elastic-scaling/spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md`, ADR-0072 to ADR-0074 (proposed).
 **Format:** `[ID] [P?] [US?] Description with exact paths`. IDs are `T036-NNN`. `[P]` means a different file and no dependency on an unfinished task. Run each phase's gates sequentially.

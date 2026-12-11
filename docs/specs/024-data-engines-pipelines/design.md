@@ -1,7 +1,13 @@
-# Implementation Plan: Data engines and pipelines
+---
+title: "Design: Data engines and pipelines"
+type: design
+area: specs
+number: 024
+date: 2026-10-27
+summary: "How feature 024 is built, data engines and pipelines: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/024-data-engines-pipelines` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md)
-**Input**: Feature specification from `docs/specs/024-data-engines-pipelines/spec.md`
+# Design: Data engines and pipelines
 
 Status: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision
 2026-11-24-1); Architecture decision 0058 accepted (delegate, Owner decision 2026-11-26-164); not started.

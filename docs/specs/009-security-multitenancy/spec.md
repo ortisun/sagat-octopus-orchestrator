@@ -1,4 +1,14 @@
-# Feature Specification: Security, isolation and multi-tenant governance
+---
+title: "Security, isolation and multi-tenant governance"
+type: specification
+area: specs
+number: 009
+status: built
+date: 2026-10-07
+summary: "What feature 009 does, security, isolation and multi-tenant governance: who it is for, the requirements and how success is measured."
+---
+
+# Security, isolation and multi-tenant governance
 
 **Feature Branch:** `009-security-multitenancy`  
 **Created:** 2026-10-07  

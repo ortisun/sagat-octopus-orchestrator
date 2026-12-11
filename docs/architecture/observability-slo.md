@@ -1,3 +1,11 @@
+---
+title: "Observability, SLOs and operations"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "runsstartedtotal, runsterminaltotal{status}, rundurationseconds, stepattemptstotal{outcome}, stepschedulelatencyseconds, queuelagseconds, leasesexpiredtotal, outboxpending,..."
+---
+
 # Observability, SLOs and operations
 
 ## OTel telemetry

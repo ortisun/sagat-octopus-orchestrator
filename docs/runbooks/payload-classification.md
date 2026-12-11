@@ -1,3 +1,11 @@
+---
+title: "Payload classification and audited disclosure"
+type: runbook
+area: runbooks
+date: 2026-10-24
+summary: "Feature 016 is under integration."
+---
+
 # Payload classification and audited disclosure
 
 Feature 016 is under integration. The implementation and focused evidence are recorded in

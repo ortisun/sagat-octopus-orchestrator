@@ -1,3 +1,11 @@
+---
+title: "Tasks — Rust SDK"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 034, tasks — Rust SDK, with the proof that closes each."
+---
+
 # Tasks — Rust SDK
 
 - [x] T034-001 Record scope, ADR-0070, constitution impact and public package/API contracts.

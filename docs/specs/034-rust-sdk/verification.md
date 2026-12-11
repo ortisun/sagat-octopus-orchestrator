@@ -1,3 +1,10 @@
+---
+title: "Incremental verification — Rust SDK"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Incremental verification — Rust SDK
 
 The SDK is an unreleased 0.3 candidate. No shared six-language conformance or full worker acceptance

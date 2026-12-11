@@ -1,3 +1,10 @@
+---
+title: "Verification — feature 017"
+type: record
+area: specs
+date: 2026-10-17
+---
+
 # Verification — feature 017
 
 This is a chronological record of implementation checkpoints. Statements about pending

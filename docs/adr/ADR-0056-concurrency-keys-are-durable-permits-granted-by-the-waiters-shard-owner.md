@@ -1,4 +1,13 @@
-# ADR-0056: Concurrency keys are durable permits taken after the run lock, and a queued run is granted oldest first by its own shard owner
+---
+title: "Architecture decision 0056: Concurrency keys are durable permits taken after the run lock, and a queued run is granted oldest first by its own shard owner"
+type: decision
+area: architecture
+number: 0056
+status: accepted
+date: 2026-11-13
+---
+
+# Architecture decision 0056: Concurrency keys are durable permits taken after the run lock, and a queued run is granted oldest first by its own shard owner
 
 **Status:** Accepted (2026-11-13, OD-2026-11-13-17: the owner's "Aceito tudo")
 **Decided by:** agent proposal, accepted by the owner on 2026-11-13 (OD-2026-11-13-17) (2026-10-26; revised after architecture review 2026-10-27)

@@ -1,3 +1,10 @@
+---
+title: "Decisions and evidence — feature033"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Decisions and evidence — feature033
 
 D033-001: owner explicitly selects optional Redis internal transport and additional Redis callback

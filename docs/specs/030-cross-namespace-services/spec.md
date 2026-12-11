@@ -1,12 +1,17 @@
-# Feature Specification: Cross-namespace service operations
+---
+title: "Cross-namespace service operations"
+type: specification
+area: specs
+number: 030
+status: approved
+date: 2026-10-27
+summary: "What feature 030 does, cross-namespace service operations: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/030-cross-namespace-services`
-
-**Created**: 2026-10-26
+# Cross-namespace service operations
 
 **Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); not implemented
 
-**Input**: Nexus-like service contracts within one tenant. A handler namespace publishes a named
 service whose operations have declared input and output schemas and a mode (`async` or `sync`). An
 endpoint registry maps the service to its handler namespace and to the workflow that handles each
 operation. A workflow in another namespace of the same tenant calls an operation through a new caller

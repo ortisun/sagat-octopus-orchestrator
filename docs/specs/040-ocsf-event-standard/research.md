@@ -1,3 +1,10 @@
+---
+title: "Research: OCSF as the standard schema for security and audit events (design 040)"
+type: record
+area: specs
+date: 2026-11-26
+---
+
 # Research: OCSF as the standard schema for security and audit events (design 040)
 
 The registers of design 040 (`docs/specs/040-ocsf-event-standard/design.md`). Append-only: an entry is never renumbered;

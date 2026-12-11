@@ -1,4 +1,13 @@
-# ADR-0067: A cell has one writable region at a time, fails over active-passive by an operator's activation, and fences everything granted before it with a region epoch
+---
+title: "Architecture decision 0067: A cell has one writable region at a time, fails over active-passive by an operator's activation, and fences everything granted before it with a region epoch"
+type: decision
+area: architecture
+number: 0067
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0067: A cell has one writable region at a time, fails over active-passive by an operator's activation, and fences everything granted before it with a region epoch
 
 **Status:** Accepted (2026-11-24; confirmed by the coordinating session, Owner decision 2026-11-24-514). Constitution 5.0.0's "Regions" bullet admits standby regions with fenced active-passive failover, offered for production only after the drill report and the commit-latency benchmark; those reports are this decision's release gate. The evidence the constitution's Governance asks of an ADR that diverges from an accepted one (benchmark data, failure tests) is a release gate of feature 032, not a gate of this decision: feature 032 is not released until the region drill report and the commit-latency benchmark of Task T032-063 are in the Evidence section below. ADR-0009 carries the "superseded in part" line from today. Until 2026-11-24 the status read: "Proposed. The owner may accept the direction so that implementation can start; the status `Accepted`, ADR-0009's 'Superseded in part by ADR-0067' line and the constitution amendment below wait for the region drill report and the commit-latency benchmark" (feature 032, D1592, T032-063).
 **Decided by:** agent proposal (2026-10-26); revised after independent architecture review (2026-10-27); accepted on 2026-11-24, delegate (Owner decision 2026-11-24-4), Owner decision 2026-11-24-507, after the owner decided the constitution amendment it needed (Owner decision 2026-11-24-2: "single region" becomes one writable region per cell with fenced failover, constitution 5.0.0). Reason: of the five options it weighs, it is the only one that keeps one authority per cell, reuses the lease and fence model, and needs no consensus service of the platform's own; waiting for the evidence before accepting would leave the build without a fixed design while the evidence can only come from the build

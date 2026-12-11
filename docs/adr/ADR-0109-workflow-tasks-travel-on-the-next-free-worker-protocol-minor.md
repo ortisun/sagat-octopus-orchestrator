@@ -1,4 +1,13 @@
-# ADR-0109: Workflow tasks, worker queries and replay checks travel on the next free worker-protocol minor, as additive messages
+---
+title: "Architecture decision 0109: Workflow tasks, worker queries and replay checks travel on the next free worker-protocol minor, as additive messages"
+type: decision
+area: architecture
+number: 0109
+status: proposed
+date: 2026-11-24
+---
+
+# Architecture decision 0109: Workflow tasks, worker queries and replay checks travel on the next free worker-protocol minor, as additive messages
 
 **Status:** Proposed
 **Decided by:** agent (Claude Code, design 044), under the owner's delegation (OD-2026-11-20-6, OD-2026-11-24-4) and the register rule of OD-2026-11-15-8; no person has reviewed it

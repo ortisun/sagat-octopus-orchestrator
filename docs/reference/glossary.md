@@ -1,3 +1,11 @@
+---
+title: "Glossary"
+type: reference
+area: reference
+date: 2026-10-07
+summary: "Glossary"
+---
+
 # Glossary
 
 - **Workflow Definition:** versionable logical design of the process.

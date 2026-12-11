@@ -1,4 +1,13 @@
-# ADR-0024 — Go and Java use signed v3 artifacts and dedicated trusted hosts
+---
+title: "Architecture decision 0024: Go and Java use signed v3 artifacts and dedicated trusted hosts"
+type: decision
+area: architecture
+number: 0024
+status: accepted
+date: 2026-10-12
+---
+
+# Architecture decision 0024: Go and Java use signed v3 artifacts and dedicated trusted hosts
 
 Status: **Accepted; native ARM64 and AMD64 startup proofs verified** | Date:
 2026-10-12 | Feature: 005

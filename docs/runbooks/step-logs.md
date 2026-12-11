@@ -1,3 +1,11 @@
+---
+title: "Runbook: step logs (feature 041)"
+type: runbook
+area: runbooks
+date: 2026-11-20
+summary: "Operational notes for the step logs of design 041 (docs/specs/041-step-logs/design.md): the lines a step's code writes to its logger, stored per attempt beside the journal with ceilings and a..."
+---
+
 # Runbook: step logs (feature 041)
 
 Operational notes for the step logs of design 041 (`docs/specs/041-step-logs/design.md`): the lines a step's code writes to

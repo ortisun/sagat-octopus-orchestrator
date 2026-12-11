@@ -1,3 +1,10 @@
+---
+title: "Research and registers: package dependencies for TypeScript and Python scripts (design 046)"
+type: record
+area: specs
+date: 2026-11-24
+---
+
 # Research and registers: package dependencies for TypeScript and Python scripts (design 046)
 
 The design is [docs/specs/046-script-dependencies/design.md](design.md). This file holds

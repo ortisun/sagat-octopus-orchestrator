@@ -1,4 +1,13 @@
-# ADR-0004 — At-least-once semantics for external effects
+---
+title: "Architecture decision 0004: At-least-once semantics for external effects"
+type: decision
+area: architecture
+number: 0004
+status: accepted
+date: 2026-10-07
+---
+
+# Architecture decision 0004: At-least-once semantics for external effects
 
 Status: **Accepted for initial design** | Date: 2026-10-07
 

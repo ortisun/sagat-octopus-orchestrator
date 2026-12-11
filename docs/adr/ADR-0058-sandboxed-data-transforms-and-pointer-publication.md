@@ -1,4 +1,13 @@
-# ADR-0058: Engine-local data transforms run in per-attempt sandboxes over immutable snapshots, and assets are published by an atomic PostgreSQL pointer
+---
+title: "Architecture decision 0058: Engine-local data transforms run in per-attempt sandboxes over immutable snapshots, and assets are published by an atomic PostgreSQL pointer"
+type: decision
+area: architecture
+number: 0058
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0058: Engine-local data transforms run in per-attempt sandboxes over immutable snapshots, and assets are published by an atomic PostgreSQL pointer
 
 **Status:** Accepted (2026-11-26, delegate under Owner decision 2026-11-24-4; recorded as Owner decision 2026-11-26-164). Proposed 2026-10-26.
 **Decided by:** agent proposal (2026-10-26; revised 2026-10-27 after the architecture review and coordinator decisions). Revised against `develop` on 2026-11-26 after an independent audit of feature 024: the data containers are requested through the sandbox runner's attempt API of [Architecture decision 0079](ADR-0079-the-lake-runner-asks-the-sandbox-runner-for-an-attempt-never-for-a-container.md) instead of being started by the process that claims the task, feature 035's lake runner path is reused wherever it applies, and Owner questions 1240 to 1243 are decided (Owner decisions 2026-11-26-160 to 2026-11-26-163). Accepted the same day by the coordinating session under the owner's delegation; the owner may overrule it by a later decision. Corrected 2026-11-27 after the correctness review of feature 024 (Decision 024-016 of its research): decision 4 now states what binds the audit to the bytes and what the digest comparison proves, decision 9 how a step source is classified and that a `dataQuery` never reads a feature 017 database result, and decision 10 which other records are protected and that the API justification stays charged (Decisions 024-016 and 024-017; delegate row OD-2026-11-27-242, requested); the direction of the decision is unchanged.

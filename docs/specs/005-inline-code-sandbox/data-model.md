@@ -1,3 +1,10 @@
+---
+title: "Data Model: Script registry, code editor and inline execution"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Data Model: Script registry, code editor and inline execution
 
 ## Context

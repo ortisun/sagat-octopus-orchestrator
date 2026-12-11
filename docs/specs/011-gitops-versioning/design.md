@@ -1,4 +1,13 @@
-# Implementation Plan: GitOps, versioning and definition promotion
+---
+title: "Design: GitOps, versioning and definition promotion"
+type: design
+area: specs
+number: 011
+date: 2026-10-07
+summary: "How feature 011 is built, GitOps, versioning and definition promotion: the parts it changes, the decisions taken and what stays out."
+---
+
+# Design: GitOps, versioning and definition promotion
 
 **Branch:** `feature/011-gitops-versioning` | **Date:** 2026-10-07 | **Spec:** [`spec.md`](spec.md)
 

@@ -1,3 +1,10 @@
+---
+title: "Data model — feature 030 cross-namespace service operations"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data model — feature 030 cross-namespace service operations
 
 Proposed, not implemented. Table and column names are design names; exact migration timestamps are

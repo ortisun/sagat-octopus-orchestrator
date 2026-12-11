@@ -1,6 +1,13 @@
-# Implementation Plan: Compensation safety
+---
+title: "Design: Compensation safety"
+type: design
+area: specs
+number: 037
+date: 2026-11-01
+summary: "How feature 037 is built, compensation safety: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/037-compensation-safety` (isolated implementation checkout) | **Date**: 2026-11-01 | **Spec**: [spec.md](spec.md)
+# Design: Compensation safety
 
 **Status**: delivery-1 design and implementation approved by owner on 2026-11-01; delivery-1 implementation locally validated; US04 remains open.
 Prepared on `develop@6b6f0fa4bb7b622c960e9d149a4b78785ad0647b`. Existing work is preserved;

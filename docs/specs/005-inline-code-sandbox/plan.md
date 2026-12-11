@@ -1,4 +1,12 @@
-# Tasks: Script registry, code editor and inline execution
+---
+title: "Plan: Script registry, code editor and inline execution"
+type: plan
+area: specs
+date: 2026-10-07
+summary: "The steps that build feature 005, script registry, code editor and inline execution, with the proof that closes each."
+---
+
+# Plan: Script registry, code editor and inline execution
 
 **Input:** `docs/specs/005-inline-code-sandbox/spec.md`, `plan.md`, `research.md`, `data-model.md`, contracts from 001.
 **Format:** `[ID] [P?] [US?] Description with exact paths`. Run each phase's gates sequentially.

@@ -1,3 +1,10 @@
+---
+title: "Data model — feature 017"
+type: record
+area: specs
+date: 2026-10-17
+---
+
 # Data model — feature 017
 
 ## Secret provider lifecycle

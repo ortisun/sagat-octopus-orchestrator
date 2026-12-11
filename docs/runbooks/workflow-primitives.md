@@ -1,3 +1,11 @@
+---
+title: "Workflow primitives: operating and validating the current build"
+type: runbook
+area: runbooks
+date: 2026-10-15
+summary: "The public workflow document remains additive sagat-octopus-orchestrator.io/v1."
+---
+
 # Workflow primitives: operating and validating the current build
 
 The public workflow document remains additive `sagat-octopus-orchestrator.io/v1`. Bounded

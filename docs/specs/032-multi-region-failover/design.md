@@ -1,11 +1,17 @@
-# Implementation Plan: Multi-region replication and active-passive failover
+---
+title: "Design: Multi-region replication and active-passive failover"
+type: design
+area: specs
+number: 032
+date: 2026-10-27
+summary: "How feature 032 is built, multi-region replication and active-passive failover: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/032-multi-region-failover` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md)
+# Design: Multi-region replication and active-passive failover
 
 Status: approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision 2026-11-24-1), not
 started. Until 2026-11-24 this line read "Proposed — not started".
 
-**Input**: [spec.md](spec.md), [research.md](research.md),
 [ADR-0067](../../adr/ADR-0067-a-cell-has-one-writable-region-and-fails-over-by-a-fenced-epoch.md) (accepted
 2026-11-24). The gate "Implementation MUST NOT start before the owner answers O1560" is lifted: the owner answered it
 (Owner decision 2026-11-24-2, constitution 5.0.0). Implementation starts after the constitution 5.0.0 amendment is

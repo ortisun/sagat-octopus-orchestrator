@@ -1,3 +1,10 @@
+---
+title: "Data model — feature 019 (proposed)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data model — feature 019 (proposed)
 
 Corrected 2026-11-24 ([research](research.md#corrections-and-decisions-of-2026-11-24)): detached timeouts are unknown

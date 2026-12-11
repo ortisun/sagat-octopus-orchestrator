@@ -1,3 +1,11 @@
+---
+title: "Runbook: observability (feature 008)"
+type: runbook
+area: runbooks
+date: 2026-10-11
+summary: "For the people who run the platform."
+---
+
 # Runbook: observability (feature 008)
 
 For the people who run the platform. It covers what the platform exports, how to see it, the conditions of the platform itself (not of a namespace: those are in [`alerts.md`](alerts.md)), and what to do when the telemetry is the thing that is wrong. Design: [ADR-0017](../adr/ADR-0017-telemetry-is-derived-from-the-journal-and-conditions-are-found-by-looking.md); decisions: [`docs/specs/008-observability-operations/research.md`](../specs/008-observability-operations/research.md).

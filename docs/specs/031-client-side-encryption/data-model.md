@@ -1,3 +1,10 @@
+---
+title: "Data model: client-side payload encryption"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data model: client-side payload encryption
 
 Draft; nothing is migrated. One additive migration, `crates/infra-postgres/migrations/<timestamp>_payload_encoding.up.sql`

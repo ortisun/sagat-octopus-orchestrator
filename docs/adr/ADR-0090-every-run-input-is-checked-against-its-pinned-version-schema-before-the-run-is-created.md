@@ -1,4 +1,13 @@
-# ADR-0090: Every run input is checked against its pinned version's schema before the run is created
+---
+title: "Architecture decision 0090: Every run input is checked against its pinned version's schema before the run is created"
+type: decision
+area: architecture
+number: 0090
+status: accepted
+date: 2026-11-14
+---
+
+# Architecture decision 0090: Every run input is checked against its pinned version's schema before the run is created
 
 **Status:** Accepted (2026-11-14, OD-2026-11-14-15); refined by ADR-0092 (accepted 2026-11-16, OD-2026-11-16-4)
 **Decided by:** owner: that every start is validated in 0.3.0 (OD-2026-11-14-2), the mode (OD-2026-11-14-8), runs in progress (OD-2026-11-14-9), with-start (OD-2026-11-14-10), schemas that do not compile (OD-2026-11-14-11) and the supported subset with a validator of the platform (OD-2026-11-14-14). The mechanism is an agent's proposal, revised after four rounds of architecture, security and correctness review of design 043 on 2026-11-14.

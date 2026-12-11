@@ -1,3 +1,10 @@
+---
+title: "Research: OpenTelemetry for the three signals, and OpenBao as the key and secret authority (design 015)"
+type: record
+area: specs
+date: 2026-11-26
+---
+
 # Research: OpenTelemetry for the three signals, and OpenBao as the key and secret authority (design 015)
 
 The registers of design 015 (`docs/specs/015-opentelemetry-and-openbao/design.md`). Append-only.

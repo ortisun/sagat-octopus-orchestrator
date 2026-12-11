@@ -1,4 +1,13 @@
-# ADR-0123: Hub integrations are signed data that specialise closed operation kinds, and are imported as pinned versions
+---
+title: "Architecture decision 0123: Hub integrations are signed data that specialise closed operation kinds, and are imported as pinned versions"
+type: decision
+area: architecture
+number: 0123
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0123: Hub integrations are signed data that specialise closed operation kinds, and are imported as pinned versions
 
 **Status:** Accepted (2026-11-26, delegate (OD-2026-11-24-4), Owner decision 2026-11-24-320), with the approval of design 047; proposed 2026-11-24
 **Decided by:** agent proposal (design 047, 2026-11-24, revised after review rounds 1 and 2), revised after the re-reads of 2026-11-26; accepted on 2026-11-26 under Owner decision 2026-11-24-4 with the approval of design 047 at `6a57e37d` (Owner decision 2026-11-24-320)

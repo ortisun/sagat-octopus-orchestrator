@@ -1,4 +1,13 @@
-# ADR-0017 — Telemetry is derived from the journal, never produced on the write path; conditions that need a person are found by looking
+---
+title: "Architecture decision 0017: Telemetry is derived from the journal, never produced on the write path; conditions that need a person are found by looking"
+type: decision
+area: architecture
+number: 0017
+status: accepted
+date: 2026-10-11
+---
+
+# Architecture decision 0017: Telemetry is derived from the journal, never produced on the write path; conditions that need a person are found by looking
 
 Status: **Accepted** | Date: 2026-10-11 | Feature: 008 | Builds on ADR-0002 (PostgreSQL is the authority; the outbox carries obligations), ADR-0008 (what is shown of a run is derived from the persisted history, not from ephemeral telemetry) and ADR-0012 (events and deliveries are rows); changes none of them
 

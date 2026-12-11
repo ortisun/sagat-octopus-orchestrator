@@ -1,4 +1,13 @@
-# ADR-0107: Effects from code are leased steps in a code profile whose risk metadata the publisher owns, and a saga opened from code is planned by the engine
+---
+title: "Architecture decision 0107: Effects from code are leased steps in a code profile whose risk metadata the publisher owns, and a saga opened from code is planned by the engine"
+type: decision
+area: architecture
+number: 0107
+status: proposed
+date: 2026-11-24
+---
+
+# Architecture decision 0107: Effects from code are leased steps in a code profile whose risk metadata the publisher owns, and a saga opened from code is planned by the engine
 
 **Status:** Proposed
 **Decided by:** agent (Claude Code, design 044), under the owner's delegation (OD-2026-11-20-6 for Owner questions 044-007 and 044-010; OD-2026-11-24-4 for the acceptance); no person has reviewed it

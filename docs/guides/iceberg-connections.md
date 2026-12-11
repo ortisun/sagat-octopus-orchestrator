@@ -1,3 +1,11 @@
+---
+title: "Connect an Apache Iceberg catalog and test it"
+type: guide
+area: guides
+date: 2026-11-09
+summary: "An Iceberg connection tells the platform which catalog and which object store a lake step writes to, and with which credentials."
+---
+
 # Connect an Apache Iceberg catalog and test it
 
 An Iceberg connection tells the platform which catalog and which object store a lake step writes to, and with which

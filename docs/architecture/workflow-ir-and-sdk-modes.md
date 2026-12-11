@@ -1,3 +1,11 @@
+---
+title: "Authoring model: IR, SDK, inline scripts and execution graph"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "The first two modes are built."
+---
+
 # Authoring model: IR, SDK, inline scripts and execution graph
 
 ## Three experiences, a single engine

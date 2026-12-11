@@ -1,4 +1,13 @@
-# ADR-0061: A link carries one narrow capability: an anonymous submitter may only submit its form, and a decision link never authorizes a decision
+---
+title: "Architecture decision 0061: A link carries one narrow capability: an anonymous submitter may only submit its form, and a decision link never authorizes a decision"
+type: decision
+area: architecture
+number: 0061
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0061: A link carries one narrow capability: an anonymous submitter may only submit its form, and a decision link never authorizes a decision
 
 **Status:** Accepted (2026-11-24) with the amendments of 2026-11-24 below; delegate (OD-2026-11-24-4). No evidence
 exists yet: acceptance is of the decision for implementation in release 0.3.0, as Architecture decision 0090 was accepted

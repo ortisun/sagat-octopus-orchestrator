@@ -1,3 +1,11 @@
+---
+title: "Platform-foundation specification contracts"
+type: index
+area: specs
+date: 2026-10-30
+summary: "Feature 001 design artifacts and shared wire/schema contracts."
+---
+
 # Platform-foundation specification contracts
 
 ## Overview

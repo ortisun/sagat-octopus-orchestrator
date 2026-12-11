@@ -1,3 +1,11 @@
+---
+title: "Documentation"
+type: index
+area: home
+date: 2026-11-20
+summary: "This folder holds the documents of Sagat Octopus Orchestrator: what the platform must do, how it is built, how to run it, and why each decision was taken."
+---
+
 # Documentation
 
 This folder holds the documents of Sagat Octopus Orchestrator: what the platform must do, how it is built, how to run

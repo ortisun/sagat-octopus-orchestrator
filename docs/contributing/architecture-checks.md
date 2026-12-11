@@ -1,3 +1,11 @@
+---
+title: "Architecture principles and how they are kept"
+type: guide
+area: contributing
+date: 2026-10-17
+summary: "Source of the principles: the constitution."
+---
+
 # Architecture principles and how they are kept
 
 Source of the principles: the constitution. This page says how a principle becomes a structure, a record and a check.

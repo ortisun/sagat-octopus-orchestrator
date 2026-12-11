@@ -1,3 +1,10 @@
+---
+title: "Contracts of feature 041 (step logs)"
+type: record
+area: specs
+date: 2026-11-15
+---
+
 # Contracts of feature 041 (step logs)
 
 What T041-3 copies into `contracts/worker.proto` (and its six SDK copies) and into

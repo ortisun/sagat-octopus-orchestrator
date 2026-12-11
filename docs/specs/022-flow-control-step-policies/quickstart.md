@@ -1,3 +1,10 @@
+---
+title: "Quickstart (validation guide): flow control and step policies"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Quickstart (validation guide): flow control and step policies
 
 **Nothing in this guide runs today.** It is the reproducible demo the Definition of Done requires once the

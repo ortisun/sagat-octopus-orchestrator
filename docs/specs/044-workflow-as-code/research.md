@@ -1,3 +1,10 @@
+---
+title: "Research: workflow as code (design 044)"
+type: record
+area: specs
+date: 2026-11-24
+---
+
 # Research: workflow as code (design 044)
 
 Registers of decisions (`D044-…`), gaps (`G044-…`) and owner questions (`O044-…`) for

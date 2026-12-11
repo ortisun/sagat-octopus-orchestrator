@@ -1,3 +1,10 @@
+---
+title: "Data Model: Triggers, webhooks, messaging and correlation"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Data Model: Triggers, webhooks, messaging and correlation
 
 ## Context

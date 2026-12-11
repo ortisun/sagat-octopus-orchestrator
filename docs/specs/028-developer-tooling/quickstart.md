@@ -1,3 +1,10 @@
+---
+title: "Quickstart — feature 028 (planned demo)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Quickstart — feature 028 (planned demo)
 
 Nothing below runs today: the commands, files and outputs are the demo the implementation must make reproducible

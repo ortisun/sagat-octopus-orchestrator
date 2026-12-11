@@ -1,4 +1,13 @@
-# ADR-0073: Connector partitions are shared by rank among the replicas that read them, and a connector's lag says why it is not draining
+---
+title: "Architecture decision 0073: Connector partitions are shared by rank among the replicas that read them, and a connector's lag says why it is not draining"
+type: decision
+area: architecture
+number: 0073
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0073: Connector partitions are shared by rank among the replicas that read them, and a connector's lag says why it is not draining
 
 **Status:** Accepted (2026-11-24) for implementation; the evidence section is filled when the tests it names have run
 **Decided by:** agent proposal for the owner's review; the owner asked for lag-based consumer scaling; O1701 was decided on 2026-11-24 as recommended (delegate, Owner decision 2026-11-20-6, Owner decision 2026-11-24-501). Accepted on 2026-11-24, delegate (Owner decision 2026-11-24-4), Owner decision 2026-11-24-505: positions in PostgreSQL keep the admission and the offset in one commit, which a consumer group cannot. Refined at acceptance: the rank share is switched on through an instance-registry capability only when no process without it is live (Architecture decision 0082; `docs/specs/036-elastic-scaling/research.md`, D036-004), so the unbalanced rolling upgrade named under Consequences does not happen

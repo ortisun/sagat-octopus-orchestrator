@@ -1,3 +1,10 @@
+---
+title: "Validation report of feature 041 (step logs)"
+type: record
+area: specs
+date: 2026-11-19
+---
+
 # Validation report of feature 041 (step logs)
 
 Measurements of design 041 ([docs/specs/041-step-logs/design.md](design.md)) against its

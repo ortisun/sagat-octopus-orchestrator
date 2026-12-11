@@ -1,3 +1,10 @@
+---
+title: "Quickstart — internal apps (planned demo)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Quickstart — internal apps (planned demo)
 
 **Nothing here runs today.** This is the reproducible demo the Definition of Done asks for, written

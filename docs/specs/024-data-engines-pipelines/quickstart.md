@@ -1,3 +1,10 @@
+---
+title: "Quickstart — data engines and pipelines (planned demo)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Quickstart — data engines and pipelines (planned demo)
 
 This is the reproducible demonstration that closes the Definition of Done for feature 024 (SC-024-016,

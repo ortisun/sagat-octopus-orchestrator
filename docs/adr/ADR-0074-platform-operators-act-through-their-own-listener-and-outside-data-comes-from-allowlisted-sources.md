@@ -1,4 +1,13 @@
-# ADR-0074: Platform operators act through their own listener and principal, and outside data comes from allowlisted, read-only sources
+---
+title: "Architecture decision 0074: Platform operators act through their own listener and principal, and outside data comes from allowlisted, read-only sources"
+type: decision
+area: architecture
+number: 0074
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0074: Platform operators act through their own listener and principal, and outside data comes from allowlisted, read-only sources
 
 **Status:** Accepted (2026-11-24) for implementation; O1710 was decided for option 1 (delegate, Owner decision 2026-11-20-6, Owner decision 2026-11-24-504); accepted under Owner decision 2026-11-24-4 (Owner decision 2026-11-24-505) because it is the only option in which the tenant listener can never create or accept an operator. Corrected at acceptance: the existing token verification holds one audience per process, so the operator listener builds a second verifier and the development identity provider a second issuer configuration (`docs/specs/036-elastic-scaling/research.md`, D036-005); the audit code cited under Evidence is now at `crates/domain/src/audit.rs:584` and `:607-654`
 **Decided by:** agent proposal for the owner's review; the owner decided that the platform pulls outside data by configuration, operator-only (O1707), that tenants never define policies (O1703), and that the management interface is a REST contract and an operator CLI (O1708)

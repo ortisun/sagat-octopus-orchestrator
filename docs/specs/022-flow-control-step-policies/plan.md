@@ -1,6 +1,12 @@
-# Tasks: Flow control and step policies
+---
+title: "Plan: Flow control and step policies"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 022, flow control and step policies, with the proof that closes each."
+---
 
-**Input**: `docs/specs/022-flow-control-step-policies/` (spec, plan, research, data-model, contracts, quickstart)
+# Plan: Flow control and step policies
 
 Status: Proposed — not started. A task is checked only when its named evidence has been run and recorded
 (constitution VIII).

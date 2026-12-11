@@ -1,4 +1,14 @@
-# Feature Specification: Distributed observability and operations
+---
+title: "Distributed observability and operations"
+type: specification
+area: specs
+number: 008
+status: built
+date: 2026-10-07
+summary: "What feature 008 does, distributed observability and operations: who it is for, the requirements and how success is measured."
+---
+
+# Distributed observability and operations
 
 **Feature Branch:** `008-observability-operations`  
 **Created:** 2026-10-07  

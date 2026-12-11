@@ -1,16 +1,14 @@
+---
+title: "The Studio catch-up: every executable node kind, the approvals inbox, the audit log"
+type: design
+area: specs
+number: 050
+status: approved
+date: 2026-11-25
+summary: "How feature 050 is built, the Studio catch-up: every executable node kind, the approvals inbox, the audit log: the parts it changes, the decisions taken and what stays out."
+---
+
 # The Studio catch-up: every executable node kind, the approvals inbox, the audit log
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-26
-*   **Reviewed-commit:** 34a282d5e36e93ae99d939852ddb1eb51617fd7d
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.332
-*   **Reports:** docs/designs/050-studio-catch-up.reviews/2026-11-26/approval/reread-4-egm-review.md sha256:b5bdcec26c6cb7e39daaf180ace0186a3ba137fd6001d22a57e6b0ad13801a65; docs/designs/050-studio-catch-up.reviews/2026-11-26/approval/reread-6-architecture.md sha256:ef984e643bf1a83d275c8423ea7f8fd671bee09661dc6115d1d651cb5c968478; docs/designs/050-studio-catch-up.reviews/2026-11-26/approval/reread-18-security.md sha256:c642db2b442463ea1c55c7f5f7986b3c7c74dccc7bfa98116f356bca798cf65e; docs/designs/050-studio-catch-up.reviews/2026-11-26/approval/reread-4-correctness.md sha256:dca4da63e2bab9438b265a2b2ad0886d700cf9b3d2b62afab6b56e9ddf1eff3e
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 2; OD-2026-11-26-900, OD-2026-11-26-901
-
---------------------------------------------------------------------------------
 
 ## Overview
 

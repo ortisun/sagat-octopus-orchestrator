@@ -1,3 +1,10 @@
+---
+title: "Dormant native ChildRoot Acquire"
+type: record
+area: specs
+date: 2026-10-29
+---
+
 # Dormant native ChildRoot Acquire
 
 Scope: the Acquire half of D706–D713/D715, after Vacate merge `06b95c7f`.

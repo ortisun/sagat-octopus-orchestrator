@@ -1,3 +1,10 @@
+---
+title: "Compensation safety — proposed state model"
+type: record
+area: specs
+date: 2026-11-01
+---
+
 # Compensation safety — proposed state model
 
 Status: delivery-1 design; no database migration or runtime change has been applied.

@@ -1,8 +1,14 @@
-# Feature Specification: Flow control and step policies
+---
+title: "Flow control and step policies"
+type: specification
+area: specs
+number: 022
+status: approved
+date: 2026-10-27
+summary: "What feature 022 does, flow control and step policies: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/022-flow-control-step-policies`
-
-**Created**: 2026-10-26
+# Flow control and step policies
 
 **Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); not implemented
 
@@ -23,7 +29,6 @@ decisions 3 and 5 (accepted) is proposed as
 [ADR-0089](../../adr/ADR-0089-a-gated-step-waits-outside-ready-and-one-fenced-grant-routine-serves-every-waiter-by-key.md)
 and needs the owner. ADR-0056 and ADR-0088 were accepted on 2026-11-13 (OD-2026-11-13-17).
 
-**Input**: Bring Windmill/Temporal flow control to the platform without changing its execution model: a
 declared **step result cache** (key = canonical input digest + pinned identity + scope, TTL, retained and
 classified entries, journaled hits, explicit invalidation); **early return** of a workflow's declared
 result to waiting callers before trailing steps finish; a workflow **`onFailure` handler** (node region or

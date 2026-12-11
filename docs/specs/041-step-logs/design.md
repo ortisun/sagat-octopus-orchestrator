@@ -1,17 +1,14 @@
+---
+title: "Step logs per run"
+type: design
+area: specs
+number: 041
+status: building
+date: 2026-11-13
+summary: "How feature 041 is built, step logs per run: the parts it changes, the decisions taken and what stays out."
+---
+
 # Step logs per run
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-21
-*   **Reviewed-commit:** 543417134ff7ebda70a96690329bb95ddde55c8c
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.329
-*   **Reports:** docs/designs/041-step-logs.reviews/2026-11-20-approval/final/egm-review.md sha256:3d374d4b722d069716796572818b5c11a29d48b1b9e16a470ad631cb84f562c3; docs/designs/041-step-logs.reviews/2026-11-20-approval/final/architecture.md sha256:d936baee5e664b7430a7744e3b7724bd49e417fd8e88c74803fa26f3c6d3450a; docs/designs/041-step-logs.reviews/2026-11-20-approval/final/security.md sha256:d6c213dfe43eb74eb0e9180f44a802233b2e04025b18d560651e0308f5a2389e; docs/designs/041-step-logs.reviews/2026-11-20-approval/final/correctness.md sha256:ab4528184ddef0f1142e1613529416c66b9f34d6c332ed1a4a78e379b3a88b00
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 6; OD-2026-11-21-200, OD-2026-11-21-201, OD-2026-11-21-202, OD-2026-11-21-203, OD-2026-11-21-204, OD-2026-11-21-205
-*   **Owner-acceptance:** OD-2026-11-15-17 (the design, for 0.3.0); OD-2026-11-16-7 (the approval path); OD-2026-11-19-1 (the direction of the redesign); OD-2026-11-20-1 (the carry in one round trip and the p99 allowance); OD-2026-11-20-13 to OD-2026-11-20-16 (the fourth carry spike's cost, the busy loss, ADR-0095 and ADR-0097, the amendment of ADR-0027); OD-2026-11-20-17 (the approval path of this revision); OD-2026-11-20-18 (the top-up after the commit); OD-2026-11-20-19 (the step-log usage hidden without the PII grant)
-
---------------------------------------------------------------------------------
 
 ## Overview
 

@@ -1,3 +1,11 @@
+---
+title: "Runbook: batch operations (feature 018)"
+type: runbook
+area: runbooks
+date: 2026-11-05
+summary: "For the people who run the platform and for operators who apply one action to many runs (\"cancel everything stuck since Tuesday\")."
+---
+
 # Runbook: batch operations (feature 018)
 
 For the people who run the platform and for operators who apply one action to many runs ("cancel everything stuck since Tuesday"). It says what a job does and promises, how to turn it on, how to read what became of each run, and what to look at when a job does not move.

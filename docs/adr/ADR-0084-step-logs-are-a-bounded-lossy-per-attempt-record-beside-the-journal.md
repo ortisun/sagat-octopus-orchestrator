@@ -1,4 +1,13 @@
-# ADR-0084: Step logs are a bounded, lossy, per-attempt record beside the journal
+---
+title: "Architecture decision 0084: Step logs are a bounded, lossy, per-attempt record beside the journal"
+type: decision
+area: architecture
+number: 0084
+status: accepted
+date: 2026-11-13
+---
+
+# Architecture decision 0084: Step logs are a bounded, lossy, per-attempt record beside the journal
 
 **Status:** Accepted (2026-11-13, OD-2026-11-13-17: the owner's "Aceito tudo"); revised the same day after review, before any code (see Revision); partly superseded by [ADR-0095](ADR-0095-the-last-step-log-records-of-an-attempt-ride-on-its-report.md) and [ADR-0097](ADR-0097-the-step-log-quota-is-charged-to-exact-per-tenant-leases-never-to-the-usage-row-at-commit.md) (both accepted 2026-11-20, OD-2026-11-20-15; see the Notes of 2026-11-19 and 2026-11-20)
 **Decided by:** owner, on the agent's proposal (OD-2026-11-13-17, accepting the text of commit 35b752b3). The owner chose the feature

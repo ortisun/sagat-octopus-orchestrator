@@ -1,3 +1,10 @@
+---
+title: "Worker task streaming completion contract"
+type: record
+area: specs
+date: 2026-10-12
+---
+
 # Worker task streaming completion contract
 
 Status: **Implemented and verified; five-SDK integration, comparative measurement and clean-consumer packages recorded** (2026-10-12).

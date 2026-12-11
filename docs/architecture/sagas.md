@@ -1,3 +1,11 @@
+---
+title: "Formal model of Sagas, compensation and reconciliation"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "Decisions: docs/specs/003-sagas-compensations/research.md (D59–D70) and ADR-0010."
+---
+
 # Formal model of Sagas, compensation and reconciliation
 
 ## Concepts

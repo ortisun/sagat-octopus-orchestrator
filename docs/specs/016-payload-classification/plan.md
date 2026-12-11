@@ -1,6 +1,13 @@
-# Tasks: Per-field payload classification
+---
+title: "Plan: Per-field payload classification"
+type: plan
+area: specs
+date: 2026-10-17
+summary: "The steps that build feature 016, per-field payload classification, with the proof that closes each."
+---
 
-**Input**: `spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/README.md`, `quickstart.md`.
+# Plan: Per-field payload classification
+
 **Scope**: all of ADR-0033 for run payloads (input, result, step outputs) and, by the owner's decision of
 2026-10-17, the restriction of event values (US08). Implemented and merged into the 0.2.0 checkpoint;
 the final Linux integration gates passed on 2026-10-26. Current, checked-in evidence is recorded in

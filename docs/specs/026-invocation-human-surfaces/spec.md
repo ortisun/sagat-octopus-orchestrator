@@ -1,8 +1,14 @@
-# Feature Specification: Invocation and human-interaction surfaces
+---
+title: "Invocation and human-interaction surfaces"
+type: specification
+area: specs
+number: 026
+status: approved
+date: 2026-10-27
+summary: "What feature 026 does, invocation and human-interaction surfaces: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/026-invocation-human-surfaces`
-
-**Created**: 2026-10-26
+# Invocation and human-interaction surfaces
 
 **Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); not implemented
 
@@ -13,7 +19,6 @@ decisions D026-001 to D026-017. The three owner questions, Architecture decision
 the requirements checklist were decided under the delegation of Owner decision 2026-11-24-4. Requirements whose text
 changed carry "(revised 2026-11-24)".
 
-**Input**: Temporal/Windmill parity for invoking workflows and involving people: start forms generated
 from a workflow's input schema (classification-aware, in the Studio and embeddable); public, shareable
 form links (scoped, expiring, rate-limited, an anonymous principal kind, audited, under quota); a
 synchronous run-and-wait endpoint with a bounded wait that returns the result when the run ends (or

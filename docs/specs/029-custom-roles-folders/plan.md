@@ -1,3 +1,11 @@
+---
+title: "Tasks — 029 custom roles, groups, folders and per-operation access lists"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 029, tasks — 029 custom roles, groups, folders and per-operation access lists, with the proof that closes each."
+---
+
 # Tasks — 029 custom roles, groups, folders and per-operation access lists
 
 Status: Proposed — not started. Each task names the evidence that closes it. Tests come first and must

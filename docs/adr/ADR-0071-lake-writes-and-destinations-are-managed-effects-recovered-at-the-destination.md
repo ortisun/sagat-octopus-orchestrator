@@ -1,4 +1,13 @@
-# ADR-0071: Lake writes and step-output destinations are managed effects recovered at the destination
+---
+title: "Architecture decision 0071: Lake writes and step-output destinations are managed effects recovered at the destination"
+type: decision
+area: architecture
+number: 0071
+status: accepted
+date: 2026-11-02
+---
+
+# Architecture decision 0071: Lake writes and step-output destinations are managed effects recovered at the destination
 
 **Status:** Accepted (2026-11-02)
 **Decided by:** agent proposal (2026-10-27, `/speckit-plan` of feature 035, revised after independent

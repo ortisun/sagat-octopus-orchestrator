@@ -1,3 +1,10 @@
+---
+title: "Data Model: Durable execution engine and scheduler"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Data Model: Durable execution engine and scheduler
 
 ## Context

@@ -1,3 +1,11 @@
+---
+title: "Errors a document can have, and what to do about each"
+type: tutorial
+area: quickstarts
+date: 2026-10-11
+summary: "sagat workflow validate, sagat workflow publish, sagat validate and sagat publish check a document with the same codec the platform uses, and print each problem as"
+---
+
 # Errors a document can have, and what to do about each
 
 `sagat workflow validate`, `sagat workflow publish`, `sagat validate` and `sagat publish` check a document with the same

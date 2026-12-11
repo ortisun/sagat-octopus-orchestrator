@@ -1,3 +1,10 @@
+---
+title: "Data model: per-field payload classification"
+type: record
+area: specs
+date: 2026-10-17
+---
+
 # Data model: per-field payload classification
 
 **Status**: implemented on the integration branch; integrated release gates pending. The model below

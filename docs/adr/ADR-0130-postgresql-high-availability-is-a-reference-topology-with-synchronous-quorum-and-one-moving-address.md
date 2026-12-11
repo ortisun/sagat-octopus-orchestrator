@@ -1,4 +1,13 @@
-# ADR-0130: PostgreSQL high availability is a reference topology with a synchronous quorum and one moving address, and the platform acknowledges nothing a standby does not hold
+---
+title: "Architecture decision 0130: PostgreSQL high availability is a reference topology with a synchronous quorum and one moving address, and the platform acknowledges nothing a standby does not hold"
+type: decision
+area: architecture
+number: 0130
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0130: PostgreSQL high availability is a reference topology with a synchronous quorum and one moving address, and the platform acknowledges nothing a standby does not hold
 
 **Status:** Accepted (2026-11-26, with design 048's approval)
 **Decided by:** agent proposal (design 048); accepted by delegate (OD-2026-11-24-4) once design 048's review was complete (its approval reports and Owner decisions 2026-11-24-519 and 2026-11-24-520)

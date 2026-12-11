@@ -1,4 +1,13 @@
-# ADR-0088: Rate limits are a durable window of grants on the database clock, buffered work is granted by its shard owner's scheduler pass, and a claim never reads the window
+---
+title: "Architecture decision 0088: Rate limits are a durable window of grants on the database clock, buffered work is granted by its shard owner's scheduler pass, and a claim never reads the window"
+type: decision
+area: architecture
+number: 0088
+status: accepted
+date: 2026-11-13
+---
+
+# Architecture decision 0088: Rate limits are a durable window of grants on the database clock, buffered work is granted by its shard owner's scheduler pass, and a claim never reads the window
 
 **Status:** Accepted (2026-11-13, OD-2026-11-13-17: the owner's "Aceito tudo")
 **Decided by:** agent proposal, accepted by the owner on 2026-11-13 (OD-2026-11-13-17) (2026-11-13; the owner asked for the capability in OD-2026-11-13-11 and chose the meaning of the window and of the buffer in OD-2026-11-13-16; the ADR itself is not yet accepted)

@@ -1,4 +1,13 @@
-# ADR-0112: Fleet requirements share one publication hold and one registry of replay floors
+---
+title: "Architecture decision 0112: Fleet requirements share one publication hold and one registry of replay floors"
+type: decision
+area: architecture
+number: 0112
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0112: Fleet requirements share one publication hold and one registry of replay floors
 
 **Status:** Accepted (2026-11-26), by delegate (OD-2026-11-24-4), on the approval of design 054 that day; implementation and its evidence pending (Enforced by)
 **Decided by:** delegate (OD-2026-11-24-4), accepting the agent's proposal made under the owner's delegation (Owner decision 2026-11-20-6, widened by Owner decision 2026-11-24-4), for designs 044, 045 and 054 of release 0.3.0 (Owner decision 2026-11-24-1); to be accepted with design 054 if it is approved

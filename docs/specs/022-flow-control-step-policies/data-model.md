@@ -1,3 +1,10 @@
+---
+title: "Data model — feature 022 flow control and step policies"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data model — feature 022 flow control and step policies
 
 Proposed; nothing here exists yet. Every table is tenant-keyed, carries the namespace, is created by one

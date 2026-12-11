@@ -1,3 +1,10 @@
+---
+title: "Research: run input validation (design 043)"
+type: record
+area: specs
+date: 2026-11-14
+---
+
 # Research: run input validation (design 043)
 
 Registers of decisions (`D043-…`), gaps (`G043-…`) and owner questions (`O043-…`) for

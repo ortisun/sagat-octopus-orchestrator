@@ -1,4 +1,13 @@
-# ADR-0089: A gated step waits outside READY, and one fenced grant routine, driven by key, serves every waiter whatever its gates
+---
+title: "Architecture decision 0089: A gated step waits outside READY, and one fenced grant routine, driven by key, serves every waiter whatever its gates"
+type: decision
+area: architecture
+number: 0089
+status: accepted
+date: 2026-11-13
+---
+
+# Architecture decision 0089: A gated step waits outside READY, and one fenced grant routine, driven by key, serves every waiter whatever its gates
 
 **Status:** Accepted (2026-11-13, OD-2026-11-13-19: the owner's "Aceitar o ADR-0089")
 **Refined by:** [ADR-0110](ADR-0110-step-timeouts-are-deadlines-on-the-database-clock-and-retry-is-decided-per-failure-code.md) (proposed, design 045): a waiter's deadline becomes the earlier of its gates' and the step's close cutoff, and a waiter past its close cutoff is not eligible (decisions 4 and 5).

@@ -1,4 +1,13 @@
-# ADR-0097: The step-log quota is charged to exact per-tenant leases, never to the usage row at commit
+---
+title: "Architecture decision 0097: The step-log quota is charged to exact per-tenant leases, never to the usage row at commit"
+type: decision
+area: architecture
+number: 0097
+status: accepted
+date: 2026-11-20
+---
+
+# Architecture decision 0097: The step-log quota is charged to exact per-tenant leases, never to the usage row at commit
 
 **Status:** Accepted (2026-11-20, OD-2026-11-20-15)
 **Decided by:** owner, on the proposal of the agent under the owner's delegation OD-2026-11-20-6 ("decide for advantage"), design 041's D041-108,

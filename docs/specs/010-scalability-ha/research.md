@@ -1,3 +1,10 @@
+---
+title: "Research & Decisions: Performance, scalability and high availability"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Research & Decisions: Performance, scalability and high availability
 
 ## Main decision

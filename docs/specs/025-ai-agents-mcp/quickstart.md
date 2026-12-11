@@ -1,3 +1,10 @@
+---
+title: "Validation guide: AI agents and MCP"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Validation guide: AI agents and MCP
 
 Status: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision

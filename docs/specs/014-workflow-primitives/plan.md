@@ -1,6 +1,13 @@
-# Tasks: Durable workflow primitives and practical SDK examples
+---
+title: "Plan: Durable workflow primitives and practical SDK examples"
+type: plan
+area: specs
+date: 2026-10-14
+summary: "The steps that build feature 014, durable workflow primitives and practical SDK examples, with the proof that closes each."
+---
 
-**Input**: `spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md`.
+# Plan: Durable workflow primitives and practical SDK examples
+
 **Scope**: T014-001 and US01 document/deliver current behavior. Architecture is accepted in T014-002; the bounded switch (US05) passed its fault and all-five runtime gates, and only the shared release gates T014-040–044 remain for it. Every task implementing another primitive
 or claiming its release evidence remains unchecked until its named tests pass. Tests precede implementation within each
 pending slice. IDs are feature-scoped per the constitution, overriding generic template numbering.

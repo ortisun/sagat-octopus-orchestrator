@@ -1,3 +1,10 @@
+---
+title: "Data model of feature 041 (step logs)"
+type: record
+area: specs
+date: 2026-11-15
+---
+
 # Data model of feature 041 (step logs)
 
 The tables, columns, closed sets, classification entries, grants, quota resources and metric names that the design

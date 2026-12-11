@@ -1,4 +1,14 @@
-# Feature Specification: Durable execution engine and scheduler
+---
+title: "Durable execution engine and scheduler"
+type: specification
+area: specs
+number: 002
+status: built
+date: 2026-10-07
+summary: "What feature 002 does, durable execution engine and scheduler: who it is for, the requirements and how success is measured."
+---
+
+# Durable execution engine and scheduler
 
 **Feature Branch:** `002-durable-execution`  
 **Created:** 2026-10-07  

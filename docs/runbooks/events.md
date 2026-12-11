@@ -1,3 +1,11 @@
+---
+title: "Runbook: events, webhooks and messaging (feature 004)"
+type: runbook
+area: runbooks
+date: 2026-10-09
+summary: "For the people who connect the platform to the outside world: providers that post events, brokers that carry them, and receivers that want to hear what the platform did."
+---
+
 # Runbook: events, webhooks and messaging (feature 004)
 
 For the people who connect the platform to the outside world: providers that post events, brokers that carry them, and receivers that want to hear what the platform did. It covers how to set each of them up, how to sign and verify, what the platform does when something is down, and what to look at. Design: [`docs/adr/ADR-0012-events-pass-through-a-durable-inbox-and-delivery-table.md`](../adr/ADR-0012-events-pass-through-a-durable-inbox-and-delivery-table.md); decisions and gaps: [`docs/specs/004-events-webhooks-messaging/research.md`](../specs/004-events-webhooks-messaging/research.md); the message contracts: [`events.asyncapi.yaml`](../../contracts/events.asyncapi.yaml) and [`docs/architecture/event-schema-evolution.md`](../architecture/event-schema-evolution.md); the engine's own runbook: [`execution-engine.md`](execution-engine.md).

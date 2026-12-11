@@ -1,4 +1,12 @@
-# Tasks: Performance, scalability and high availability
+---
+title: "Plan: Performance, scalability and high availability"
+type: plan
+area: specs
+date: 2026-10-07
+summary: "The steps that build feature 010, performance, scalability and high availability, with the proof that closes each."
+---
+
+# Plan: Performance, scalability and high availability
 
 **Input:** `docs/specs/010-scalability-ha/spec.md`, `plan.md`, `research.md`, `data-model.md`, 001 contracts.
 **Format:** `[ID] [P?] [US?] Description with exact paths`. Run each phase's gates sequentially.

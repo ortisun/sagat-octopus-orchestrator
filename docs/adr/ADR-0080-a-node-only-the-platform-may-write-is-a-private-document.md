@@ -1,4 +1,13 @@
-# ADR-0080: A node that only the platform may write is a private document, not a member of the public schema
+---
+title: "Architecture decision 0080: A node that only the platform may write is a private document, not a member of the public schema"
+type: decision
+area: architecture
+number: 0080
+status: proposed
+date: 2026-11-09
+---
+
+# Architecture decision 0080: A node that only the platform may write is a private document, not a member of the public schema
 
 **Status:** Proposed (2026-11-09). Accepting it is a person's: it fixes the shape in which the platform stores what it writes for itself.
 **Decided by:** Agent proposal under the owner's delegation for feature 035 ("Tome as decisões por mim", 2026-11-02), made after the

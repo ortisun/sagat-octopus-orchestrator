@@ -1,3 +1,10 @@
+---
+title: "Feature 011 validation — 2026-10-11"
+type: record
+area: specs
+date: 2026-10-11
+---
+
 # Feature 011 validation — 2026-10-11
 
 Environment: macOS arm64, repository-pinned Rust 1.98.0, isolated local PostgreSQL 18.6,

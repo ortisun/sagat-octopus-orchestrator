@@ -1,3 +1,10 @@
+---
+title: "Actual released-worker in-flight lease checkpoint"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Actual released-worker in-flight lease checkpoint
 
 Refs: T014-016/017/040/043, FR-014-014/015/017. No production behavior or public capability changes.

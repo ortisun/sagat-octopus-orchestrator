@@ -1,3 +1,10 @@
+---
+title: "Integrated release gates — 2026-10-25"
+type: record
+area: specs
+date: 2026-10-25
+---
+
 # Integrated release gates — 2026-10-25
 
 The owner requested merging implemented tasks and preparing the corresponding release. This

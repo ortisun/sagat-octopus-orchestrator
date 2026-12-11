@@ -1,3 +1,10 @@
+---
+title: "Feature 017 delivery traceability"
+type: record
+area: specs
+date: 2026-10-17
+---
+
 # Feature 017 delivery traceability
 
 Commands and actual results are in [verification.md](verification.md). Historical checkpoint

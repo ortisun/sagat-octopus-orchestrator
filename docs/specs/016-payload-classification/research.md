@@ -1,3 +1,10 @@
+---
+title: "Research: per-field payload classification"
+type: record
+area: specs
+date: 2026-10-17
+---
+
 # Research: per-field payload classification
 
 **Date**: 2026-10-16. The direction is decided by ADR-0033 (owner decision of 2026-10-16). This file

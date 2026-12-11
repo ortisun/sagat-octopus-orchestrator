@@ -1,3 +1,12 @@
+---
+title: "Implementation plan — 028 developer tooling"
+type: design
+area: specs
+number: 028
+date: 2026-10-27
+summary: "How feature 028 is built, implementation plan — 028 developer tooling: the parts it changes, the decisions taken and what stays out."
+---
+
 # Implementation plan — 028 developer tooling
 
 Status: Proposed — not started.

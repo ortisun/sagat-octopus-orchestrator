@@ -1,16 +1,14 @@
+---
+title: "Workflow as code"
+type: design
+area: specs
+number: 044
+status: approved
+date: 2026-11-24
+summary: "How feature 044 is built, workflow as code: the parts it changes, the decisions taken and what stays out."
+---
+
 # Workflow as code
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-26
-*   **Reviewed-commit:** 14513c8533b0a0a475d77fe21f3886c4e07c52cc
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.332
-*   **Reports:** docs/designs/044-workflow-as-code.reviews/2026-11-26/approval/approval-egm-review.md sha256:b8a8e77cd1d674b3b7901fd6336c54c3a28a41044686b39d3a7ec4abbcde3b70; docs/designs/044-workflow-as-code.reviews/2026-11-26/approval/approval-architecture.md sha256:391a8d72863139c4f2f4ea9d085f913168314b29183b10676663abbf3d9973c5; docs/designs/044-workflow-as-code.reviews/2026-11-26/approval/approval-security.md sha256:4832edd48a5922af62ebf00a300d5e0ca8eb08bf8a64e64b65ca22ad662a9cfe; docs/designs/044-workflow-as-code.reviews/2026-11-26/approval/approval-correctness.md sha256:4af7a7b0452bec8c307ed234433db1ee5ab708d3c7a00e7d8cade862669beba5
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 19; OD-2026-11-26-441, OD-2026-11-26-442, OD-2026-11-26-443, OD-2026-11-26-444, OD-2026-11-26-445, OD-2026-11-26-446, OD-2026-11-26-447, OD-2026-11-26-448, OD-2026-11-26-449, OD-2026-11-26-450, OD-2026-11-26-451, OD-2026-11-26-452, OD-2026-11-26-453, OD-2026-11-26-454, OD-2026-11-26-455, OD-2026-11-26-456, OD-2026-11-26-457, OD-2026-11-26-458, OD-2026-11-26-459
-
---------------------------------------------------------------------------------
 
 ## Overview
 

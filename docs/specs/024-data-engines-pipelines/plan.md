@@ -1,6 +1,12 @@
-# Tasks: Data engines and pipelines
+---
+title: "Plan: Data engines and pipelines"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 024, data engines and pipelines, with the proof that closes each."
+---
 
-**Input**: `spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md`.
+# Plan: Data engines and pipelines
 
 **Status**: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision
 2026-11-24-1); Architecture decision 0058 accepted (delegate, Owner decision 2026-11-26-164); not

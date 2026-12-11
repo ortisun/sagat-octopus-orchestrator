@@ -1,3 +1,10 @@
+---
+title: "B1d.1 — bounded read-only discovery of vacant child-root groups"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # B1d.1 — bounded read-only discovery of vacant child-root groups
 
 Refs: T014-014..017/040/042, ADR-0037, capacity-eligibility.md D703–D705. This is the first

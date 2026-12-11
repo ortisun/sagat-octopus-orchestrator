@@ -1,4 +1,14 @@
-# Feature Specification: GitOps, versioning and definition promotion
+---
+title: "GitOps, versioning and definition promotion"
+type: specification
+area: specs
+number: 011
+status: built
+date: 2026-10-07
+summary: "What feature 011 does, GitOps, versioning and definition promotion: who it is for, the requirements and how success is measured."
+---
+
+# GitOps, versioning and definition promotion
 
 **Feature Branch:** `011-gitops-versioning`  
 **Created:** 2026-10-07  

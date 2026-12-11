@@ -1,4 +1,14 @@
-# Feature Specification: CLI, quickstarts, local testing and documentation
+---
+title: "CLI, quickstarts, local testing and documentation"
+type: specification
+area: specs
+number: 012
+status: built
+date: 2026-10-07
+summary: "What feature 012 does, CLI, quickstarts, local testing and documentation: who it is for, the requirements and how success is measured."
+---
+
+# CLI, quickstarts, local testing and documentation
 
 **Feature Branch:** `012-developer-experience`  
 **Created:** 2026-10-07  

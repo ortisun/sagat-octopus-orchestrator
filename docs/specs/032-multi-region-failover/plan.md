@@ -1,6 +1,13 @@
-# Tasks: Multi-region replication and active-passive failover
+---
+title: "Plan: Multi-region replication and active-passive failover"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 032, multi-region replication and active-passive failover, with the proof that closes each."
+---
 
-**Input**: [spec.md](spec.md), [plan.md](design.md), [research.md](research.md),
+# Plan: Multi-region replication and active-passive failover
+
 [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md).
 
 Status: approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision 2026-11-24-1), not

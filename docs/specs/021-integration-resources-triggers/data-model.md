@@ -1,3 +1,10 @@
+---
+title: "Data model — feature 021"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data model — feature 021
 
 Proposed; nothing exists. Revised 2026-10-27 after the architecture and security reviews. Locking

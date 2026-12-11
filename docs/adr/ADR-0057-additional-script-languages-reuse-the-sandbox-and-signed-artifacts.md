@@ -1,4 +1,13 @@
-# ADR-0057: Additional script languages reuse the container-per-run sandbox, the signed artifact families and closed offline catalogs
+---
+title: "Architecture decision 0057: Additional script languages reuse the container-per-run sandbox, the signed artifact families and closed offline catalogs"
+type: decision
+area: architecture
+number: 0057
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0057: Additional script languages reuse the container-per-run sandbox, the signed artifact families and closed offline catalogs
 
 **Status:** Accepted (2026-11-24, delegate (OD-2026-11-24-4)), with the amendment below; proposed 2026-10-26
 **Decided by:** agent proposal of 2026-10-26; accepted on 2026-11-24 by the agent preparing feature 023 for

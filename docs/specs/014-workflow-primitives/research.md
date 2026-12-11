@@ -1,3 +1,10 @@
+---
+title: "Research: workflow primitives"
+type: record
+area: specs
+date: 2026-10-14
+---
+
 # Research: workflow primitives
 
 **Date**: 2026-10-14. The design is accepted by ADR-0030/0031/0032; runtime implementation and release

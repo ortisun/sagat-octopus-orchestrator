@@ -1,3 +1,11 @@
+---
+title: "Runbook: scaling and high availability of the engine (feature 010)"
+type: runbook
+area: runbooks
+date: 2026-10-11
+summary: "For the people who run the execution engine at more than one replica."
+---
+
 # Runbook: scaling and high availability of the engine (feature 010)
 
 For the people who run the execution engine at more than one replica. It says how the scheduler's work is divided between replicas, what to change to scale it, how to upgrade it, and what each alert of the scheduler means and what to do. The numbers in it are defaults and starting points: what was measured, on what hardware, is in [`tests/performance/reports/scalability-ha.md`](../../tests/performance/reports/scalability-ha.md), and **no figure here is a promise of capacity** (`NFR-010-PERF`).

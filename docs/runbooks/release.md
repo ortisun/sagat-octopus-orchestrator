@@ -1,3 +1,11 @@
+---
+title: "Runbook: cutting a release (GitHub Releases)"
+type: runbook
+area: runbooks
+date: 2026-10-16
+summary: "The owner decided on 2026-10-16 that GitHub Releases is the only distribution channel (G123, G203, G216): no npm, PyPI, NuGet or Maven publication for now."
+---
+
 # Runbook: cutting a release (GitHub Releases)
 
 The owner decided on 2026-10-16 that GitHub Releases is the only distribution channel (G123, G203,

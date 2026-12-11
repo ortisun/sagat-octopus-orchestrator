@@ -1,8 +1,13 @@
-# Implementation Plan: Durable workflow primitives and practical SDK examples
+---
+title: "Design: Durable workflow primitives and practical SDK examples"
+type: design
+area: specs
+number: 014
+date: 2026-10-14
+summary: "How feature 014 is built, durable workflow primitives and practical SDK examples: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/workflow-primitives` | **Date**: 2026-10-14 | **Spec**: [spec.md](spec.md)
-
-**Input**: `docs/specs/014-workflow-primitives/spec.md`
+# Design: Durable workflow primitives and practical SDK examples
 
 Release 0.2.0 follows [ADR-0040](../../adr/ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) for the
 implemented-subset checkpoint. General nesting and the eight open feature-014 tasks remain

@@ -1,4 +1,13 @@
-# Implementation Plan: Visual Studio, Monaco and runtime graph
+---
+title: "Design: Visual Studio, Monaco and runtime graph"
+type: design
+area: specs
+number: 007
+date: 2026-10-07
+summary: "How feature 007 is built, visual Studio, Monaco and runtime graph: the parts it changes, the decisions taken and what stays out."
+---
+
+# Design: Visual Studio, Monaco and runtime graph
 
 **Branch:** `007-workflow-studio` | **Date:** 2026-10-07 | **Spec:** [`spec.md`](spec.md)
 

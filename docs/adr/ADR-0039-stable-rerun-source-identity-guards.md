@@ -1,4 +1,13 @@
-# ADR-0039: Stable rerun source identity guards
+---
+title: "Architecture decision 0039: Stable rerun source identity guards"
+type: decision
+area: architecture
+number: 0039
+status: accepted
+date: 2026-10-18
+---
+
+# Architecture decision 0039: Stable rerun source identity guards
 
 Status: **Accepted scoped correction** | Date: 2026-10-18.
 

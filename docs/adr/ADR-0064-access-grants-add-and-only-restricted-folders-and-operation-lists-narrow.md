@@ -1,4 +1,13 @@
-# ADR-0064: Access grants only add; only a restricted folder or an operation list narrows them; one evaluator decides every operation
+---
+title: "Architecture decision 0064: Access grants only add; only a restricted folder or an operation list narrows them; one evaluator decides every operation"
+type: decision
+area: architecture
+number: 0064
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0064: Access grants only add; only a restricted folder or an operation list narrows them; one evaluator decides every operation
 
 **Status:** Accepted (2026-11-24), with the additions under "Acceptance"
 **Decided by:** agent proposal (2026-10-26); accepted by delegate (OD-2026-11-24-4) on 2026-11-24, row OD-2026-11-24-710 of `docs/project/owner-decisions.md`

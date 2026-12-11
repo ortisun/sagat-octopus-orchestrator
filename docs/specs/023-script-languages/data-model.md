@@ -1,3 +1,10 @@
+---
+title: "Data Model: Additional script languages (feature 023)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data Model: Additional script languages (feature 023)
 
 The tables of feature 005 (`crates/infra-postgres/migrations/20261014000000_scripts.up.sql`) remain the

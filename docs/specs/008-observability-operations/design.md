@@ -1,4 +1,13 @@
-# Implementation Plan: Distributed observability and operations
+---
+title: "Design: Distributed observability and operations"
+type: design
+area: specs
+number: 008
+date: 2026-10-07
+summary: "How feature 008 is built, distributed observability and operations: the parts it changes, the decisions taken and what stays out."
+---
+
+# Design: Distributed observability and operations
 
 **Branch:** `008-observability-operations` | **Date:** 2026-10-07 | **Spec:** [`spec.md`](spec.md)
 

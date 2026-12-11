@@ -1,3 +1,10 @@
+---
+title: "Research: claim and transition efficiency (design 038)"
+type: record
+area: specs
+date: 2026-11-12
+---
+
 # Research: claim and transition efficiency (design 038)
 
 Measurements and what they attribute. Append-only: a later measurement is a new dated section.

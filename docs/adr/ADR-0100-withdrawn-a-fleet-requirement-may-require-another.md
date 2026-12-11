@@ -1,4 +1,13 @@
-# ADR-0100: Retired number: a fleet requirement may require another
+---
+title: "Architecture decision 0100: Retired number: a fleet requirement may require another"
+type: decision
+area: architecture
+number: 0100
+status: withdrawn
+date: 2026-11-21
+---
+
+# Architecture decision 0100: Retired number: a fleet requirement may require another
 
 **Status:** Withdrawn (2026-11-21) before acceptance, folded into Architecture decision 0099 as its considered option 10; the number is retired so that no other branch takes it.
 **Decided by:** agent, delegate (Owner decision 2026-11-20-6), on the design reviewer's round-6 finding (Minor 5) and the architecture reviewer's round-7 confirmation (`docs/specs/006-sdk-multilanguage/reviews/2026-11-21-delivery-ack/`).

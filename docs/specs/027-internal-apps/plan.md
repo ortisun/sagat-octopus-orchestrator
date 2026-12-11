@@ -1,3 +1,11 @@
+---
+title: "Tasks — 027 internal apps"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 027, tasks — 027 internal apps, with the proof that closes each."
+---
+
 # Tasks — 027 internal apps
 
 Status: Proposed — not started. No task is done; a task is checked only with the evidence it names,

@@ -1,3 +1,10 @@
+---
+title: "Research and registers: OAuth resources and a curated integration hub (design 047)"
+type: record
+area: specs
+date: 2026-11-24
+---
+
 # Research and registers: OAuth resources and a curated integration hub (design 047)
 
 The design is [docs/specs/047-oauth-integration-hub/design.md](design.md). This file

@@ -1,3 +1,11 @@
+---
+title: "Lease withdrawal (feature 006, ADR-0098)"
+type: runbook
+area: runbooks
+date: 2026-11-20
+summary: "A lease the execution engine committed and never handed to a host used to lapse after its time-to-live; since feature 037 a lapsed lease of an Activity opens a review (step.needsreview) for work..."
+---
+
 # Lease withdrawal (feature 006, ADR-0098)
 
 A lease the execution engine committed and never handed to a host used to lapse after its time-to-live; since feature 037

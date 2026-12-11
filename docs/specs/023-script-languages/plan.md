@@ -1,6 +1,13 @@
-# Tasks: Additional script languages (feature 023)
+---
+title: "Plan: Additional script languages (feature 023)"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 023, additional script languages (feature 023), with the proof that closes each."
+---
 
-**Input**: `spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md` of
+# Plan: Additional script languages (feature 023)
+
 `docs/specs/023-script-languages/`.
 **Status**: Proposed — not started. T023-061..063 were added after the architecture review and
 T023-064..066 after the cross-feature review (coordinator decision C17), both on 2026-10-27; each sits in

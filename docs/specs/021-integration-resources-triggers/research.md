@@ -1,3 +1,10 @@
+---
+title: "Feature 021 — Baseline, sources, decisions, gaps and owner questions"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Feature 021 — Baseline, sources, decisions, gaps and owner questions
 
 Baseline: worktree `feature/018-032-parity-specs` at `70f09435` (release 0.2.0), read on 2026-10-26.

@@ -1,3 +1,10 @@
+---
+title: "Scoped event dispatcher checkpoint"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Scoped event dispatcher checkpoint
 
 Refs: T014-014–017/040, FR-014-004/005/014/015/017.

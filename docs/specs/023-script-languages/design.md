@@ -1,6 +1,13 @@
-# Implementation Plan: Additional script languages
+---
+title: "Design: Additional script languages"
+type: design
+area: specs
+number: 023
+date: 2026-10-27
+summary: "How feature 023 is built, additional script languages: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/023-script-languages` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md)
+# Design: Additional script languages
 
 Status: Proposed — not started. Updated 2026-11-24: approved for implementation (Owner decision
 2026-11-11-1) and part of release 0.3.0 (Owner decision 2026-11-24-1); re-read against `develop` at

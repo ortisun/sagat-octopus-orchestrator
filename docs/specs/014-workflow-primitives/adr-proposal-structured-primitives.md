@@ -1,3 +1,10 @@
+---
+title: "Structured durable instances and explicit continuation chains"
+type: record
+area: specs
+date: 2026-10-14
+---
+
 # Structured durable instances and explicit continuation chains
 
 **Status**: Architecture accepted on 2026-10-14; implementation and release evidence pending.

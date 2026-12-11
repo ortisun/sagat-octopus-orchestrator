@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: the Workflow Studio (feature 007)"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Validation quickstart: the Workflow Studio (feature 007)
 
 Commands below reproduce the feature's checks. The original baseline and the visual-direction validation are recorded separately

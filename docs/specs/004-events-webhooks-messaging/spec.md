@@ -1,4 +1,14 @@
-# Feature Specification: Triggers, webhooks, messaging and correlation
+---
+title: "Triggers, webhooks, messaging and correlation"
+type: specification
+area: specs
+number: 004
+status: built
+date: 2026-10-07
+summary: "What feature 004 does, triggers, webhooks, messaging and correlation: who it is for, the requirements and how success is measured."
+---
+
+# Triggers, webhooks, messaging and correlation
 
 **Feature Branch:** `004-events-webhooks-messaging`  
 **Created:** 2026-10-07  

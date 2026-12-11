@@ -1,3 +1,10 @@
+---
+title: "Actual released-worker Applied reconciliation checkpoint"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Actual released-worker Applied reconciliation checkpoint
 
 Refs: T014-016/017/040/043, FR-014-005/014/015/017. This test-only profile extends the separate

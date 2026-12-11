@@ -1,4 +1,13 @@
-# ADR-0015 — SDKs meet the server by minor version of the worker protocol, and are held to one conformance suite
+---
+title: "Architecture decision 0015: SDKs meet the server by minor version of the worker protocol, and are held to one conformance suite"
+type: decision
+area: architecture
+number: 0015
+status: accepted
+date: 2026-10-10
+---
+
+# Architecture decision 0015: SDKs meet the server by minor version of the worker protocol, and are held to one conformance suite
 
 Status: **Accepted** | Date: 2026-10-10 | Feature: 006 | Refines ADR-0007 (does not change its decision)
 

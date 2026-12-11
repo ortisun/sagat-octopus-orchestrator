@@ -1,3 +1,10 @@
+---
+title: "Scoped event waits — staged 0.3 boundary"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Scoped event waits — staged 0.3 boundary
 
 Refs: T014-014–017/040, FR-014-004/005/014/015/016/017. Public event-wait bodies stay

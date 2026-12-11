@@ -1,4 +1,13 @@
-# ADR-0106: Each SDK runs workflow code under a named determinism runtime, with the same deterministic primitives in six languages
+---
+title: "Architecture decision 0106: Each SDK runs workflow code under a named determinism runtime, with the same deterministic primitives in six languages"
+type: decision
+area: architecture
+number: 0106
+status: proposed
+date: 2026-11-24
+---
+
+# Architecture decision 0106: Each SDK runs workflow code under a named determinism runtime, with the same deterministic primitives in six languages
 
 **Status:** Proposed
 **Decided by:** agent (Claude Code, design 044), after the determinism study of 2026-11-24, under the owner's delegation (OD-2026-11-20-6, OD-2026-11-24-4); the study was required by OD-2026-11-24-3; no person has reviewed it

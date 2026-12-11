@@ -1,3 +1,11 @@
+---
+title: "Managed database and OpenBao recovery"
+type: runbook
+area: runbooks
+date: 2026-10-17
+summary: "Use with deployment and execution semantics."
+---
+
 # Managed database and OpenBao recovery
 
 Use with [deployment](openbao.md) and [execution semantics](database-runner.md).

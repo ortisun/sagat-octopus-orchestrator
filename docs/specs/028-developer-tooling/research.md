@@ -1,3 +1,10 @@
+---
+title: "Feature 028 — Baseline, sources, decisions, gaps and owner questions"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Feature 028 — Baseline, sources, decisions, gaps and owner questions
 
 Baseline investigation: 2026-10-26, worktree `sagat-octopus-parity-specs` at `70f09435` (release 0.2.0). Every

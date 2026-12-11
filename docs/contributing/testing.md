@@ -1,3 +1,11 @@
+---
+title: "Testing and certification strategy"
+type: guide
+area: contributing
+date: 2026-10-07
+summary: "The rule is in the constitution (Development Workflow, CI gates) and is checked by scripts/tests/testciworkflow.py."
+---
+
 # Testing and certification strategy
 
 ## Pyramid

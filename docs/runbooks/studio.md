@@ -1,3 +1,11 @@
+---
+title: "Runbook: the Studio (feature 007)"
+type: runbook
+area: runbooks
+date: 2026-10-10
+summary: "For the people who run the platform and for the people who use the Studio."
+---
+
 # Runbook: the Studio (feature 007)
 
 For the people who run the platform and for the people who use the Studio. Design: [ADR-0016](../adr/ADR-0016-the-studio-is-a-same-origin-app-over-the-rest-api-that-follows-runs-by-journal-sequence.md);

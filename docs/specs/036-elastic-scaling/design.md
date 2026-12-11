@@ -1,4 +1,13 @@
-# Implementation Plan: Elastic scaling driven by telemetry
+---
+title: "Design: Elastic scaling driven by telemetry"
+type: design
+area: specs
+number: 036
+date: 2026-10-28
+summary: "How feature 036 is built, elastic scaling driven by telemetry: the parts it changes, the decisions taken and what stays out."
+---
+
+# Design: Elastic scaling driven by telemetry
 
 **Branch:** `feature/036-elastic-scaling` | **Date:** 2026-10-28 | **Spec:** [`spec.md`](spec.md)
 

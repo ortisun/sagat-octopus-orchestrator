@@ -1,3 +1,10 @@
+---
+title: "Data model — feature 032 (proposed, not implemented)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data model — feature 032 (proposed, not implemented)
 
 One additive migration, `crates/infra-postgres/migrations/<ts>_region_authority.{up,down}.sql` (the

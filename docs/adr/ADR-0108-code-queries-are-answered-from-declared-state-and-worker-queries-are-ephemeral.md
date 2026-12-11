@@ -1,4 +1,13 @@
-# ADR-0108: Signals, updates and queries of code runs reuse the platform's mechanisms, and every result a code run discloses is declared
+---
+title: "Architecture decision 0108: Signals, updates and queries of code runs reuse the platform's mechanisms, and every result a code run discloses is declared"
+type: decision
+area: architecture
+number: 0108
+status: proposed
+date: 2026-11-24
+---
+
+# Architecture decision 0108: Signals, updates and queries of code runs reuse the platform's mechanisms, and every result a code run discloses is declared
 
 **Status:** Proposed
 **Decided by:** agent (Claude Code, design 044), under the owner's delegation (OD-2026-11-20-6 for Owner questions 044-011 and 044-014; OD-2026-11-24-4 for the acceptance and for Owner question 044-015); no person has reviewed it

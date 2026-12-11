@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: Performance, scalability and high availability"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Validation quickstart: Performance, scalability and high availability
 
 Everything here runs. The numbers it produces are in [`tests/performance/reports/scalability-ha.md`](../../../tests/performance/reports/scalability-ha.md) and [`tests/performance/reports/disaster-recovery.md`](../../../tests/performance/reports/disaster-recovery.md); how to operate what it proves is in [`docs/runbooks/scaling.md`](../../runbooks/scaling.md) and [`docs/runbooks/disaster-recovery.md`](../../runbooks/disaster-recovery.md).

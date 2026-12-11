@@ -289,7 +289,7 @@ def step_move(dry: bool) -> None:
 
 GENERATED_REFERENCE = {"docs/reference/api.md", "docs/reference/cli.md", "docs/reference/workflow-document.md"}
 NOT_PAGES = re.compile(rf"^docs/specs/{FEATURE}/(contracts|evidence|assets|design|examples)/")
-SUMMARY_KINDS = ("concept", "guide", "tutorial", "reference", "runbook", "plan", "standard", "index")
+SUMMARY_KINDS = ("concept", "guide", "tutorial", "reference", "runbook", "plan", "standard", "index", "template")
 _EGM_HEADER = re.compile(r"\A(# [^\n]+\n)\n((?:\*   \*\*[^\n]+\n(?:    [^\n]+\n)*)+)\n-{20,}\n", re.M)
 _TASK = re.compile(r"^\s*[-*] \[([ xX])\] ", re.M)
 _STEP = re.compile(r"^\s*\d+\.\s+\[([ xX])\] ", re.M)
@@ -382,9 +382,11 @@ def status_of(path: str, text: str, kind: str) -> str:
                 break
     marks = _TASK.findall(counted) + _STEP.findall(counted)
     done = sum(mark != " " for mark in marks)
+    feature = re.match(r"docs/specs/(\d{3})-", path)
     if marks and done == len(marks):
         return "built"
-    if done:
+    # One tick is the owner's approval, which many plans list as their first task.
+    if done > 1 or (feature and feature.group(1) in BEING_BUILT):
         return "building"
     head = text[:3000]
     if re.search(r"Status[*:\s]+[^\n]*\b(Approved|approved for implementation|Accepted)", head):
@@ -410,6 +412,23 @@ def retitled(kind: str, path: str, title: str) -> str:
             name = found.group(1)
             return {"specification": name, "design": f"Design: {name}", "plan": f"Plan: {name}"}[kind]
     return title
+
+
+# Features whose documents still say Draft with no task ticked, though develop has commits that
+# build them (`git log --grep` of their task numbers on 2026-12-11).
+BEING_BUILT = ("038", "039", "042")
+_WRITTEN_DATE = re.compile(r"(?:Date:?\*{0,2}:?\s*|Status[^\n]*?\()(\d{4}-\d{2}-\d{2})")
+
+
+def page_date(path: str, text: str, kind: str, dates: dict[str, str]) -> str:
+    """The day a page was first written: the date a decision states, else its first commit."""
+    if kind == "decision":
+        found = _WRITTEN_DATE.search(text[:1500])
+        if found:
+            return found.group(1)
+    if path in dates:
+        return dates[path]
+    return git("log", "--format=%as", "--", path).strip().split("\n")[-1] or "2026-12-11"
 
 
 def quoted(value: str) -> str:
@@ -456,8 +475,15 @@ def step_front_matter(dry: bool) -> None:
         )
         if kind == "decision" or primary:
             fields.append(("status", status_of(path, head_text, kind)))
-        fields.append(("date", dates.get(path, "2026-12-11")))
-        if kind in SUMMARY_KINDS:
+        fields.append(("date", page_date(path, head_text, kind, dates)))
+        if feature and kind in ("specification", "design", "plan"):
+            name = re.sub(r"^(Design|Plan): ", "", title)
+            name = name if re.match(r"[A-Z]{2}|[A-Z][a-z]+[A-Z]", name) else name[0].lower() + name[1:]
+            says = {"specification": "What feature {n} does, {name}: who it is for, the requirements and how success is measured.",
+                    "design": "How feature {n} is built, {name}: the parts it changes, the decisions taken and what stays out.",
+                    "plan": "The steps that build feature {n}, {name}, with the proof that closes each."}[kind]
+            fields.append(("summary", quoted(says.format(n=feature.group(1), name=name))))
+        elif kind in SUMMARY_KINDS:
             body = text[heading.end():] if heading else text
             fields.append(("summary", quoted(first_sentence(body) or title)))
         block = "---\n" + "\n".join(f"{name}: {value}" for name, value in fields) + "\n---\n\n"

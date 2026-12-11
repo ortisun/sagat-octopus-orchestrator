@@ -1,4 +1,13 @@
-# ADR-0110: The timeouts of a leased step are deadlines on the database clock, only a deadline that ends a live attempt leaves its outcome unknown, and retry is decided per failure code
+---
+title: "Architecture decision 0110: The timeouts of a leased step are deadlines on the database clock, only a deadline that ends a live attempt leaves its outcome unknown, and retry is decided per failure code"
+type: decision
+area: architecture
+number: 0110
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0110: The timeouts of a leased step are deadlines on the database clock, only a deadline that ends a live attempt leaves its outcome unknown, and retry is decided per failure code
 
 **Status:** Accepted (2026-11-26)
 **Decided by:** agent, delegate (OD-2026-11-24-4), with design 045's approval on 2026-11-26 after four review rounds and one re-read of the fixes (`docs/designs/045-activity-timeouts.reviews/`); proposed under Owner decision 2026-11-20-6, widened by Owner decision 2026-11-24-4

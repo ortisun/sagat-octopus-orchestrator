@@ -1,4 +1,13 @@
-# ADR-0040: Release checkpoints preserve incomplete feature boundaries
+---
+title: "Architecture decision 0040: Release checkpoints preserve incomplete feature boundaries"
+type: decision
+area: architecture
+number: 0040
+status: accepted
+date: 2026-10-25
+---
+
+# Architecture decision 0040: Release checkpoints preserve incomplete feature boundaries
 
 **Status:** Accepted (2026-10-25; implemented-task release authorized by the owner)
 **Decided by:** Release authorization: Marcelo’s quoted instruction below. Boundary interpretation: implementation agent, independently reviewed by `review_release_notes_and_scope`.

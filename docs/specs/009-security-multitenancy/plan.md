@@ -1,4 +1,12 @@
-# Tasks: Security, isolation and multi-tenant governance
+---
+title: "Plan: Security, isolation and multi-tenant governance"
+type: plan
+area: specs
+date: 2026-10-07
+summary: "The steps that build feature 009, security, isolation and multi-tenant governance, with the proof that closes each."
+---
+
+# Plan: Security, isolation and multi-tenant governance
 
 **Input:** `docs/specs/009-security-multitenancy/spec.md`, `plan.md`, `research.md`, `data-model.md`, 001 contracts.
 **Format:** `[ID] [P?] [US?] Description with exact paths`. Run each phase's gates sequentially.

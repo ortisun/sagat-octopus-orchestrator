@@ -1,4 +1,14 @@
-# Feature Specification: Platform foundation and contracts
+---
+title: "Platform foundation and contracts"
+type: specification
+area: specs
+number: 001
+status: built
+date: 2026-10-07
+summary: "What feature 001 does, platform foundation and contracts: who it is for, the requirements and how success is measured."
+---
+
+# Platform foundation and contracts
 
 **Feature Branch:** `001-platform-foundation`  
 **Created:** 2026-10-07  

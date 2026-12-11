@@ -1,4 +1,12 @@
-# Tasks: Triggers, webhooks, messaging and correlation
+---
+title: "Plan: Triggers, webhooks, messaging and correlation"
+type: plan
+area: specs
+date: 2026-10-07
+summary: "The steps that build feature 004, triggers, webhooks, messaging and correlation, with the proof that closes each."
+---
+
+# Plan: Triggers, webhooks, messaging and correlation
 
 **Input:** `docs/specs/004-events-webhooks-messaging/spec.md`, `plan.md`, `research.md`, `data-model.md`, 001 contracts.
 **Format:** `[ID] [P?] [US?] Description with exact paths`. Run each phase's gates sequentially.

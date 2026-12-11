@@ -1,4 +1,12 @@
-# Tasks: Distributed observability and operations
+---
+title: "Plan: Distributed observability and operations"
+type: plan
+area: specs
+date: 2026-10-07
+summary: "The steps that build feature 008, distributed observability and operations, with the proof that closes each."
+---
+
+# Plan: Distributed observability and operations
 
 **Input:** `docs/specs/008-observability-operations/spec.md`, `plan.md`, `research.md`, `data-model.md`, contracts from 001.
 **Format:** `[ID] [P?] [US?] Description with exact paths`. Run each phase's gates sequentially.

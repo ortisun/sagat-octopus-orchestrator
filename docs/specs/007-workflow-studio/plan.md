@@ -1,4 +1,12 @@
-# Tasks: Visual Studio, Monaco and runtime graph
+---
+title: "Plan: Visual Studio, Monaco and runtime graph"
+type: plan
+area: specs
+date: 2026-10-07
+summary: "The steps that build feature 007, visual Studio, Monaco and runtime graph, with the proof that closes each."
+---
+
+# Plan: Visual Studio, Monaco and runtime graph
 
 **Input:** `docs/specs/007-workflow-studio/spec.md`, `plan.md`, `research.md`, `data-model.md`, contracts from 001.
 **Format:** `[ID] [P?] [US?] Description with exact paths`. Run each phase's gates sequentially.

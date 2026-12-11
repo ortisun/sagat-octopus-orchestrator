@@ -1,3 +1,11 @@
+---
+title: "Runbook: security and governance controls (feature 009)"
+type: runbook
+area: runbooks
+date: 2026-10-09
+summary: "What an operator needs to run the controls that keep tenants apart and secrets secret: worker bindings, the secret store and its key ring, quotas, egress policy, and TLS on the worker API."
+---
+
 # Runbook: security and governance controls (feature 009)
 
 What an operator needs to run the controls that keep tenants apart and secrets secret: worker

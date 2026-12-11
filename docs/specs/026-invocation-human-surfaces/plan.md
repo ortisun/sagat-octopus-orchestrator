@@ -1,6 +1,13 @@
-# Tasks: Invocation and human-interaction surfaces
+---
+title: "Plan: Invocation and human-interaction surfaces"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 026, invocation and human-interaction surfaces, with the proof that closes each."
+---
 
-**Input**: [spec.md](spec.md), [plan.md](design.md), [research.md](research.md),
+# Plan: Invocation and human-interaction surfaces
+
 [data-model.md](data-model.md), [contracts/](contracts/), proposed
 [ADR-0061](../../adr/ADR-0061-link-bearers-hold-one-narrow-capability-and-never-decide.md).
 

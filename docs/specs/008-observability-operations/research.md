@@ -1,3 +1,10 @@
+---
+title: "Research & Decisions: Distributed observability and operations"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Research & Decisions: Distributed observability and operations
 
 ## Main decision

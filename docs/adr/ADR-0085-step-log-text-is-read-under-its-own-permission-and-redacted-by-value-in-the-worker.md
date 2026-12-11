@@ -1,4 +1,13 @@
-# ADR-0085: Step-log text is read under its own permission and redacted by value in the worker, by shape on the server
+---
+title: "Architecture decision 0085: Step-log text is read under its own permission and redacted by value in the worker, by shape on the server"
+type: decision
+area: architecture
+number: 0085
+status: accepted
+date: 2026-11-13
+---
+
+# Architecture decision 0085: Step-log text is read under its own permission and redacted by value in the worker, by shape on the server
 
 **Status:** Accepted (2026-11-13, OD-2026-11-13-17: the owner's "Aceito tudo"); revised the same day after review, before any code (see Revision). It states a limit on principle V of the constitution.
 **Refined by:** feature 031 (Requirement 031-038, approved draft, 2026-11-26): the set of rule 1 also holds the decoded values of the planned locations of every attempt in flight, so a decoded value never reaches a step log.

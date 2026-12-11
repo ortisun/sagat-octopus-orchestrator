@@ -1,3 +1,10 @@
+---
+title: "Data model (design 047)"
+type: record
+area: specs
+date: 2026-11-24
+---
+
 # Data model (design 047)
 
 Additive migrations after `20270119000000` (timestamps allocated by the coordinating session). Tenant tables have

@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: Distributed observability and operations"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Validation quickstart: Distributed observability and operations
 
 Everything below was run against this repository. The pieces that are **not** built, and what could not be run where it was written, are listed at the end.

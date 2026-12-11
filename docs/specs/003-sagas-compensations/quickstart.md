@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: Native sagas and compensations"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Validation quickstart: Native sagas and compensations
 
 Everything below was run against this repository. The pieces that are **not** built are listed at the end.

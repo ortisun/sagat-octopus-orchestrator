@@ -1,3 +1,10 @@
+---
+title: "Research & Decisions: Triggers, webhooks, messaging and correlation"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Research & Decisions: Triggers, webhooks, messaging and correlation
 
 ## Main decision

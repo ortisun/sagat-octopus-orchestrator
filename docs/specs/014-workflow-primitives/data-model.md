@@ -1,3 +1,10 @@
+---
+title: "Data model: accepted durable primitive design"
+type: record
+area: specs
+date: 2026-10-14
+---
+
 # Data model: accepted durable primitive design
 
 **Status**: Architecture accepted by ADR-0030/0031/0032. No tables, events, SDK methods or runtime

@@ -1,4 +1,13 @@
-# ADR-0144: The approvals inbox asks the server which approvals the caller may decide now, through the same rule that decides; it never returns a policy
+---
+title: "Architecture decision 0144: The approvals inbox asks the server which approvals the caller may decide now, through the same rule that decides; it never returns a policy"
+type: decision
+area: architecture
+number: 0144
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0144: The approvals inbox asks the server which approvals the caller may decide now, through the same rule that decides; it never returns a policy
 
 **Status:** Accepted (2026-11-26, OD-2026-11-26-903)
 **Decided by:** agent proposal (design 050, 2026-11-24), accepted with design 050's approval under Owner decision 2026-11-24-4 (OD-2026-11-26-903)

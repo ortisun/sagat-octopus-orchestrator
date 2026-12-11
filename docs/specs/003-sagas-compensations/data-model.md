@@ -1,3 +1,10 @@
+---
+title: "Data Model: Native sagas and compensations"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Data Model: Native sagas and compensations
 
 ## Context

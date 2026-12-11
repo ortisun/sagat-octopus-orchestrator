@@ -1,3 +1,10 @@
+---
+title: "Control entry admission — bounded 0.3 increment"
+type: record
+area: specs
+date: 2026-10-26
+---
+
 # Control entry admission — bounded 0.3 increment
 
 Status: implementation under verification on the unreleased 0.3 branch; this document does

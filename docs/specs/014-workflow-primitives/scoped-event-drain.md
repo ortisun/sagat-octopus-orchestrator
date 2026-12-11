@@ -1,3 +1,10 @@
+---
+title: "Scoped event-wait collection drain checkpoint"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Scoped event-wait collection drain checkpoint
 
 Refs: T014-014–017/040, FR-014-004/005/014/015/017. This bounded checkpoint follows native

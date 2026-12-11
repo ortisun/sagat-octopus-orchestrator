@@ -1,4 +1,13 @@
-# ADR-0021 — C# builds use a curated offline toolchain and signed binary artifacts
+---
+title: "Architecture decision 0021: C# builds use a curated offline toolchain and signed binary artifacts"
+type: decision
+area: architecture
+number: 0021
+status: accepted
+date: 2026-10-11
+---
+
+# Architecture decision 0021: C# builds use a curated offline toolchain and signed binary artifacts
 
 Status: **Accepted; implementation verified** | Date: 2026-10-11 | Feature: 005
 

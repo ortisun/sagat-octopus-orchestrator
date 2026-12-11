@@ -1,16 +1,14 @@
+---
+title: "Hot-path dispatch: a bounded and spread poll, wake on commit, and a throughput gate"
+type: design
+area: specs
+number: 052
+status: approved
+date: 2026-11-24
+summary: "How feature 052 is built, hot-path dispatch: a bounded and spread poll, wake on commit, and a throughput gate: the parts it changes, the decisions taken and what stays out."
+---
+
 # Hot-path dispatch: a bounded and spread poll, wake on commit, and a throughput gate
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-26
-*   **Reviewed-commit:** d770bb0c159f12d11e62f45cc4f327cb95a920df
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.332
-*   **Reports:** docs/designs/052-hot-path-dispatch.reviews/2026-11-26/approval-egm-review.md sha256:b5c4772f1c51c6b603dccec708e559f81bfca97625768f3888fb387f0c2b37ae; docs/designs/052-hot-path-dispatch.reviews/2026-11-26/approval-architecture.md sha256:e67dc81db30d46bef9b611ee87f4262279fc6855a776d0a7c05dcabe85b255c3; docs/designs/052-hot-path-dispatch.reviews/2026-11-26/approval-security.md sha256:b5e104a162717b1ca9502a9cb8a5d7bf1db97621565bdfa447bde4f825da4b7d; docs/designs/052-hot-path-dispatch.reviews/2026-11-26/approval-correctness.md sha256:98e00f3f5af125ff44efcee194cddcd2d44703472e39e9bbabca5a6a86632abc
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 3; OD-2026-11-24-527, OD-2026-11-24-528, OD-2026-11-24-529
-
---------------------------------------------------------------------------------
 
 ## Overview
 

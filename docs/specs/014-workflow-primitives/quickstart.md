@@ -1,3 +1,10 @@
+---
+title: "Validation guide: workflow primitives and examples"
+type: record
+area: specs
+date: 2026-10-14
+---
+
 # Validation guide: workflow primitives and examples
 
 ## Runnable in this delivery

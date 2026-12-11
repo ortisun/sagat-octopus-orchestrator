@@ -1,4 +1,13 @@
-# ADR-0083: The cron triggers are handed to the schedule pass once, and only when their schedules have converged
+---
+title: "Architecture decision 0083: The cron triggers are handed to the schedule pass once, and only when their schedules have converged"
+type: decision
+area: architecture
+number: 0083
+status: accepted
+date: 2026-11-13
+---
+
+# Architecture decision 0083: The cron triggers are handed to the schedule pass once, and only when their schedules have converged
 
 **Status:** Accepted (2026-11-13, OD-2026-11-13-4; proposed 2026-11-08)
 **Decided by:** agent (tasks T018-060, T018-061), after the correctness, security and architecture reviews of 2026-11-08 and the third round of them; the owner has not accepted it.

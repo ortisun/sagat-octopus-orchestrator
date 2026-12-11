@@ -1,3 +1,10 @@
+---
+title: "Spec Kit consistency analysis"
+type: record
+area: specs
+date: 2026-10-17
+---
+
 # Spec Kit consistency analysis
 
 Date: 2026-10-16, revised 2026-10-17 after the owner's answers. Three reviews of this set: a consistency review of the documents against each other,

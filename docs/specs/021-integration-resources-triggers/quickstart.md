@@ -1,3 +1,10 @@
+---
+title: "Quickstart — feature 021 demo (planned)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Quickstart — feature 021 demo (planned)
 
 Status: **planned**. Nothing below runs today: the routes, binaries, overlay and test targets are

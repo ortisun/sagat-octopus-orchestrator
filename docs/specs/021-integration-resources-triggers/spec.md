@@ -1,12 +1,17 @@
-# Feature Specification: Integration resources, managed operations, variables and triggers
+---
+title: "Integration resources, managed operations, variables and triggers"
+type: specification
+area: specs
+number: 021
+status: approved
+date: 2026-10-27
+summary: "What feature 021 does, integration resources, managed operations, variables and triggers: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/021-integration-resources-triggers`
-
-**Created**: 2026-10-26
+# Integration resources, managed operations, variables and triggers
 
 **Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); in release 0.3.0 (Owner decision 2026-11-24-1); revised for build on 2026-11-24 against `develop` at `2c94064f` ([readiness review](research.md#readiness-review-2026-11-24)); Owner questions 1120 to 1123, Architecture decision 0055 and the open checklist items decided under "delegate (OD-2026-11-24-4)"; not implemented
 
-**Input**: Generic, versioned resource types and resources (Windmill resources) that generalize the
 feature-017 connection catalog without breaking it: JSON-Schema'd settings, secret slots backed by
 OpenBao and an auth scheme, with a first platform-provided set (HTTP API with bearer, basic, API-key
 header and OAuth2 client credentials; GraphQL endpoint; S3-compatible bucket; SMTP; Slack bot),

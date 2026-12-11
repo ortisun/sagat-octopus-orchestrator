@@ -1,4 +1,13 @@
-# ADR-0029 — Worker task streams spend finite receive credit
+---
+title: "Architecture decision 0029: Worker task streams spend finite receive credit"
+type: decision
+area: architecture
+number: 0029
+status: accepted
+date: 2026-10-12
+---
+
+# Architecture decision 0029: Worker task streams spend finite receive credit
 
 Status: **Accepted and implemented; server/five-SDK integration verified, comparative measurement recorded with explicit limits** | Date: 2026-10-12 | Feature: 006 | Refines ADR-0015; preserves ADR-0002 and ADR-0023 | Decision 5 superseded in part by ADR-0098, for the leases the server never handed to the transport
 

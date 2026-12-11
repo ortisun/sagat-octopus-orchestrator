@@ -1,4 +1,13 @@
-# ADR-0016 — The Studio is a same-origin app over the REST API; the server validates and compares, and live views follow the journal by sequence
+---
+title: "Architecture decision 0016: The Studio is a same-origin app over the REST API; the server validates and compares, and live views follow the journal by sequence"
+type: decision
+area: architecture
+number: 0016
+status: accepted
+date: 2026-10-10
+---
+
+# Architecture decision 0016: The Studio is a same-origin app over the REST API; the server validates and compares, and live views follow the journal by sequence
 
 Status: **Accepted** | Date: 2026-10-10 | Feature: 007 | Builds on ADR-0008 (the runtime graph is a projection of the journal) and ADR-0003 (the declarative IR); changes neither
 

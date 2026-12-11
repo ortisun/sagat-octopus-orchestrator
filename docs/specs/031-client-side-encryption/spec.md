@@ -1,12 +1,17 @@
-# Feature Specification: Client-side payload encryption
+---
+title: "Client-side payload encryption"
+type: specification
+area: specs
+number: 031
+status: approved
+date: 2026-10-27
+summary: "What feature 031 does, client-side payload encryption: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/031-client-side-encryption`
-
-**Created**: 2026-10-26
+# Client-side payload encryption
 
 **Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); not implemented. Readiness round of 2026-11-24 (delegate, Owner decision 2026-11-24-4): checked against `develop`, ADR-0066 revised and accepted, owner questions O1520 to O1522 decided, checklist accepted ([research.md](research.md#readiness-round-2026-11-24-decided-under-the-delegation-of-owner-decision-2026-11-24-4)).
 
-**Input**: SDK payload codecs (the counterpart of Temporal's data converter and payload codec): encrypt selected
 fields or whole payloads on the client side with customer-managed keys (OpenBao Transit or a cloud KMS), in a
 versioned envelope with key identifiers and rotation, plus a compression codec; a customer-hosted codec server so
 that the Studio can decode in the browser while the platform never holds a key; the engine treats encoded values as

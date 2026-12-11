@@ -1,3 +1,11 @@
+---
+title: "OpenBao and managed database deployment"
+type: runbook
+area: runbooks
+date: 2026-10-17
+summary: "Feature 017 uses OpenBao KV v2 behind Sagat's secret API."
+---
+
 # OpenBao and managed database deployment
 
 Feature 017 uses OpenBao KV v2 behind Sagat's secret API. UI and SDK users use logical

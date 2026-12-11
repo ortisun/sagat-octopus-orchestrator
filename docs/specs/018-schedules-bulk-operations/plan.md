@@ -1,6 +1,13 @@
-# Tasks: Schedules and bulk run operations
+---
+title: "Plan: Schedules and bulk run operations"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 018, schedules and bulk run operations, with the proof that closes each."
+---
 
-**Input**: [spec.md](spec.md), [plan.md](design.md), [research.md](research.md),
+# Plan: Schedules and bulk run operations
+
 [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md).
 
 Status: Approved 2026-10-29 — in implementation. A task is checked only when its named evidence exists and was

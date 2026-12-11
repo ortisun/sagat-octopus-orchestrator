@@ -1,4 +1,13 @@
-# ADR-0103: A code workflow is a decider whose commands are IR nodes held in a per-run overlay, committed in the run's one transaction
+---
+title: "Architecture decision 0103: A code workflow is a decider whose commands are IR nodes held in a per-run overlay, committed in the run's one transaction"
+type: decision
+area: architecture
+number: 0103
+status: proposed
+date: 2026-11-24
+---
+
+# Architecture decision 0103: A code workflow is a decider whose commands are IR nodes held in a per-run overlay, committed in the run's one transaction
 
 **Status:** Proposed
 **Decided by:** agent (Claude Code, design 044), under the owner's delegation of the 0.3.0 design questions (OD-2026-11-20-6) and of the acceptance of design 044's architecture decisions (OD-2026-11-24-4); scope by the owner (OD-2026-11-24-3); no person has reviewed it

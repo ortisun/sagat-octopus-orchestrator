@@ -1,6 +1,13 @@
-# Implementation plan — 025 AI agents and MCP
+---
+title: "Implementation plan — 025 AI agents and MCP"
+type: design
+area: specs
+number: 025
+date: 2026-10-27
+summary: "How feature 025 is built, implementation plan — 025 AI agents and MCP: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/025-ai-agents-mcp` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md)
+# Implementation plan — 025 AI agents and MCP
 
 Status: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision
 2026-11-24-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123

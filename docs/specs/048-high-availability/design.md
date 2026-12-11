@@ -1,16 +1,14 @@
+---
+title: "A reference high-availability topology for PostgreSQL, and the platform's side of a failover"
+type: design
+area: specs
+number: 048
+status: approved
+date: 2026-11-26
+summary: "How feature 048 is built, a reference high-availability topology for PostgreSQL, and the platform's side of a failover: the parts it changes, the decisions taken and what stays out."
+---
+
 # A reference high-availability topology for PostgreSQL, and the platform's side of a failover
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-26
-*   **Reviewed-commit:** 8bcdf393ed0dd38c3b07b816f7538969a99343b5
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.332
-*   **Reports:** docs/designs/048-high-availability.reviews/2026-11-26/approval-egm-review.md sha256:78684e18e6a422d791a961348abe6d5b4b599fbf10a8da3dfe7346e783cc44b2; docs/designs/048-high-availability.reviews/2026-11-26/approval-architecture.md sha256:8fd1d7cb2fc31ec3b648c70e305b2f346ef90f3167cdac5911096caf9e8e7036; docs/designs/048-high-availability.reviews/2026-11-26/approval-security.md sha256:3cd2749df3395cf4813604434f6845bf905cb2a347f249763a43a09c2583548f; docs/designs/048-high-availability.reviews/2026-11-26/approval-correctness.md sha256:3d40d17ab360e3decd918b6bbddf8bc124ca309f43bd09150e18be870829e29f
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 2; OD-2026-11-24-519, OD-2026-11-24-520
-
---------------------------------------------------------------------------------
 
 ## Overview
 

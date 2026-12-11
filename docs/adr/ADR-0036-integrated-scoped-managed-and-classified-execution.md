@@ -1,4 +1,13 @@
-# ADR-0036: Integrate scoped execution, managed databases and classified disclosure
+---
+title: "Architecture decision 0036: Integrate scoped execution, managed databases and classified disclosure"
+type: decision
+area: architecture
+number: 0036
+status: accepted
+date: 2026-10-24
+---
+
+# Architecture decision 0036: Integrate scoped execution, managed databases and classified disclosure
 
 Status: Accepted implementation reconciliation, 2026-10-17, within the user's authorization
 to complete all open project tasks. Runtime guarantees remain gated by executed tests.

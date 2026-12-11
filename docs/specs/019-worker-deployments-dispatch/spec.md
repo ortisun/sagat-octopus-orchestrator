@@ -1,12 +1,17 @@
-# Feature Specification: Worker deployments and dispatch
+---
+title: "Worker deployments and dispatch"
+type: specification
+area: specs
+number: 019
+status: approved
+date: 2026-10-27
+summary: "What feature 019 does, worker deployments and dispatch: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/019-worker-deployments-dispatch`
-
-**Created**: 2026-10-26
+# Worker deployments and dispatch
 
 **Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); not implemented. In release 0.3.0 (Owner decision 2026-11-24-1). Corrected 2026-11-24 against `develop` at `2c94064f` and the work in flight (protocol 1.7 of design 041, 1.8 of delivery acknowledgement, 1.9 of design 045, features 022 and 037, design 038); its owner questions decided, its ADRs accepted and its checklist accepted by an agent in the owner's place (Owner decision 2026-11-24-4); see [research](research.md#corrections-and-decisions-of-2026-11-24)
 
-**Input**: Bring the dispatch features of Temporal (Worker Versioning, Task Queue priority and fairness, heartbeat details, asynchronous activity completion) and Windmill (dedicated workers) to the Sagat engine without a second authority for work: worker deployment versions with deployment and build identity, a capability manifest per version, per-run and per-step routing **pinned** or **auto-upgrade**, a ramp percentage, drain and safe retirement, upgrade at Continue-As-New (feature 014), interplay with protocol-minor negotiation (ADR-0015) and worker bindings and pools (features 009 and 010); priority keys and fairness keys with weights per run and step inside the existing tenant fairness; bounded, classified heartbeat checkpoint details recorded with heartbeats and given to the next attempt; asynchronous completion by task token bound to attempt, generation and fencing, with expiry and audit; push (serverless) dispatch in which an engine-side invoker calls a registered function endpoint (HTTPS, AWS Lambda, Cloud Run) with a signed, attempt-scoped lease under the egress guard, at least once, with no credential leaving the platform except the attempt capability; opt-in warm dedicated script workers per pinned artifact digest and tenant/namespace, analysed against ADR-0013; and worker insights (pollers, last heartbeat, versions, backlog and lag per pool and version) in the API and the Studio.
 
 ## Context and delivery boundary
 

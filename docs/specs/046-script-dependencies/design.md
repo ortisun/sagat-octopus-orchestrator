@@ -1,16 +1,14 @@
+---
+title: "Package dependencies for TypeScript and Python scripts"
+type: design
+area: specs
+number: 046
+status: approved
+date: 2026-11-24
+summary: "How feature 046 is built, package dependencies for TypeScript and Python scripts: the parts it changes, the decisions taken and what stays out."
+---
+
 # Package dependencies for TypeScript and Python scripts
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-26
-*   **Reviewed-commit:** cd82af9376ce4a8d40196f11541a3ca1ac754207
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.332
-*   **Reports:** docs/designs/046-script-dependencies.reviews/2026-11-26/round-4/egm-review.md sha256:f17039467f09fc9714590ada6586db8b8c65e8516a6e251c791fe4106d68d0f5; docs/designs/046-script-dependencies.reviews/2026-11-26/round-4/architecture.md sha256:ea1d4438479c3b2e5d4a5279a5ac0d767b8889f136cdaf13946eb35b33643ac2; docs/designs/046-script-dependencies.reviews/2026-11-26/round-4/security.md sha256:f905da8057beb50b1a50c94bbe96dd87e39213b5174ebaa031aa22258bda6f32; docs/designs/046-script-dependencies.reviews/2026-11-26/round-4/correctness.md sha256:9dfdaa9d363fda33e206e4167531c51c61f21dd0ce52c93f8ffd94bdc666232e
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 7; OD-2026-11-24-313, OD-2026-11-24-314, OD-2026-11-24-315, OD-2026-11-24-316, OD-2026-11-24-317, OD-2026-11-24-318, OD-2026-11-24-319
-
---------------------------------------------------------------------------------
 
 ## Overview
 

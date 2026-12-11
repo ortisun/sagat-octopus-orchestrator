@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: GitOps, versioning and definition promotion"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Validation quickstart: GitOps, versioning and definition promotion
 
 Everything below was run against this repository. The pieces that are **not** built, and what could not be run where it was written, are listed at the end.

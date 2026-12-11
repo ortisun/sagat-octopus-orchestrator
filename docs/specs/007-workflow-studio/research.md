@@ -1,3 +1,10 @@
+---
+title: "Research & Decisions: Visual Studio, Monaco and runtime graph"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Research & Decisions: Visual Studio, Monaco and runtime graph
 
 ## Main decision

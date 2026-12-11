@@ -1,3 +1,12 @@
+---
+title: "Implementation plan — feature033"
+type: design
+area: specs
+number: 033
+date: 2026-10-27
+summary: "How feature 033 is built, implementation plan — feature033: the parts it changes, the decisions taken and what stays out."
+---
+
 # Implementation plan — feature033
 
 Read spec.md/tasks.md before implementation. Base origin/develop@70f09435. Target release0.3.0.

@@ -1,3 +1,11 @@
+---
+title: "Managed PostgreSQL runner"
+type: runbook
+area: runbooks
+date: 2026-10-17
+summary: "The database-runner executable performs customer SQL in a separate process."
+---
+
 # Managed PostgreSQL runner
 
 The `database-runner` executable performs customer SQL in a separate process. The

@@ -1,6 +1,13 @@
-# Tasks: AI agents and MCP (025)
+---
+title: "Plan: AI agents and MCP (025)"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 025, AI agents and MCP (025), with the proof that closes each."
+---
 
-**Input**: [spec.md](spec.md), [plan.md](design.md), [research.md](research.md),
+# Plan: AI agents and MCP (025)
+
 [data-model.md](data-model.md), [contracts/](contracts/README.md), [quickstart.md](quickstart.md).
 
 Status: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision

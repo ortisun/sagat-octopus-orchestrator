@@ -1,3 +1,10 @@
+---
+title: "Research and registers — feature 035 Apache Iceberg write steps"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Research and registers — feature 035 Apache Iceberg write steps
 
 Append-only registers (decisions `D035-NNN`, gaps `G035-NNN`, owner questions `O035-NNN`). Numbers are

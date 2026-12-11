@@ -1,3 +1,10 @@
+---
+title: "Data model — feature 018"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data model — feature 018
 
 Proposed; nothing here exists. Every table is keyed by `tenant_id` first, carries `namespace_id`,

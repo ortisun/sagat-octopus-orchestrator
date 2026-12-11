@@ -1,3 +1,10 @@
+---
+title: "Research: stream operators (design 042)"
+type: record
+area: specs
+date: 2026-11-13
+---
+
 # Research: stream operators (design 042)
 
 Registers of the design `docs/specs/042-stream-operators/design.md`. Append-only: numbers are never reused or renumbered; a

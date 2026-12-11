@@ -1,4 +1,14 @@
-# Feature Specification: Performance, scalability and high availability
+---
+title: "Performance, scalability and high availability"
+type: specification
+area: specs
+number: 010
+status: built
+date: 2026-10-07
+summary: "What feature 010 does, performance, scalability and high availability: who it is for, the requirements and how success is measured."
+---
+
+# Performance, scalability and high availability
 
 **Feature Branch:** `010-scalability-ha`  
 **Created:** 2026-10-07  

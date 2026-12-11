@@ -1,4 +1,14 @@
-# Feature Specification: Native sagas and compensations
+---
+title: "Native sagas and compensations"
+type: specification
+area: specs
+number: 003
+status: built
+date: 2026-10-07
+summary: "What feature 003 does, native sagas and compensations: who it is for, the requirements and how success is measured."
+---
+
+# Native sagas and compensations
 
 **Feature Branch:** `003-sagas-compensations`  
 **Created:** 2026-10-07  

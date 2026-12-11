@@ -1,4 +1,13 @@
-# ADR-0078: The ChildRoot capacity group header is a lock nobody waits for, and possession moves only through fenced commands
+---
+title: "Architecture decision 0078: The ChildRoot capacity group header is a lock nobody waits for, and possession moves only through fenced commands"
+type: decision
+area: architecture
+number: 0078
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0078: The ChildRoot capacity group header is a lock nobody waits for, and possession moves only through fenced commands
 
 **Status:** Accepted (2026-11-26, delegate, Owner decision 2026-11-24-4; recorded as Owner decision 2026-11-26-140). Its items under "Open and not decided here" are decided by [ADR-0154](ADR-0154-nested-capacity-membership-is-created-by-the-engine-and-the-sweeper-serves-every-member.md) with design 039. Accepted text, 2026-11-05: Proposed (2026-11-05). Accepting it closes gap G721 as the gap register words it (the possession protocol, the lock position of the group header, and the sweeper's protocol but not its coverage). It does **not** close the items under "Open", which OD-2026-11-04-4 also lists; each needs its own decision before activation
 **Decided by:** Agent draft, revised three times after an architecture review and a PostgreSQL/transaction review of 2026-11-05. Both rejected the first draft; on the second pass both rejected the revision for two wrong rules the author had introduced (an operation-key derivation and the handling of ADR-0075's amendment); on the third pass both found no Blocker or Major. "Evidence" gives the detail and what no review covers. The sweeper (O705) and the lease-only possession gate (O706) were decided by the owner; the rules below consolidate decisions D704 to D714 of feature 014. A person accepts

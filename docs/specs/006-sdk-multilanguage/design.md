@@ -1,4 +1,13 @@
-# Implementation Plan: TypeScript, Go, Python, C# and Java SDKs
+---
+title: "Design: TypeScript, Go, Python, C# and Java SDKs"
+type: design
+area: specs
+number: 006
+date: 2026-10-07
+summary: "How feature 006 is built, TypeScript, Go, Python, C# and Java SDKs: the parts it changes, the decisions taken and what stays out."
+---
+
+# Design: TypeScript, Go, Python, C# and Java SDKs
 
 **Branch:** `006-sdk-multilanguage` | **Date:** 2026-10-07 | **Spec:** [`spec.md`](spec.md)
 

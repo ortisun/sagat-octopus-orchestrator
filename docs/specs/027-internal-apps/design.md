@@ -1,8 +1,16 @@
+---
+title: "Implementation plan — 027 internal apps"
+type: design
+area: specs
+number: 027
+date: 2026-10-27
+summary: "How feature 027 is built, implementation plan — 027 internal apps: the parts it changes, the decisions taken and what stays out."
+---
+
 # Implementation plan — 027 internal apps
 
 Status: Proposed — not started.
 
-**Branch**: `feature/027-internal-apps` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md) |
 **ADR**: [ADR-0062](../../adr/ADR-0062-internal-apps-narrow-the-viewers-authority-and-confine-custom-code.md) (Proposed)
 
 ## Summary

@@ -1,4 +1,13 @@
-# ADR-0150: Security and audit events leave the platform as OCSF 1.10.0 projections of the native record, mapped by one total table and streamed by a cursor below the snapshot's xmin
+---
+title: "Architecture decision 0150: Security and audit events leave the platform as OCSF 1.10.0 projections of the native record, mapped by one total table and streamed by a cursor below the snapshot's xmin"
+type: decision
+area: architecture
+number: 0150
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0150: Security and audit events leave the platform as OCSF 1.10.0 projections of the native record, mapped by one total table and streamed by a cursor below the snapshot's xmin
 
 **Status:** Accepted (2026-11-26, delegate, Owner decision 2026-11-24-4)
 **Decided by:** agent proposal with design 040, accepted by the agent preparing design 040 for build under the owner's

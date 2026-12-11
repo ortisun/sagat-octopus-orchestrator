@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: Script registry, code editor and inline execution"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Validation quickstart: Script registry, code editor and inline execution
 
 Everything below runs against the real stack. Nothing is simulated except time, where a test says so.

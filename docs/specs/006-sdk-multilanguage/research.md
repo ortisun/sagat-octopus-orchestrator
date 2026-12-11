@@ -1,3 +1,10 @@
+---
+title: "Research & Decisions: TypeScript, Go, Python, C# and Java SDKs"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Research & Decisions: TypeScript, Go, Python, C# and Java SDKs
 
 ## Main decision

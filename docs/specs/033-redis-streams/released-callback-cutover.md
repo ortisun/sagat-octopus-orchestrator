@@ -1,3 +1,10 @@
+---
+title: "Actual released callback publisher cold cutover"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Actual released callback publisher cold cutover
 
 Refs: T033-007, FR-033-004/005/009, SC-033-004. This test reuses the approved 014 released-source

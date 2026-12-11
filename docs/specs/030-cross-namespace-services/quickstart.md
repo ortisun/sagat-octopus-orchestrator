@@ -1,3 +1,10 @@
+---
+title: "Quickstart: a call from orders to payments (proposed demo, not runnable yet)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Quickstart: a call from `orders` to `payments` (proposed demo, not runnable yet)
 
 This is the reproducible demo the Definition of Done asks for, written before the implementation.

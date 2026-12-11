@@ -1,8 +1,13 @@
-# Implementation Plan: Flow control and step policies
+---
+title: "Design: Flow control and step policies"
+type: design
+area: specs
+number: 022
+date: 2026-10-27
+summary: "How feature 022 is built, flow control and step policies: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/022-flow-control-step-policies` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md)
-
-**Input**: `docs/specs/022-flow-control-step-policies/spec.md`
+# Design: Flow control and step policies
 
 Status: Proposed — not started. The release 0.3.0 slice (US02 and the new US07, OD-2026-11-13-11) is planned in
 [Release 0.3.0 slice](#release-030-slice) at the end of this file.

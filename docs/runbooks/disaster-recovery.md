@@ -1,3 +1,11 @@
+---
+title: "Runbook: backup, point-in-time recovery, failover and the drill (feature 010)"
+type: runbook
+area: runbooks
+date: 2026-10-11
+summary: "For the people who run the platform's database."
+---
+
 # Runbook: backup, point-in-time recovery, failover and the drill (feature 010)
 
 For the people who run the platform's database. It says what has to survive a disaster in a single region, how to back it up, how to restore it to a point in time, how to fail over to a standby, what the platform does by itself when it comes back, and how to **drill** all of it. The multi-region case is out of scope here (`spec.md`, Assumptions): constitution 5.0.0 admits standby regions per cell with fenced active-passive failover, which feature 032 specifies and has not built; its region runbook will be written with it.

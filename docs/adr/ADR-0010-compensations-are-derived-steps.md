@@ -1,4 +1,13 @@
-# ADR-0010 — Compensations and reconciliations are derived steps of the definition
+---
+title: "Architecture decision 0010: Compensations and reconciliations are derived steps of the definition"
+type: decision
+area: architecture
+number: 0010
+status: accepted
+date: 2026-10-09
+---
+
+# Architecture decision 0010: Compensations and reconciliations are derived steps of the definition
 
 Status: **Accepted** | Date: 2026-10-09 | Builds on ADR-0003, ADR-0004 and ADR-0005; diverges from none.
 

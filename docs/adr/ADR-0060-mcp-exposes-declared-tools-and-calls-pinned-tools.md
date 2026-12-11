@@ -1,4 +1,13 @@
-# ADR-0060: The MCP server exposes only declared tools through a classified result projection, and the MCP client calls only pinned tools of registered servers
+---
+title: "Architecture decision 0060: The MCP server exposes only declared tools through a classified result projection, and the MCP client calls only pinned tools of registered servers"
+type: decision
+area: architecture
+number: 0060
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0060: The MCP server exposes only declared tools through a classified result projection, and the MCP client calls only pinned tools of registered servers
 
 **Status:** Accepted (2026-11-26, delegate, Owner decision 2026-11-24-4)
 **Decided by:** agent proposal (2026-10-26, revised 2026-10-27 after the independent architecture and

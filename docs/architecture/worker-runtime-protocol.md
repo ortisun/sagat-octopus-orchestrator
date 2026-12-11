@@ -1,3 +1,11 @@
+---
+title: "Worker, leasing and fencing protocol — details"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "RegisterWorker authenticates the machine/namespace identity, negotiates protocolversion, capabilities (activitynames, languages, pools, maxinflight) and returns a session with TTL."
+---
+
 # Worker, leasing and fencing protocol — details
 
 ## Session and capabilities

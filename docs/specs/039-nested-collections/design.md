@@ -1,10 +1,14 @@
+---
+title: "Nested collections and the capacity program"
+type: design
+area: specs
+number: 039
+status: building
+date: 2026-11-12
+summary: "How feature 039 is built, nested collections and the capacity program: the parts it changes, the decisions taken and what stays out."
+---
+
 # Nested collections and the capacity program
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Draft
-*   **Date:** 2026-11-26
-
---------------------------------------------------------------------------------
 
 ## Overview
 

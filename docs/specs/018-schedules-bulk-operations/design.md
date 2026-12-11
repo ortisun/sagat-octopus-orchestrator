@@ -1,8 +1,13 @@
-# Implementation Plan: Schedules and bulk run operations
+---
+title: "Design: Schedules and bulk run operations"
+type: design
+area: specs
+number: 018
+date: 2026-10-27
+summary: "How feature 018 is built, schedules and bulk run operations: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/018-schedules-bulk-operations` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md)
-
-**Input**: Feature specification from `docs/specs/018-schedules-bulk-operations/spec.md`
+# Design: Schedules and bulk run operations
 
 Status: Approved 2026-10-29 — in implementation (see `tasks.md` for what is ticked).
 

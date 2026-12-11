@@ -1,4 +1,13 @@
-# ADR-0054: Run content leaves the hot store only through a verified archive under a namespace retention policy, and the run row stays as a stub
+---
+title: "Architecture decision 0054: Run content leaves the hot store only through a verified archive under a namespace retention policy, and the run row stays as a stub"
+type: decision
+area: architecture
+number: 0054
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0054: Run content leaves the hot store only through a verified archive under a namespace retention policy, and the run row stays as a stub
 
 **Status:** Accepted (2026-11-24); its implementation waits for the principle-I amendment below
 **Decided by:** agent proposal of 2026-10-26, accepted by an agent, delegate (Owner decision 2026-11-24-4),

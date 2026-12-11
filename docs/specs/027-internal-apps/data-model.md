@@ -1,3 +1,10 @@
+---
+title: "Data model — feature 027 internal apps"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Data model — feature 027 internal apps
 
 Proposed; nothing exists yet. All tables are tenant-scoped: the primary key starts with `tenant_id`,

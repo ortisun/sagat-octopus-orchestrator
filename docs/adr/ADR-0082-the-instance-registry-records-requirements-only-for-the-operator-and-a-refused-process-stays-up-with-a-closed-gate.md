@@ -1,4 +1,13 @@
-# ADR-0082: The instance registry records requirements only for the operator, a refused process stays up with a closed gate, and it learns of a requirement within one heartbeat
+---
+title: "Architecture decision 0082: The instance registry records requirements only for the operator, a refused process stays up with a closed gate, and it learns of a requirement within one heartbeat"
+type: decision
+area: architecture
+number: 0082
+status: accepted
+date: 2026-11-13
+---
+
+# Architecture decision 0082: The instance registry records requirements only for the operator, a refused process stays up with a closed gate, and it learns of a requirement within one heartbeat
 
 **Status:** Accepted (2026-11-13, OD-2026-11-13-4; proposed 2026-11-08)
 **Decided by:** agent (task T018-080), after the correctness, security and architecture reviews of 2026-11-08; the owner has not accepted it.

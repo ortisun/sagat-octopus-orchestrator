@@ -1,16 +1,14 @@
+---
+title: "Federated login: each organization signs in through its own OIDC or SAML provider"
+type: design
+area: specs
+number: 013
+status: approved
+date: 2026-11-25
+summary: "How feature 013 is built, federated login: each organization signs in through its own OIDC or SAML provider: the parts it changes, the decisions taken and what stays out."
+---
+
 # Federated login: each organization signs in through its own OIDC or SAML provider
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-26
-*   **Reviewed-commit:** e0da753e272e0174382c72882cfdfeb9d97e9ccf
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.332
-*   **Reports:** docs/designs/013-federated-login.reviews/2026-11-26/approval/reread-5-egm-review.md sha256:57668ce2140f67b9b2f7e630fa2fbdf54ff2811b2eed5de475067fccc7c43c3f; docs/designs/013-federated-login.reviews/2026-11-26/approval/reread-10-architecture.md sha256:d7543a796b704684cc745825549a03f84fd450851d137b99033e9109f2eba6ec; docs/designs/013-federated-login.reviews/2026-11-26/approval/reread-47-security.md sha256:6a062741a7c632c43a92d39f3433c03622fc84f0b0e7ec5c6f3aec2db3d5a5e3; docs/designs/013-federated-login.reviews/2026-11-26/approval/reread-5-correctness.md sha256:2c93da10d2ddc93ce6497cf31413732681a79f28439fa89847fa044239deeffe
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 3; OD-2026-11-26-904, OD-2026-11-26-905, OD-2026-11-26-906
-
---------------------------------------------------------------------------------
 
 ## Overview
 

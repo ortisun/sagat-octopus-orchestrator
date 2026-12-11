@@ -1,3 +1,10 @@
+---
+title: "ChildRoot capacity coordination"
+type: record
+area: specs
+date: 2026-10-29
+---
+
 # ChildRoot capacity coordination
 
 ## Integrated gate failure — 2026-10-30

@@ -1,3 +1,10 @@
+---
+title: "Research: client-side payload encryption"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Research: client-side payload encryption
 
 Baseline investigation: 2026-10-26, worktree `feature/018-032-parity-specs` at `70f09435` (release 0.2.0).

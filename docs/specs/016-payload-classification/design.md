@@ -1,8 +1,13 @@
-# Implementation Plan: Per-field payload classification
+---
+title: "Design: Per-field payload classification"
+type: design
+area: specs
+number: 016
+date: 2026-10-17
+summary: "How feature 016 is built, per-field payload classification: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/016-payload-classification` | **Date**: 2026-10-16 | **Spec**: [spec.md](spec.md)
-
-**Input**: `docs/specs/016-payload-classification/spec.md`; decision [ADR-0033](../../adr/ADR-0033-payload-values-are-classified-per-field.md).
+# Design: Per-field payload classification
 
 Release 0.2.0 follows [ADR-0040](../../adr/ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) for the
 implemented-subset checkpoint. General nesting and the eight open feature-014 tasks remain

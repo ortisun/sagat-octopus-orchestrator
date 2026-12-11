@@ -1,4 +1,13 @@
-# ADR-0153: A trigger window is sealed only past the transaction horizon of its deadline, and trigger operators are activated through the instance registry
+---
+title: "Architecture decision 0153: A trigger window is sealed only past the transaction horizon of its deadline, and trigger operators are activated through the instance registry"
+type: decision
+area: architecture
+number: 0153
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0153: A trigger window is sealed only past the transaction horizon of its deadline, and trigger operators are activated through the instance registry
 
 **Status:** Accepted (2026-11-26, delegate, Owner decision 2026-11-24-4)
 **Decided by:** agent proposal with the third revision of design 042, accepted by the agent preparing slices 2 to 5 of

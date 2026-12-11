@@ -1,3 +1,10 @@
+---
+title: "Send signal — T007-056 / G167"
+type: record
+area: specs
+date: 2026-10-12
+---
+
 # Send signal — T007-056 / G167
 
 The owner's 2026-10-12 completion request includes the remaining Studio action. This slice

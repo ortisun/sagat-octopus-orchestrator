@@ -1,4 +1,13 @@
-# ADR-0122: OAuth tokens are held by a broker in the control plane, with values in a vault of their own, and executors receive only a current access token
+---
+title: "Architecture decision 0122: OAuth tokens are held by a broker in the control plane, with values in a vault of their own, and executors receive only a current access token"
+type: decision
+area: architecture
+number: 0122
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0122: OAuth tokens are held by a broker in the control plane, with values in a vault of their own, and executors receive only a current access token
 
 **Status:** Accepted (2026-11-26, delegate (OD-2026-11-24-4), Owner decision 2026-11-24-320); its condition, constitution 5.1.0 with the third declared set of design 047's Technical Plan 12 (Owner decision 2026-11-25-3), was met by 5.1.0 (#286, merged 2026-11-26 at `610c0c09`; Owner decision 2026-11-24-335); proposed 2026-11-24
 **Decided by:** agent proposal (design 047, 2026-11-24, revised after review rounds 1 and 2), revised after the re-reads of 2026-11-26; accepted on 2026-11-26 under Owner decision 2026-11-24-4 with the approval of design 047 at `6a57e37d` (Owner decision 2026-11-24-320), on the condition that Principle V carries the declared set of design 047's Technical Plan 12 before any delivery is built

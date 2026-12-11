@@ -1,3 +1,10 @@
+---
+title: "Feature033 validation — 2026-10-27"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Feature033 validation — 2026-10-27
 
 Implementation checkpoint; release0.3 acceptance still needs the integrated tree and the staged

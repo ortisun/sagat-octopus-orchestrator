@@ -1,4 +1,13 @@
-# ADR-0151: Every signal reaches an OpenTelemetry Collector, and each process keeps one exporter per signal that never blocks the work
+---
+title: "Architecture decision 0151: Every signal reaches an OpenTelemetry Collector, and each process keeps one exporter per signal that never blocks the work"
+type: decision
+area: architecture
+number: 0151
+status: accepted
+date: 2026-11-27
+---
+
+# Architecture decision 0151: Every signal reaches an OpenTelemetry Collector, and each process keeps one exporter per signal that never blocks the work
 
 **Status:** Accepted (2026-11-27, delegate, Owner decision 2026-11-27-169, with design 015's approval); proposed 2026-11-26
 **Decided by:** agent proposal with design 015, accepted by the agent preparing design 015 for build under the owner's

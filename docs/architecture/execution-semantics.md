@@ -1,3 +1,11 @@
+---
+title: "Durable execution semantics"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "V1 uses a declarative Workflow IR interpreter and step checkpointing."
+---
+
 # Durable execution semantics
 
 ## Architectural choice: state machine + checkpointed steps

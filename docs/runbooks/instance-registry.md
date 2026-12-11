@@ -1,3 +1,11 @@
+---
+title: "Runbook: the instance-capability registry (feature 018, shared with 029 and 031)"
+type: runbook
+area: runbooks
+date: 2026-11-08
+summary: "For operators who upgrade or roll back the control plane and the execution engine, and who turn on a feature that every one of their processes has to honour."
+---
+
 # Runbook: the instance-capability registry (feature 018, shared with 029 and 031)
 
 For operators who upgrade or roll back the control plane and the execution engine, and who turn on a feature that every one of

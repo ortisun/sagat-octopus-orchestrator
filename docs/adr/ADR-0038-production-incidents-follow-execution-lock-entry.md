@@ -1,4 +1,13 @@
-# ADR-0038: Production incidents follow execution lock entry
+---
+title: "Architecture decision 0038: Production incidents follow execution lock entry"
+type: decision
+area: architecture
+number: 0038
+status: accepted
+date: 2026-10-18
+---
+
+# Architecture decision 0038: Production incidents follow execution lock entry
 
 Status: **Accepted scoped correction** | Date: 2026-10-18 | Features:009/014.
 Refines only ADR-0022's production serialization clause under ADR-0030§18.

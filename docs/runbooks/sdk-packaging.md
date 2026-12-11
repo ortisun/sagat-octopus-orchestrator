@@ -1,3 +1,11 @@
+---
+title: "SDK packaging and clean-install verification"
+type: runbook
+area: runbooks
+date: 2026-10-12
+summary: "This runbook covers FR-006-008 for the TypeScript, Python, Go, C#, Java and Rust SDKs."
+---
+
 # SDK packaging and clean-install verification
 
 This runbook covers FR-006-008 for the TypeScript, Python, Go, C#, Java and Rust SDKs. It builds local release artifacts at the pinned SDK version, installs each artifact into a temporary consumer, exercises a public SDK symbol, checks that the package carries the MIT license and writes SHA-256 checksums. It never publishes to an external registry.

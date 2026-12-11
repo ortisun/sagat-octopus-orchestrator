@@ -1,4 +1,12 @@
-# Tasks: TypeScript, Go, Python, C# and Java SDKs
+---
+title: "Plan: TypeScript, Go, Python, C# and Java SDKs"
+type: plan
+area: specs
+date: 2026-10-07
+summary: "The steps that build feature 006, TypeScript, Go, Python, C# and Java SDKs, with the proof that closes each."
+---
+
+# Plan: TypeScript, Go, Python, C# and Java SDKs
 
 **Input:** `docs/specs/006-sdk-multilanguage/spec.md`, `plan.md`, `research.md`, `data-model.md`, contracts from 001.
 **Format:** `[ID] [P?] [US?] Description with exact paths`. Run each phase's gates sequentially.

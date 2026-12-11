@@ -1,3 +1,11 @@
+---
+title: "Tasks — Redis Streams, release 0.3.0"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 033, tasks — Redis Streams, release 0.3.0, with the proof that closes each."
+---
+
 # Tasks — Redis Streams, release 0.3.0
 
 - [x] T033-001 Record owner scope, ADR-0069, contract/retention/security boundaries and dependency mapping.

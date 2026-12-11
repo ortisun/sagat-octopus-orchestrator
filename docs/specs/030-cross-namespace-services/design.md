@@ -1,8 +1,13 @@
-# Implementation Plan: Cross-namespace service operations
+---
+title: "Design: Cross-namespace service operations"
+type: design
+area: specs
+number: 030
+date: 2026-10-27
+summary: "How feature 030 is built, cross-namespace service operations: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/030-cross-namespace-services` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md)
-
-**Input**: `docs/specs/030-cross-namespace-services/spec.md`
+# Design: Cross-namespace service operations
 
 Status: Proposed — not started.
 

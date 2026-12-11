@@ -1,4 +1,13 @@
-# ADR-0025 — Outbound brokers share the durable delivery pipeline
+---
+title: "Architecture decision 0025: Outbound brokers share the durable delivery pipeline"
+type: decision
+area: architecture
+number: 0025
+status: accepted
+date: 2026-10-12
+---
+
+# Architecture decision 0025: Outbound brokers share the durable delivery pipeline
 
 Status: **Accepted** | Date: 2026-10-12 | Feature: 004
 

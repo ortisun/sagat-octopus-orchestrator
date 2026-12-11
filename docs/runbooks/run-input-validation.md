@@ -1,3 +1,11 @@
+---
+title: "Run input validation (design 043)"
+type: runbook
+area: runbooks
+date: 2026-11-15
+summary: "From release 0.3.0 every run input is checked against the inputSchema of the workflow version the run pins, before the run is created (ADR-0090)."
+---
+
 # Run input validation (design 043)
 
 From release 0.3.0 every run input is checked against the `inputSchema` of the workflow version the run pins, before the

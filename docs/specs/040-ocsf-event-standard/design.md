@@ -1,16 +1,14 @@
+---
+title: "OCSF as the standard schema for security and audit events"
+type: design
+area: specs
+number: 040
+status: approved
+date: 2026-11-13
+summary: "How feature 040 is built, OCSF as the standard schema for security and audit events: the parts it changes, the decisions taken and what stays out."
+---
+
 # OCSF as the standard schema for security and audit events
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-26
-*   **Reviewed-commit:** 09e6543020101d0db05cabc1f7a853c95a0148b6
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.332
-*   **Reports:** docs/designs/040-ocsf-event-standard.reviews/2026-11-26/approval/egm-review.md sha256:6f5d62506f1f9294c691e371aa4a0b56a47f9084684de0eb03e280878292ef99; docs/designs/040-ocsf-event-standard.reviews/2026-11-26/approval/architecture.md sha256:b26e2b9dc3ced699309913952752d81a480666369f9ce45f2008f913fff09d2b; docs/designs/040-ocsf-event-standard.reviews/2026-11-26/approval/security.md sha256:8984ee03da8f0a7361ec341bbbb313c279082a621351b4d2043013ca30417ad9; docs/designs/040-ocsf-event-standard.reviews/2026-11-26/approval/correctness.md sha256:ea086b47e0e9d75713440b59ec37d51281b59cfcbbe5730997e997f4ba5ddaac
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 3; OD-2026-11-26-108, OD-2026-11-26-109, OD-2026-11-26-167
-
---------------------------------------------------------------------------------
 
 ## Overview
 

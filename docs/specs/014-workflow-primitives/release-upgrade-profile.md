@@ -1,3 +1,10 @@
+---
+title: "Released v0.2.0 active-data compatibility checkpoint"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Released v0.2.0 active-data compatibility checkpoint
 
 Refs: T014-016/017/040/043, FR-014-014/015/017. Use the actual v0.2.0 tag commit

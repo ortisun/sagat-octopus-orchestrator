@@ -1,3 +1,11 @@
+---
+title: "System architecture — overview"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "The diagram is logical: workers claim and report through the worker API, whose application services own persistence in the orchestration database."
+---
+
 # System architecture — overview
 
 ## Context and boundaries

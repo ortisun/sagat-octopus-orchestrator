@@ -1,4 +1,14 @@
-# Feature Specification: Database connections, OpenBao secrets and shared execution
+---
+title: "Database connections, OpenBao secrets and shared execution"
+type: specification
+area: specs
+number: 017
+status: built
+date: 2026-10-16
+summary: "What feature 017 does, database connections, OpenBao secrets and shared execution: who it is for, the requirements and how success is measured."
+---
+
+# Database connections, OpenBao secrets and shared execution
 
 **Feature Branch:** `feature/017-database-connections`
 

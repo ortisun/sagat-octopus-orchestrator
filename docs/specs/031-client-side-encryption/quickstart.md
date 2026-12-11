@@ -1,3 +1,10 @@
+---
+title: "Quickstart: client-side payload encryption (planned demo)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Quickstart: client-side payload encryption (planned demo)
 
 Nothing below runs today: it is the demo the delivery must make reproducible (Definition of Done) and that T031-063

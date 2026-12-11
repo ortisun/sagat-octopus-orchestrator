@@ -1,3 +1,10 @@
+---
+title: "Research & Decisions: Durable execution engine and scheduler"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Research & Decisions: Durable execution engine and scheduler
 
 ## Main decision

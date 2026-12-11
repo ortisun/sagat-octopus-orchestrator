@@ -1,3 +1,11 @@
+---
+title: "Runbook: reset a run to a point (feature 018)"
+type: runbook
+area: runbooks
+date: 2026-11-06
+summary: "For operators who start a run again from the middle of one that ended (\"the first two steps were right, the third was wrong\") and for the people who answer for what that repeats."
+---
+
 # Runbook: reset a run to a point (feature 018)
 
 For operators who start a run again from the middle of one that ended ("the first two steps were right, the third was wrong")

@@ -1,4 +1,13 @@
-# ADR-0027: Durable content, log, rate and retention quotas
+---
+title: "Architecture decision 0027: Durable content, log, rate and retention quotas"
+type: decision
+area: architecture
+number: 0027
+status: accepted
+date: 2026-10-12
+---
+
+# Architecture decision 0027: Durable content, log, rate and retention quotas
 
 **Status:** Accepted; engineering baseline implemented and verified. On 2026-10-16 the owner ratified the values below as the single default tier (G42); payload classification is decided separately in ADR-0033. Its Amendment of 2026-11-15 is partly superseded by [ADR-0095](ADR-0095-the-last-step-log-records-of-an-attempt-ride-on-its-report.md) and [ADR-0097](ADR-0097-the-step-log-quota-is-charged-to-exact-per-tenant-leases-never-to-the-usage-row-at-commit.md) (accepted 2026-11-20, OD-2026-11-20-15) and amended by the Amendment of the Amendment of 2026-11-20 (OD-2026-11-20-16).
 

@@ -1,8 +1,14 @@
-# Feature Specification: AI agents and MCP
+---
+title: "AI agents and MCP"
+type: specification
+area: specs
+number: 025
+status: approved
+date: 2026-10-27
+summary: "What feature 025 does, AI agents and MCP: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/025-ai-agents-mcp`
-
-**Created**: 2026-10-26
+# AI agents and MCP
 
 **Status**: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision 2026-11-24-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123 and 2026-11-26-124); not started
 
@@ -10,7 +16,6 @@
 
 **Revised again**: 2026-11-27, after the security review of that date (`reviews/2026-11-27-security.md`: 9 Majors, 11 Nits, every one fixed in this set; Decision 025-016)
 
-**Input**: LLM provider resources (Anthropic, OpenAI-compatible, AWS Bedrock, Azure); a durable AI
 agent step whose model calls and tool calls are durable attempts run by a managed executor, with
 tools (published scripts, activities, managed operations, child workflows, MCP tools), structured
 output, budgets (turns, tokens, cost, wall time) and human approval for sensitive tools; an MCP

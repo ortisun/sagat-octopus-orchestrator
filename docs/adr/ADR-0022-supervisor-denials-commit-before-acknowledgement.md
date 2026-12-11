@@ -1,4 +1,13 @@
-# ADR-0022 — Supervisor denials commit before acknowledgement
+---
+title: "Architecture decision 0022: Supervisor denials commit before acknowledgement"
+type: decision
+area: architecture
+number: 0022
+status: accepted
+date: 2026-10-11
+---
+
+# Architecture decision 0022: Supervisor denials commit before acknowledgement
 
 Status: **Accepted** | Date: 2026-10-11 | Feature: 009 | Refines ADR-0013
 

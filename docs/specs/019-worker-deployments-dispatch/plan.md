@@ -1,6 +1,13 @@
-# Tasks: Worker deployments and dispatch
+---
+title: "Plan: Worker deployments and dispatch"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 019, worker deployments and dispatch, with the proof that closes each."
+---
 
-**Input**: [spec.md](spec.md), [plan.md](design.md), [research.md](research.md), [data-model.md](data-model.md),
+# Plan: Worker deployments and dispatch
+
 [contracts/](contracts/), [quickstart.md](quickstart.md).
 
 **Status**: Approved for implementation (Owner decision 2026-11-11-1) — no task is started. Corrected 2026-11-24 against

@@ -1,3 +1,10 @@
+---
+title: "Released-worker Applied output quota and original-effect drain"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Released-worker Applied output quota and original-effect drain
 
 Refs: T014-016/017/040, FR-014-005/014/015/017. Acceptance work, not a new public capability.

@@ -1,3 +1,10 @@
+---
+title: "Capacity eligibility after a policy reduction (B1c) — resolved by owner decision O701"
+type: record
+area: specs
+date: 2026-10-26
+---
+
 # Capacity eligibility after a policy reduction (B1c) — resolved by owner decision O701
 
 Status: **group eligibility decided; dormant read-only discovery implemented, no production group caller.**

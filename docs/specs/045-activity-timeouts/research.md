@@ -1,3 +1,10 @@
+---
+title: "Research register: design 045, activity timeouts and retry per failure code"
+type: record
+area: specs
+date: 2026-11-24
+---
+
 # Research register: design 045, activity timeouts and retry per failure code
 
 The registers of [design 045](design.md): decisions (Decision 045-NNN), gaps (Gap 045-NNN)

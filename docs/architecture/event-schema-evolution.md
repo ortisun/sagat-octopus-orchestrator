@@ -1,3 +1,11 @@
+---
+title: "Evolution of the messages the platform sends and receives"
+type: concept
+area: architecture
+date: 2026-10-09
+summary: "Applies to every message in events.asyncapi.yaml: the hints and events on NATS, the webhooks the platform sends (RunFinishedWebhook), the ones it receives (WebhookEvent), the document a run or a..."
+---
+
 # Evolution of the messages the platform sends and receives
 
 Applies to every message in [`events.asyncapi.yaml`](../../contracts/events.asyncapi.yaml): the hints and events on NATS, the webhooks the platform sends (`RunFinishedWebhook`), the ones it receives (`WebhookEvent`), the document a run or a waiting step is given (`EventDocument`) and the envelope read from brokers (`BrokerMessage`). It is the policy `FR-004-007` asks for. The document's `info.version` and the checks below are how the policy is kept.

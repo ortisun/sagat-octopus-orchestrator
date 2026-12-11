@@ -1,3 +1,10 @@
+---
+title: "Data Model: Distributed observability and operations"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Data Model: Distributed observability and operations
 
 ## Context

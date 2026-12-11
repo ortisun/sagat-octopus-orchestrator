@@ -1,12 +1,17 @@
-# Feature Specification: Apache Iceberg writes and step-output destinations
+---
+title: "Apache Iceberg writes and step-output destinations"
+type: specification
+area: specs
+number: 035
+status: building
+date: 2026-10-27
+summary: "What feature 035 does, apache Iceberg writes and step-output destinations: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/035-iceberg-write-steps`
-
-**Created**: 2026-10-27
+# Apache Iceberg writes and step-output destinations
 
 **Status**: Draft — specified, clarified and planned ([plan](design.md)); in implementation: 20 of the 129 tasks of [tasks.md](plan.md) are ticked with their evidence
 
-**Input**: User description: "Quero especificar em speckit uma nova feature. Quero ter steps que permitam
 salvar os dados em apache iceberg." (Steps that let a workflow save its data into Apache Iceberg tables.)
 
 ## Confirmed scope (owner, 2026-10-27)

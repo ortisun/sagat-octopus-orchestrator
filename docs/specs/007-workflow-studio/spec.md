@@ -1,4 +1,14 @@
-# Feature Specification: Visual Studio, Monaco and runtime graph
+---
+title: "Visual Studio, Monaco and runtime graph"
+type: specification
+area: specs
+number: 007
+status: built
+date: 2026-10-07
+summary: "What feature 007 does, visual Studio, Monaco and runtime graph: who it is for, the requirements and how success is measured."
+---
+
+# Visual Studio, Monaco and runtime graph
 
 **Feature Branch:** `007-workflow-studio`  
 **Created:** 2026-10-07  

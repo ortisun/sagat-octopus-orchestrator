@@ -1,3 +1,10 @@
+---
+title: "Data Model: Visual Studio, Monaco and runtime graph"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Data Model: Visual Studio, Monaco and runtime graph
 
 ## Context

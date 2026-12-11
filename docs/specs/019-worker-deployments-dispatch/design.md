@@ -1,11 +1,17 @@
-# Implementation Plan: Worker deployments and dispatch
+---
+title: "Design: Worker deployments and dispatch"
+type: design
+area: specs
+number: 019
+date: 2026-10-27
+summary: "How feature 019 is built, worker deployments and dispatch: the parts it changes, the decisions taken and what stays out."
+---
 
-**Branch**: `feature/019-worker-deployments-dispatch` | **Date**: 2026-10-26 | **Spec**: [spec.md](spec.md)
+# Design: Worker deployments and dispatch
 
 Status: Approved for implementation (Owner decision 2026-11-11-1) — not started. Corrected 2026-11-24 against
 `develop` at `2c94064f` and the work in flight ([research](research.md#corrections-and-decisions-of-2026-11-24)).
 
-**Input**: [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md),
 [contracts/](contracts/), accepted (2026-11-24, delegate (OD-2026-11-24-4))
 [ADR-0051](../../adr/ADR-0051-dispatch-modes-are-variations-of-the-attempt-lease.md)
 and [ADR-0052](../../adr/ADR-0052-warm-script-containers-are-an-opt-in-exception-to-one-container-per-run.md).

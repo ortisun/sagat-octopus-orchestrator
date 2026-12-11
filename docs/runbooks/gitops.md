@@ -1,3 +1,11 @@
+---
+title: "GitOps, versions, approvals, promotion and rollback"
+type: runbook
+area: runbooks
+date: 2026-10-11
+summary: "For the people who publish workflows and the people who answer for what runs in production."
+---
+
 # GitOps, versions, approvals, promotion and rollback
 
 For the people who publish workflows and the people who answer for what runs in production. A **version** is a

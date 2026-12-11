@@ -1,3 +1,10 @@
+---
+title: "Verification: schedules and bulk run operations (feature 018, T018-075)"
+type: record
+area: specs
+date: 2026-11-09
+---
+
 # Verification: schedules and bulk run operations (feature 018, T018-075)
 
 What was run for T018-075, what it showed, and what each success criterion rests on. **Nothing here is a claim the author did

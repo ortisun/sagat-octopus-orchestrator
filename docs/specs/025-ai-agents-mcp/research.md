@@ -1,3 +1,10 @@
+---
+title: "Feature 025 — Research: baseline, external semantics, decisions, gaps and owner questions"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Feature 025 — Research: baseline, external semantics, decisions, gaps and owner questions
 
 Baseline investigation: 2026-10-26, worktree `feature/018-032-parity-specs` cut from

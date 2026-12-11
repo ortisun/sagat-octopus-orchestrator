@@ -1,4 +1,13 @@
-# ADR-0152: OpenBao Transit holds the platform's keys, secret values are sealed in PostgreSQL under tenant-derived wrapped data keys, and each custody has its own mount or path prefix, token and policy
+---
+title: "Architecture decision 0152: OpenBao Transit holds the platform's keys, secret values are sealed in PostgreSQL under tenant-derived wrapped data keys, and each custody has its own mount or path prefix, token and policy"
+type: decision
+area: architecture
+number: 0152
+status: accepted
+date: 2026-11-27
+---
+
+# Architecture decision 0152: OpenBao Transit holds the platform's keys, secret values are sealed in PostgreSQL under tenant-derived wrapped data keys, and each custody has its own mount or path prefix, token and policy
 
 **Status:** Accepted (2026-11-27, delegate, Owner decision 2026-11-27-169, with design 015's approval); proposed 2026-11-26
 **Decided by:** agent proposal with design 015, accepted by the agent preparing design 015 for build under the owner's

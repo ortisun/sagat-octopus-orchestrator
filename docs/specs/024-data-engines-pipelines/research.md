@@ -1,3 +1,10 @@
+---
+title: "Feature 024 — Baseline, sources, decisions, gaps and owner questions"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Feature 024 — Baseline, sources, decisions, gaps and owner questions
 
 Investigation date: 2026-10-26, on the worktree branch `feature/018-032-parity-specs` cut from

@@ -1,6 +1,13 @@
-# Tasks: Client-side payload encryption
+---
+title: "Plan: Client-side payload encryption"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 031, client-side payload encryption, with the proof that closes each."
+---
 
-**Input**: `spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md`.
+# Plan: Client-side payload encryption
+
 **Status**: proposed; nothing is implemented and no task is ticked. A task is ticked only with the evidence it names (a
 test that ran and passed, or a command and its output). Tests precede implementation within a phase and are seen
 failing first. `[P]` = disjoint files, parallelizable; `[USnn]` = user story. Every new store path uses `begin_safely`.

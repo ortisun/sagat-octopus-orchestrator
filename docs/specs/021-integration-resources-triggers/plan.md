@@ -1,6 +1,13 @@
-# Tasks: 021 Integration resources, managed operations, variables and triggers
+---
+title: "Plan: 021 Integration resources, managed operations, variables and triggers"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 021, 021 Integration resources, managed operations, variables and triggers, with the proof that closes each."
+---
 
-**Input**: [spec.md](spec.md), [plan.md](design.md), [research.md](research.md),
+# Plan: 021 Integration resources, managed operations, variables and triggers
+
 [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md).
 
 Status: Proposed — not started; revised 2026-10-27 after the architecture and security reviews

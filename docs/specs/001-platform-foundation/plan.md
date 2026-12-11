@@ -1,4 +1,12 @@
-# Tasks: Platform foundation and contracts
+---
+title: "Plan: Platform foundation and contracts"
+type: plan
+area: specs
+date: 2026-10-07
+summary: "The steps that build feature 001, platform foundation and contracts, with the proof that closes each."
+---
+
+# Plan: Platform foundation and contracts
 
 **Input:** `docs/specs/001-platform-foundation/spec.md`, `plan.md`, `research.md`, `data-model.md`, contracts from 001.
 **Format:** `[ID] [P?] [US?] Description with exact paths`. Run each phase's gates sequentially.

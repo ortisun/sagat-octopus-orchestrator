@@ -1,16 +1,14 @@
+---
+title: "Partitioning of the journal tables, joined to the retention of feature 020"
+type: design
+area: specs
+number: 049
+status: approved
+date: 2026-11-24
+summary: "How feature 049 is built, partitioning of the journal tables, joined to the retention of feature 020: the parts it changes, the decisions taken and what stays out."
+---
+
 # Partitioning of the journal tables, joined to the retention of feature 020
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-26
-*   **Reviewed-commit:** c621f25b4f50038411fd38bc746a4d92867dc9d5
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.332
-*   **Reports:** docs/designs/049-journal-partitioning.reviews/2026-11-26/approval-egm-review.md sha256:c7d38f198d545e554204bb5b6cd310c33c9e2684741d75e5d87f6a97f7909ffe; docs/designs/049-journal-partitioning.reviews/2026-11-26/approval-architecture.md sha256:4e85941ade695815df76d32433f29d0392d78eaa1d89f51448dbddca3e824ee7; docs/designs/049-journal-partitioning.reviews/2026-11-26/approval-security.md sha256:2a827ad53f8f8eca58d5a0ce4192f200c78a43e02aa8e879ccf01bc52e573cba; docs/designs/049-journal-partitioning.reviews/2026-11-26/approval-correctness.md sha256:256ef649b7ee361a3fe30b9003b9602e7d518a792e2374de382a87b0fa7d30d1
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 3; OD-2026-11-24-516, OD-2026-11-24-517, OD-2026-11-24-518
-
---------------------------------------------------------------------------------
 
 ## Overview
 

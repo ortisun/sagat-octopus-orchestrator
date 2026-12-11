@@ -1,12 +1,17 @@
-# Feature Specification: Schedules and bulk run operations
+---
+title: "Schedules and bulk run operations"
+type: specification
+area: specs
+number: 018
+status: building
+date: 2026-10-27
+summary: "What feature 018 does, schedules and bulk run operations: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/018-schedules-bulk-operations`
-
-**Created**: 2026-10-26
+# Schedules and bulk run operations
 
 **Status**: Approved for implementation by the owner on 2026-10-29 (this feature only; ADR-0050 accepted; O1000–O1002 answered with the recommended defaults). Implementation in progress, see `tasks.md`
 
-**Input**: Bring Temporal's operational features for many runs: a first-class Schedule that
 generalizes today's five-field cron trigger without breaking it (calendar, interval and cron specs,
 several per schedule, start/end bounds, jitter, DST rules, pause/resume with a note, trigger-now,
 backfill over a past range, overlap policies, a catch-up window after an outage, a remaining-actions

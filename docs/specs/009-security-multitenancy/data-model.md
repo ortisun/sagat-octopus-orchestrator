@@ -1,3 +1,10 @@
+---
+title: "Data Model: Security, isolation and multi-tenant governance"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Data Model: Security, isolation and multi-tenant governance
 
 ## Context

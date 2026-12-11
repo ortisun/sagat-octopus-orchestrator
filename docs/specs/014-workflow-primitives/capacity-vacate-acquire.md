@@ -1,3 +1,10 @@
+---
+title: "Vacate and Acquire for ChildRoot capacity members (B1d.2 / B2) — proposal D706–D715, revision 2"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Vacate and Acquire for ChildRoot capacity members (B1d.2 / B2) — proposal D706–D715, revision 2
 
 Status: **Native Vacate and Acquire implemented and validated, still dormant. Owner approved a scheduler-tick sweeper and worker-lease-only possession gates on 2026-10-29; production coordination remains to be implemented.**

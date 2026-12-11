@@ -1,4 +1,13 @@
-# ADR-0087: Collection operators are applied once at scope entry and the snapshot is the record
+---
+title: "Architecture decision 0087: Collection operators are applied once at scope entry and the snapshot is the record"
+type: decision
+area: architecture
+number: 0087
+status: accepted
+date: 2026-11-13
+---
+
+# Architecture decision 0087: Collection operators are applied once at scope entry and the snapshot is the record
 
 **Status:** Accepted (2026-11-13, OD-2026-11-13-17: the owner's "Aceito tudo"); revised the same day after review, before any code (see Revision)
 **Decided by:** owner, on the agent's proposal (OD-2026-11-13-17, accepting the text of commit df83eed9); the revision of 2026-11-13 is the agent's, answering the architecture, security and correctness reviews, and is put to the owner with the design

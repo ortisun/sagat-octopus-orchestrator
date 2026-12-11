@@ -1,3 +1,10 @@
+---
+title: "Research & Decisions: Security, isolation and multi-tenant governance"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Research & Decisions: Security, isolation and multi-tenant governance
 
 ## Main decision

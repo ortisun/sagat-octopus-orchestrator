@@ -1,6 +1,13 @@
-# Tasks: Compensation safety — delivery 1 and qualification gate
+---
+title: "Plan: Compensation safety — delivery 1 and qualification gate"
+type: plan
+area: specs
+date: 2026-11-01
+summary: "The steps that build feature 037, compensation safety — delivery 1 and qualification gate, with the proof that closes each."
+---
 
-**Input**: [plan](design.md), [spec](spec.md), [research](research.md), [data model](data-model.md), [contracts](contracts/README.md).
+# Plan: Compensation safety — delivery 1 and qualification gate
+
 **Status**: owner approved delivery 1 on 2026-11-01 (T037-001..031 and T037-034); delivery-1 implementation and local validation complete. US04 remains a separate gate.
 Tests are mandatory under the Constitution/user request. Task descriptions identify required verification; completed entries cite the observed evidence.
 Each task closes only with named commands/results recorded in validation-report.md. All paths are repository-relative.

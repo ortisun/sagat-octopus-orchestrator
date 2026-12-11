@@ -1,3 +1,11 @@
+---
+title: "Owner decisions"
+type: reference
+area: project
+date: 2026-10-16
+summary: "Decisions that only the product owner could take, with what each one unblocks."
+---
+
 # Owner decisions
 
 Decisions that only the product owner could take, with what each one unblocks. Each entry is also

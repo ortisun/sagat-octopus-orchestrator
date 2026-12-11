@@ -1,3 +1,10 @@
+---
+title: "Validation report — compensation safety"
+type: record
+area: specs
+date: 2026-11-01
+---
+
 # Validation report — compensation safety
 
 ## Current delivery-1 verification status (2026-11-01)

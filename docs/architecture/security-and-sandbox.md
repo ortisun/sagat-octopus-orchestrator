@@ -1,3 +1,11 @@
+---
+title: "Security, isolation and script sandbox"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "Studio/API browser → API auth gateway → privileged engine → queue/task descriptors → untrusted user code (sandbox) → egress broker → external systems."
+---
+
 # Security, isolation and script sandbox
 
 ## Trust boundaries

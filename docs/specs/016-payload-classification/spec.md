@@ -1,9 +1,16 @@
-# Feature Specification: Per-field payload classification
+---
+title: "Per-field payload classification"
+type: specification
+area: specs
+number: 016
+status: building
+date: 2026-10-17
+summary: "What feature 016 does, per-field payload classification: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/016-payload-classification`
-**Created**: 2026-10-16
+# Per-field payload classification
+
 **Status**: Implemented; integrated release gates passed and merged into the 0.2.0 checkpoint on 2026-10-26. See [release evidence](release-gates-2026-10-25.md). The direction is accepted in [ADR-0033](../../adr/ADR-0033-payload-values-are-classified-per-field.md). The four product choices were answered by the owner on 2026-10-17 ([research.md](research.md#product-decisions-answered-2026-10-17)); nothing in this set is an open product question, and what is still undecided is listed there.
-**Input**: Deliver ADR-0033: the author classifies the values of a workflow as `public`, `internal`, `pii` or `secret` on the JSON Schemas of the workflow, and the platform discloses a value only to a principal the level allows.
 
 ## Context and delivery boundary
 

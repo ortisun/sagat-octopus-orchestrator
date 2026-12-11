@@ -1,4 +1,13 @@
-# ADR-0079: The lake runner asks the sandbox runner for an attempt, never for a container
+---
+title: "Architecture decision 0079: The lake runner asks the sandbox runner for an attempt, never for a container"
+type: decision
+area: architecture
+number: 0079
+status: proposed
+date: 2026-11-07
+---
+
+# Architecture decision 0079: The lake runner asks the sandbox runner for an attempt, never for a container
 
 **Status:** Proposed (2026-11-07). Accepting it closes the API half of gaps G035-022 and G035-055 of feature 035. It does **not**
 close the Kubernetes half (whether a node-local socket can be shared between two containers or two pods: T035-029), and rules 2

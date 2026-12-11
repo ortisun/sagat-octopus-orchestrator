@@ -1,3 +1,11 @@
+---
+title: "How a record becomes a row of an Iceberg table"
+type: guide
+area: guides
+date: 2026-11-06
+summary: "An icebergWrite step stores a value as it is, or refuses the write."
+---
+
 # How a record becomes a row of an Iceberg table
 
 An `icebergWrite` step stores a value as it is, or refuses the write. Nothing is rounded, truncated, wrapped, coerced, given a

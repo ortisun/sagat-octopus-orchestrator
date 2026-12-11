@@ -1,3 +1,10 @@
+---
+title: "Spec Kit consistency analysis"
+type: record
+area: specs
+date: 2026-10-14
+---
+
 # Spec Kit consistency analysis
 
 Date: 2026-10-14. Two reviews: a read-only consistency review of the feature's own documents, then

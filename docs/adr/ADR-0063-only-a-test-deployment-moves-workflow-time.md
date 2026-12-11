@@ -1,4 +1,13 @@
-# ADR-0063: Workflow time and infrastructure time are separate classes, and only a test deployment may move workflow time
+---
+title: "Architecture decision 0063: Workflow time and infrastructure time are separate classes, and only a test deployment may move workflow time"
+type: decision
+area: architecture
+number: 0063
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0063: Workflow time and infrastructure time are separate classes, and only a test deployment may move workflow time
 
 **Status:** Accepted (2026-11-24), with the additions under "Acceptance"
 **Decided by:** agent proposal (2026-10-26); accepted by delegate (OD-2026-11-24-4) on 2026-11-24, row OD-2026-11-24-705 of `docs/project/owner-decisions.md`

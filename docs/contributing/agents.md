@@ -1,3 +1,11 @@
+---
+title: "AI engineering: directing agents in this repository"
+type: guide
+area: contributing
+date: 2026-10-17
+summary: "Agents write much of this code."
+---
+
 # AI engineering: directing agents in this repository
 
 Agents write much of this code. The practices below are what the evidence and our own incidents support. They favour short instructions, enforcement by tools, independent verification and small, traceable batches. They are not a promise that more text makes an agent better: it often makes it worse.

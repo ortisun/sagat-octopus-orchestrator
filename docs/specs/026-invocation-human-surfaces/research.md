@@ -1,3 +1,10 @@
+---
+title: "Feature 026 — Baseline, external semantics, decisions, gaps and owner questions"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Feature 026 — Baseline, external semantics, decisions, gaps and owner questions
 
 Baseline investigation: 2026-10-26, worktree `sagat-octopus-parity-specs` at `70f09435` (release

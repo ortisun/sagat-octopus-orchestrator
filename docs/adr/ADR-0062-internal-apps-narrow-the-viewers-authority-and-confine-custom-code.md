@@ -1,4 +1,13 @@
-# ADR-0062: An internal app narrows its viewer's own authority through a server-side session, and author code runs only in an opaque-origin frame
+---
+title: "Architecture decision 0062: An internal app narrows its viewer's own authority through a server-side session, and author code runs only in an opaque-origin frame"
+type: decision
+area: architecture
+number: 0062
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0062: An internal app narrows its viewer's own authority through a server-side session, and author code runs only in an opaque-origin frame
 
 **Status:** Accepted (2026-11-24), with the refinements under "Acceptance"
 **Decided by:** agent proposal (2026-10-26); accepted by delegate (OD-2026-11-24-4) on 2026-11-24, row OD-2026-11-24-701 of `docs/project/owner-decisions.md`; the scope question O1360 was answered by the owner in Owner decision 2026-11-24-2 (constitution 5.0.0)

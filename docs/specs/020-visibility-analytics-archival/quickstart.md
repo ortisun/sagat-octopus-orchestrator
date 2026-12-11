@@ -1,3 +1,10 @@
+---
+title: "Quickstart — run visibility, analytics and archival (feature 020)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Quickstart — run visibility, analytics and archival (feature 020)
 
 **Not runnable yet.** This is the reproducible demonstration the Definition of Done requires once the

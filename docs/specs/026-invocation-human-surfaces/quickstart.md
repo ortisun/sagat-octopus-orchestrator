@@ -1,3 +1,10 @@
+---
+title: "Quickstart — feature 026 demo (happy path and failure scenarios)"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Quickstart — feature 026 demo (happy path and failure scenarios)
 
 Status: Proposed — not runnable. Nothing below exists yet: the new routes, CLI subcommands and fixtures

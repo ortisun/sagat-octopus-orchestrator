@@ -1,3 +1,10 @@
+---
+title: "Quickstart and validation guide — 035 Iceberg writes and step-output destinations"
+type: record
+area: specs
+date: 2026-10-28
+---
+
 # Quickstart and validation guide — 035 Iceberg writes and step-output destinations
 
 How to prove the feature end to end once it is built. Nothing here runs today; commands name the test

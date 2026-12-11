@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: Triggers, webhooks, messaging and correlation"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Validation quickstart: Triggers, webhooks, messaging and correlation
 
 Everything below was run against this repository. The pieces that are **not** built are listed at the end.

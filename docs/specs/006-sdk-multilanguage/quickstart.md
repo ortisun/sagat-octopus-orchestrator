@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: TypeScript, Go, Python, C# and Java SDKs"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Validation quickstart: TypeScript, Go, Python, C# and Java SDKs
 
 Every command below was run on macOS 26 (arm64, Darwin 25.3) against this repository. Results are in the last

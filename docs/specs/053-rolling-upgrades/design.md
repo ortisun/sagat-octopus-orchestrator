@@ -1,16 +1,14 @@
+---
+title: "Rolling upgrades with old and new writers on one database"
+type: design
+area: specs
+number: 053
+status: approved
+date: 2026-11-26
+summary: "How feature 053 is built, rolling upgrades with old and new writers on one database: the parts it changes, the decisions taken and what stays out."
+---
+
 # Rolling upgrades with old and new writers on one database
-
-*   **Author:** Claude Code, for the owner
-*   **Status:** Approved
-*   **Date:** 2026-11-26
-*   **Reviewed-commit:** 3cf5ee9737c4611e9126403c7f5dbfecc0b4f861
-*   **EGM-hash:** 003679ced8d0c6ffa103b14109aa8f8bab83aaf817a3e15479e122fc0f1683f9
-*   **Claude-Code:** 2.1.332
-*   **Reports:** docs/designs/053-rolling-upgrades.reviews/2026-11-26/approval-egm-review.md sha256:da14e4d6d82a4d49ced6955ceb40bbbe4d132471625466dabd2e3665d510625d; docs/designs/053-rolling-upgrades.reviews/2026-11-26/approval-architecture.md sha256:2fc4d76b02ea957f783cec94932291335ec1d299e5bd2a5d556ff38305023ea9; docs/designs/053-rolling-upgrades.reviews/2026-11-26/approval-security.md sha256:46cb683f96d109082eaa95dd17aee828975e311b5e7d7f1be0c76cd74589439e; docs/designs/053-rolling-upgrades.reviews/2026-11-26/approval-correctness.md sha256:8d1fa5e05c307a311aee4e38cc4049b2255bdfcc66d9c299c811657a7096c51d
-*   **Open findings:** Blocker 0, Major 0
-*   **Accepted:** 3; OD-2026-11-24-522, OD-2026-11-24-523, OD-2026-11-24-524
-
---------------------------------------------------------------------------------
 
 ## Overview
 

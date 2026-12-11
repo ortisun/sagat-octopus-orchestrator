@@ -1,4 +1,13 @@
-# ADR-0098: A lease the server never handed to the transport is withdrawn, with a new journal event behind a fleet requirement
+---
+title: "Architecture decision 0098: A lease the server never handed to the transport is withdrawn, with a new journal event behind a fleet requirement"
+type: decision
+area: architecture
+number: 0098
+status: accepted
+date: 2026-11-21
+---
+
+# Architecture decision 0098: A lease the server never handed to the transport is withdrawn, with a new journal event behind a fleet requirement
 
 **Status:** Accepted (2026-11-21, OD-2026-11-21-4, when review round 3, `docs/specs/006-sdk-multilanguage/reviews/2026-11-21/round-3-*.md`, closed with no Blocker and no Major; the final review of pull request #260 closed on 2026-11-24 with no Blocker and no Major: round 4, recorded in D006-093)
 **Decided by:** agent, delegate (OD-2026-11-20-6), on the coordinator's choice of options A and B (2026-11-20) and of the fixes of the three reviews (2026-11-21, decisions D006-030 to D006-039 and, after the last round, D006-080 to D006-091; the final review of 2026-11-24, D006-092 and D006-093). Accepted by the owner (OD-2026-11-21-4), because decision 1 overturns part of an accepted decision about the guarantees of the worker protocol (ADR-0029 decision 5).

@@ -1,4 +1,13 @@
-# ADR-0086: Operator chains on triggers are declared data, their state is rows on the database clock, and a fenced pass seals a window that starts one run by its identity
+---
+title: "Architecture decision 0086: Operator chains on triggers are declared data, their state is rows on the database clock, and a fenced pass seals a window that starts one run by its identity"
+type: decision
+area: architecture
+number: 0086
+status: accepted
+date: 2026-11-13
+---
+
+# Architecture decision 0086: Operator chains on triggers are declared data, their state is rows on the database clock, and a fenced pass seals a window that starts one run by its identity
 
 **Status:** Accepted (2026-11-13, OD-2026-11-13-17: the owner's "Aceito tudo"); revised the same day after review, before any code (see Revision); decision 4's admission grace and the fleet rule refined by [ADR-0153](ADR-0153-a-window-is-sealed-only-past-the-transaction-horizon-of-its-deadline.md) (2026-11-26)
 **Decided by:** owner, on the agent's proposal (OD-2026-11-13-17, accepting the text of commit df83eed9); the revision of 2026-11-13 is the agent's, answering the architecture, security and correctness reviews, and is put to the owner with the design (T042-44 before S2)

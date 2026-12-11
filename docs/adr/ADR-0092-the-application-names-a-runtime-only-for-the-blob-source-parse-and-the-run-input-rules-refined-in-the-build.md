@@ -1,4 +1,13 @@
-# ADR-0092: The application names a runtime only for the blob-source parse, and the run-input rules refined in the build
+---
+title: "Architecture decision 0092: The application names a runtime only for the blob-source parse, and the run-input rules refined in the build"
+type: decision
+area: architecture
+number: 0092
+status: accepted
+date: 2026-11-16
+---
+
+# Architecture decision 0092: The application names a runtime only for the blob-source parse, and the run-input rules refined in the build
 
 **Status:** Accepted (2026-11-16, OD-2026-11-16-4: decisions 1 to 5 and 7; 2026-11-19, OD-2026-11-19-7: decision 6).
 **Decided by:** owner (OD-2026-11-16-4, "Aceitar ADR-0092"), accepting the agent proposal of 2026-11-16 made from D043-150 and D043-154 (the coordinator's technical call of 2026-11-15) and the review runs of design 043 of 2026-11-15 and 2026-11-16; decision 7 was added on 2026-11-16 by the approval path the owner chose (OD-2026-11-16-3), which named it; decision 6 was added by the agent from the round-2 architecture review (Major 5) and is not covered by either answer, so it waits for the owner (O043-008).

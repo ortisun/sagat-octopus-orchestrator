@@ -1,4 +1,13 @@
-# ADR-0005 — Native and auditable compensation
+---
+title: "Architecture decision 0005: Native and auditable compensation"
+type: decision
+area: architecture
+number: 0005
+status: accepted
+date: 2026-10-07
+---
+
+# Architecture decision 0005: Native and auditable compensation
 
 Status: **Accepted for initial design** | Date: 2026-10-07
 

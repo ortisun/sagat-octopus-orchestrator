@@ -1,3 +1,10 @@
+---
+title: "Validation report: run input validation (design 043)"
+type: record
+area: specs
+date: 2026-11-15
+---
+
 # Validation report: run input validation (design 043)
 
 Dated runs of the checks that are regression checks rather than proofs (D043-060, D043-103): the oracle property test of

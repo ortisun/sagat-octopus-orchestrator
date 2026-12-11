@@ -1,4 +1,13 @@
-# ADR-0072: Scaling decisions are a deterministic evaluation, recorded with their inputs and published; the platform applies only what lives inside a replica
+---
+title: "Architecture decision 0072: Scaling decisions are a deterministic evaluation, recorded with their inputs and published; the platform applies only what lives inside a replica"
+type: decision
+area: architecture
+number: 0072
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0072: Scaling decisions are a deterministic evaluation, recorded with their inputs and published; the platform applies only what lives inside a replica
 
 **Status:** Accepted (2026-11-24) for implementation; the evidence section is filled when the tests it names have run
 **Decided by:** agent proposal for the owner's review; the owner's answers O1706 to O1709 of 2026-10-28 (`docs/project/owner-decisions.md`) fix the boundary it states. Accepted on 2026-11-24, delegate (Owner decision 2026-11-24-4), Owner decision 2026-11-24-505: of the options it weighs it is the only one that is reproducible, safe under a paused evaluator and never shows a false zero to an autoscaler, and the owner's answers already fixed its boundary. Corrected at acceptance: the chart has no `lag` and `cpu` modes but two toggles (`engine.autoscaling.keda.enabled`, `engine.autoscaling.hpa.enabled`); "the existing modes" below means those toggles, and this decision adds a third (`docs/specs/036-elastic-scaling/research.md`, D036-002)

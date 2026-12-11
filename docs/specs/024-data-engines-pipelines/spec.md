@@ -1,8 +1,14 @@
-# Feature Specification: Data engines and pipelines
+---
+title: "Data engines and pipelines"
+type: specification
+area: specs
+number: 024
+status: approved
+date: 2026-10-27
+summary: "What feature 024 does, data engines and pipelines: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/024-data-engines-pipelines`
-
-**Created**: 2026-10-26
+# Data engines and pipelines
 
 **Status**: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision 2026-11-24-1); Architecture decision 0058 accepted (delegate, Owner decision 2026-11-26-164); not started
 
@@ -10,7 +16,6 @@
 2026-11-27 after the correctness review (`reviews/2026-11-27-correctness.md`): every finding and what
 changed is Decision 024-016.
 
-**Input**: Add more database engines to the feature-017 database model (driver boundary in `crates/infra-database`, executor `apps/database-runner`): MySQL/MariaDB, Microsoft SQL Server, Google BigQuery, Snowflake and DuckDB (executor-local over object storage/Parquet), each with typed result-cell mapping, TLS, auth modes (BigQuery service account, Snowflake key pair) held in OpenBao, limits, probes and read-only versus execute. Add data pipelines in the sense of Windmill 2026: DuckDB/Polars transformation steps over namespace object storage, declared data assets (identity, producer, schema contract), a lineage view in the Studio, freshness status/SLAs, schema contracts and write-audit-publish (stage → validate → publish an atomic pointer).
 
 ## Context and delivery boundary
 

@@ -1,4 +1,13 @@
-# ADR-0053: Analytics is a journal-derived projection delivered to pluggable sinks through fenced per-sink cursors
+---
+title: "Architecture decision 0053: Analytics is a journal-derived projection delivered to pluggable sinks through fenced per-sink cursors"
+type: decision
+area: architecture
+number: 0053
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0053: Analytics is a journal-derived projection delivered to pluggable sinks through fenced per-sink cursors
 
 **Status:** Accepted (2026-11-24)
 **Decided by:** agent proposal of 2026-10-26, revised and accepted by an agent, delegate (Owner decision

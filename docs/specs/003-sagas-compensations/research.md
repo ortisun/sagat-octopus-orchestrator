@@ -1,3 +1,10 @@
+---
+title: "Research & Decisions: Native sagas and compensations"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Research & Decisions: Native sagas and compensations
 
 ## Main decision

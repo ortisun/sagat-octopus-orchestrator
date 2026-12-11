@@ -1,3 +1,10 @@
+---
+title: "Compensation safety — approval and research record"
+type: record
+area: specs
+date: 2026-11-01
+---
+
 # Compensation safety — approval and research record
 
 ## Owner direction — 2026-11-01

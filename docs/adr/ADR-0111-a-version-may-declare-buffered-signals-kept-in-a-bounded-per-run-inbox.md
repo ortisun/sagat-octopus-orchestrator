@@ -1,4 +1,13 @@
-# ADR-0111: A workflow version may declare buffered signals, kept in a bounded inbox of the run and consumed once by a later wait
+---
+title: "Architecture decision 0111: A workflow version may declare buffered signals, kept in a bounded inbox of the run and consumed once by a later wait"
+type: decision
+area: architecture
+number: 0111
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0111: A workflow version may declare buffered signals, kept in a bounded inbox of the run and consumed once by a later wait
 
 **Status:** Accepted (2026-11-26), by delegate (OD-2026-11-24-4), on the approval of design 054 that day; implementation and its evidence pending (Enforced by)
 **Decided by:** delegate (OD-2026-11-24-4), accepting the agent's proposal made under the owner's delegation (Owner decision 2026-11-20-6, widened by Owner decision 2026-11-24-4), on the owner's decision that release 0.3.0 contains every missing parity feature (Owner decision 2026-11-24-1), of which the roadmap assessment of 2026-11-11 lists "buffered signals (an early signal is refused today)"; the coordinating session decided that buffered signals are design 054 and that superseding Architecture decision 0050 decision 4 in part is within the delegation, this record to be accepted if design 054 is approved

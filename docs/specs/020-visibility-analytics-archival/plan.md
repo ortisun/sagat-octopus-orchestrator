@@ -1,6 +1,13 @@
-# Tasks: Run visibility, analytics and archival
+---
+title: "Plan: Run visibility, analytics and archival"
+type: plan
+area: specs
+date: 2026-10-27
+summary: "The steps that build feature 020, run visibility, analytics and archival, with the proof that closes each."
+---
 
-**Input**: `spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md`.
+# Plan: Run visibility, analytics and archival
+
 **Status**: Ready to build — nothing implemented; only the governance task T020-002 is ticked, by the
 decisions of the readiness review (2026-11-24). Revised 2026-10-27 after independent review;
 T020-061 was added then and sits in Phase 1 by dependency (IDs kept stable); T020-062 (Iceberg sink, owner

@@ -1,3 +1,10 @@
+---
+title: "Native Rust SDK contracts"
+type: record
+area: specs
+date: 2026-10-27
+---
+
 # Native Rust SDK contracts
 
 The public package is sagat-octopus-orchestrator-sdk, with an independent Cargo workspace and lock.

@@ -1,3 +1,10 @@
+---
+title: "Validation quickstart: CLI, quickstarts, local testing and documentation"
+type: record
+area: specs
+date: 2026-10-07
+---
+
 # Validation quickstart: CLI, quickstarts, local testing and documentation
 
 Everything below was run against this repository. The pieces that are **not** built, and what could not be run where it

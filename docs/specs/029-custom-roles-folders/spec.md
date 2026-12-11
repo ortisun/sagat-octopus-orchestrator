@@ -1,12 +1,17 @@
-# Feature Specification: Custom roles, groups, folders and per-operation access lists
+---
+title: "Custom roles, groups, folders and per-operation access lists"
+type: specification
+area: specs
+number: 029
+status: approved
+date: 2026-10-27
+summary: "What feature 029 does, custom roles, groups, folders and per-operation access lists: who it is for, the requirements and how success is measured."
+---
 
-**Feature Branch**: `feature/029-custom-roles-folders`
-
-**Created**: 2026-10-26
+# Custom roles, groups, folders and per-operation access lists
 
 **Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); not implemented
 
-**Input**: Custom roles (Temporal Cloud 2026): tenant- or namespace-defined roles as named sets of catalog
 permissions; the built-in roles remain; a granter cannot grant beyond their own permissions; assignment
 to members and groups; audit; deterministic effective-permission evaluation; revocation on the next
 admitted call. Folders inside a namespace for workflows, scripts, resources and apps, with ACLs

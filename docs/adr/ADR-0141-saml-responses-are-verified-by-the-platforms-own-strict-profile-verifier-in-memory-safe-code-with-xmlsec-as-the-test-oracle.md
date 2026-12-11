@@ -1,4 +1,13 @@
-# ADR-0141: SAML responses are verified by the platform's own strict-profile verifier, in memory-safe code, with xmlsec as the test oracle
+---
+title: "Architecture decision 0141: SAML responses are verified by the platform's own strict-profile verifier, in memory-safe code, with xmlsec as the test oracle"
+type: decision
+area: architecture
+number: 0141
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0141: SAML responses are verified by the platform's own strict-profile verifier, in memory-safe code, with xmlsec as the test oracle
 
 **Status:** Accepted (2026-11-26, OD-2026-11-26-908)
 **Decided by:** agent proposal (design 013, 2026-11-24), accepted with design 013's approval under Owner decision 2026-11-24-4 (OD-2026-11-26-908)
