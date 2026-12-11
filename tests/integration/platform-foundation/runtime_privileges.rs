@@ -200,6 +200,11 @@ const ALLOWED: &[Allowed] = &[
         reason: "apply_content_delta, unused (see the INSERT entry)",
     },
     Allowed {
+        file: CONTENT_USAGE,
+        need: "UNRESOLVED placeholder {}",
+        reason: "admission_policies formats into the SELECT only calls to pg_advisory_xact_lock_shared and pg_advisory_xact_lock over bound keys; the statement reads no relation, and PUBLIC may execute both functions",
+    },
+    Allowed {
         file: "crates/infra-postgres/src/telemetry.rs",
         need: "UNRESOLVED placeholder {condition}",
         reason: "a predicate chosen by the caller among literals of the same file; the statement is a plain SELECT of run_events, which is audited as written",
