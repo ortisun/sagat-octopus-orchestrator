@@ -351,7 +351,7 @@ moves after authorization (Technical Plan 6). No other answer changes, and no IR
 
 None open. All decisions below are delegated under Owner decision 2026-11-24-4, each weighed over its options and
 recorded with its reasoning; only Decision 050-001 is also recorded in `docs/project/owner-decisions.md`, as Owner decision 2026-11-24-700.
-A "Stage N review" named in a decision is that stage of the egm-review of this design, whose report and resolution are
+A "Stage N review" named in a decision is that stage of the design review of this design, whose report and resolution are
 in `050-studio-catch-up.reviews/`.
 
 ### Decisions

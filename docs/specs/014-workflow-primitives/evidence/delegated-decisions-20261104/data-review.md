@@ -47,7 +47,7 @@ I checked ancestry with `git merge-base --is-ancestor` on the snapshot: `e3e3979
 `025ce8d4`, `b1855cbe`, `60dfc824`, `5ba1c2bc` are present in the object store but are **not** ancestors. The exact-path worker code is in HEAD
 (introduced by `482979a6`, 2026-10-24, `feat(016): integrate payload classification and runtime follow-ups`: `crates/application/src/worker/scoped_claims.rs:12`,
 `scoped_reports.rs:119`, `crates/infra-postgres/src/execution.rs:744` `begin_current_path`), but **no performance run exists on any commit at or after it**. The harness
-files (`tests/performance/workflow-primitives/*.rs`) were last touched by that same commit. The EGM drift report says the same (`specs/014-workflow-primitives/evidence/egm-drift-20261104/2026-11-04_DRIFT_REPORT.md:213`)
+files (`tests/performance/workflow-primitives/*.rs`) were last touched by that same commit. The drift report says the same (`specs/014-workflow-primitives/evidence/drift-20261104/2026-11-04_DRIFT_REPORT.md:213`)
 and `specs/014-workflow-primitives/tasks.md:209-212` itself requires the gate to run "on the integrated source after the nesting work". Nested capacity, control entry, scoped timers,
 event deadlines and the vacate/acquire sweeper (D714, `RS:1798-1800`) all landed after the measurements and add work to transitions or to the idle tick.
 

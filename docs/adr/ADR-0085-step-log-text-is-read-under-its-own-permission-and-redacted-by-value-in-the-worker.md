@@ -142,7 +142,7 @@ Revision accepted 2026-11-15, Owner decision 2026-11-15-4.
 Note (2026-11-15, Owner decision 2026-11-15-7): Owner question 041-017 was answered (a), so the secret set of decision 1 lives for the process,
 bounded, and the parenthesis about answer (b) in decision 1 and the matching clause of decision 12 do not apply.
 
-The Status line above is unchanged; the decisions below replace those of the same numbers above. The egm-review and the second round of the
+The Status line above is unchanged; the decisions below replace those of the same numbers above. The design review and the second round of the
 reviewers (`docs/designs/041-step-logs.reviews/2026-11-15/`) found that a secret leaves the process's set when its
 attempt ends although a later attempt can log it through shared state; that each language's own decimal text of a number
 does not contain a numeric secret; that the server's scrubbers cannot be reused as written (`scrub_shapes` and

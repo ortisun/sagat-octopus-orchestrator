@@ -65,7 +65,7 @@ will be appended after checking the composed artifacts. No implementation accept
 
 ## 2026-11-01 — Specification and proposed normative patch
 
-Independent EGM Design Critic review plus focused R2/R3 closure found the specification ready
+Independent design critic review plus focused R2/R3 closure found the specification ready
 for planning. All 12 requirement-quality checklist items were supported; those marks are not
 implementation completion. Fixes clarified unknown-outcome precedence, human/provider provenance,
 terminal quiescence, explicit-saga-only fail and operator guidance without a new admission gate.
@@ -100,7 +100,7 @@ and navigation records. Independent plan review and final static snapshot are re
 
 ## 2026-11-01 — Planning package ready for owner review
 
-[Independent EGM Design Critic R1/R2](evidence/planning-review.md) raised and resolved two blockers
+[Independent design critic R1/R2](evidence/planning-review.md) raised and resolved two blockers
 and three major documentation/design findings. The revised proposal explicitly refuses direct Retry
 of unknown original effects as well as unknown compensation; outcome-bearing human resolution is
 distinct. It also uses the existing typed conflict/rollback path without inventing a durable
@@ -176,8 +176,8 @@ from a subagent report.
 
 The fresh-context runtime reviewer identified actionable defects in stopped reconciliation
 release, scoped tenant-content fallback, worker uncertainty classification and derived-node
-compensation-plan validation. These are being reproduced and corrected; this is not an EGM
-design review or a delivery pass. A cross-model CLI review was offered as optional and was
+compensation-plan validation. These are being reproduced and corrected; this is not a design
+review or a delivery pass. A cross-model CLI review was offered as optional and was
 not executed.
 
 - Stopped root and scoped lookup tests failed with Pending instead of Ready. After planner

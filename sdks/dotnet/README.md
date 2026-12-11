@@ -373,31 +373,3 @@ Use the database builder with a logical connection created in Sagat. See the
 [five-language guide](../../docs/guides/managed-database-sdk.md) for typed parameters,
 result consumption, permissions and the shared real-service scenario. Credentials
 are resolved by the separate managed executor.
-
-<!-- EGM directory contract -->
-
-## Interface
-
-- SagatOctopusOrchestrator.Sdk 0.2.0 targets net8.0/net10.0 and packages its README/license plus an embedded error catalog; protocol client types are internal. [src/SagatOctopusOrchestrator.Sdk/SagatOctopusOrchestrator.Sdk.csproj:Version] [src/SagatOctopusOrchestrator.Sdk/SagatOctopusOrchestrator.Sdk.csproj:TargetFrameworks] [src/SagatOctopusOrchestrator.Sdk/SagatOctopusOrchestrator.Sdk.csproj:PackageReadmeFile]
-
-- [proto](proto/README.md) — component contract.
-- [scripts](scripts/README.md) — component contract.
-- [src](src/README.md) — component contract.
-
-## Invariants
-
-- Build configuration treats warnings as errors, enables analyzers/style enforcement and deterministic outputs; dependency versions are centrally managed. [Directory.Build.props:TreatWarningsAsErrors] [Directory.Build.props:Deterministic] [Directory.Packages.props:ManagePackageVersionsCentrally]
-
-## Side Effects
-
-- None
-
-## Verification
-
-Run from the repository root:
-
-```sh
-cd sdks/dotnet && dotnet test && dotnet format --verify-no-changes
-```
-
-These commands are documented from the existing build configuration; they were not executed during this documentation update.

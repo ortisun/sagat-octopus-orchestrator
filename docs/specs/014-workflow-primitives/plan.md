@@ -74,7 +74,7 @@ permanent failure; one ordered result per index, no fourth active iteration and 
 > (`docs/specs/039-nested-collections/design.md`). Each open task below closes on what 014 ships; its nested part is not
 > evidence this feature owes. The codec keeps refusing nesting.
 
-> **Current frontier (2026-11-01, EGM REV-003).** The unchecked boxes below are *not* proof that the
+> **Current frontier (2026-11-01, review REV-003).** The unchecked boxes below are *not* proof that the
 > collection machinery is missing: root collections with local activity/control/timer/event bodies,
 > captured inline/blob sources, ordered aggregation, fail-fast drain, Applied quota/drain/ordered
 > compensation and released dispatcher/callback cutover are implemented and evidenced (see each

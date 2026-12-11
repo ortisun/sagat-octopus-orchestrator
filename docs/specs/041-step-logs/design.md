@@ -88,7 +88,7 @@ workers) and 87.0% (8 replicas, 128 workers) of the rate with capture off on a q
 so a short step needs no transaction of its own. The change is
 [Architecture decision 0095](../../adr/ADR-0095-the-last-step-log-records-of-an-attempt-ride-on-its-report.md) (then Proposed, accepted on
 2026-11-20; Owner question 041-038). The
-revision changes the body of an approved doc, so by the approval rule of `docs/designs/constitution-4.0.0-egm.md`
+revision changes the body of an approved doc, so by the approval rule of the design of constitution 4.0.0
 (section 4, "Amending an approved doc") the design is `Draft` until it is reviewed again. Changed: the Overview,
 Requirement 041-004/005/008/009/014/015/018/020, Success criterion 041-001/003, the Goals, the Open Questions, the owner decisions, the Terms,
 the diagram, sections 1, 2, 2a (new), 3, 4, 5, 6, 9, 10, the Risks, the Constitution Check, Complexity Tracking, the
@@ -2342,21 +2342,21 @@ documentation only. Each slice leaves `develop` releasable.
 
 Slice A, decisions, contracts and the spike:
 
-- [x] Task 041-1 Review this design with `egm-review` (its five stages, in order) and the three repository reviewers
+- [x] Task 041-1 Review this design with design review (its five stages, in order) and the three repository reviewers
   (`architecture-reviewer`, `security-reviewer`, `correctness-reviewer` of `.claude/agents/`), answer every finding in
   the design and in `resolution.md` of the review folder, and repeat on the committed text until no Blocker and no Major
-  of the last complete run is open, by the approval rule of `docs/designs/constitution-4.0.0-egm.md` section 3 (a
+  of the last complete run is open, by the approval rule of the design of constitution 4.0.0 section 3 (a
   finding is not open once it is fixed and re-read on the owner's approval path, or accepted by the owner in writing).
-  Done when the four reports (the `egm-review` summary and the three reviewers') are cited by the approval block (Status
+  Done when the four reports (the design review summary and the three reviewers') are cited by the approval block (Status
   `Approved`) and the checkers pass.
   Refs: Requirement 041-001, Requirement 041-013
-  Evidence (2026-11-16): three complete runs of the five egm-review stages, in order, and of the three repository
+  Evidence (2026-11-16): three complete runs of the five design review stages, in order, and of the three repository
     reviewers, on 882e56fc, fefcfafb and 6dceb548 (docs/designs/041-step-logs.reviews/2026-11-15/*-approval*.md); every
     finding answered in resolution.md sections 9 to 12. On the owner's approval path "Corrigir e aceitar o resto"
     (Owner decision 2026-11-16-7) the third run's Blocker and defects were fixed and the three repository reviewers re-read the
     fixes on 46c42bbb, fac00787 and f9d4a65f (docs/designs/041-step-logs.reviews/2026-11-16/*-reread*.md), the new
     Majors of the first two re-reads fixed; the last re-read reports Blocker 0, Major 0 from each reviewer. The 63
-    Blocker and Major findings of the egm-review summary egm-review-final.md are settled by Owner decision 2026-11-16-200 to
+    Blocker and Major findings of the design review summary the summary of the review are settled by Owner decision 2026-11-16-200 to
     Owner decision 2026-11-16-262, one row each; the owner accepted the design for 0.3.0 (Owner decision 2026-11-15-17). The approval block
     cites the four reports. python3 scripts/check-design-docs.py: design docs ok; python3
     scripts/check-architecture.py: architecture check passed; python3 scripts/check-agent-config.py: agent
@@ -2365,10 +2365,10 @@ Slice A, decisions, contracts and the spike:
     review, capped" (Owner decision 2026-11-20-17): its reports are in docs/designs/041-step-logs.reviews/2026-11-20-approval/,
     and the new approval block cites them.
   Evidence continued (2026-11-21): the revision's approval run on the owner's path "Full review, capped"
-    (Owner decision 2026-11-20-17): the first round, all five egm-review stages in order and the three repository reviewers on
+    (Owner decision 2026-11-20-17): the first round, all five design review stages in order and the three repository reviewers on
     ff8033cd (docs/designs/041-step-logs.reviews/2026-11-20-approval/); short re-reads at 4d6fe4cc (round-2/) and
     c52b5d37 (round-3/); one final read of the last fixes at 54341713 (final/), Blocker 0; its six Majors and the first
-    round's Z-2 accepted under the cap by Owner decision 2026-11-21-200 to -205 (final/egm-review.md#1 to #4, architecture.md#1,
+    round's Z-2 accepted under the cap by Owner decision 2026-11-21-200 to -205 (the final summary of the review, finding 1 to #4, architecture.md#1,
     correctness.md#1); every finding answered in resolution.md; the approval block cites the four reports of final/.
     python3 scripts/check-design-docs.py: design docs ok.
 - [x] Task 041-2 Put Owner question 041-014 to Owner question 041-024, except Owner question 041-020 and Owner question 041-021 (which Task 041-31 owns), to the owner and record each
@@ -3549,7 +3549,7 @@ Slice F, measure, operate and close:
   `tests/fixtures/release-upgrade/phase.rs`, `tests/integration/workflow-primitives/main.rs`, `.github/workflows/ci.yml`
   (the scenario list of `released-upgrade`).
 - [ ] Task 041-27 Review of the merged slices B to E by the `security-reviewer` and `correctness-reviewer` agents, each of
-  their findings proven by a failing test before it is fixed, and the drift report of `egm-drift-report` against this
+  their findings proven by a failing test before it is fixed, and the drift report of a drift report against this
   design, each drift answered in the design or the code, written to `docs/designs/041-step-logs.reviews/YYYY-MM-DD/`.
   Done when every finding and every drift has an answer, and every fixed finding its test.
   Refs: NFR-041-SEC, Success criterion 041-004

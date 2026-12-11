@@ -421,31 +421,3 @@ Use the database builder with a logical connection created in Sagat. See the
 [five-language guide](../../docs/guides/managed-database-sdk.md) for typed parameters,
 result consumption, permissions and the shared real-service scenario. Credentials
 are resolved by the separate managed executor.
-
-<!-- EGM directory contract -->
-
-## Interface
-
-- Parent coordinates dev.sagatoctopusorchestrator:sagat-octopus-orchestrator-sdk-parent:0.2.0 group sdk and conformance modules. Production contracts below cover sdk and scripts. [pom.xml:artifactId] [pom.xml:modules]
-- The Maven wrapper pins Maven 3.9.16 and a distribution SHA-256; Maven configuration enables strict checksums. [.mvn/wrapper/maven-wrapper.properties:distributionUrl] [.mvn/wrapper/maven-wrapper.properties:distributionSha256Sum] [.mvn/maven.config:--strict-checksums]
-
-- [scripts](scripts/README.md) — component contract.
-- [sdk](sdk/README.md) — component contract.
-
-## Invariants
-
-- The parent pins Java release 17 and dependency versions for gRPC, protobuf, Jackson, JUnit and OpenTelemetry. [pom.xml:maven.compiler.release] [pom.xml:grpc.version] [pom.xml:protobuf.version] [pom.xml:jackson.version] [pom.xml:junit.version] [pom.xml:opentelemetry.version]
-
-## Side Effects
-
-- Invoked Maven builds may download the wrapper, dependencies and code generators and write compiled artifacts. [.mvn/wrapper/maven-wrapper.properties:distributionUrl] [sdk/pom.xml:protocArtifact] [sdk/pom.xml:pluginArtifact]
-
-## Verification
-
-Run from the repository root:
-
-```sh
-cd sdks/java && ./mvnw -q verify
-```
-
-These commands are documented from the existing build configuration; they were not executed during this documentation update.

@@ -129,7 +129,7 @@ class NextFeatureId(unittest.TestCase):
         touch(self.repo.root, "docs/specs/README.md")
         touch(self.repo.root, "specs/AGENTS.md")
         touch(self.repo.root, "docs/contributing/templates/design.md")
-        touch(self.repo.root, "docs/designs/constitution-4.0.0-egm.md")
+        touch(self.repo.root, "docs/designs/constitution-4.0.0-process.md")
         self.assertEqual(run(self.repo)[1], "001\n")
 
     def test_a_ref_name_outside_the_allowed_pattern_is_not_printed(self):

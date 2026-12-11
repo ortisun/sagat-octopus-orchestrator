@@ -4319,13 +4319,13 @@ verification is required; no canonical task closes.
 
 ## Saga/certification fixture lifetime checkpoint — 2026-10-30
 
-PR #68 CI at `2497115b` failed the saga/certification ordering proof; the panic discarded the actual planner result. A new real-Run-lock regression independently demonstrated the fixture's ten-second SQL budget expiring before its allowed observations completed. The isolated RED returned PostgreSQL statement timeout; explicit pool configuration and fresh scheduler authority made both saga tests pass (2/2, 13.94 s), retaining the original concurrency, compensation, CAS and replay assertions. This does not establish the discarded historical error. Commands, failure evidence, limits and follow-up gates: EGM CI follow-up. Full new-head CI is required; no canonical task closes.
+PR #68 CI at `2497115b` failed the saga/certification ordering proof; the panic discarded the actual planner result. A new real-Run-lock regression independently demonstrated the fixture's ten-second SQL budget expiring before its allowed observations completed. The isolated RED returned PostgreSQL statement timeout; explicit pool configuration and fresh scheduler authority made both saga tests pass (2/2, 13.94 s), retaining the original concurrency, compensation, CAS and replay assertions. This does not establish the discarded historical error. Commands, failure evidence, limits and follow-up gates: the CI follow-up. Full new-head CI is required; no canonical task closes.
 
 ## Fault-oracle inventory — 2026-11-01 (corrects the 2026-10-18 statement above)
 
 The release-gate checkpoint above said that *every* fault test ends with `verify_run` /
 `assert_consistent`. That is false, and it was already false at the cited head `7d7868ff`: the
-EGM open-task review (REV-004, `tasks/reviews/2026-10-30-open-tasks/readiness_codebase_report.md`,
+Open-task review (REV-004, `tasks/reviews/2026-10-30-open-tasks/readiness_codebase_report.md`,
 CODE-002) found counterexamples in `collection_sources.rs` there. The 87 recorded passes are not
 disproved; only the description of their oracle was wrong.
 

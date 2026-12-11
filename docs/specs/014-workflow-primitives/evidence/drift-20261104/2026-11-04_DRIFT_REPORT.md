@@ -1,6 +1,6 @@
-# EGM drift report, feature 014 (workflow primitives), 2026-11-04
+# Drift report, feature 014 (workflow primitives), 2026-11-04
 
-Produced by following the `egm-drift-report` skill of the Elephant-Goldfish Model: for each
+Produced by comparing the documents with the code: for each
 document, read it, find the code it describes, read the current code, and report only what
 differs. The code root is `origin/develop` at `62cc6045` (merge of #90).
 
@@ -41,7 +41,7 @@ Also not reproduced: the test and scenario counts the reviewers quote (for examp
 
 # Group 1: capacity design documents (7)
 
-# EGM drift report G1 — nested capacity (specs/014-workflow-primitives)
+# Drift report, part 1: nested capacity (specs/014-workflow-primitives)
 
 Code root: develop-snapshot (all paths below are relative to it). Read-only analysis; nothing built or run.
 Tags: [dormant-by-design] doc itself says pending/no caller; [claimed-but-absent] doc claims it, code does not show it; [undocumented-code] code present (or doc stale) and not covered by the doc.
@@ -98,7 +98,7 @@ No drift detected
 
 # Group 2: scoped event, timer and control-entry documents (11)
 
-# EGM drift report G2: scoped events and timers (feature 014)
+# Drift report, part 2: scoped events and timers (feature 014)
 
 Code root: origin/develop@62cc6045 (all paths below are relative to it).
 Docs: specs/014-workflow-primitives/<doc>.md.
@@ -162,7 +162,7 @@ Cross-cutting pattern, stated once and referenced below as PATTERN-OPEN: seven o
 
 # Group 3a: open tasks T014-014..017 and T014-040
 
-# EGM drift report G3a: feature 014 US02 collections (T014-014..017, T014-040)
+# Drift report, part 3a: feature 014 US02 collections (T014-014..017, T014-040)
 
 Paths are relative to the code root `origin/develop@62cc6045`. Static reading only; no test, build or git command was run.
 

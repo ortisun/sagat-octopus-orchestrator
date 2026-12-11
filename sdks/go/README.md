@@ -373,37 +373,3 @@ Use the database builder with a logical connection created in Sagat. See the
 [five-language guide](../../docs/guides/managed-database-sdk.md) for typed parameters,
 result consumption, permissions and the shared real-service scenario. Credentials
 are resolved by the separate managed executor.
-
-<!-- EGM directory contract -->
-
-## Interface
-
-- Error/catalog APIs: Code, Error, NewError, Errorf, IsCode, Invalid, Remediation, RetryableByDefault and CodeOfHTTPStatus. [error.go:Code] [error.go:Error] [error.go:NewError] [error.go:Errorf] [error.go:IsCode] [error.go:Invalid] [catalog.go:Remediation] [catalog.go:RetryableByDefault] [catalog.go:CodeOfHTTPStatus]
-- TokenSource, TokenFunc, StaticToken, BearerToken and CanRefresh provide token acquisition; RetryPolicy, DefaultRetry and WithDefaults configure retries; ValidTraceparent, CheckTraceparent, TraceIDOf and NewTraceparent support trace context. Version, ProtocolVersion and Language identify the SDK. [token.go:TokenSource] [token.go:TokenFunc] [token.go:StaticToken] [token.go:BearerToken] [token.go:CanRefresh] [retry.go:RetryPolicy] [retry.go:DefaultRetry] [retry.go:WithDefaults] [traceparent.go:ValidTraceparent] [traceparent.go:CheckTraceparent] [traceparent.go:TraceIDOf] [traceparent.go:NewTraceparent] [version.go:Version]
-
-- [client](client/README.md) — component contract.
-- [internal](internal/README.md) — component contract.
-- [otelbridge](otelbridge/README.md) — component contract.
-- [proto](proto/README.md) — component contract.
-- [scripts](scripts/README.md) — component contract.
-- [worker](worker/README.md) — component contract.
-- [workflow](workflow/README.md) — component contract.
-
-## Invariants
-
-- Token failures are privately marked before-I/O UNAUTHENTICATED failures; provider panic payloads are dropped. Error text excludes causes while Unwrap preserves inspectable causes. [token.go:BearerToken] [token.go:ask] [error.go:Unwrap]
-- The host advertises protocol 1.5; the copied schema also declares additive 1.6 database-runner messages. [version.go:ProtocolVersion] [proto/sagat_octopus_orchestrator/v1/worker.proto:ResolveDatabase]
-
-## Side Effects
-
-- Loads the embedded catalog lazily, invokes token providers per request and reads cryptographic randomness for new trace contexts. [catalog.go:loadCatalog] [token.go:BearerToken] [traceparent.go:NewTraceparent]
-
-## Verification
-
-Run from the repository root:
-
-```sh
-cd sdks/go && go test -race ./... && go vet ./...
-```
-
-These commands are documented from the existing build configuration; they were not executed during this documentation update.

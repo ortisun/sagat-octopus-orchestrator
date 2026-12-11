@@ -8,23 +8,31 @@ summary: "One file per decision, ADR-NNNN-<slug>.md, numbered in the order they 
 
 # Architecture Decision Records
 
-One file per decision, `ADR-NNNN-<slug>.md`, numbered in the order they are taken. Start from TEMPLATE.md or run `/adr`.
+One file per decision, `ADR-NNNN-<slug>.md`, numbered in the order they are taken. Start from
+[the template](../contributing/templates/decision.md) or run `/adr`.
 
-**Write an ADR when a decision is hard to reverse, surprising without context, and the result of a real trade-off.** A smaller choice is a rule in the nearest `AGENTS.md` or a `D…` entry in the feature's `research.md`. Product, scope and release decisions are the owner's and are also recorded in [../owner-decisions.md](../project/owner-decisions.md).
+**Write a decision record when a decision is hard to reverse, surprising without context, and the
+result of a real trade-off.** A smaller choice is a rule in the nearest `AGENTS.md` or a line in the
+feature's `design.md`. Product, scope and release decisions are the owner's and are recorded in
+[the owner decisions](../project/owner-decisions.md).
 
 Rules:
 
-1. Numbers are shared by every branch. Before taking one, list this directory, `origin/*` and the sibling worktrees. Never renumber a published ADR.
-2. An accepted ADR is not edited in substance. A change of mind is a new ADR that supersedes it and updates the documents that depend on it, with benchmark data, failure tests, operational cost and compatibility with runs in flight (constitution, Governance). Mark the old one `Superseded by`.
-3. State the decision as MUST / MUST NOT and name what enforces it. A rule that nothing checks is added to [../engineering/architecture-principles.md](../contributing/architecture-checks.md) with the check that should exist, or the ADR says "review only" and why.
+1. Numbers are shared by every branch. Before taking one, list this folder, `origin/*` and the
+   sibling worktrees. A number is never reused, and a published record is never renumbered.
+2. An accepted record is not edited in substance. A change of mind is a new record that supersedes
+   it and updates the documents that depend on it, with benchmark data, failure tests, operational
+   cost and compatibility with runs in flight
+   ([the principles, Governance](../architecture/principles.md#governance)). The old one is marked
+   `Superseded by`.
+3. State the decision as MUST or MUST NOT and name what enforces it. A rule that nothing checks is
+   added to [the architecture checks](../contributing/architecture-checks.md) with the check that
+   should exist, or the record says "review only" and why.
 4. Say who decided. An agent may draft and propose; a person accepts.
-5. `python3 scripts/check-agent-config.py` checks that each file starts with `# ADR-NNNN`, has a Status line near the top, and that numbers are unique. Older ADRs use a dash after the number; new ones use the colon of the template.
 
 Release checkpoints: [Architecture decision 0040](ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) preserves incomplete-feature boundaries and all technical release gates.
 
 Recovery refinement: [Architecture decision 0076](ADR-0076-compensation-failure-and-uncertain-effects.md) — accepted 2026-11-01 for delivery 1 (Constitution 2.0.0, principle III); provider qualification (US04) stays proposed.
-
-Specification workflow: [Architecture decision 0077](ADR-0077-egm-replaces-spec-kit.md) — proposed; EGM design docs replace Spec Kit (Constitution 4.0.0).
 
 Reset of a run that is still open: [Architecture decision 0081](ADR-0081-cancel-source-is-switched-on-per-process-until-the-capability-registry-exists.md) — accepted (Owner decision 2026-11-13-4); `CANCEL_SOURCE` is switched on per process, engine first, until the instance-capability registry of Architecture decision 0050 decision 9 exists, and records the order of locks of its request (feature 018, Task 018-057).
 
@@ -134,7 +142,7 @@ are shared by every branch (rule 1 above), so check the other branches before ta
 | 0074 | [Platform operators act through their own listener and principal, and outside data comes from allowlisted, read-only sources](ADR-0074-platform-operators-act-through-their-own-listener-and-outside-data-comes-from-allowlisted-sources.md) | Accepted (2026-11-24, delegate, Owner decision 2026-11-24-4) |
 | 0075 | [Worker leases retain ChildRoot possession through commit](ADR-0075-worker-leases-retain-child-root-possession.md) | Accepted |
 | 0076 | [Compensation failure and uncertain effects require explicit recovery authority](ADR-0076-compensation-failure-and-uncertain-effects.md) | Accepted on 2026-11-01 for its decisions 1 to 3, 5 and 7 |
-| 0077 | [EGM design docs replace Spec Kit as the only specification workflow](ADR-0077-egm-replaces-spec-kit.md) | Proposed |
+| 0077 | Not used. The record proposed a specification workflow that was removed on 2026-12-11 before anyone accepted it; how a feature is specified is in [the specification standard](../contributing/specification-standard.md) | Withdrawn |
 | 0078 | [The ChildRoot capacity group header is a lock nobody waits for, and possession moves only through fenced commands](ADR-0078-capacity-group-lock-order-and-possession-protocol.md) | Accepted |
 | 0079 | [The lake runner asks the sandbox runner for an attempt, never for a container](ADR-0079-the-lake-runner-asks-the-sandbox-runner-for-an-attempt-never-for-a-container.md) | Proposed |
 | 0080 | [A node that only the platform may write is a private document, not a member of the public schema](ADR-0080-a-node-only-the-platform-may-write-is-a-private-document.md) | Proposed |

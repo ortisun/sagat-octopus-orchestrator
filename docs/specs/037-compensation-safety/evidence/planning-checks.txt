@@ -19,6 +19,6 @@ HEAD and branch unchanged; active feature pointer 014 unchanged.
 Limits: static checks do not prove anchors, semantics, runtime or provider guarantees.
 No runtime test/build was run for the planning-only changes.
 
-Independent review: EGM Design Critic, fresh-context R1 and focused R2 closure.
+Independent review: design critic, fresh-context R1 and focused R2 closure.
 R2: no remaining blocker for human design approval; not implementation/runtime acceptance.
 Full findings: planning-review.md.

@@ -147,7 +147,7 @@ the classes the transaction charges, in Architecture decision 0027's order (cont
 resource. In "Enforced by", the end test is the one of design 041's Task 041-12: an ingest with the largest id below the end
 horizon, held open. These readings follow from the owner's answers of the same day and change no rule's intent.
 
-The Status line above is unchanged; the decisions below replace those of the same numbers above. The egm-review and the second round of the
+The Status line above is unchanged; the decisions below replace those of the same numbers above. The design review and the second round of the
 architecture, security and correctness reviewers (`docs/designs/041-step-logs.reviews/2026-11-15/`) found that the end
 rule of decision 9 repeats the defect feature 018 fixed in Decision 1958; that the locking path near the tenant limit of decision
 3 holds the row a completion needs and that a completion waits for every ingest commit queued ahead of it, not one; that

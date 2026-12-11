@@ -1684,14 +1684,14 @@ Full corrected CI is pending. No release or primitive task is closed here.
 
 Refs: Task 014-043.
 
-## Reconciliation with develop and EGM drift report — 2026-11-04
+## Reconciliation with develop and drift report — 2026-11-04
 
-Owner request: reconcile this ledger with what is merged and check it with EGM. Baseline
+Owner request: reconcile this ledger with what is merged and check it against the code. Baseline
 `origin/develop@62cc6045` (merge of #90, CI green). **This entry changes no task state.** The
 eight canonical tasks and Task 033-007 stay unticked, the seven increments above stay unticked, and
 nothing below is a test result: no build, test or gate was run for it. Findings come from reading
-the code and the documents. The full EGM report, with its limits, is
-[the drift report](evidence/egm-drift-20261104/2026-11-04_DRIFT_REPORT.md).
+the code and the documents. The full drift report, with its limits, is
+[the drift report](evidence/drift-20261104/2026-11-04_DRIFT_REPORT.md).
 
 ### Merged to develop since the runtime entries above
 
@@ -1750,7 +1750,7 @@ run). The owner decides whether to delete the branch and keep or drop the patch.
    one is CI 39057216527 on `7d7868ff`. Since #87 and #90 the whole `sagat-tests` set runs on
    release events, not on every change.
 
-### Canonical tasks, EGM deliverable counts (DONE / PARTIAL / ABSENT, per reviewer extraction)
+### Canonical tasks, deliverable counts (DONE / PARTIAL / ABSENT, per reviewer extraction)
 
 | Task | D / P / A | Largest remaining piece |
 |---|---|---|
@@ -1764,7 +1764,7 @@ run). The owner decides whether to delete the branch and keep or drop the patch.
 | Task 014-044 | 3 / 1 / 1 | `docs/project/traceability.md` section 014 is dated 2026-10-17, has no requirement→test→contract→metric/log→demo columns, and its counts (139 integration, 26 contract, 25 fault tests) predate most of the work; a static count of test attributes in the current tree finds about 697 integration, 49 contract and 81 fault (top-level files of each target only, nothing executed) |
 | Task 033-007 | 3 / 3 / 0 | no gate recorded on the final tree; the Redis AOF/healthcheck proof is a manual transcript; no 033 row in the roadmap table; no Redis entry in `docs/releases/unreleased.md` |
 
-### Documents that are behind the code (EGM-reported; not re-checked one by one)
+### Documents that are behind the code (reported by the drift report; not re-checked one by one)
 
 - Eight scoped-event documents (waits, storage, receipt, receiver, scheduling, entry, drain,
   deadlines) still say public event-wait bodies stay closed; publication accepts `waitEvent`.

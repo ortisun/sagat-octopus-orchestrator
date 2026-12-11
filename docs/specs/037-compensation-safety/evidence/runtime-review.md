@@ -2,7 +2,7 @@
 
 Status: corrective verification in progress, not merge approval. Fresh-context R1 reviewed
 production diff against feature 037; a different fresh-context reviewer reviewed the correction
-in R2 and a bounded R3 follow-up. These are code reviews, not EGM design-review execution.
+in R2 and a bounded R3 follow-up. These are code reviews, not a design review.
 The owner selected continuing this review and tests instead of another-model CLI review.
 
 | Finding | Classification and evidence | Resolution | Remaining validation |

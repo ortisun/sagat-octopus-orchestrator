@@ -771,7 +771,7 @@ finding was answered.
   11's fixes were re-read once by every reviewer whose findings they answer, one at a time, and each Major fixed; the
   security reviewer re-read until a pass found no Major; the confirmation reports at 14513c85
   (`docs/designs/044-workflow-as-code.reviews/2026-11-26/approval/`) hold 19 Majors (correctness 7, architecture 4,
-  egm-review 8, security 0), each settled by a row Owner decision 2026-11-26-441 to Owner decision 2026-11-26-459 and answered by the
+  design review 8, security 0), each settled by a row Owner decision 2026-11-26-441 to Owner decision 2026-11-26-459 and answered by the
   follow-up Tasks 044-34 to 044-38. The Nits of those reports are left for the build, in the tasks that touch their
   text. Architecture decisions 0103 to 0109 stay Proposed until their build-evidence conditions are met.
 - **Decision 044-231** (2026-11-26) The later rules the approval re-reads added, recorded here because the earlier decisions

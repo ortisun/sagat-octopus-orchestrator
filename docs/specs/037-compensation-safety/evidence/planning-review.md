@@ -1,8 +1,8 @@
-# EGM Design Critic — feature 037 plan
+# Design critique of the plan of feature 037
 
-Date: 2026-11-01. Scope: selected Design Critique, not the full five-phase EGM protocol or a
-runtime/provider validation. Reviewer: fresh-context `/root/saga_plan_goldfish` (`fork_turns: none`).
-Installed persona: EGM 0.1.0 `agents/design_critic.md`; target standard:
+Date: 2026-11-01. Scope: selected Design Critique, not the full five-stage design review or a
+runtime/provider validation. Reviewer: a fresh-context reviewer (`fork_turns: none`).
+Persona of the review plugin then installed: `agents/design_critic.md`; target standard:
 `resources/document_standards/heilmeier-standard.md`. The reviewer confirmed reading both complete
 files, all planning artifacts/spec/Constitution/ADR-0076 and relevant implementation/test evidence.
 No edits, builds or tests were performed by the reviewer.

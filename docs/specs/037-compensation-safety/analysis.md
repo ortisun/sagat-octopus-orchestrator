@@ -69,11 +69,11 @@ open and do not substitute for later implementation/acceptance tasks after appro
 
 Two read-only research agents inspected recovery paths and qualification authority separately.
 Their proposals informed the design; that is research, not independent acceptance. A separate
-fresh-context EGM Design Critic reviews the assembled plan against the installed Heilmeier standard.
+fresh-context design critic reviews the assembled plan against the installed Heilmeier standard.
 The completed R1/R2 findings and resolutions are retained in [planning review](evidence/planning-review.md).
 R2 found no remaining blocker for human design approval at that planning checkpoint.
 Subsequent implementation evidence is recorded separately in the validation report.
-A selected design-critique stage is not all five EGM review phases or a full drift-report rerun.
+A selected design-critique stage is not all five stages of a design review or a full drift-report rerun.
 
 
 ### Delivery-1 correction checkpoint (2026-11-01)

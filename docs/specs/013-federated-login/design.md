@@ -558,7 +558,7 @@ already has.
 ## Open Questions
 
 None open. All decisions below are delegated under Owner decision 2026-11-24-4, each weighed over its options and
-recorded with its reasoning. A "Stage N review" named in a decision is that stage of the egm-review of this design,
+recorded with its reasoning. A "Stage N review" named in a decision is that stage of the design review of this design,
 whose report and resolution are in `013-federated-login.reviews/`.
 
 ### Decisions

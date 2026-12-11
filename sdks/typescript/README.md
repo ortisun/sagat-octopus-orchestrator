@@ -203,33 +203,3 @@ Use the database builder with a logical connection created in Sagat. See the
 [five-language guide](../../docs/guides/managed-database-sdk.md) for typed parameters,
 result consumption, permissions and the shared real-service scenario. Credentials
 are resolved by the separate managed executor.
-
-<!-- EGM directory contract -->
-
-## Interface
-
-- Published entry points are @sagat-octopus-orchestrator/sdk and its opentelemetry subpath; published files include dist/src, proto, README.md and LICENSE. [package.json:exports] [package.json:files]
-- Manifest commands provide sync, build, test and conformance. Runtime dependencies are grpc-js/proto-loader; OpenTelemetry API is an optional peer. [package.json:scripts] [package.json:dependencies] [package.json:peerDependenciesMeta]
-
-- [examples](examples/README.md) — component contract.
-- [proto](proto/README.md) — component contract.
-- [scripts](scripts/README.md) — component contract.
-- [src](src/README.md) — component contract.
-
-## Invariants
-
-- The package declares ESM and Node >=20 and uses strict TypeScript compilation with declaration output. [package.json:type] [package.json:engines] [tsconfig.json:strict] [tsconfig.json:declaration]
-
-## Side Effects
-
-- Invoked build/test scripts compile TypeScript and run Node tests; sync overwrites shared generated copies. Runtime I/O is described in the source and worker contracts. [package.json:scripts] [scripts/sync-shared.mjs:writeFileSync] [src/client.ts:SagatClient] [src/worker/host.ts:WorkerHost]
-
-## Verification
-
-Run from the repository root:
-
-```sh
-cd sdks/typescript && npm test
-```
-
-These commands are documented from the existing build configuration; they were not executed during this documentation update.
