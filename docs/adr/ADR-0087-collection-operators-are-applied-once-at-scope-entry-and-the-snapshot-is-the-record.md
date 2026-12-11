@@ -108,6 +108,6 @@ record. The reports are in `docs/designs/042-stream-operators.reviews/2026-11-13
 
 ## Evidence
 
-None yet. Design: `docs/designs/042-stream-operators.md` (FR-042-004 to FR-042-012, SC-042-003 to SC-042-005, Technical
-Plan section 3); registers: `specs/042-stream-operators/research.md` (D042-010, D042-016 to D042-028, G042-001,
+None yet. Design: `docs/specs/042-stream-operators/design.md` (FR-042-004 to FR-042-012, SC-042-003 to SC-042-005, Technical
+Plan section 3); registers: `docs/specs/042-stream-operators/research.md` (D042-010, D042-016 to D042-028, G042-001,
 G042-008 to G042-010, G042-012 to G042-014).

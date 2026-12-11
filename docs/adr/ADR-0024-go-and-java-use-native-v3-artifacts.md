@@ -117,7 +117,7 @@ was rejected in favor of a pinned, reviewed library.
 - [Oracle Java 17 `javac` options](https://docs.oracle.com/en/java/javase/17/docs/specs/man/javac.html)
 - [Java 17 class-file format](https://docs.oracle.com/javase/specs/jvms/se17/html/jvms-4.html)
 - [Go command build cache](https://pkg.go.dev/cmd/go#hdr-Build_and_test_caching)
-- ADR-0013 and `specs/005-inline-code-sandbox/spec.md`.
+- ADR-0013 and `docs/specs/005-inline-code-sandbox/spec.md`.
 
 Native AMD64 startup and six-sample Go/Java production execution passed on commit `4aeb618` in [CI job 114653433277](https://github.com/ortisun/sagat-octopus-orchestrator/actions/runs/38200759888/job/114653433277), alongside native ARM64 job 114653433252. The CI job also runs the full native host-call and resource suite on subsequent revisions.
 

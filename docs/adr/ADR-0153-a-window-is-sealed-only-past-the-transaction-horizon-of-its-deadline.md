@@ -55,7 +55,7 @@ enters release 0.3.0 (Owner decision 2026-11-24-1) under this refinement.
 
 ## Evidence
 
-Design 042, sections 4, 6 and 10, third revision (`docs/designs/042-stream-operators.md`); research Decisions 042-161
+Design 042, sections 4, 6 and 10, third revision (`docs/specs/042-stream-operators/design.md`); research Decisions 042-161
 to 042-166.
 
 ## Revision of 2026-11-27 (design 042, architecture review of the third revision)

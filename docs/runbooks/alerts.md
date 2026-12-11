@@ -2,7 +2,7 @@
 
 For the people who operate a namespace. An **alert** is a condition the platform found that needs a person: it is raised by the engine's monitor, listed by `GET /namespaces/{namespaceId}/alerts` (permission `ops:read`), delivered to the namespace's webhook subscriptions as `ops.alert.fired` and `ops.alert.resolved`, and counted on `/metrics`. Every alert carries a `runbook` that points to a section below. An alert carries counts, ages and names — never data of a run.
 
-Design: [ADR-0017](../adr/ADR-0017-telemetry-is-derived-from-the-journal-and-conditions-are-found-by-looking.md); decisions: [`specs/008-observability-operations/research.md`](../../specs/008-observability-operations/research.md); the engine's own runbook: [`execution-engine.md`](execution-engine.md); traces and dashboards: [`observability.md`](observability.md).
+Design: [ADR-0017](../adr/ADR-0017-telemetry-is-derived-from-the-journal-and-conditions-are-found-by-looking.md); decisions: [`docs/specs/008-observability-operations/research.md`](../specs/008-observability-operations/research.md); the engine's own runbook: [`execution-engine.md`](execution-engine.md); traces and dashboards: [`observability.md`](observability.md).
 
 ## How alerts work
 

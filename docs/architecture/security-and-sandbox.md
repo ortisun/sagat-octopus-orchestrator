@@ -89,7 +89,7 @@ Feature 016 adds audited namespace grants for PII disclosure. Its owner-approved
 dead-letter exception allows authorized whole raw values without per-field classification carriers;
 it does not authorize disclosure of fields classified `secret` in classified payloads. Raw values
 without an event schema are not proof that every embedded credential can be detected or removed.
-See [owner decisions](../owner-decisions.md), [classification specification](../../specs/016-payload-classification/spec.md)
+See [owner decisions](../project/owner-decisions.md), [classification specification](../specs/016-payload-classification/spec.md)
 and [event payload handling](../../crates/application/src/event_payloads.rs).
 
 ## Feature 005: what a script can and cannot do

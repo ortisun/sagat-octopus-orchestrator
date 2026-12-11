@@ -3,7 +3,7 @@
 **Status:** Accepted (2026-11-24, delegate (OD-2026-11-24-4)), with the [amendment of 2026-11-24](#amendment-2026-11-24); proposed 2026-10-26
 **Decided by:** agent proposal (2026-10-26); revised 2026-10-27 after independent architecture and security reviews and the coordinator's decisions C3, C4, C12 and C21; accepted on 2026-11-24 by the readiness review of feature 021 under the owner's delegation, "delegate (OD-2026-11-24-4)", which lets the agents accept or reject architecture decisions for release 0.3.0. Reasoning: of the five options below, option 1 is the only one that keeps feature 017's released catalog and pins untouched, keeps every new customer credential, tenant-authored request and customer-directed socket out of the processes that hold platform credentials (constitution Principle V), and reuses the inbox, dedupe, dead letters, quotas and triggers without an IR change; the readiness review re-read every decision against `develop` at `2c94064f` and found none contradicted by what was built since, only stale details, which the amendment corrects. Rejection would leave 021, 019, 020, 025, 026, 028 and design 047 without the placement rule they cite. Acceptance is of the decision; the "Enforced by" checks and the "Evidence" list remain required before the feature is declared done. The placement rule of decision 11 (Owner question 1123) is accepted with clause (e) added
 **Refines / supersedes:** Refines ADR-0012 (new connector and endpoint kinds, a managed stream placement), ADR-0023 (decision 1 kept through a factory; the refusal of secret-bearing uploads is lifted only for managed integration steps behind a streaming scan), ADR-0026 (a route signing string and one provider profile for inbound e-mail), ADR-0035 (its connection decisions 1, 3, 5, 6 and 7 are applied to non-database resources without changing feature 017) and ADR-0036 decision 6 (the output of a resource operation is a classification carrier). Supersedes none.
-**Enforced by:** planned, not yet existing: a per-crate client allowlist in `scripts/check-architecture.py` (`object_store` only in `crates/infra-blobstore`; HTTP-provider, SMTP and GraphQL clients only in `crates/infra-integrations`; broker, MQTT, WebSocket and cloud clients only in `crates/infra-connectors`; the replication client only in `crates/infra-database`; T021-016); one cargo feature per connector kind in `crates/infra-connectors` and a CI assertion that `cargo tree -e features -p sagat-execution-engine` enables none of the `MANAGED` kinds' features (`mqtt`, `pubsub`, `servicebus`, `websocket`), so the engine cannot link them (T021-080); the contract compatibility tests over `openapi.yaml`, `workflow.schema.json`, `events.asyncapi.yaml` and `worker.proto`; `tests/{integration,fault,security}/integration-resources/` listed in `specs/021-integration-resources-triggers/tasks.md`. Until those exist this is review only.
+**Enforced by:** planned, not yet existing: a per-crate client allowlist in `scripts/check-architecture.py` (`object_store` only in `crates/infra-blobstore`; HTTP-provider, SMTP and GraphQL clients only in `crates/infra-integrations`; broker, MQTT, WebSocket and cloud clients only in `crates/infra-connectors`; the replication client only in `crates/infra-database`; T021-016); one cargo feature per connector kind in `crates/infra-connectors` and a CI assertion that `cargo tree -e features -p sagat-execution-engine` enables none of the `MANAGED` kinds' features (`mqtt`, `pubsub`, `servicebus`, `websocket`), so the engine cannot link them (T021-080); the contract compatibility tests over `openapi.yaml`, `workflow.schema.json`, `events.asyncapi.yaml` and `worker.proto`; `tests/{integration,fault,security}/integration-resources/` listed in `docs/specs/021-integration-resources-triggers/plan.md`. Until those exist this is review only.
 
 ## Context
 
@@ -170,7 +170,7 @@ process boundaries:
 ## Amendment (2026-11-24)
 
 Made with the acceptance, under "delegate (OD-2026-11-24-4)", after the readiness review of feature 021 against
-`develop` at `2c94064f` ([research](../../specs/021-integration-resources-triggers/research.md#readiness-review-2026-11-24)).
+`develop` at `2c94064f` ([research](../specs/021-integration-resources-triggers/research.md#readiness-review-2026-11-24)).
 Each item corrects a detail that work built since 2026-10-26 made stale; no decision above is reversed. The text of
 decisions 1 to 11 is kept as written, except clause (e) added to decision 11.
 
@@ -219,6 +219,6 @@ Pub/Sub and Service Bus delivery; replayed HMAC route requests and refused `gene
 unsigned-body Mailgun requests; slot destination changes without `secret:manage`; the cross-chunk
 scanner; the 021 cases of ADR-0050's lock-order harness; CDC flush only after quorum durability in
 a `sync_quorum` cell; five-SDK conformance. See
-[spec](../../specs/021-integration-resources-triggers/spec.md),
-[research](../../specs/021-integration-resources-triggers/research.md) and
-[plan](../../specs/021-integration-resources-triggers/plan.md).
+[spec](../specs/021-integration-resources-triggers/spec.md),
+[research](../specs/021-integration-resources-triggers/research.md) and
+[plan](../specs/021-integration-resources-triggers/design.md).

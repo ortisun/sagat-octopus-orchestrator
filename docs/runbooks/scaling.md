@@ -2,7 +2,7 @@
 
 For the people who run the execution engine at more than one replica. It says how the scheduler's work is divided between replicas, what to change to scale it, how to upgrade it, and what each alert of the scheduler means and what to do. The numbers in it are defaults and starting points: what was measured, on what hardware, is in [`tests/performance/reports/scalability-ha.md`](../../tests/performance/reports/scalability-ha.md), and **no figure here is a promise of capacity** (`NFR-010-PERF`).
 
-Design: [ADR-0020](../adr/ADR-0020-the-scheduler-is-sharded-by-run-and-owned-by-lease-with-a-fence.md); decisions: [`specs/010-scalability-ha/research.md`](../../specs/010-scalability-ha/research.md); the engine in general: [`execution-engine.md`](execution-engine.md); alerts of namespaces: [`alerts.md`](alerts.md); backup and restore: [`disaster-recovery.md`](disaster-recovery.md).
+Design: [ADR-0020](../adr/ADR-0020-the-scheduler-is-sharded-by-run-and-owned-by-lease-with-a-fence.md); decisions: [`docs/specs/010-scalability-ha/research.md`](../specs/010-scalability-ha/research.md); the engine in general: [`execution-engine.md`](execution-engine.md); alerts of namespaces: [`alerts.md`](alerts.md); backup and restore: [`disaster-recovery.md`](disaster-recovery.md).
 
 ## 1. How the work is divided
 

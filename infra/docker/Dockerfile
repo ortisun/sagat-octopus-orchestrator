@@ -21,7 +21,7 @@ COPY apps apps
 COPY tests tests
 # The contracts are compiled into the binaries: the workflow IR schema is embedded by the codec and
 # the worker protocol is generated from worker.proto at build time.
-COPY specs/001-platform-foundation/contracts specs/001-platform-foundation/contracts
+COPY contracts contracts
 # The cache mount below is shared by every checkout that builds this Dockerfile on the host, and
 # cargo decides that a workspace crate or a build script is up to date by comparing modification
 # times. COPY keeps the times of the files in the context, which can be older than what another
@@ -52,7 +52,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund --workspace @sagat/studio
 RUN npm run test:tooling
 COPY frontend/apps/studio apps/studio
 # The generated API types are committed; the build only needs the contract to have been read once.
-COPY specs/001-platform-foundation/contracts specs/001-platform-foundation/contracts
+COPY contracts contracts
 RUN npm run build --workspace @sagat/studio
 
 FROM debian:bookworm-slim AS runtime

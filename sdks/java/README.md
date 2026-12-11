@@ -429,8 +429,8 @@ are resolved by the separate managed executor.
 - Parent coordinates dev.sagatoctopusorchestrator:sagat-octopus-orchestrator-sdk-parent:0.2.0 group sdk and conformance modules. Production contracts below cover sdk and scripts. [pom.xml:artifactId] [pom.xml:modules]
 - The Maven wrapper pins Maven 3.9.16 and a distribution SHA-256; Maven configuration enables strict checksums. [.mvn/wrapper/maven-wrapper.properties:distributionUrl] [.mvn/wrapper/maven-wrapper.properties:distributionSha256Sum] [.mvn/maven.config:--strict-checksums]
 
-- [scripts](./scripts/README.md) — component contract.
-- [sdk](./sdk/README.md) — component contract.
+- [scripts](scripts/README.md) — component contract.
+- [sdk](sdk/README.md) — component contract.
 
 ## Invariants
 

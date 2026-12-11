@@ -263,11 +263,11 @@ async fn audit_count(p: &Platform, run: &str, action: &str) -> i64 {
 #[test]
 fn openapi_and_retained_database_result_contracts_are_identical() {
     let api: serde_json::Value = serde_saphyr::from_str(include_str!(
-        "../../../specs/001-platform-foundation/contracts/openapi.yaml"
+        "../../../contracts/openapi.yaml"
     ))
     .unwrap();
     let mut retained: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../specs/017-database-connections/contracts/database-result.schema.json"
+        "../../../docs/specs/017-database-connections/contracts/database-result.schema.json"
     ))
     .unwrap();
     let cell = retained.as_object_mut().unwrap().remove("$defs").unwrap()["cell"].clone();

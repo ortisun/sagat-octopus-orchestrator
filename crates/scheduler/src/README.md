@@ -14,7 +14,7 @@ Background orchestration over authoritative storage ports: fair candidate select
 - Public primitive advances cover collection/loop full-run entry points and continuation handoff, with typed CollectionAdvance/LoopAdvance and error results. [passes.rs:Scheduler::advance_collection] [passes.rs:Scheduler::advance_collection_from_run] [passes.rs:CollectionAdvanceError] [passes.rs:Scheduler::advance_loop] [passes.rs:Scheduler::advance_loop_from_run] [passes.rs:LoopAdvanceError] [passes.rs:Scheduler::advance_continuation] [passes.rs:ContinuationAdvanceError]
 - Shard placement exposes `KeeperSettings`, `Snapshot`, `Placement`, `Round` and `Keeper` with round/leave and current shard/lease/weight views. [shards.rs:KeeperSettings] [shards.rs:Snapshot] [shards.rs:Placement] [shards.rs:Round] [shards.rs:Keeper]
 - Journal telemetry exposes `ProjectorSettings`, `ProjectionRound`, `TelemetryProjector` run/status operations and projection `state`. [telemetry.rs:ProjectorSettings] [telemetry.rs:ProjectionRound] [telemetry.rs:TelemetryProjector] [telemetry.rs:state]
-- [passes](./passes/README.md) — Private collection-transition passes for deterministic controls, scoped event waits and timers. They extend Scheduler through parent-module boundaries. [passes/collection_controls.rs:Scheduler::advance_collection_control]
+- [passes](passes/README.md) — Private collection-transition passes for deterministic controls, scoped event waits and timers. They extend Scheduler through parent-module boundaries. [passes/collection_controls.rs:Scheduler::advance_collection_control]
 
 ## Invariants
 

@@ -151,9 +151,9 @@ The SDK generates IR; the server resolves connection references and executes man
 
 - Package sagat-octopus-orchestrator-sdk 0.3.0 declares Rust 1.98 and published source/proto/build/license/README contents. build.rs generates tonic client and test server bindings. [Cargo.toml:name] [Cargo.toml:version] [Cargo.toml:rust-version] [Cargo.toml:include] [build.rs:main]
 
-- [consumer](./consumer/README.md) — component contract.
-- [proto](./proto/README.md) — component contract.
-- [src](./src/README.md) — component contract.
+- [consumer](consumer/README.md) — component contract.
+- [proto](proto/README.md) — component contract.
+- [src](src/README.md) — component contract.
 
 ## Invariants
 

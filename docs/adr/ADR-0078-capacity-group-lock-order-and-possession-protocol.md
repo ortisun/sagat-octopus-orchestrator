@@ -4,7 +4,7 @@
 **Decided by:** Agent draft, revised three times after an architecture review and a PostgreSQL/transaction review of 2026-11-05. Both rejected the first draft; on the second pass both rejected the revision for two wrong rules the author had introduced (an operation-key derivation and the handling of ADR-0075's amendment); on the third pass both found no Blocker or Major. "Evidence" gives the detail and what no review covers. The sweeper (O705) and the lease-only possession gate (O706) were decided by the owner; the rules below consolidate decisions D704 to D714 of feature 014. A person accepts
 **Refines / supersedes:** Refines ADR-0030 §§18–19, ADR-0037 (§2, §6), ADR-0038 and ADR-0075 by fixing where the capacity group header G sits and how it is locked. Supersedes nothing. It records that the sentence of ADR-0075 telling a membership creator to lock chains in ascending order and then runs was withdrawn before ADR-0075 reached `develop`, because it was never reconciled with ADR-0030 §19 and ADR-0037 §6 (owner-decisions row OD-2026-11-05-1)
 **Enforced by:** Partly built.
-Built: real-PostgreSQL tests of the native commands and of the worker guard; `scripts/check-capacity-activation.py`, which bans any production caller and the opt-in guard outside tests (so the sweeper-only rule is not yet an allowlist); the step-status-writer inventory `specs/014-workflow-primitives/contracts/step-status-writers.json`, on which the soundness of the Vacate gate depends; the runtime-privilege test.
+Built: real-PostgreSQL tests of the native commands and of the worker guard; `scripts/check-capacity-activation.py`, which bans any production caller and the opt-in guard outside tests (so the sweeper-only rule is not yet an allowlist); the step-status-writer inventory `docs/specs/014-workflow-primitives/contracts/step-status-writers.json`, on which the soundness of the Vacate gate depends; the runtime-privilege test.
 Not built, required by the Activation gate of ADR-0075: an extension of the script (a file allowlist for the three commands, and every `FROM capacity_groups ... FOR` string carrying `NOWAIT` or `SKIP LOCKED`); a real-PostgreSQL test per writer of a group or member row, run with G held on another connection, expecting `Busy` or a skip and no wait (a text check cannot see a plain `UPDATE` or a foreign-key wait); claim-versus-command barriers in both orders; the starvation test of ADR-0075 condition (j).
 Until then this ADR is enforced by review only
 
@@ -214,15 +214,15 @@ Each is a pending decision, not a guarantee.
 ## Evidence
 
 Native tests of Vacate, Acquire, Finish, discovery and the worker guard exist and are described in
-[the vacate/acquire notes](../../specs/014-workflow-primitives/capacity-vacate-acquire.md) and
-[the coordinator ledger](../../specs/014-workflow-primitives/capacity-coordinator.md). Twelve focused
+[the vacate/acquire notes](../specs/014-workflow-primitives/capacity-vacate-acquire.md) and
+[the coordinator ledger](../specs/014-workflow-primitives/capacity-coordinator.md). Twelve focused
 PostgreSQL cases passed in CI40990030632 on `ec29e41b`; the released-source profile job of that run failed,
 as the coordinator ledger records. The claim-versus-command barriers in both orders, an unknown-COMMIT
 injection on the lease path and the full gate at the integrated head are pending.
 
 Reviews, read-only, nothing run. On 2026-11-04 an architecture review and a PostgreSQL review found the
 order chain → own run → G in every path that touches a group, no group-first path and G never waited for
-([the delegated-decisions evidence](../../specs/014-workflow-primitives/evidence/delegated-decisions-20261104/README.md)).
+([the delegated-decisions evidence](../specs/014-workflow-primitives/evidence/delegated-decisions-20261104/README.md)).
 On 2026-11-05 the same two roles reviewed the first draft of this text and rejected it: the architecture
 review for a rule that accepted handoff code already breaks (the tree-admission lock comes after the chain,
 confirmed by the author in `chain_progress.rs`) and for factual errors against the schema and the code; the
@@ -245,4 +245,4 @@ gate of ADR-0075. Accepting this ADR does not close any of them.
 
 The author re-read in the code: the tree-admission lock after the chain lock in `chain_progress.rs`; the
 refusal of the transfer-receipt down migration once a receipt exists; the absence of an index on
-`possession='HELD'`. Owner answers: O705 and O706 in [owner decisions](../owner-decisions.md).
+`possession='HELD'`. Owner answers: O705 and O706 in [owner decisions](../project/owner-decisions.md).

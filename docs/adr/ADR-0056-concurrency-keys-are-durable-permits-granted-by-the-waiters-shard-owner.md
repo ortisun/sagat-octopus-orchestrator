@@ -12,7 +12,7 @@ permit admission port. None exists yet; until they do, this rule is review only.
 
 ## Context
 
-Feature 022 (`specs/022-flow-control-step-policies/spec.md`, US02) lets a definition declare that at most
+Feature 022 (`docs/specs/022-flow-control-step-policies/spec.md`, US02) lets a definition declare that at most
 N runs, or N attempts of a step, may be active per business key, with work beyond the limit waiting
 durably and giving up after a timeout. Four facts constrain the design:
 
@@ -77,7 +77,7 @@ ceiling above the proposed defaults is published.
    (018) MUST acquire a fresh permit in its reset admission transaction and MUST NOT queue: when no permit
    is free the reset is refused (`CONCURRENCY_PERMIT_UNAVAILABLE`, 018's contract); `concurrency.*` events
    copied from the source prefix are history (`REMATERIALIZE` in 018's reset-rule registry, as declared in
-   `specs/022-flow-control-step-policies/contracts/journal-events.md`). A queued run is
+   `docs/specs/022-flow-control-step-policies/contracts/journal-events.md`). A queued run is
    `WAITING` with wait kind `CONCURRENCY`, has a timer at its queue deadline and no ready task. A step claim
    MUST acquire a step permit in the claim transaction after the activity-quota locks, or leave the step
    `READY` without spending an attempt.
@@ -150,9 +150,9 @@ replicas across a shard takeover, cancel of a queued run, child of the same key,
 waiter with a younger higher-limit waiter, a reset of a permit-holding source (with feature 018), every
 run creator of decision 3, claim against attempt-end barriers, and the consistency assertion in decision
 1; a benchmark of one key with 1, 16 and 256 contenders on a stated environment. Spec:
-`specs/022-flow-control-step-policies/spec.md` (FR-022-017..022); plan:
-`specs/022-flow-control-step-policies/plan.md`; research: D1178–D1182, D1196–D1198, D1600, D1602, G1165, G1167; reset rules:
-`specs/022-flow-control-step-policies/contracts/journal-events.md`.
+`docs/specs/022-flow-control-step-policies/spec.md` (FR-022-017..022); plan:
+`docs/specs/022-flow-control-step-policies/design.md`; research: D1178–D1182, D1196–D1198, D1600, D1602, G1165, G1167; reset rules:
+`docs/specs/022-flow-control-step-policies/contracts/journal-events.md`.
 
 ## Revision (2026-11-13)
 

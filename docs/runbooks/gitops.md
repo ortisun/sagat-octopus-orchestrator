@@ -4,12 +4,12 @@ For the people who publish workflows and the people who answer for what runs in 
 workflow document as published: it never changes. What moves is the **pointer** to the version new runs use, and
 the right to publish into a namespace. Runs already started keep the version they started on, whatever moves.
 Design: [ADR-0018](../adr/ADR-0018-publishing-is-one-transaction-the-pointer-has-a-history-and-an-approval-is-of-a-document.md).
-Evidence, reviews and what is not built: `specs/011-gitops-versioning/quickstart.md` and `research.md` (D183–D205, G193–G214).
+Evidence, reviews and what is not built: `docs/specs/011-gitops-versioning/quickstart.md` and `research.md` (D183–D205, G193–G214).
 
 ## The manifest
 
 A file kept in Git next to the documents it lists (JSON or YAML; the schema is
-`specs/011-gitops-versioning/contracts/manifest.schema.json`):
+`docs/specs/011-gitops-versioning/contracts/manifest.schema.json`):
 
 ```yaml
 apiVersion: sagat-octopus-orchestrator.io/v1

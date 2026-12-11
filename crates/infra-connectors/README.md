@@ -7,7 +7,7 @@ sagat-infra-connectors adapts inbound/outbound brokers, Redis and guarded webhoo
 ## Interface
 
 - Supervisor, broker run loops, Publisher, RedisPublisher and GuardedSender expose consumer/publication boundaries. [src/supervisor.rs:Supervisor] [src/publish.rs:Publisher] [src/redis.rs:RedisPublisher] [src/webhook.rs:GuardedSender]
-- [src](./src/README.md) — Inbound NATS/Kafka/SQS consumers, guarded NATS/Kafka/SQS/Redis publishers, webhook sending, credentials and consumer supervision. [src/credentials.rs:NotAnObject]
+- [src](src/README.md) — Inbound NATS/Kafka/SQS consumers, guarded NATS/Kafka/SQS/Redis publishers, webhook sending, credentials and consumer supervision. [src/credentials.rs:NotAnObject]
 
 ## Invariants
 

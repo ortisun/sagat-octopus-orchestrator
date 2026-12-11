@@ -18,7 +18,7 @@ enable it. Existing accepted definitions and stored runs must retain their meani
 ## Decision
 
 1. Keep the only supported workflow `apiVersion` as `sagat-octopus-orchestrator.io/v1` and extend
-   `specs/001-platform-foundation/contracts/workflow.schema.json` in place. Add named `bodies`,
+   `contracts/workflow.schema.json` in place. Add named `bodies`,
    `limits`, declared `state`, `chainPolicy` and the explicit `forEach`, `while`, `repeatUntil`,
    `approval`, `switch`, `return` and `continueAsNew` shapes. No separate v2 schema, endpoint,
    SDK builder family or migration to a new workflow revision is introduced.

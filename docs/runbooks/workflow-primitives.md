@@ -70,7 +70,7 @@ cargo test -p sagat-tests --test fault_workflow_primitives --locked
 The PostgreSQL test harness starts real infrastructure or fails if it cannot. A passing private
 transaction test shows the asserted journal/projection/outbox boundary only; it is not evidence of
 a public workflow round trip. See
-[`validation-report.md`](../../specs/014-workflow-primitives/validation-report.md) for commands,
+[`validation-report.md`](../specs/014-workflow-primitives/validation-report.md) for commands,
 counts and remaining gates from the latest run.
 
 For authoring parity, run the shared five-language SDK scenarios individually:
@@ -247,7 +247,7 @@ the timer together or the scheduler restarts during the wait).
 Run the proofs with `cargo test -p sagat-tests --test integration_workflow_primitives --locked
 loops_http::` and `cargo test -p sagat-tests --test fault_workflow_primitives --locked loops::`; the
 step-by-step demo with the exact `curl` commands is in
-`specs/014-workflow-primitives/quickstart.md`.
+`docs/specs/014-workflow-primitives/quickstart.md`.
 
 ## A collection or loop that compensates
 
@@ -348,7 +348,7 @@ remains required before shipping.
 
 ## Limits and ceilings (0.3)
 
-These are the ceilings decided for release 0.3 (`docs/owner-decisions.md`). Two are decided by delegation and stay
+These are the ceilings decided for release 0.3 (`docs/project/owner-decisions.md`). Two are decided by delegation and stay
 reversible until the owner confirms them.
 
 | Limit | Value | Source |
@@ -436,7 +436,7 @@ before it is evaluated again: one pass interval (`SAGAT_SCHEDULER_INTERVAL_MS`) 
 seconds, held per replica as a hint (G042-012); a replica that restarts forgets the rest and evaluates once more, with
 the same result. A steady rise of `reason="fence"` with `scheduler_fenced_total` is a lease problem, not a chain one.
 `scheduler_tick_seconds` includes the chain's evaluation: the worst case measured is in
-`specs/042-stream-operators/validation-report.md`.
+`docs/specs/042-stream-operators/validation-report.md`.
 
 | Symptom | Likely cause | Check |
 |---|---|---|
@@ -769,8 +769,8 @@ its established database sessions and stop/join every old control-plane/engine p
 distinct runtime logins per deployment generation. A shared unchanged database login does not
 provide that credential fence. Workers using the supported old protocol may reconnect to
 current services; this does not authorize old control-plane or engine binaries.
-See the [bounded contract](../../specs/014-workflow-primitives/release-upgrade-profile.md) and
-[actual evidence](../../specs/014-workflow-primitives/evidence/released-v02-20261027/README.md).
+See the [bounded contract](../specs/014-workflow-primitives/release-upgrade-profile.md) and
+[actual evidence](../specs/014-workflow-primitives/evidence/released-v02-20261027/README.md).
 
 
 For a genuine old worker's already-leased scoped task, use the separate in-flight profile:
@@ -838,7 +838,7 @@ Vacate. A worker claim that advances the run first makes a retained command stal
 lease refusal is evaluated. Migration 26 down is an operator-only rollback after services are
 quiesced; retained transfer receipts refuse rollback. The sweeper, acquisition, claim guards and
 receipt retention policy remain activation prerequisites. See
-[the protocol/evidence ledger](../../specs/014-workflow-primitives/capacity-vacate-acquire.md).
+[the protocol/evidence ledger](../specs/014-workflow-primitives/capacity-vacate-acquire.md).
 
 ### ChildRoot worker guard validation
 
@@ -858,5 +858,5 @@ An internal input-limit failure may advance the journal without delivering an ex
 
 Reproduce the bounded regression with a private target and
 `SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test -p sagat-tests --test integration_workflow_primitives --locked -- capacity_finish::worker_leases::`.
-All databases/locks belong to the test fixtures. [The coordinator ledger](../../specs/014-workflow-primitives/capacity-coordinator.md)
+All databases/locks belong to the test fixtures. [The coordinator ledger](../specs/014-workflow-primitives/capacity-coordinator.md)
 states actual results; these tests do not establish the remaining sweeper or public nesting gates.

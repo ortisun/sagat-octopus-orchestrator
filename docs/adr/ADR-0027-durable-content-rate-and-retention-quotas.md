@@ -206,7 +206,7 @@ unchanged except as the Note above says.
   bypass tests of this ADR extended to the statement trigger and the lease table (design 041, tasks T041-5 and T041-36).
 
 Why: design 041's carry stores an attempt's last lines in the report transaction, under the run lock; the first carry
-spike (T041-35, `specs/041-step-logs/validation-report.md`, 2026-11-20) measured the per-row trigger and per-row deferred
+spike (T041-35, `docs/specs/041-step-logs/validation-report.md`, 2026-11-20) measured the per-row trigger and per-row deferred
 call as part of a carry that added +40.6% and +23.7% to the completion p99, and the second diagnosis (D041-106) measured
 the queue on the usage row at commit. Consequence: the step-log class is the one class measured per statement and
 charged to leases; the generator does not write its triggers (the migration of design 041's task T041-5 does).
@@ -275,7 +275,7 @@ Public metrics use closed resource/outcome labels (`quota_exceeded_total`, rate 
 T009-037..T009-040 complete these slices and FR-009-006's engineering baseline. Evidence includes
 the exhaustive manifest and migration guards; enabled-by-default durable-execution, security,
 script and event suites; two-server HTTP admission tests; and the 2,000-operation quota benchmark
-recorded in `specs/009-security-multitenancy/tasks.md` and `tests/performance/reports/durable-quotas.md`.
+recorded in `docs/specs/009-security-multitenancy/plan.md` and `tests/performance/reports/durable-quotas.md`.
 Tier sizing and regulatory retention decisions remain separate under G42.
 
 ## Initial shared-core handoff

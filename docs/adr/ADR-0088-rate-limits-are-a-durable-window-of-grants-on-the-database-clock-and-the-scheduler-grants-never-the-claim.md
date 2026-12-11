@@ -15,7 +15,7 @@ until they do, this rule is review only.
 
 The owner asked for throughput control in release 0.3.0: concurrency limits by key (feature 022 US02,
 ADR-0056) and a rate limit per time window, per key, where the excess waits durably instead of failing
-(`specs/022-flow-control-step-policies/spec.md`, US07, FR-022-039..050). The forces:
+(`docs/specs/022-flow-control-step-policies/spec.md`, US07, FR-022-039..050). The forces:
 
 - **A rate slot is freed by time.** A concurrency permit is freed by a holder's transaction, which is the
   event ADR-0056's grant follows. Nothing commits when a window ages, so something has to look at the
@@ -148,10 +148,10 @@ runs wait, replicas with offset process clocks, a database clock set back, a wor
 steps, both gates on one run, the lock-order barriers of decision 4, the window invariant from the
 journals, and the hot-path budget of decision 5; a benchmark of grant lag at 1, 16 and 256 waiters, one
 key with 10,000 waiters and 1,000 keys on a stated environment. Spec:
-`specs/022-flow-control-step-policies/spec.md` (FR-022-039..050, NFR-022-007..008, SC-022-017..023);
-plan: `specs/022-flow-control-step-policies/plan.md` (Release 0.3.0 slice); research: D022-001..017,
+`docs/specs/022-flow-control-step-policies/spec.md` (FR-022-039..050, NFR-022-007..008, SC-022-017..023);
+plan: `docs/specs/022-flow-control-step-policies/design.md` (Release 0.3.0 slice); research: D022-001..017,
 G1174..G1183, O1163..O1168; journal events and reset rules:
-`specs/022-flow-control-step-policies/contracts/journal-events.md`.
+`docs/specs/022-flow-control-step-policies/contracts/journal-events.md`.
 
 ## Revision (2026-11-13)
 

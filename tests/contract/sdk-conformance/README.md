@@ -298,7 +298,7 @@ SAGAT_SDK_SCENARIO=chain-final-success cargo test -p sagat-tests --test sdk_conf
 SAGAT_SDK_SCENARIO=chain-state-final-success cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=chain-commands cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 
-# feature 018 (specs/018-schedules-bulk-operations/contracts/sdk-conformance.md)
+# feature 018 (docs/specs/018-schedules-bulk-operations/contracts/sdk-conformance.md)
 SAGAT_SDK_SCENARIO=schedules-crud cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=schedules-operate cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=schedules-overlap cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture

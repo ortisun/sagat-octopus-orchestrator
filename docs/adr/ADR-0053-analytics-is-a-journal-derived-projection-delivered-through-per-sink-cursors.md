@@ -3,7 +3,7 @@
 **Status:** Accepted (2026-11-24)
 **Decided by:** agent proposal of 2026-10-26, revised and accepted by an agent, delegate (Owner decision
 2026-11-24-4), after the readiness review of feature 020 on 2026-11-24
-(`specs/020-visibility-analytics-archival/research.md` §5a, Decision 020-013): its rules hold against
+(`docs/specs/020-visibility-analytics-archival/research.md` §5a, Decision 020-013): its rules hold against
 `origin/develop` at `546d5aa5`. The owner discussed and preferred the CQRS shape (no dual write, a leased
 projector, per-sink cursors, declared values); this record states it as checkable rules. Revised with the
 acceptance: decision 3 no longer fences on the scheduler shard row (Decision 020-003); decision 8 places
@@ -196,5 +196,5 @@ analytics fault matrix (crash before/after delivery and ack, partial PUT, shard 
 long transaction, duplicate ack, backfill racing live changes), the managed-executor sink suite, the
 declared-record security battery, the six-SDK exporter scenario and the benchmark report
 `tests/performance/reports/visibility-analytics-archival.md`. Specification:
-[specs/020-visibility-analytics-archival](../../specs/020-visibility-analytics-archival/spec.md),
+[docs/specs/020-visibility-analytics-archival](../specs/020-visibility-analytics-archival/spec.md),
 research D1092–D1111 and Decisions 020-002, 020-003, 020-004 and 020-013.

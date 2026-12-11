@@ -2,7 +2,7 @@
 
 What an operator needs to run the controls that keep tenants apart and secrets secret: worker
 bindings, the secret store and its key ring, quotas, egress policy, and TLS on the worker API. The
-decisions behind them are D42-D59 in `specs/009-security-multitenancy/research.md`; the commands below
+decisions behind them are D42-D59 in `docs/specs/009-security-multitenancy/research.md`; the commands below
 were run against this repository, and what is **not** built is listed at the end.
 
 ## 1. What governs what

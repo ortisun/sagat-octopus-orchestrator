@@ -2,7 +2,7 @@
 
 For the people who write workflows and workers, and for the people who keep the local stack and the documentation
 honest. Design: [ADR-0019](../adr/ADR-0019-the-first-day-runs-on-the-real-engine-with-canned-answers-and-a-development-identity-provider.md);
-decisions and gaps: [`specs/012-developer-experience/research.md`](../../specs/012-developer-experience/research.md).
+decisions and gaps: [`docs/specs/012-developer-experience/research.md`](../specs/012-developer-experience/research.md).
 The path itself is [the quickstart](../quickstarts/README.md).
 
 ## 1. What there is
@@ -141,7 +141,7 @@ A token the platform refuses is usually one that is *made to live* more than an 
 
 ## 8. What is not built
 
-See the gaps in [`specs/012-developer-experience/research.md`](../../specs/012-developer-experience/research.md). In short: a
+See the gaps in [`docs/specs/012-developer-experience/research.md`](../specs/012-developer-experience/research.md). In short: a
 person's first day has not been timed (`SC-012-001`); there is no prebuilt `sagat`, no published SDK and no hosted
 documentation; the SDKs ship no fake context for unit testing an activity; the compose stack is verified by CI and
 by running its pieces as processes, not by this author's machine (its container engine was not usable); the dev

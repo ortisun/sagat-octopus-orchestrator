@@ -14,9 +14,9 @@ REST client, configuration, errors, serialization and value contracts. [SagatCli
 - Call options: `ApprovalDecisionOptions`, `ApprovalListOptions`, `CallOptions`, `ChainCommandOptions`, `ChainQueryOptions`, `ChainRunListOptions`, `ChainUpdateOptions`, `EventInput`, `ListOptions`, `OperateOptions`, `StartOptions`, `UpdateOptions`, `WaitOptions`. [ApprovalDecisionOptions.java:ApprovalDecisionOptions] [ApprovalListOptions.java:ApprovalListOptions] [CallOptions.java:CallOptions] [ChainCommandOptions.java:ChainCommandOptions] [ChainQueryOptions.java:ChainQueryOptions] [ChainRunListOptions.java:ChainRunListOptions] [ChainUpdateOptions.java:ChainUpdateOptions] [EventInput.java:EventInput] [ListOptions.java:ListOptions] [OperateOptions.java:OperateOptions] [StartOptions.java:StartOptions] [UpdateOptions.java:UpdateOptions] [WaitOptions.java:WaitOptions]
 - Value/result types: `ApprovalDecision`, `ApprovalDecisionReceipt`, `ApprovalListItem`, `ApprovalPage`, `ApprovalScope`, `ApprovalStatus`, `ChainInspection`, `ChainRun`, `ChainRunPage`, `ChainSegment`, `EventAccepted`, `JournalEvent`, `JournalPage`, `OperateAction`, `OperationResult`, `QueryResult`, `Run`, `RunInputBlobOptions`, `RunPage`, `RunStatus`, `SignalResult`, `UpdateReceipt`. [ApprovalDecision.java:ApprovalDecision] [ApprovalDecisionReceipt.java:ApprovalDecisionReceipt] [ApprovalListItem.java:ApprovalListItem] [ApprovalPage.java:ApprovalPage] [ApprovalScope.java:ApprovalScope] [ApprovalStatus.java:ApprovalStatus] [ChainInspection.java:ChainInspection] [ChainRun.java:ChainRun] [ChainRunPage.java:ChainRunPage] [ChainSegment.java:ChainSegment] [EventAccepted.java:EventAccepted] [JournalEvent.java:JournalEvent] [JournalPage.java:JournalPage] [OperateAction.java:OperateAction] [OperationResult.java:OperationResult] [QueryResult.java:QueryResult] [Run.java:Run] [RunInputBlobOptions.java:RunInputBlobOptions] [RunPage.java:RunPage] [RunStatus.java:RunStatus] [SignalResult.java:SignalResult] [UpdateReceipt.java:UpdateReceipt]
 
-- [opentelemetry](./opentelemetry/README.md) — component contract.
-- [worker](./worker/README.md) — component contract.
-- [workflow](./workflow/README.md) — component contract.
+- [opentelemetry](opentelemetry/README.md) — component contract.
+- [worker](worker/README.md) — component contract.
+- [workflow](workflow/README.md) — component contract.
 
 ## Invariants
 

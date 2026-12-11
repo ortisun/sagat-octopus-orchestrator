@@ -2,7 +2,7 @@
 
 **Status:** Accepted (2026-11-24); its implementation waits for the principle-I amendment below
 **Decided by:** agent proposal of 2026-10-26, accepted by an agent, delegate (Owner decision 2026-11-24-4),
-after the readiness review of feature 020 on 2026-11-24 (`specs/020-visibility-analytics-archival/research.md`
+after the readiness review of feature 020 on 2026-11-24 (`docs/specs/020-visibility-analytics-archival/research.md`
 §5a, Decision 020-014). Deleting customer data is irreversible; the default (no policy, nothing deleted)
 and the stub rule were owner questions O1080 and O1082 of feature 020, decided on 2026-11-24 as this
 record proposed (delegate, Owner decision 2026-11-24-4). Accepting the record fixes the design; it does
@@ -161,5 +161,5 @@ grants of `20261009000100_execution`, the ADR-0039 guard in `PgRunStore::create`
 of `crates/infra-postgres/src/blobs.rs`, 018's guard and reset registry); nothing of it is built.
 Required before the implementation is accepted: the accepted amendment PR of principle I, crash at each job transition, corrupted and missing archive objects, concurrent
 digest reuse, tree/chain eligibility, sink hold, runtime-role privilege sweep, erasure report and the
-purge benchmark. Specification: [specs/020-visibility-analytics-archival](../../specs/020-visibility-analytics-archival/spec.md),
+purge benchmark. Specification: [docs/specs/020-visibility-analytics-archival](../specs/020-visibility-analytics-archival/spec.md),
 research D1112–D1118 and Decisions 020-007, 020-011, 020-012 and 020-014.

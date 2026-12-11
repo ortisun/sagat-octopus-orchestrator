@@ -14,7 +14,7 @@ by its Notes), the session clause of its decision 5 for a carry, and the clause 
 script-output marker"; and refines ADR-0084 decisions 3, 7 (the final batch becomes the carry's final mark) and 9. Both
 are marked "partly superseded by ADR-0095". ADR-0084's other decisions, ADR-0085 and ADR-0015 are unchanged.
 **Enforced by:** nothing yet: nothing is built. The checks that MUST exist when it is, each a task of
-[design 041](../designs/041-step-logs.md), with its row in `docs/engineering/architecture-principles.md`:
+[design 041](../specs/041-step-logs/design.md), with its row in `docs/contributing/architecture-checks.md`:
 `work_budget.rs` with its three constants unmodified for reports without a carry, and six new equalities (51 statements,
 1 transaction, 11 top-level rows for a completion with a next step that carries ten records, a mark-only carry or capture
 off; 48, 1, 9 for the completion that ends the run), each with a second measure of the step-log rows written counted from
@@ -36,7 +36,7 @@ T041-35 before the schema (the time bound of decision 2).
 
 ADR-0084 decision 2 kept every step-log statement off the lease and the completion: each batch was an `AppendStepLogs` call
 and a transaction of its own, and every attempt that logged sent a final batch before its report. The spike T041-31
-(`specs/041-step-logs/validation-report.md`) measured that shape on a quiet machine in three rounds: the rate with capture on was
+(`docs/specs/041-step-logs/validation-report.md`) measured that shape on a quiet machine in three rounds: the rate with capture on was
 78% to 84% of the rate with capture off at 1 replica and 16 workers (median 79.2%) and 85% to 88% at 8 replicas and 128 workers
 (median 87.0%), against a criterion of 90% (SC-041-007 of design 041). With the ten lines in the final batch itself, one ingest per
 step, the medians were 89.4% and 89.9%. Chunk rows did not help (78.0% and 88.1%). The completion's mean wait on the tenant usage
@@ -179,7 +179,7 @@ in ADR-0084.
 
 ## Evidence
 
-The spike of T041-31 and its quiet rerun (`specs/041-step-logs/validation-report.md`, 2026-11-19); the owner's answer
+The spike of T041-31 and its quiet rerun (`docs/specs/041-step-logs/validation-report.md`, 2026-11-19); the owner's answer
 OD-2026-11-19-1; the code read at `90c3e17a`: `complete_inner` and `recover_success_storage_quota`
 (`crates/application/src/worker/output.rs`), `finish` (`crates/application/src/worker.rs:2861`), `recover_failed_storage_quota`
 (`worker.rs:2453`), `refuse_scoped_output` and `refuse_scoped_content` (`worker/scoped_output_refusal.rs`), the gRPC handlers

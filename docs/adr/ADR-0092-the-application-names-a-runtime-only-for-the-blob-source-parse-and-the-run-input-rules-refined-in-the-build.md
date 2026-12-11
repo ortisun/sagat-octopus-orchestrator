@@ -50,7 +50,7 @@ start that an open holder answers, where no run is created (decision 10). An acc
    receipt, so once per answer, as each answer is counted.
 6. *(Accepted 2026-11-19, OD-2026-11-19-7.)* What `run-input-validation-v1` admits and refuses is fixed by the subset's vocabulary, its
    pattern allowlist, the pre-check's limits, the work budget and the units each keyword charges
-   (`specs/043-run-input-validation/contracts/input-schema-subset.md`). A release that changes any of them so that an
+   (`docs/specs/043-run-input-validation/contracts/input-schema-subset.md`). A release that changes any of them so that an
    input or a schema accepted before is refused MUST ship a new capability, `run-input-validation-v2`, required by the
    operator the same way (ADR-0082), never a silent edit. A test pins the limits, the budget and the charges (D043-178,
    D043-186); the tests of T043-2 that accept each keyword and each allowed pattern form hold the vocabulary and the
@@ -102,7 +102,7 @@ start that an open holder answers, where no run is created (decision 10). An acc
 
 ## Evidence
 
-- Design: `docs/designs/043-run-input-validation.md`; registers: `specs/043-run-input-validation/research.md`
+- Design: `docs/specs/043-run-input-validation/design.md`; registers: `docs/specs/043-run-input-validation/research.md`
   (D043-101, D043-102, D043-105, D043-120, D043-121, D043-144, D043-148, D043-150, D043-154, D043-157 to D043-170,
   G043-040, G043-051, G043-052, D043-177 to D043-182).
 - Review reports: `docs/designs/043-run-input-validation.reviews/2026-11-15/` (architecture 1, 3, 7; security 1, 2;

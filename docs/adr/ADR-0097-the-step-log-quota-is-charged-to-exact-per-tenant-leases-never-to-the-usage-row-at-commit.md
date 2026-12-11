@@ -45,7 +45,7 @@ usage row instead. Every passage a change touches cites its row.
 ADR-0027 and ADR-0084 are marked "partly superseded by ADR-0097". The content and log classes, their deltas
 and their finalizer are unchanged.
 **Enforced by:** nothing yet: nothing is built. The checks that MUST exist when it is, each a task of
-[design 041](../designs/041-step-logs.md): the invariant tests of decision 2, the held-lock tests of decisions 3 to 6
+[design 041](../specs/041-step-logs/design.md): the invariant tests of decision 2, the held-lock tests of decisions 3 to 6
 (held transactions and `pg_stat_activity`, never sleeps) and a property test over random interleavings of charges,
 refills, reclaims, releases and limit changes, the runtime-role bypass tests of ADR-0027 extended to the lease table, the
 new column and the functions, and a source-text check that only the top-up, the refill, the release branch, the idle
@@ -66,7 +66,7 @@ commit of one tenant that charges any class holds that row from its finalizer to
 tenant's charging commits pass it one at a time, whatever the number of replicas and connections.
 
 Design 041 makes far more commits charge: every report that carries a step-log record and every batch of a long step,
-outputs of `{}` included. Measured on the hosted runners (D041-106, `specs/041-step-logs/validation-report.md`):
+outputs of `{}` included. Measured on the hosted runners (D041-106, `docs/specs/041-step-logs/validation-report.md`):
 
 - At 1 replica and 16 workers the row is held from the lock to the `COMMIT`'s return p50 1.1 ms and p99 4.0 to 4.5 ms; it
   is busy 23% to 24% of the time when every completion charges once and 68% when every step charges twice (a batch and a
@@ -388,5 +388,5 @@ ADR-0095 decision 4).
   a lowered limit stops charges, and one lowered above the usage still admits what fits; a release never waits for a
   held lease and never takes the usage below zero; the budget line of a charged insert. Hand mutations, each failing
   its test, are recorded in the validation report.
-- [design 041](../designs/041-step-logs.md), [research.md](../../specs/041-step-logs/research.md) D041-106, D041-108,
+- [design 041](../specs/041-step-logs/design.md), [research.md](../specs/041-step-logs/research.md) D041-106, D041-108,
   D041-112.

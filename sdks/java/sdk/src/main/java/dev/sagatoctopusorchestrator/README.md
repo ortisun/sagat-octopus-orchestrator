@@ -6,7 +6,7 @@ Directory boundary for sdk.
 
 ## Interface
 
-- [sdk](./sdk/README.md) — component contract.
+- [sdk](sdk/README.md) — component contract.
 
 ## Invariants
 

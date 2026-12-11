@@ -11,10 +11,10 @@ Public .NET REST client, value contracts, configuration, canonical errors/JSON a
 - Models cover statuses, parent/run/chain/page/action/outcome/operation/approval/query/update/signal/event/journal contracts and request/start/list/operate/wait options. CanonicalJson.Write, RetryPolicy/Backoff, SagatErrorCode/SagatErrorCodes/SagatException and Traceparent supply shared behavior. [Models.cs:Run] [Models.cs:RequestOptions] [CanonicalJson.cs:Write] [RetryPolicy.cs:Backoff] [SagatErrorCode.cs:SagatErrorCodes] [SagatException.cs:SagatException] [Traceparent.cs:Traceparent]
 - SagatOptions, WorkerOptions, WorkerTransport and SagatTlsOptions configure the SDK; SdkInfo declares SDK/protocol/language/tracing constants. The project targets net8.0/net10.0 and generates internal protobuf clients. [SagatOptions.cs:SagatOptions] [SdkInfo.cs:SdkInfo] [SagatOctopusOrchestrator.Sdk.csproj:TargetFrameworks] [SagatOctopusOrchestrator.Sdk.csproj:Access="Internal"]
 
-- [DependencyInjection](./DependencyInjection/README.md) — component contract.
-- [Internal](./Internal/README.md) — component contract.
-- [Workers](./Workers/README.md) — component contract.
-- [Workflows](./Workflows/README.md) — component contract.
+- [DependencyInjection](DependencyInjection/README.md) — component contract.
+- [Internal](Internal/README.md) — component contract.
+- [Workers](Workers/README.md) — component contract.
+- [Workflows](Workflows/README.md) — component contract.
 
 ## Invariants
 

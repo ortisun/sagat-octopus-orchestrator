@@ -7,7 +7,7 @@ sagat-infra-egress provides policy-enforced outbound HTTP with guarded DNS and r
 ## Interface
 
 - Guard, NameResolver, EgressLimits, request/response types and EgressClient form the outbound boundary. [src/lib.rs:Guard] [src/lib.rs:NameResolver] [src/lib.rs:EgressLimits] [src/lib.rs:EgressClient]
-- [src](./src/README.md) — Policy-enforced outbound HTTP with guarded DNS, controlled redirects and bounded responses. [src/lib.rs:Guard]
+- [src](src/README.md) — Policy-enforced outbound HTTP with guarded DNS, controlled redirects and bounded responses. [src/lib.rs:Guard]
 
 ## Invariants
 

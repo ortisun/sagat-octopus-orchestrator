@@ -7,9 +7,9 @@ the fleet.
 
 Design: [ADR-0082](../adr/ADR-0082-the-instance-registry-records-requirements-only-for-the-operator-and-a-refused-process-stays-up-with-a-closed-gate.md),
 decisions D1034 and D2013 to D2032, gaps G1011, G1607 and G1996 to G2003 in
-[`specs/018-schedules-bulk-operations/research.md`](../../specs/018-schedules-bulk-operations/research.md); the tables are in the
+[`docs/specs/018-schedules-bulk-operations/research.md`](../specs/018-schedules-bulk-operations/research.md); the tables are in the
 "Instance-capability registry" section of that feature's
-[`data-model.md`](../../specs/018-schedules-bulk-operations/data-model.md); the rule is ADR-0050 decision 9, and
+[`data-model.md`](../specs/018-schedules-bulk-operations/data-model.md); the rule is ADR-0050 decision 9, and
 [ADR-0081](../adr/ADR-0081-cancel-source-is-switched-on-per-process-until-the-capability-registry-exists.md) says what the
 per-process flags of the other features still do until they move to it.
 

@@ -141,12 +141,12 @@ caller, but anything the control plane can sign, its operator can sign too.
 ## Evidence
 
 None yet; this is accepted design, not a test result. Specification, research and planned tests:
-[spec](../../specs/031-client-side-encryption/spec.md),
-[research](../../specs/031-client-side-encryption/research.md) (D1520–D1559, D1665–D1669, D031-001 to D031-014,
+[spec](../specs/031-client-side-encryption/spec.md),
+[research](../specs/031-client-side-encryption/research.md) (D1520–D1559, D1665–D1669, D031-001 to D031-014,
 G1520–G1541, G1665, G031-001 to G031-003),
-[plan](../../specs/031-client-side-encryption/plan.md),
-[envelope contract](../../specs/031-client-side-encryption/contracts/envelope.md),
-[encoded-field registry](../../specs/031-client-side-encryption/contracts/encoded-field-registry.md).
+[plan](../specs/031-client-side-encryption/design.md),
+[envelope contract](../specs/031-client-side-encryption/contracts/envelope.md),
+[encoded-field registry](../specs/031-client-side-encryption/contracts/encoded-field-registry.md).
 
 ## Acceptance
 

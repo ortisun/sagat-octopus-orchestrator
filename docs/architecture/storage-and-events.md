@@ -16,7 +16,7 @@ it carries neither payload nor lease token. See [outbox construction](../../crat
 and [transport adapter](../../crates/infra-nats/src/lib.rs).
 
 An internal hint is not a worker assignment. Task identity, attempt/generation, token and expiry
-are granted through [PollTasks/StreamTasks](../../specs/001-platform-foundation/contracts/worker.proto)
+are granted through [PollTasks/StreamTasks](../../contracts/worker.proto)
 under the PostgreSQL claim transaction. Broker delivery or acknowledgement cannot confirm an
 external effect or replace that transaction. Hints can be duplicated; workers retain polling as
 a recovery path. NATS subjects are bounded by tenant/capability rather than individual run.
@@ -52,7 +52,7 @@ Invariants: no cross-tenant correlation; at-least-once delivery; no silent loss;
 
 ## As built (feature 004)
 
-What `docs/runbooks/events.md` operates and `specs/004-events-webhooks-messaging/research.md` records. Differences from the text above:
+What `docs/runbooks/events.md` operates and `docs/specs/004-events-webhooks-messaging/research.md` records. Differences from the text above:
 
 - The inbox key is `(tenant, namespace, source, event_id)`, not `(tenant, source, external_event_id)`: two namespaces of a tenant may each have a source of the same name. The payload is kept inline for the deduplication window (a dedupe row that outlived its payload would not be able to tell a retry from a reuse).
 - A webhook is verified against the three newest versions of its secret; the signature covers the envelope (type, subject, correlation key) as well as the body. A duplicate responds `202` with `DUPLICATE`; the same id with another payload is `409`.

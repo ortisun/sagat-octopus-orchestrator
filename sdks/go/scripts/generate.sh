@@ -15,7 +15,7 @@ PROTOC_GEN_GO_VERSION=v1.36.11        # google.golang.org/protobuf, the version 
 PROTOC_GEN_GO_GRPC_VERSION=v1.6.1     # google.golang.org/grpc/cmd/protoc-gen-go-grpc (2026-02-04)
 
 mkdir -p bin proto/sagat_octopus_orchestrator/v1 internal/workerpb
-cp "$root/specs/001-platform-foundation/contracts/worker.proto" proto/sagat_octopus_orchestrator/v1/worker.proto
+cp "$root/contracts/worker.proto" proto/sagat_octopus_orchestrator/v1/worker.proto
 cp "$root/sdks/error-catalog.json" error-catalog.json
 
 if [ "${1:-}" = "--copy-only" ]; then

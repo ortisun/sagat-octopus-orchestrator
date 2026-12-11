@@ -23,7 +23,7 @@ The coordinated 0.3 release updates the existing package versions during release
 Before `1.0`, a minor version may change an API and says so; the wire contracts
 (REST under `/v1`, the worker protocol `1.x`) are additive and do not move with it. **Publishing to the registries is
 not automated**. All six packages use the MIT license: see `docs/runbooks/sdk-packaging.md` and
-`specs/006-sdk-multilanguage/research.md` (G122, G123).
+`docs/specs/006-sdk-multilanguage/research.md` (G122, G123).
 
 ## What they have in common
 
@@ -32,7 +32,7 @@ not automated**. All six packages use the MIT license: see `docs/runbooks/sdk-pa
   reporting, compensation and reconciliation, secrets, lifecycle), the builders, serialization, versioning, safety.
 - [`error-catalog.json`](error-catalog.json) — the 44 canonical errors with their HTTP and gRPC mapping, whether they may
   be repeated and what to do about each. Each SDK embeds a copy and a test fails when it is behind.
-- `specs/001-platform-foundation/contracts/worker.proto` — the worker protocol. Each SDK copies it with a script and a
+- `contracts/worker.proto` — the worker protocol. Each SDK copies it with a script and a
   test fails when its copy is behind.
 - **The conformance suite**, [`tests/contract/sdk-conformance/`](../tests/contract/sdk-conformance/README.md): 60
   scenarios that each SDK plays through a small runner against a real platform (PostgreSQL, the execution engine, the
@@ -63,7 +63,7 @@ These three are `#[ignore]` in `cargo test --workspace` because they need the si
 - **A hostile or broken server is bounded**: bodies, waits, messages and polls have limits; SDK-created TLS transports retain verification and refuse redirects. Custom transport behavior and
   handler-authored log text remain the caller's responsibility.
 
-Rust acceptance is tracked in [feature 034](../specs/034-rust-sdk/tasks.md). Historical five-language
+Rust acceptance is tracked in [feature 034](../docs/specs/034-rust-sdk/plan.md). Historical five-language
 receipts remain historical; current six-language acceptance requires the common suite. For a Rust-only
 local run, set `SAGAT_SDK_LANGS=rust` and an owned external `SAGAT_RUST_SDK_TARGET_DIR`, separate
 from the backend `CARGO_TARGET_DIR`.
@@ -75,12 +75,12 @@ from the backend `CARGO_TARGET_DIR`.
 - The shared catalog maps 44 canonical error codes to HTTP/gRPC/default retryability/remediation metadata. The copied WorkerService schema defines registration, task delivery, heartbeat, outcomes, secrets, blobs and additive managed-database messages. [error-catalog.json:errors] [typescript/proto/worker.proto:WorkerService]
 - The language packages expose REST clients, activity hosts and workflow IR authoring; detailed language surfaces and internal boundaries are linked below. [typescript/src/index.ts:SagatClient] [python/sagat_octopus_orchestrator/__init__.py:__all__] [go/client/client.go:Client] [java/sdk/src/main/java/dev/sagatoctopusorchestrator/sdk/SagatClient.java:SagatClient] [dotnet/src/SagatOctopusOrchestrator.Sdk/ISagatClient.cs:ISagatClient] [rust/src/lib.rs:Client]
 
-- [typescript](./typescript/README.md) — language package contract.
-- [python](./python/README.md) — language package contract.
-- [go](./go/README.md) — language package contract.
-- [dotnet](./dotnet/README.md) — language package contract.
-- [java](./java/README.md) — language package contract.
-- [rust](./rust/README.md) — language package contract.
+- [typescript](typescript/README.md) — language package contract.
+- [python](python/README.md) — language package contract.
+- [go](go/README.md) — language package contract.
+- [dotnet](dotnet/README.md) — language package contract.
+- [java](java/README.md) — language package contract.
+- [rust](rust/README.md) — language package contract.
 
 ## Invariants
 
@@ -98,4 +98,4 @@ Use the per-language commands in the linked package contracts. From the reposito
 cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 ```
 
-The target is declared in `tests/Cargo.toml`; it requires the SDK toolchains and repository-owned test infrastructure. Use private external Cargo target directories as described in [AGENTS.md](./AGENTS.md). No build or test command was executed during this documentation update.
+The target is declared in `tests/Cargo.toml`; it requires the SDK toolchains and repository-owned test infrastructure. Use private external Cargo target directories as described in [AGENTS.md](AGENTS.md). No build or test command was executed during this documentation update.

@@ -6,7 +6,7 @@ Directory boundary for sagatoctopusorchestrator.
 
 ## Interface
 
-- [sagatoctopusorchestrator](./sagatoctopusorchestrator/README.md) — component contract.
+- [sagatoctopusorchestrator](sagatoctopusorchestrator/README.md) — component contract.
 
 ## Invariants
 

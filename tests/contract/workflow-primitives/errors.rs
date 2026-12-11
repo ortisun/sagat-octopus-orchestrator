@@ -29,7 +29,7 @@ fn code_named(name: &str) -> ErrorCode {
 /// The reasons the feature's error table introduces, with the API code each refines: every row whose
 /// reason cell names backticked reasons that are not marked "(existing)".
 fn introduced_reasons() -> Vec<(ErrorCode, String)> {
-    let path = super::repository_root().join("specs/014-workflow-primitives/contracts/README.md");
+    let path = super::repository_root().join("docs/specs/014-workflow-primitives/contracts/README.md");
     let table = std::fs::read_to_string(path).expect("contract README");
     let mut reasons = Vec::new();
     for line in table.lines().filter(|line| line.starts_with("| ")) {
@@ -65,7 +65,7 @@ fn introduced_reasons() -> Vec<(ErrorCode, String)> {
 #[test]
 fn every_reason_the_table_introduces_has_a_remediation_and_is_in_the_openapi() {
     let openapi_path =
-        super::repository_root().join("specs/001-platform-foundation/contracts/openapi.yaml");
+        super::repository_root().join("contracts/openapi.yaml");
     let openapi = std::fs::read_to_string(openapi_path).expect("OpenAPI");
     let reasons = introduced_reasons();
     for expected in [

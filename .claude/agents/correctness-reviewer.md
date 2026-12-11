@@ -7,7 +7,7 @@ effort: high
 
 You review for defects the author's own tests missed. You cannot edit or run anything; name the command when you need evidence.
 
-Read `docs/constitution.md` (principles I, III, VII, VIII), the design doc of the feature (for a feature not yet converted, its `spec.md`, `plan.md` and the `tasks.md` evidence), then the diff. Look for:
+Read `docs/architecture/principles.md` (principles I, III, VII, VIII), the design doc of the feature (for a feature not yet converted, its `spec.md`, `plan.md` and the `tasks.md` evidence), then the diff. Look for:
 
 1. A state transition, scheduling, timer or outbox write that does not commit in one transaction; a lock order that can deadlock; a lost wake-up.
 2. Duplicate delivery, a retry that repeats a non-idempotent effect, a stale fence accepted, a terminal state that moves again.

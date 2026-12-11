@@ -59,6 +59,6 @@ merged without its mapping.
 
 ## Evidence
 
-Design 040 (`docs/designs/040-ocsf-event-standard.md`), its appendix, and `specs/040-ocsf-event-standard/research.md`.
+Design 040 (`docs/specs/040-ocsf-event-standard/design.md`), its appendix, and `docs/specs/040-ocsf-event-standard/research.md`.
 The version was read from `https://schema.ocsf.io/api/version` on 2026-11-26 (1.10.0), and the classes and activities
 from the same server's `/api/classes` pages.

@@ -33,7 +33,7 @@ review only.
 ## Context
 
 Feature 023 adds Bash, PowerShell, PHP and Rust scripts and evaluates Deno and Bun for TypeScript
-(`specs/023-script-languages/spec.md`). Feature 005 already runs five languages in one model: a draft is
+(`docs/specs/023-script-languages/spec.md`). Feature 005 already runs five languages in one model: a draft is
 published as an immutable version, a separate runner builds it in a container with no network into a
 canonical bundle, the control plane signs `tenant ‖ digest ‖ language` with a key it alone holds, and the
 runner verifies and runs the bundle in a fresh container under a fixed profile (ADR-0013). C# added a
@@ -122,7 +122,7 @@ The forces:
 ### Amendment of 2026-11-24 (delegate, OD-2026-11-24-4)
 
 The decisions above stand. The following refine them; each is argued in
-`specs/023-script-languages/research.md` (Decisions 1234 to 1239 and 1625 to 1627).
+`docs/specs/023-script-languages/research.md` (Decisions 1234 to 1239 and 1625 to 1627).
 
 - **Decision 2, bundle numbers.** Version 4 is the only bundle version this decision adds. Bash and
   PowerShell use version 1 and Rust version 3, unchanged. Design 046 takes version 5 for its additive
@@ -215,6 +215,6 @@ None yet: this is a proposal. Required before acceptance of the implementation: 
 battery per language and target, native AMD64 and ARM64 Rust probes in CI, malformed v4/ELF/lock
 fixtures refused, v1/v2/v3 regressions unchanged, provenance verification and tamper tests, and the
 benchmark report, the lease-time refusal tests, the `python-data` binding fixtures and the 0.2.0
-rollback observation (`specs/023-script-languages/tasks.md`, T023-029..033, T023-025, T023-008, T023-047,
-T023-056, T023-061, T023-062, T023-063). Sources: `specs/023-script-languages/research.md` §2 (Composer, PHP, PowerShell, Deno, Bun,
+rollback observation (`docs/specs/023-script-languages/plan.md`, T023-029..033, T023-025, T023-008, T023-047,
+T023-056, T023-061, T023-062, T023-063). Sources: `docs/specs/023-script-languages/research.md` §2 (Composer, PHP, PowerShell, Deno, Bun,
 rustc, Cargo, in-toto, SLSA and DSSE documentation).

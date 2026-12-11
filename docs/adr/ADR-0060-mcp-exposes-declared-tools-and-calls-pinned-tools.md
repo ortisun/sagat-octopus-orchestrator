@@ -5,7 +5,7 @@
 security reviews); accepted on 2026-11-26 by the agent preparing feature 025 for build, under the owner's
 delegation (Owner decision 2026-11-24-4), recorded as Owner decision 2026-11-26-124; revised the same day
 against `develop` (`3f22b612`) after an independent audit of the feature 025 set; revised on 2026-11-27
-after the security review of that date (`specs/025-ai-agents-mcp/reviews/2026-11-27-security.md`,
+after the security review of that date (`docs/specs/025-ai-agents-mcp/reviews/2026-11-27-security.md`,
 Decision 025-016), which tightened decisions 1, 2, 4, 6 and 7 and left their direction unchanged.
 **Refines / supersedes:** Applies the ADR-0031 declared-disclosure pattern, ADR-0033 levels, the
 `EgressCeiling` of Architecture decision 0071 decision 8 and the `pii`-egress rule decided for Owner
@@ -14,7 +14,7 @@ question 1081 to a new surface; adds a row to the run-input gate of design 043 (
 credential rules for a third managed executor, via Architecture decision 0059). Supersedes none.
 **Enforced by:** planned, not yet existing: MCP conformance tests with independent client libraries at
 revisions 2026-07-28 and 2025-11-25 and the security battery under
-`tests/{contract,integration}/ai-agents-mcp/` named in `specs/025-ai-agents-mcp/tasks.md` (default-empty
+`tests/{contract,integration}/ai-agents-mcp/` named in `docs/specs/025-ai-agents-mcp/plan.md` (default-empty
 list, audience binding, query-token refusal, foreign-exposure opacity, projection classification,
 snapshot drift refusal, egress denial, single-audience tokens, `tasks/get` re-authorization, argument
 ceilings and canaries, the run-input gate's answers); the extension of the restricted-dependent rules
@@ -150,8 +150,8 @@ to change once clients depend on it:
 
 None yet: accepted as a design, not as an implementation. Required before the implementation is
 declared done: the MCP conformance and security tests listed in
-[tasks.md](../../specs/025-ai-agents-mcp/tasks.md), the contracts
-[mcp-server.md](../../specs/025-ai-agents-mcp/contracts/mcp-server.md) and
-[mcp-client.md](../../specs/025-ai-agents-mcp/contracts/mcp-client.md), and decisions D1289,
+[tasks.md](../specs/025-ai-agents-mcp/plan.md), the contracts
+[mcp-server.md](../specs/025-ai-agents-mcp/contracts/mcp-server.md) and
+[mcp-client.md](../specs/025-ai-agents-mcp/contracts/mcp-client.md), and decisions D1289,
 D1296, D1301–D1306, D1316, D1317, D1637, D1638, D025-001, D025-006, D025-008 and D025-016 and gap G025-001 in
-[research.md](../../specs/025-ai-agents-mcp/research.md).
+[research.md](../specs/025-ai-agents-mcp/research.md).

@@ -44,7 +44,7 @@ Bad: the operator needs the owner credentials to activate (a runbook step, as fo
 
 ## Evidence
 
-`specs/018-schedules-bulk-operations/research.md` D2013 to D2032 and G1996 to G2003; `docs/runbooks/instance-registry.md`; the mutation results of T018-080 in `specs/018-schedules-bulk-operations/tasks.md`; ADR-0050 decision 9 and ADR-0081.
+`docs/specs/018-schedules-bulk-operations/research.md` D2013 to D2032 and G1996 to G2003; `docs/runbooks/instance-registry.md`; the mutation results of T018-080 in `docs/specs/018-schedules-bulk-operations/plan.md`; ADR-0050 decision 9 and ADR-0081.
 
 ## Amendments
 

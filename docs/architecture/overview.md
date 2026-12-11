@@ -66,7 +66,7 @@ code, not separate `saga` or `events` crates (ADR-0010, ADR-0012).
 
 `frontend/apps/studio` contains the UI. The six SDKs live under `sdks/{typescript,go,python,dotnet,java,rust}`;
 the Rust SDK has its own manifest and is not one of the server workspace members.
-The gRPC build consumes [worker.proto](../../specs/001-platform-foundation/contracts/worker.proto).
+The gRPC build consumes [worker.proto](../../contracts/worker.proto).
 Infrastructure lives in `infra/docker` and `infra/helm`; validation suites live under `tests`.
 
 Earlier plans used `apps/worker-supervisor`, separate saga/event/script-registry crates and a

@@ -11,9 +11,9 @@ Crate facade for async REST, worker hosting, typed responses, capabilities, TLS/
 - Typed wire results cover RunStatus/CompletionKind, run/scope/chain/parent/page/journal/query/update/event/approval contracts and BlobDescriptor; a Run says where it came from in schedule (RunSchedule: schedule, nominal time, kind kept as the string sent, revision) and reset_from (RunResetFrom: source run, sequence), each None when absent or null and a PROTOCOL error when malformed. Additional public contracts are SagatError, TlsOptions/TlsIdentity, TokenProviderError/TokenSource, BlobOutput/WriteBlobOptions, SecretSet/SecretValue and EventKind/SdkTransport/SdkEvent/Telemetry. [types.rs:RunStatus] [types.rs:RunSchedule] [types.rs:RunResetFrom] [types.rs:BlobDescriptor] [error.rs:SagatError] [tls.rs:TlsOptions] [tls.rs:TlsIdentity] [token.rs:TokenSource] [blob.rs:BlobOutput] [blob.rs:WriteBlobOptions] [capabilities.rs:SecretSet] [capabilities.rs:SecretValue] [telemetry.rs:Telemetry]
 - The workflow module exposes Builder, base retry/step/saga options and canonical_json, with typed extensions in the workflow child directory. Internal boundaries include Rpc/error_of, Finite/encode, Capabilities/AttemptGuard and typed parsers. [workflow.rs:Builder] [workflow.rs:canonical_json] [worker_rpc.rs:Rpc] [json.rs:encode] [capabilities.rs:Capabilities] [capabilities.rs:AttemptGuard]
 
-- [capabilities](./capabilities/README.md) — component contract.
-- [client](./client/README.md) — component contract.
-- [workflow](./workflow/README.md) — component contract.
+- [capabilities](capabilities/README.md) — component contract.
+- [client](client/README.md) — component contract.
+- [workflow](workflow/README.md) — component contract.
 
 ## Invariants
 

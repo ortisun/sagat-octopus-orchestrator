@@ -1,7 +1,7 @@
 # ADR-0050: Many-run operations admit runs under stable keys in one lock-ordered transaction, and never buffer a signal or reopen a run
 
 **Status:** Accepted (2026-10-29). Decisions that rely on the run permit of proposed ADR-0056 (feature 022) stay gated until that ADR is accepted. Decision 2 is refined for a refused run input by ADR-0092 decision 7 (2026-11-16): such an action is recorded `INPUT_INVALID` and its time acted on, not owed.
-**Decided by:** owner, accepting the agent proposal of 2026-10-26 (`docs/owner-decisions.md`, 2026-10-29)
+**Decided by:** owner, accepting the agent proposal of 2026-10-26 (`docs/project/owner-decisions.md`, 2026-10-29)
 **Refines / supersedes:** refines ADR-0020 (shard fence reused for schedules, batch jobs and pending resets), ADR-0039 (rerun source guard reused by reset) and ADR-0030 decision 17 (kept unchanged for Signal-with-Start); depends on proposed ADR-0056 (022 run permits); supersedes none.
 **Enforced by:** for decision 7, the lease row's leaf rule by `scripts/check-architecture.py` (CI `architecture`, with its tests in `scripts/tests/test_check_architecture.py`), and the slot order of the admission paths that exist by `slot_order` (`tests/fault/schedules-bulk-operations/slot_order.rs`, T018-012): each path runs against a reference transaction that holds one lock of the path's table at a time, for every lock but the last, and takes the rest in the order of the slots, and the path must not deadlock with it. It is a **release gate**: a pull request runs `fault_schedules_bulk_operations` only when its files change, so a change of an admission path that does not touch them is caught at the release. It proves the order of the locks the references name for the paths of its cases (the schedule pass, trigger-now, backfill, a buffered release, the payment of a `CANCEL_OTHER` debt, the release of a delayed start, the business-id claim, and the request and completion of a pending reset), and nothing about a lock the reference does not name, a path it does not run, or another interleaving; for decision 3, the run-driven barrier test (`run_driven_locks.rs`, T018-076); for decision 9 (fleet capability activation), the tests listed in [ADR-0082](ADR-0082-the-instance-registry-records-requirements-only-for-the-operator-and-a-refused-process-stays-up-with-a-closed-gate.md) (task T018-080: the activation race held by locks, the guards, the privileges, the closed gate of a control plane and of an engine); pending tests of feature 018 — the exhaustive reset-rule table test (every `RunEvent::name()` has a rule, T018-052), the slot-order barrier tests of T018-012 extended to the drafts' admission paths, `fault_schedules_bulk_operations` (crash per statement of a firing, stale fence, duplicate pass), the lock-order interleaving harness (T018-012), the run-driven barrier test against every aggregate table (T018-076), the lock monitor of T018-049, the reset replay-equals-projection corpus including a 022 permit holder and 020 search attributes (T018-055, T018-077), the no-buffer assertions of T018-040, and the contract baselines (worker protocol unchanged; IR grows only by `reapplyOnReset`). Until they exist the rules are review-only.
 
@@ -109,15 +109,15 @@ be delivered at creation without a buffer; `RunState::replay` rebuilds state for
    cancellation) may lock its own existing `START` operation row (slot 3) after its run (3R), because
    the only aggregate-first transaction on that row is handler admission, which creates its run and
    never locks an existing run or a caller-side row (030 D1660). Any other deviation is recorded and
-   aligned before implementation (`specs/018-schedules-bulk-operations/research.md`, G1605).
+   aligned before implementation (`docs/specs/018-schedules-bulk-operations/research.md`, G1605).
 8. **Reset rules.** Every journal event type MUST have exactly one rule (`COPY`, `REMATERIALIZE`,
-   `EXCLUDE`, `REFUSE`) in the registry of `specs/018-schedules-bulk-operations/contracts/journal-and-events.md`;
+   `EXCLUDE`, `REFUSE`) in the registry of `docs/specs/018-schedules-bulk-operations/contracts/journal-and-events.md`;
    a reset point whose prefix contains a type without a rule MUST be refused. `REMATERIALIZE` work runs
    in the reset transaction in the slots of decision 7.
 
 9. **Fleet capability activation.** A feature that needs every control-plane or engine process to honour
    it MUST be activated through the instance-capability registry
-   (`specs/018-schedules-bulk-operations/data-model.md`): processes register before serving under the
+   (`docs/specs/018-schedules-bulk-operations/data-model.md`): processes register before serving under the
    requirement epoch, heartbeat on the database clock and refuse to serve while a requirement for their
    kind names a capability they lack; a requirement MUST be recorded only by an audited operator
    activation that locks the epoch, verifies every live instance of the required kinds and records it in
@@ -162,7 +162,7 @@ be delivered at creation without a buffer; `RunState::replay` rebuilds state for
 
 ## Evidence
 
-None yet: this is a proposal. Design: `specs/018-schedules-bulk-operations/plan.md` (transaction table,
+None yet: this is a proposal. Design: `docs/specs/018-schedules-bulk-operations/design.md` (transaction table,
 lock order, failure matrix), `research.md` D1001, D1004, D1005, D1013, D1014, D1016, D1023, D1024, D1032, D1035, D1036, D1037, D1605, D1606.
 Required before acceptance: the tests named in **Enforced by**, run against real PostgreSQL with the
 runtime role, and a benchmark of firing lag and reset transaction time on a declared environment.

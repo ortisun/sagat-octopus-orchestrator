@@ -14,7 +14,7 @@ fn schema() -> &'static Value {
     static SCHEMA: OnceLock<Value> = OnceLock::new();
     SCHEMA.get_or_init(|| {
         let path = super::repository_root()
-            .join("specs/001-platform-foundation/contracts/workflow.schema.json");
+            .join("contracts/workflow.schema.json");
         let source = std::fs::read_to_string(path).expect("canonical workflow schema exists");
         serde_json::from_str(&source).expect("workflow schema is JSON")
     })
@@ -227,7 +227,7 @@ fn result_schema_requires_finite_shapes_and_matches_the_value_ceiling() {
 #[test]
 fn expected_state_revision_is_an_optional_nonnegative_integer() {
     let path =
-        super::repository_root().join("specs/001-platform-foundation/contracts/openapi.yaml");
+        super::repository_root().join("contracts/openapi.yaml");
     let source = std::fs::read_to_string(path).expect("canonical OpenAPI exists");
     let openapi: Value = serde_saphyr::from_str(&source).expect("canonical OpenAPI is YAML");
     for request in ["DeclaredUpdateRequest", "ChainDeclaredUpdateRequest"] {

@@ -7,8 +7,8 @@ sagat-infra-sandbox builds and runs untrusted scripts in isolated Docker contain
 ## Interface
 
 - DockerSandbox, artifact_contract, lockfile acceptance and protocol Message expose the host boundary. Embedded TypeScript/Python shims provide build/runtime entry points. [src/docker.rs:DockerSandbox] [src/docker.rs:artifact_contract] [src/lockfile.rs:accept] [src/protocol.rs:Message] [shims/build.mjs:say] [shims/build.py:say] [shims/runtime.mjs:start] [shims/runtime.py:_main]
-- [shims](./shims/README.md) — Container-resident TypeScript/Python build/runtime shims embedded by the Rust sandbox and connected through JSON-line frames. [shims/build.mjs:reject]
-- [src](./src/README.md) — Docker-isolated build/run adapter, artifact/lockfile validation and JSON-line supervisor protocol for the five implemented script languages. [src/docker.rs:Images]
+- [shims](shims/README.md) — Container-resident TypeScript/Python build/runtime shims embedded by the Rust sandbox and connected through JSON-line frames. [shims/build.mjs:reject]
+- [src](src/README.md) — Docker-isolated build/run adapter, artifact/lockfile validation and JSON-line supervisor protocol for the five implemented script languages. [src/docker.rs:Images]
 
 ## Invariants
 

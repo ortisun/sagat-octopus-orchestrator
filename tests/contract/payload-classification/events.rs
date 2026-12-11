@@ -177,7 +177,7 @@ async fn actual_event_and_letter_reads_validate_reveal_refusals_and_revocation()
 
 fn document() -> Value {
     let path =
-        super::repository_root().join("specs/001-platform-foundation/contracts/openapi.yaml");
+        super::repository_root().join("contracts/openapi.yaml");
     serde_saphyr::from_str(&fs::read_to_string(path).expect("canonical OpenAPI exists"))
         .expect("canonical OpenAPI is YAML")
 }

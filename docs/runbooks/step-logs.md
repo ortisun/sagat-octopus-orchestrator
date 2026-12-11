@@ -1,6 +1,6 @@
 # Runbook: step logs (feature 041)
 
-Operational notes for the step logs of design 041 (`docs/designs/041-step-logs.md`): the lines a step's code writes to
+Operational notes for the step logs of design 041 (`docs/specs/041-step-logs/design.md`): the lines a step's code writes to
 its logger, stored per attempt beside the journal with ceilings and a retention period. The architecture decisions are
 ADR-0084, ADR-0085, ADR-0095 and ADR-0097. This runbook is completed by the design's tasks T041-10 (the purge, the
 retention rule and the deployment switch), T041-30 (the delete route and the incident path) and T041-25 (the alerts and
@@ -11,7 +11,7 @@ their entries); until then it holds the sizing and operating facts the owner and
 Capturing step logs adds work to every report that carries records: the report's transaction stores the attempt's last
 lines (ADR-0095) and charges them to its writer's step-log quota lease (ADR-0097). Task T041-35 measured this cost on the
 hosted runners (4 cores, saturated by the benchmark itself; run 44834024933, recorded in
-`specs/041-step-logs/validation-report.md`, decision D041-122), with every step writing ten `info` lines:
+`docs/specs/041-step-logs/validation-report.md`, decision D041-122), with every step writing ten `info` lines:
 
 | Fleet | Rate with capture on, against capture off | Completion p99 against the allowance | Rate when the output stores nothing new | Log tickets used (of half the pool) |
 |---|---|---|---|---|

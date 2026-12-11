@@ -4,8 +4,8 @@ For operators who start a run again from the middle of one that ended ("the firs
 and for the people who answer for what that repeats. It says what a reset does and promises, which points exist, what to read
 before confirming, and what to do when a reset is refused.
 
-Design: decisions D1976 to D1979, D1982 to D1995, D1996 to D2005, D2059 to D2068 and D2079 to D2082 (the expiry), gaps G1980, G1982 to G1988, G1989 to G1992, G2015 to G2018 and G2024 to G2026 in [`specs/018-schedules-bulk-operations/research.md`](../../specs/018-schedules-bulk-operations/research.md);
-the contract is the `Operations` tag of [`openapi.yaml`](../../specs/001-platform-foundation/contracts/openapi.yaml)
+Design: decisions D1976 to D1979, D1982 to D1995, D1996 to D2005, D2059 to D2068 and D2079 to D2082 (the expiry), gaps G1980, G1982 to G1988, G1989 to G1992, G2015 to G2018 and G2024 to G2026 in [`docs/specs/018-schedules-bulk-operations/research.md`](../specs/018-schedules-bulk-operations/research.md);
+the contract is the `Operations` tag of [`openapi.yaml`](../../contracts/openapi.yaml)
 (`listResetPoints`, `previewReset`, `resetRun`, `listRunResets`, `getRunReset`).
 
 ## 1. What a reset is and what it promises

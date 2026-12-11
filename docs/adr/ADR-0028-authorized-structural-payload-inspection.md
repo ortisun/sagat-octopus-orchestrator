@@ -135,7 +135,7 @@ The delivered implementation is in `crates/application/src/payloads.rs`,
 the additive OpenAPI and identity/audit wiring. The real PostgreSQL/API suite passed 2/2;
 application projector and identity suites passed 6/6, 4/4 and 27/27; 70 focused Studio tests plus
 lint/typecheck/build passed; and a real Chromium journey passed with key/value canaries absent.
-`specs/007-workflow-studio/tasks.md` and `quickstart.md` record the detailed evidence.
+`docs/specs/007-workflow-studio/plan.md` and `quickstart.md` record the detailed evidence.
 
 ## Alternatives and consequences
 

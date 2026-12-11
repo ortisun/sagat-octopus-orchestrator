@@ -10,7 +10,7 @@ The child contracts define the source boundaries in this directory.
 
 ## Subdirectories & Boundaries
 
-- [postgres-init](./postgres-init/README.md) — Development runtime-role creation.
+- [postgres-init](postgres-init/README.md) — Development runtime-role creation.
 
 ## Invariants
 

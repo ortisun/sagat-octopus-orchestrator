@@ -81,4 +81,4 @@ production SLO; full repository CI remains a merge gate.
 
 - [Microsoft: AssemblyLoadContext provides no security features](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.loader.assemblyloadcontext).
 - [NuGet: package content resource and SHA-512 hashes](https://learn.microsoft.com/en-us/nuget/api/package-base-address-resource).
-- ADR-0006, ADR-0013 and `specs/005-inline-code-sandbox/spec.md`.
+- ADR-0006, ADR-0013 and `docs/specs/005-inline-code-sandbox/spec.md`.

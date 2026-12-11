@@ -13,7 +13,7 @@ REST client, workflow/database authoring, shared transport utilities and optiona
 - The separate OpenTelemetryBridge API adapts traceContext and onEvent; trace helpers validate or generate W3C traceparent values. [opentelemetry.ts:OpenTelemetryBridge] [traceparent.ts:isTraceparent] [traceparent.ts:checkTraceparent] [traceparent.ts:newTraceparent]
 - `ops` is the collection operator factory (`filter`, `map`, `flatMap`, `skip`, `take`, `distinct`, `window`) returning `Operator`; `CollectionOptions.operators` carries the chain, and absent or empty writes no `operators` (design 042). [ops.ts:ops] [workflow.ts:CollectionOptions]
 
-- [worker](./worker/README.md) — component contract.
+- [worker](worker/README.md) — component contract.
 
 ## Invariants
 

@@ -3,8 +3,8 @@
 **Status:** Accepted (2026-11-02)
 **Decided by:** agent proposal (2026-10-27, `/speckit-plan` of feature 035, revised after independent
 architecture and security reviews the same day); accepted by the owner on 2026-11-02 ("Aceitar
-(Recomendado)", `docs/owner-decisions.md`, 2026-11-02, item 1). The scope it serves is the owner's
-(`docs/owner-decisions.md`, 2026-10-27, items 1–11). Acceptance lets the code tasks of feature 035
+(Recomendado)", `docs/project/owner-decisions.md`, 2026-11-02, item 1). The scope it serves is the owner's
+(`docs/project/owner-decisions.md`, 2026-10-27, items 1–11). Acceptance lets the code tasks of feature 035
 start; it does not close the constitution-V conditions below, which still gate the end of increment I1.
 **Refines / supersedes:**
 - **Refines [ADR-0035](ADR-0035-database-connections-and-managed-execution.md):** new connection kinds;
@@ -153,11 +153,11 @@ profile. Connections and subscriptions of the new kinds stay as inert, paused re
 
 ## Evidence
 
-- 035 [spec](../../specs/035-iceberg-write-steps/spec.md).
-- [research](../../specs/035-iceberg-write-steps/research.md): D035-026..069, with sources and dates,
+- 035 [spec](../specs/035-iceberg-write-steps/spec.md).
+- [research](../specs/035-iceberg-write-steps/research.md): D035-026..069, with sources and dates,
   and the review findings.
-- [plan](../../specs/035-iceberg-write-steps/plan.md): transaction boundaries and the failure matrix.
-- [contracts](../../specs/035-iceberg-write-steps/contracts/).
+- [plan](../specs/035-iceberg-write-steps/design.md): transaction boundaries and the failure matrix.
+- [contracts](../specs/035-iceberg-write-steps/contracts/).
 
 No measurement exists yet. The planned evidence is SC-035-003, SC-035-006, SC-035-009, SC-035-013 and
 the T-isolation spike.

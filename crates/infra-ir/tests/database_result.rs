@@ -61,7 +61,7 @@ fn retained_database_result_has_one_bounded_closed_lossless_shape() {
 #[test]
 fn published_result_schema_agrees_with_the_retained_result_contract() {
     let schema: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../specs/017-database-connections/contracts/database-result.schema.json"
+        "../../../docs/specs/017-database-connections/contracts/database-result.schema.json"
     ))
     .unwrap();
     let schema = jsonschema::validator_for(&schema).unwrap();

@@ -7,7 +7,7 @@ sagat-infra-secrets implements AES-256-GCM sealing, database-credential scanning
 ## Interface
 
 - KeyRing, SecretsConfig, JsonDatabaseCredentials, OpenBaoConfig, OpenBao and OpenBaoSettings expose crypto/provider boundaries. [src/lib.rs:KeyRing] [src/lib.rs:SecretsConfig] [src/database.rs:JsonDatabaseCredentials] [src/openbao.rs:OpenBaoConfig] [src/openbao.rs:OpenBao] [src/openbao.rs:OpenBaoSettings]
-- [src](./src/README.md) — AES-256-GCM secret sealing, strict database-credential decoding/scanning and an OpenBao KV-v2 provider adapter. [src/lib.rs:KeyError]
+- [src](src/README.md) — AES-256-GCM secret sealing, strict database-credential decoding/scanning and an OpenBao KV-v2 provider adapter. [src/lib.rs:KeyError]
 
 ## Invariants
 

@@ -7,7 +7,7 @@ effort: high
 
 You check that a design keeps the architecture's promises and that every promise has a check that fails when it is broken.
 
-Read `docs/constitution.md`, the design doc under review (for a feature not yet converted, its `spec.md`, `plan.md` and `tasks.md`), `docs/architecture/overview.md`, the ADRs the change cites (`docs/adr/`) and `docs/engineering/architecture-principles.md`. Then:
+Read `docs/architecture/principles.md`, the design doc under review (for a feature not yet converted, its `spec.md`, `plan.md` and `tasks.md`), `docs/architecture/overview.md`, the ADRs the change cites (`docs/adr/`) and `docs/contributing/architecture-checks.md`. Then:
 
 1. Layers: domain ← application ← adapters ← apps. Anything in the domain that needs I/O, a framework or `serde_json` as a business representation is a finding. Empty mappers and DTOs without independent semantics are a finding.
 2. Decisions: does the change diverge from an accepted ADR without a new ADR? Is a new hard-to-reverse, surprising, real-trade-off decision made in code with no record? Does a new ADR state alternatives, consequences and "Enforced by"?

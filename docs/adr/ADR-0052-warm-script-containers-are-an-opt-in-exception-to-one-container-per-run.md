@@ -129,5 +129,5 @@ Facts that bound the design:
 ## Evidence
 
 None yet. Baseline measurements: `tests/performance/reports/inline-code-sandbox.md`. Design:
-[feature 019 plan](../../specs/019-worker-deployments-dispatch/plan.md), D1065–D1066, D019-009 and G1046 in its
-[research](../../specs/019-worker-deployments-dispatch/research.md).
+[feature 019 plan](../specs/019-worker-deployments-dispatch/design.md), D1065–D1066, D019-009 and G1046 in its
+[research](../specs/019-worker-deployments-dispatch/research.md).

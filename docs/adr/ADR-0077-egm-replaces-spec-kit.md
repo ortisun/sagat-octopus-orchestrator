@@ -1,7 +1,7 @@
 # ADR-0077: EGM design docs replace Spec Kit as the only specification workflow
 
 **Status:** Proposed. Constitution 4.0.0 was merged on 2026-11-03 under the owner's delegation; an ADR is accepted by a person (`docs/adr/README.md`), so the owner accepts this one by changing this line.
-**Decided by:** The owner chose the direction on 2026-11-02 (`docs/owner-decisions.md`, rows OD-2026-11-03-1 to -8). The process details (decisions A to W of the design) were taken by the assistant under the owner's delegation of 2026-11-03 and stay `delegate` until the owner confirms them.
+**Decided by:** The owner chose the direction on 2026-11-02 (`docs/project/owner-decisions.md`, rows OD-2026-11-03-1 to -8). The process details (decisions A to W of the design) were taken by the assistant under the owner's delegation of 2026-11-03 and stay `delegate` until the owner confirms them.
 **Refines / supersedes:** None. No ADR chose Spec Kit; Constitution 3.0.0 named it, and this ADR records the amendment.
 **Enforced by:** `scripts/check-design-docs.py` (CI job `architecture`; tests in `scripts/tests/test_check_design_docs.py`), the settings guard and path check of `scripts/check-agent-config.py`, and `scripts/egm-tree-hash.py` with `docs/engineering/egm-accepted-hashes.json`.
 
@@ -17,11 +17,11 @@ as accepted trade-offs. One EGM review of this repository (`tasks/reviews/2026-1
 
 ## Decision
 
-1. Features and cross-cutting changes MUST be described in a design doc, `docs/designs/NNN-slug.md`, written with EGM and
+1. Features and cross-cutting changes MUST be described in a design doc, `docs/specs/<number>-<name>/design.md`, written with EGM and
    approved by the rule of Constitution 4.0.0: `egm-review` and the `architecture-reviewer`, `security-reviewer` and
    `correctness-reviewer` each end with no Blocker or Major finding open, a finding being closed by a fix or by the owner's
-   written acceptance in `docs/owner-decisions.md`.
-2. The constitution MUST live at `docs/constitution.md`; its eight principles are unchanged. A change of the mandated
+   written acceptance in `docs/project/owner-decisions.md`.
+2. The constitution MUST live at `docs/architecture/principles.md`; its eight principles are unchanged. A change of the mandated
    specification process is a MAJOR amendment.
 3. After approval only a checkbox, an evidence block and follow-up tasks MAY change; anything else makes the doc a draft
    again. A task that depends on an owner decision MUST NOT be ticked until the cited owner row exists.
@@ -36,7 +36,7 @@ as accepted trade-offs. One EGM review of this repository (`tasks/reviews/2026-1
    rule that the layout supplied a named carrier or a recorded gap.
 2. **Keep Spec Kit** — nothing to migrate and about 374 source files already cite its ids, but the owner no longer wants it.
 3. **Delete `specs/` and move everything to `docs/designs/`** — one layout, but CI and tests read
-   `specs/001-platform-foundation/contracts/` and other files, and closed tasks would lose their evidence.
+   `contracts/` and other files, and closed tasks would lose their evidence.
 4. **Use EGM for new features only** — cheapest, but two formats coexist for a long time and a task could be ticked in two
    places; the owner chose to convert the features with open tasks, in a follow-up design.
 5. **No new checks, rules kept as prose** — no new code, but the rules would be unenforced, against rule 21 of `AGENTS.md`.

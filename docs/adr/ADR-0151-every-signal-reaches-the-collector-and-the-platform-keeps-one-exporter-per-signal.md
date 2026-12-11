@@ -47,5 +47,5 @@ is down costs dropped telemetry, counted, never latency. Protobuf and gRPC encod
 
 ## Evidence
 
-Design 015 (`docs/designs/015-opentelemetry-and-openbao.md`), `crates/telemetry/src/otlp.rs` (the span queue this
+Design 015 (`docs/specs/015-opentelemetry-and-openbao/design.md`), `crates/telemetry/src/otlp.rs` (the span queue this
 decision copies for logs), `infra/observability/otel-collector.yaml`.

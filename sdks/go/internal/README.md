@@ -6,13 +6,13 @@ Directory boundary for backoff, bound, ids, jsonx, safelog, tokenfail, workerpb.
 
 ## Interface
 
-- [backoff](./backoff/README.md) — component contract.
-- [bound](./bound/README.md) — component contract.
-- [ids](./ids/README.md) — component contract.
-- [jsonx](./jsonx/README.md) — component contract.
-- [safelog](./safelog/README.md) — component contract.
-- [tokenfail](./tokenfail/README.md) — component contract.
-- [workerpb](./workerpb/README.md) — component contract.
+- [backoff](backoff/README.md) — component contract.
+- [bound](bound/README.md) — component contract.
+- [ids](ids/README.md) — component contract.
+- [jsonx](jsonx/README.md) — component contract.
+- [safelog](safelog/README.md) — component contract.
+- [tokenfail](tokenfail/README.md) — component contract.
+- [workerpb](workerpb/README.md) — component contract.
 
 ## Invariants
 

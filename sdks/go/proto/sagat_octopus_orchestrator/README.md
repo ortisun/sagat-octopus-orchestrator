@@ -6,7 +6,7 @@ Directory boundary for v1.
 
 ## Interface
 
-- [v1](./v1/README.md) — component contract.
+- [v1](v1/README.md) — component contract.
 
 ## Invariants
 

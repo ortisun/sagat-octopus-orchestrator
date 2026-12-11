@@ -10,7 +10,7 @@ The child contracts define the source boundaries in this directory.
 
 ## Subdirectories & Boundaries
 
-- [inline-script](./inline-script/README.md) — Order enrichment script and artifact-pinned workflow.
+- [inline-script](inline-script/README.md) — Order enrichment script and artifact-pinned workflow.
 
 ## Invariants
 

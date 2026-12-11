@@ -100,5 +100,5 @@ workflow-task step waiting.
 ## Evidence
 
 Design 044, Technical Plan 3.2, 6.3, 7; Owner questions 044-001, 044-002 and 044-016 and Decisions 044-075, 044-076 and
-044-085 in `specs/044-workflow-as-code/research.md`; the design, security, correctness and architecture findings of rounds
+044-085 in `docs/specs/044-workflow-as-code/research.md`; the design, security, correctness and architecture findings of rounds
 1 and 2.

@@ -12,7 +12,7 @@ reviews of commit 2e90dbb8, and is put to the owner with the design (T041-2).
 personal data away from `run:read` and reuses its PII reveal grant; it does not extend field classification to logs: a log line has
 no schema.
 **Enforced by:** nothing yet: the feature is not built. The checks that MUST exist when it is, each a task of
-[design 041](../designs/041-step-logs.md): the conformance scenario `step-logs-redaction` with two concurrent attempts and
+[design 041](../specs/041-step-logs/design.md): the conformance scenario `step-logs-redaction` with two concurrent attempts and
 `mustNotLeak` in six SDKs (T041-14 to T041-21; rules 1 and 2); server tests of each shape of both scrubbers and each sensitive field
 name (T041-6; rule 3); a canary searched for in the stored rows, the routes, `run_events`, telemetry, `audit_records` and the captured
 process output (T041-8, T041-27; rules 1 to 5); `role_permission_matrix_is_exactly_as_specified` with the new permissions, a viewer
@@ -204,5 +204,5 @@ None measured yet; nothing is built. Read in the code at `2e90dbb8`: `crates/dom
 `MAX_VALUE_CHARS`), `sdks/python/sagat_octopus_orchestrator/worker/host.py` (`_TaskLog`), `crates/domain/src/identity.rs` (the role
 lists), `crates/domain/src/audit.rs`, `crates/infra-postgres/src/reveal_grants.rs` (`has_effective_payload_reveal_grant`),
 `crates/api-http/src/routes/scripts.rs` and `dto_scripts.rs` (`get_execution`, `ExecutionBody.log`). The design is
-[docs/designs/041-step-logs.md](../designs/041-step-logs.md); decisions D041-008, D041-014, D041-016, D041-025 and D041-026 and gap
-G041-001 are in [specs/041-step-logs/research.md](../../specs/041-step-logs/research.md).
+[docs/specs/041-step-logs/design.md](../specs/041-step-logs/design.md); decisions D041-008, D041-014, D041-016, D041-025 and D041-026 and gap
+G041-001 are in [docs/specs/041-step-logs/research.md](../specs/041-step-logs/research.md).

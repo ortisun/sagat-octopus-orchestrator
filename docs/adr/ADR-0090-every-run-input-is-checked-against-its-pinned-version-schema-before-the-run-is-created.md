@@ -7,7 +7,7 @@
 
 ## Context
 
-The IR declares `inputSchema` (`specs/001-platform-foundation/contracts/workflow.schema.json:47`), and until now only a
+The IR declares `inputSchema` (`contracts/workflow.schema.json:47`), and until now only a
 start with an uploaded input checked it (`crates/application/src/runs.rs:1673`). Thirteen paths create runs, in the API
 process and in the engine, and many of them have nobody waiting for an answer: triggers, schedule actions, backfills,
 children, continuations, batch items and pending resets. The parsed `WorkflowDefinition` does not hold the schema, and
@@ -127,10 +127,10 @@ The owner decided on 2026-11-14 that in release 0.3.0 the input of every run is 
 
 ## Evidence
 
-- Design: `docs/designs/043-run-input-validation.md`; registers: `specs/043-run-input-validation/research.md`
+- Design: `docs/specs/043-run-input-validation/design.md`; registers: `docs/specs/043-run-input-validation/research.md`
   (D043-001 to D043-077 at acceptance; the register now runs to D043-163, G043-053 and O043-006; the refinements made
   while it was built are ADR-0092).
-- Background: G1955 and G2081 in `specs/018-schedules-bulk-operations/research.md`.
+- Background: G1955 and G2081 in `docs/specs/018-schedules-bulk-operations/research.md`.
 - Existing tests this builds on: `crates/infra-schema/tests/annotation_is_inert.rs`;
   `claim_check_schema_validation_refuses_external_refs_without_exposing_payloads` in `crates/infra-schema/src/lib.rs`;
   `no_shipped_manifest_turns_the_reset_switch_on` in `apps/execution-engine/tests/config.rs` (the pattern of rule 10).

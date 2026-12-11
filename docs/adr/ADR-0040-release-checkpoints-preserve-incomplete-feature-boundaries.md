@@ -40,9 +40,9 @@ The event-read change requires client changes. Standalone unreleased 017 migrati
 
 ## Evidence
 
-- [Feature-014 tasks](../../specs/014-workflow-primitives/tasks.md), desired-slice versus full-release ordering and T014-042's measured limitations.
+- [Feature-014 tasks](../specs/014-workflow-primitives/plan.md), desired-slice versus full-release ordering and T014-042's measured limitations.
 - [Workflow runbook](../runbooks/workflow-primitives.md), supported public subsets and migration/reader constraints.
-- [Integrated gate record](../../specs/016-payload-classification/release-gates-2026-10-25.md), exact named local gates and Linux diagnosis; it does not substitute for complete green CI.
+- [Integrated gate record](../specs/016-payload-classification/release-gates-2026-10-25.md), exact named local gates and Linux diagnosis; it does not substitute for complete green CI.
 - [Prior-release compatibility](../../tests/integration/payload-classification/compatibility-report.md), immutable v0.1.0 processes/Studio and the scope of old-reader proof.
 - [Release notes](../releases/0.2.0.md) and [release runbook](../runbooks/release.md), actual artifact, migration and publication boundaries.
 - PRs [45](https://github.com/ortisun/sagat-octopus-orchestrator/pull/45), [47](https://github.com/ortisun/sagat-octopus-orchestrator/pull/47) and [50](https://github.com/ortisun/sagat-octopus-orchestrator/pull/50). Merge and publication require their actual integrated-head gates and the release-candidate evidence; links alone are not passing results.

@@ -381,13 +381,13 @@ are resolved by the separate managed executor.
 - Error/catalog APIs: Code, Error, NewError, Errorf, IsCode, Invalid, Remediation, RetryableByDefault and CodeOfHTTPStatus. [error.go:Code] [error.go:Error] [error.go:NewError] [error.go:Errorf] [error.go:IsCode] [error.go:Invalid] [catalog.go:Remediation] [catalog.go:RetryableByDefault] [catalog.go:CodeOfHTTPStatus]
 - TokenSource, TokenFunc, StaticToken, BearerToken and CanRefresh provide token acquisition; RetryPolicy, DefaultRetry and WithDefaults configure retries; ValidTraceparent, CheckTraceparent, TraceIDOf and NewTraceparent support trace context. Version, ProtocolVersion and Language identify the SDK. [token.go:TokenSource] [token.go:TokenFunc] [token.go:StaticToken] [token.go:BearerToken] [token.go:CanRefresh] [retry.go:RetryPolicy] [retry.go:DefaultRetry] [retry.go:WithDefaults] [traceparent.go:ValidTraceparent] [traceparent.go:CheckTraceparent] [traceparent.go:TraceIDOf] [traceparent.go:NewTraceparent] [version.go:Version]
 
-- [client](./client/README.md) — component contract.
-- [internal](./internal/README.md) — component contract.
-- [otelbridge](./otelbridge/README.md) — component contract.
-- [proto](./proto/README.md) — component contract.
-- [scripts](./scripts/README.md) — component contract.
-- [worker](./worker/README.md) — component contract.
-- [workflow](./workflow/README.md) — component contract.
+- [client](client/README.md) — component contract.
+- [internal](internal/README.md) — component contract.
+- [otelbridge](otelbridge/README.md) — component contract.
+- [proto](proto/README.md) — component contract.
+- [scripts](scripts/README.md) — component contract.
+- [worker](worker/README.md) — component contract.
+- [workflow](workflow/README.md) — component contract.
 
 ## Invariants
 

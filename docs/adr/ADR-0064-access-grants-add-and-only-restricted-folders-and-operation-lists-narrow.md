@@ -1,7 +1,7 @@
 # ADR-0064: Access grants only add; only a restricted folder or an operation list narrows them; one evaluator decides every operation
 
 **Status:** Accepted (2026-11-24), with the additions under "Acceptance"
-**Decided by:** agent proposal (2026-10-26); accepted by delegate (OD-2026-11-24-4) on 2026-11-24, row OD-2026-11-24-710 of `docs/owner-decisions.md`
+**Decided by:** agent proposal (2026-10-26); accepted by delegate (OD-2026-11-24-4) on 2026-11-24, row OD-2026-11-24-710 of `docs/project/owner-decisions.md`
 **Refines / supersedes:** supersedes none. Refines: ADR-0031 (per-name audience left to "another decision";
 its operation permissions may also be held by explicit grant and through the `runner` folder level, while
 its disclosure, receipt and audit rules are unchanged); ADR-0028, ADR-0035 and ADR-0018 (their permissions
@@ -132,7 +132,7 @@ upgrade (the control-plane runbook upgrades the schema first).
 ## Acceptance (2026-11-24)
 
 Accepted under Owner decision 2026-11-24-4 after a re-read against `develop` at `2c94064f` (Decision 029-001 of
-`specs/029-custom-roles-folders/research.md`). Additions that change no rule above: the catalog counts 53 permissions on
+`docs/specs/029-custom-roles-folders/research.md`). Additions that change no rule above: the catalog counts 53 permissions on
 `develop` (five were added by features 018 and 035 since this record was written), 58 with feature 029, and design
 013's `identity:manage` is classified reserved; identity-provider groups join the evaluator from design 013's two
 source kinds under the amended group-source contract (Architecture decision 0142); the per-kind gates are advertised as
@@ -143,7 +143,7 @@ and ships in the same release, so the narrowing guard needs no earlier release.
 
 None yet: this is a proposal, revised after independent security and architecture reviews on 2026-10-26 and
 an architecture re-review on 2026-10-27.
-Analysis: `specs/029-custom-roles-folders/research.md` (baseline paths, Temporal and Windmill semantics with
+Analysis: `docs/specs/029-custom-roles-folders/research.md` (baseline paths, Temporal and Windmill semantics with
 URLs, D1440–D1479, G1440–G1461, review findings); the normative function, administration rules and vectors:
-`specs/029-custom-roles-folders/contracts/evaluation.md`. Acceptance requires the owner's review; release
+`docs/specs/029-custom-roles-folders/contracts/evaluation.md`. Acceptance requires the owner's review; release
 requires the checks under **Enforced by** to exist and pass.

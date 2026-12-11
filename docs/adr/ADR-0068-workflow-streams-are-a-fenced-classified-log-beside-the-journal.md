@@ -89,7 +89,7 @@ because of code replay and is not available to a declarative engine.
 ### Amendments of 2026-11-24 (accepted with the decision)
 
 Read against `develop` at `2c94064f`; each is recorded in feature 026's research register
-(`specs/026-invocation-human-surfaces/research.md`, "Re-baseline against `develop`", Decisions 026-003, 026-006,
+(`docs/specs/026-invocation-human-surfaces/research.md`, "Re-baseline against `develop`", Decisions 026-003, 026-006,
 026-007, 026-008, 026-011 and 026-016).
 
 - **Decision 3 is replaced by:** *Fenced by the lease, without a lock on the hot rows.* Only the holder of the current
@@ -161,6 +161,6 @@ Read against `develop` at `2c94064f`; each is recorded in feature 026's research
 None yet: this is a proposal. Required before acceptance: the tests named under **Enforced by**, the
 five-language `workflow-streams` conformance scenario, and the stream measurements of
 `tests/performance/reports/invocation-human-surfaces.md` with environment and failures. See
-[spec](../../specs/026-invocation-human-surfaces/spec.md) FR-026-013..021,
-[data model](../../specs/026-invocation-human-surfaces/data-model.md) and
-[worker protocol](../../specs/026-invocation-human-surfaces/contracts/worker-protocol.md).
+[spec](../specs/026-invocation-human-surfaces/spec.md) FR-026-013..021,
+[data model](../specs/026-invocation-human-surfaces/data-model.md) and
+[worker protocol](../specs/026-invocation-human-surfaces/contracts/worker-protocol.md).

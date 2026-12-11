@@ -7,7 +7,7 @@ sagat-infra-nats publishes outbox task hints and run events through JetStream.
 ## Interface
 
 - NatsConfig, NatsPublisher, stream provisioning and EventPublisher publication expose the adapter. [src/lib.rs:NatsConfig] [src/lib.rs:NatsPublisher] [src/lib.rs:publish]
-- [src](./src/README.md) — JetStream EventPublisher adapter for durable outbox hints/events; acknowledgements and broker deduplication do not make external delivery exactly-once. [src/lib.rs:SUBJECT_FILTER]
+- [src](src/README.md) — JetStream EventPublisher adapter for durable outbox hints/events; acknowledgements and broker deduplication do not make external delivery exactly-once. [src/lib.rs:SUBJECT_FILTER]
 
 ## Invariants
 

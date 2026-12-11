@@ -33,9 +33,9 @@ PostgreSQL authority adapter implementing application storage ports, guarded tra
 - SecretAccessLookup/SecretStore and internal inputs/version/pool helpers expose sealed/provider references and ACL/pool/rotation operations. SecretCleanupStore manages terminal pins and provider cleanup claims/completion. [secrets.rs:SecretAccessLookup] [secrets.rs:SecretStore] [secrets.rs:inputs] [secret_cleanup.rs:SecretCleanupStore]
 - `Signal`/`of_event` are internal committed-event metric helpers. PROJECTOR_LEASE, PgRunStore lease/purge helpers and TelemetryStore manage projection leasing/cursors/read models. PublishingStore on definition/run stores manages requests/policy/decisions/activation; Published/record_publication/effective_policy are crate interfaces. [signals.rs:Signal] [signals.rs:of_event] [telemetry.rs:PROJECTOR_LEASE] [telemetry.rs:TelemetryStore] [versioning.rs:PublishingStore] [versioning.rs:Published] [versioning.rs:record_publication] [versioning.rs:effective_policy]
 - WorkerStore exposes protocol support, bindings, sessions and candidate run/path discovery; hidden CLAIMABLE SQL is exported for query-plan checks. [workers.rs:WorkerStore] [workers.rs:CLAIMABLE]
-- [database](./database/README.md) — Crate-internal managed-database admission and policy fencing. It resolves immutable connection revisions and authorization without contacting customer databases. [database/admission.rs:run_actors]
-- [execution](./execution/README.md) — PostgreSQL run-storage internals for private definitions, managed-database attempt credentials, exact-path snapshots/mutations and scoped-event receipts. [execution/ad_hoc.rs:retain]
-- [scripts](./scripts/README.md) — Parent-private PostgreSQL helpers for category-only script-violation audit evidence on fenced production and test attempts. [scripts/incident.rs:production_was_recorded]
+- [database](database/README.md) — Crate-internal managed-database admission and policy fencing. It resolves immutable connection revisions and authorization without contacting customer databases. [database/admission.rs:run_actors]
+- [execution](execution/README.md) — PostgreSQL run-storage internals for private definitions, managed-database attempt credentials, exact-path snapshots/mutations and scoped-event receipts. [execution/ad_hoc.rs:retain]
+- [scripts](scripts/README.md) — Parent-private PostgreSQL helpers for category-only script-violation audit evidence on fenced production and test attempts. [scripts/incident.rs:production_was_recorded]
 
 ## Invariants
 

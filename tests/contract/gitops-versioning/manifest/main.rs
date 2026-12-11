@@ -17,7 +17,7 @@ fn root() -> PathBuf {
 
 fn schema() -> jsonschema::Validator {
     let text = std::fs::read_to_string(
-        root().join("specs/011-gitops-versioning/contracts/manifest.schema.json"),
+        root().join("docs/specs/011-gitops-versioning/contracts/manifest.schema.json"),
     )
     .expect("the schema");
     let schema: Value = serde_json::from_str(&text).expect("a JSON document");

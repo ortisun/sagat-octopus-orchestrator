@@ -1,8 +1,8 @@
 ## What and why
 
-<!-- One coherent increment. Link the design doc docs/designs/NNN-slug.md (or specs/NNN-slug for a feature not yet converted) and the tasks. Name the document that changed first (AGENTS.md rule 23). -->
+<!-- One coherent increment. Link the design doc docs/specs/<number>-<name>/design.md (or docs/specs/<number>-<name> for a feature not yet converted) and the tasks. Name the document that changed first (AGENTS.md rule 23). -->
 
-Refs: <!-- Task 0NN-xxx, Requirement 0NN-xxx (docs/governance/identifier-scheme.md) -->
+Refs: <!-- Task 0NN-xxx, Requirement 0NN-xxx (docs/contributing/specification-standard.md) -->
 
 ## Evidence
 
@@ -23,7 +23,7 @@ Refs: <!-- Task 0NN-xxx, Requirement 0NN-xxx (docs/governance/identifier-scheme.
 ## Decisions
 
 - [ ] Constitution Check still holds, or the violation is justified in the design doc's (or the `plan.md`'s) Complexity Tracking
-- [ ] ADR written or superseded if the decision is hard to reverse (`/adr`); owner decisions recorded in `docs/owner-decisions.md`
+- [ ] ADR written or superseded if the decision is hard to reverse (`/adr`); owner decisions recorded in `docs/project/owner-decisions.md`
 - [ ] Gaps found are registered (`G…`) rather than hidden; migrations follow `/migration`
 
 ## Risk and rollback

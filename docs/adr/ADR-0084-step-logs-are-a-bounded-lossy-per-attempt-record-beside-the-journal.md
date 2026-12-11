@@ -10,7 +10,7 @@ by the generated triggers and truncated, never refused) and [ADR-0015](ADR-0015-
 (a new capability is an additive protocol minor) without changing either. It is a deliberate exception to the `*_same_tenant_fk`
 convention of the migrations, stated in rule 4.
 **Enforced by:** nothing yet: the feature is not built. The checks that MUST exist when it is, each a task of
-[design 041](../designs/041-step-logs.md): in `tests/integration/claim-transition-efficiency/`, `work_budget.rs` passing with its
+[design 041](../specs/041-step-logs/design.md): in `tests/integration/claim-transition-efficiency/`, `work_budget.rs` passing with its
 constants unmodified while a worker logs, the lock-free test (a batch commits under `lock_timeout = 50ms` while the run row is held
 `FOR UPDATE` and the leased step row updated), the tenant-row barrier test (a completion with output commits under
 `lock_timeout = 100ms` while an ingest is held after its inserts) and the no-foreign-key test (T041-5, T041-6; rules 2, 3, 4); in the
@@ -18,7 +18,7 @@ new target `integration_step_logs`, the duplicate, crash, revocation, expired-le
 (T041-8; rules 5, 6, 7), the lock-order barrier test (T041-13; rule 11), the held-transaction tail and end tests on PostgreSQL 16 and
 18 (T041-11, T041-12; rule 9); the storage-classification manifest test and the runtime privilege audit, unmodified (rule 8); the
 conformance scenarios `step-logs-limits` and `step-logs-transport-faults` in six SDKs (T041-21; rules 6, 7). Each gets its row in
-`docs/engineering/architecture-principles.md` when it is built.
+`docs/contributing/architecture-checks.md` when it is built.
 
 ## Context
 
@@ -237,9 +237,9 @@ namespace's step-log resources (tenant then namespace), before the stream row, a
 limit read; then the stream row, then at commit the fences of the charged classes and the tenant usage row.
 
 Note (2026-11-19, design 041 T041-31): the spike before the schema ran
-(`specs/041-step-logs/validation-report.md`). Workload (a) failed SC-041-007 at both rows, so the condition of this
+(`docs/specs/041-step-logs/validation-report.md`). Workload (a) failed SC-041-007 at both rows, so the condition of this
 ADR's "Enforced by" fired: the feature stops for a design change and a new review, asked as O041-036 of
-`specs/041-step-logs/research.md`. The completion's wait on the tenant usage row was small on average; whether it
+`docs/specs/041-step-logs/research.md`. The completion's wait on the tenant usage row was small on average; whether it
 explains the tail is not settled by that run.
 
 Note (2026-11-19, OD-2026-11-19-1): the owner answered O041-036 with (d), "Redesenhar (CompleteStep)". The text above is
@@ -268,7 +268,7 @@ the trigger functions and `sagat_quota_lock_log_usage` of `20261024000000_durabl
 `content_usage::take_log_prefix`; the heartbeat's checks in `crates/application/src/worker.rs` (`heartbeat`, `ensure_bound`) and
 `current_worker_authorized` in `crates/infra-postgres/src/execution.rs`; `steps_lease_consistent`; the absence of any
 `PARTITION BY` or run deletion; and the precedent of `script_executions.log`. The design is
-[docs/designs/041-step-logs.md](../designs/041-step-logs.md); decisions D041-001 to D041-007, D041-009, D041-011, D041-013, D041-015,
+[docs/specs/041-step-logs/design.md](../specs/041-step-logs/design.md); decisions D041-001 to D041-007, D041-009, D041-011, D041-013, D041-015,
 D041-017 to D041-020 and D041-023, and gaps G041-002, G041-004, G041-006, are in
-[specs/041-step-logs/research.md](../../specs/041-step-logs/research.md). The measurements that can overturn rule 3 are the spike of
+[docs/specs/041-step-logs/research.md](../specs/041-step-logs/research.md). The measurements that can overturn rule 3 are the spike of
 T041-6 and T041-9.

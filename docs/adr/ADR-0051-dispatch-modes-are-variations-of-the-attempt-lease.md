@@ -25,7 +25,7 @@ outcome-unknown codes (`crates/domain/tests/outcome_unknown_parity.rs`, which ga
 
 ## Context
 
-Feature 019 ([spec](../../specs/019-worker-deployments-dispatch/spec.md)) adds four ways to decide who executes an
+Feature 019 ([spec](../specs/019-worker-deployments-dispatch/spec.md)) adds four ways to decide who executes an
 attempt and who may report it: worker deployment versions with pinned and auto-upgrade routing, a ramp and
 retirement; priority and fairness ordering; asynchronous completion by an external system holding a task token;
 and push invocation of serverless functions by the engine. Each has a tempting design that creates a second
@@ -161,6 +161,6 @@ Its deployment versions are the routing unit design 044 can reuse (corrected 202
 ## Evidence
 
 None yet: this ADR is accepted as a decision with planned tests (Enforced by). Design sources:
-[plan](../../specs/019-worker-deployments-dispatch/plan.md#transaction-boundaries),
-[research](../../specs/019-worker-deployments-dispatch/research.md) D1042–D1064 and D019-001 to D019-010,
-[contracts](../../specs/019-worker-deployments-dispatch/contracts/).
+[plan](../specs/019-worker-deployments-dispatch/design.md#transaction-boundaries),
+[research](../specs/019-worker-deployments-dispatch/research.md) D1042–D1064 and D019-001 to D019-010,
+[contracts](../specs/019-worker-deployments-dispatch/contracts/).

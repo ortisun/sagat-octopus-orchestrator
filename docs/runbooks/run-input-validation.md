@@ -2,7 +2,7 @@
 
 From release 0.3.0 every run input is checked against the `inputSchema` of the workflow version the run pins, before the
 run is created (ADR-0090). This runbook is what an operator does before, during and after the upgrade. The contract of
-the refusals is `specs/043-run-input-validation/contracts/errors.md`.
+the refusals is `docs/specs/043-run-input-validation/contracts/errors.md`.
 
 ## What changes
 

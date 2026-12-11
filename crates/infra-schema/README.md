@@ -7,7 +7,7 @@ sagat-infra-schema provides bounded JSON Schema validation/inference, bundle che
 ## Interface
 
 - Schemas, Bundles and Classifier expose validation/classification; cache statistics, publication-location analysis and audience projection support the boundary. [src/lib.rs:Schemas] [src/bundle.rs:Bundles] [src/classification.rs:Classifier] [src/classification/cache.rs:CacheStats] [src/classification/publication.rs:analyze_value] [src/classification/walk.rs:Projector::run]
-- [src](./src/README.md) — Bounded JSON Schema checking/inference, signed artifact-bundle validation and classification projection. [src/lib.rs:Schemas]
+- [src](src/README.md) — Bounded JSON Schema checking/inference, signed artifact-bundle validation and classification projection. [src/lib.rs:Schemas]
 
 ## Invariants
 

@@ -68,7 +68,7 @@ and `humanApproval` remain in the schema but the converter rejects them as non-e
 placeholders. The structured parser can map more shapes than the production publication path
 accepts. Production parsing selects restricted collection/loop/continuation/state paths; the
 database node has additional root-only constraints. This table is an overview, not an exhaustive
-capability matrix. Consult the [schema](../../specs/001-platform-foundation/contracts/workflow.schema.json),
+capability matrix. Consult the [schema](../../contracts/workflow.schema.json),
 [parser gates](../../crates/infra-ir/src/lib.rs) and [converter](../../crates/infra-ir/src/convert.rs)
 before treating a graph as publishable. Do not enable a placeholder merely because it appears in
 the schema.

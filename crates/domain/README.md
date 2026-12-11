@@ -7,7 +7,7 @@ sagat-domain contains framework-free business types, validation and reducers wit
 ## Interface
 
 - Public modules cover identity, audit, workflow, execution, policies, integrations, scripts, secrets, quotas and sagas. Execution exports journal vocabulary, reducers, commands, planners and exact-instance identities; collection shape proof is deliberately narrow. [src/lib.rs:pub mod] [src/execution/event.rs:RunEvent] [src/execution/instance.rs:ExecutionInstanceId] [src/workflow/collection_shape.rs:LeafCollectionSuccessShape]
-- [src](./src/README.md) — Framework-free domain boundary for identity, audit, workflow/execution models, policies, integration vocabulary and planners/validators. Storage, transport, process and serialization adapters live elsewhere; local identifier generation is explicitly nondeterministic. [src/lib.rs:pub mod]
+- [src](src/README.md) — Framework-free domain boundary for identity, audit, workflow/execution models, policies, integration vocabulary and planners/validators. Storage, transport, process and serialization adapters live elsewhere; local identifier generation is explicitly nondeterministic. [src/lib.rs:pub mod]
 
 ## Invariants
 

@@ -374,7 +374,7 @@ and leaves their leases to lapse. A wait derived from the server
 (`retry_after_ms`, `Retry-After`) is capped at 60 s, whatever it says.
 
 **At 1.8 a flagged lease is acknowledged before anything runs or is called for it** (Architecture decision 0099; the
-procedure, the verdicts and the failure table are [`stream-completion.md`](../specs/006-sdk-multilanguage/stream-completion.md),
+procedure, the verdicts and the failure table are [`stream-completion.md`](../docs/specs/006-sdk-multilanguage/stream-completion.md),
 "Delivery acknowledgement (protocol 1.8)"). A `PollTasks` call is bounded to 6 s or the shorter configured call timeout, as a
 stream window is. An unflagged lease is dispatched at once. As soon as a frame or a poll answer is read, the host sends one
 `AcknowledgeTasks` with its flagged leases that it will run, concurrently with its next receive, on a transport connection of its own
@@ -439,12 +439,12 @@ hour, back to 10 minutes after an `ACKNOWLEDGED`), then registers again without 
 (the minor of delivery acknowledgement, Architecture decision 0099, reserved by OD-2026-11-21-6, which reserves the code) and that drops a lease it received reports `FailStep` for it with the
 code `TASK_NOT_STARTED`, retryable, with the lease's fence, before any handler of that task runs, and never for a task whose
 handler started. **Below 1.8 the host does not hand back** (decision D006-080 of
-`specs/006-sdk-multilanguage/research.md`): it drops the same leases, logs each one (the warning below, with `lapses`
+`docs/specs/006-sdk-multilanguage/research.md`): it drops the same leases, logs each one (the warning below, with `lapses`
 instead of a report) and leaves it to lapse, as before this rule. The reason: a server of 1.6 or 1.7 records
 `TASK_NOT_STARTED` as an ordinary failure, which spends the attempt, so a stopping host would fail a step of one attempt
 for good where the lapse sends it to a review (feature 037), which an operator can still retry. The minor is the one
 the registration accepted (§6.1), read per lease from the session that received it, never the newest the SDK offers. The server then gives the step back to `READY` without consuming the attempt when it can (decision D006-005
-of `specs/006-sdk-multilanguage/research.md`): only for a lease held by a session of protocol 1.8 or later, which reserves the
+of `docs/specs/006-sdk-multilanguage/research.md`): only for a lease held by a session of protocol 1.8 or later, which reserves the
 code, with the requirement `lease-withdrawal-v1` recorded, the step still `LEASED` (whether or not its cancellation was
 requested or its run is stopping: the step is then cancelled at once, decision D006-097) and at most four withdrawals of the
 attempt (decisions D006-030 and D006-031). On a fleet that does not withdraw (the requirement not recorded, or the engine's
@@ -684,7 +684,7 @@ workflow(name).description(text).label(key, value)
 ```
 
 `.inputSchema(schema)` must stay within the supported subset of JSON Schema (design 043, ADR-0090: the keyword list is
-in `specs/001-platform-foundation/contracts/workflow.schema.json`): from release 0.3.0 the platform checks every run
+in `contracts/workflow.schema.json`): from release 0.3.0 the platform checks every run
 input against it before the run is created, refuses a publication whose schema is outside it in `enforce` mode, and
 answers a refused start `VALIDATION_FAILED` with `reason` `RUN_INPUT_INVALID` and the error's `field` and `rule`, or
 `RUN_INPUT_SCHEMA_UNUSABLE`. An SDK checks nothing of it locally. `CHILD_INPUT_INVALID`, `CONTINUATION_INPUT_INVALID`
@@ -871,7 +871,7 @@ matrix, and nothing that needs a network to be tested except the conformance sui
 ## 10. Task streaming (worker protocol 1.4)
 
 The normative receive contract is
-[`stream-completion.md`](../specs/006-sdk-multilanguage/stream-completion.md), ADR-0029.
+[`stream-completion.md`](../docs/specs/006-sdk-multilanguage/stream-completion.md), ADR-0029.
 Each public WorkerHost MUST support auto (default), poll and stream transport selection.
 Auto MUST use StreamTasks for a negotiated minor >= 1.4 and PollTasks for older accepted minors.
 An UNIMPLEMENTED stream permits auto fallback for that registration; permission/authentication
@@ -886,14 +886,14 @@ positive empty retry hint. An unexpected underfilled EOF MUST wait before reconn
 A lease the server committed and did not hand to the transport is withdrawn by the server, once the fleet honours it; a
 lease the host drops is handed back with `TASK_NOT_STARTED` (§6.2). A frame lost on the wire, and a lost `PollTasks`
 answer, lapse for an unflagged lease; a flagged lease of 1.8 is provisional and is withdrawn at its own earlier deadline instead
-([`stream-completion.md`](../specs/006-sdk-multilanguage/stream-completion.md), "Leases that never reach a host" and
+([`stream-completion.md`](../docs/specs/006-sdk-multilanguage/stream-completion.md), "Leases that never reach a host" and
 "Delivery acknowledgement (protocol 1.8)").
 Protocol version changes do not themselves change package SemVer.
 
 
 ## Approved Rust extension (release 0.3)
 
-[Feature 034](../specs/034-rust-sdk/spec.md) adds Rust as the sixth official SDK under this same
+[Feature 034](../docs/specs/034-rust-sdk/spec.md) adds Rust as the sixth official SDK under this same
 contract. Historical five-language results remain historical; Rust/six-language acceptance needs
 new named conformance, fault and packaging results. Rust uses Tokio/tonic, native typed values,
 lossless JSON and idiomatic Result/cancellation APIs. Its public crate is independent of backend
@@ -915,9 +915,9 @@ Human success resolution can allow a saga to report `COMPENSATED`, but that resu
 provenance and is not provider confirmation. No provider/capability, SDK handler or plugin is
 qualified by delivery 1, and no qualification registry or exception path exists; US04 remains open.
 The historical behavior and rationale remain in features
-[003](../specs/003-sagas-compensations/spec.md) and
-[014](../specs/014-workflow-primitives/spec.md). The proposed direction is recorded in
+[003](../docs/specs/003-sagas-compensations/spec.md) and
+[014](../docs/specs/014-workflow-primitives/spec.md). The proposed direction is recorded in
 [ADR-0076](../docs/adr/ADR-0076-compensation-failure-and-uncertain-effects.md), whose status remains
 **PROPOSED**. Consult the feature-037
-[validation report](../specs/037-compensation-safety/validation-report.md) before claiming
+[validation report](../docs/specs/037-compensation-safety/validation-report.md) before claiming
 implementation acceptance; SDK conformance proves protocol behavior, not a real provider guarantee.

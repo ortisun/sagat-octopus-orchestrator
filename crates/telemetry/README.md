@@ -7,7 +7,7 @@ sagat-telemetry provides structured logging, Prometheus metrics, trace identity 
 ## Interface
 
 - Telemetry, Metrics, OtlpClient, trace/span identifiers and redaction helpers form the observability boundary. [src/logging.rs:Telemetry] [src/metrics.rs:Metrics] [src/otlp.rs:OtlpClient] [src/trace.rs:TraceId] [src/redact.rs:scrub]
-- [src](./src/README.md) — Shared structured logging, bounded Prometheus metrics, W3C trace identity, deterministic span identity/sampling and OTLP/HTTP JSON export. Capacity observations are dormant metric vocabulary, not scheduler capacity operations or workload acceptance. [src/logging.rs:LogFormat]
+- [src](src/README.md) — Shared structured logging, bounded Prometheus metrics, W3C trace identity, deterministic span identity/sampling and OTLP/HTTP JSON export. Capacity observations are dormant metric vocabulary, not scheduler capacity operations or workload acceptance. [src/logging.rs:LogFormat]
 
 ## Invariants
 

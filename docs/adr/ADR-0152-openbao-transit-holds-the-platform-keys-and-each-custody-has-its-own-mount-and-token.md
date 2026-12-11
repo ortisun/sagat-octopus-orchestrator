@@ -86,6 +86,6 @@ every newer runner sends on each request. Leaving `transit` is the `returning` p
 
 ## Evidence
 
-Design 015 (`docs/designs/015-opentelemetry-and-openbao.md`); `crates/infra-secrets/src/lib.rs` (`KeyRing`),
+Design 015 (`docs/specs/015-opentelemetry-and-openbao/design.md`); `crates/infra-secrets/src/lib.rs` (`KeyRing`),
 `crates/infra-secrets/src/openbao.rs` (the bounded client's practices, applied to a client per mount), `crates/domain/src/secrets.rs` (`SecretCipher`),
 `infra/openbao/` and `infra/helm/templates/openbao-agent.yaml`.

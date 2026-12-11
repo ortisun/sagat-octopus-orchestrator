@@ -90,8 +90,8 @@ A code version has no graph. The constitution forbids tenant code in a platform 
 
 ## Evidence
 
-Design 044 (`docs/designs/044-workflow-as-code.md`, Technical Plan 2, 4, 5 and 6.3); `crates/application/src/worker.rs`
+Design 044 (`docs/specs/044-workflow-as-code/design.md`, Technical Plan 2, 4, 5 and 6.3); `crates/application/src/worker.rs`
 (the claim under the run lock, `declared_secrets_of`), `crates/domain/src/execution/command.rs`,
 `crates/domain/src/workflow.rs` (`NoNodes`, `parse_stored`, `is_derived`), `crates/infra-postgres/src/execution.rs`; the
 review reports of rounds 1 and 2 (`docs/designs/044-workflow-as-code.reviews/`); Decisions 044-041, 044-070, 044-071 and
-044-077 in `specs/044-workflow-as-code/research.md`.
+044-077 in `docs/specs/044-workflow-as-code/research.md`.

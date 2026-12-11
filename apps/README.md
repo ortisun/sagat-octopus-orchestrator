@@ -6,16 +6,16 @@ Rust executables and reusable process-composition APIs for control, scheduling, 
 
 ## Interface
 
-- [cli](./cli/README.md) — Embeddable sagat_cli command dispatcher and the sagat executable: local authoring, platform operations, development workers and onboarding diagnostics.
-- [control-plane](./control-plane/README.md) — Control-plane composition, environment configuration, operator commands, PostgreSQL migrations and HTTP/Studio serving.
-- [database-runner](./database-runner/README.md) — Isolated managed-PostgreSQL executor with a narrow configuration/runner API and crate-private lease, capability, session and reporting machinery.
-- [dev-idp](./dev-idp/README.md) — Development-only ES256 identity issuer with discovery/JWKS/token routes and optional persistent signing keys.
-- [execution-engine](./execution-engine/README.md) — Worker gRPC serving and durable scheduling/event/delivery/projection loops assembled over PostgreSQL with optional hint transports and connectors.
-- [sandbox-runner](./sandbox-runner/README.md) — Remote script build/test/step runner over HTTP and worker gRPC, delegating compilation and execution to a supplied Sandbox.
+- [cli](cli/README.md) — Embeddable sagat_cli command dispatcher and the sagat executable: local authoring, platform operations, development workers and onboarding diagnostics.
+- [control-plane](control-plane/README.md) — Control-plane composition, environment configuration, operator commands, PostgreSQL migrations and HTTP/Studio serving.
+- [database-runner](database-runner/README.md) — Isolated managed-PostgreSQL executor with a narrow configuration/runner API and crate-private lease, capability, session and reporting machinery.
+- [dev-idp](dev-idp/README.md) — Development-only ES256 identity issuer with discovery/JWKS/token routes and optional persistent signing keys.
+- [execution-engine](execution-engine/README.md) — Worker gRPC serving and durable scheduling/event/delivery/projection loops assembled over PostgreSQL with optional hint transports and connectors.
+- [sandbox-runner](sandbox-runner/README.md) — Remote script build/test/step runner over HTTP and worker gRPC, delegating compilation and execution to a supplied Sandbox.
 
 ## Invariants
 
-- The [control-plane](./control-plane/README.md) and [engine](./execution-engine/README.md) contracts describe startup identity, storage and transport checks; the [sandbox](./sandbox-runner/README.md) and [database](./database-runner/README.md) runners describe isolated execution capabilities.
+- The [control-plane](control-plane/README.md) and [engine](execution-engine/README.md) contracts describe startup identity, storage and transport checks; the [sandbox](sandbox-runner/README.md) and [database](database-runner/README.md) runners describe isolated execution capabilities.
 - Development identity and CLI mock behavior remain explicit in their child contracts. This directory adds no executable enforcement.
 
 ## Side Effects

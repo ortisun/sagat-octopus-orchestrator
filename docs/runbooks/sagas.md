@@ -1,6 +1,6 @@
 # Runbook: sagas, compensations and reconciliation
 
-For the people who run workflows that undo their own work. It covers what a saga does when something fails, what a person is asked to decide, and how to tell a provider that is down from a run that is stuck. The feature-037 delivery-1 behavior below is implementation in verification; the linked validation report, not this runbook, records acceptance. Design: [`docs/architecture/sagas.md`](../architecture/sagas.md); historical decisions: [`specs/003-sagas-compensations/research.md`](../../specs/003-sagas-compensations/research.md); the engine's own runbook: [`execution-engine.md`](execution-engine.md).
+For the people who run workflows that undo their own work. It covers what a saga does when something fails, what a person is asked to decide, and how to tell a provider that is down from a run that is stuck. The feature-037 delivery-1 behavior below is implementation in verification; the linked validation report, not this runbook, records acceptance. Design: [`docs/architecture/sagas.md`](../architecture/sagas.md); historical decisions: [`docs/specs/003-sagas-compensations/research.md`](../specs/003-sagas-compensations/research.md); the engine's own runbook: [`execution-engine.md`](execution-engine.md).
 
 ## 1. What happens when a step fails
 
@@ -126,11 +126,11 @@ The platform cannot prove a provider's finality, a compensation's idempotence or
 retention from declarations and stable keys. No provider/capability is qualified in delivery 1;
 US04 remains open and there is no qualification registry or exception path. Synthetic fixtures and
 contract tests exercise engine behavior only. Historical design rationale remains in
-[`specs/003`](../../specs/003-sagas-compensations/spec.md),
-[`specs/014`](../../specs/014-workflow-primitives/spec.md), and
+[`specs/003`](../specs/003-sagas-compensations/spec.md),
+[`specs/014`](../specs/014-workflow-primitives/spec.md), and
 [ADR-0076](../adr/ADR-0076-compensation-failure-and-uncertain-effects.md), which remains **PROPOSED**.
 The feature-037 delivery is implementation in verification: consult its
-[validation report](../../specs/037-compensation-safety/validation-report.md) before claiming any gate
+[validation report](../specs/037-compensation-safety/validation-report.md) before claiming any gate
 passed or using this runbook as evidence of provider safety.
 
 
@@ -139,4 +139,4 @@ retains feature-009 final-failure behavior. Successful-result storage refusal no
 but secret-bearing output can still take the existing failure/onError path without a review
 queue. Follow up from safe retained evidence; never persist the prohibited secret for that
 purpose. Existing managed-database safeguards are unchanged. See
-[owner decisions](../owner-decisions.md).
+[owner decisions](../project/owner-decisions.md).

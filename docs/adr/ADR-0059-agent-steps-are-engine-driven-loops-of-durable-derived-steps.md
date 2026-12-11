@@ -5,7 +5,7 @@
 security reviews); accepted on 2026-11-26 by the agent preparing feature 025 for build, under the owner's
 delegation (Owner decision 2026-11-24-4), recorded as Owner decision 2026-11-26-123; revised the same day
 against `develop` (`3f22b612`) after an independent audit of the feature 025 set; revised on 2026-11-27
-after the security review of that date (`specs/025-ai-agents-mcp/reviews/2026-11-27-security.md`,
+after the security review of that date (`docs/specs/025-ai-agents-mcp/reviews/2026-11-27-security.md`,
 Decision 025-016), which tightened decisions 5, 7 and 8 and left their direction unchanged.
 **Refines / supersedes:** Refines ADR-0010 (derived steps gain model-call and tool-call kinds),
 Architecture decision 0071 (its derived-id grammar of decision 5, its egress ceiling of decision 8 and
@@ -20,7 +20,7 @@ approval model (an owner kind for tool calls). Supersedes none.
 link a container engine (Task 025-073); `crates/application/tests/managed_kind_sites.rs` extended to the
 AI managed kinds (Task 025-083); the reset-rule arms in `crates/domain/src/execution/reset.rs`, whose
 exhaustive `match` does not compile without them (Task 025-078); fault and integration suites under
-`tests/{integration,fault}/ai-agents-mcp/` named in `specs/025-ai-agents-mcp/tasks.md` (crash at
+`tests/{integration,fault}/ai-agents-mcp/` named in `docs/specs/025-ai-agents-mcp/plan.md` (crash at
 each commit point, retry reservations, budget races, transcript-level publication fixtures,
 classification, secret and MCP-argument canaries); contract compatibility tests
 over `workflow.schema.json` and `worker.proto`. Until those exist this is review only.
@@ -197,9 +197,9 @@ and eventually answers. Four forces make the execution model hard to reverse:
 
 None yet: accepted as a design, not as an implementation. Required before the implementation is
 declared done: the fault matrix and verification plan of
-[plan.md](../../specs/025-ai-agents-mcp/plan.md), six-SDK conformance
-([contracts/conformance.md](../../specs/025-ai-agents-mcp/contracts/conformance.md)), the
+[plan.md](../specs/025-ai-agents-mcp/design.md), six-SDK conformance
+([contracts/conformance.md](../specs/025-ai-agents-mcp/contracts/conformance.md)), the
 classification, secret and MCP-argument canary battery, and the measured performance report.
 Decisions D1280–D1319, D1635–D1638 and D025-001 to D025-016, gaps G1280–G1297, G1635 and
 G025-001 to G025-004, and Owner question 025-001 are in
-[research.md](../../specs/025-ai-agents-mcp/research.md).
+[research.md](../specs/025-ai-agents-mcp/research.md).

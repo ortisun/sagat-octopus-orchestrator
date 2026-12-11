@@ -4,7 +4,7 @@ A lease the execution engine committed and never handed to a host used to lapse 
 a lapsed lease of an `Activity` opens a review (`step.needs_review`) for work that never ran. With the requirement
 `lease-withdrawal-v1` recorded, the engine withdraws such a lease instead: the step goes back to `READY`, the attempt is
 not spent, and the journal records `step.lease_withdrawn` (cause `NOT_SENT`). The decisions are D006-001 to D006-018 and
-D006-030 to D006-039 and D006-080 to D006-091 of `specs/006-sdk-multilanguage/research.md`.
+D006-030 to D006-039 and D006-080 to D006-091 of `docs/specs/006-sdk-multilanguage/research.md`.
 
 ## What changes, and what does not
 

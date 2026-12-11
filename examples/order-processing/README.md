@@ -1,7 +1,7 @@
 # Order processing in five languages
 
 Three workflows, the same activities and five SDK implementations. These examples use the
-**implemented v1 workflow IR**. The [additional primitives](../../specs/014-workflow-primitives/spec.md)
+**implemented v1 workflow IR**. The [additional primitives](../../docs/specs/014-workflow-primitives/spec.md)
 belong to a separate feature with its own publication gates; none is needed to run these examples.
 
 | Use case | Workflow | What to observe |

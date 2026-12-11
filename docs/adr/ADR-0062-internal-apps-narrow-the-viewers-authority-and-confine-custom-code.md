@@ -1,10 +1,10 @@
 # ADR-0062: An internal app narrows its viewer's own authority through a server-side session, and author code runs only in an opaque-origin frame
 
 **Status:** Accepted (2026-11-24), with the refinements under "Acceptance"
-**Decided by:** agent proposal (2026-10-26); accepted by delegate (OD-2026-11-24-4) on 2026-11-24, row OD-2026-11-24-701 of `docs/owner-decisions.md`; the scope question O1360 was answered by the owner in Owner decision 2026-11-24-2 (constitution 5.0.0)
+**Decided by:** agent proposal (2026-10-26); accepted by delegate (OD-2026-11-24-4) on 2026-11-24, row OD-2026-11-24-701 of `docs/project/owner-decisions.md`; the scope question O1360 was answered by the owner in Owner decision 2026-11-24-2 (constitution 5.0.0)
 **Scope:** brings a bounded app builder into the product although `docs/architecture/overview.md`
 ("Explicit scope left for later releases") defers a "Generic low-code style application designer".
-Acceptance of this ADR requires the owner's answer to O1360 (`specs/027-internal-apps/research.md`)
+Acceptance of this ADR requires the owner's answer to O1360 (`docs/specs/027-internal-apps/research.md`)
 and the matching edit of the overview; until then the decision is a proposal only. *Note
 (2026-11-24):* O1360 is answered by Owner decision 2026-11-24-2 (constitution 5.0.0 admits the
 bounded builder and keeps a generic builder with its own backend out), and the overview's scope list
@@ -179,7 +179,7 @@ results. Four forces make this a hard-to-reverse decision:
 ## Acceptance (2026-11-24)
 
 Accepted under Owner decision 2026-11-24-4 after a re-read against `develop` at `2c94064f`; the reasoning is
-Decision 027-001 to Decision 027-003 of `specs/027-internal-apps/research.md`. Three refinements, none of which changes
+Decision 027-001 to Decision 027-003 of `docs/specs/027-internal-apps/research.md`. Three refinements, none of which changes
 a rule above:
 
 1. **Scope.** Constitution 5.0.0 ("Admitted scope") admits internal apps with this decision's viewer-authority and
@@ -202,7 +202,7 @@ same day); decision 4's closed documents are unaffected.
 
 ## Evidence
 
-None yet: this is a proposal. The design is in `specs/027-internal-apps/` (spec, plan, research
+None yet: this is a proposal. The design is in `docs/specs/027-internal-apps/` (spec, plan, research
 D1361–D1375 and D1397–D1399, contracts). The independent architecture and security reviews of
 2026-10-27 (frames on the Studio origin, key collision, scope citation, embedded token exposure,
 component data at the viewer's level) led to decisions 3, 5, 6 and 7 as written here; the cross-feature coordinator decision C15 added decision 8. External

@@ -7,7 +7,7 @@ sagat-api-http provides Axum HTTP, authentication, error envelopes, native servi
 ## Interface
 
 - AuthConfig, JwksCache and TokenVerifier expose authentication; AppState, ExecState, GovState and router composition mount configured identity/execution/governance capabilities. [src/auth/config.rs:AuthConfig] [src/auth/jwks.rs:JwksCache] [src/auth/verifier.rs:TokenVerifier] [src/lib.rs:AppState] [src/exec.rs:ExecState] [src/governance.rs:GovState] [src/lib.rs:router_with_governance_and_approvals]
-- [src](./src/README.md) — Axum HTTP adapter exposing authentication, state/configuration, router composition, typed errors, server limits, SSE/blob/Studio support and deployment-gated control-plane capabilities. Business operations delegate to application services. [src/lib.rs:AppState]
+- [src](src/README.md) — Axum HTTP adapter exposing authentication, state/configuration, router composition, typed errors, server limits, SSE/blob/Studio support and deployment-gated control-plane capabilities. Business operations delegate to application services. [src/lib.rs:AppState]
 
 ## Invariants
 

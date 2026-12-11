@@ -4,9 +4,9 @@ For the people who build on the API (an order number that must never start two r
 "which run holds order 4711". It says what an identifier is, what it promises, **what not to put in it**, how a signal or an
 update can start the run it is for, and what each refusal means.
 
-Design: decisions D1961 to D1967 and later ones about with-start in [`specs/018-schedules-bulk-operations/research.md`](../../specs/018-schedules-bulk-operations/research.md);
+Design: decisions D1961 to D1967 and later ones about with-start in [`docs/specs/018-schedules-bulk-operations/research.md`](../specs/018-schedules-bulk-operations/research.md);
 the contract is `startRun`, `signalWithStart`, `updateWithStart` and `getBusinessIdBinding` in
-[`openapi.yaml`](../../specs/001-platform-foundation/contracts/openapi.yaml).
+[`openapi.yaml`](../../contracts/openapi.yaml).
 
 ## 1. What an identifier is and what it promises
 

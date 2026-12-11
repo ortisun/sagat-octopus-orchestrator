@@ -1,4 +1,4 @@
-//! The Iceberg connection (feature 035, `specs/035-iceberg-write-steps/data-model.md` section 1).
+//! The Iceberg connection (feature 035, `docs/specs/035-iceberg-write-steps/data-model.md` section 1).
 //!
 //! A connection names a catalog, the storage the table files live in, the prefixes writes may target, the write modes
 //! it allows and the logical secrets that hold its credentials. It holds references to secrets and never their values,

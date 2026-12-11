@@ -35,7 +35,6 @@ FILE_MOVES = {
     "docs/event-schema-evolution.md": "docs/architecture/event-schema-evolution.md",
     "docs/glossary.md": "docs/reference/glossary.md",
     "docs/sdk-compatibility.md": "docs/reference/sdk-compatibility.md",
-    "docs/quickstarts/errors.md": "docs/reference/errors.md",
     "docs/test-strategy.md": "docs/contributing/testing.md",
     "docs/roadmap.md": "docs/project/roadmap.md",
     "docs/owner-decisions.md": "docs/project/owner-decisions.md",
@@ -76,7 +75,8 @@ REPLACED_BY = {
 }
 NEVER_TOUCH = re.compile(
     r"^(vendor/|crates/infra-postgres/migrations/|\.git/|Cargo\.lock$|.*\.(png|jpg|gz|ico|woff2?|lock)$"
-    r"|scripts/migrate-docs\.py$|docs/contributing/(documentation|specification)-standard\.md$"
+    r"|scripts/migrate-docs\.py$|scripts/check-docs\.py$|scripts/tests/test_check_docs\.py$"
+    r"|docs/contributing/(documentation|specification)-standard\.md$"
     r"|docs/contributing/templates/(spec|design|plan)\.md$|\.claude/skills/)"
 )
 # One line must keep the old path: it archives a commit released before the move.
@@ -316,6 +316,11 @@ def first_dates() -> dict[str, str]:
         elif line.startswith("R"):
             _, old, new = line.split("\t")
             first.setdefault(new, first.get(old, day))
+    # A page moved by this script is as old as the page it was.
+    for old, day in list(first.items()):
+        new = new_path(old)
+        if new and new != old and day < first.get(new, "9999"):
+            first[new] = day
     return first
 
 
@@ -353,7 +358,7 @@ def first_sentence(body: str) -> str:
     text = _FENCE.sub("", body)
     for block in re.split(r"\n\s*\n", text):
         block = block.strip()
-        if not block or block[0] in "#|>-*<!" or re.match(r"\d+\.", block) or block.startswith("**"):
+        if not block or block[0] in "#|>-*<!" or re.match(r"\d+\.|Status\b", block) or block.startswith("**"):
             continue
         sentence = re.split(r"(?<=[.!?])\s", plain(block), maxsplit=1)[0]
         if len(sentence) > 200:
@@ -387,6 +392,26 @@ def status_of(path: str, text: str, kind: str) -> str:
     return "draft"
 
 
+# The lines a generator put under the title of a specification: the front matter carries them now.
+_GENERATED_LINES = re.compile(r"^\*\*(Feature Branch|Branch|Created|Input)\*\*:[^\n]*\n(?:\n)?", re.M)
+_DECISION_TITLE = re.compile(r"ADR-(\d{4})\s*(?::|—|–|-)\s*(.+)")
+_FEATURE_TITLE = re.compile(r"(?:Feature Specification|Implementation Plan|Tasks|Design)\s*:\s*(.+)")
+
+
+def retitled(kind: str, path: str, title: str) -> str:
+    """The first heading without the label of the tool that generated the page: a specification
+    is named for its feature, and its design and plan say which of the three they are."""
+    if kind == "decision":
+        found = _DECISION_TITLE.fullmatch(title)
+        return f"Architecture decision {found.group(1)}: {found.group(2)}" if found else title
+    if kind in ("specification", "design", "plan") and re.match(rf"docs/specs/{FEATURE}/", path):
+        found = _FEATURE_TITLE.fullmatch(title)
+        if found:
+            name = found.group(1)
+            return {"specification": name, "design": f"Design: {name}", "plan": f"Plan: {name}"}[kind]
+    return title
+
+
 def quoted(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -407,6 +432,17 @@ def step_front_matter(dry: bool) -> None:
             text = header.group(1) + text[header.end():]
             stats["review headers removed"] += 1
         heading = re.search(r"^# (.+)$", _FENCE.sub("", text), re.M)
+        if heading:
+            better = retitled(kind, path, heading.group(1).strip())
+            if better != heading.group(1).strip():
+                text = text.replace(heading.group(0), f"# {better}", 1)
+                stats["first headings renamed"] += 1
+            if kind in ("specification", "design", "plan") and area == "specs":
+                top, rest = text[:text.find("\n## ")], text[text.find("\n## "):]
+                if "\n## " in text and _GENERATED_LINES.search(top):
+                    text = _GENERATED_LINES.sub("", top) + rest
+                    stats["generated header lines removed"] += 1
+            heading = re.search(r"^# (.+)$", _FENCE.sub("", text), re.M)
         title = plain(heading.group(1)) if heading else plain(os.path.basename(path)[:-3].replace("-", " "))
         fields = [("title", quoted(title)), ("type", kind), ("area", area)]
         feature = re.match(rf"docs/specs/(\d{{3}})-", path)
@@ -436,7 +472,7 @@ def step_front_matter(dry: bool) -> None:
 
 # Pages that a test reads by content: their sentences stay as they are.
 PROTECTED = re.compile(
-    r"^docs/(quickstarts/|reference/(api|cli|workflow-document|errors)\.md"
+    r"^docs/(quickstarts/|reference/(api|cli|workflow-document)\.md"
     r"|specs/012-developer-experience/|specs/018-schedules-bulk-operations/data-model\.md"
     r"|contributing/(documentation|specification)-standard\.md|contributing/templates/)"
 )

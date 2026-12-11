@@ -9,7 +9,7 @@
 
 `CANCEL_SOURCE` (FR-018-038, task T018-057) lets a reset name a run that has not ended. The request cancels the source in the ordinary way and records an entry in the register of resets (`PENDING_SOURCE`); a pass of the execution engine, under the shard fence, creates the new run once the source has ended. The two halves run in two kinds of process: the control plane accepts the request, the engine completes it.
 
-ADR-0050 decision 9 says a feature that needs every control-plane or engine process to honour it MUST be activated through the instance-capability registry (`specs/018-schedules-bulk-operations/data-model.md`), which refuses a fleet that does not agree, and that "until then a feature refuses its own use". The registry is task T018-080 and is not built. The feature already exists in the code behind a setting of each process (`SAGAT_RESET_CANCEL_SOURCE_ENABLED`, read by both, as `SAGAT_SCHEDULES_ENABLED` and `SAGAT_BATCHES_ENABLED` are). The consequence of a mismatch is not symmetric:
+ADR-0050 decision 9 says a feature that needs every control-plane or engine process to honour it MUST be activated through the instance-capability registry (`docs/specs/018-schedules-bulk-operations/data-model.md`), which refuses a fleet that does not agree, and that "until then a feature refuses its own use". The registry is task T018-080 and is not built. The feature already exists in the code behind a setting of each process (`SAGAT_RESET_CANCEL_SOURCE_ENABLED`, read by both, as `SAGAT_SCHEDULES_ENABLED` and `SAGAT_BATCHES_ENABLED` are). The consequence of a mismatch is not symmetric:
 
 - on in the control plane and off in every engine: the request still cancels the customer's run and answers 202, and nothing makes the replacement until an engine's flag is turned on (G1989); the cancellation cannot be taken back;
 - on in an engine and off in the control plane: the entries that exist are completed, new requests are refused with `RESET_CANCEL_SOURCE_NOT_AVAILABLE`, and nothing is lost.
@@ -39,13 +39,13 @@ Bad: the combination of the control plane on and every engine off is possible an
 
 ## Evidence
 
-`specs/018-schedules-bulk-operations/research.md` D2001 (the quota and the order), D2002 (the setting), D2009 (the pure function of the passes), G1989 (the mismatch), G1993 (no barrier test of the order across ADR-0050 yet; T018-012 stays open); `docs/runbooks/run-reset.md` section 4.2.
+`docs/specs/018-schedules-bulk-operations/research.md` D2001 (the quota and the order), D2002 (the setting), D2009 (the pure function of the passes), G1989 (the mismatch), G1993 (no barrier test of the order across ADR-0050 yet; T018-012 stays open); `docs/runbooks/run-reset.md` section 4.2.
 
 ## Amendments
 
 - **2026-11-08 (T018-080).** The instance-capability registry exists: migration `20270113000000_instance_registry`, the
   registration of the control plane and of the engine before they serve, the heartbeat, the epoch check and the activation
-  functions (`docs/runbooks/instance-registry.md`; decisions D2013 to D2022 of `specs/018-schedules-bulk-operations/research.md`).
+  functions (`docs/runbooks/instance-registry.md`; decisions D2013 to D2022 of `docs/specs/018-schedules-bulk-operations/research.md`).
   It exists for `schedules-v1` (feature 018, the handover of the cron triggers, T018-061), `access-narrowing-v1` (029) and
   `payload-encoding-v1` (031). **It does not yet carry `CANCEL_SOURCE`**: no capability is defined for it and the engine does
   not list one, so the two flags of decision 1, the order of decision 2 and the prohibition of decision 4 stand as written until a

@@ -10,7 +10,7 @@
 The platform's identity is a membership `(tenant, subject, role)`. Feature 029 adds groups, custom roles and folders,
 and refused claim-based groups: "Token group or role claims MUST NOT confer any permission", because a claim cannot be
 revoked before the token expires and is not visible to an administrator. It wrote a contract a future source must meet
-(`specs/029-custom-roles-folders/contracts/group-source.md`). Feature 016 recorded that there is no supported way to
+(`docs/specs/029-custom-roles-folders/contracts/group-source.md`). Feature 016 recorded that there is no supported way to
 add a member (Gap 290).
 
 Design 013 brings people from each organization's identity provider, by sign-in (OIDC, SAML) and by provisioning
@@ -79,5 +79,5 @@ they leave.
 ## Evidence
 
 The membership model is read from `crates/infra-postgres/migrations/20261008000000_identity.up.sql` and
-`crates/application/src/identity.rs`; the contract from `specs/029-custom-roles-folders/contracts/group-source.md`, on
+`crates/application/src/identity.rs`; the contract from `docs/specs/029-custom-roles-folders/contracts/group-source.md`, on
 `develop` at 2026-11-24. The planned tests are listed under **Enforced by**; none exists yet.

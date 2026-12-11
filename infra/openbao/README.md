@@ -9,7 +9,7 @@ Operator scripts, local private fixtures, production chart values and scoped cap
 - `prepare-development.py --directory --namespace-id [--namespace-slug]` creates the local TLS/database/runner fixture. `bootstrap-development.py --directory [--address --idp --tenant]` initializes/unseals it and refreshes scoped tokens. [prepare-development.py:parser] [bootstrap-development.py:parser]
 - `bootstrap-kubernetes.py` configures KV v2, Kubernetes authentication, policies and workload roles through `main`; it accepts address, CA, token file, namespace, fullname and Kubernetes host flags. [bootstrap-kubernetes.py:main]
 - `fetch-chart.py OUTPUT.tgz` fetches chart `VERSION` and validates `SHA256`; `render-network.py` prints NetworkPolicy JSON from explicit Kubernetes CIDRs, port and namespace. [fetch-chart.py:VERSION] [fetch-chart.py:SHA256] [render-network.py:parser]
-- `production-values.yaml` supplies the reviewed chart settings; the [policy contracts](./policies/README.md) list management, runtime and cleanup grants.
+- `production-values.yaml` supplies the reviewed chart settings; the [policy contracts](policies/README.md) list management, runtime and cleanup grants.
 
 ## Invariants
 

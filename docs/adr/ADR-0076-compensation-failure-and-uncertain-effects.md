@@ -1,7 +1,7 @@
 # ADR-0076: Compensation failure and uncertain effects require explicit recovery authority
 
 **Status:** ACCEPTED 2026-11-01 for decisions 1–3, 5 and 7 (delivery 1). Decisions 4 and 6 (qualification) stay proposed until US04.
-**Decided by:** The product owner: S1-B/S2-B direction, then implementation and adoption authorized on 2026-11-01 (`docs/owner-decisions.md`, items 1 and 3).
+**Decided by:** The product owner: S1-B/S2-B direction, then implementation and adoption authorized on 2026-11-01 (`docs/project/owner-decisions.md`, items 1 and 3).
 **Refines / supersedes:** Refines ADR-0004, ADR-0005, ADR-0010 and ADR-0030; no complete supersession
 **Enforced by:** `crates/domain/tests/execution_properties.rs` (only succeeded originals enter a plan; no terminal run with an open compensation); `crates/domain/tests/sagas.rs` and `scoped_compensation.rs` (unknown-effect retry refused, `RECONCILIATION_NOT_FINAL`, stop/deadline keep review); `crates/domain/tests/legacy_replay.rs` (committed v0.1/v0.2 journals keep their meaning); `contract_rest_sagas_compensations` (409 `OUTCOME_UNRESOLVED` for every role); `integration_sagas_compensations` `stopping::*` and `review::*`; the six-SDK `compensation-safety` scenario; `crates/domain/tests/outcome_unknown_parity.rs` (domain, SQL and Studio code lists agree).
 
@@ -14,8 +14,8 @@ below. Existing ambiguity handling can retry ordinary forward work without looku
 compensation has no platform-derived reconciler. A stable key alone does not prove provider safety.
 
 The owner approved the product direction, not runtime correctness or a financial release.
-[Feature 037](../../specs/037-compensation-safety/spec.md) defines the target requirements and
-[research](../../specs/037-compensation-safety/research.md) records approval and design dependencies.
+[Feature 037](../specs/037-compensation-safety/spec.md) defines the target requirements and
+[research](../specs/037-compensation-safety/research.md) records approval and design dependencies.
 
 ## Decision
 
@@ -82,7 +82,7 @@ this is a refinement of safety conditions, not a rewrite of historical implement
 
 Delivery-1 evidence (domain, REST/gRPC contract, PostgreSQL integration and fault, six-SDK
 conformance, Studio) is recorded in the
-[validation report](../../specs/037-compensation-safety/validation-report.md); the legacy-replay
+[validation report](../specs/037-compensation-safety/validation-report.md); the legacy-replay
 tests were seen failing against the stricter reducer before it was relaxed. No provider evidence or
 performance benchmark exists. *Historical baseline:* 60 saga and 34 scoped
 compensation domain tests passed on 2026-11-01, before this target was implemented. Named characterization tests

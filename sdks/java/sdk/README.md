@@ -8,7 +8,7 @@ Java library artifact and its production source tree. [pom.xml:sagat-octopus-orc
 
 - Maven artifact dev.sagatoctopusorchestrator:sagat-octopus-orchestrator-sdk declares automatic module name dev.sagatoctopusorchestrator.sdk. [pom.xml:artifactId] [pom.xml:Automatic-Module-Name]
 
-- [src](./src/README.md) — component contract.
+- [src](src/README.md) — component contract.
 
 ## Invariants
 

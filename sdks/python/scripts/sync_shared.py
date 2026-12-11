@@ -1,6 +1,6 @@
 """Copies what the SDKs share with the repository and regenerates what is derived from it.
 
-* ``proto/worker.proto`` is a copy of ``specs/001-platform-foundation/contracts/worker.proto``.
+* ``proto/worker.proto`` is a copy of ``contracts/worker.proto``.
 * ``sagat_octopus_orchestrator/_proto/worker_pb2*.py`` are generated from that copy with ``grpcio-tools``
   and committed, so that a consumer needs no ``protoc``.
 * ``sagat_octopus_orchestrator/_catalog.py`` is the error catalog ``sdks/error-catalog.json`` as Python.

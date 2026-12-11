@@ -31,4 +31,4 @@ Three 0.3.0 designs add a fleet requirement that publication must hold and whose
 
 ## Evidence
 
-Design 054, Technical Plan 15 and Task 054-18 (`docs/designs/054-buffered-signals.md`), and its review reports (`docs/designs/054-buffered-signals.reviews/2026-11-26/`); design 044 section 14 and Decision 044-206 (branch `feature/044-workflow-as-code`); design 045 Technical Plan 13; `crates/infra-postgres/migrations/20270113000000_instance_registry.up.sql` (`platform_requirements_guard`, `platform_requirement_remove`).
+Design 054, Technical Plan 15 and Task 054-18 (`docs/specs/054-buffered-signals/design.md`), and its review reports (`docs/designs/054-buffered-signals.reviews/2026-11-26/`); design 044 section 14 and Decision 044-206 (branch `feature/044-workflow-as-code`); design 045 Technical Plan 13; `crates/infra-postgres/migrations/20270113000000_instance_registry.up.sql` (`platform_requirements_guard`, `platform_requirement_remove`).

@@ -3,7 +3,7 @@
 Configure a namespace connection once and reuse it through the five SDKs, Studio workflows,
 ad hoc steps/workflows and probes. Credentials are stored in OpenBao and resolved only for an
 authorized managed attempt. See [execution](../guides/managed-database-executions.md),
-[SDK examples](../guides/managed-database-sdk.md) and the [delivery evidence](../../specs/017-database-connections/verification.md).
+[SDK examples](../guides/managed-database-sdk.md) and the [delivery evidence](../specs/017-database-connections/verification.md).
 
 ## Configure a connection in Studio
 
@@ -38,7 +38,7 @@ Migration requires the old keyring and OpenBao. After cutover, provider failure 
 local authority. Rotating a stored credential does not update the PostgreSQL account itself.
 
 Deployment variables, short-lived token-file requirements and receipt binding-key handling are in
-`specs/017-database-connections/contracts/openbao.md`. See [production bootstrap/cleanup/network profiles](openbao.md) and
+`docs/specs/017-database-connections/contracts/openbao.md`. See [production bootstrap/cleanup/network profiles](openbao.md) and
 [rotation/migration/backup/restore](database-recovery.md) before operating the integration.
 
 ## Reproduce the catalog happy/failure journey

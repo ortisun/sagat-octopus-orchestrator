@@ -108,10 +108,10 @@ new numbers (`maxMarks`, the held-bytes quota, `maxHoldMs`, `admissionGraceMs`) 
 
 ## Evidence
 
-None yet. Design: `docs/designs/042-stream-operators.md` (FR-042-013 to FR-042-024, FR-042-029, FR-042-030, SC-042-001,
-SC-042-002, SC-042-006, SC-042-007, Technical Plan sections 4 to 8); registers: `specs/042-stream-operators/research.md`
+None yet. Design: `docs/specs/042-stream-operators/design.md` (FR-042-013 to FR-042-024, FR-042-029, FR-042-030, SC-042-001,
+SC-042-002, SC-042-006, SC-042-007, Technical Plan sections 4 to 8); registers: `docs/specs/042-stream-operators/research.md`
 (D042-003 to D042-009, D042-011, D042-014, D042-029 to D042-037; G042-002, G042-005 to G042-007, G042-011). Feature
-022: `specs/022-flow-control-step-policies/spec.md` (US07, FR-022-041, FR-022-042), its D022-018, and ADR-0088.
+022: `docs/specs/022-flow-control-step-policies/spec.md` (US07, FR-022-041, FR-022-042), its D022-018, and ADR-0088.
 
 ## Revision of 2026-11-27 (design 042, architecture review of the third revision)
 

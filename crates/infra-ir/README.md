@@ -7,7 +7,7 @@ sagat-infra-ir converts JSON workflow IR into validated domain models, canonical
 ## Interface
 
 - JsonIrCodec, JsonEvaluator, declared-operation evaluators, payload projection, database-result validation and CronCalendar expose the IR boundary. [src/lib.rs:JsonIrCodec] [src/evaluator.rs:JsonEvaluator] [src/operation_evaluator.rs:JsonDeclaredOperationEvaluator] [src/payload_projection.rs:JsonPayloadProjector] [src/cron.rs:CronCalendar]
-- [src](./src/README.md) — JSON IR boundary for schema validation, capability-gated conversion, canonical digests, classification, bounded expressions/declared operations, payload projection, database results and document diffing. [src/lib.rs:JsonIrCodec]
+- [src](src/README.md) — JSON IR boundary for schema validation, capability-gated conversion, canonical digests, classification, bounded expressions/declared operations, payload projection, database results and document diffing. [src/lib.rs:JsonIrCodec]
 
 ## Invariants
 

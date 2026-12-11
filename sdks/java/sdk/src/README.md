@@ -6,7 +6,7 @@ Directory boundary for main.
 
 ## Interface
 
-- [main](./main/README.md) — component contract.
+- [main](main/README.md) — component contract.
 
 ## Invariants
 

@@ -7,7 +7,7 @@ sagat-scheduler runs background passes over authoritative application storage po
 ## Interface
 
 - Scheduler::tick, primitive advances, event/outbound delivery, outbox dispatch, shard placement, monitoring and telemetry projection compose background work. Private passes advance collection controls/waits/timers. [src/passes.rs:Scheduler::tick] [src/events.rs:EventDispatcher] [src/outbox.rs:OutboxDispatcher] [src/shards.rs:Keeper] [src/telemetry.rs:TelemetryProjector] [src/passes/collection_controls.rs:Scheduler::advance_collection_control] [src/passes/collection_event_waits.rs:Scheduler::advance_collection_event_wait] [src/passes/collection_timers.rs:Scheduler::advance_collection_local]
-- [src](./src/README.md) — Background orchestration over authoritative storage ports: fair candidate selection, fenced transitions, event/outbound delivery, outbox publication, shard placement, monitoring, child coordination and journal-backed telemetry. Scheduler::tick refreshes placement before each ordered pass; it does not add a capacity-transfer runtime loop. [src/deliveries.rs:DeliverySettings]
+- [src](src/README.md) — Background orchestration over authoritative storage ports: fair candidate selection, fenced transitions, event/outbound delivery, outbox publication, shard placement, monitoring, child coordination and journal-backed telemetry. Scheduler::tick refreshes placement before each ordered pass; it does not add a capacity-transfer runtime loop. [src/deliveries.rs:DeliverySettings]
 
 ## Invariants
 

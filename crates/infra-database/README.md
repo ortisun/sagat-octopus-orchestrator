@@ -7,7 +7,7 @@ sagat-infra-database executes bounded PostgreSQL operations for the isolated dat
 ## Interface
 
 - PostgresExecutor, NetworkPolicy and validate_statement expose execution, pinned destinations and the accepted SQL subset. [src/executor.rs:PostgresExecutor] [src/network.rs:NetworkPolicy] [src/statement.rs:validate_statement]
-- [src](./src/README.md) — Isolated PostgreSQL target execution with a restricted SQL subset, pinned destination/TLS, bounded wire/results and typed failures. [src/error.rs:ExecutionError]
+- [src](src/README.md) — Isolated PostgreSQL target execution with a restricted SQL subset, pinned destination/TLS, bounded wire/results and typed failures. [src/error.rs:ExecutionError]
 
 ## Invariants
 

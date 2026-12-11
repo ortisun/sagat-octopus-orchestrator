@@ -2,7 +2,7 @@
 
 For the people who run the platform and for operators who answer "why did, or did not, this schedule start a run". It says how a schedule is turned on, what the engine does with it, what to look at when it misbehaves, and what is not built yet.
 
-Design: [ADR-0050](../adr/ADR-0050-many-run-operations-admit-under-stable-keys-and-never-buffer-or-reopen.md); decisions, gaps and owner questions: [`specs/018-schedules-bulk-operations/research.md`](../../specs/018-schedules-bulk-operations/research.md). The batch half of the feature is in [`batch-operations.md`](batch-operations.md).
+Design: [ADR-0050](../adr/ADR-0050-many-run-operations-admit-under-stable-keys-and-never-buffer-or-reopen.md); decisions, gaps and owner questions: [`docs/specs/018-schedules-bulk-operations/research.md`](../specs/018-schedules-bulk-operations/research.md). The batch half of the feature is in [`batch-operations.md`](batch-operations.md).
 
 ## 1. What a schedule is
 
@@ -55,7 +55,7 @@ To find who holds an id an action found taken: `GET /namespaces/{id}/business-id
 | engine | `SAGAT_SCHEDULES_ROUND_ACTIONS` | 100 (1 to 1,000) | steps one round takes over all its schedules and backfills; the next round carries on |
 | engine | `SAGAT_SCHEDULES_POLL_MS` | 1000 | pause when a round found nothing |
 
-The development stack passes all of these from `infra/docker/.env` to both services, so one line changes a setting in both places (`SAGAT_SCHEDULES_ENABLED=false` turns schedules off; see section 1 of the [quickstart of the feature](../../specs/018-schedules-bulk-operations/quickstart.md#1-prerequisites)).
+The development stack passes all of these from `infra/docker/.env` to both services, so one line changes a setting in both places (`SAGAT_SCHEDULES_ENABLED=false` turns schedules off; see section 1 of the [quickstart of the feature](../specs/018-schedules-bulk-operations/quickstart.md#1-prerequisites)).
 
 With the routes on and the engine off, schedules can be written and never fire: the lag gauge (section 4) grows. A round shares its `SAGAT_SCHEDULES_BATCH` between the tenants that have schedules due the same way as the passes of the runs ([`scaling.md`](scaling.md)), so one tenant's backlog does not hold back the others; `SAGAT_SCHEDULER_DISCOVERY_REST_MS` rests the search for other tenants.
 

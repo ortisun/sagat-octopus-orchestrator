@@ -8,7 +8,7 @@ Independent non-publishable consumer Cargo workspace. [Cargo.toml:workspace]
 
 - Package sagat-rust-clean-consumer depends on the SDK through a local parent path. [Cargo.toml:name] [Cargo.toml:dependencies]
 
-- [src](./src/README.md) — component contract.
+- [src](src/README.md) — component contract.
 
 ## Invariants
 

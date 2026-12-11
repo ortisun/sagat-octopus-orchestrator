@@ -3,7 +3,7 @@
 **Status:** Accepted direction (owner decision, 2026-10-16); implemented in feature 016 and merged
 into the 0.2.0 checkpoint on 2026-10-26 after the final integration gates passed. Canary,
 compatibility, browser, SDK and release evidence is recorded in
-[the release-gate record](../../specs/016-payload-classification/release-gates-2026-10-25.md).
+[the release-gate record](../specs/016-payload-classification/release-gates-2026-10-25.md).
 ADR-0040 preserves the eight unfinished feature-014 tasks and the existing runtime boundaries.
 
 **Refined by:** the one `pii`-egress rule of feature 020 (Decision D1617, decided under O1081 on 2026-11-24, delegate (OD-2026-11-24-4)): a `pii` value may leave the platform (a 020 sink or archive, a 025 model provider or tool server, a 026 channel, a 031 codec endpoint) only to a destination whose revision declares a ceiling at or above `pii`, set by an administrator who holds the reveal grant; the grant is checked again at each delivery or batch; a revocation pauses the destination; each delivery or batch is audited; `secret` never leaves.
@@ -58,7 +58,7 @@ credential heuristic cannot decide what is safe to show: a secret can be any str
 
 ## Addendum, 2026-10-17: answers of the owner to the feature 016 specification
 
-The specification in `specs/016-payload-classification/` filled the points this ADR leaves to it. The
+The specification in `docs/specs/016-payload-classification/` filled the points this ADR leaves to it. The
 owner answered the four product questions on 2026-10-17; none changes the decision above.
 
 - **Grant mechanism (D275).** `payload:reveal-pii` is granted through a per-namespace grant list managed by

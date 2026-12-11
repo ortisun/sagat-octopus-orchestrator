@@ -47,7 +47,7 @@ and left six items open (design 039, The Problem). Nesting cannot be activated u
    requirement; the tenant unit of an iteration that owns a group is released by the `Finish` that retires the group.
 5. **Receipts are bounded:** per group the latest 16 and those younger than 24 hours are kept; the audit record of each
    transfer is the permanent evidence.
-6. **The worker's lock sequence is a checked file**, `specs/039-nested-collections/contracts/worker-lock-sequence.json`,
+6. **The worker's lock sequence is a checked file**, `docs/specs/039-nested-collections/contracts/worker-lock-sequence.json`,
    verified against ordered markers in the code, together with the rule that every `capacity_groups` row lock carries
    `NOWAIT` or `SKIP LOCKED`.
 7. **Activation is a registry requirement**, `nested-collections-v1`, recorded only after every condition of ADR-0075's
@@ -72,5 +72,5 @@ the history.
 
 ## Evidence
 
-Design 039 (`docs/designs/039-nested-collections.md`), ADR-0075 and ADR-0078, feature 014's
-`specs/014-workflow-primitives/capacity-*.md` and research Decisions 701 to 715.
+Design 039 (`docs/specs/039-nested-collections/design.md`), ADR-0075 and ADR-0078, feature 014's
+`docs/specs/014-workflow-primitives/capacity-*.md` and research Decisions 701 to 715.

@@ -6,7 +6,7 @@ Directory boundary for sagat_octopus_orchestrator.
 
 ## Interface
 
-- [sagat_octopus_orchestrator](./sagat_octopus_orchestrator/README.md) — component contract.
+- [sagat_octopus_orchestrator](sagat_octopus_orchestrator/README.md) — component contract.
 
 ## Invariants
 

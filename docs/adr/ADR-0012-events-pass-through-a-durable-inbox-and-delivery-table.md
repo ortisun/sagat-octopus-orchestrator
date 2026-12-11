@@ -8,7 +8,7 @@ ADR-0002 makes PostgreSQL the authority and the outbox the way to tell the outsi
 
 1. Where does an incoming event live between "the provider was told 202" and "a run started"? A queue in front of the database would make the 202 a promise that a different system keeps.
 2. How is an event delivered to a run *once* when the matcher can crash between starting the run and recording that it did?
-3. `specs/004-events-webhooks-messaging/plan.md` proposes the crates `crates/events` and `crates/connectors`. Broker clients (rdkafka-class libraries, an SQS client, `async-nats`) bring sockets and protocol state; the architecture rules (AGENTS.md, rule 5) keep those out of the domain.
+3. `docs/specs/004-events-webhooks-messaging/design.md` proposes the crates `crates/events` and `crates/connectors`. Broker clients (rdkafka-class libraries, an SQS client, `async-nats`) bring sockets and protocol state; the architecture rules (AGENTS.md, rule 5) keep those out of the domain.
 
 ## Decision
 

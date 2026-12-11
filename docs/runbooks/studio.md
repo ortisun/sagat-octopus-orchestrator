@@ -1,8 +1,8 @@
 # Runbook: the Studio (feature 007)
 
 For the people who run the platform and for the people who use the Studio. Design: [ADR-0016](../adr/ADR-0016-the-studio-is-a-same-origin-app-over-the-rest-api-that-follows-runs-by-journal-sequence.md);
-decisions and gaps: [`specs/007-workflow-studio/research.md`](../../specs/007-workflow-studio/research.md); the contract: the operations
-marked `x-implemented: '007'` in `specs/001-platform-foundation/contracts/openapi.yaml`.
+decisions and gaps: [`docs/specs/007-workflow-studio/research.md`](../specs/007-workflow-studio/research.md); the contract: the operations
+marked `x-implemented: '007'` in `contracts/openapi.yaml`.
 
 ## 1. What it is
 
@@ -96,12 +96,12 @@ WCAG 2.2 AA is the target (D148, G146): every action has a keyboard route, statu
 `prefers-reduced-motion`, and `forced-colors` is supported. It is checked by automated runs of axe-core over the main pages in the browser journeys and by a keyboard
 walkthrough in them; it has **not** been tested by people using a screen reader. Report a barrier as a defect.
 
-The [visual-direction record](../../specs/007-workflow-studio/design/README.md) documents accessible deviations from the prototype.
+The [visual-direction record](../specs/007-workflow-studio/design/README.md) documents accessible deviations from the prototype.
 Shared tokens supply light, dark and forced-colour roles, with locally bundled Geist fonts and system fallbacks. The browser
 checks now include light, dark and forced colours, plus 320px reflow checks; their latest outcome and any outstanding failures
-are recorded in [the quickstart](../../specs/007-workflow-studio/quickstart.md#visual-direction-validation--2026-10-11).
+are recorded in [the quickstart](../specs/007-workflow-studio/quickstart.md#visual-direction-validation--2026-10-11).
 All 18 executed final browser journeys passed; US02 remains excluded from the local partial run. The
-[ten preserved captures](../../specs/007-workflow-studio/design/README.md#owner-review-captures--2026-10-11) support owner review;
+[ten preserved captures](../specs/007-workflow-studio/design/README.md#owner-review-captures--2026-10-11) support owner review;
 automated screenshots do not complete visual acceptance.
 
 ## 6. What is not built

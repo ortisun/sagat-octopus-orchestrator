@@ -275,10 +275,10 @@ commit latency on a declared environment; Task 024-066), failure tests (the moun
 executing from `/out`, filling `/out` past `size=`, the crash matrix of Success criterion 024-006) and
 the operational cost of the image, the data deployments, the warehouse deployment and retention. Also
 required: the tests named in **Enforced by**, the sandbox canaries of Success criterion 024-004 and
-the concurrency rounds of Success criterion 024-005, recorded in `specs/024-data-engines-pipelines/`.
-Design: [spec](../../specs/024-data-engines-pipelines/spec.md),
-[research](../../specs/024-data-engines-pipelines/research.md) (Decisions 1242, 1243, 1254–1262, 1265,
+the concurrency rounds of Success criterion 024-005, recorded in `docs/specs/024-data-engines-pipelines/`.
+Design: [spec](../specs/024-data-engines-pipelines/spec.md),
+[research](../specs/024-data-engines-pipelines/research.md) (Decisions 1242, 1243, 1254–1262, 1265,
 1267, 1269, 1279 and 024-001 to 024-015),
-[data runtime contract](../../specs/024-data-engines-pipelines/contracts/data-runtime.md).
+[data runtime contract](../specs/024-data-engines-pipelines/contracts/data-runtime.md).
 External sources: <https://duckdb.org/docs/2.0/operations_manual/securing_duckdb/overview.html>,
 <https://www.windmill.dev/docs/core_concepts/pipelines>.

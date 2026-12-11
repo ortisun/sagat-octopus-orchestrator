@@ -1,6 +1,6 @@
 # Runbook: events, webhooks and messaging (feature 004)
 
-For the people who connect the platform to the outside world: providers that post events, brokers that carry them, and receivers that want to hear what the platform did. It covers how to set each of them up, how to sign and verify, what the platform does when something is down, and what to look at. Design: [`docs/adr/ADR-0012-events-pass-through-a-durable-inbox-and-delivery-table.md`](../adr/ADR-0012-events-pass-through-a-durable-inbox-and-delivery-table.md); decisions and gaps: [`specs/004-events-webhooks-messaging/research.md`](../../specs/004-events-webhooks-messaging/research.md); the message contracts: [`events.asyncapi.yaml`](../../specs/001-platform-foundation/contracts/events.asyncapi.yaml) and [`docs/event-schema-evolution.md`](../event-schema-evolution.md); the engine's own runbook: [`execution-engine.md`](execution-engine.md).
+For the people who connect the platform to the outside world: providers that post events, brokers that carry them, and receivers that want to hear what the platform did. It covers how to set each of them up, how to sign and verify, what the platform does when something is down, and what to look at. Design: [`docs/adr/ADR-0012-events-pass-through-a-durable-inbox-and-delivery-table.md`](../adr/ADR-0012-events-pass-through-a-durable-inbox-and-delivery-table.md); decisions and gaps: [`docs/specs/004-events-webhooks-messaging/research.md`](../specs/004-events-webhooks-messaging/research.md); the message contracts: [`events.asyncapi.yaml`](../../contracts/events.asyncapi.yaml) and [`docs/architecture/event-schema-evolution.md`](../architecture/event-schema-evolution.md); the engine's own runbook: [`execution-engine.md`](execution-engine.md).
 
 ## 0. What is promised, and what is not
 
@@ -220,7 +220,7 @@ The tenant pending-backlog cap remains approximate under concurrent distinct adm
 
 ## 7. Known gaps
 
-The honest list, with the reasons, is in [`research.md`](../../specs/004-events-webhooks-messaging/research.md) (G73–G95). The ones that matter to an operator:
+The honest list, with the reasons, is in [`research.md`](../specs/004-events-webhooks-messaging/research.md) (G73–G95). The ones that matter to an operator:
 
 - **No ordering** between events (G74).
 - **The pre-authentication flood limiter remains in memory, per replica and endpoint**; accepted-event namespace/source rates are now durable. Traffic that has not proved anything draws on the endpoint's attempt budget, so anyone who knows the URL can make an endpoint answer `429` to its provider for a while (G78). Put a proxy with its own limits in front of `/v1/webhooks`.

@@ -10,9 +10,9 @@ The child contracts define the source boundaries in this directory.
 
 ## Subdirectories & Boundaries
 
-- [docker](./docker/README.md) — Local Compose deployment and database initialization.
-- [dr](./dr/README.md) — Disposable restore/failover drill and journal digests.
-- [openbao](./openbao/README.md) — OpenBao fixtures, chart bootstrap and scoped policies.
+- [docker](docker/README.md) — Local Compose deployment and database initialization.
+- [dr](dr/README.md) — Disposable restore/failover drill and journal digests.
+- [openbao](openbao/README.md) — OpenBao fixtures, chart bootstrap and scoped policies.
 
 ## Invariants
 

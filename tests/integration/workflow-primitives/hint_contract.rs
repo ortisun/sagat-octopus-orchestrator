@@ -16,7 +16,7 @@ fn hints() -> &'static BTreeMap<String, Hint> {
     static HINTS: OnceLock<BTreeMap<String, Hint>> = OnceLock::new();
     HINTS.get_or_init(|| {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../specs/001-platform-foundation/contracts/events.asyncapi.yaml");
+            .join("../contracts/events.asyncapi.yaml");
         let source = std::fs::read_to_string(path).expect("canonical AsyncAPI exists");
         let document: Value = serde_saphyr::from_str(&source).expect("AsyncAPI is YAML");
         let mut hints = BTreeMap::new();

@@ -380,9 +380,9 @@ are resolved by the separate managed executor.
 
 - SagatOctopusOrchestrator.Sdk 0.2.0 targets net8.0/net10.0 and packages its README/license plus an embedded error catalog; protocol client types are internal. [src/SagatOctopusOrchestrator.Sdk/SagatOctopusOrchestrator.Sdk.csproj:Version] [src/SagatOctopusOrchestrator.Sdk/SagatOctopusOrchestrator.Sdk.csproj:TargetFrameworks] [src/SagatOctopusOrchestrator.Sdk/SagatOctopusOrchestrator.Sdk.csproj:PackageReadmeFile]
 
-- [proto](./proto/README.md) — component contract.
-- [scripts](./scripts/README.md) — component contract.
-- [src](./src/README.md) — component contract.
+- [proto](proto/README.md) — component contract.
+- [scripts](scripts/README.md) — component contract.
+- [src](src/README.md) — component contract.
 
 ## Invariants
 

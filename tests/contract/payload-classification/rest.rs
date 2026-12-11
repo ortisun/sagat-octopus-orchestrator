@@ -18,7 +18,7 @@ enum Outcome {
 fn request_validator() -> jsonschema::Validator {
     let openapi: Value = serde_saphyr::from_str(
         &fs::read_to_string(
-            super::repository_root().join("specs/001-platform-foundation/contracts/openapi.yaml"),
+            super::repository_root().join("contracts/openapi.yaml"),
         )
         .expect("canonical OpenAPI exists"),
     )

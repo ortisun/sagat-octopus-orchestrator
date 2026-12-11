@@ -4,7 +4,7 @@
 **Decided by:** agent proposal (2026-10-26); revised after independent architecture review (2026-10-27); accepted on 2026-11-24, delegate (Owner decision 2026-11-24-4), Owner decision 2026-11-24-507, after the owner decided the constitution amendment it needed (Owner decision 2026-11-24-2: "single region" becomes one writable region per cell with fenced failover, constitution 5.0.0). Reason: of the five options it weighs, it is the only one that keeps one authority per cell, reuses the lease and fence model, and needs no consensus service of the platform's own; waiting for the evidence before accepting would leave the build without a fixed design while the evidence can only come from the build
 **Refines / supersedes:** Would supersede [ADR-0009](ADR-0009-single-region-first.md) in part once accepted (the single-region constraint, for a cell that declares standby regions; in-region HA and the deferral of active-active stand). Refines [ADR-0020](ADR-0020-the-scheduler-is-sharded-by-run-and-owned-by-lease-with-a-fence.md) (the fence also checks the region epoch). Builds on ADR-0002, ADR-0004, ADR-0012, ADR-0017, ADR-0025.
 **Superseded in part by:** [ADR-0130](ADR-0130-postgresql-high-availability-is-a-reference-topology-with-synchronous-quorum-and-one-moving-address.md) (proposed, design 048): the waited write on every replay path and the barrier on reconnect of decision 6 (FR-032-009 (b) and (d)) are replaced by ADR-0130's decisions 4 and 5, decision 4's read-only role guard moves into ADR-0130's confirmation, and the consequence "no unlogged tables" admits `server_incarnation`, which holds no state of record; this takes effect when ADR-0130 is accepted
-**Enforced by:** pending — the tests that must exist before acceptance of the implementation are named in [specs/032-multi-region-failover/tasks.md](../../specs/032-multi-region-failover/tasks.md): T032-020 (activation is one transaction, crash at every statement), T032-021 (epoch fence with a negative control), T032-023 and T032-058 (region loss mid-commit, cancelled synchronous wait, restart of the former primary, and acknowledgments through replays, duplicates and reads), T032-059 (an epoch-unaware binary cannot take a lease or write), T032-062 (in-region failover inside a two-region cell), T032-060 (tombstones downstream), T032-009 (no unlogged table or sequence), T032-045 (region drill fails on acknowledged loss in `sync_quorum`).
+**Enforced by:** pending — the tests that must exist before acceptance of the implementation are named in [docs/specs/032-multi-region-failover/plan.md](../specs/032-multi-region-failover/plan.md): T032-020 (activation is one transaction, crash at every statement), T032-021 (epoch fence with a negative control), T032-023 and T032-058 (region loss mid-commit, cancelled synchronous wait, restart of the former primary, and acknowledgments through replays, duplicates and reads), T032-059 (an epoch-unaware binary cannot take a lease or write), T032-062 (in-region failover inside a two-region cell), T032-060 (tombstones downstream), T032-009 (no unlogged table or sequence), T032-045 (region drill fails on acknowledged loss in `sync_quorum`).
 
 ## Context
 
@@ -163,10 +163,10 @@ kept as it was proposed.
 
 ## Evidence
 
-None yet; the decision is accepted and its evidence is the release gate of feature 032 (Status). Design and sources: [spec](../../specs/032-multi-region-failover/spec.md),
-[research](../../specs/032-multi-region-failover/research.md) (D1560–D1599, G1560–G1584, PostgreSQL
+None yet; the decision is accepted and its evidence is the release gate of feature 032 (Status). Design and sources: [spec](../specs/032-multi-region-failover/spec.md),
+[research](../specs/032-multi-region-failover/research.md) (D1560–D1599, G1560–G1584, PostgreSQL
 synchronous replication documentation and source, Temporal and Windmill failover semantics),
-[plan](../../specs/032-multi-region-failover/plan.md). Acceptance of the implementation requires the
+[plan](../specs/032-multi-region-failover/design.md). Acceptance of the implementation requires the
 failure tests listed under **Enforced by**, the region drill report
 (`tests/performance/reports/multi-region-failover.md`) with its environment and failures, and the
 commit-latency benchmark of both modes.

@@ -18,7 +18,7 @@ fn canonical() -> &'static Validator {
     static VALIDATOR: OnceLock<Validator> = OnceLock::new();
     VALIDATOR.get_or_init(|| {
         let schema = read_json(
-            &repository_root().join("specs/001-platform-foundation/contracts/workflow.schema.json"),
+            &repository_root().join("contracts/workflow.schema.json"),
         );
         jsonschema::options()
             .build(&schema)

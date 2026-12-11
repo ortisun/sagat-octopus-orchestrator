@@ -6,8 +6,8 @@ Directory boundary for java, proto.
 
 ## Interface
 
-- [java](./java/README.md) — component contract.
-- [proto](./proto/README.md) — component contract.
+- [java](java/README.md) — component contract.
+- [proto](proto/README.md) — component contract.
 
 ## Invariants
 

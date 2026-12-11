@@ -1092,7 +1092,7 @@ async fn the_sweep_switch_connects_the_services_as_the_runtime_role_and_only_the
 fn step_status_writer_inventory_is_explicit_before_capacity_activation() {
     let actual = extract_all().step_status_writers;
     let path =
-        repository().join("specs/014-workflow-primitives/contracts/step-status-writers.json");
+        repository().join("docs/specs/014-workflow-primitives/contracts/step-status-writers.json");
     if std::env::var_os("SAGAT_UPDATE_STEP_WRITER_INVENTORY").is_some() {
         std::fs::write(
             &path,

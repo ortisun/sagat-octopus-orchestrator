@@ -2,8 +2,8 @@
 
 **Status:** Accepted (2026-11-24, delegate, OD-2026-11-24-4; revised before its merge by round 16 of the design review, Decision 006-068)
 **Decided by:** agent, delegate (OD-2026-11-24-4), on the coordinator's disposition of Major 1 of the round-15 architecture
-review of the delivery acknowledgement design (`specs/006-sdk-multilanguage/reviews/2026-11-21-delivery-ack/round-15/architecture.md`);
-the reasoning is Decision 006-067 of `specs/006-sdk-multilanguage/research.md`, and Decision 006-068 for the round-16 revision
+review of the delivery acknowledgement design (`docs/specs/006-sdk-multilanguage/reviews/2026-11-21-delivery-ack/round-15/architecture.md`);
+the reasoning is Decision 006-067 of `docs/specs/006-sdk-multilanguage/research.md`, and Decision 006-068 for the round-16 revision
 (rules 2, 3, 4 and 5; delegate, OD-2026-11-24-4). Reported to the owner afterwards, as
 OD-2026-11-24-4 asks.
 **Refines / supersedes:** **supersedes Architecture decision 0099 decision 9** for one case only: a hand-back of a lease under the
@@ -12,7 +12,7 @@ the clauses of decisions 2 and 7 of Architecture decision 0099 that repeat "its 
 does not count). Keeps Architecture decision 0098 decision 5 as built (Decision 006-089: from 1.8, a hand-back on a fleet that
 does not withdraw records nothing and answers `STALE_ATTEMPT`) and extends it to the fleet reasons that 1.8 adds. Every other part
 of Architecture decision 0099 decision 9 stands.
-**Enforced by:** to be built with Task 006-050 of `specs/006-sdk-multilanguage/tasks.md`: the unit test of the hand-back verdict
+**Enforced by:** to be built with Task 006-050 of `docs/specs/006-sdk-multilanguage/plan.md`: the unit test of the hand-back verdict
 over every reason of the fleet and of the lease; the root and scoped cases of Task 006-050 (each reason of the fleet answered
 `STALE_ATTEMPT` with nothing written and the lease then ended by the lost-lease pass with `expire_attempt`; each reason of the
 lease an ordinary failure; a hand-back past the expiry before the pass); the base's test
@@ -110,7 +110,7 @@ the requirement every 1.8 hand-back that this build receives lapses by this deci
 
 ## Evidence
 
-`specs/006-sdk-multilanguage/research.md` Decision 006-067, D006-080, D006-089, Decision 006-064 and Decision 006-045, and Gap
-006-033 and Gap 006-047; `specs/006-sdk-multilanguage/stream-completion.md`, "The hand-back at 1.8" and "The withdrawals";
+`docs/specs/006-sdk-multilanguage/research.md` Decision 006-067, D006-080, D006-089, Decision 006-064 and Decision 006-045, and Gap
+006-033 and Gap 006-047; `docs/specs/006-sdk-multilanguage/stream-completion.md`, "The hand-back at 1.8" and "The withdrawals";
 `sdks/SPEC.md` §6.2; the base's verdict function `hand_back_verdict` (`crates/application/src/worker/withdrawal.rs`) and its use
 in `crates/application/src/worker.rs`; the round-15 and round-16 architecture reviews.

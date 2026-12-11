@@ -16,7 +16,7 @@ fn validator() -> &'static Validator {
     static VALIDATOR: OnceLock<Validator> = OnceLock::new();
     VALIDATOR.get_or_init(|| {
         let path = super::repository_root()
-            .join("specs/001-platform-foundation/contracts/workflow.schema.json");
+            .join("contracts/workflow.schema.json");
         let source = std::fs::read_to_string(path).expect("canonical workflow schema exists");
         let schema: Value = serde_json::from_str(&source).expect("workflow schema is JSON");
         jsonschema::options()

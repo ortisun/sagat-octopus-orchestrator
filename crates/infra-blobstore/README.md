@@ -7,7 +7,7 @@ sagat-infra-blobstore implements memory, filesystem, S3-compatible and R2 blob s
 ## Interface
 
 - ObjectStoreBackend, BlobStoreConfig, BlobSettings and build_backend expose bounded put/get/delete configuration and behavior. [src/backend.rs:ObjectStoreBackend] [src/config.rs:BlobStoreConfig] [src/config.rs:BlobSettings] [src/backend.rs:build_backend]
-- [src](./src/README.md) — BlobBackend implementations for memory, local filesystem, S3-compatible storage and Cloudflare R2, with environment-derived settings and bounded multipart streaming. [src/backend.rs:ObjectStoreBackend]
+- [src](src/README.md) — BlobBackend implementations for memory, local filesystem, S3-compatible storage and Cloudflare R2, with environment-derived settings and bounded multipart streaming. [src/backend.rs:ObjectStoreBackend]
 
 ## Invariants
 

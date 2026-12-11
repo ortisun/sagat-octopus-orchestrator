@@ -1,6 +1,6 @@
 # ADR-0035 — Reusable database connections and managed execution
 
-Status: **Accepted — user approved implementation on 2026-10-16** | Date: 2026-10-16 | Feature: [017](../../specs/017-database-connections/spec.md)
+Status: **Accepted — user approved implementation on 2026-10-16** | Date: 2026-10-16 | Feature: [017](../specs/017-database-connections/spec.md)
 
 ## Context
 
@@ -37,7 +37,7 @@ do not establish a production capacity/SLO promise.
 - Preserve ADR-0001 domain/adapter boundaries, ADR-0002 transactions, ADR-0004 external effects, ADR-0006 isolated execution and ADR-0007 five-language parity.
 - Extend 001 contracts, 002 task/admission capabilities, 003 external-outcome integration, 006 builders/conformance, 007 connections/secrets/ad hoc/result UI, 008 instrumentation, 009 secret-provider/network/RBAC/quotas and 011 revision/promotion semantics in the approved implementation delivery.
 - ADR-0028 remains the default for general run inspection. Decision 10 requires a distinct accepted disclosure policy and corresponding dependent-document updates before implementation.
-- The unmerged `feature/013-otel-openbao` draft owns wider secret/key migration. Reconcile its identifiers and provider contracts; this decision does not accept that whole draft; the [reconciliation note](../../specs/017-database-connections/research.md#reconciliation-with-the-separate-013-draft) identifies the interfaces it must reuse.
+- The unmerged `feature/013-otel-openbao` draft owns wider secret/key migration. Reconcile its identifiers and provider contracts; this decision does not accept that whole draft; the [reconciliation note](../specs/017-database-connections/research.md#reconciliation-with-the-separate-013-draft) identifies the interfaces it must reuse.
 
 ## Alternatives considered
 
@@ -49,7 +49,7 @@ do not establish a production capacity/SLO promise.
 
 ## Review and verification gates
 
-This decision does not establish runtime guarantees without executed evidence. Implementation details and finite ceilings are recorded in the [plan](../../specs/017-database-connections/plan.md); pin provider/driver versions; specify token bootstrap, migration, private-network enforcement and default resource limits. Measure the dedicated executor's operational cost and resolution/pooling latency. Prove with real PostgreSQL/OpenBao: cross-tenant denial, provider/engine/target commit faults, DNS/TLS/route refusal, ambiguous writes, stale leases, cancellation races, failed compensation, restart, secret canaries, quota exhaustion and backup/restore. All five SDKs must execute the shared fixtures, and real-browser E2E must cover registration through ad hoc outcome.
+This decision does not establish runtime guarantees without executed evidence. Implementation details and finite ceilings are recorded in the [plan](../specs/017-database-connections/design.md); pin provider/driver versions; specify token bootstrap, migration, private-network enforcement and default resource limits. Measure the dedicated executor's operational cost and resolution/pooling latency. Prove with real PostgreSQL/OpenBao: cross-tenant denial, provider/engine/target commit faults, DNS/TLS/route refusal, ambiguous writes, stale leases, cancellation races, failed compensation, restart, secret canaries, quota exhaustion and backup/restore. All five SDKs must execute the shared fixtures, and real-browser E2E must cover registration through ad hoc outcome.
 
 
 ### Result disclosure implementation
@@ -60,6 +60,6 @@ validates complete content/digests under a 4MiB ceiling, and rechecks current me
 output identity in the per-read audit transaction. Object I/O occurs outside that transaction.
 The response is private/no-store. A native transport deadline and a permit retained through
 Hyper's response buffers bound slow consumers as well as backend I/O. See the
-[managed executor contract](../../specs/017-database-connections/contracts/managed-executor.md#audited-result-disclosure)
+[managed executor contract](../specs/017-database-connections/contracts/managed-executor.md#audited-result-disclosure)
 for the precise authorization and delivery boundary and
-[verification](../../specs/017-database-connections/verification.md) for executed tests.
+[verification](../specs/017-database-connections/verification.md) for executed tests.

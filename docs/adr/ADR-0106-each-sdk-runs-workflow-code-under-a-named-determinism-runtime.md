@@ -14,7 +14,7 @@ seeds in the spike), Go's map iteration and `select` are randomized (eight order
 custom scheduler, Java has no public custom scheduler for virtual threads, and a Node `vm` context with an ordinary
 contextified global leaks the host's objects (only `vm.constants.DONT_CONTEXTIFY` gives an in-context global). The
 runtime version, the dependencies, the time zone and the locale also change behaviour. The spikes are recorded in
-Decisions 044-041 and 044-053 of `specs/044-workflow-as-code/research.md`.
+Decisions 044-041 and 044-053 of `docs/specs/044-workflow-as-code/research.md`.
 
 ## Decision
 

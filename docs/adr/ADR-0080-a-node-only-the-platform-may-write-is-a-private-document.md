@@ -76,7 +76,7 @@ What the code does today (read, not assumed):
 
 ## Evidence
 
-- The review of D035-150, finding 1 (`specs/035-iceberg-write-steps/research.md`, D035-150, "History").
+- The review of D035-150, finding 1 (`docs/specs/035-iceberg-write-steps/research.md`, D035-150, "History").
 - `crates/infra-ir/src/lib.rs` (`validated_document`, `validated_stored_document`), `crates/infra-ir/src/schema.rs`,
   `crates/infra-postgres/src/execution.rs` (`definition`), `crates/infra-postgres/migrations/20261125000000_database_ad_hoc.up.sql`.
 - The tests named under **Enforced by**, which are written first and seen failing in the slice that builds this.

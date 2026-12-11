@@ -1,7 +1,7 @@
 # ADR-0100: Retired number: a fleet requirement may require another
 
 **Status:** Withdrawn (2026-11-21) before acceptance, folded into Architecture decision 0099 as its considered option 10; the number is retired so that no other branch takes it.
-**Decided by:** agent, delegate (Owner decision 2026-11-20-6), on the design reviewer's round-6 finding (Minor 5) and the architecture reviewer's round-7 confirmation (`specs/006-sdk-multilanguage/reviews/2026-11-21-delivery-ack/`).
+**Decided by:** agent, delegate (Owner decision 2026-11-20-6), on the design reviewer's round-6 finding (Minor 5) and the architecture reviewer's round-7 confirmation (`docs/specs/006-sdk-multilanguage/reviews/2026-11-21-delivery-ack/`).
 **Refines / supersedes:** none.
 **Enforced by:** review only: the record decides nothing.
 
@@ -35,5 +35,5 @@ registered binary without the liveness rule that the census at insert never sees
 
 ## Evidence
 
-Architecture decision 0099, decision 10 and considered option 10; Decision 006-047 of `specs/006-sdk-multilanguage/research.md`; the
-round-5, round-6 and round-7 reviews under `specs/006-sdk-multilanguage/reviews/2026-11-21-delivery-ack/`.
+Architecture decision 0099, decision 10 and considered option 10; Decision 006-047 of `docs/specs/006-sdk-multilanguage/research.md`; the
+round-5, round-6 and round-7 reviews under `docs/specs/006-sdk-multilanguage/reviews/2026-11-21-delivery-ack/`.

@@ -7,7 +7,7 @@ sagat-infra-expr is a pure bounded evaluator for a CEL-like subset and scalar te
 ## Interface
 
 - Compiled, Env, Template and public ceilings expose compile/evaluate/render operations. [src/eval.rs:Env] [src/eval.rs:Compiled] [src/template.rs:Template] [src/limits.rs:MAX_SOURCE_BYTES]
-- [src](./src/README.md) — Pure bounded evaluator for a small CEL-like subset and scalar templates. [src/error.rs:ExprError]
+- [src](src/README.md) — Pure bounded evaluator for a small CEL-like subset and scalar templates. [src/error.rs:ExprError]
 
 ## Invariants
 

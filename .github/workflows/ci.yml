@@ -591,19 +591,19 @@ jobs:
         with:
           node-version: "22"
       - name: OpenAPI lint
-        run: npx --yes @redocly/cli@1 lint specs/001-platform-foundation/contracts/openapi.yaml
+        run: npx --yes @redocly/cli@1 lint contracts/openapi.yaml
       - name: Protobuf compiles
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
-          protoc --proto_path=specs/001-platform-foundation/contracts \
+          protoc --proto_path=contracts \
                  --descriptor_set_out=/dev/null \
-                 specs/001-platform-foundation/contracts/worker.proto
+                 contracts/worker.proto
       - name: AsyncAPI is valid
         # The exact version that `npx @asyncapi/cli@3` resolved on 2026-10-08 (3.6.0), with install
         # scripts disabled, so a new release or a compromised dependency script cannot change what
         # CI executes unnoticed. Transitive dependencies are still resolved at run time (npx has no
         # lockfile); bump the version deliberately and re-run this step locally when you do.
-        run: npx --yes --ignore-scripts @asyncapi/cli@3.6.0 validate specs/001-platform-foundation/contracts/events.asyncapi.yaml
+        run: npx --yes --ignore-scripts @asyncapi/cli@3.6.0 validate contracts/events.asyncapi.yaml
       - name: Workflow example validates against the IR schema
         run: |
           # `--strict=false`: the schema carries `x-maxUtf8Bytes`, which documents the byte bound that
@@ -611,7 +611,7 @@ jobs:
           # (`contract_workflow_primitives::identity_limits`). ajv's strict mode rejects any keyword it
           # was not told about.
           npx --yes -p ajv-cli@5 -p ajv-formats@3 ajv validate --spec=draft2020 -c ajv-formats --strict=false \
-            -s specs/001-platform-foundation/contracts/workflow.schema.json \
+            -s contracts/workflow.schema.json \
             -d examples/payment-saga.workflow.json
 
   local-environment:

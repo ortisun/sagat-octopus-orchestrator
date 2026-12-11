@@ -4,7 +4,7 @@ Status: **Accepted** | Date: 2026-10-09 | Builds on ADR-0003, ADR-0004 and ADR-0
 
 ## Context
 
-ADR-0005 decides that a compensation plan is persisted per saga, in reverse topological order, with retry and manual review. Feature 003 had to decide *how a compensation runs*: as something the engine does on the side of the forward work, or as forward work. The same question was open for the lookup that finds out whether an uncertain effect happened (ADR-0004: external effects are at-least-once, so an ambiguous attempt must be looked up before it is repeated). `specs/003-sagas-compensations/plan.md` also proposed a `crates/saga` crate for the coordinator.
+ADR-0005 decides that a compensation plan is persisted per saga, in reverse topological order, with retry and manual review. Feature 003 had to decide *how a compensation runs*: as something the engine does on the side of the forward work, or as forward work. The same question was open for the lookup that finds out whether an uncertain effect happened (ADR-0004: external effects are at-least-once, so an ambiguous attempt must be looked up before it is repeated). `docs/specs/003-sagas-compensations/design.md` also proposed a `crates/saga` crate for the coordinator.
 
 ## Decision
 

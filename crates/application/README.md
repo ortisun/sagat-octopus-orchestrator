@@ -7,7 +7,7 @@ sagat-application defines use cases and storage/provider ports over domain types
 ## Interface
 
 - RunService, WorkerService, Engine and governance/provider service families expose application workflows; their associated ports define durable authority and external-effect boundaries. [src/runs.rs:RunService] [src/worker.rs:WorkerService] [src/execution.rs:Engine] [src/quotas.rs:QuotaService] [src/secrets.rs:SecretService] [src/primitives.rs:CollectionStore]
-- [src](./src/README.md) — Application use cases, typed commands/results and storage/provider ports. Services enforce local authorization and validation and coordinate effects; durable atomicity, current-authority rechecks, receipt/journal/outbox semantics and reconciliation are adapter responsibilities where specified by ports. [src/api_admission.rs:ApiOperation]
+- [src](src/README.md) — Application use cases, typed commands/results and storage/provider ports. Services enforce local authorization and validation and coordinate effects; durable atomicity, current-authority rechecks, receipt/journal/outbox semantics and reconciliation are adapter responsibilities where specified by ports. [src/api_admission.rs:ApiOperation]
 
 ## Invariants
 

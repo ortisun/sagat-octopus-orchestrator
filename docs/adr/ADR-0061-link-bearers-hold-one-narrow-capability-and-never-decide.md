@@ -128,7 +128,7 @@ need their publisher.
 ### Amendments of 2026-11-24 (accepted with the decision)
 
 Read against `develop` at `2c94064f`; each is recorded in feature 026's research register
-(`specs/026-invocation-human-surfaces/research.md`, "Re-baseline against `develop`").
+(`docs/specs/026-invocation-human-surfaces/research.md`, "Re-baseline against `develop`").
 
 - **To decision 2.** A run admitted through a link is marked by `runs.public_link_id`, not by a `runs.origin` value:
   `runs.origin` is feature 017's private-run marker, guarded by a trigger. The live runs of a link and of the
@@ -202,6 +202,6 @@ including cross-tenant and canary checks over the public operations, a crash at 
 submission and decision, replay of submissions and decisions, owner demotion during submission, link
 revocation during submission, decision-link forwarding to an ineligible member, Slack signature and
 replay refusals, and the measured cost of refused requests before the database. See
-[spec](../../specs/026-invocation-human-surfaces/spec.md),
-[research](../../specs/026-invocation-human-surfaces/research.md) and
-[plan](../../specs/026-invocation-human-surfaces/plan.md).
+[spec](../specs/026-invocation-human-surfaces/spec.md),
+[research](../specs/026-invocation-human-surfaces/research.md) and
+[plan](../specs/026-invocation-human-surfaces/design.md).

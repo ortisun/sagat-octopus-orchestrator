@@ -8,8 +8,8 @@ sagat-infra-postgres implements PostgreSQL authority storage ports and embeds sc
 
 - PgRunStore/PgRunTx implement durable run/journal/projection/receipt/audit/outbox boundaries. PgCollectionStore is runtime-wired via its definition-cache constructor; ScopeFrontierStore and SecretCleanupStore are active ports. [src/execution.rs:PgRunStore] [src/execution.rs:PgRunTx] [src/primitives.rs:PgCollectionStore::with_definition_cache] [src/scope_frontier.rs:ScopeFrontierStore] [src/secret_cleanup.rs:SecretCleanupStore]
 - Variable-size storage classification records content, log and protected_system classes with tenant/measurement evidence. [storage-classification.json:classes] [storage-classification.json:columns]
-- [migrations](./migrations/README.md) — Ordered PostgreSQL up/down migrations for authority tables, projections, accounting, operational metadata, indexes, mutation guards and runtime grants. Historical migration comments describe their original checkpoint, not current endpoint availability. [migrations/20261008000000_identity.up.sql:tenants]
-- [src](./src/README.md) — PostgreSQL authority adapter implementing application storage ports, guarded transactions, durable journal/projections, quotas, receipts, audit and outbox. Cache-backed collection ports are active for their supported subset; exact ChildRoot capacity and narrow proof ports remain separate dormant boundaries. [src/lib.rs:MIGRATOR]
+- [migrations](migrations/README.md) — Ordered PostgreSQL up/down migrations for authority tables, projections, accounting, operational metadata, indexes, mutation guards and runtime grants. Historical migration comments describe their original checkpoint, not current endpoint availability. [migrations/20261008000000_identity.up.sql:tenants]
+- [src](src/README.md) — PostgreSQL authority adapter implementing application storage ports, guarded transactions, durable journal/projections, quotas, receipts, audit and outbox. Cache-backed collection ports are active for their supported subset; exact ChildRoot capacity and narrow proof ports remain separate dormant boundaries. [src/lib.rs:MIGRATOR]
 
 ## Invariants
 

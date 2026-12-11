@@ -1,5 +1,5 @@
 //! The capability lists of the instance-capability registry's checks follow the code (feature 006, decision D006-033 of
-//! `specs/006-sdk-multilanguage/research.md`; ADR-0098 decision 8). Two branches redefine the same three checks, each with
+//! `docs/specs/006-sdk-multilanguage/research.md`; ADR-0098 decision 8). Two branches redefine the same three checks, each with
 //! its own values; a fresh database ends with the newest definition by version, so that one must list exactly
 //! `Capability::ALL`, and each down migration must restore the list before its up (decision D006-083). These tests run on
 //! every pull request that changes this crate or the application crate, unlike the same rules in

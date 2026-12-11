@@ -211,10 +211,10 @@ are resolved by the separate managed executor.
 - Published entry points are @sagat-octopus-orchestrator/sdk and its opentelemetry subpath; published files include dist/src, proto, README.md and LICENSE. [package.json:exports] [package.json:files]
 - Manifest commands provide sync, build, test and conformance. Runtime dependencies are grpc-js/proto-loader; OpenTelemetry API is an optional peer. [package.json:scripts] [package.json:dependencies] [package.json:peerDependenciesMeta]
 
-- [examples](./examples/README.md) — component contract.
-- [proto](./proto/README.md) — component contract.
-- [scripts](./scripts/README.md) — component contract.
-- [src](./src/README.md) — component contract.
+- [examples](examples/README.md) — component contract.
+- [proto](proto/README.md) — component contract.
+- [scripts](scripts/README.md) — component contract.
+- [src](src/README.md) — component contract.
 
 ## Invariants
 

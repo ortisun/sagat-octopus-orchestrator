@@ -106,5 +106,5 @@ The reviews found four more facts:
 
 None yet; the tests named under "Enforced by" are required before acceptance of the slice's
 implementation, plus the benchmark of feature 022 SC-022-029 (three engines, one key at 100 a second).
-Spec: `specs/022-flow-control-step-policies/spec.md` FR-022-019, FR-022-044, FR-022-046, FR-022-051..053;
-research: D022-019..023, O1169; reviews: `specs/022-flow-control-step-policies/reviews/2026-11-13/`.
+Spec: `docs/specs/022-flow-control-step-policies/spec.md` FR-022-019, FR-022-044, FR-022-046, FR-022-051..053;
+research: D022-019..023, O1169; reviews: `docs/specs/022-flow-control-step-policies/reviews/2026-11-13/`.

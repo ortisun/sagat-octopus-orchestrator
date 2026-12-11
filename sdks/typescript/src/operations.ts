@@ -1,5 +1,5 @@
 // The client surface of feature 018: schedules, business identifiers, batch jobs, the with-start calls and
-// the reset of a run (`specs/018-schedules-bulk-operations/contracts/sdk-conformance.md`). One module, three
+// the reset of a run (`docs/specs/018-schedules-bulk-operations/contracts/sdk-conformance.md`). One module, three
 // groups reached from `SagatClient` (`schedules`, `batch`, `businessIds`).
 //
 // Rules shared with SPEC §3: every call that changes something carries one `Idempotency-Key`, given or

@@ -397,9 +397,9 @@ are resolved by the separate managed executor.
 
 - Distribution sagat-octopus-orchestrator 0.2.0 declares Python >=3.10, httpx/grpcio/protobuf dependencies and an optional OpenTelemetry extra. Setuptools includes the SDK package, py.typed and generated typing metadata. [pyproject.toml:requires-python] [pyproject.toml:dependencies] [pyproject.toml:optional-dependencies] [pyproject.toml:package-data]
 
-- [proto](./proto/README.md) — component contract.
-- [sagat_octopus_orchestrator](./sagat_octopus_orchestrator/README.md) — component contract.
-- [scripts](./scripts/README.md) — component contract.
+- [proto](proto/README.md) — component contract.
+- [sagat_octopus_orchestrator](sagat_octopus_orchestrator/README.md) — component contract.
+- [scripts](scripts/README.md) — component contract.
 
 ## Invariants
 

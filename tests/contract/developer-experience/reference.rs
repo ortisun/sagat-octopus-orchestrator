@@ -28,7 +28,7 @@ fn check(page: &str, generated: &str) {
 
 #[test]
 fn the_api_reference_is_what_the_openapi_document_gives() {
-    let source = "specs/001-platform-foundation/contracts/openapi.yaml";
+    let source = "contracts/openapi.yaml";
     let text = std::fs::read_to_string(repo().join(source)).expect("openapi");
     let openapi: serde_json::Value = serde_saphyr::from_str(&text).expect("yaml");
     let page = api_reference(&openapi, source);
@@ -51,7 +51,7 @@ fn the_api_reference_is_what_the_openapi_document_gives() {
 
 #[test]
 fn the_workflow_reference_is_what_the_schema_gives() {
-    let source = "specs/001-platform-foundation/contracts/workflow.schema.json";
+    let source = "contracts/workflow.schema.json";
     let text = std::fs::read_to_string(repo().join(source)).expect("schema");
     let schema: serde_json::Value = serde_json::from_str(&text).expect("json");
     let page = workflow_reference(&schema, source);

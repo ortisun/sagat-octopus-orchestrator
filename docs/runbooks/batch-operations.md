@@ -2,7 +2,7 @@
 
 For the people who run the platform and for operators who apply one action to many runs ("cancel everything stuck since Tuesday"). It says what a job does and promises, how to turn it on, how to read what became of each run, and what to look at when a job does not move.
 
-Design: [ADR-0050](../adr/ADR-0050-many-run-operations-admit-under-stable-keys-and-never-buffer-or-reopen.md); decisions, gaps and owner questions: [`specs/018-schedules-bulk-operations/research.md`](../../specs/018-schedules-bulk-operations/research.md). Schedules are in [`schedules.md`](schedules.md).
+Design: [ADR-0050](../adr/ADR-0050-many-run-operations-admit-under-stable-keys-and-never-buffer-or-reopen.md); decisions, gaps and owner questions: [`docs/specs/018-schedules-bulk-operations/research.md`](../specs/018-schedules-bulk-operations/research.md). Schedules are in [`schedules.md`](schedules.md).
 
 ## 1. What a job is and what it promises
 

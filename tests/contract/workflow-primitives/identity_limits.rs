@@ -100,7 +100,7 @@ fn domain_and_additive_v1_schema_publish_the_same_identity_limits() {
     assert!(NodeId::parse(&"n".repeat(65)).is_err());
 
     let path = super::repository_root()
-        .join("specs/001-platform-foundation/contracts/workflow.schema.json");
+        .join("contracts/workflow.schema.json");
     let source = std::fs::read_to_string(path).expect("canonical workflow schema exists");
     let schema: Value = serde_json::from_str(&source).expect("workflow schema is JSON");
     assert_eq!(schema["properties"]["nodes"]["maxItems"], 10_000);

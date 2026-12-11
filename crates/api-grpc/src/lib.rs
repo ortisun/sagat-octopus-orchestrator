@@ -1,4 +1,4 @@
-//! gRPC adapter of the worker protocol (`specs/001-platform-foundation/contracts/worker.proto`).
+//! gRPC adapter of the worker protocol (`contracts/worker.proto`).
 //!
 //! The stubs are generated at build time from the contract that every SDK also uses, so the Rust
 //! server and the SDKs cannot drift apart. The adapter authenticates with the same bearer-token

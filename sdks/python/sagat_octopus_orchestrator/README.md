@@ -12,8 +12,8 @@ Typed async/blocking REST facade, local workflow/database authoring and optional
 - Workflow APIs include RetryOptions, SwitchCase, ApprovalPolicy, QueryDefinition, UpdateDefinition, StateDefinition, Flow, Body, WorkflowBuilder and workflow/flow/body factories; builders cover node authoring, metadata, triggers, schemas, state, bodies and chain policy. Database APIs include ConnectionRef, DatabaseType, DatabaseValue, DatabaseParameter and DatabaseLimits. [workflow.py:Flow] [workflow.py:Body] [workflow.py:WorkflowBuilder] [database.py:ConnectionRef] [database.py:DatabaseLimits]
 - OpenTelemetryBridge is an opt-in module API. Internal boundaries include HttpTransport, canonical_json, CATALOG, Secret and ProviderFailure. [opentelemetry.py:OpenTelemetryBridge] [_http.py:HttpTransport] [_json.py:canonical_json] [_catalog.py:CATALOG] [config.py:Secret] [config.py:ProviderFailure]
 
-- [_proto](./_proto/README.md) — component contract.
-- [worker](./worker/README.md) — component contract.
+- [_proto](_proto/README.md) — component contract.
+- [worker](worker/README.md) — component contract.
 - Module ops is the collection operator factory (filter, map, flat_map, skip, take, distinct, window) returning Operator; for_each and map take operators= as a keyword, and None or empty writes no operators (design 042). [ops.py:Operator] [workflow.py:for_each]
 
 ## Invariants

@@ -10,7 +10,7 @@ fn workflow_schema() -> &'static Value {
     static SCHEMA: OnceLock<Value> = OnceLock::new();
     SCHEMA.get_or_init(|| {
         let path = super::repository_root()
-            .join("specs/001-platform-foundation/contracts/workflow.schema.json");
+            .join("contracts/workflow.schema.json");
         serde_json::from_str(&std::fs::read_to_string(path).expect("workflow schema"))
             .expect("workflow schema is JSON")
     })
@@ -29,7 +29,7 @@ fn openapi() -> &'static Value {
     static OPENAPI: OnceLock<Value> = OnceLock::new();
     OPENAPI.get_or_init(|| {
         let path =
-            super::repository_root().join("specs/001-platform-foundation/contracts/openapi.yaml");
+            super::repository_root().join("contracts/openapi.yaml");
         serde_saphyr::from_str(&std::fs::read_to_string(path).expect("openapi"))
             .expect("canonical OpenAPI is YAML")
     })

@@ -114,17 +114,17 @@ The guard MUST NOT be enabled in production, and no membership may be created, u
 
 ## Evidence
 
-Owner answers: [owner decisions](../owner-decisions.md), O705/O706 and OD-2026-11-04-3. Pure policy
+Owner answers: [owner decisions](../project/owner-decisions.md), O705/O706 and OD-2026-11-04-3. Pure policy
 RED: six tests accepted invalid possession facts before enforcement. GREEN: 614 domain tests passed,
 zero failures/ignored. First review found that entry guarding would block internal preflight; the
 revised boundary passed the second bounded review.
 
 Twelve focused PostgreSQL cases passed in CI40990030632 on `ec29e41b`; the released-source profile
-job of that run failed, as [the coordinator ledger](../../specs/014-workflow-primitives/capacity-coordinator.md)
+job of that run failed, as [the coordinator ledger](../specs/014-workflow-primitives/capacity-coordinator.md)
 records. Both-order claim/transfer barriers and the full gate remain pending.
 
 Reviews of 2026-11-04 (read-only, nothing run): the architecture review and the PostgreSQL review
 found the lock order chain → own run → G in every path that touches a group, no group-first path, and
 G never waited for, so G cannot be part of a deadlock cycle. Their opinions and the amendments they
 required, all applied above, are in
-[the delegated-decisions evidence](../../specs/014-workflow-primitives/evidence/delegated-decisions-20261104/README.md).
+[the delegated-decisions evidence](../specs/014-workflow-primitives/evidence/delegated-decisions-20261104/README.md).

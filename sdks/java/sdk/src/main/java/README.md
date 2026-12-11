@@ -6,7 +6,7 @@ Directory boundary for dev.
 
 ## Interface
 
-- [dev](./dev/README.md) — component contract.
+- [dev](dev/README.md) — component contract.
 
 ## Invariants
 
