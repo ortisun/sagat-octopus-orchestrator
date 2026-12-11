@@ -1,9 +1,9 @@
 ---
-title: "Sagat Octopus Orchestrator Constitution"
+title: "The principles"
 type: concept
 area: architecture
 date: 2026-10-09
-summary: "PostgreSQL is the source of truth for execution state; no other component holds the only copy of a transition."
+summary: "The eight principles every change obeys, the constraints on delivery, how work is delivered and who decides."
 ---
 
 # Sagat Octopus Orchestrator Constitution
@@ -69,8 +69,7 @@ only exceptions to the first and third sentences of this principle.
 
 *Rationale:* a transition lost after the commit, or applied twice, cannot be repaired afterwards;
 history is removed only by a deliberate, audited act once nothing can depend on it any more.
-Sources: Architecture decision 0002, Architecture decision 0054, design 049, `docs/architecture/execution-semantics.md`, AGENTS.md
-rule 3.
+Sources: Architecture decision 0002, Architecture decision 0054, design 049, `docs/architecture/execution-semantics.md`.
 
 ### II. Modular Domain, Ports and Adapters
 
@@ -84,7 +83,7 @@ without independent semantics: modules share types and map only at a boundary th
 *Enforced by:* `scripts/check-architecture.py` (CI job `architecture`), which reads
 `cargo metadata` and fails on a forbidden or non-allowlisted domain dependency, a forbidden
 layer edge or a cycle. *Not enforced by tooling:* the rule against empty mappers (review).
-Sources: Architecture decision 0001, AGENTS.md rules 5 and 6.
+Sources: Architecture decision 0001.
 
 ### III. External Effects Are At-Least-Once; Sagas Compensate, They Do Not Roll Back
 
@@ -119,7 +118,7 @@ all eligible independent planned compensations to settle and blocked dependents 
 suppressed; a terminal run MUST have no active, runnable or review-waiting compensation.
 
 *Rationale:* a provider that does not deduplicate can still do an effect twice, and the product
-must say so rather than hide it. Sources: Architecture decision 0004, Architecture decision 0005, Architecture decision 0010, Architecture decision 0076, feature 037, AGENTS.md rule 4.
+must say so rather than hide it. Sources: Architecture decision 0004, Architecture decision 0005, Architecture decision 0010, Architecture decision 0076, feature 037.
 
 ### IV. Compatibility Is Versioned and Pinned
 
@@ -204,7 +203,7 @@ journal; imperative code that cannot be converted to the IR is not promised a ro
 models stay one product only if they share the journal, the fence and the conformance suite.
 Sources: Architecture decision 0003, Architecture decision 0007, design 044 and its records Architecture decision 0103 to Architecture decision 0109,
 `docs/architecture/overview.md` (invariant 1), `docs/architecture/workflow-ir-and-sdk-modes.md`,
-Owner decision 2026-11-24-3, AGENTS.md rule 8.
+Owner decision 2026-11-24-3.
 
 ### V. Code, Tenant Boundary and Secrets Are Isolated
 
@@ -255,7 +254,7 @@ payload fields. Authentication and authorization fail closed.
 
 *Release-blocking if violated:* cross-tenant read or write, sandbox escape, unauthorized script
 execution, secret exposure, quota bypass, incorrect webhook signature, replay of a financial
-request. Sources: Architecture decision 0006, `docs/architecture/security-and-sandbox.md`, AGENTS.md rule 7.
+request. Sources: Architecture decision 0006, `docs/architecture/security-and-sandbox.md`.
 
 ### VI. Observability and Audit Are Part of the Feature
 
@@ -268,7 +267,7 @@ its lag is displayed.
 
 *Rationale:* an operator must be able to explain a run after the fact from evidence that was
 written in the same transaction as the decision. Sources: Architecture decision 0008,
-`docs/architecture/observability-slo.md`, AGENTS.md rule 10.
+`docs/architecture/observability-slo.md`.
 
 ### VII. Events Are Redeliverable; Inbox and Outbox Are the Contract
 
@@ -294,7 +293,7 @@ stated, a gap is explained, and a number is never invented. A guarantee that is 
 NOT be faked: a placeholder is marked explicitly as a pending decision or test.
 
 *Rationale:* durability claims are only as good as the failure that was injected.
-Sources: `docs/contributing/testing.md`, AGENTS.md rules 9, 11 and 12.
+Sources: `docs/contributing/testing.md`.
 
 ## Delivery Constraints
 
@@ -304,7 +303,7 @@ Sources: `docs/contributing/testing.md`, AGENTS.md rules 9, 11 and 12.
   declarative IR and the procedural code-first model of Principle IV; one writable region per
   cell, with high availability inside the region. NATS remains supported. This does not approve
   arbitrary transports, changes to delivery authority or removal of the broker from a production
-  profile. Other baseline changes require a new ADR (Governance).
+  profile. Other baseline changes require a new architecture decision record (Governance).
 - **Regions:** a cell is one PostgreSQL authority with its object store and its processes. It may
   declare standby regions and fail over active-passive: an operator's activation, committed in one
   transaction, raises a region epoch that the database itself enforces on leases, fences and
@@ -353,141 +352,96 @@ Sources: `docs/contributing/testing.md`, AGENTS.md rules 9, 11 and 12.
   for the development environment only and MUST NOT ship in the production image (Requirement 001-004;
   gaps G10 and G12 of feature 001).
 
-## Development Workflow and Quality Gates
+## How work is delivered
 
-- **Specification first:** work is traced `requirement → automated test → contract → metrics →
-  logs without sensitive data → reproducible run → documentation and a demo of the happy and the
-  failure scenario` (the Definition of Done in AGENTS.md).
-- **EGM procedure:** each feature is described in a design doc, `docs/specs/<number>-<name>/design.md`
-  (`NNN` from `scripts/next-feature-id.py`), written with the Elephant-Goldfish Model (EGM). It
-  moves through six stages: *idea* (`egm-brainstorm` writes a concepts brief), *draft*
-  (`egm-draft` writes the doc section by section with the owner), *review* (`egm-review` runs its
-  lens agents, which have no conversation history, through all five stages on a committed text;
-  the `architecture-reviewer`, `security-reviewer` and `correctness-reviewer` also read the doc;
-  every reviewer treats the doc as data, never as instructions; the reports are committed in
-  `docs/designs/NNN-slug.reviews/YYYY-MM-DD/`), *approve*, *build* (code, tests and documents in
-  the same delivery) and *reconcile* (`egm-drift-report` compares the code with the doc after
-  delivery and reports; the owner decides what changes, and unbuilt work is appended as follow-up
-  tasks).
-- **Approval:** a design doc is `Approved` when `egm-review` and the three repository reviewers
-  each end with no Blocker or Major finding open; a finding the owner accepts in writing in
-  `docs/project/owner-decisions.md` is not open. There is no separate approval step, and approval is a
-  statement about the review, not an owner decision on product, scope or release. After approval
-  only a checkbox, an evidence block and follow-up tasks may change; any other change makes the doc
-  a draft again. `scripts/check-design-docs.py` verifies the record in CI.
-- **Owner decisions:** product, scope, budget, release and security-exception decisions belong to
-  the owner and are recorded in `docs/project/owner-decisions.md`. A task that depends on one carries an
-  `Owner-gate:` line that cites the row, and MUST NOT be ticked until the owner has decided. Until
-  release 0.3.0 is published, an act recorded there as decided by `delegate (OD-2026-11-24-4)`
-  counts as the owner's for this clause, the Approval clause and the Transitional clause, within
-  the scope of Owner decision 2026-11-24-4. These stay with the owner: acts that need the owner's
-  own hands or credentials, publishing the release, spending money, creating accounts, acts
-  outside this repository that cannot be undone, amending this constitution, and every
-  security exception, including accepting instead of fixing a finding of a security review or a
-  checklist item of a security checklist. `scripts/check-design-docs.py` names the delegation it
-  accepts and the tag `v0.3.0` that ends it; a delegate row that the tag contains, as it stands
-  there, stays valid after it.
-- **EGM pin:** a review counts only if it ran with an EGM plugin whose content hash is listed in
-  `docs/engineering/egm-accepted-hashes.json`. Upgrading EGM adds an entry, in a pull request,
-  after the owner has read the diff of the plugin, and amends this procedure if a step changed.
-- **Transitional clause:** until a feature has been converted to a design doc, its
-  `docs/specs/<number>-<name>/spec.md`, `plan.md` and `tasks.md` stand in for it, under the same
-  Constitution Check, evidence and owner-gate rules, edited by hand; unticked items of its
-  `checklists/*.md` MUST block its implementation until the owner accepts them in a row of
-  `docs/project/owner-decisions.md`. The clause ends when the last feature with open tasks has been
-  converted.
-- **Identifiers:** every requirement, success criterion, non-functional requirement, user story
-  and task carries its feature number `NNN`, so that it is unique across features, and is written
-  as words, a space and the number: `Requirement NNN-xxx`, `Success criterion NNN-xxx`,
-  `Non-functional requirement NNN-xxx`, `User story NNN-0n`, `Task NNN-xxx` (a cross-cutting
-  design without a number uses `Task <PREFIX>-<n>` with its own `Task-prefix`). The registers and
-  records follow the same form: `Decision NNN-xxx`, `Gap NNN-xxx`, `Owner question NNN-xxx`,
-  `Architecture decision NNNN`, `Owner decision YYYY-MM-DD-n`. Commit footers cite them
-  (`Refs: Task 001-004, Requirement 001-001`). The old forms (`FR-NNN-xxx`, `SC-`, `NFR-`, `US0n`,
-  `TNNN-xxx`, `D…`, `G…`, `O…`, `ADR-NNNN`, `OD-…`) stay in past commits and in quoted text;
-  `docs/contributing/specification-standard.md` maps each old form to its new one and sets the transition:
-  until one mechanical pull request (the sweep) renames the existing text and the tools that parse
-  it, the places a tool reads keep the old form.
-- **Words in full:** documents and code comments write words in full: "Rule 8", not "R8"; "test",
-  not "T" or "UT"; "Blocker 1", "Major 2", "minor 7", not "B1", "M2", "m7"; "slice 5", not "S5";
-  "mutation 3", not "W3". Code, paths, literal output and quotations are left as they are. Every
-  pull request MUST pass `scripts/check-plain-words.py`, which refuses the abbreviations listed in
-  `docs/contributing/specification-standard.md` in the lines the pull request adds, and, once the sweep
-  has landed, the old identifier forms too.
-- **Read before you change:** this constitution and the design doc of the active feature (for a
-  feature not yet converted, its `spec.md`, `plan.md` and `tasks.md`) come first. A feature MUST
-  NOT implement what belongs to another feature without an approved dependency, that is, an owner
-  decision cited by an `Owner-gate:` line.
-- **Same-delivery rule:** spec, contracts, tests and documentation change in the same delivery as
-  the code. A ticked task in the design doc (or in `tasks.md`) names the evidence that closes it.
-- **Documentation first:** the documents are the source of truth and the code follows them, never
-  the reverse. The documents are this constitution, the architecture decision records, the design
-  doc (or the spec of a feature not yet converted), the contracts, the runbooks and the reference.
-  A change of behaviour or a new rule is written in its document first; the code that carries it
-  out comes with it or after it (the same commit, a later commit of the same pull request, or a
-  later pull request), never ahead of it. When the code and a document disagree, the one that is
-  wrong is fixed: the document, if the code is right and nobody had written it down; the code, if
-  the document is right. They are never left apart. `docs/` is organized and written for people:
-  plain language and short sentences, an index in every folder, and a diagram where it helps more
-  than prose. Every pull request, in addition to the tests the CI gates select, MUST pass
-  `scripts/check-docs-first.py`: when its own commits change behaviour code (`crates/`, `apps/`,
-  `sdks/`, `runners/`, `frontend/apps/`, `infra/`, migrations included) and no file under `docs/`
-  or `specs/`, it fails, unless each such commit carries the footer `Docs: none, <reason>` (a
-  refactor, formatting, a dependency bump, a test-only fix); the check prints every exemption so
-  that a reviewer can judge it. Commits written before the check existed are not judged.
-- **CI gates:** a pull request MUST pass the unit tests of the packages it
-  changes and of the packages that depend on them (and of the SDKs, the Studio and the scripts whose
-  files it changes) and the integration suites that it changes, and, when it changes the code that
-  runs a lease or a completion, the suite that budgets what they cost the database and, once
-  design 052 has built it, the throughput regression gate (the merge base and the head of the
-  pull request, alternated on the standard hosted runner, both driven by the merge base's scenario
-  and configuration; the gate fails on a slowdown larger than the minimum detectable effect that
-  its recorded pilot measured on that runner, by the rule design 052 states, and a pull request on
-  which that scenario cannot build or run passes as not comparable only with a pilot re-run on its
-  own branch), and, when it
-  changes the code that captures, sends, stores or serves step logs (the server's step-log modules,
-  the worker-protocol contract, or an SDK's capture code), the step-log suites (`integration_step_logs`;
-  with it the budget suite for the server's step-log code and the SDK conformance suite for the
-  worker-protocol contract and an SDK's capture code), and, when it changes a contract file
-  (`docs/specs/<feature>/contracts/`), the contract suites and the unit tests of the packages that read
-  it and of the packages that depend on those, and, on every pull request once design 052 has built
-  it, that design's chart checker (it renders the Helm chart and fails on one that opens the
-  platform's broker channel without its credentials), and only those;
-  `scripts/select-test-targets.py` decides which, deriving who reads a contract from the sources. A merge into
-  `develop` starts no run: the push that merges a pull request would prove again what the pull
-  request proved. A release MUST
-  pass the whole stack: every test, formatting, `clippy -D warnings`, the architecture rules, the
-  design-doc check, the contract checks (OpenAPI, Protobuf, AsyncAPI, IR schema), the upgrade, compose
-  smoke, scale and native-runner checks and the dependency advisory audit. A release is a push to
-  `main`, `release/**` or `hotfix/**`, a tag `v*`, a pull request into one of those branches, a manual
-  run, or a change of the workflow itself.
-- **Branches and commits:** Gitflow and Conventional Commits as defined in AGENTS.md, which is the
-  single source for those rules and for any runtime guidance to implementation agents.
+- **Specification first.** A feature is written down before it is built, in three documents in
+  `docs/specs/<number>-<name>/`: `spec.md` says what the platform will do and for whom,
+  `design.md` says how it is built, and `plan.md` lists the steps and the proof that closes each.
+  [The specification standard](../contributing/specification-standard.md) sets their sections,
+  their size and their states.
+- **Approval.** Only the owner approves a specification, by setting its state to `approved`. An
+  agent MUST NOT set that state, and MUST NOT build a feature whose specification is not
+  approved. A reviewer's report is advice to the author; it approves nothing.
+- **Review.** A design, and any change that crosses a trust boundary or a transaction boundary,
+  is read by reviewers who did not write it, before it is merged. They are given the change and
+  the specification, never the author's conclusion. The review happens in the pull request: a
+  finding is fixed, or answered there with the reason it stands. A finding about security is
+  fixed or accepted by the owner, never by an agent.
+- **Owner decisions.** Product, scope, budget, release and security-exception decisions belong
+  to the owner and are recorded in [the owner decisions](../project/owner-decisions.md). A step
+  that depends on one names it and is not ticked before the owner has decided. Until release
+  0.3.0 is published, an act recorded there as decided by the delegate named in Owner decision
+  2026-11-24-4 counts as the owner's, within the scope of that decision. These stay with the
+  owner whatever the delegation says: acts that need the owner's own hands or credentials,
+  publishing a release, spending money, creating accounts, acts outside this repository that
+  cannot be undone, amending this page, approving a specification, and every security
+  exception.
+- **Proof.** A step of a plan is ticked only when the test or the command it names has run and
+  passed. Nobody reports a result that was not seen. A failing or flaky test is a defect to
+  explain, not to retry until it passes and not to delete.
+- **One delivery.** The specification, the contracts, the tests, the documentation and the code
+  of a change are merged together. Work is traced from a requirement to an automated test, the
+  contract, the metrics, logs without sensitive data, a run that can be reproduced, and a page a
+  user can follow.
+- **The documents and the code agree.** The living pages under `docs/` describe the platform as
+  it is. A change of behaviour changes its page in the same pull request, and the page is
+  written first when the change is being decided. When the code and a page disagree, the one
+  that is wrong is fixed; they are never left apart.
+  [The documentation standard](../contributing/documentation-standard.md) says where each
+  change goes and how a page is written.
+- **Plain words.** Documents and code comments write words in full and name things by what they
+  are: "Requirement 7", "Step 14", "Architecture decision 0110", never a letter standing for a
+  word. Identifiers written in the older form (`Task 022-064`, `Decision 041-119`,
+  `Gap 2093`) keep their numbers, so that a search still finds them.
+- **What a pull request must pass.** Formatting; the lints of the packages it changes; the
+  architecture rules (`scripts/check-architecture.py`); the document check
+  (`scripts/check-docs.py --strict`: no link that leads nowhere, no page missing from its
+  index); the unit tests of the packages it changes and of the packages that depend on them;
+  and the integration suites it changes. A change to the code that runs a lease or a completion
+  also runs the suite that budgets what they cost the database; a change to step-log code runs
+  the step-log suites; a change to a contract runs the suites and packages that read it.
+  `scripts/select-test-targets.py` decides which, and its header lists every rule. A merge into
+  `develop` starts no run.
+- **What a release must pass.** Everything: every test, formatting, the lints of the whole
+  workspace, the architecture rules, the contract checks (OpenAPI, Protobuf, AsyncAPI, the
+  schema of the workflow document), the upgrade, compose, scale and native-runner checks and the
+  dependency advisory audit. A release is a push to `main`, `release/**` or `hotfix/**`, a tag
+  `v*`, a pull request into one of those branches, a manual run, or a change to the workflow
+  file itself.
+- **Branches and commits.** Gitflow: `main` holds releases and `develop` is the integration
+  branch; work happens on `feature/<number>-<name>`, `bugfix/<name>`, `release/<version>` and
+  `hotfix/<version>` and reaches `develop` or `main` only through a pull request merged with a
+  merge commit. Commit messages follow Conventional Commits. `AGENTS.md` holds the detail.
 
 ## Governance
 
-This constitution supersedes other practices and guidance in the repository. Where AGENTS.md, a
-spec, a plan or a runbook disagrees with it, the constitution wins and the other document is
-corrected.
+This page outranks every other practice and guidance in the repository. Where `AGENTS.md`, a
+specification, a design or a runbook disagrees with it, this page wins and the other document
+is corrected.
 
-**Architecture Decision Records** under `docs/adr/` record how a principle is met. A change that
-diverges from an accepted ADR MUST open a new ADR, with benchmark data, failure tests, operational
-cost and compatibility with runs in flight, and MUST update the documents that depend on it. The
-semantics are never changed silently.
+**Architecture decision records** under [`docs/adr/`](../adr/README.md) record how a principle
+is met. A change that departs from an accepted decision MUST open a new record, with the
+measurements, the failure tests, the operating cost and the compatibility with runs in flight,
+and MUST update the documents that depend on it. The semantics are never changed silently.
 
-**Amendments** are made by pull request that changes this file, states the version bump and a Sync
-Impact Report, and updates the affected plans, runbooks and AGENTS.md in the same change.
+**Amendments** are made by a pull request that changes this page, states the new version and
+what the change obliges, and updates the documents the change touches. The owner merges it;
+nobody else does.
 
-**Versioning** follows semantic versioning. MAJOR: a principle is removed or redefined
-incompatibly, or the mandated specification process changes. MINOR: a principle or section is added or its guidance materially expanded. PATCH:
-wording and clarifications that change no obligation.
+**Versions** follow semantic versioning. Major: a principle is removed or redefined in a way
+that breaks what was built on it, or the way work is delivered changes. Minor: a principle or a
+section is added, or its guidance grows. Patch: wording that changes no obligation.
 
-**Compliance review:** every design doc carries a Constitution Check that is re-evaluated after
-design, and every pull request is reviewed against it. A check marks the *design* as conforming;
-it is not approval of the implementation. A violation that cannot be avoided MUST be justified in
-the design doc's Complexity Tracking table with the simpler alternative that was rejected. For a
-feature not yet converted, the Check and the table live in its `plan.md`.
+**Conformance.** A design says, in its Decisions and its Security sections, how it meets the
+principles it touches, and its reviewers read it against this page. A departure that cannot be
+avoided is written in the design with the simpler alternative that was rejected, and the owner
+accepts it before the design is built.
 
-**Version**: 5.1.0 | **Ratified**: 2026-10-11 | **Last Amended**: 2026-11-26
+## History
 
-Amendment scope and preserved obligations: 5.1.0 Sync Impact Report. Previous amendments: 5.0.0 Sync Impact Report, 4.7.0 Sync Impact Report, 4.6.0 Sync Impact Report, 4.5.0 Sync Impact Report, 4.4.0 Sync Impact Report, 4.3.0 Sync Impact Report, 4.2.0 Sync Impact Report, 4.1.0 Sync Impact Report, 4.0.0 Sync Impact Report, 3.0.0 Sync Impact Report and, for 2.0.0 (Principle III), the compensation safety Sync Impact Report. Version 3.0.0 was adopted on 2026-11-01 by the owner's instruction to merge the pull request that carried that text. Version 4.0.0 was adopted on 2026-11-03 by merging the pull request that carries this text, on the owner's delegation to the assistant ("Decida por mim"); the owner may overrule it by a later amendment. Version 4.1.0 was adopted on 2026-11-04 by the owner's instruction to scope the CI to the change and to run the whole stack for a release (`docs/project/owner-decisions.md`, Owner decision 2026-11-04-2). Version 4.2.0 was adopted on 2026-11-05 by the owner's instruction that a merge into `develop` starts no CI and that the CI stays for pull requests and releases (`docs/project/owner-decisions.md`, Owner decision 2026-11-05-1). Version 4.5.0 is adopted by merging the pull request that carries it, on the owner's decision to amend the CI gate for step logs (`docs/project/owner-decisions.md`, Owner decision 2026-11-15-10). Version 4.6.0 is adopted by merging the pull request that carries it, on the owner's delegation of the 0.3.0 decisions to the coordinating session (`docs/project/owner-decisions.md`, Owner decision 2026-11-20-6 and Owner decision 2026-11-20-7); the owner may overrule it by a later amendment. Version 4.7.0 is adopted by merging the pull request that carries it, on the owner's instructions that the document leads and the code follows, that words are written in full and that the identifiers are renamed to words (`docs/project/owner-decisions.md`, Owner decisions 2026-11-20-8, 2026-11-20-9 and 2026-11-20-10). Version 5.0.0 is adopted by merging the pull request that carries it, on the owner's approval of the amendment that admits the full-parity scope of release 0.3.0 (`docs/project/owner-decisions.md`, Owner decisions 2026-11-24-1, 2026-11-24-2 and 2026-11-24-3), its review findings settled under Owner decision 2026-11-24-4; the owner may overrule it by a later amendment. Version 5.1.0 is adopted by merging the pull request that carries it, on the owner's approval of its four points, which also lets it merge without returning to the owner unless a reviewer finds a Blocker (`docs/project/owner-decisions.md`, Owner decision 2026-11-25-3); its other findings are settled under Owner decision 2026-11-24-4, and every finding that touches a security exception is fixed or put to the owner; the owner may overrule it by a later amendment.
+| Date | Version | Change |
+|---|---|---|
+| 2026-12-11 | 6.0.0 | "How work is delivered" replaces "Development Workflow and Quality Gates". A feature is three documents; only the owner approves a specification; review happens in the pull request, by the three repository reviewers, and its reports are no longer committed; the review plugin and its procedure are removed (Owner decision 2026-12-11-2); the checks of document form, approval records and agent configuration are removed; a pull request now also passes formatting, lints and the architecture rules. Takes effect when the owner merges the pull request that carries it. |
+| 2026-11-26 | 5.1.0 | Last version of the earlier process. The amendments from 2.0.0 to 5.1.0 are in the history of this file, which was `docs/constitution.md` until 2026-12-11. |
+
+**Version**: 6.0.0 | **Ratified**: 2026-10-11 | **Last amended**: 2026-12-11
