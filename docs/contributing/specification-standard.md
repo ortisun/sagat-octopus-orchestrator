@@ -203,8 +203,8 @@ document and written in words: "Scenario 3", "Requirement 7", "Decision 2", "Ste
 letter stands for a word, and no code is built from a letter and a number.
 
 *   Inside the document, the words and the number are enough: "as Requirement 7 says".
-*   From another document, add the feature and link: "[Requirement 7 of feature
-    045](../045-activity-timeouts/spec.md#requirements)".
+*   From another document, add the feature and link to its section:
+    `[Requirement 7 of feature 045](../045-activity-timeouts/spec.md#requirements)`.
 *   In a commit message: `Refs: feature 045, step 14`.
 *   In a test, the name says what is proved (`lease_refuses_an_expired_start_deadline`). A
     test name carries no number of a requirement or a step: the table "How it is tested"

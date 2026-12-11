@@ -3,7 +3,7 @@ title: "Temporary dependency overrides"
 type: guide
 area: contributing
 date: 2026-10-27
-summary: "The release audit found four vulnerabilities and ten unsound-API advisories in the Zstandard family pulled by rskafka 0.6.0."
+summary: "Why the vendored Kafka client carries one reviewed override, how it is checked, and when it goes."
 ---
 
 # Temporary dependency overrides

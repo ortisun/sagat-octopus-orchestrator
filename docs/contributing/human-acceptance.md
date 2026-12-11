@@ -3,7 +3,7 @@ title: "Human acceptance protocol"
 type: guide
 area: contributing
 date: 2026-10-12
-summary: "This protocol collects the human evidence still required by SC-008-001 and SC-012-001."
+summary: "How a person runs the two acceptance sessions that no automated test replaces, and how the result is recorded."
 ---
 
 # Human acceptance protocol

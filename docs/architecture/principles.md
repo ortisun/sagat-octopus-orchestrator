@@ -6,7 +6,12 @@ date: 2026-10-09
 summary: "The eight principles every change obeys, the constraints on delivery, how work is delivered and who decides."
 ---
 
-# Sagat Octopus Orchestrator Constitution
+# The principles
+
+These are the rules every change to Sagat Octopus Orchestrator obeys: eight principles of the
+platform, the constraints on what is delivered, how work is delivered, and who decides. This
+page outranks every other document in the repository. It was called the constitution until
+2026-12-11, and older documents still use that name.
 
 ## Core Principles
 

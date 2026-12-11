@@ -1,12 +1,12 @@
 ---
-title: "Testing and certification strategy"
+title: "Testing"
 type: guide
 area: contributing
 date: 2026-10-07
-summary: "The rule is in the constitution (Development Workflow, CI gates) and is checked by scripts/tests/testciworkflow.py."
+summary: "The kinds of test, what each proves, what a pull request runs and what a release runs."
 ---
 
-# Testing and certification strategy
+# Testing
 
 ## Pyramid
 
@@ -63,13 +63,13 @@ merges a pull request would prove again what the pull request proved):
   changed, and the release runs those (Owner decision 2026-11-06-2). The log of the selector says
   `select no suite: <file> is shared by the suites` so that nobody wonders why a suite did not run.
 
-Two cheap checks run on every pull request whatever it changes, in the job `documentation`: `scripts/check-docs-first.py`
-(a pull request that changes behaviour code changes a document, or says why not) and `scripts/check-plain-words.py`
-(words in full in the lines it adds); they read git history only, build nothing and take seconds (constitution 4.7.0).
+Every pull request, whatever it changes, runs the job `architecture`: the architecture rules
+(`scripts/check-architecture.py`) and the document check (`scripts/check-docs.py --strict`: links, folder indexes,
+generated pages). A pull request that changes a Rust package also runs `cargo fmt --check` and `clippy` on the
+packages it changes; one that changes a script runs the unit tests of the scripts.
 
-Nothing else runs: no formatting, no `clippy`, no architecture, agent-configuration or design-doc check, no contract
-validation, no advisory audit, no upgrade, Compose smoke-test, scale or native-runner job. A change that touches only
-Markdown, `docs/`, `tasks/`, `.claude/` or `infra/` runs no test at all.
+Nothing else runs: no contract validation, no advisory audit, no upgrade, Compose smoke-test, scale or native-runner
+job. A change that touches only Markdown, `.claude/` or `infra/` runs no test, only the job `architecture`.
 
 **A release** runs everything: every unit test and integration suite, formatting, `clippy`, the checks above, the contract
 and observability validation, the advisory audit, and the upgrade, Compose smoke-test, scale and native-runner jobs. A

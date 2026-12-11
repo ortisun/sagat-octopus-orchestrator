@@ -673,19 +673,20 @@ infra/docker/                 Development Compose, Dockerfile, PostgreSQL initia
 infra/helm/                   Kubernetes chart and deployment values
 infra/observability/           Collector, Prometheus, Grafana and alert configuration
 infra/dr/                     Disaster-recovery drill and journal verification
-scripts/                      Repository validation and SDK packaging tools
-docs/specs/<number>-<name>/               Contracts, evidence and registers of each feature (and the spec, plan and tasks of features not yet converted)
-docs/designs/                 Design docs (EGM): plan, tasks and approval record of a feature or a cross-cutting change
-docs/                         Architecture, ADRs, engineering guide, references, quickstarts and runbooks
+scripts/                      Checks, test selection and SDK packaging tools
+contracts/                    The platform's wire contracts: OpenAPI, the worker protocol, the workflow schema, events
+docs/                         Quickstarts, guides, reference, runbooks, architecture, decisions and the project's state
+docs/specs/<number>-<name>/   One folder for each feature: its specification, design, plan, contracts and evidence
+docs/architecture/principles.md   The principles every change obeys
 .claude/                      Agent skills, read-only reviewer subagents, hooks and shared settings
 AGENTS.md, CLAUDE.md          Rules and commands for coding agents (CLAUDE.md imports AGENTS.md)
-docs/architecture/principles.md          Architecture and delivery principles
 ```
 
 | Script | Purpose and side effects |
 |---|---|
+| `scripts/verify.sh` | Runs what a pull request's CI runs for the files a branch changed; builds in a private target folder |
 | `scripts/check-architecture.py` | Checks crate dependency/layer rules; uses Cargo metadata |
-| `scripts/check-agent-config.py` | Checks the agent instruction files, skills, subagents, hooks and ADR headers for size, links and consistency; read-only |
+| `scripts/check-docs.py` | Checks links, folder indexes and generated pages under `docs/`; `--write` regenerates the index of the features and the timeline |
 | `scripts/smoke-compose.sh` | Builds and tests an isolated Compose project; removes only its own project/volumes |
 | `scripts/package-sdks.sh` | Builds SDK distribution artifacts into `target/sdk-packages` by default; requires all packaging toolchains and an empty output directory; does not publish packages |
 | `tests/e2e/scalability-ha/kubernetes/run.sh` | Creates a disposable kind cluster and checks product/KEDA behavior |
@@ -719,7 +720,7 @@ Start with [architecture](docs/architecture/overview.md),
 [execution semantics](docs/architecture/execution-semantics.md), [ADRs](docs/adr) and
 [AGENTS.md](AGENTS.md). Contributions use **Gitflow** and **Conventional Commits**: work on feature or
 bugfix branches from `develop`, never commit directly to `main`/`develop`, and include real validation
-evidence. Read the [constitution](docs/architecture/principles.md) and the active feature's design doc (or, for a feature not yet
-converted, its spec, plan and tasks) before implementation. Feature numbers are shared by every branch: take the next
-one from `python3 scripts/next-feature-id.py`. The design cycle is in [AGENTS.md](AGENTS.md).
-How the project uses specification-driven development, records architecture decisions and directs coding agents is in the engineering guide.
+evidence. Read the [principles](docs/architecture/principles.md) and the feature's specification, design and plan in
+`docs/specs/` before implementation. Feature numbers are shared by every branch: take the next one from
+`python3 scripts/next-feature-id.py`. How a feature is specified, how a page is written and how the project is
+tested are in [contributing](docs/contributing/README.md); the rules for coding agents are in [AGENTS.md](AGENTS.md).

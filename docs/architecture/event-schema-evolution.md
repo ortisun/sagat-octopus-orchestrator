@@ -3,7 +3,7 @@ title: "Evolution of the messages the platform sends and receives"
 type: concept
 area: architecture
 date: 2026-10-09
-summary: "Applies to every message in events.asyncapi.yaml: the hints and events on NATS, the webhooks the platform sends (RunFinishedWebhook), the ones it receives (WebhookEvent), the document a run or a..."
+summary: "How a message the platform sends or receives may change without breaking a consumer that was written before."
 ---
 
 # Evolution of the messages the platform sends and receives

@@ -3,7 +3,7 @@ title: "Static SQL privilege audit"
 type: guide
 area: contributing
 date: 2026-10-27
-summary: "The platform-foundation runtimeprivileges suite extracts the repository's literal SQL and checks its relation, column, function and row-lock needs against the real migrated catalog as sagatapp."
+summary: "How a test reads every SQL statement in the code and proves the runtime role may run it."
 ---
 
 # Static SQL privilege audit

@@ -3,7 +3,7 @@ title: "Glossary"
 type: reference
 area: reference
 date: 2026-10-07
-summary: "Glossary"
+summary: "The words the platform uses, each with one meaning."
 ---
 
 # Glossary

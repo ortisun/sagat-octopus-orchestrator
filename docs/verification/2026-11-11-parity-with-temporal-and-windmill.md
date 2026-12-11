@@ -3,6 +3,7 @@ title: "Assessment: parity with Temporal and Windmill, and the path to better sc
 type: record
 area: verification
 date: 2026-11-11
+summary: "The assessment of 2026-11-11: what was missing against Temporal and Windmill on that day, and the path it proposed."
 ---
 
 # Assessment: parity with Temporal and Windmill, and the path to better scale, performance and resilience

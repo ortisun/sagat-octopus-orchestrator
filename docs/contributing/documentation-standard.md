@@ -114,7 +114,7 @@ the old one.**
 | What changed | Where it is written |
 |---|---|
 | A new REST operation, command or field of the workflow document | The code that generates the reference page, then the guide page of its area |
-| A new error code | [The error reference](../reference/errors.md), and the help text of the command line, in the same sentence |
+| A new error code | [The error reference](../quickstarts/errors.md), and the help text of the command line, in the same sentence |
 | A new setting | The configuration section of the runbook of its component |
 | A new word of the project | The [glossary](../reference/glossary.md), in alphabetical order |
 | A new capability of an existing part | The guide page of that part: the section that explains the subject is rewritten to include it |
