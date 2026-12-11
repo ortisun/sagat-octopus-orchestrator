@@ -7,8 +7,8 @@ date: 2026-10-29
 
 # Dormant native ChildRoot Acquire
 
-Scope: the Acquire half of D706–D713/D715, after Vacate merge `06b95c7f`.
-Refs: T014-014–017, T014-040, T014-042–044, FR-014-014–015.
+Scope: the Acquire half of Decision 706–Decision 713/D715, after Vacate merge `06b95c7f`.
+Refs: Task 014-014–017, Task 014-040, Task 014-042–044, Requirement 014-014–015.
 
 The owner asked to continue open tasks on 2026-10-29 while preserving other sessions.
 This work owns `feature/014-capacity-acquire` in the dedicated
@@ -30,7 +30,7 @@ Same-key reconciliation retains the complete command and original receipt after 
 Vacate/continuation. A current fence remains required. COMMIT dispatch uncertainty is
 reported with the original operation key and uses the shared confirmed-abort classifier.
 
-O705/O706, runnable predicate, sweeper, production callers, claim guards, nested publication,
+Owner question 705/O706, runnable predicate, sweeper, production callers, claim guards, nested publication,
 creation/join and receipt retention stay open. This slice does not choose or activate them.
 
 ## Ordered implementation

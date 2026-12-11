@@ -112,8 +112,8 @@ step sees an error. Three Temporal patterns cannot be written at all:
   `SIGNAL_NOT_ACCEPTED_AT_START` unless the entry waits for the signal (Architecture decision 0050, Consequences), so a "shopping
   cart" whose entry loads the cart cannot be started by its first `addItem`.
 
-Feature 018 left buffered signals out of scope (`docs/specs/018-schedules-bulk-operations/spec.md`, Out of scope; Requirements FR-018-024
-and FR-018-039), on Architecture decision 0050 decision 4, which rejected them because they need "a lifecycle for undelivered
+Feature 018 left buffered signals out of scope (`docs/specs/018-schedules-bulk-operations/spec.md`, Out of scope; Requirement 018-024
+and Requirement 018-039), on Architecture decision 0050 decision 4, which rejected them because they need "a lifecycle for undelivered
 signals (expiry, transfer across continuation, quotas)" and change what a `409` means. This design gives that lifecycle and keeps
 the `409` for everything that does not opt in. Design 044 (workflow as code) needs the same inbox: a workflow function reads signals
 when it chooses (Gap 044-017 of `docs/specs/044-workflow-as-code/research.md`).
@@ -237,7 +237,7 @@ when it chooses (Gap 044-017 of `docs/specs/044-workflow-as-code/research.md`).
   run-driven barrier test of feature 018 (`run_driven_locks.rs`) with a pending signal.
 - **Requirement 054-016 — Visibility.** `GET /runs/{runId}/signals` MUST list a run's pending signals (sequence, name, received
   time, `movedFrom`, and `bytes` only for a caller who also holds `run:payload:inspect`, since feature 016 treats a payload's size
-  as structure, Decision D278 of its register), never a payload, under `run:read`, paged by sequence, read without locking the run; `Run` gains `pendingSignals`; `SignalResult`
+  as structure, Decision 278 of its register), never a payload, under `run:read`, paged by sequence, read without locking the run; `Run` gains `pendingSignals`; `SignalResult`
   gains `buffered` and `sequence`. The Studio shows the pending signals of a run and the declarations of a version with the bound of
   Requirement 054-007; the six SDK clients return `buffered` and list pending signals. *Acceptance:*
   `contract_rest_durable_execution`, the Studio's tests, each SDK's unit tests, the conformance scenario `buffered-signals`.
@@ -907,12 +907,12 @@ refusals in six languages. The worker protocol does not change.
 | 004 (events, `lookbackMs`) | built | unchanged; its spec's sentence "Signals remain accepted only by a waiting step" gains "unless the version declares the name" (Task 054-1); the inbox is read before the look-back |
 | 014 (continuation chains) | built | the handoff moves pending signals (Technical Plan 7) |
 | 016 (classification) | built | a consumed signal is the step's output, classified as today; a pending payload is never read |
-| 018 (Signal-with-Start, reset, batch) | built | Requirements FR-018-024 and FR-018-039 refined; the registry gains three rows (`signal.buffered`, `signal.moved`, `signal.discarded`) and one revised (`wait.satisfied`'s detail); a batch `SIGNAL` item may buffer |
+| 018 (Signal-with-Start, reset, batch) | built | Requirement 018-024 and Requirement 018-039 refined; the registry gains three rows (`signal.buffered`, `signal.moved`, `signal.discarded`) and one revised (`wait.satisfied`'s detail); a batch `SIGNAL` item may buffer |
 | 020 (visibility, purge) | approved draft | purges the inbox rows with the run; may list `pendingSignals` |
 | 022 (flow control) | being built | Signal-with-Start's refusal when 022 would queue the new run is unchanged |
 | 044 (workflow as code) | being designed | the inbox, the consumption by sequence and the lifecycle (Technical Plan 10); shares the hold function |
 | 045 (activity timeouts) | being designed | shares the hold function and the floor trigger |
-| ADR-0082 (instance registry) | accepted | one capability, `signal-inbox-v1` |
+| Architecture decision 0082 (instance registry) | accepted | one capability, `signal-inbox-v1` |
 
 ### 17. Interfaces
 
@@ -1051,10 +1051,10 @@ caller of a signature it changes, so the workspace builds after each.
 | 7 | edges | 054-14 | `frontend/apps/studio` | slice 0 (types from `openapi.yaml`); its journeys need slice 3 |
 | 8 | either | 054-15, 054-17 | `docs/`, `scripts/test-release-upgrade-profile.py` | slices 5, 6 and 7 |
 
-- [ ] T054-1 Write the contracts and documents first: the `signals` property of `workflow.schema.json`; `openapi.yaml`
+- [ ] Task 054-1 Write the contracts and documents first: the `signals` property of `workflow.schema.json`; `openapi.yaml`
   (`listPendingSignals`, `SignalResult`, `Run.pendingSignals`, the reasons, the descriptions that said "never buffered");
   `docs/specs/054-buffered-signals/contracts/journal-events.md` and `errors.md`; the four rows of feature 018's reset registry and the
-  refinement of Requirements FR-018-024 and FR-018-039 in its spec; feature 004's signal sentence; "Superseded in part by
+  refinement of Requirement 018-024 and Requirement 018-039 in its spec; feature 004's signal sentence; "Superseded in part by
   Architecture decision 0111" in Architecture decisions 0030 (decision 17) and 0050 (decision 4); the "Refined by" pointer in
   Architecture decision 0082; `docs/architecture/execution-semantics.md` (the inbox and its lifecycle). The contract suites fail on
   the new baselines until slices 2 and 3. The rows of `docs/contributing/architecture-checks.md` (AGENTS.md rule 21) for the
@@ -1062,14 +1062,14 @@ caller of a signature it changes, so the workspace builds after each.
   discards (the source rule of Technical Plan 8), no store-side entry of a declared wait (the test of Task 054-9), the version
   tolerance only through its helper (the source rule of Technical Plan 7); Architecture decisions 0111 and 0112 cited.
   Refs: Requirement 054-001, Requirement 054-016, Requirement 054-020, Non-functional requirement 054-004
-  Owner-gate: OD-2026-11-26-540
-- [ ] T054-2 Domain declarations: `SignalDeclarations` with `max_pending` and `max_bytes`, the validation of Requirement 054-001
+  Owner-gate: Owner decision 2026-11-26-540
+- [ ] Task 054-2 Domain declarations: `SignalDeclarations` with `max_pending` and `max_bytes`, the validation of Requirement 054-001
   (duplicates, the two sums, a consumer among the root `waitEvent` nodes of a graph definition), the level. Unit tests first, one
   per refusal and per boundary value (32 and 33 entries; names of 128 and 129 characters and one with a character outside the `EventType` grammar; `maxPending` 1,000 and 1,001;
   `maxBytes` 262,144 and 262,145; sums of 1,000 and 1,001; byte sums of 2,097,152 and 2,097,153; a name used only by a body wait; an entry wait of a declared name
   with and without a `continueAsNew` node).
   Refs: Requirement 054-001, Requirement 054-002
-- [ ] T054-3 Domain events and planning: `SignalBuffered`, `SignalsMoved`, `SignalsDiscarded`, `WaitVia::Buffered` and the
+- [ ] Task 054-3 Domain events and planning: `SignalBuffered`, `SignalsMoved`, `SignalsDiscarded`, `WaitVia::Buffered` and the
   `signal` field of `WaitSatisfied`; `RunState.pending_signals` and `restore`; `buffer_signal`; the choice of the first waiter
   (Requirement 054-004); `take_buffered` on `Evaluation::Correlation` and `taken` on `Resolution::Correlation`; the discard before `run.finished` for every
   way the planner ends a run; the `NO_CONSUMER_AHEAD` predicate in the words of Requirement 054-005 (refused only when no root `waitEvent` node of the name is
@@ -1078,8 +1078,8 @@ caller of a signature it changes, so the workspace builds after each.
   events and every exhaustive match, so the workspace builds. Unit tests first; replay equals projection over a corpus that buffers,
   consumes, moves and discards; journals written before this design decode as before.
   Refs: Requirement 054-004, Requirement 054-006, Requirement 054-011, Requirement 054-020
-  Owner-gate: OD-2026-11-26-540
-- [ ] T054-18 The shared prerequisite of Architecture decision 0112 (Gap 054-007; listed here, in the order of its slice 2a, though
+  Owner-gate: Owner decision 2026-11-26-540
+- [ ] Task 054-18 The shared prerequisite of Architecture decision 0112 (Gap 054-007; listed here, in the order of its slice 2a, though
   numbered last), its own
   migration and pull request, built only if neither design 044 nor design 045 has
   landed it: `platform_requirement_hold` with the body of Technical Plan 15, its `REVOKE` and grant, the one refusal reason
@@ -1089,8 +1089,8 @@ caller of a signature it changes, so the workspace builds after each.
   `integration_platform_foundation` tests first: the function's privileges and configuration, a hold against a concurrent removal,
   the trigger's refusal through a test capability, two capabilities registered at once.
   Refs: Requirement 054-002
-  Owner-gate: OD-2026-11-26-540
-- [ ] T054-4 The migration of Technical Plan 2 and its validating companion (the table with its `version_id`, `namespace_id`,
+  Owner-gate: Owner decision 2026-11-26-540
+- [ ] Task 054-4 The migration of Technical Plan 2 and its validating companion (the table with its `version_id`, `namespace_id`,
   `moves` and index, the delta trigger of pending bytes charging both usages, the namespace resource `pending_signal_bytes` and the
   tenant aggregate `tenant_pending_signal_bytes` in the quota policies, the new columns and their checks, the
   check on `runs` that a terminal status has no pending signal, the ledger's replaced check, the capability in the three closed
@@ -1098,12 +1098,12 @@ caller of a signature it changes, so the workspace builds after each.
   refusals). `integration_platform_foundation` first: migrations as the runtime role, the privilege audit, the registry's privilege
   test, the down migration's refusals.
   Refs: Requirement 054-002, Requirement 054-014, Non-functional requirement 054-003
-  Owner-gate: OD-2026-11-26-540
-- [ ] T054-5 Publication: `infra-ir` parses `signals` and maps the domain's refusals to pointers; `publish` computes the level,
+  Owner-gate: Owner decision 2026-11-26-540
+- [ ] Task 054-5 Publication: `infra-ir` parses `signals` and maps the domain's refusals to pointers; `publish` computes the level,
   holds `signal-inbox-v1` through the store's hold and writes the level; the ad hoc insert writes 0. `integration_gitops_versioning`
   tests first: an IR fixture per reason, the requirement's refusal, the hold against a concurrent removal, a republication.
   Refs: Requirement 054-001, Requirement 054-002
-- [ ] T054-6 The store (the event codec of the new events is slice 1's, Task 054-3): the skeletons of the suites
+- [ ] Task 054-6 The store (the event codec of the new events is slice 1's, Task 054-3): the skeletons of the suites
   `integration_buffered_signals` and `fault_buffered_signals` (their `[[test]]` entries in `tests/Cargo.toml`, their `main.rs`,
   their entries in `scripts/integration-suite-durations.toml`) and `assert_inbox_invariant` (a deferred constraint trigger installed
   in their test database), so that later tasks add their tests there first; the inbox written
@@ -1113,8 +1113,8 @@ caller of a signature it changes, so the workspace builds after each.
   statements that update `runs`; the ledger's `pending_signal_bytes` and `logical_output_bytes()` returning the sum. Store tests per
   method first, with two tenants, and a test that the ledger's check refuses a write past 4 MiB.
   Refs: Requirement 054-006, Requirement 054-008, Requirement 054-014, Requirement 054-017
-  Owner-gate: OD-2026-11-26-540
-- [ ] T054-7 Retained bytes everywhere, the sites of Technical Plan 6: the ledger read returning both values, the charging
+  Owner-gate: Owner decision 2026-11-26-540
+- [ ] Task 054-7 Retained bytes everywhere, the sites of Technical Plan 6: the ledger read returning both values, the charging
   statements' predicates (`charge_logical_output_bytes`, `charge_collection_owner_output`, the path charge), the consumption's move
   of bytes and its exclusion from the output charge, the three `total()` comparisons of `primitives.rs`, the collection-finalization scan of `maintenance.rs`, and
   the three sites that sum `RunData.outputs` (`wake` in `crates/scheduler/src/events.rs`, the retained-size read of
@@ -1122,8 +1122,8 @@ caller of a signature it changes, so the workspace builds after each.
   predicate first (the worker's and scoped outputs, the event wake, the `end` output, collections, loops,
   children, the signal paths): a run with pending payloads refuses, with its typed answer, an output that fits without them.
   Refs: Requirement 054-008
-  Owner-gate: OD-2026-11-26-540
-- [ ] T054-8 Admission: `deliver_signal` and the chain path through one decision (Technical Plan 3), the engine's resolve of a
+  Owner-gate: Owner decision 2026-11-26-540
+- [ ] Task 054-8 Admission: `deliver_signal` and the chain path through one decision (Technical Plan 3), the engine's resolve of a
   correlation with `take_buffered`, batch items; `crates/api-http`'s list route, the answers and reasons; the capability
   `signal-inbox-v1` known to both process kinds: `Capability::SignalInboxV1` in `crates/application/src/instances.rs` (the variant,
   `ALL`, `as_str`), its row in `docs/specs/018-schedules-bulk-operations/data-model.md`, the test that keeps them equal to the schema's
@@ -1136,8 +1136,8 @@ caller of a signature it changes, so the workspace builds after each.
   `NoRetainedPayload` for it (contract and selector tests), the idempotency answer and its `#` receipt (with-start replay included), and a wait's
   entry per entry path.
   Refs: Requirement 054-002, Requirement 054-003, Requirement 054-004, Requirement 054-005, Requirement 054-006, Requirement 054-009, Requirement 054-013, Requirement 054-016
-  Owner-gate: OD-2026-11-26-540
-- [ ] T054-9 Continue-as-new and the store-side ends, and the capability: a build lists `signal-inbox-v1` as offered only from
+  Owner-gate: Owner decision 2026-11-26-540
+- [ ] Task 054-9 Continue-as-new and the store-side ends, and the capability: a build lists `signal-inbox-v1` as offered only from
   this slice on, since before it a run that buffers could not continue or end correctly, so no version of level 1 publishes
   earlier; the move and the discard in both handoffs (`continue_as_new`,
   `continue_evaluated`) in the order of Technical Plan 7, their tolerance of a run version advanced only by `signal.buffered` (and
@@ -1155,8 +1155,8 @@ caller of a signature it changes, so the workspace builds after each.
   continuation under another version, built with design 044's fixtures), an empty inbox (no statement added), the
   successor's first wait consuming the oldest moved signal, replay of both runs.
   Refs: Requirement 054-010, Requirement 054-011, Requirement 054-015
-  Owner-gate: OD-2026-11-26-540
-- [ ] T054-10 Reset: the inbox hook skipping restored events and the one rebuild statement before the settle reduction (a test
+  Owner-gate: Owner decision 2026-11-26-540
+- [ ] Task 054-10 Reset: the inbox hook skipping restored events and the one rebuild statement before the settle reduction (a test
   of a prefix that buffered and consumed a signal, and of a reset after a consumption that reads the step's output), the
   rematerialization of pending rows, the reapply candidates (Signal-with-Start's skipped) and their
   payloads by the journal's digest column, the four new `ReapplyReason` values with their names and parse. Tests first: a
@@ -1164,42 +1164,42 @@ caller of a signature it changes, so the workspace builds after each.
   point with pending signals, a reapplied buffered signal delivered and one buffered, a consumed one not reapplied twice, a purged
   payload, the registry test.
   Refs: Requirement 054-012
-  Owner-gate: OD-2026-11-26-540
-- [ ] T054-11 Signal-with-Start: deliver or buffer in the creation transaction for a declared name; an open holder as `signalRun`;
+  Owner-gate: Owner decision 2026-11-26-540
+- [ ] Task 054-11 Signal-with-Start: deliver or buffer in the creation transaction for a declared name; an open holder as `signalRun`;
   the refusals roll back. The slot-order test with a buffered signal in `tests/fault/schedules-bulk-operations/slot_order.rs` first,
   then the with-start tests.
   Refs: Requirement 054-013, Requirement 054-015
-  Owner-gate: OD-2026-11-26-540
-- [ ] T054-12 Complete the suites `integration_buffered_signals` and `fault_buffered_signals` (created by Task 054-6, their race
+  Owner-gate: Owner decision 2026-11-26-540
+- [ ] Task 054-12 Complete the suites `integration_buffered_signals` and `fault_buffered_signals` (created by Task 054-6, their race
   rows written by Tasks 054-8 to 054-10 as Technical Plan 12 assigns them): the crash and restart, the look-back precedence, the run-driven barrier test with a pending signal, the metrics
   text test, the read tests (no payload, another tenant's run), the replay corpus, and the chain of CUJ 2 handling 500 `order`
   signals one per segment, each consumed once and in order, with every signal accounted for in the chain's journals; every suite also with
   `SAGAT_TEST_AS_RUNTIME_ROLE=1`.
   Refs: Requirement 054-009, Requirement 054-014, Requirement 054-015, Requirement 054-018, Requirement 054-019, Requirement 054-020, Success criterion 054-002, Success criterion 054-003
-- [ ] T054-13 The six SDKs: the client's `buffered` and `sequence`, `listPendingSignals`, the builder's `signals` with the shared
+- [ ] Task 054-13 The six SDKs: the client's `buffered` and `sequence`, `listPendingSignals`, the builder's `signals` with the shared
   fixture; the conformance scenario `buffered-signals`; each SDK's checks of `sdks/AGENTS.md`.
   Refs: Requirement 054-016, Success criterion 054-001
-- [ ] T054-14 The Studio: the declarations in the inspector with the bound and the warning, the run's pending signals and discarded
+- [ ] Task 054-14 The Studio: the declarations in the inspector with the bound and the warning, the run's pending signals and discarded
   counts; component tests first, then the journeys.
   Refs: Requirement 054-001, Requirement 054-007, Requirement 054-016
-- [ ] T054-15 Documents for people: a guide page on signals (declared and undeclared names, one consumer, the bound, the look-back
+- [ ] Task 054-15 Documents for people: a guide page on signals (declared and undeclared names, one consumer, the bound, the look-back
   precedence, the comparison with Temporal, at least once, why a queue segment that continues as new starts with an activity, and a
   high-volume queue in a code version); the runbook `docs/runbooks/buffered-signals.md` (the requirement and its
   floor, the metrics, a full inbox); `docs/reference/sdk-compatibility.md`; the release notes; `contract_developer_experience` regenerated only
   after reading its diff.
   Refs: Requirement 054-007, Requirement 054-019
-- [ ] T054-16 Measure Non-functional requirements 054-001 and 054-002: the budget lines of `integration_claim_transition_efficiency`
+- [ ] Task 054-16 Measure Non-functional requirements 054-001 and 054-002: the budget lines of `integration_claim_transition_efficiency`
   (the existing lines recorded as a baseline before slice 1, and run again in every server slice, which must keep them; new lines for a consuming entry, a completion with pending signals, a
   continuation and an end with 1,000 pending), and the time of a continuation moving 1,000 signals, recorded with its environment in
   `tests/performance/reports/`.
   Refs: Non-functional requirement 054-001, Non-functional requirement 054-002, Success criterion 054-004
-- [ ] T054-17 The released 0.2 and mixed-fleet scenarios: runs from 0.2 finish unchanged, publication refused before the requirement,
+- [ ] Task 054-17 The released 0.2 and mixed-fleet scenarios: runs from 0.2 finish unchanged, publication refused before the requirement,
   the floor, rollback before the requirement, a 0.2 client against a declared name.
   Refs: Requirement 054-002, Non-functional requirement 054-004
 
 #### Follow-up tasks
 
-- [ ] T054-19 Before the tasks they touch are built, apply the settlements of the approval's last re-reads (Owner decisions
+- [ ] Task 054-19 Before the tasks they touch are built, apply the settlements of the approval's last re-reads (Owner decisions
   2026-11-26-541 to 2026-11-26-548): the reducer subtracts each settling event's count and checks an empty pending set at the
   handoff event or `run.finished`, `move_limit` before `not_declared` (Task 054-3); `SIGNAL_PENDING_BYTES_FULL` checked for every
   code run, with the case of a continuation under another version followed by one under the same (Task 054-9); the invariant's
@@ -1208,7 +1208,7 @@ caller of a signature it changes, so the workspace builds after each.
   existing deferred flush, not an aggregate edge of Architecture decision 0050; the resolution of `tenant_pending_signal_bytes` and
   its default, tested at both sides of the boundary (Task 054-4); Open Questions read as citing Gaps 054-001 to 054-012.
   Refs: Requirement 054-005, Requirement 054-007, Requirement 054-010, Requirement 054-015, Requirement 054-020
-- [ ] T054-20 Before Task 054-18 merges, settle with evidence whether the epoch `FOR SHARE` of Technical Plan 15 lets a continuous
+- [ ] Task 054-20 Before Task 054-18 merges, settle with evidence whether the epoch `FOR SHARE` of Technical Plan 15 lets a continuous
   stream of publications starve the operator's `platform_requirement_activate` and `platform_requirement_remove` (Owner decision
   2026-11-26-564): the held-lock test that Task 045-21 states lands with Task 054-18, written first (four publication sessions relay
   holds under barriers so that the epoch is always held `FOR SHARE`, for at least 8,000 ms, four times the commands' `lock_timeout`
@@ -1219,7 +1219,7 @@ caller of a signature it changes, so the workspace builds after each.
   Red tests: `integration_platform_foundation::requirement_hold::an_activation_commits_under_a_continuous_stream_of_holds` and
   `...::a_removal_commits_under_a_continuous_stream_of_holds`.
   Refs: Requirement 054-002
-  Owner-gate: OD-2026-11-26-564
+  Owner-gate: Owner decision 2026-11-26-564
 
 ### Verification Plan
 

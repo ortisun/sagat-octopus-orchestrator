@@ -10,7 +10,7 @@ date: 2026-11-24
 # Architecture decision 0068: Workflow Stream events are a fenced, budgeted, value-carrying log beside the journal, read only through a classified feed
 
 **Status:** Accepted (2026-11-24) with the amendments of 2026-11-24 below, which change decisions 3, 4 and 6; delegate
-(OD-2026-11-24-4). No evidence exists yet: acceptance is of the decision for implementation in release 0.3.0; the
+(Owner decision 2026-11-24-4). No evidence exists yet: acceptance is of the decision for implementation in release 0.3.0; the
 tests under **Enforced by** remain required before feature 026 is called done.
 **Decided by:** agent proposal (2026-10-26); number allocated by the parity coordinator after the architecture review
 of feature 026; accepted on 2026-11-24 by the agent re-baselining feature 026, under the owner's delegation of Owner
@@ -22,38 +22,38 @@ The re-baseline against `develop` showed that two details of the first text woul
 038 budgets and feature 041 protects (a share lock on the step row, bytes on the tenant content row) and that the
 purge stamp added a write to the terminal transition; the amendments replace them without changing the decision's
 shape.
-**Refines / supersedes:** refines ADR-0016 (adds a second live feed next to the graph stream, which
-stays payload-free), ADR-0028 and ADR-0033 (a new place that shows values, under the feature-016
-projection), ADR-0027 (a new retained-content table) and ADR-0017 (the journal stays the only source
+**Refines / supersedes:** refines Architecture decision 0016 (adds a second live feed next to the graph stream, which
+stays payload-free), Architecture decision 0028 and Architecture decision 0033 (a new place that shows values, under the feature-016
+projection), Architecture decision 0027 (a new retained-content table) and Architecture decision 0017 (the journal stays the only source
 of telemetry); supersedes none.
 **Enforced by:** proposed checks of feature 026, none of which exists yet — an integration test that
 an append changes no `runs.version`, journal row, outbox row or `telemetry_pending` row
-(T026-021); fault tests for lease expiry, lost responses and the append/completion race (T026-046); a
+(Task 026-021); fault tests for lease expiry, lost responses and the append/completion race (Task 026-046); a
 byte-accounting test that the tenant's content bytes after the purge equal those before the first
-append (T026-024); the storage-classification manifest test, which fails if the data column is not
-classified `content` (T026-012); disclosure canaries over the feed for every audience (T026-023); a
+append (Task 026-024); the storage-classification manifest test, which fails if the data column is not
+classified `content` (Task 026-012); disclosure canaries over the feed for every audience (Task 026-023); a
 test that a workflow expression, a Query/Update and a step input cannot observe an appended event
-(T026-021); and review of the evaluation-context builders (for example
+(Task 026-021); and review of the evaluation-context builders (for example
 `crates/application/src/operation_evaluation.rs`), because no layer check can express "this port is
 never read by that code path". Added 2026-11-24 with the amendments: the barrier test of the attempt fence
 (an append holding its attempt row while the step completes is read before `settled`; an append after the
-close is refused) and a lock observation test that an append never waits on `steps` or `runs` (T026-073);
+close is refused) and a lock observation test that an append never waits on `steps` or `runs` (Task 026-073);
 the hot-path work budget of design 038 (`tests/integration/claim-transition-efficiency/work_budget.rs`)
 unchanged; the storage-class test that a stream exhausting `tenant_stream_bytes` leaves run completions
-unaffected (T026-071).
+unaffected (Task 026-071).
 
 ## Context
 
 Feature 026 needs live progress and partial results from running steps: rows processed, a percentage,
 text produced so far, and, for feature 025, model token deltas at a much higher rate. Clients must
 resume after a disconnection without losing or repeating events, see which events belong to an attempt
-that was later superseded, and see only the values their audience may see (ADR-0033, feature 016).
+that was later superseded, and see only the values their audience may see (Architecture decision 0033, feature 016).
 
 The platform's invariants push against every obvious place to put this data. The journal is the
-authority of run state; its sequence is the run version, telemetry is derived from it (ADR-0017), the
-graph stream follows it (ADR-0016), and replay must equal the projection. The graph stream, journal
-listing and telemetry carry no values (ADR-0028). Retained content is charged exactly and released on
-deletion (ADR-0027), but the shared content-addressed `payloads` table is never deleted from, so data
+authority of run state; its sequence is the run version, telemetry is derived from it (Architecture decision 0017), the
+graph stream follows it (Architecture decision 0016), and replay must equal the projection. The graph stream, journal
+listing and telemetry carry no values (Architecture decision 0028). Retained content is charged exactly and released on
+deletion (Architecture decision 0027), but the shared content-addressed `payloads` table is never deleted from, so data
 put there cannot be purged on a stream's own schedule. NATS is a hint, never the only record
 (constitution VII). Temporal's Workflow Streams keep the log in workflow state, which exists only
 because of code replay and is not available to a declarative engine.
@@ -111,7 +111,7 @@ Read against `develop` at `2c94064f`; each is recorded in feature 026's research
   `superseded` only after the close, so no event of an attempt follows its `settled`. A stale lease or a closed
   attempt stores nothing. Deduplication is unchanged.
 - **Decision 4, the bytes:** stream bytes are charged to a storage class of their own, `workflow_stream`, under the
-  tenant quota `tenant_stream_bytes` (an ADR-0027 amendment written with the migration, as feature 041 added
+  tenant quota `tenant_stream_bytes` (an Architecture decision 0027 amendment written with the migration, as feature 041 added
   `step_log`), not to `tenant_content_bytes`, and an append never takes the tenant usage row before its commit. A
   runaway stream therefore cannot exhaust the content quota that run completions need.
 - **Decision 4, the schemas:** a channel schema stays inside the run-input subset of design 043 and event data is
@@ -133,14 +133,14 @@ Read against `develop` at `2c94064f`; each is recorded in feature 026's research
    classification and budget rules, and a second feed to secure.
 2. **Journal events (`stream.appended`).** One store and one sequence, but every token delta would
    become run history: it would grow replay, telemetry derivation and the graph stream with high-rate
-   non-state data, move values into the projection path that ADR-0028 keeps payload-free, and make a run
+   non-state data, move values into the projection path that Architecture decision 0028 keeps payload-free, and make a run
    version change for something that changes no state. Rejected.
 3. **NATS JetStream stream per run or per tenant.** Natural streaming with consumer offsets, but NATS
    would hold the only copy of a retained value, against constitution VII; per-run subjects are an
    unbounded subject space (`docs/architecture/storage-and-events.md`); tenant isolation, classification
    and exact byte accounting would have to be rebuilt outside PostgreSQL. Rejected; NATS may still carry
-   identifier-only hints later (G1323).
-4. **Blob objects (append chunks to object storage, ADR-0023).** Cheap for large volumes, but object
+   identifier-only hints later (Gap 1323).
+4. **Blob objects (append chunks to object storage, Architecture decision 0023).** Cheap for large volumes, but object
    storage has no append, no transactional offset allocation with the lease fence, and no per-event
    classification; small events would cost an object each or need a buffer that loses events on a
    crash. Rejected for events; large step outputs keep using blobs.
@@ -160,7 +160,7 @@ Read against `develop` at `2c94064f`; each is recorded in feature 026's research
 - A second value-carrying feed exists; it is a release-blocking surface for disclosure tests.
 - Write amplification: each event is a row and index entry; budgets and the per-attempt rate bound it,
   and the benchmark of feature 026 measures it (no throughput is promised).
-- The feed polls the database like the graph stream (G143, G1323); a push path belongs to scale work.
+- The feed polls the database like the graph stream (Gap 143, Gap 1323); a push path belongs to scale work.
 - Consumers must handle superseded attempts; the SDKs and the Studio implement the rule once.
 - Compatibility: additive table, rpc minor, IR fields and REST operation; older workers never append;
   rollback disables new publication of `streams`/`emits` and keeps the feed and purge for stored rows.
@@ -170,6 +170,6 @@ Read against `develop` at `2c94064f`; each is recorded in feature 026's research
 None yet: this is a proposal. Required before acceptance: the tests named under **Enforced by**, the
 five-language `workflow-streams` conformance scenario, and the stream measurements of
 `tests/performance/reports/invocation-human-surfaces.md` with environment and failures. See
-[spec](../specs/026-invocation-human-surfaces/spec.md) FR-026-013..021,
+[spec](../specs/026-invocation-human-surfaces/spec.md) Requirement 026-013..021,
 [data model](../specs/026-invocation-human-surfaces/data-model.md) and
 [worker protocol](../specs/026-invocation-human-surfaces/contracts/worker-protocol.md).

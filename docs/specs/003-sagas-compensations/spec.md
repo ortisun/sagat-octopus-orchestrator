@@ -73,13 +73,13 @@ Orchestrate long-running business transactions, with compensations, controlled r
 
 ## Functional Requirements
 
-- **FR-003-001**: The system MUST incorporate SagaBoundary, ForwardAction, CompensationAction, ReconcileAction and a cancellation policy into the Workflow IR.
-- **FR-003-002**: The system MUST persist the compensation plan as a topological reverse DAG, respecting branch independence.
-- **FR-003-003**: The system MUST execute compensation with its own retries/idempotency, limits, timeout and provider circuit breaker.
-- **FR-003-004**: The system MUST distinguish COMPENSATED, PARTIAL, COMPENSATION_FAILED, MANUAL_REVIEW and irreversible action.
-- **FR-003-005**: The system MUST expose pause, retry compensation and skip operations, with skip allowed only with explicit permission and an audited justification.
-- **FR-003-006**: The system MUST propagate cancellation/deadline to subworkflows under a configured policy.
-- **FR-003-007**: The system MUST require reconcile or mark-manual for operations with an ambiguous high-risk result.
+- **Requirement 003-001**: The system MUST incorporate SagaBoundary, ForwardAction, CompensationAction, ReconcileAction and a cancellation policy into the Workflow IR.
+- **Requirement 003-002**: The system MUST persist the compensation plan as a topological reverse DAG, respecting branch independence.
+- **Requirement 003-003**: The system MUST execute compensation with its own retries/idempotency, limits, timeout and provider circuit breaker.
+- **Requirement 003-004**: The system MUST distinguish COMPENSATED, PARTIAL, COMPENSATION_FAILED, MANUAL_REVIEW and irreversible action.
+- **Requirement 003-005**: The system MUST expose pause, retry compensation and skip operations, with skip allowed only with explicit permission and an audited justification.
+- **Requirement 003-006**: The system MUST propagate cancellation/deadline to subworkflows under a configured policy.
+- **Requirement 003-007**: The system MUST require reconcile or mark-manual for operations with an ambiguous high-risk result.
 
 ## Edge Cases
 
@@ -99,10 +99,10 @@ Orchestrate long-running business transactions, with compensations, controlled r
 
 ## Success Criteria (measurable)
 
-- **SC-003-001:** E2E reserve→submit fails→release; ambiguous provider requires reconciliation; release failure triggers manual review.
-- **SC-003-002:** 100% of scenarios US01..US04 pass in a reproducible automated suite.
-- **SC-003-003:** no violation of the Constitution gates and no silent loss of persisted state.
-- **SC-003-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
+- **Success criterion 003-001:** E2E reserve→submit fails→release; ambiguous provider requires reconciliation; release failure triggers manual review.
+- **Success criterion 003-002:** 100% of scenarios User story 003-01..US04 pass in a reproducible automated suite.
+- **Success criterion 003-003:** no violation of the Constitution gates and no silent loss of persisted state.
+- **Success criterion 003-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
 
 ## Key Entities
 
@@ -133,10 +133,10 @@ Requirements `FR-003-###` and criteria `SC-003-###` must be mapped to tasks and 
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. Scoped derived compensation/reconciliation keeps existing lease/fence/retry/manual-review machinery. Compensation remains reverse topological within an iteration, independent across collection iterations and reverse iteration order for sequential loops; admission reserves derived identities so forward exhaustion cannot prevent drain.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical
@@ -144,7 +144,7 @@ contracts, migration/replay, tenant/fault tests and applicable five-SDK evidence
 feature-014 release gates; existing feature behavior stays supported.
 ## Approved dependent delivery: database connections
 
-Feature [017](../017-database-connections/spec.md) and [ADR-0035](../../adr/ADR-0035-database-connections-and-managed-execution.md) were approved on 2026-10-16. Its [plan](../017-database-connections/design.md) defines the bounded extension to shared contracts, admission/leases, effects, SDKs, Studio, telemetry, secret-provider/security and immutable revisions. Existing transactional, tenant and general payload-inspection guarantees remain binding. Track implementation and new runtime evidence in feature 017; this dependency note does not mark its requirements complete.
+Feature [017](../017-database-connections/spec.md) and [Architecture decision 0035](../../adr/ADR-0035-database-connections-and-managed-execution.md) were approved on 2026-10-16. Its [plan](../017-database-connections/design.md) defines the bounded extension to shared contracts, admission/leases, effects, SDKs, Studio, telemetry, secret-provider/security and immutable revisions. Existing transactional, tenant and general payload-inspection guarantees remain binding. Track implementation and new runtime evidence in feature 017; this dependency note does not mark its requirements complete.
 
 ## Approved recovery direction — 2026-11-01
 
@@ -152,4 +152,4 @@ Feature [017](../017-database-connections/spec.md) and [ADR-0035](../../adr/ADR-
 coordinated Constitution/ADR proposal. It changes cancellation/review and uncertain-effect recovery;
 existing acceptance claims above remain historical and do not prove the new target. This notice did
 not itself activate implementation. Delivery 1 is now implementation in verification; ADR adoption,
-validation and US04 remain open.
+validation and User story 003-04 remain open.

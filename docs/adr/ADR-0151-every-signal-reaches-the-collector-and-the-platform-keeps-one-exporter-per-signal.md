@@ -12,7 +12,7 @@ date: 2026-11-27
 **Status:** Accepted (2026-11-27, delegate, Owner decision 2026-11-27-169, with design 015's approval); proposed 2026-11-26
 **Decided by:** agent proposal with design 015, accepted by the agent preparing design 015 for build under the owner's
 delegation (Owner decision 2026-11-24-4); recorded as Owner decision 2026-11-26-118. The owner may overrule it.
-**Refines / supersedes:** refines ADR-0017 decisions 4 (the exporter speaks OTLP/HTTP with JSON, configured by the
+**Refines / supersedes:** refines Architecture decision 0017 decisions 4 (the exporter speaks OTLP/HTTP with JSON, configured by the
 standard variables) and 5 (redaction on the way out) by adding logs and the Collector's scrape of metrics; supersedes none.
 **Enforced by:** the unit tests of `crates/telemetry` for the log queue (drop, scrub, correlation) and the configuration
 refusals (Tasks 015-2, 015-3); the resource-attribute test (Task 015-4); `otelcol-contrib validate` on both Collector

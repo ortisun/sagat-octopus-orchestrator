@@ -19,7 +19,7 @@ Everything below was run against this repository. The pieces that are **not** bu
 1. **The user stories and the release gate battery**, against real PostgreSQL, a fake OIDC provider and real sockets:
 
    ```sh
-   cargo test -p sagat-tests --test e2e_security_multitenancy            # US01 (worker side), US02, US04 through REST and gRPC
+   cargo test -p sagat-tests --test e2e_security_multitenancy            # User story 009-01 (worker side), User story 009-02, User story 009-04 through REST and gRPC
    cargo test -p sagat-tests --test contract_rest_security_multitenancy  # all 18 governance operations vs the OpenAPI; the cross-tenant battery
    cargo test -p sagat-tests --test contract_grpc_security_multitenancy  # TLS and mutual TLS with real handshakes
    cargo test -p sagat-tests --test integration_security_multitenancy    # quotas, bindings, secrets, egress against PostgreSQL
@@ -31,9 +31,9 @@ Everything below was run against this repository. The pieces that are **not** bu
    `e2e_security_multitenancy` **7/7**, `fault_security_multitenancy` **10/10**; no failures or ignored
    tests. The latter two used real PostgreSQL and sandbox containers through Colima's Docker socket
    (`DOCKER_HOST`), with `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0` and two test threads.
-   This covers T009-018 and T009-022, including all six egress fault scenarios.
+   This covers Task 009-018 and Task 009-022, including all six egress fault scenarios.
 
-2. **The battery of the gate** (spec SC-009-001). One suite per class; a release with any failing test is not shippable:
+2. **The battery of the gate** (spec Success criterion 009-001). One suite per class; a release with any failing test is not shippable:
 
    | Class | Suite | What it does |
    |---|---|---|
@@ -55,7 +55,7 @@ Everything below was run against this repository. The pieces that are **not** bu
 
 5. **Operating it:** `docs/runbooks/security-governance.md`.
 
-6. **Kubernetes isolation on kind** (T009-031): follow the [local kind recipe](../../runbooks/security-governance.md#local-verification-with-kind),
+6. **Kubernetes isolation on kind** (Task 009-031): follow the [local kind recipe](../../runbooks/security-governance.md#local-verification-with-kind),
    which installs Cilium and runs `tests/security/sandbox/kubernetes-network-policy.sh` against the
    integrated chart. Revalidated on 2026-10-11 at `a08ae9b` with kind 0.33.0, Kubernetes 1.37.0,
    Cilium 1.20.2 and Helm 4.2.4 on ARM64, using the existing disposable `sagat-security` cluster
@@ -71,10 +71,10 @@ Everything below was run against this repository. The pieces that are **not** bu
 
 | Story | Acceptance scenario | Evidence |
 |---|---|---|
-| US01 Prevent cross-tenant access | Tenant A with a valid token tries tenant B's run: reading, manipulation and discovery denied | `battery::every_implemented_operation_resists_an_administrator_of_another_tenant` (39 operations; mutation-checked), `us01::a_leaked_lease_token_of_another_tenant_opens_nothing`, `bindings::each_binding_operation_audits_a_probe...`, `secrets::each_secret_operation_audits_a_probe...` |
-| US02 Grant a capability to a script | An author with access to a staging secret publishes; the worker receives only a temporary capability and the authorized secrets | `us02::an_author_with_access_publishes_and_the_worker_receives_only_the_authorized_secret` (no list entry: refused; on the list: published; the worker gets only the declared secret, only while it holds the lease), `secrets::losing_access_after_publishing_stops_the_next_resolution...`. The *script* half (an untrusted runner) is feature 005. |
-| US03 Block unauthorized egress | A script tries a forbidden endpoint: the network is blocked and the incident audited | `us03::javascript_and_python_cannot_reach_a_forbidden_endpoint_and_the_incident_is_audited` composes the integrated 005 sandbox with the 009 policy. `fault/.../egress.rs` covers repeats, timeout, worker loss, revocation and tenant scope. Audits carry only a closed category and are committed against the fenced attempt before the host acknowledges the denial (D59). |
-| US04 Enforce quotas per namespace | A namespace exhausts its limit: new requests get quota exceeded without affecting other tenants | `us04::a_full_namespace_answers_quota_exceeded_and_other_tenants_carry_on`, `quotas::the_quota_of_one_tenant_never_affects_another`, `quotas::replicas_racing_for_the_last_places_never_overshoot_the_quota`. Feature 005 adds the exact concurrent script build/test-job quota (`registry/scripts.rs::builds_in_progress_are_a_hard_limit_of_the_namespace`). |
+| User story 009-01 Prevent cross-tenant access | Tenant A with a valid token tries tenant B's run: reading, manipulation and discovery denied | `battery::every_implemented_operation_resists_an_administrator_of_another_tenant` (39 operations; mutation-checked), `us01::a_leaked_lease_token_of_another_tenant_opens_nothing`, `bindings::each_binding_operation_audits_a_probe...`, `secrets::each_secret_operation_audits_a_probe...` |
+| User story 009-02 Grant a capability to a script | An author with access to a staging secret publishes; the worker receives only a temporary capability and the authorized secrets | `us02::an_author_with_access_publishes_and_the_worker_receives_only_the_authorized_secret` (no list entry: refused; on the list: published; the worker gets only the declared secret, only while it holds the lease), `secrets::losing_access_after_publishing_stops_the_next_resolution...`. The *script* half (an untrusted runner) is feature 005. |
+| User story 009-03 Block unauthorized egress | A script tries a forbidden endpoint: the network is blocked and the incident audited | `us03::javascript_and_python_cannot_reach_a_forbidden_endpoint_and_the_incident_is_audited` composes the integrated 005 sandbox with the 009 policy. `fault/.../egress.rs` covers repeats, timeout, worker loss, revocation and tenant scope. Audits carry only a closed category and are committed against the fenced attempt before the host acknowledges the denial (D59). |
+| User story 009-04 Enforce quotas per namespace | A namespace exhausts its limit: new requests get quota exceeded without affecting other tenants | `us04::a_full_namespace_answers_quota_exceeded_and_other_tenants_carry_on`, `quotas::the_quota_of_one_tenant_never_affects_another`, `quotas::replicas_racing_for_the_last_places_never_overshoot_the_quota`. Feature 005 adds the exact concurrent script build/test-job quota (`registry/scripts.rs::builds_in_progress_are_a_hard_limit_of_the_namespace`). |
 
 ## Edge cases of the specification
 
@@ -87,13 +87,13 @@ Everything below was run against this repository. The pieces that are **not** bu
 | ACL race when renewing a token | The publisher is re-checked at every resolution and the binding at every report (D43, D46); `bindings::a_binding_that_disappears_stops_a_lease_holder...`, `secrets::losing_access_after_publishing...` |
 | Quota with concurrent replicas | Exact count under an advisory lock in the creating transaction (D42); `quotas::replicas_racing...`, `fault_security_multitenancy` |
 
-## Security review of the implementation (T009-035)
+## Security review of the implementation (Task 009-035)
 
 A read-only review of the whole feature diff (a separate agent that had not written the code) found no query without a tenant filter and no secret in a log, error or table, and eight groups of findings. Every one was checked against the code before anything was changed; all were real. Fixed ones have a test that fails without the fix (each guard was weakened in turn: about forty single-line changes, three of which survived the first test and led to a stronger one).
 
 | # | Severity | Finding | Verdict and fix | Evidence |
 |---|---|---|---|---|
-| 1 | High | A tenant's administrator holds `quota:manage` and could set any limit up to 1 000 000 000, removing the cap meant to protect the other tenants (US04, FR-009-006) | Real. A tenant's limits are bounded by a **ceiling** the platform grants (default, or granted by an operator with `control-plane quota-ceiling`); enforcement is `min(setting, ceiling)`; the API cannot raise it (D52) | `quotas::a_tenant_administrator_cannot_raise_any_limit_above_the_ceiling...`, `an_operator_grants_a_ceiling...`, `withdrawing_or_lowering_a_ceiling...`, `the_ceiling_command_...`, `us04` (422 above the ceiling), the `conformance` scenarios, `cli.rs` |
+| 1 | High | A tenant's administrator holds `quota:manage` and could set any limit up to 1 000 000 000, removing the cap meant to protect the other tenants (User story 009-04, Requirement 009-006) | Real. A tenant's limits are bounded by a **ceiling** the platform grants (default, or granted by an operator with `control-plane quota-ceiling`); enforcement is `min(setting, ceiling)`; the API cannot raise it (D52) | `quotas::a_tenant_administrator_cannot_raise_any_limit_above_the_ceiling...`, `an_operator_grants_a_ceiling...`, `withdrawing_or_lowering_a_ceiling...`, `the_ceiling_command_...`, `us04` (422 above the ceiling), the `conformance` scenarios, `cli.rs` |
 | 2 | High | Any client could fill the 2048 connection places: sockets that never speak, a TLS handshake that stalls, peers that answer pings and make no call | Real (tonic 0.14 has no handshake timeout unless set). First-byte and idle deadlines, a TLS handshake timeout, a maximum connection age and a per-address cap (D55) | `grpc/connections.rs` (5 tests over real sockets), `tls::a_handshake_that_starts_and_stalls...`, `limits::tests`, `execution-engine/tests/config.rs` |
 | 3 | Medium | `register` checked the binding and then stored the session outside the revocation lock, so a revocation in between left a session the binding no longer covered | Real. `create_session` takes the binding lock and re-reads the binding in its own transaction (D53) | `bindings::the_store_refuses_a_session_that_the_binding_no_longer_covers`, `registering_while_a_binding_is_narrowed_never_leaves...` (concurrent) |
 | 4 | Medium | The scheduler failed a child start refused by a *quota* with the code written for the *tree* limit | Real. `CHILD_QUOTA_EXCEEDED` is its own failure; waiting was rejected because it would starve other tenants (D54) | `quotas::child_runs_count_against_the_quota...`, `children::a_fan_out_bomb_stops_at_the_tree_budget_*` |
@@ -129,7 +129,7 @@ Still open: stored per-namespace API-rate quotas and byte/retention quotas for s
 ## Durable quota verification (2026-10-12)
 
 The resource model, exact PostgreSQL accounting manifest, backfill, shared API/event rate buckets
-and retention ceilings follow ADR-0027. The current real-PostgreSQL security integration suite
+and retention ceilings follow Architecture decision 0027. The current real-PostgreSQL security integration suite
 passed 95/95; forward/rollback/reapply/concurrent migration tests passed 5/5. HTTP admission tests
 passed 10/10 across two server instances, including canonical namespace authorization, denied and
 malformed request non-debit, SSE reconnect charging and quota administration recovery at zero.
@@ -141,6 +141,6 @@ The [new lock measurement](../../../tests/performance/reports/durable-quotas.md)
 operations with exact charged bytes, two rounds and one/two-tenant scenarios. It describes the
 loaded host and debug profile and makes no production capacity claim. Follow the
 [coordinated upgrade and trace-ID preflight](../../runbooks/security-governance.md#upgrade-and-rollback)
-before enabling byte enforcement. T009-039 is complete: migration `20261026000000` enables both guards by default. With that migration
+before enabling byte enforcement. Task 009-039 is complete: migration `20261026000000` enables both guards by default. With that migration
 applied, durable execution passed 176/176, security 95/95 and scripts 54/54. Activation rollback and
 reapply preserve usage; scoped runtime and complete workspace Clippy passed with warnings denied.

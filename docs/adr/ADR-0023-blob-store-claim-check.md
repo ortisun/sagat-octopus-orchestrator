@@ -9,11 +9,11 @@ date: 2026-10-09
 
 # Architecture decision 0023: Large payloads live in a provider-neutral blob store and travel as descriptors
 
-Status: **Accepted** | Date: 2026-10-09 | Builds on ADR-0002 and ADR-0004; diverges from none. Implements gap G19 in feature 002 (FR-002-008). Run-input and SDK conformance verification is tracked by T002-040.
+Status: **Accepted** | Date: 2026-10-09 | Builds on Architecture decision 0002 and Architecture decision 0004; diverges from none. Implements gap G19 in feature 002 (Requirement 002-008). Run-input and SDK conformance verification is tracked by Task 002-040.
 
 ## Context
 
-Run inputs and step outputs are stored in `payloads`, content-addressed by `(tenant, digest)` and limited to 256 KiB (a check constraint). Everything that matters to the engine goes through that table: the foreign keys of `runs` and `run_events`, the outputs every lease receives, the expressions that read `steps.<x>.output`, and the 4 MiB budget a run may retain. A payload that does not fit was simply refused (G19). FR-002-008 asks to "control payload/result size via blob refs", `docs/architecture/execution-semantics.md` already says "large inputs/outputs go to the object store, the journal keeps `blob_ref`, digest and metadata", and the plan and FR-001-005 name an S3-compatible store.
+Run inputs and step outputs are stored in `payloads`, content-addressed by `(tenant, digest)` and limited to 256 KiB (a check constraint). Everything that matters to the engine goes through that table: the foreign keys of `runs` and `run_events`, the outputs every lease receives, the expressions that read `steps.<x>.output`, and the 4 MiB budget a run may retain. A payload that does not fit was simply refused (G19). Requirement 002-008 asks to "control payload/result size via blob refs", `docs/architecture/execution-semantics.md` already says "large inputs/outputs go to the object store, the journal keeps `blob_ref`, digest and metadata", and the plan and Requirement 001-005 name an S3-compatible store.
 
 Three questions were open: where the bytes live, how the engine refers to them, and how a worker reaches them. The product owner decided the first: the store must be **abstract, multi-cloud from the start, with Amazon S3 and Cloudflare R2 as the first two**.
 
@@ -52,7 +52,7 @@ Three questions were open: where the bytes live, how the engine refers to them, 
 
 Open a new ADR with benchmark data (throughput and memory of concurrent transfers on a reference machine), failure tests, operational cost and compatibility with runs in flight if: presigned URLs are wanted (workers would receive provider URLs), the engine must evaluate expressions over blob content, blobs need a retention or classification policy, or another provider's semantics (conditional writes, consistency, multipart rules) cannot be reached through the port as it is.
 
-## Run-input extension (T002-040)
+## Run-input extension (Task 002-040)
 
 - `POST /v1/run-input-blobs` accepts a raw stream under the authenticated tenant and `X-Octopus-Namespace`, requiring current `run:start`. Its optional size/hash preconditions are checked while streaming. The response is only `{id,size,sha256,contentType}`. It uses the configured provider, transfer/pending limits, expiry, durable cleanup and upload audit; no storage credentials or URLs cross the API.
 - Catalog ownership is tagged `STEP_OUTPUT` (the existing exact fence) or `RUN_INPUT` (the namespace and uploader subject, initially unbound). There are no placeholder run or step identities. Workers cannot read an unbound run-input upload.

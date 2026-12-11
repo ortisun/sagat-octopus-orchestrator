@@ -32,11 +32,11 @@ Example workers live in `examples/worker-deployments/` *(new)*: a TypeScript wor
 `payments.refund` whose build id comes from `SAGAT_BUILD_ID`, a pinned `settlement` workflow, an auto-upgrade
 `invoice` workflow, a `chunked-import` activity that checkpoints, a `review` activity that detaches, and a local
 HTTPS push function (`examples/worker-deployments/push-function/`, self-signed certificate trusted only by the demo
-engine). The loopback target is reachable only through the named development-only push egress exception (D1077,
+engine). The loopback target is reachable only through the named development-only push egress exception (Decision 1077,
 new), which the engine refuses at startup outside the development profile; production images are tested to refuse it.
-In `async` mode the function uses its own development machine identity with `task:complete` (D1058).
+In `async` mode the function uses its own development machine identity with `task:complete` (Decision 1058).
 
-## 1. Happy path — roll a build out, keep pinned runs, retire safely (US01, US02)
+## 1. Happy path — roll a build out, keep pinned runs, retire safely (User story 019-01, User story 019-02)
 
 ```sh
 sagat worker bind payments.charge payments.refund
@@ -63,7 +63,7 @@ Expected evidence:
 - When the last `settlement` run ends: `sagat deployments retire payments 2026.10.1 --reason "drained"` *(new)*
   succeeds; restarting a `2026.10.1` worker is refused with `VERSION_RETIRED`.
 
-## 2. Happy path — checkpoint, detach, fairness, push (US03–US06)
+## 2. Happy path — checkpoint, detach, fairness, push (User story 019-03–User story 019-06)
 
 ```sh
 sagat workflow run chunked-import --input '{"rows": 100000}'   # kill the worker mid-way, restart it

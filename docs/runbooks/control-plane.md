@@ -23,7 +23,7 @@ code in this repository; what is **not** covered is listed at the end so nobody 
 | Quota ceilings | `control-plane quota-ceiling` with `SAGAT_CEILING_TENANT_ID`, `SAGAT_CEILING_RESOURCE`, `SAGAT_CEILING_VALUE` (a number, or `default` to withdraw) | The most a tenant's administrators may set for a quota; only this command raises it. Audited as `system:operator`. See `docs/runbooks/security-governance.md` |
 | OIDC provider | `SAGAT_OIDC_JWKS_URI` (HTTPS) | Only its public keys are fetched; no token is ever sent to it |
 
-Three database roles exist on purpose. The **owner** role runs `migrate`, `provision-tenant` and `schedule-trigger-handover --apply` (the audited handover of the cron triggers to the schedule pass, [`schedules.md`](schedules.md) section 6). **`sagat_handover`** runs only the deployment's job `schedule-trigger-handover --auto`: `migrate` creates and grants it at every run, it can call five functions, read two tables and one column, and it is retired after the handover (ADR-0091; [`schedules.md`](schedules.md) 6.1). The
+Three database roles exist on purpose. The **owner** role runs `migrate`, `provision-tenant` and `schedule-trigger-handover --apply` (the audited handover of the cron triggers to the schedule pass, [`schedules.md`](schedules.md) section 6). **`sagat_handover`** runs only the deployment's job `schedule-trigger-handover --auto`: `migrate` creates and grants it at every run, it can call five functions, read two tables and one column, and it is retired after the handover (Architecture decision 0091; [`schedules.md`](schedules.md) 6.1). The
 API serves requests as **`sagat_app`**, which owns nothing, cannot alter or delete audit rows and
 cannot change the schema. Never point the API at the owner role: outside `SAGAT_ENV=dev`, `serve`
 checks the role it is connected as and **refuses to start** (exit code 2, before it listens) when
@@ -177,7 +177,7 @@ even when nothing scrapes it (the recorder only expires series while rendering).
 | `auth_failures_total{reason}` | counter | Spikes of a single reason (e.g. unknown key) |
 | `jwks_refresh_total{outcome}` | counter | `error` or `no_usable_keys` means the provider or network is failing |
 | `audit_denials_total{outcome}` | counter | `dropped` or `failed` means cross-tenant attempts were not recorded |
-| `audit_write_failures_total{action}` | counter | an audit record written after its refusal rolled back (today `business_id.conflict` of a person's start) was lost; the caller still got the refusal (D2221) |
+| `audit_write_failures_total{action}` | counter | an audit record written after its refusal rolled back (today `business_id.conflict` of a person's start) was lost; the caller still got the refusal (Decision 2221) |
 | `access_denial_audits_total{outcome}` | counter | `failed` means a `403` / `PERMISSION_DENIED` was answered but its audit record was not written (the caller still got the refusal) |
 | `http_rate_limited_total{scope}` | counter | Throttling, by `tenant` or `subject` budget |
 | `http_tenant_concurrency_rejected_total` | counter | A tenant hit its in-flight cap (stalled or slow requests) |
@@ -254,6 +254,6 @@ repository**; do one before relying on this section.
 - **High availability.** One instance is what was tested. Rate limits are per process, so several
   instances multiply them; a shared limiter and HA procedures belong to feature 010.
 - **OTLP span export** exists (feature 008) with the limits in [`observability.md`](observability.md): HTTP with JSON only, one projector at a time.
-- **Alert rules and dashboards** ship in `infra/observability/` but are not tuned to a production baseline, and alerts leave only by webhook (no pager or email integration, G175).
+- **Alert rules and dashboards** ship in `infra/observability/` but are not tuned to a production baseline, and alerts leave only by webhook (no pager or email integration, Gap 175).
 - **Restore** and **failover** have not been rehearsed.
 - The development identity provider (G10) is `apps/dev-idp`, closed by feature 012 ([`developer-experience.md`](developer-experience.md) §2): it signs a token for anyone who asks and runs only with `SAGAT_ENV=dev`; a shared environment uses its own provider.

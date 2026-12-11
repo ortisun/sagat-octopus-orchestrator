@@ -12,7 +12,7 @@ For the people who build on the API (an order number that must never start two r
 "which run holds order 4711". It says what an identifier is, what it promises, **what not to put in it**, how a signal or an
 update can start the run it is for, and what each refusal means.
 
-Design: decisions D1961 to D1967 and later ones about with-start in [`docs/specs/018-schedules-bulk-operations/research.md`](../specs/018-schedules-bulk-operations/research.md);
+Design: Decision 1961 to Decision 1967 and later ones about with-start in [`docs/specs/018-schedules-bulk-operations/research.md`](../specs/018-schedules-bulk-operations/research.md);
 the contract is `startRun`, `signalWithStart`, `updateWithStart` and `getBusinessIdBinding` in
 [`openapi.yaml`](../../contracts/openapi.yaml).
 
@@ -97,14 +97,14 @@ of the identifier, creating the run first if none is open. It needs `run:start` 
 Each `409` of the first two rows is audited as `business_id.conflict` (`GET /audit?action=business_id.conflict`): the person who asked,
 the workflow they asked to start (`resourceType` `workflow`) and the closed reason, `BUSINESS_ID_IN_USE` or `BUSINESS_ID_REUSE_REJECTED`.
 **The identifier is not in the record** (it is customer text). The record is written after the refused start rolled back, in a
-transaction of its own, so nothing of the start commits with it. It is **best effort and collapsed** (D2221): the same refusal asked
+transaction of its own, so nothing of the start commits with it. It is **best effort and collapsed** (Decision 2221): the same refusal asked
 again by the same person within five minutes is one record, and a record that could not be written is counted in
 `audit_write_failures_total{action="business_id.conflict"}` and logged (`failed to record audit entry`); the answer is the same `409`.
-The platform's own conflicts are recorded by the platform, in the transaction of their decision (D2220): a schedule's, by the
+The platform's own conflicts are recorded by the platform, in the transaction of their decision (Decision 2220): a schedule's, by the
 schedule (`system:schedule:<id>`, `resourceType` `schedule`, the reason followed by `at <nominal time>`); a batch `RERUN` item's,
 by `system:engine` on the run it reruns (`BUSINESS_ID_IN_USE batch <job>`); the completion of a waiting reset, by `system:engine`
 on its source (`BUSINESS_ID_IN_USE reset <reset>`). A replica that lost its lease writes none of them. `USE_EXISTING`, which answers
-with the holder, is no conflict and writes no such record (G2086, D2218).
+with the holder, is no conflict and writes no such record (Gap 2086, Decision 2218).
 
 ## 6. The identifiers a schedule makes, and selecting runs by prefix
 
@@ -134,7 +134,7 @@ characters; the Studio's run list filter carries into *Batch operation…*; `sag
   namespace's runs (`o`, for ids that all begin with `o`) reads most of them, as an unfiltered job does, and sorts each page by run id.
   The preview is cut off at five seconds.
 - **The prefix is customer text**: it is kept in the job (`batch_jobs.selector`, charged as content) and nowhere else. A read of a job never
-  returns it (the Studio's job page does not show it either, G2084).
+  returns it (the Studio's job page does not show it either, Gap 2084).
 
 What is not built yet: nothing here; the `020` query selector is refused with `QUERY_UNSUPPORTED_OPERATOR` until that feature is
 approved.

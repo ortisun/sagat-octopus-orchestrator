@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # Actual released-worker Applied reconciliation checkpoint
 
-Refs: T014-016/017/040/043, FR-014-005/014/015/017. This test-only profile extends the separate
+Refs: Task 014-016/017/040/043, Requirement 014-005/014/015/017. This test-only profile extends the separate
 released FORWARD in-flight proof. Public capability, platform behavior and quotas are unchanged.
 
 The immutable released source publishes reserve→charge with charge.reconcileWith=line.lookup,

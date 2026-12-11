@@ -23,9 +23,9 @@ reuses the existing admission transaction and its run-input gate (design 043), l
 managed kinds and runner profiles (feature 035), OpenBao facade, approval machinery, classification
 levels and egress ceilings, quotas and outbox. Two decisions are recorded as accepted architecture
 decisions:
-[ADR-0059](../../adr/ADR-0059-agent-steps-are-engine-driven-loops-of-durable-derived-steps.md)
+[Architecture decision 0059](../../adr/ADR-0059-agent-steps-are-engine-driven-loops-of-durable-derived-steps.md)
 (execution model, budgets, prompt data rules) and
-[ADR-0060](../../adr/ADR-0060-mcp-exposes-declared-tools-and-calls-pinned-tools.md) (MCP trust
+[Architecture decision 0060](../../adr/ADR-0060-mcp-exposes-declared-tools-and-calls-pinned-tools.md) (MCP trust
 boundaries). Decisions, gaps and owner questions: [research.md](research.md).
 
 ## Technical Context
@@ -34,15 +34,15 @@ boundaries). Decisions, gaps and owner questions: [research.md](research.md).
 Python, .NET, Java and Rust SDK toolchains; React Studio.
 
 **Primary Dependencies**: existing Tokio, Axum, tonic, SQLx, `reqwest` behind `crates/infra-egress`,
-OpenBao KV v2 adapter, JSON Schema adapter. New, to pin and review in T025-011: an MCP JSON-RPC
+OpenBao KV v2 adapter, JSON Schema adapter. New, to pin and review in Task 025-011: an MCP JSON-RPC
 implementation or a minimal in-repo codec (prefer in-repo over a broad SDK, decided by a spike with
 a written comparison), and an SSE parser; the spike also verifies that `aws-bedrock` accepts an Amazon
-Bedrock API key as a bearer token (G1291). An AWS SigV4 signer enters only when Gap 025-001 closes,
+Bedrock API key as a bearer token (Gap 1291). An AWS SigV4 signer enters only when Gap 025-001 closes,
 because SigV4 needs a signing key in the runner. No provider SDK
 enters the domain or application crates.
 
 **Storage**: PostgreSQL authority for catalogs, pins, agent steps, turns, tool calls, receipts and
-transcript metadata; transcript bodies are retained `payloads` rows or blob claim-checks (ADR-0023).
+transcript metadata; transcript bodies are retained `payloads` rows or blob claim-checks (Architecture decision 0023).
 NATS carries hints only.
 
 **Testing**: Rust unit and property tests; real PostgreSQL integration and fault suites; real
@@ -54,7 +54,7 @@ never the sole evidence of a guarantee.
 
 **Project Type**: modular monolith with two new adapter crates and two new apps.
 
-**Performance Goals**: measure, do not promise (NFR-025-007): activation and turn-scheduling
+**Performance Goals**: measure, do not promise (Non-functional requirement 025-007): activation and turn-scheduling
 transaction time, `ResolveModelCall` latency, runner overhead per call excluding provider time,
 MCP admission latency, journal and transcript bytes per turn, at 1/16/64 concurrent agents.
 
@@ -70,13 +70,13 @@ These are design checks, not implementation approvals or test results.
 
 | Principle | Before research | After design | Evidence / future gate |
 |---|---|---|---|
-| I — durable atomic transitions | Pass | Pass | Transaction table below; turns and tool calls are derived steps; fault tests T025-021, T025-033. |
+| I — durable atomic transitions | Pass | Pass | Transaction table below; turns and tool calls are derived steps; fault tests Task 025-021, Task 025-033. |
 | II — pure domain, inward dependencies | Justified | Justified | Planner and budgets in `crates/domain`; providers and MCP in new adapter crates, checked by extending the restricted-dependent rules that `scripts/check-architecture.py` already has (Task 025-073). Managed kinds, egress ceilings and the run-input validator are reused, not duplicated. Two new processes (`apps/agent-runner`, `apps/dev-model-provider`) are justified under principle V in Complexity Tracking, with 017's `database-runner` as precedent (coordinator C21). |
-| III — at-least-once effects, honest compensation | Pass | Pass | Stable tool keys, unknown outcome to reconciliation or manual review, reverse-order tool compensation, model calls re-billed and said so; T025-027, T025-029. |
+| III — at-least-once effects, honest compensation | Pass | Pass | Stable tool keys, unknown outcome to reconciliation or manual review, reverse-order tool compensation, model calls re-billed and said so; Task 025-027, Task 025-029. |
 | IV — pinned versions, six SDKs | Pass | Pass | Provider revision, MCP-server revision and MCP snapshot recorded in the published version and copied into the run at admission (Decision 025-016); additive IR and the next free protocol minor; agents are graph-model only (Decision 025-012); Tasks 025-065, 025-066 and 025-088 (Rust). |
 | V — isolated code, tenant and secrets | Pass with conditions | Pass with conditions | `agent-runner` separate process without DB/OpenBao/signing keys or container engine, enforced by the architecture check; its credential disclosure fits Principle V's first declared set (Complexity Tracking, Decision 025-001); transcript level against provider and MCP ceilings; canaries; Tasks 025-016, 025-017, 025-040, 025-042, 025-073. Conditions: the publication-time and delivery-time `secret:use` checks and the binding-profile check are proven by Tasks 025-009, 025-017 and 025-083 before any provider credential is delivered; only modes that deliver a static API key or bearer token are offered, the materialized node of every AI kind has no `secrets` and `ResolveSecrets` refuses managed leases (Tasks 025-017, 025-091); OAuth MCP servers and the provider modes that need a client secret or a signing key (`azure-entra-client-credentials`, `aws-access-key`) stay refused until constitution 5.1.0, whose third declared set the owner approved (Owner decision 2026-11-25-3), merges and design 047's broker issues access tokens (Gap 025-001; the alternative is Owner question 025-001). |
-| VI — OTel, audit, typed errors | Pass | Pass | Spans, fixed-label metrics, audit actions and error table below; T025-064. |
-| VII — inbox/outbox, redelivery | Pass | Pass | Every schedule writes outbox in its transaction; NATS hints only; MCP calls deduplicated by receipt; T025-021, T025-050. |
+| VI — OTel, audit, typed errors | Pass | Pass | Spans, fixed-label metrics, audit actions and error table below; Task 025-064. |
+| VII — inbox/outbox, redelivery | Pass | Pass | Every schedule writes outbox in its transaction; NATS hints only; MCP calls deduplicated by receipt; Task 025-021, Task 025-050. |
 | VIII — failure tested, contracts verified | Pass | Pass | Failure matrix and verification plan; contract lint/compat tests; nothing ticked without evidence. |
 
 Governance: Architecture decisions 0059 and 0060 are accepted (delegate, Owner decisions 2026-11-26-123
@@ -182,7 +182,7 @@ transaction as the event (as `advance` does for sagas). The runner never decides
 
 ### Transaction boundaries
 
-All new transactions use `BeginSafely::begin_safely` (ADR-0014).
+All new transactions use `BeginSafely::begin_safely` (Architecture decision 0014).
 
 | Transition | Commits together | Why |
 |---|---|---|
@@ -194,7 +194,7 @@ All new transactions use `BeginSafely::begin_safely` (ADR-0014).
 | `ResolveModelCall` | phase 1: lease, session, binding, pins, current status, current ceiling and allowlist against the transcript level, and rights read in a run transaction, closed before OpenBao I/O; phase 2: same fences and rechecks, credential pin and `secret.resolved` audit | No provider I/O under a lock; revocation or a lowered ceiling between phases discards the value. |
 | Model-call completion | step SUCCEEDED (fenced), response stored, the attempt's reservation settled with reported usage (the agent row and the writer's own usage lease), journal `agent.turn_completed`, then exactly one of: tool calls (derived steps READY + outbox, approvals + timers, refusal results); final output validated and the node completed with its successors READY + outbox; a repair turn after a reservation pre-check; a failure routed to `onError` | The decision about what follows is in the transaction that records the answer. |
 | Tool-call completion | derived step terminal, result stored, journal; if last of its turn: reservation pre-check + `~m(n+1)` READY + outbox, or `AI_BUDGET_EXHAUSTED` | Parallel completions serialize on the run row; exactly one schedules. |
-| Model-call attempt failure or lease expiry | existing failure or expiry transaction plus the attempt reservation: released for a provider error response (G1294), converted to charged-unknown for a lost response, timeout or expiry; retry scheduled under the retry policy (its own reservation comes at its claim) | Unknown usage is never refunded. |
+| Model-call attempt failure or lease expiry | existing failure or expiry transaction plus the attempt reservation: released for a provider error response (Gap 1294), converted to charged-unknown for a lost response, timeout or expiry; retry scheduled under the retry policy (its own reservation comes at its claim) | Unknown usage is never refunded. |
 | Tool approval outcome | feature-014 decision or expiry transaction plus tool step READY + outbox, or a refusal result (and the next turn if it was the last), or agent failure; a decision whose decider's current rights would withhold any input field is refused (`APPROVAL_INPUT_WITHHELD`) with its denial audit and no other write | First commit wins against expiry and cancellation; nobody approves arguments they cannot see. |
 | Cancellation / deadline | existing cancellation transaction or timer firing, agent step terminal, approvals cancelled, in-flight reservations kept | Losing races are audited no-ops. |
 | MCP call | authorization first; the per-caller agent-run count under the caller's lock; the design 043 run-input gate (a `CheckedRunInput` of the arguments against the target version's `inputSchema`; a new row of the gate's table, Decision 025-006), receipt (if keyed; keyed by tenant, namespace, caller as the credential identity, exposure and key), exposure revision pin, remote-root origin, run admission through the existing `create`, audit `mcp.tool_called`; before a result is returned, a read-only recheck of the credential and rights | A retried call with the same key, credential and exposure returns the same run; no second validation path; a revoked credential receives nothing. |
@@ -209,7 +209,7 @@ service-endpoint head), their secrets in slot 5, and `ai_usage_daily` in slot 8b
 last). A usage-lease refill locks `ai_usage_daily` (8b) and then the writer's own `ai_usage_leases` row
 `NOWAIT`, which no other writer holds (Architecture decision 0097 decision 4). Every engine, approval and
 claim transaction that touches agent rows on an existing run uses one order: the
-run row under its shard fence (ADR-0020; feature 014 approval transactions already lock the run
+run row under its shard fence (Architecture decision 0020; feature 014 approval transactions already lock the run
 before the request, `crates/infra-postgres/src/approval_progress.rs`) → an existing approval request
 row → `agent_steps` → `agent_turns` and attempt reservations → `agent_tool_calls` → payload rows →
 the writer's own usage lease, and on a refill the namespace's `ai_usage_daily` row before it (slot 8b,
@@ -225,11 +225,11 @@ position. No transaction holds a lock across network I/O.
 | Pause or delete providers and external MCP servers | `ai:manage` |
 | Probe a provider or refresh an MCP server's tools | `ai:manage` and `run:start` (it admits a private run through `start_private`) |
 | Publish a workflow with an agent node | the platform requirement `ai-agents-v1` recorded; `definition:publish`, `ai:use`, `secret:use` and the access list of every credential secret of every provider and MCP-server revision the version pins (recorded in the version; checked again at every delivery, Requirement 025-003), model in allowlist, transcript-level checks against provider and MCP ceilings and output/approval/child floors, inherited output levels of workflow and child outputs, no `secret` tool input field, `write` tools with approval or `approval: "none"`, `child` tools and database `execute` tools never `read` or `"none"` without a policy, `mcp` tools `read` without a policy only on a read-only snapshot annotation |
-| Start a run with an agent | `run:start`; publisher and initiator hold `ai:use`. Initiator: the human starter; for MCP-admitted runs the OAuth subject or the scoped token's minter; for 026 public-link runs the link's creating principal, re-checked at admission; system triggers use the publisher (017); no determinable initiator fails admission (D1312) |
-| Set a provider's `maxPromptClassification` or an MCP server's `maxArgumentClassification` to `pii` | `ai:manage` and the namespace reveal grant; the grant of that administrator (the actor of the revision that set `pii`) is rechecked at each `pii` resolution; its revocation, or that administrator leaving the namespace, pauses the resource until a grant holder saves a new revision (D1637) |
+| Start a run with an agent | `run:start`; publisher and initiator hold `ai:use`. Initiator: the human starter; for MCP-admitted runs the OAuth subject or the scoped token's minter; for 026 public-link runs the link's creating principal, re-checked at admission; system triggers use the publisher (017); no determinable initiator fails admission (Decision 1312) |
+| Set a provider's `maxPromptClassification` or an MCP server's `maxArgumentClassification` to `pii` | `ai:manage` and the namespace reveal grant; the grant of that administrator (the actor of the revision that set `pii`) is rechecked at each `pii` resolution; its revocation, or that administrator leaving the namespace, pauses the resource until a grant holder saves a new revision (Decision 1637) |
 | List or call MCP tools when 029 is enabled | the 029 access evaluator decides visibility of exposures and targets in addition to the rows below |
 | Read a transcript or the `sagat.agent.tokens` stream text | `run:read`, `payload:read-internal`, namespace reveal grant (the feature-016 `pii` audience) |
-| View a tool-call input for approval | `approval:read`, eligibility, ADR-0033 level rights per field |
+| View a tool-call input for approval | `approval:read`, eligibility, Architecture decision 0033 level rights per field |
 | Decide a tool-call approval | `approval:decide`, the request's eligibility policy, and current rights that disclose every field of the tool input (`APPROVAL_INPUT_WITHHELD` otherwise) |
 | Read a provider, an external MCP server or an exposure (`getAiProvider`, `getMcpServer`, `getMcpExposure` and their lists) | `namespace:read` |
 | Create or revise an exposure | `mcp:expose`, plus `run:start` on the target and the rights of the declared result level; the target version is not unattended (at any child depth) |
@@ -279,7 +279,7 @@ Defaults are provisional until the owner ratifies them with the single default t
 | Snapshot tools per MCP server | 128 | 1,024 |
 | Exposures per namespace | 50 | 500 |
 | Scoped MCP tokens per namespace / lifetime | 50 / 30 days | 500 / 90 days |
-| MCP request body / projected result | 256 KiB / 256 KiB | 1 MiB / 256 KiB (ADR-0031 bound) |
+| MCP request body / projected result | 256 KiB / 256 KiB | 1 MiB / 256 KiB (Architecture decision 0031 bound) |
 | MCP bounded wait | 10 s | 30 s |
 | MCP calls per token | 10/s, burst 20 | operator-set, existing API rate quota also applies |
 | Concurrent waiting MCP calls per namespace | 16 | 64 (beyond it a call returns a task or run handle at once) |
@@ -297,31 +297,31 @@ because prices are optional; token budgets and the daily token quota are always 
 | Failure | Expected state | Handling and test |
 |---|---|---|
 | Runner dies before calling the provider | lease expires | retry, generation + 1; nothing billed beyond the reservation |
-| Runner dies after the provider answered, before completion | lease expires | model asked again; first commit wins; both charged (T025-021) |
+| Runner dies after the provider answered, before completion | lease expires | model asked again; first commit wins; both charged (Task 025-021) |
 | `429`/`500`/`504`/`529`, stream error after `200` | attempt failed, retryable | backoff honouring `retry-after`; budget exhausted → typed failure |
 | `400`, `401`, `403`, `413`, refusal | non-retryable | `AI_REQUEST_INVALID`, `AI_PROVIDER_AUTH`, `AI_CONTEXT_TOO_LARGE`, `AI_MODEL_REFUSED` via `onError` |
 | OpenBao sealed or unreachable | `AI_CREDENTIAL_UNAVAILABLE`, retryable | no fallback, bounded retries (017 behaviour) |
 | Egress denied | non-retryable `AI_DESTINATION_DENIED` failure | audited `egress.denied` |
-| Tool worker dies after its effect | unknown or retried | same key; `write` → reconcile/manual review (T025-027) |
-| Two tool completions at once | serialized | exactly one next turn (T025-026) |
-| Approval vs expiry vs cancel | first commit wins | 50-round races (T025-033) |
+| Tool worker dies after its effect | unknown or retried | same key; `write` → reconcile/manual review (Task 025-027) |
+| Two tool completions at once | serialized | exactly one next turn (Task 025-026) |
+| Approval vs expiry vs cancel | first commit wins | 50-round races (Task 025-033) |
 | Deadline vs last tool result | first commit wins | audited no-op loser |
-| NATS down | transitions persist | outbox re-emitted; runner polls (T025-021) |
+| NATS down | transitions persist | outbox re-emitted; runner polls (Task 025-021) |
 | PostgreSQL down | nothing confirmed | runner reports retry with same key |
 | Blob store down while storing a large response | completion fails retryably | response re-requested; reservation kept |
-| Audit write fails on transcript read | no bytes returned | T025-041 |
-| MCP client timeout after send | `OUTCOME_UNKNOWN` | manual review for `write` (T025-057) |
-| MCP tool definition drift | `AI_TOOL_CHANGED` | not sent (T025-056) |
-| MCP server: lost response, client retries with key | same run | receipt replay (T025-050) |
-| Lost model response, then retry near the budget | retry claim refused | `AI_BUDGET_EXHAUSTED`; settled + reserved ≤ limit for the agent and for the daily budget (folded usage plus leases) (T025-021) |
-| Runner killed holding leases | leases expire | concurrency free again; reservations charged-unknown (T025-021) |
+| Audit write fails on transcript read | no bytes returned | Task 025-041 |
+| MCP client timeout after send | `OUTCOME_UNKNOWN` | manual review for `write` (Task 025-057) |
+| MCP tool definition drift | `AI_TOOL_CHANGED` | not sent (Task 025-056) |
+| MCP server: lost response, client retries with key | same run | receipt replay (Task 025-050) |
+| Lost model response, then retry near the budget | retry claim refused | `AI_BUDGET_EXHAUSTED`; settled + reserved ≤ limit for the agent and for the daily budget (folded usage plus leases) (Task 025-021) |
+| Runner killed holding leases | leases expire | concurrency free again; reservations charged-unknown (Task 025-021) |
 | Server backend holding a usage lease ends | its lease's room is unused | the purge pass folds the ended backend's lease back into `ai_usage_daily` (Architecture decision 0097 decision 1; Task 025-086) |
 | Step-log report or carry from the agent runner | refused or ignored | design 041 checks P1, T7 and C0 (Task 025-084) |
-| External MCP server advertises another token endpoint (OAuth servers, once Gap 025-001 closes) | call refused before any credential is used | `AI_MCP_AUTH`, audit `mcp.oauth_metadata_changed` (T025-058) |
+| External MCP server advertises another token endpoint (OAuth servers, once Gap 025-001 closes) | call refused before any credential is used | `AI_MCP_AUTH`, audit `mcp.oauth_metadata_changed` (Task 025-058) |
 | Saga compensation of a tool fails | manual review | `COMPENSATION_FAILED` path of feature 003 |
-| Provider or MCP endpoint answers `3xx` (the probe included) | attempt failed, no hop | `AI_DESTINATION_DENIED`, audited `egress.denied`; no credential reaches the target (T025-012, T025-016) |
-| Administrator lowers a ceiling or removes a model after publication | next admission or resolution refused | `AI_DESTINATION_RESTRICTED` at admission, `CLASSIFICATION_EGRESS_REFUSED` or `AI_CAPABILITY_UNAVAILABLE` before dispatch (T025-097) |
-| Scoped token revoked while a call waits | no result returned | answered as an unknown tool after the recheck (T025-048) |
+| Provider or MCP endpoint answers `3xx` (the probe included) | attempt failed, no hop | `AI_DESTINATION_DENIED`, audited `egress.denied`; no credential reaches the target (Task 025-012, Task 025-016) |
+| Administrator lowers a ceiling or removes a model after publication | next admission or resolution refused | `AI_DESTINATION_RESTRICTED` at admission, `CLASSIFICATION_EGRESS_REFUSED` or `AI_CAPABILITY_UNAVAILABLE` before dispatch (Task 025-097) |
+| Scoped token revoked while a call waits | no result returned | answered as an unknown tool after the recheck (Task 025-048) |
 
 ## Observability
 
@@ -351,7 +351,7 @@ tools_call|tasks_get|tasks_cancel|other`), `mcp_server_request_duration_seconds{
 `mcp.server_created|changed|paused|deleted`, `mcp.tools_refreshed`, `mcp.tool_changed`,
 `mcp.oauth_metadata_changed`,
 `ai.prompt_refused`, `ai.budget_exhausted`, `ai.tool_denied`, `mcp.exposure_created|changed|deleted`,
-`mcp.token_minted|revoked`, `ai.pii_egress` (one per attempt whose transcript level is `pii`, D1637),
+`mcp.token_minted|revoked`, `ai.pii_egress` (one per attempt whose transcript level is `pii`, Decision 1637),
 `mcp.tool_called`, `mcp.result_disclosed`, `mcp.call_denied`, `ai.approval_input_withheld` (a refused
 tool-call decision, Decision 025-016); reused
 `secret.resolved`, `egress.denied`, `payload.pii_revealed`, `payload.reveal_denied`, `approval.*`,
@@ -368,7 +368,7 @@ hook without payload (017 precedent).
 
 Expand-only migrations allocated at implementation time after the latest merged version.
 `approval_requests` gains `owner_kind` (default `NODE`) and relaxed constraints only for the new kind
-(G1289). The IR stays `sagat-octopus-orchestrator.io/v1`; `agent` is gated by the instance-registry
+(Gap 1289). The IR stays `sagat-octopus-orchestrator.io/v1`; `agent` is gated by the instance-registry
 capability `ai-agents-v1` and the MCP endpoint by `mcp-server-v1` (Architecture decision 0082; one
 migration extends the closed capability CHECKs, Task 025-082). The worker protocol gains one additive
 minor, the next free one of the register in `sdks/SPEC.md` section 9 when the contract merges (1.7 is
@@ -379,14 +379,14 @@ schemas; MCP is a separate versioned surface. The managed-step failure codes bec
 entries of `sdks/error-catalog.json` (Task 025-087). Rollback: disable agent publication and admission
 and the MCP endpoint (the operator removes the requirement); keep the engine, runner and readers until
 agent runs drain; never drop agent tables while runs reference them. Providers and MCP servers are 021
-resource types and 025 creates no catalog tables (Owner decision 2026-11-26-122, D1283, coordinator
+resource types and 025 creates no catalog tables (Owner decision 2026-11-26-122, Decision 1283, coordinator
 C22).
 
 Cross-feature registrations: journal event reset rules as arms of the code registry
-`crates/domain/src/execution/reset.rs` (018 merged; D1635: `ResetRule::Refuse { until:
+`crates/domain/src/execution/reset.rs` (018 merged; Decision 1635: `ResetRule::Refuse { until:
 Some("agent.finished") }` for every open-loop event, `ResetRule::Rematerialize` for `agent.finished`;
-Task 025-078); and, in registries still drafts (G1635), content stores in 020's registry, purged with
-the run's content (D1638); encoded positions in 031's registry (D1636); time columns in
+Task 025-078); and, in registries still drafts (Gap 1635), content stores in 020's registry, purged with
+the run's content (Decision 1638); encoded positions in 031's registry (Decision 1636); time columns in
 `crates/infra-postgres/time-classification.json` (to be created by 028: agent and approval deadlines
 `workflow_due`, budget windows, leases, reservations, receipts, handles and token expiry
 `infrastructure`); MCP token handling in 032's key inventory (no key; SHA-256 lookup); MCP visibility
@@ -397,13 +397,13 @@ through the 029 evaluator when 029 is enabled; audit actions in design 040's OCS
 
 | Addition | Why needed | Simpler alternative rejected because |
 |---|---|---|
-| `apps/agent-runner` | Principle V: model prompts and tool calls are tenant-authored requests that carry third-party credentials and return untrusted content, so they are sent only by an isolated executor holding one attempt's capability; precedent: 017's `apps/database-runner` (ADR-0035), split out for the same reason. It does not rest on Architecture decision 0055 decision 11, which is still proposed (Owner question 1123) | running calls in the engine or control plane violates principle V; reusing `database-runner` or 021's `integration-runner` would hand model-provider credentials to a process whose capability and egress policy serve other destinations |
+| `apps/agent-runner` | Principle V: model prompts and tool calls are tenant-authored requests that carry third-party credentials and return untrusted content, so they are sent only by an isolated executor holding one attempt's capability; precedent: 017's `apps/database-runner` (Architecture decision 0035), split out for the same reason. It does not rest on Architecture decision 0055 decision 11, which is still proposed (Owner question 1123) | running calls in the engine or control plane violates principle V; reusing `database-runner` or 021's `integration-runner` would hand model-provider credentials to a process whose capability and egress policy serve other destinations |
 | New machine role `agent-runner` (with `BindingProfile::Agent` and the AI `ManagedKind` variants) | The agent runner parses untrusted model and MCP output and reaches the public internet; it must never hold `database:execute` nor a database credential, which the `database-runner` role holds (Decision 025-003) | a new profile under `Role::DatabaseRunner`, as the lake runner did (Architecture decision 0071 decision 1), would leave one role, and one stolen token, able to ask for both database and provider credentials |
 | Credential disclosure under Principle V's first declared set | The first set covers "the secrets declared by its immutable task definition"; the task definition of a model or MCP call is the agent node plus the provider and MCP-server revisions the published version pins, so their secrets are declared by the publisher exactly as an activity's are, checked with `secret:use` at publication and at delivery, all or nothing, under membership, binding (`BindingProfile::Agent`) and pool-delivery policy (Decision 025-001). Only static API keys and bearer tokens are delivered this way. OAuth MCP servers and the provider modes that need a client secret or a signing key, which constitution 5.1.0's third declared set (approved by the owner, Owner decision 2026-11-25-3, not yet merged) excludes for declared resources, wait for that set to merge and for design 047's broker to issue access tokens (Gap 025-001; Owner question 025-001 asks whether the first set may cover them instead) | proposing a further declared set would widen Principle V beyond what the owner approved; treating the runner as the managed database set would require `database:execute`, which it must never hold |
 | `ai_usage_leases` | the daily usage row is shared by every claim, completion and expiry of a namespace (Decision 025-010) | writing `ai_usage_daily` at every commit queues them; Architecture decision 0097 removed the same queue for step logs |
 | `crates/infra-ai` | provider wire adapters and MCP client hold clients and sockets | putting them in `infra-egress` would make the guard crate provider-aware |
 | `crates/api-mcp` | separate wire protocol (JSON-RPC over Streamable HTTP) with its own versioning, like `api-grpc` | folding it into `api-http` mixes two protocol lifecycles in one adapter |
-| `apps/dev-model-provider` | Principle V (test-only code isolated from production) and the owner's self-contained-infrastructure decision (2026-10-17 item 5): a development-only process, refused outside `SAGAT_ENV=dev` and absent from production images, as `apps/dev-idp` (ADR-0019) | mocking inside tests would not exercise the real runner, egress and protocol path; a provider simulator inside a production binary would ship test code |
+| `apps/dev-model-provider` | Principle V (test-only code isolated from production) and the owner's self-contained-infrastructure decision (2026-10-17 item 5): a development-only process, refused outside `SAGAT_ENV=dev` and absent from production images, as `apps/dev-idp` (Architecture decision 0019) | mocking inside tests would not exercise the real runner, egress and protocol path; a provider simulator inside a production binary would ship test code |
 | New tables for turns and tool calls | per-call durable identity, budgets and evidence | encoding them only as journal events would make budget checks scan the journal |
 
 ## Delivery sequence
@@ -412,15 +412,15 @@ The build is cut into slices and two parallel lanes in [tasks.md, "Build slices"
 the story order below is the order inside those lanes.
 
 1. Foundation: contracts, domain types and planner, migrations, permissions, the
-   architecture check (T025-001..010, T025-073, T025-082, T025-083, T025-087).
-2. US01: provider catalog, runner, `ResolveModelCall`, model calls, structured output (T025-011..024).
-3. US02: tools of every kind, idempotency, parallel turns, sagas (T025-025..031).
-4. US03 approvals, then US04 budgets and quotas, then US05 data protection (T025-032..043).
-5. US06 MCP server, US07 MCP client (T025-044..058, T025-074).
-6. US08 Studio timeline and streaming, US09 assistant (T025-059..063).
+   architecture check (Task 025-001..010, Task 025-073, Task 025-082, Task 025-083, Task 025-087).
+2. User story 025-01: provider catalog, runner, `ResolveModelCall`, model calls, structured output (Task 025-011..024).
+3. User story 025-02: tools of every kind, idempotency, parallel turns, sagas (Task 025-025..031).
+4. User story 025-03 approvals, then User story 025-04 budgets and quotas, then User story 025-05 data protection (Task 025-032..043).
+5. User story 025-06 MCP server, User story 025-07 MCP client (Task 025-044..058, Task 025-074).
+6. User story 025-08 Studio timeline and streaming, User story 025-09 assistant (Task 025-059..063).
 7. Gates: six SDKs, telemetry, security battery, performance, runbooks, demo, cross-feature
-   amendments and registrations (T025-064..072, T025-075..081, T025-084..090).
-8. The rules added by the security review of 2026-11-27 (T025-093..099) land in the slices that own
+   amendments and registrations (Task 025-064..072, Task 025-075..081, Task 025-084..090).
+8. The rules added by the security review of 2026-11-27 (Task 025-093..099) land in the slices that own
    their code (tasks.md, "Build slices") and block the gates of their stories.
 
 A story ships only with its own gates; unchecked tasks are not promises.

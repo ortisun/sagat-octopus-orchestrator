@@ -13,8 +13,8 @@ Status: Ready to build — not started. Revised 2026-10-27 after independent arc
 and on 2026-11-24 by the readiness review (research §5a: connection-backed sinks in the managed executor,
 no shard fence, activation through the instance registry, six SDKs, step logs, design 045's facts).
 
-| **Research**: [research.md](research.md) | **ADRs**: [ADR-0053](../../adr/ADR-0053-analytics-is-a-journal-derived-projection-delivered-through-per-sink-cursors.md),
-[ADR-0054](../../adr/ADR-0054-run-content-leaves-the-hot-store-only-through-a-verified-archive-under-a-namespace-retention-policy.md) (both Accepted 2026-11-24, delegate, Owner decision 2026-11-24-4)
+| **Research**: [research.md](research.md) | **ADRs**: [Architecture decision 0053](../../adr/ADR-0053-analytics-is-a-journal-derived-projection-delivered-through-per-sink-cursors.md),
+[Architecture decision 0054](../../adr/ADR-0054-run-content-leaves-the-hot-store-only-through-a-verified-archive-under-a-namespace-retention-policy.md) (both Accepted 2026-11-24, delegate, Owner decision 2026-11-24-4)
 
 ## Summary
 
@@ -26,12 +26,12 @@ replica owning a scheduler shard plans frozen batches per sink, pure functions d
 the managed executor (or the platform's own outbox for streams) delivers at least once and the cursor moves
 only with the sink's acknowledgement. (3) Retention is
 opt-in: terminal runs are archived, verified, then purged by one privileged function; the run row stays as
-a stub. Retention needs a MINOR amendment of constitution principle I (proposed in ADR-0054) before any of
+a stub. Retention needs a MINOR amendment of constitution principle I (proposed in Architecture decision 0054) before any of
 it is built. *Note (2026-11-26, constitution 5.1.0, Owner decision 2026-11-25-3):* principle I now admits this feature's per-run purge under a namespace retention policy, only after a verified archive, with the obligations Task 020-070 brings into the design. Two things this feature proposes are not admitted: `archive = NONE` (deletion with no copy) and erasure (Requirement 020-037) before the policy's retention or without a verified archive; each needs the owner's further amendment (Gap 1101). Each capability ships behind its own enablement and can be rolled back by disabling new use.
 
 ## Technical context
 
-- **Language/runtime:** Rust (pinned toolchain), Tokio, Axum, tonic, SQLx 0.9 (`begin_safely`, ADR-0014);
+- **Language/runtime:** Rust (pinned toolchain), Tokio, Axum, tonic, SQLx 0.9 (`begin_safely`, Architecture decision 0014);
   React Studio; six SDKs (TypeScript, Go, Python, C#, Java, Rust).
 - **New dependencies:** none. *Corrected 2026-11-24 (research Decision 020-002):* there is no
   `crates/infra-analytics`; the engine links no sink client. The sink writers are feature 035's, in
@@ -40,7 +40,7 @@ it is built. *Note (2026-11-26, constitution 5.1.0, Owner decision 2026-11-25-3)
   `gcp` and `azure` features, Parquet and NDJSON) and Iceberg in `crates/infra-lake` and
   `apps/database-runner/src/lake/` under the `lake` cargo feature. 020 adds batch-shaped entry points to
   those writers, not new crates.
-- **Storage:** PostgreSQL ≥ 13 (`xid8`); reference 16. Platform blob store (ADR-0023) for platform archives.
+- **Storage:** PostgreSQL ≥ 13 (`xid8`); reference 16. Platform blob store (Architecture decision 0023) for platform archives.
 - **Testing:** real PostgreSQL for integration and fault suites; MinIO-class S3 server (the existing
   `s3s` dev-dependency path), a real ClickHouse server and a second PostgreSQL as sink targets in the
   compose test profile, reusing feature 035's fixtures where they exist (its ClickHouse, moto, azurite
@@ -58,12 +58,12 @@ it is built. *Note (2026-11-26, constitution 5.1.0, Owner decision 2026-11-25-3)
 | Search services: creating-path and upsert evaluation hooks, search/count, registry, views, `RunSelector` | `crates/application/src/run_search.rs` (new), `runs.rs`, `run_input.rs` (the checked input the `from` values read), `publishing.rs`, `execution.rs`, `schedules.rs` (a schedule action's explicit values) | Ports only |
 | Query compiler and stores | `crates/infra-postgres/src/run_search.rs` (new); `PgRunStore::create` and `continue_evaluated` in `crates/infra-postgres/src/execution.rs` | Parameterized SQL, `SET LOCAL statement_timeout` |
 | Expression evaluation | `crates/infra-expr`, `crates/infra-ir` | Existing bounded evaluator; IR codec and capability gates |
-| Reset rules of the two new events | `crates/domain/src/execution/reset.rs` (`rule_of`) | 018's registry already lists them (D1618) |
-| Capabilities | `crates/application/src/instances.rs` (`Capability`: `search-attributes-v1`, `analytics-v1`, `retention-v1`), `apps/control-plane/src/cli.rs` (`visibility-activate`) | ADR-0082; research Decision 020-004 |
+| Reset rules of the two new events | `crates/domain/src/execution/reset.rs` (`rule_of`) | 018's registry already lists them (Decision 1618) |
+| Capabilities | `crates/application/src/instances.rs` (`Capability`: `search-attributes-v1`, `analytics-v1`, `retention-v1`), `apps/control-plane/src/cli.rs` (`visibility-activate`) | Architecture decision 0082; research Decision 020-004 |
 | Analytics derivation (pure) and record encoding | `crates/application/src/analytics.rs` (new) | Reuses `telemetry::{RunFacts, attempts}`; canonical NDJSON as telemetry encodes its spans |
 | Analytics stores (notes, cursors, batches, ledger) | `crates/infra-postgres/src/analytics.rs` (new) | |
 | Projector, envelope loop, monitor condition | `crates/scheduler/src/analytics.rs` (new), `monitor.rs` | Application layer; ports only; plans the shards the keeper holds, takes no shard lock |
-| Sink writers (all connection-backed kinds) | `apps/database-runner` (lease, resolve, ack loop for batches); `database` profile: `crates/infra-database/src/{destination.rs,clickhouse.rs}` (035's PostgreSQL and ClickHouse writers, planned by its Phase 11); `lake` profile: `apps/database-runner/src/lake/`, `crates/infra-lake` (035's object-storage and Iceberg writers) | ADR-0035 boundary: no engine or control-plane connection to a customer destination; *corrected 2026-11-24*, research Decision 020-002 |
+| Sink writers (all connection-backed kinds) | `apps/database-runner` (lease, resolve, ack loop for batches); `database` profile: `crates/infra-database/src/{destination.rs,clickhouse.rs}` (035's PostgreSQL and ClickHouse writers, planned by its Phase 11); `lake` profile: `apps/database-runner/src/lake/`, `crates/infra-lake` (035's object-storage and Iceberg writers) | Architecture decision 0035 boundary: no engine or control-plane connection to a customer destination; *corrected 2026-11-24*, research Decision 020-002 |
 | Analytics enablement | `apps/control-plane` command `visibility-activate --capability analytics-v1 [--envelopes]` (schema-owning role) | Builds the note index `CONCURRENTLY`, then records the requirement and installs the trigger in one activation; nothing on the write path before it |
 | Pull exporter service | `crates/api-grpc` (`AnalyticsExportService`), served by the execution engine | The next free minor when the contract merges (1.10 or later at the time of writing) |
 | REST | `crates/api-http/src/routes/{execution.rs,visibility.rs,analytics.rs,retention.rs}` | |
@@ -75,7 +75,7 @@ it is built. *Note (2026-11-26, constitution 5.1.0, Owner decision 2026-11-25-3)
 
 `scripts/check-architecture.py` keeps passing: the domain gains no dependency; `scheduler` depends on
 application ports; a new rule checks that `apps/execution-engine` and `apps/control-plane` link no sink
-client (`cargo tree -e features`, the check of feature 035's D035-058).
+client (`cargo tree -e features`, the check of feature 035's Decision 035-058).
 
 ## Transaction boundaries (what commits together)
 
@@ -94,7 +94,7 @@ client (`cargo tree -e features`, the check of feature 035's D035-058).
 | T10 | Archival job steps | one transaction per arrow of data-model §6 (lease `FOR UPDATE SKIP LOCKED`; for a `CONNECTION` destination the export is an `ARCHIVE` lease on the job row, taken by the managed executor, whose acknowledgement carries the object's size and SHA-256) | object PUT, HEAD, read-back (engine for `PLATFORM`, managed executor for `CONNECTION`) |
 | T11 | Purge chunk (repeated until done) | definer function: job lock, policy revision is an audited human change, run row `FOR UPDATE` and eligibility recheck under run-tree locks (first chunk), authorization row, one bounded chunk of deletes, payload/blob candidates of that chunk; first chunk also stub + note tombstone; last chunk job `PURGED` + audit `run.purged` | — |
 | T12 | History export | `REPEATABLE READ` snapshot read + audit (`pii` never collapsed); bytes leave after commit | archive object read and verification (before the audit transaction) |
-| T13 | Rerun/reset of a stub (018, ADR-0039) | existing identity guard (key share), then `purged_at`/job state read; refusal `CONFLICT`/`RUN_PURGED` | — |
+| T13 | Rerun/reset of a stub (018, Architecture decision 0039) | existing identity guard (key share), then `purged_at`/job state read; refusal `CONFLICT`/`RUN_PURGED` | — |
 
 The projector never takes a run, step, chain or scheduler shard lock. A transition never waits for
 analytics. Plan and ack transactions are short and independent of sink latency.
@@ -102,8 +102,8 @@ analytics. Plan and ack transactions are short and independent of sink latency.
 **Lock order.** Search-attribute writes happen under the run lock the transition already holds
 (chain-before-run, 014). Publication takes the workflow quota lock, then registry rows. Purge takes the
 chain (if any), the root run, descendants in depth then id order, then blob catalog rows, then payload
-rows; it never waits on a policy or usage lock while holding payload rows (ADR-0027 order). The first
-chunk's `FOR UPDATE` on the run row conflicts with the ADR-0039 guard's key-share lock, so a concurrent
+rows; it never waits on a policy or usage lock while holding payload rows (Architecture decision 0027 order). The first
+chunk's `FOR UPDATE` on the run row conflicts with the Architecture decision 0039 guard's key-share lock, so a concurrent
 rerun either commits before the purge (its references then keep the shared content) or waits and then
 sees the purge. Analytics plan/ack: sink row, batch row, cursor row, run-progress rows in run-id order;
 no shard row (*corrected 2026-11-24*, research Decision 020-003).
@@ -114,10 +114,10 @@ no shard row (*corrected 2026-11-24*, research Decision 020-003).
 |---|---|---|---|---|---|
 | Search, count, list registry, private views (`run:read`) | ✓ | ✓ | ✓ | ✓ | — |
 | See/filter `internal` attributes (`payload:read-internal`, existing) | ✓ | ✓ | ✓ | — | — |
-| See/filter `pii` attributes (reveal grant list, FR-016-011) | grant | grant | grant | — | — |
+| See/filter `pii` attributes (reveal grant list, Requirement 016-011) | grant | grant | grant | — | — |
 | Tighten/retire attributes (`search-attribute:manage`) | ✓ | — | — | — | — |
 | Shared views (`run:view:manage`) | ✓ | ✓ | ✓ | — | — |
-| History export (`run:history:export`; values by FR-016-007) | ✓ | ✓ | ✓ | — | — |
+| History export (`run:history:export`; values by Requirement 016-007) | ✓ | ✓ | ✓ | — | — |
 | Read sinks, health, ledger (`analytics:sink:read`) | ✓ | ✓ | ✓ | — | — |
 | Manage sinks, bind exporters (`analytics:sink:manage`) | ✓ | — | — | — | — |
 | Sink `maxLevel: PII`, retention `UP_TO_PII` | admin with grant | — | — | — | — |
@@ -163,11 +163,11 @@ role and a binding are required, as for `database:execute`.
 | Archive object bytes per run | 64 MiB | 256 MiB |
 | Runs purged per pass / archival concurrency per engine | 100 / 4 | 1,000 / 16 |
 
-Effective = min(request, namespace, tenant default, operator ceiling) through ADR-0027 policy resolution;
+Effective = min(request, namespace, tenant default, operator ceiling) through Architecture decision 0027 policy resolution;
 zero refuses new admission, it is never unlimited. Count resources (`search_attributes`, `run_views`,
 `analytics_sinks`) and policy resources (`analytics_export_bytes_per_day`, `run_retention_days`,
 `analytics_ledger_days`) are added to `crates/domain/src/quota.rs`. Values are proposals to be confirmed
-or lowered by the benchmark (G1091), not capacity claims.
+or lowered by the benchmark (Gap 1091), not capacity claims.
 
 ## Failure and recovery matrix
 
@@ -196,9 +196,9 @@ or lowered by the benchmark (G1091), not capacity claims.
 | Analytics vs shard renewal | analytics takes no lock on `scheduler_shards` (Decision 020-003) | lock-monitor assertion in the analytics integration suite |
 | Paused sink and the 24 h note purge | note kept until applied or hold expiry; expiry counted as a retention gap | integration |
 | `DEAD` stream delivery | sink `AUTO_PAUSED`/`STREAM_DELIVERY_DEAD`; redrive then resume | integration |
-| Rerun requested during purge | serialized by run-row lock vs ADR-0039 guard; rerun first or `RUN_PURGED` | fault: race |
-| Database-runner dies holding a `POSTGRESQL`, `CLICKHOUSE`, `OBJECT_STORAGE` or `ICEBERG` batch | lease expires, generation + 1, batch re-leased; key-idempotent inserts (PostgreSQL `ON CONFLICT`, ClickHouse token) absorb the repeat; an object already written with equal records is the write's success (create-only, FR-035-040); an Iceberg commit that landed is found by its batch identity (FR-035-018), an inconclusive lookup appends again and readers deduplicate by key and version | fault |
-| Engine rolled back below 020 after a purge | refused by the instance registry while `retention-v1` is required (closed gate, ADR-0082); after the operator removes the requirement, stubs read as runs without history | compatibility test |
+| Rerun requested during purge | serialized by run-row lock vs Architecture decision 0039 guard; rerun first or `RUN_PURGED` | fault: race |
+| Database-runner dies holding a `POSTGRESQL`, `CLICKHOUSE`, `OBJECT_STORAGE` or `ICEBERG` batch | lease expires, generation + 1, batch re-leased; key-idempotent inserts (PostgreSQL `ON CONFLICT`, ClickHouse token) absorb the repeat; an object already written with equal records is the write's success (create-only, Requirement 035-040); an Iceberg commit that landed is found by its batch identity (Requirement 035-018), an inconclusive lookup appends again and readers deduplicate by key and version | fault |
+| Engine rolled back below 020 after a purge | refused by the instance registry while `retention-v1` is required (closed gate, Architecture decision 0082); after the operator removes the requirement, stubs read as runs without history | compatibility test |
 | A process without a capability while it is required | stays up with a closed gate (`BINARY_CAPABILITY_MISSING`), serves nothing | registry test (018's pattern) |
 
 ## Observability
@@ -218,7 +218,7 @@ or lowered by the benchmark (G1091), not capacity claims.
 `archival_oldest_eligible_age_seconds`, `retention_purged_runs_total{reason}`,
 `retention_purge_duration_seconds`, `history_exports_total{mode,outcome}`,
 `analytics_plan_conflicts_total`. *Corrected 2026-11-24:* `scheduler_shard_renewals_skipped_total` is
-dropped with the fence (Decision 020-003). The monitor owns gauges (ADR-0020 §7: zeroed when its lease
+dropped with the fence (Decision 020-003). The monitor owns gauges (Architecture decision 0020 §7: zeroed when its lease
 is lost or a sample fails).
 
 **Alerts:** namespace conditions `ANALYTICS_SINK_STUCK` and `ARCHIVAL_BLOCKED` added to `AlertKind`;
@@ -226,14 +226,14 @@ deployment rules for horizon age and archival backlog in `infra/observability/al
 
 **Audit actions:** `search_attribute.registered`, `search_attribute.changed`, `run.search_pii` (`pii`
 predicates; one per round for unattended selection), the existing `payload.pii_revealed` per run whose
-`pii` attribute value a search returns (FR-016-012 form),
+`pii` attribute value a search returns (Requirement 016-012 form),
 `run_view.created|changed|deleted`, `analytics.sink_created|changed|paused|resumed|rewound|skipped|deleted|auto_paused`,
 `analytics.batch_exported` (`PII` sinks only, one per batch, the retained run manifest being the per-run
-evidence: a refinement of FR-016-012 recorded in ADR-0053 decision 11), `analytics.exporter_bound|unbound`,
+evidence: a refinement of Requirement 016-012 recorded in Architecture decision 0053 decision 11), `analytics.exporter_bound|unbound`,
 `retention.policy_changed`, `run.purged`, `run.erasure_requested`, `run.erased`, `run.history_exported`.
 New resource types: `SearchAttribute`, `RunView`, `AnalyticsSink`, `RetentionPolicy`. Each new action
 gets its OCSF mapping (class, activity, severity, status) in design 040's table in the task that adds it,
-once that table exists (FR-040-001, research Decision 020-010).
+once that table exists (Requirement 040-001, research Decision 020-010).
 
 **Logs:** redacted structured logs with closed codes; no query text (only its digest), no attribute
 value, record content, destination URL, bucket, credential or provider message.
@@ -250,8 +250,8 @@ value, record content, destination URL, bucket, credential or provider message.
   and then the triggers is the way back once no sink needs them. Each `down` refuses while
   feature rows exist. Large tables: indexes built `CONCURRENTLY` before the migration on big databases,
   as `docs/specs/010-scalability-ha/data-model.md` recommends.
-- IR: additive keys under ADR-0032 with capability gates `searchAttributes`, `analyticsDeclarations`;
-  020's two carriers enter the single FR-016-002 / classification-rules amendment shared by the drafts
+- IR: additive keys under Architecture decision 0032 with capability gates `searchAttributes`, `analyticsDeclarations`;
+  020's two carriers enter the single Requirement 016-002 / classification-rules amendment shared by the drafts
   (opened by the first implementer, C6); 020 depends on that rules version and does not create it alone;
   rules 0/1 versions unchanged.
 - OpenAPI `/v1` additive; `getRun`, `listRuns`, `listRunJournalEvents` unchanged except the optional
@@ -259,30 +259,30 @@ value, record content, destination URL, bucket, credential or provider message.
 - Journal: two new event types (`search_attributes.upserted`, `search_attributes.rejected`) decoded by
   `crates/infra-postgres/src/event_codec.rs`. *Corrected 2026-11-24:* only telemetry tolerates an unknown
   event (`derive_unsupported`); `verify_run`, Update replay and chain progress treat one as corrupt. So
-  older engines are neither safe writers nor safe readers of runs that use the capability (ADR-0032
+  older engines are neither safe writers nor safe readers of runs that use the capability (Architecture decision 0032
   decision 8), and publication is refused until `search-attributes-v1` is a recorded requirement of
-  every engine and control plane (FR-020-045).
+  every engine and control plane (Requirement 020-045).
 - Rollback per capability: disable publication of new declarations, sink creation/planning and policy
   setting; readers, rows and cursors stay; no rollback deletes stored values or receipts. After the first
   purge, engines may still be rolled back below 020 once the operator removes `retention-v1`: stubs keep
-  every constraint (tombstone `input_digest`) and read as runs without history (tested, G1104).
+  every constraint (tombstone `input_digest`) and read as runs without history (tested, Gap 1104).
 
 ## Cross-feature contracts (coordinator decisions, 2026-10-27)
 
 | Decision | 020's part | Owner of the rest |
 |---|---|---|
-| C1 reset rules | `search_attributes.upserted` = `REMATERIALIZE`, `search_attributes.rejected` = `COPY` (D1618) | 018 registry `contracts/journal-and-events.md` |
-| C2 region epoch | epoch in record keys, batch ids, ClickHouse tokens, object names, stream event ids (D1615) | 032 activation rewind and tombstones |
-| C3 placement | *corrected 2026-11-24:* the engine sends nothing to a customer destination; stream batches are rows of the platform's own outbox; every connection-backed sink runs in `apps/database-runner` (stricter than rule 11, so 020 does not wait for ADR-0055's acceptance) | rule written by 021 in ADR-0055; connection kinds and writers of 035 (O035-005) |
-| Instance registry | three capabilities and `control-plane visibility-activate` (Decision 020-004) | 018, ADR-0082 |
+| C1 reset rules | `search_attributes.upserted` = `REMATERIALIZE`, `search_attributes.rejected` = `COPY` (Decision 1618) | 018 registry `contracts/journal-and-events.md` |
+| C2 region epoch | epoch in record keys, batch ids, ClickHouse tokens, object names, stream event ids (Decision 1615) | 032 activation rewind and tombstones |
+| C3 placement | *corrected 2026-11-24:* the engine sends nothing to a customer destination; stream batches are rows of the platform's own outbox; every connection-backed sink runs in `apps/database-runner` (stricter than rule 11, so 020 does not wait for Architecture decision 0055's acceptance) | rule written by 021 in Architecture decision 0055; connection kinds and writers of 035 (Owner question 035-005) |
+| Instance registry | three capabilities and `control-plane visibility-activate` (Decision 020-004) | 018, Architecture decision 0082 |
 | Creating paths | `from` values over the checked input of every creating path (Decision 020-005) | design 043 |
-| Step logs | purge, erasure, archive rules for 041's tables (Decision 020-007, FR-020-046) | design 041 |
+| Step logs | purge, erasure, archive rules for 041's tables (Decision 020-007, Requirement 020-046) | design 041 |
 | Deadline facts | optional `step_attempt` fields (Decision 020-008) | design 045 |
 | Audit standard | one OCSF mapping per new action (Decision 020-010) | design 040 |
-| C6 classification carriers | two carriers in the spec's "Amendment to feature 016" | single FR-016-002 / rules-v2 amendment, first implementer |
+| C6 classification carriers | two carriers in the spec's "Amendment to feature 016" | single Requirement 016-002 / rules-v2 amendment, first implementer |
 | C7 encoded fields | `from`, `upsertSearchAttributes`, `project` use 031's codes | 031 registry `contracts/workflow-encoding.md` |
 | C8 content stores | owns `run-content-references.json` and its test (data-model §6) | each draft registers its store |
-| C9 `pii` egress | proposes the uniform rule under O1081 (D1617) | 025, 026, 031 cite it |
+| C9 `pii` egress | proposes the uniform rule under Owner question 1081 (Decision 1617) | 025, 026, 031 cite it |
 | C10 visibility | searches, counts, selection, views use the 029 evaluator when enabled | 029 |
 | C16 names | `SINK_DESTINATION_DENIED`; `HISTORY_TOO_LARGE` HTTP 413 | — |
 | C18 test runs | `DRAFT_TEST` runs never exported, archived as history or selected | 022 |
@@ -294,14 +294,14 @@ Design checks, not implementation approval.
 
 | Principle | Status | Evidence / gate |
 |---|---|---|
-| I — durable atomic transitions | Pass (search, analytics); **Requires amendment** (retention); 2026-11-26: **Requires design change** to meet constitution 5.1.0 (T020-070: the retention role, the coverage check, the notice period, the archive's size and SHA-256 on the stub and on every read, the first-transaction audit); `archive = NONE` and erasure are not admitted (G1101) | Attribute rows and events in the transition transaction (T2/T3); analytics outside it. Retention removes whole journals of terminal runs and leaves the archive as the only copy (or no copy with `archive = NONE`): that changes principle I's obligations, so ADR-0054 proposes a MINOR amendment; US08/US09 start only after its PR is accepted (T020-061). T020-014, T020-015, T020-046, T020-047. |
-| II — pure domain, inward dependencies | Pass | Parser/AST/types in the domain without new dependencies; SQL in `infra-postgres`; sink clients only in `apps/database-runner` (035's crates), none in the engine or control plane; no new process (D1101, Decision 020-002); no empty mapper (the record schema is the one wire boundary). T020-006, T020-058. |
-| III — at-least-once effects | Pass | Sinks at least once with deterministic keys; no exactly-once claim; archive verified before delete; no compensation semantics changed. T020-029, T020-047. |
-| IV — pinned, compatible | Pass | Declarations pinned with the version; the shared new classification rules version applies only to new versions; additive contracts; six-SDK conformance; capabilities switched on through the instance registry (FR-020-045). T020-005, T020-020, T020-050, T020-063, T020-064. |
-| V — isolation of code, tenant, secrets | Pass | No in-process plugins; customer credentials reach only the managed executor, through the 017 two-phase resolution under a batch lease; `secret` never indexed/exported; tenant on every row; opaque 404. T020-017, T020-035, T020-057. |
-| VI — observability and audit | Pass | Spans, closed-label metrics, audit in the decision transaction, lag visible in API/Studio/metrics. T020-054. |
-| VII — inbox/outbox | Pass | Stream sink deliveries are outbox rows written with the cursor (ADR-0025); the inbox is read, never changed in semantics. T020-038. |
-| VIII — failure tested, honest | Pass | Fault matrices for each capability; benchmark criteria, not promises; pending items marked. T020-029, T020-047, T020-055, T020-060. |
+| I — durable atomic transitions | Pass (search, analytics); **Requires amendment** (retention); 2026-11-26: **Requires design change** to meet constitution 5.1.0 (Task 020-070: the retention role, the coverage check, the notice period, the archive's size and SHA-256 on the stub and on every read, the first-transaction audit); `archive = NONE` and erasure are not admitted (Gap 1101) | Attribute rows and events in the transition transaction (T2/T3); analytics outside it. Retention removes whole journals of terminal runs and leaves the archive as the only copy (or no copy with `archive = NONE`): that changes principle I's obligations, so Architecture decision 0054 proposes a MINOR amendment; User story 020-08/US09 start only after its PR is accepted (Task 020-061). Task 020-014, Task 020-015, Task 020-046, Task 020-047. |
+| II — pure domain, inward dependencies | Pass | Parser/AST/types in the domain without new dependencies; SQL in `infra-postgres`; sink clients only in `apps/database-runner` (035's crates), none in the engine or control plane; no new process (Decision 1101, Decision 020-002); no empty mapper (the record schema is the one wire boundary). Task 020-006, Task 020-058. |
+| III — at-least-once effects | Pass | Sinks at least once with deterministic keys; no exactly-once claim; archive verified before delete; no compensation semantics changed. Task 020-029, Task 020-047. |
+| IV — pinned, compatible | Pass | Declarations pinned with the version; the shared new classification rules version applies only to new versions; additive contracts; six-SDK conformance; capabilities switched on through the instance registry (Requirement 020-045). Task 020-005, Task 020-020, Task 020-050, Task 020-063, Task 020-064. |
+| V — isolation of code, tenant, secrets | Pass | No in-process plugins; customer credentials reach only the managed executor, through the 017 two-phase resolution under a batch lease; `secret` never indexed/exported; tenant on every row; opaque 404. Task 020-017, Task 020-035, Task 020-057. |
+| VI — observability and audit | Pass | Spans, closed-label metrics, audit in the decision transaction, lag visible in API/Studio/metrics. Task 020-054. |
+| VII — inbox/outbox | Pass | Stream sink deliveries are outbox rows written with the cursor (Architecture decision 0025); the inbox is read, never changed in semantics. Task 020-038. |
+| VIII — failure tested, honest | Pass | Fault matrices for each capability; benchmark criteria, not promises; pending items marked. Task 020-029, Task 020-047, Task 020-055, Task 020-060. |
 
 ## Complexity Tracking
 
@@ -309,7 +309,7 @@ Design checks, not implementation approval.
 |---|---|---|
 | Privileged purge of append-only journals (definer function + per-transaction authorization), behind a constitution amendment | Bounded retention is impossible without removing journals | Granting `DELETE` to the runtime role lets any bug delete history; dropping the append-only trigger removes the guarantee for live runs; treating it as a clarification would change an obligation silently |
 | Operator-enabled analytics triggers and indexes | Keep the write path byte-identical when analytics is unused | Always-on triggers and indexes charge every deployment for a feature it may not use |
-| Connection-backed sinks only through the managed executor | One route to customer destinations, private networks, no customer credential in the engine | Object storage from the engine: a second way to configure one bucket and an unproven egress connector (G1083) |
+| Connection-backed sinks only through the managed executor | One route to customer destinations, private networks, no customer credential in the engine | Object storage from the engine: a second way to configure one bucket and an unproven egress connector (Gap 1083) |
 | Horizon cursor plus per-run progress (two levels) | Commit-safe discovery without write-path fan-out | A sequence watermark skips late commits; a per-sink dirty row is a write-path write per sink |
 | Frozen batch manifests | Identical retries (object names, ClickHouse tokens, pull leases) | Re-planning on retry produces overlapping objects and defeats insert deduplication |
 | Run stubs | Keep tree/chain/rerun foreign keys and audit references | Full deletion requires relaxing every foreign key to `runs` |
@@ -320,20 +320,20 @@ Design checks, not implementation approval.
 lanes in parallel. In short:
 
 1. Foundations: IR fragment and codec gates, domain types and parser, permissions, quotas, capabilities,
-   migration for search attributes, errors and audit vocabulary (T020-005..011, T020-064).
-2. User story 020-01 search attributes and queries, six SDKs (T020-012..020, T020-063, T020-065) — first
+   migration for search attributes, errors and audit vocabulary (Task 020-005..011, Task 020-064).
+2. User story 020-01 search attributes and queries, six SDKs (Task 020-012..020, Task 020-063, Task 020-065) — first
    releasable increment.
-3. User story 020-03 analytics core, proven with the `STREAM` and `PULL` sinks (T020-021..025,
-   T020-028, T020-029, T020-038, T020-049, T020-050) — second increment; benchmark the write path before
+3. User story 020-03 analytics core, proven with the `STREAM` and `PULL` sinks (Task 020-021..025,
+   Task 020-028, Task 020-029, Task 020-038, Task 020-049, Task 020-050) — second increment; benchmark the write path before
    enabling by default.
-4. User story 020-02 views and Studio (T020-030..031); User story 020-04 declared records
-   (T020-032..035); User story 020-05 managed-executor sinks and operations (T020-062 Iceberg first, then
-   T020-026, T020-027, T020-036 and T020-037 once 035's connection kinds exist; T020-039..041).
-5. User story 020-07 history export (T020-042..043) — unblocks 028.
-6. User stories 020-08 and 020-09 retention, archival, archived runs and erasure (T020-044..048,
-   T020-051..053, T020-066) — only after the principle-I amendment is ratified (T020-061, G1101).
+4. User story 020-02 views and Studio (Task 020-030..031); User story 020-04 declared records
+   (Task 020-032..035); User story 020-05 managed-executor sinks and operations (Task 020-062 Iceberg first, then
+   Task 020-026, Task 020-027, Task 020-036 and Task 020-037 once 035's connection kinds exist; Task 020-039..041).
+5. User story 020-07 history export (Task 020-042..043) — unblocks 028.
+6. User stories 020-08 and 020-09 retention, archival, archived runs and erasure (Task 020-044..048,
+   Task 020-051..053, Task 020-066) — only after the principle-I amendment is ratified (Task 020-061, Gap 1101).
 7. Gates: observability, benchmark, runbooks, isolation battery, architecture/privilege sweep, browser
-   journeys, regression (T020-054..060).
+   journeys, regression (Task 020-054..060).
 
 ## Verification plan
 

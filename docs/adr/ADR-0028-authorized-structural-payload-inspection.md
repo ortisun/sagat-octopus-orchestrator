@@ -9,17 +9,17 @@ date: 2026-10-12
 
 # Architecture decision 0028: Authorized structural payload inspection
 
-**Status:** Accepted; implemented and verified under T007-048.
+**Status:** Accepted; implemented and verified under Task 007-048.
 
-**Traces:** FR-007-005, FR-007-010, FR-008-006, FR-009-004; T007-048; G144. Customer classification and value-disclosure policy remain pending under G42/G39.
+**Traces:** Requirement 007-005, Requirement 007-010, Requirement 008-006, Requirement 009-004; Task 007-048; Gap 144. Customer classification and value-disclosure policy remain pending under G42/G39.
 
 ## Context
 
-The journal and runtime graph deliberately omit payloads. T007-048 closes G144 with the separate
+The journal and runtime graph deliberately omit payloads. Task 007-048 closes Gap 144 with the separate
 authorized structural inspection defined here, while those ordinary projections remain payload-free.
 Inline inputs and completed outputs exist as immutable, tenant-scoped `payloads`; a run references
 its input and a journal event references the exact output it describes. External payloads have the
-catalog provenance defined in ADR-0023.
+catalog provenance defined in Architecture decision 0023.
 
 There is no approved customer classification that permits revealing values. A JSON Schema property, annotation, example or default is not such an approval. Credential heuristics are also insufficient: a secret can be an ordinary string, number, array member, or an object key.
 
@@ -75,7 +75,7 @@ Object children have only ordinal positions; no key, key hash or raw JSON pointe
 
 An external result is recognized only from committed catalog provenance, not merely from JSON containing `$blob`. Run input uses the stored `input_blob_id`, including legitimate rerun/child inheritance; a journal output must match the committed step-output owner for that run/event. Its size comes from the catalog. `contentKind` is a closed category derived from the stored content type; do not echo an arbitrary content-type string. Return neither backend keys nor signed URLs. This operation does not manufacture a worker lease, call the worker's blob-read capability, or fetch arbitrarily large external data. The UI must say that external content itself was not inspected. A forged descriptor without catalog provenance remains ordinary redacted JSON.
 
-Successful results are `200` and carry `Cache-Control: private, no-store`. Errors use the existing typed envelope: `401` unauthenticated, `403` permission denied, opaque `404`, existing request/validation errors for invalid selectors, quota/rate refusal under ADR-0027, and `503` for store/audit unavailability. Do not reflect selector content in error messages.
+Successful results are `200` and carry `Cache-Control: private, no-store`. Errors use the existing typed envelope: `401` unauthenticated, `403` permission denied, opaque `404`, existing request/validation errors for invalid selectors, quota/rate refusal under Architecture decision 0027, and `503` for store/audit unavailability. Do not reflect selector content in error messages.
 
 Reuse the existing error mappings rather than inventing payload-specific top-level codes:
 `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `BAD_REQUEST` for malformed JSON/body limits,
@@ -129,7 +129,7 @@ Show the policy notice, source/provenance, byte size, structural tree, omitted-c
 
 ## Verification and delivery evidence
 
-T007-048 is complete. Its evidence covers:
+Task 007-048 is complete. Its evidence covers:
 
 1. Canary values **and keys**, ordinary secrets without credential shapes, numeric/boolean values, nested arrays, Unicode, and schema `public`/`default`/`examples` annotations reveal no values or names in response, DOM, errors, logs or audit. The projection contains actual container/type/count data.
 2. Admin/operator success; developer/viewer/worker/runner refusal; missing/foreign run and sequence behavior; no global digest enumeration; cross-tenant requests leave the other namespace's rate bucket unchanged.

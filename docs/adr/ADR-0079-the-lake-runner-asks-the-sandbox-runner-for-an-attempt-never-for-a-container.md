@@ -9,20 +9,20 @@ date: 2026-11-07
 
 # Architecture decision 0079: The lake runner asks the sandbox runner for an attempt, never for a container
 
-**Status:** Proposed (2026-11-07). Accepting it closes the API half of gaps G035-022 and G035-055 of feature 035. It does **not**
-close the Kubernetes half (whether a node-local socket can be shared between two containers or two pods: T035-029), and rules 2
+**Status:** Proposed (2026-11-07). Accepting it closes the API half of Gap 035-022 and Gap 035-055 of feature 035. It does **not**
+close the Kubernetes half (whether a node-local socket can be shared between two containers or two pods: Task 035-029), and rules 2
 and 3 are conditional on that answer (see "Open").
 **Decided by:** Agent proposal under the owner's delegation for feature 035 ("Tome as decisões por mim", 2026-11-02), recommended in
-research D035-110 (d), drafted and then **rewritten after an independent security review and an architecture review of 2026-11-07**
+research Decision 035-110 (d), drafted and then **rewritten after an independent security review and an architecture review of 2026-11-07**
 (the first draft had a Blocker and seven Majors; "Evidence" lists them and what became of each). It adds a server to the process that
 holds the container-engine socket and is hard to reverse once the lake runner and the deployments depend on it, so a person accepts it.
-**Refines / supersedes:** Refines [ADR-0071](ADR-0071-lake-writes-and-destinations-are-managed-effects-recovered-at-the-destination.md)
+**Refines / supersedes:** Refines [Architecture decision 0071](ADR-0071-lake-writes-and-destinations-are-managed-effects-recovered-at-the-destination.md)
 (the `lake` container profile; the sandbox runner "of a lake deployment serves only `lake` containers", which rule 1 makes a checked
-mode) and [ADR-0013](ADR-0013-scripts-run-in-containers-the-control-plane-never-touches.md) (the process that starts containers is not
+mode) and [Architecture decision 0013](ADR-0013-scripts-run-in-containers-the-control-plane-never-touches.md) (the process that starts containers is not
 the process that holds the data). Supersedes nothing.
 **Enforced by:** Planned; **review-only until each exists** (the list says which are not testable and why):
 - `scripts/check-architecture.py`: `sagat-database-runner` and `sagat-infra-lake` reach neither `bollard` nor `sagat-infra-sandbox` (rule 2). **Built (2026-11-09,
-  D035-147):** over the declared graph of `cargo metadata`, which is a superset of the resolved one (an optional dependency counts), following every workspace crate, normal and build
+  Decision 035-147):** over the declared graph of `cargo metadata`, which is a superset of the resolved one (an optional dependency counts), following every workspace crate, normal and build
   dependencies counting and a dev dependency not, and naming the way in; a rule that names a package the workspace no longer has fails. Not built: a test over
   `infra/docker/*.yaml` and the Helm templates that the lake runner's service mounts no engine socket (rule 2);
 - `apps/sandbox-runner` tests against an in-memory engine double: lake mode refuses to start with script or build configuration, and
@@ -32,8 +32,8 @@ the process that holds the data). Supersedes nothing.
   body for every rejection including 404, 405 and 413 (rule 4); the ceiling is held across concurrent starts (rule 6); the deadline
   sweep, `kill` and `wait` after a simulated restart, and the drain (rules 7 to 9);
 - one test that runs the real client of `infra-lake` against the real server router over a real Unix socket (rule 10);
-- `integration_iceberg_writes` isolation cases (T035-015) run through this API on Compose, **including a symlink swap of the attempt
-  directory and the minimum engine version** (rule 5), and on Kubernetes under T035-029;
+- `integration_iceberg_writes` isolation cases (Task 035-015) run through this API on Compose, **including a symlink swap of the attempt
+  directory and the minimum engine version** (rule 5), and on Kubernetes under Task 035-029;
 - **Review-only, and why:** rule 11 (no engine text in a response is a canary test, but "none in the operator's log" is deliberately
   not true, see the rule); the audit trail of rule 12 lives in the lake runner and is checked there.
 
@@ -53,8 +53,8 @@ Facts, checked against the code on 2026-11-07:
 - The engine socket is host-root: a process that can create a container of its own choosing can mount the host, run privileged and
   read every other tenant's attempt directory. Only the sandbox runner holds it in production; only the integration tests link
   `LakeEngine` directly.
-- D035-048 co-locates the lake runner and the sandbox runner on a node. The work volume is created by the deployment, mounted in both,
-  and the container mounts its own attempt directory as a sub-path. ADR-0071, `plan.md` and `tasks.md` (T035-028) say the sandbox
+- Decision 035-048 co-locates the lake runner and the sandbox runner on a node. The work volume is created by the deployment, mounted in both,
+  and the container mounts its own attempt directory as a sub-path. Architecture decision 0071, `plan.md` and `tasks.md` (Task 035-028) say the sandbox
   runner of a lake deployment serves only lake containers.
 - The port the driver is written against exists (`crates/infra-lake/src/attempt.rs`): `LakeSandbox::{start, exited, kill}`. The relay is
   built **before** the container starts and `run_attempt` refuses a relay without a fixed peer user (`RelayConfig::with_peer_uid`,
@@ -166,17 +166,17 @@ The question: how does the process that holds the credentials get a container wi
    what a container is, the engine socket stays where it is, and the added surface sits in a process that runs nothing else, so it is
    also the smallest separate broker this decision needs (a third binary would hold the same engine socket and add a deployment unit).
 2. **The lake runner links `LakeEngine` itself.** Rejected for production: it hands the host-root engine socket to the process that
-   handles destination credentials and customer data (D035-048). It stays acceptable in the integration tests.
+   handles destination credentials and customer data (Decision 035-048). It stays acceptable in the integration tests.
 3. **A job brokered by the control plane and claimed by the sandbox runner like a build.** Rejected as the primary route: a table, a
    lease type and polling latency on every attempt, and the control plane then sees the attempt id and class for every lake write.
-   It is the **fallback** if a node-local socket cannot be shared on Kubernetes, which T035-029 decides; that would need its own ADR.
+   It is the **fallback** if a node-local socket cannot be shared on Kubernetes, which Task 035-029 decides; that would need its own ADR.
 4. **The sandbox runner allocates the slot.** Rejected: the relay needs the user before `start` (`run_attempt` binds it first), so a
    late-bound peer would be needed in the relay, with credentials held back until the user is known. Letting the lake runner choose a
    slot in a range, which the sandbox validates, keeps the relay as it is and gives up nothing: a slot selects an unused user and nothing
    more.
 5. **Tombstones for a kill that precedes its start.** Rejected (rule 9): unbounded state in the process that holds the engine socket,
    lost on restart, and unnecessary given the relay stop, the directory removal and the label deadline.
-6. **gRPC; TCP with mutual TLS.** Rejected: three unary calls do not earn code generation; the two processes share a node (D035-048),
+6. **gRPC; TCP with mutual TLS.** Rejected: three unary calls do not earn code generation; the two processes share a node (Decision 035-048),
    and a network listener turns a local trust decision into one that depends on certificates and a firewall.
 7. **A two-call API (start, kill) with no `wait`.** Considered: the host-start timeout covers a container that died before connecting.
    Kept `wait` because the supervisor already distinguishes a container that is gone (image missing, killed on import, a crash in the
@@ -189,11 +189,11 @@ The question: how does the process that holds the credentials get a container wi
   outside the range. The engine socket never enters the process with the credentials, and the process that holds it runs nothing else.
 - **Bad, stated:** the ceiling is shared by every tenant of the node, so a compromised lake runner can fill it and starve the other
   tenants' lake attempts there (denial of service). Per-tenant fairness is the lake runner's admission (the namespace and tenant
-  quotas of T035-055); a tenant that must not share a ceiling has its own lake deployment (ADR-0071). The peer check separates users,
+  quotas of Task 035-055); a tenant that must not share a ceiling has its own lake deployment (Architecture decision 0071). The peer check separates users,
   not tenants.
 - **Cost:** a Unix listener and its limits, an engine API of list, inspect, wait and kill-by-label, a work volume mounted read-only, a
   slot range, two budgets and a shared socket directory. Compose gains a lake-mode service; **the Kubernetes shape is unwritten**
-  (there is no sandbox-runner template) and T035-029 writes it.
+  (there is no sandbox-runner template) and Task 035-029 writes it.
 - **Compatibility:** a new surface; nothing existing changes. The sandbox runner has its own switch: lake mode is on only when its
   configuration names the socket directory and the lake-runner user. **Rollback:** stop the lake-mode process (no listener remains)
   and set `lake.enabled` off at the control plane; running attempts end at their label deadline. The control plane's `lake.enabled` does
@@ -205,26 +205,26 @@ The question: how does the process that holds the credentials get a container wi
 
 ## Open
 
-- **Kubernetes (T035-029).** `SO_PEERCRED` compares user ids, and two containers or pods often share one non-root id, in which case the
+- **Kubernetes (Task 035-029).** `SO_PEERCRED` compares user ids, and two containers or pods often share one non-root id, in which case the
   peer check separates nothing; the shared node-local socket needs two containers of one pod or a node-local volume. Rules 3 and 5 are
-  written for the Compose shape and are conditional on T035-029; if no shape works, option 3 replaces this ADR's transport.
+  written for the Compose shape and are conditional on Task 035-029; if no shape works, option 3 replaces this ADR's transport.
 - Defaults for the ceiling, the two budgets, the slot range and the sweep intervals (the plan gives 2 to 8 containers, 2 and 6 GiB).
 
 ## Evidence
 
-- `LakeSandbox`, `StartRequest`, `ContainerExit` (`crates/infra-lake/src/attempt.rs`) and the supervisor table (D035-105 to D035-111) are
+- `LakeSandbox`, `StartRequest`, `ContainerExit` (`crates/infra-lake/src/attempt.rs`) and the supervisor table (Decision 035-105 to Decision 035-111) are
   written against this API; `container_config` and `LakeEngine` (`crates/infra-sandbox/src/lake.rs`, `lake/engine.rs`) are the profile.
-- Research: D035-048 (co-location), D035-086 (group, not user, separates), D035-110 (d) (the recommendation), D035-116 (this decision),
-  G035-022, G035-055, G035-056.
+- Research: Decision 035-048 (co-location), Decision 035-086 (group, not user, separates), Decision 035-110 (d) (the recommendation), Decision 035-116 (this decision),
+  Gap 035-022, Gap 035-055, Gap 035-056.
 - **Independent review of the first draft (security-reviewer and architecture-reviewer, given the ADR and the files, not my conclusion),
   every claim checked against the code before it was taken.** Taken: the relay needs the user before `start` (Blocker: rule 5, slot);
-  lifecycle state lived in memory (rules 7 to 9; the sweeper ran every 300 s and by age since creation); the ADR diverged from ADR-0071
+  lifecycle state lived in memory (rules 7 to 9; the sweeper ran every 300 s and by age since creation); the ADR diverged from Architecture decision 0071
   and the plan on a lake-only sandbox runner (rule 1); facts said "already true" that were not (engine kill, inspect and listing;
   `lake.enabled` as the sandbox runner's switch; a listener; an axum server that takes a Unix socket; a Helm template); one memory
   budget against the plan's two (rule 5, `class`); a silent deadline clamp (rule 8); listener limits unenforced (rule 4); the
   `lstat` check named as a guarantee (rule 10); unbounded tombstones and an `ended: true` answered from memory (rules 7 and 9);
   shutdown and drain, wire-type ownership and version skew (rules 13, 14); an attempt-id rule that disagreed with the staging code
-  (rule 10); the dangling D035-116 (now recorded). **Not taken:** a per-peer request rate limit (one authorised peer; the connection and
+  (rule 10); the dangling Decision 035-116 (now recorded). **Not taken:** a per-peer request rate limit (one authorised peer; the connection and
   concurrency caps bound the resources); a separate broker binary (rule 1 and option 1 give the same isolation without a third unit).
 - **Not yet built or measured:** the API, the engine additions, the ceiling and deadline behaviour, the symlink-swap case and a minimum
   engine version, the Compose service and the two Kubernetes shapes. The checks under "Enforced by" do not exist yet.

@@ -14,35 +14,35 @@ change is additive. The decisions cited are in [research.md](research.md).
 ## 1. Connection revisions (017 catalog)
 
 There is no new table. `database_connection_revisions.config` (jsonb) keeps the driver tag, and
-`crates/domain/src/database.rs::ConnectionConfig` gains three variants (D035-040).
+`crates/domain/src/database.rs::ConnectionConfig` gains three variants (Decision 035-040).
 
 Every variant, `Postgres` included, gains `egressCeiling`:
 
 - values `public`, `internal` or `pii`; `secret` is not a valid value;
 - default `internal`, and a revision without the field reads as `internal`;
-- setting `pii` requires the actor to hold the 016 reveal grant for the namespace (FR-035-005).
+- setting `pii` requires the actor to hold the 016 reveal grant for the namespace (Requirement 035-005).
 
 ### `driver: iceberg`
 
 | Field | Type and rule |
 |---|---|
 | `catalog.type` | `rest` \| `glue` \| `hive` \| `jdbc` |
-| `catalog.rest` | `uri` (HTTPS outside development), `warehouse`, `prefix?`; `auth`: `oauth2` (`tokenUri`, `scope?`) \| `bearer` \| `sigv4` (`region`, `signingName`); `accessDelegation`: `none` \| `vended-credentials`; `remoteSigning` (default `false`, D035-050) |
+| `catalog.rest` | `uri` (HTTPS outside development), `warehouse`, `prefix?`; `auth`: `oauth2` (`tokenUri`, `scope?`) \| `bearer` \| `sigv4` (`region`, `signingName`); `accessDelegation`: `none` \| `vended-credentials`; `remoteSigning` (default `false`, Decision 035-050) |
 | `catalog.glue` | `region`, `catalogId`, `roleArn?`, `externalId?` |
 | `catalog.hive` | `uris` (1–4 entries of `thrift://host:port`); `tls`: `required` \| `none`, and `none` only when the deployment sets `allowUnauthenticatedMetastore` |
 | `catalog.jdbc` | `host`, `port`, `database`, `tls` (017 `TlsPolicy`); `engine`: `postgresql` (others refused in this delivery) |
 | `storage.type` | `s3` \| `gcs` \| `adls` |
-| `storage.s3` | `region`, `endpoint?` (S3-compatible), `pathStyle` (bool; virtual-hosted style preferred, G035-021), `roleArn?`, `externalId?` |
+| `storage.s3` | `region`, `endpoint?` (S3-compatible), `pathStyle` (bool; virtual-hosted style preferred, Gap 035-021), `roleArn?`, `externalId?` |
 | `storage.gcs` | `project?`, `endpoint?` (emulator, development only) |
 | `storage.adls` | `account`, `endpointSuffix?` |
 | `storage.credentials` | `static` (uses `storageSecret`) \| `vended` (REST with `vended-credentials` only) |
-| `warehouseLocations` | 1–16 URI prefixes (`s3://`, `gs://`, `abfss://`); every table, data, delete and metadata location must start with one of them (FR-035-004) |
+| `warehouseLocations` | 1–16 URI prefixes (`s3://`, `gs://`, `abfss://`); every table, data, delete and metadata location must start with one of them (Requirement 035-004) |
 | `allowedModes` | a subset of `append`, `overwrite`, `upsert`; default `[append]` |
 | `catalogSecret`, `storageSecret` | logical secret references (017); no `storageSecret` when credentials are `vended` |
 | `egressCeiling`, `limits` | as above; `limits` are intersected with the platform ceilings in plan.md |
 
 The relay allows only the endpoints declared here and the official regional endpoints derived from
-the storage type and region (D035-049).
+the storage type and region (Decision 035-049).
 
 ### `driver: object_storage`
 
@@ -77,7 +77,7 @@ the storage type and region (D035-049).
 | JDBC catalog, ClickHouse | `{"username","password"}` |
 
 Vended storage credentials arrive from the catalog inside the sandboxed attempt and never leave it
-(FR-035-003).
+(Requirement 035-003).
 
 ## 2. Workflow IR (contracts/workflow-lake.schema.json)
 
@@ -88,14 +88,14 @@ Vended storage credentials arrive from the catalog inside the sandboxed attempt 
 - **Retries:** automatic, because recovery is lookup-backed.
 - **Effect:** `high_risk` and `irreversible`, unless `compensation: revert`. A revert is a derived
   compensation `~c` running the reserved activity `sagat.database.iceberg.revert` with the source's
-  connection pin (D035-056).
+  connection pin (Decision 035-056).
 - **Fields:**
   - `connectionRef {name, revision?}`, `table {namespace[], name}`, `ref` (default `main`);
   - `mode`, `overwrite {scope, filter?, allowEmpty}`, `upsert {keyColumns?, deleteMarker?}`;
   - `records`: exactly one of an `inline` expression, a `blobs` expression or a `databaseResult` node
     id;
   - `mapping[] {field, column}`, `ignoreUnknownFields`, `recordSchema?` (an egress annotation,
-    D035-051), `limits`, `compensation?: revert`.
+    Decision 035-051), `limits`, `compensation?: revert`.
 
 ### `destinations` on a node
 
@@ -104,11 +104,11 @@ Vended storage credentials arrive from the catalog inside the sandboxed attempt 
   `mapping`, `ignoreUnknownFields`, `recordSchema?`, `onFailure` (`hold` | `fail` | `continue`) and
   `limits`.
 - **Allowed on:** root-level nodes that produce an output, except derived nodes and `icebergWrite`.
-- **Restriction:** broker streams accept only `output`, `outputPath` and `inline` (D035-052).
+- **Restriction:** broker streams accept only `output`, `outputPath` and `inline` (Decision 035-052).
 
 ### Derived destination nodes
 
-Built at parse, before region analysis, and never stored (D035-054):
+Built at parse, before region analysis, and never stored (Decision 035-054):
 
 - **Identity:** id `<source>~d.<name>`, `NodeOrigin::Destination { source, name }`.
 - **Activity per kind:** `sagat.database.destination.{iceberg,postgresql,object_storage,clickhouse}`;
@@ -126,16 +126,16 @@ Built at parse, before region analysis, and never stored (D035-054):
 | `webhook_subscriptions.purpose` | new: `RUN_EVENTS` (default for existing rows) \| `STEP_OUTPUT` |
 | `webhook_subscriptions.egress_ceiling` | new, nullable: set only for `STEP_OUTPUT` (`public` \| `internal` \| `pii`) |
 | `webhook_deliveries.kind` | accepts `STEP_OUTPUT` |
-| `webhook_deliveries.run_id`, `.step_key`, `.payload_digest` | new, nullable, set only for `STEP_OUTPUT`; index on `(tenant_id, run_id, step_key)` where not null; `payload` keeps only the envelope, and the record data lives in `payloads` (D035-052) |
-| `worker_bindings` of `DatabaseRunner` subjects | new `profile` (`database` \| `lake`; existing bindings read as `database`) (D035-057) |
-| ad hoc runs | new origin `CATALOG_BROWSE`, excluded from run lists and reads (D035-065) |
+| `webhook_deliveries.run_id`, `.step_key`, `.payload_digest` | new, nullable, set only for `STEP_OUTPUT`; index on `(tenant_id, run_id, step_key)` where not null; `payload` keeps only the envelope, and the record data lives in `payloads` (Decision 035-052) |
+| `worker_bindings` of `DatabaseRunner` subjects | new `profile` (`database` \| `lake`; existing bindings read as `database`) (Decision 035-057) |
+| ad hoc runs | new origin `CATALOG_BROWSE`, excluded from run lists and reads (Decision 035-065) |
 
 **Effect keys.** An `icebergWrite` uses the existing step key. A destination step uses
 `instance_destination_key = <source key>~d.<name>`, parallel to `instance_compensation_key`.
 
 **Attempt input.** The input sent to the runner carries `effectKey`, `firstAttemptStartedAt`
 (database clock), the pinned connection binding and the record references. A ClickHouse destination
-records its baseline block numbers durably with the attempt (D035-060).
+records its baseline block numbers durably with the attempt (Decision 035-060).
 
 ### Destination step lifecycle
 
@@ -165,11 +165,11 @@ load ─► compatible? ─no─► ICEBERG_UNSUPPORTED_TABLE
                                       └ unknown  ─► search ─► found: receipt | absent: retry | inconclusive: OUTCOME_UNKNOWN
 ```
 
-## 5. Permissions, quotas, audit (D035-066)
+## 5. Permissions, quotas, audit (Decision 035-066)
 
 **Permissions.** One new permission, `database:browse`, for developers and admins. The catalog grows
-by one entry (52 to 53 on develop at D035-071; it was written as 48 to 49), a change ADR-0071 records
-against ADR-0036 decision 5. The other permissions
+by one entry (52 to 53 on develop at Decision 035-071; it was written as 48 to 49), a change Architecture decision 0071 records
+against Architecture decision 0036 decision 5. The other permissions
 reuse the code's existing grants:
 
 | Action | Permission | Roles |
@@ -192,7 +192,7 @@ reuse the code's existing grants:
 
 - `DatabaseConnectionChanged` (reused, now for the new kinds), `DatabaseCatalogBrowsed`,
   `DestinationDecided` (retry, skip, resolve), `IcebergRevertRequested`, `IcebergWriteCommitted` (once for each
-  committed write, naming the node, the connection, the table and the snapshot: D035-146);
+  committed write, naming the node, the connection, the table and the snapshot: Decision 035-146);
 - subscription purpose and ceiling changes;
 - relay denials, reported in the result.
 

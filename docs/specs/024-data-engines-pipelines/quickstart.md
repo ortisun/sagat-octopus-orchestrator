@@ -7,10 +7,10 @@ date: 2026-10-27
 
 # Quickstart — data engines and pipelines (planned demo)
 
-This is the reproducible demonstration that closes the Definition of Done for feature 024 (SC-024-016,
-T024-059). **Nothing here runs today**: the commands, routes and node kinds are specified, not
+This is the reproducible demonstration that closes the Definition of Done for feature 024 (Success criterion 024-016,
+Task 024-059). **Nothing here runs today**: the commands, routes and node kinds are specified, not
 implemented. When implemented, the demo must run from a clean checkout with only the repository's
-own containers (AGENTS.md rule 16); the transcript of a real run is recorded with T024-059.
+own containers (AGENTS.md rule 16); the transcript of a real run is recorded with Task 024-059.
 
 ## What it shows
 
@@ -45,7 +45,7 @@ docker compose -f infra/docker/compose.yaml -f infra/docker/compose.database.yam
 H=(-H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json')
 ```
 
-## 1. Connection and secret (US01)
+## 1. Connection and secret (User story 024-01)
 
 ```sh
 # Credential stored in OpenBao through the 017 facade (requiredProvider: openbao); value is write-only.
@@ -62,10 +62,10 @@ curl -sS -X POST "$SAGAT/v1/namespaces/$NS/connections/orders-mysql/probe" "${H[
 The `tls` object follows the canonical 017 `DatabaseTls` schema; `development-plaintext` is accepted
 only by a development deployment. `mysql-demo` resolves to a private address on the overlay's
 compose network, which the development runner policy lists explicitly; loopback stays refused
-(ADR-0035 decision 4). Expected: revision 1, a probe run that succeeds, and no
+(Architecture decision 0035 decision 4). Expected: revision 1, a probe run that succeeds, and no
 credential in any response, log or audit record.
 
-## 2. Asset declaration (US03)
+## 2. Asset declaration (User story 024-03)
 
 `orders-daily.asset.json`:
 
@@ -98,7 +98,7 @@ curl -sS -X PUT "$SAGAT/v1/namespaces/$NS/data-assets/orders-daily" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d @orders-daily.asset.json
 ```
 
-## 3. Pipeline workflow (US03)
+## 3. Pipeline workflow (User story 024-03)
 
 `orders-pipeline.json` (canonical IR; any of the six SDK builders produces the same document):
 
@@ -147,7 +147,7 @@ every query column `OPTIONAL`; that is accepted for `order_id` and `order_date` 
 because the generated not-null audit catches a null, and it writes `decimal(18,2)` as `INT64`, one of
 the accepted encodings.
 
-## 4. Failure path (US03)
+## 4. Failure path (User story 024-03)
 
 The 024 overlay's fixture script inserts one order whose `id` repeats an existing one into the
 keyless demo table, then the same run is started again with the same input.
@@ -162,7 +162,7 @@ Expected:
   retired.
 - `POST …/publications` with that snapshot answers `409` reason `SNAPSHOT_QUARANTINED`.
 - Logs, spans, metrics and audit contain no SQL text, row value or credential (checked by the
-  canary script of T024-063).
+  canary script of Task 024-063).
 
 ## 5. Clean up
 
@@ -174,5 +174,5 @@ docker compose -f infra/docker/compose.yaml -f infra/docker/compose.database.yam
 ## What the demo does not show
 
 Warehouses (they need owner-provided accounts, Owner decision 2026-11-26-161), Polars (it needs
-design 046 built, Owner decision 2026-11-26-162), manual publication with an approval (US06, covered
-by T024-049) and external assets (US08). Each has its own integration test.
+design 046 built, Owner decision 2026-11-26-162), manual publication with an approval (User story 024-06, covered
+by Task 024-049) and external assets (User story 024-08). Each has its own integration test.

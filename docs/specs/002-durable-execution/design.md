@@ -95,13 +95,13 @@ Deterministic crash test at each point of claim→effect→commit→publish, wit
 
 ## Integrated blob completion
 
-The claim-check extension (ADR-0023) adds a provider-neutral application port and
+The claim-check extension (Architecture decision 0023) adds a provider-neutral application port and
 PostgreSQL catalog, then bounded mediated worker transfers and run-input admission.
 Descriptor visibility commits with the durable transition; external bytes are staged
 first and garbage collection retains retry evidence until external deletion succeeds.
 Current worker bindings, tenant/namespace ownership and lease fencing remain authoritative.
 Feature 006 supplies common SDK conformance, 009 authorization/quotas, and 010 recovery;
-these integrated implementations are approved dependencies for T002-037..039.
+these integrated implementations are approved dependencies for Task 002-037..039.
 
 ## Serialized poll budget hardening
 
@@ -109,12 +109,12 @@ Render and measure a task context before leasing it. Admit at most 8 MiB of seri
 
 ## Run-input blob slice
 
-Extend the existing catalog with tagged ownership and nullable pre-start run identity; reuse streaming storage, limits, audit and tombstone cleanup. Add authorized raw REST upload, stable pre-catalog start replay, transactional run-input binding, bounded descriptor schema validation and durable lease input reference. Configure the same storage provider in control plane and engine. Verify the REST-to-worker path with PostgreSQL and the in-process storage test backend, then exercise production configuration and compatibility. ADR-0023 specifies the input semantics; The server path is covered by real REST/PostgreSQL/gRPC tests in `grpc/input_blobs.rs`; T002-040 is verified by all-five SDK conformance over shared filesystem storage, with terminal-state, descriptor/digest and early-response integrity assertions.
+Extend the existing catalog with tagged ownership and nullable pre-start run identity; reuse streaming storage, limits, audit and tombstone cleanup. Add authorized raw REST upload, stable pre-catalog start replay, transactional run-input binding, bounded descriptor schema validation and durable lease input reference. Configure the same storage provider in control plane and engine. Verify the REST-to-worker path with PostgreSQL and the in-process storage test backend, then exercise production configuration and compatibility. Architecture decision 0023 specifies the input semantics; The server path is covered by real REST/PostgreSQL/gRPC tests in `grpc/input_blobs.rs`; Task 002-040 is verified by all-five SDK conformance over shared filesystem storage, with terminal-state, descriptor/digest and early-response integrity assertions.
 
 
 ## Approved feature-006 streaming dependency (2026-10-12)
 
-ADR-0029 reuses the canonical claim path and adds exact per-session admission across polling and
+Architecture decision 0029 reuses the canonical claim path and adds exact per-session admission across polling and
 streaming. PostgreSQL lock order is run row → shared drain fence → session row → sorted activity
 policy/quota locks. Session replacement and binding revocation serialize on the session row;
 current token/ownership/expiry, binding and available durable capacity are rechecked before leasing.
@@ -125,10 +125,10 @@ and the feature-006 completion contract and named concurrency/recovery evidence.
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. Execution may adopt typed scoped instances, root-compatible replay, bounded admission and the shared reducer/store transaction. Chain-capable run chain-before-run and durable child-instance link locking must preserve legacy parent-first behavior and worker-session admission; lifetime tree counting survives retention.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical

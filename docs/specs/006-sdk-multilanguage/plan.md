@@ -12,66 +12,66 @@ summary: "The steps that build feature 006, TypeScript, Go, Python, C# and Java 
 **Format:** `[ID] [P?] [US?] Description with exact paths`. Run each phase's gates sequentially.
 
 ## Phase 1: Setup / contracts
-- [x] T006-001 Check FR-006-001..FR-006-008, SCs and ADRs; record gaps in `docs/specs/006-sdk-multilanguage/research.md`. — gaps G121–G141 and decisions D119–D137 in `research.md`; the decision record is ADR-0015.
-- [x] T006-002 [P] Define fixtures and contract validation in `tests/contract/sdk-multilanguage/fixtures/`. — there is no `fixtures/` directory: the fixtures are the 15 scenarios and their reviewed goldens in `tests/contract/sdk-conformance/{scenarios,expected}/` (the contract is its `README.md`), and the negotiation contract of the server is `tests/contract/sdk-multilanguage/grpc/negotiation.rs` (7 tests).
-- [x] T006-003 [P] Document types, transitions and invariants in `docs/specs/006-sdk-multilanguage/data-model.md`. — `data-model.md` (what an SDK holds in memory, the worker host and task states, the invariants; no persistent state, no migration).
+- [x] Task 006-001 Check Requirement 006-001..FR-006-008, SCs and ADRs; record gaps in `docs/specs/006-sdk-multilanguage/research.md`. — Gap 121–Gap 141 and Decision 119–Decision 137 in `research.md`; the decision record is Architecture decision 0015.
+- [x] Task 006-002 [P] Define fixtures and contract validation in `tests/contract/sdk-multilanguage/fixtures/`. — there is no `fixtures/` directory: the fixtures are the 15 scenarios and their reviewed goldens in `tests/contract/sdk-conformance/{scenarios,expected}/` (the contract is its `README.md`), and the negotiation contract of the server is `tests/contract/sdk-multilanguage/grpc/negotiation.rs` (7 tests).
+- [x] Task 006-003 [P] Document types, transitions and invariants in `docs/specs/006-sdk-multilanguage/data-model.md`. — `data-model.md` (what an SDK holds in memory, the worker host and task states, the invariants; no persistent state, no migration).
 
 ## Phase 2: Foundation
-- [x] T006-004 Create the necessary domain contracts/interfaces in `proto/sagat_octopus_orchestrator/v1/worker.proto` and invariant tests. — `worker.proto` is not changed by this feature (1.0–1.2 are 001's); the file each SDK copies is `contracts/worker.proto`, not `proto/…` (G121), with a drift test in each SDK; the canonical errors are `sdks/error-catalog.json` (19 codes, one test per SDK); the invariants are `negotiation.rs` (7) and `sdks/SPEC.md`.
-- [x] T006-005 Implement ports/use cases in the appropriate module based on `docs/specs/006-sdk-multilanguage/design.md`. — server side: `crates/application/src/worker.rs` (negotiation, the heartbeat of 1.0 takes the step's own identity) and `crates/api-grpc/src/{request,service}.rs`; the SDK side is `sdks/SPEC.md` and the five libraries.
-- [x] T006-006 Write additive migrations and rollback/forward tests in `crates/infra-postgres/migrations/`. — no migration: the feature adds no table or column (`data-model.md`, "Migrations").
-- [x] T006-007 Create PostgreSQL integration and tenant isolation tests in `tests/integration/sdk-multilanguage/`. — there is no `tests/integration/sdk-multilanguage/`: the SDKs are played against a real PostgreSQL and the real engine by the conformance suite, and the tenant boundary is `tests/fault/sdk-multilanguage/tenant.rs` (2 tests: another tenant's run is `NOT_FOUND`, a bad token is refused, an identity with no binding cannot register).
+- [x] Task 006-004 Create the necessary domain contracts/interfaces in `proto/sagat_octopus_orchestrator/v1/worker.proto` and invariant tests. — `worker.proto` is not changed by this feature (1.0–1.2 are 001's); the file each SDK copies is `contracts/worker.proto`, not `proto/…` (Gap 121), with a drift test in each SDK; the canonical errors are `sdks/error-catalog.json` (19 codes, one test per SDK); the invariants are `negotiation.rs` (7) and `sdks/SPEC.md`.
+- [x] Task 006-005 Implement ports/use cases in the appropriate module based on `docs/specs/006-sdk-multilanguage/design.md`. — server side: `crates/application/src/worker.rs` (negotiation, the heartbeat of 1.0 takes the step's own identity) and `crates/api-grpc/src/{request,service}.rs`; the SDK side is `sdks/SPEC.md` and the five libraries.
+- [x] Task 006-006 Write additive migrations and rollback/forward tests in `crates/infra-postgres/migrations/`. — no migration: the feature adds no table or column (`data-model.md`, "Migrations").
+- [x] Task 006-007 Create PostgreSQL integration and tenant isolation tests in `tests/integration/sdk-multilanguage/`. — there is no `tests/integration/sdk-multilanguage/`: the SDKs are played against a real PostgreSQL and the real engine by the conformance suite, and the tenant boundary is `tests/fault/sdk-multilanguage/tenant.rs` (2 tests: another tenant's run is `NOT_FOUND`, a bad token is refused, an identity with no binding cannot register).
 
-## Phase 3: US01 — Create an application run in C# (P1)
+## Phase 3: User story 006-01 — Create an application run in C# (P1)
 **Independent test:** Given an ASP.NET Core service; When it registers a client via DI and calls StartAsync; Then Run is created with idempotencyKey and trace context propagated.
-- [x] T006-008 [P] [US01] Write a Given/When/Then test for creating an application run in C# in `tests/e2e/sdk-multilanguage/us01.rs`. — `tests/e2e/sdk-multilanguage/us01.rs` (2 tests: every SDK starts the run with its key and the trace it was given; the ASP.NET Core service through DI).
-- [x] T006-009 [US01] Implement the domain path and error handling for creating an application run in C# in `proto/sagat_octopus_orchestrator/v1/worker.proto`. — `sdks/dotnet/src/SagatOctopusOrchestrator.Sdk/` (`DependencyInjection/`, `SagatClient.cs`, `Workers/`) and the clients of the other four (`sdks/*/`), not `proto/…/worker.proto`.
-- [x] T006-010 [US01] Integrate adapters and persistence for scenario US01 in `crates/application/` and `crates/infra-postgres/`. — no persistence is added; the adapters are the existing REST and gRPC ones (`crates/api-http`, `crates/api-grpc`, `crates/application/src/worker.rs`), with the heartbeat fix of 1.0.
-- [x] T006-011 [P] [US01] Add logs/traces/metrics and tenant/secret protection to scenario US01 in `crates/telemetry/`. — `worker_registrations_total{protocol}` on the engine (`crates/api-grpc/src/service.rs`); the C# `ActivitySource`/`Meter`, hooks in the others; a token, a secret or a payload is in no SDK output (the harness fails a scenario when one is).
-- [x] T006-012 [US01] Run and document duplicate, timeout, worker failure and tenant boundary tests for US01 in `tests/fault/sdk-multilanguage/`. — `tests/fault/sdk-multilanguage/network.rs` (2: a lost answer or a request that never left is one run; a transport that is down ends in the canonical error), `tenant.rs` (2) and the `lost-responses`, `errors` and `worker-transport-faults` scenarios.
+- [x] Task 006-008 [P] [User story 006-01] Write a Given/When/Then test for creating an application run in C# in `tests/e2e/sdk-multilanguage/us01.rs`. — `tests/e2e/sdk-multilanguage/us01.rs` (2 tests: every SDK starts the run with its key and the trace it was given; the ASP.NET Core service through DI).
+- [x] Task 006-009 [User story 006-01] Implement the domain path and error handling for creating an application run in C# in `proto/sagat_octopus_orchestrator/v1/worker.proto`. — `sdks/dotnet/src/SagatOctopusOrchestrator.Sdk/` (`DependencyInjection/`, `SagatClient.cs`, `Workers/`) and the clients of the other four (`sdks/*/`), not `proto/…/worker.proto`.
+- [x] Task 006-010 [User story 006-01] Integrate adapters and persistence for scenario User story 006-01 in `crates/application/` and `crates/infra-postgres/`. — no persistence is added; the adapters are the existing REST and gRPC ones (`crates/api-http`, `crates/api-grpc`, `crates/application/src/worker.rs`), with the heartbeat fix of 1.0.
+- [x] Task 006-011 [P] [User story 006-01] Add logs/traces/metrics and tenant/secret protection to scenario User story 006-01 in `crates/telemetry/`. — `worker_registrations_total{protocol}` on the engine (`crates/api-grpc/src/service.rs`); the C# `ActivitySource`/`Meter`, hooks in the others; a token, a secret or a payload is in no SDK output (the harness fails a scenario when one is).
+- [x] Task 006-012 [User story 006-01] Run and document duplicate, timeout, worker failure and tenant boundary tests for User story 006-01 in `tests/fault/sdk-multilanguage/`. — `tests/fault/sdk-multilanguage/network.rs` (2: a lost answer or a request that never left is one run; a transport that is down ends in the canonical error), `tenant.rs` (2) and the `lost-responses`, `errors` and `worker-transport-faults` scenarios.
 
-## Phase 4: US02 — Register workers in any SDK (P1)
+## Phase 4: User story 006-02 — Register workers in any SDK (P1)
 **Independent test:** Given a developer with a TS/Go/Python/C#/Java activity; When they register a worker and receive a task; Then the server validates capabilities and completes the step via the common protocol.
-- [x] T006-013 [P] [US02] Write a Given/When/Then test for registering workers in any SDK in `tests/e2e/sdk-multilanguage/us02.rs`. — `tests/e2e/sdk-multilanguage/us02.rs` (1 test: a worker of each SDK registers, receives the task and completes the step).
-- [x] T006-014 [US02] Implement the domain path and error handling for registering workers in any SDK in `sdks/typescript/src/index.ts`. — `sdks/typescript/src/worker/host.ts` and the hosts of the other four (`sdks/python/…/worker/`, `sdks/go/worker/`, `sdks/dotnet/…/Workers/`, `sdks/java/…/worker/`).
-- [x] T006-015 [US02] Integrate adapters and persistence for scenario US02 in `crates/application/` and `crates/infra-postgres/`. — `crates/application/src/worker.rs` and `crates/api-grpc/src/request.rs` (the heartbeat of protocol 1.0 was refused by the server until the `protocol-negotiation` scenario ran it); no persistence change.
-- [x] T006-016 [P] [US02] Add logs/traces/metrics and tenant/secret protection to scenario US02 in `crates/telemetry/`. — `worker_registrations_total{protocol}`; the hosts' metrics hooks (tasks taken, completed, failed, stale, heartbeats, polls, reconnects); the `secrets` scenario reads a secret through `ctx.secrets()` in the five SDKs against the real server (the value is in no output; a protocol-1 worker gets `UNSUPPORTED_PROTOCOL`) and each SDK's unit tests cover its lifetime (wiped when the handler returns, a later `secrets()` raises).
-- [x] T006-017 [US02] Run and document duplicate, timeout, worker failure and tenant boundary tests for US02 in `tests/fault/sdk-multilanguage/`. — `tests/fault/sdk-multilanguage/workers.rs` (5: silent worker loses its lease, a network that refuses each call once or twice, a cancelled run and a wait that times out, a worker stopped while it works, a handler that ignores its cancellation) and the scenarios `lease-lost`, `worker-shutdown`, `cancellation`.
+- [x] Task 006-013 [P] [User story 006-02] Write a Given/When/Then test for registering workers in any SDK in `tests/e2e/sdk-multilanguage/us02.rs`. — `tests/e2e/sdk-multilanguage/us02.rs` (1 test: a worker of each SDK registers, receives the task and completes the step).
+- [x] Task 006-014 [User story 006-02] Implement the domain path and error handling for registering workers in any SDK in `sdks/typescript/src/index.ts`. — `sdks/typescript/src/worker/host.ts` and the hosts of the other four (`sdks/python/…/worker/`, `sdks/go/worker/`, `sdks/dotnet/…/Workers/`, `sdks/java/…/worker/`).
+- [x] Task 006-015 [User story 006-02] Integrate adapters and persistence for scenario User story 006-02 in `crates/application/` and `crates/infra-postgres/`. — `crates/application/src/worker.rs` and `crates/api-grpc/src/request.rs` (the heartbeat of protocol 1.0 was refused by the server until the `protocol-negotiation` scenario ran it); no persistence change.
+- [x] Task 006-016 [P] [User story 006-02] Add logs/traces/metrics and tenant/secret protection to scenario User story 006-02 in `crates/telemetry/`. — `worker_registrations_total{protocol}`; the hosts' metrics hooks (tasks taken, completed, failed, stale, heartbeats, polls, reconnects); the `secrets` scenario reads a secret through `ctx.secrets()` in the five SDKs against the real server (the value is in no output; a protocol-1 worker gets `UNSUPPORTED_PROTOCOL`) and each SDK's unit tests cover its lifetime (wiped when the handler returns, a later `secrets()` raises).
+- [x] Task 006-017 [User story 006-02] Run and document duplicate, timeout, worker failure and tenant boundary tests for User story 006-02 in `tests/fault/sdk-multilanguage/`. — `tests/fault/sdk-multilanguage/workers.rs` (5: silent worker loses its lease, a network that refuses each call once or twice, a cancelled run and a wait that times out, a worker stopped while it works, a handler that ignores its cancellation) and the scenarios `lease-lost`, `worker-shutdown`, `cancellation`.
 
-## Phase 5: US03 — Write a typed Saga (P1)
+## Phase 5: User story 006-03 — Write a typed Saga (P1)
 **Independent test:** Given an activity with compensate/reconcile defined; When a workflow fails; Then all SDKs receive the same semantics and canonical errors.
-- [x] T006-018 [P] [US03] Write a Given/When/Then test for writing a typed saga in `tests/e2e/sdk-multilanguage/us03.rs`. — `tests/e2e/sdk-multilanguage/us03.rs` (2: a failing saga compensated in reverse order and an unknown outcome reconciled; the failures of an activity reach the run as the same canonical codes).
-- [x] T006-019 [US03] Implement the domain path and error handling for writing a typed saga in `sdks/go/client/client.go`. — the builders and compensation/reconciliation handlers of the five SDKs (`sdks/go/workflow/`, `sdks/go/worker/`, `sdks/typescript/src/workflow.ts`, …), not `sdks/go/client/client.go`; the `builders` and `saga-compensation` scenarios.
-- [x] T006-020 [US03] Integrate adapters and persistence for scenario US03 in `crates/application/` and `crates/infra-postgres/`. — no persistence is added; compensation and reconciliation are 003's and 002's on the engine, driven by the `task_kind` of protocol 1.2.
-- [x] T006-021 [P] [US03] Add logs/traces/metrics and tenant/secret protection to scenario US03 in `crates/telemetry/`. — as T006-016; the `saga-compensation` scenario compares the journal read over REST.
-- [x] T006-022 [US03] Run and document duplicate, timeout, worker failure and tenant boundary tests for US03 in `tests/fault/sdk-multilanguage/`. — `workers.rs` and `network.rs` (as T006-012 and T006-017) plus the `saga-compensation` scenario (three verdicts, an unknown compensated step).
+- [x] Task 006-018 [P] [User story 006-03] Write a Given/When/Then test for writing a typed saga in `tests/e2e/sdk-multilanguage/us03.rs`. — `tests/e2e/sdk-multilanguage/us03.rs` (2: a failing saga compensated in reverse order and an unknown outcome reconciled; the failures of an activity reach the run as the same canonical codes).
+- [x] Task 006-019 [User story 006-03] Implement the domain path and error handling for writing a typed saga in `sdks/go/client/client.go`. — the builders and compensation/reconciliation handlers of the five SDKs (`sdks/go/workflow/`, `sdks/go/worker/`, `sdks/typescript/src/workflow.ts`, …), not `sdks/go/client/client.go`; the `builders` and `saga-compensation` scenarios.
+- [x] Task 006-020 [User story 006-03] Integrate adapters and persistence for scenario User story 006-03 in `crates/application/` and `crates/infra-postgres/`. — no persistence is added; compensation and reconciliation are 003's and 002's on the engine, driven by the `task_kind` of protocol 1.2.
+- [x] Task 006-021 [P] [User story 006-03] Add logs/traces/metrics and tenant/secret protection to scenario User story 006-03 in `crates/telemetry/`. — as Task 006-016; the `saga-compensation` scenario compares the journal read over REST.
+- [x] Task 006-022 [User story 006-03] Run and document duplicate, timeout, worker failure and tenant boundary tests for User story 006-03 in `tests/fault/sdk-multilanguage/`. — `workers.rs` and `network.rs` (as Task 006-012 and Task 006-017) plus the `saga-compensation` scenario (three verdicts, an unknown compensated step).
 
-## Phase 6: US04 — Migrate the SDK version (P1)
+## Phase 6: User story 006-04 — Migrate the SDK version (P1)
 **Independent test:** Given a compatible previous minor version; When the worker connects to the updated server; Then protocol negotiation supports progressive upgrade.
-- [x] T006-023 [P] [US04] Write a Given/When/Then test for migrating the SDK version in `tests/e2e/sdk-multilanguage/us04.rs`. — `tests/e2e/sdk-multilanguage/us04.rs` (1 test: workers of an older and of a newer minor version are both served and another major is refused).
-- [x] T006-024 [US04] Implement the domain path and error handling for migrating the SDK version in `sdks/python/sagat_octopus_orchestrator/client.py`. — `sdks/python/sagat_octopus_orchestrator/` (client, worker host, negotiation by minor version); the `protocol-negotiation` scenario with the five SDKs.
-- [x] T006-025 [US04] Integrate adapters and persistence for scenario US04 in `crates/application/` and `crates/infra-postgres/`. — `crates/application/src/worker.rs` (`negotiate_protocol`) and `crates/api-grpc/`; no persistence change.
-- [x] T006-026 [P] [US04] Add logs/traces/metrics and tenant/secret protection to scenario US04 in `crates/telemetry/`. — `worker_registrations_total{protocol}` tells an operator who still runs an old minor (a test of `negotiation.rs`).
-- [x] T006-027 [US04] Run and document duplicate, timeout, worker failure and tenant boundary tests for US04 in `tests/fault/sdk-multilanguage/`. — `negotiation.rs` (7 tests) and `fault_sdk_multilanguage` (as above).
+- [x] Task 006-023 [P] [User story 006-04] Write a Given/When/Then test for migrating the SDK version in `tests/e2e/sdk-multilanguage/us04.rs`. — `tests/e2e/sdk-multilanguage/us04.rs` (1 test: workers of an older and of a newer minor version are both served and another major is refused).
+- [x] Task 006-024 [User story 006-04] Implement the domain path and error handling for migrating the SDK version in `sdks/python/sagat_octopus_orchestrator/client.py`. — `sdks/python/sagat_octopus_orchestrator/` (client, worker host, negotiation by minor version); the `protocol-negotiation` scenario with the five SDKs.
+- [x] Task 006-025 [User story 006-04] Integrate adapters and persistence for scenario User story 006-04 in `crates/application/` and `crates/infra-postgres/`. — `crates/application/src/worker.rs` (`negotiate_protocol`) and `crates/api-grpc/`; no persistence change.
+- [x] Task 006-026 [P] [User story 006-04] Add logs/traces/metrics and tenant/secret protection to scenario User story 006-04 in `crates/telemetry/`. — `worker_registrations_total{protocol}` tells an operator who still runs an old minor (a test of `negotiation.rs`).
+- [x] Task 006-027 [User story 006-04] Run and document duplicate, timeout, worker failure and tenant boundary tests for User story 006-04 in `tests/fault/sdk-multilanguage/`. — `negotiation.rs` (7 tests) and `fault_sdk_multilanguage` (as above).
 
 ## Phase: Engineering design details (story-linked hardening)
 
-- [x] T006-028 [US01] Establish `ProtocolConformance` fixtures and version matrix in `tests/contract/sdk-conformance/`. — `tests/contract/sdk-conformance/` (15 scenarios; the version matrix is the `protocol-negotiation` scenario with the five SDKs and `negotiation.rs`).
-- [x] T006-029 [US01] Implement DI, worker hosting, ActivitySource and CancellationToken in `sdks/dotnet/src/`. — `sdks/dotnet/src/SagatOctopusOrchestrator.Sdk/` (`AddSagatOctopusOrchestrator`, a hosted worker, `ActivitySource`, `CancellationToken`); 410 tests including `DependencyInjectionTests`, `AspNetCoreTests`, `TelemetryTests`.
-- [x] T006-030 [US01] Implement typed IR builders without side effects in the five languages in `sdks/*/`. — the `builders` scenario: the five SDKs write the same document and the same canonical (RFC 8785) bytes, with `invalidWorkflows` refused alike.
-- [x] T006-031 [US01] Test idempotency, decimal serialization, UTC, signal and stale token in all SDKs. — the scenarios `lost-responses` (idempotency), `serialization` (numbers, instants in UTC), `signals-and-events`, `lease-lost` (stale token), each in the five SDKs.
+- [x] Task 006-028 [User story 006-01] Establish `ProtocolConformance` fixtures and version matrix in `tests/contract/sdk-conformance/`. — `tests/contract/sdk-conformance/` (15 scenarios; the version matrix is the `protocol-negotiation` scenario with the five SDKs and `negotiation.rs`).
+- [x] Task 006-029 [User story 006-01] Implement DI, worker hosting, ActivitySource and CancellationToken in `sdks/dotnet/src/`. — `sdks/dotnet/src/SagatOctopusOrchestrator.Sdk/` (`AddSagatOctopusOrchestrator`, a hosted worker, `ActivitySource`, `CancellationToken`); 410 tests including `DependencyInjectionTests`, `AspNetCoreTests`, `TelemetryTests`.
+- [x] Task 006-030 [User story 006-01] Implement typed IR builders without side effects in the five languages in `sdks/*/`. — the `builders` scenario: the five SDKs write the same document and the same canonical (RFC 8785) bytes, with `invalidWorkflows` refused alike.
+- [x] Task 006-031 [User story 006-01] Test idempotency, decimal serialization, UTC, signal and stale token in all SDKs. — the scenarios `lost-responses` (idempotency), `serialization` (numbers, instants in UTC), `signals-and-events`, `lease-lost` (stale token), each in the five SDKs.
 
 ## Final Phase: Hardening / rollout
-- [x] T006-032 Run the relevant REST/gRPC/AsyncAPI contract suite in `tests/contract/sdk-multilanguage/`. — `contract_grpc_sdk_multilanguage` (7 tests, negotiation and the 1.0 heartbeat) and every contract suite of the workspace run (87 test binaries, 1 341 passed, 0 failed, 23 ignored); OpenAPI lint valid with the same 9 warnings as `develop`, AsyncAPI valid, `worker.proto` compiles and the protobuf compatibility baseline passes (006 changed no proto).
-- [x] T006-033 Apply lint and acyclic dependency checks in `crates/` and product rules in `docs/architecture/`. — `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` (clean), `python3 scripts/check-architecture.py` (19 crates, layers respected, no cycles; the SDKs are not crates), `cargo audit --deny warnings` (exit 0). The SDKs have their own linters: `mypy --strict` and `ruff`, `go vet` and `gofmt`, `dotnet format`, `tsc`.
-- [x] T006-034 Run the benchmark defined in `docs/specs/006-sdk-multilanguage/design.md` and publish the report in `tests/performance/reports/sdk-multilanguage.md`. — `tests/performance/sdk-multilanguage/` (release, `--ignored`); the report is committed; three complete runs, all hypotheses held in the last after H1, H3 and H4 were restated openly; G141 found by it.
-- [x] T006-035 Review security, redaction, RBAC, README and runbook; record evidence in `docs/specs/006-sdk-multilanguage/quickstart.md`. — four independent reviews and their re-verifications (security and correctness, `research.md` G134–G141 for what stayed open), the READMEs of the five SDKs, `sdks/README.md`, `docs/runbooks/sdks.md`; the evidence is in `quickstart.md`.
-- [x] T006-036 Update FR/SC traceability and mark proven criteria in `docs/project/traceability.md`. — `docs/project/traceability.md`, section "Evidence: 006 sdk-multilanguage" (FR/NFR/SC with states; partial: FR-006-008 publishing, NFR-006-OBS exporters; pending decisions G122, G123, G125, G126).
+- [x] Task 006-032 Run the relevant REST/gRPC/AsyncAPI contract suite in `tests/contract/sdk-multilanguage/`. — `contract_grpc_sdk_multilanguage` (7 tests, negotiation and the 1.0 heartbeat) and every contract suite of the workspace run (87 test binaries, 1 341 passed, 0 failed, 23 ignored); OpenAPI lint valid with the same 9 warnings as `develop`, AsyncAPI valid, `worker.proto` compiles and the protobuf compatibility baseline passes (006 changed no proto).
+- [x] Task 006-033 Apply lint and acyclic dependency checks in `crates/` and product rules in `docs/architecture/`. — `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` (clean), `python3 scripts/check-architecture.py` (19 crates, layers respected, no cycles; the SDKs are not crates), `cargo audit --deny warnings` (exit 0). The SDKs have their own linters: `mypy --strict` and `ruff`, `go vet` and `gofmt`, `dotnet format`, `tsc`.
+- [x] Task 006-034 Run the benchmark defined in `docs/specs/006-sdk-multilanguage/design.md` and publish the report in `tests/performance/reports/sdk-multilanguage.md`. — `tests/performance/sdk-multilanguage/` (release, `--ignored`); the report is committed; three complete runs, all hypotheses held in the last after H1, H3 and H4 were restated openly; Gap 141 found by it.
+- [x] Task 006-035 Review security, redaction, RBAC, README and runbook; record evidence in `docs/specs/006-sdk-multilanguage/quickstart.md`. — four independent reviews and their re-verifications (security and correctness, `research.md` Gap 134–Gap 141 for what stayed open), the READMEs of the five SDKs, `sdks/README.md`, `docs/runbooks/sdks.md`; the evidence is in `quickstart.md`.
+- [x] Task 006-036 Update FR/SC traceability and mark proven criteria in `docs/project/traceability.md`. — `docs/project/traceability.md`, section "Evidence: 006 sdk-multilanguage" (FR/NFR/SC with states; partial: Requirement 006-008 publishing, NFR-006-OBS exporters; pending decisions Gap 122, Gap 123, Gap 125, Gap 126).
 
 ## Dependencies & independent delivery
 
 - This feature requires: 001, 002, 003, 004.
-- US01 creates the smallest vertical slice; US02..US04 can evolve after Foundation, with stable contracts.
+- User story 006-01 creates the smallest vertical slice; User story 006-02..US04 can evolve after Foundation, with stable contracts.
 - `[P]` tasks are parallel only if they do not change the same file/contract.
 - No `[ ]` may become `[x]` without a verifiable test/artifact.
 
@@ -81,26 +81,26 @@ Contract → first failing test → domain → adapter → happy path → failur
 
 ## Completion of remaining requirements
 
-- [x] T006-037 Apply owner-selected MIT licensing, build reproducible distributable artifacts for five SDKs, install each into a clean consumer and publish CI artifacts (FR-006-008). Registry release requires namespace/credentials. Evidence: `scripts/package-sdks.sh` produced 11 distributables plus SHA256SUMS, including Maven source/Javadoc JARs and release notes; five clean consumers passed in both runs; paired same-input artifact hashes matched. All three Maven JARs contain the MIT license, classifier installation byte-matches the candidates, and Java verification passes 205 tests.
-- [x] T006-038 Verify opt-in integrations with each ecosystem's real OpenTelemetry API, in-memory export, safe attributes, propagation and exporter failure isolation (NFR-006-OBS; G126).
-- [x] T006-039 Add protocol 1.3 blob upload/download and explicit descriptor completion to all five SDKs, with common conformance tests and older-server refusal (FR-002-008, FR-006-001).
+- [x] Task 006-037 Apply owner-selected MIT licensing, build reproducible distributable artifacts for five SDKs, install each into a clean consumer and publish CI artifacts (Requirement 006-008). Registry release requires namespace/credentials. Evidence: `scripts/package-sdks.sh` produced 11 distributables plus SHA256SUMS, including Maven source/Javadoc JARs and release notes; five clean consumers passed in both runs; paired same-input artifact hashes matched. All three Maven JARs contain the MIT license, classifier installation byte-matches the candidates, and Java verification passes 205 tests.
+- [x] Task 006-038 Verify opt-in integrations with each ecosystem's real OpenTelemetry API, in-memory export, safe attributes, propagation and exporter failure isolation (NFR-006-OBS; Gap 126).
+- [x] Task 006-039 Add protocol 1.3 blob upload/download and explicit descriptor completion to all five SDKs, with common conformance tests and older-server refusal (Requirement 002-008, Requirement 006-001).
 
-T006-039 completion evidence: five-language real blob and run-input conformance, EOF/integrity/older-server refusal checks, TypeScript 99 tests, Python 231 plus Ruff/mypy, .NET 410, all Go tests/vet and Maven verify. Five distributable SDK artifacts pass clean-consumer smoke checks; public registry publication remains a separate credential/namespace gate.
+Task 006-039 completion evidence: five-language real blob and run-input conformance, EOF/integrity/older-server refusal checks, TypeScript 99 tests, Python 231 plus Ruff/mypy, .NET 410, all Go tests/vet and Maven verify. Five distributable SDK artifacts pass clean-consumer smoke checks; public registry publication remains a separate credential/namespace gate.
 
-## Task streaming completion — ADR-0029
+## Task streaming completion — Architecture decision 0029
 
-- [x] T006-040 Implement canonical protocol 1.4 finite-credit StreamTasks and exact transactional
+- [x] Task 006-040 Implement canonical protocol 1.4 finite-credit StreamTasks and exact transactional
   session admission shared with PollTasks; prove compatibility, token/tenant/binding boundaries,
   concurrent claim limits, byte budgets, resource cleanup and durable disconnect recovery.
-- [x] T006-041 Implement TypeScript/Python/Go/C#/Java public WorkerHost streaming with common
+- [x] Task 006-041 Implement TypeScript/Python/Go/C#/Java public WorkerHost streaming with common
   auto/poll/stream behavior, immediate frame dispatch, bounded capacity, partial-delivery survival,
   shutdown and older-server fallback; regenerate each canonical protocol copy.
-- [x] T006-042 Extend and execute shared five-language conformance and faults for streaming,
+- [x] Task 006-042 Extend and execute shared five-language conformance and faults for streaming,
   measure poll/stream idle RPCs, claim attempts, latency, throughput and backpressure; update
-  contracts, runbooks, version matrix and packages. Close G125 only with integrated evidence.
+  contracts, runbooks, version matrix and packages. Close Gap 125 only with integrated evidence.
 
 
-T006-040 evidence (2026-10-12): real durable gRPC contract 61/61, durable concurrency 14/14,
+Task 006-040 evidence (2026-10-12): real durable gRPC contract 61/61, durable concurrency 14/14,
 binding revoke/narrow 16/16, drain overlap 1/1, security gRPC/TLS 10/10, API gRPC 15 unit plus
 2 compatibility tests, and streamed-lease engine-runtime restart/reclaim 2/2 pass. Includes actual
 zero-window HTTP/2 reader, body-held caps and watchdog disarming, exact mixed poll/stream session
@@ -110,24 +110,24 @@ server review is closed. The additional named `stream_telemetry` contract passes
 metric cleanup, bounded labels, trace preservation and secret-canary absence. A second named
 contract holds both subject stream permits, verifies further admissions are refused, and proves
 heartbeat/completion plus another tenant’s streamed work progress before the held bodies drop (1/1). Integrated five-SDK
-evidence is below; benchmark/package gates remain T006-042.
+evidence is below; benchmark/package gates remain Task 006-042.
 
-T006-041 integrated evidence (2026-10-12): 19 common scenarios × five SDKs (95 executions), six end-to-end tests and nine injected-fault tests all pass against the real platform. Protocol probes explicitly cover 1.0–1.4 and a newer offered minor; the new stream scenario preserves partial deliveries through injected receive failure. All five protocol copies are byte-identical to the canonical schema. Final performance/package evidence remains T006-042.
+Task 006-041 integrated evidence (2026-10-12): 19 common scenarios × five SDKs (95 executions), six end-to-end tests and nine injected-fault tests all pass against the real platform. Protocol probes explicitly cover 1.0–1.4 and a newer offered minor; the new stream scenario preserves partial deliveries through injected receive failure. All five protocol copies are byte-identical to the canonical schema. Final performance/package evidence remains Task 006-042.
 
-T006-042 measurement evidence (2026-10-12): all 30 release comparison rows passed in 292.59s;
+Task 006-042 measurement evidence (2026-10-12): all 30 release comparison rows passed in 292.59s;
 see `tests/performance/reports/sdk-streaming.md` and its raw capture. Stream claim counts
 are reconstructed snapshot deltas with the documented shutdown-attribution caveat; the harness
 now records explicit before/after snapshots. Signed ready→handler samples retain unknown cross-clock
 offset; RSS covers the sampled runner process tree. No universal speedup or production throughput
 is claimed. Final packages from SDK source commit `517c657` passed all five clean-consumer checks
-(`target/sdk-packages-517c657`, 11 distributables plus checksums). G125 is closed within the
+(`target/sdk-packages-517c657`, 11 distributables plus checksums). Gap 125 is closed within the
 report’s stated measurement limitations; public registry publication remains separate.
 
 
 ## Approved dependent delivery: Rust SDK (2026-10-27)
 
 The owner requested an official Rust SDK during the active 0.3 delivery. Feature
-[034](../034-rust-sdk/spec.md) and [ADR-0070](../../adr/ADR-0070-rust-sdk-shares-the-canonical-sdk-contract.md)
+[034](../034-rust-sdk/spec.md) and [Architecture decision 0070](../../adr/ADR-0070-rust-sdk-shares-the-canonical-sdk-contract.md)
 extend the same SDK semantic contract, canonical protocol, errors, conformance and package gates to
 Rust. Existing five-language evidence stays intact. This authorizes the dependency; the new SDK's
 actual acceptance is tracked by T034 tasks and is not supplied by this note.
@@ -147,7 +147,7 @@ ticked only with the named test and its result, or the command and its output.
 - (a) Architecture decision 0098 is accepted and both of its builds are merged: the server (`bugfix/withdraw-undelivered-leases`,
   pull request #260, with its scoped withdrawal, its reservation of `TASK_NOT_STARTED`, its cap of four per attempt, its replay floor
   and its generic `capability-activate`) and the SDK hand-back (`bugfix/withdraw-leases-sdks`, with its rewrite of a handler-raised
-  code). Against its final head (2026-11-24, with D006-092 and D006-093; re-dated in round 15) still only request (3) of Decision 006-059 is built; (1) for the secret fence, (2), (5),
+  code). Against its final head (2026-11-24, with Decision 006-092 and Decision 006-093; re-dated in round 15) still only request (3) of Decision 006-059 is built; (1) for the secret fence, (2), (5),
   (6), (7), (8), (9) and (10) (round 16: Decision 006-068) go into a follow-up of pull request #260. The tasks that write or decode the cause, use the secret fence,
   read a requirement's kinds or run the server end to end wait for that follow-up to merge: Task 006-045 to Task 006-047, Task
   006-050, Task 006-051, Task 006-053 to Task 006-056, Task 006-058, Task 006-065 and Task 006-066; the registry migration of Task
@@ -180,23 +180,23 @@ and are opened as a pull request of their own (`feature/lease-withdrawal-v2`, cu
 released, before the tasks that wait for them. Each test is written first and seen failing; races are held with locks or
 barriers.
 
-- [ ] T006-068 The cause `NOT_ACKNOWLEDGED` (request (2)): in the closed set of `WithdrawalCause`
+- [ ] Task 006-068 The cause `NOT_ACKNOWLEDGED` (request (2)): in the closed set of `WithdrawalCause`
   (`crates/domain/src/execution/event.rs` and its `as_str`), the codec of `step.lease_withdrawn`
   (`crates/infra-postgres/src/event_codec.rs`), the events contract (the contract that lists
   `step.lease_withdrawn`), the Studio's closed list (`frontend/apps/studio/src/model/events.ts`) and the counter's
   `cause` label. Nothing writes it in this task: it is replayed only. Evidence: the codec round trip of each cause, a replay of
   a journal holding `NOT_ACKNOWLEDGED` (`verify_run`), the domain transition test for the cause, the Studio unit test.
-- [ ] T006-069 The hand-back past a cancellation (request (1), the part of this build): a `TASK_NOT_STARTED` on a lease still
+- [ ] Task 006-069 The hand-back past a cancellation (request (1), the part of this build): a `TASK_NOT_STARTED` on a lease still
   `LEASED` is withdrawn whatever `cancel_requested` and the stop reason say, also through the report fence of a step with
   declared secrets (`checked_secret_report` allows a stop only for `CANCELLED` today). Evidence: a contract test for a root and
   a scoped lease of a run whose cancellation was requested, with and without declared secrets, red first.
-- [ ] T006-070 The two functions again (requests (6) and (8)), as a new migration with `CREATE OR REPLACE FUNCTION` (migration
+- [ ] Task 006-070 The two functions again (requests (6) and (8)), as a new migration with `CREATE OR REPLACE FUNCTION` (migration
   `20270208000000` may have been applied), keeping `SECURITY DEFINER` and `search_path = pg_catalog, pg_temp`: the replay-floor
   guard's error says "of unmarked leases"; `lease_withdrawal_required()` returns the requirement as recorded only when it is
   recorded for both kinds. The `/migration` checklist (a down that restores the old bodies), and the privilege test of
   `prosecdef` and `proconfig` (`tests/integration/schedules-bulk-operations/instances.rs`). Evidence: a requirement recorded for
   one kind withdraws nothing; the guard's text; the privilege test.
-- [ ] T006-071 `lease-withdrawal-v2` (request (9)): listed by every control plane and engine of this build (it means the binary
+- [ ] Task 006-071 `lease-withdrawal-v2` (request (9)): listed by every control plane and engine of this build (it means the binary
   replays the causes of 1.8 and applies request (7)); in the three closed capability checks (the union with every other branch's
   values, `scripts/check-architecture.py` rule of Decision 006-033); an entry of the generic `capability-activate` for both kinds
   that refuses while `lease-withdrawal-v1` is not recorded for both kinds; the replay-floor guard refuses its removal while a
@@ -204,7 +204,7 @@ barriers.
   (`apps/control-plane/src/capability_activation.rs`, `tests/integration/schedules-bulk-operations/lease_withdrawal_activation.rs`)
   inverted. Evidence: activation refused without v1 and recorded with it; removal refused with a `NOT_ACKNOWLEDGED` row (written
   by SQL fixture) and allowed without; the capability parity and closed-list tests.
-- [ ] T006-072 A silent registry serves no capability call (request (7)): the beat as the new function
+- [ ] Task 006-072 A silent registry serves no capability call (request (7)): the beat as the new function
   `instance_heartbeat_reporting_change(p_instance uuid, p_token bytea)` (the epoch row `FOR SHARE SKIP LOCKED`, a plain read and
   `out_change_in_progress = true` only when an owner transaction holds it; raises when the row is missing; `EXECUTE` revoked from
   `PUBLIC`, granted to the runtime role, `SECURITY DEFINER` and the fixed `search_path`); the registry connection's statement
@@ -217,11 +217,11 @@ barriers.
   `docs/runbooks/instance-registry.md`. Evidence: a beat held behind an owner transaction reports the change and keeps the
   decision only inside the window; a silent engine refuses `ResolveSecrets` and `ResolveDatabase` and serves `Heartbeat`; the
   activation against a beat that holds the row (`READ COMMITTED`, census after the lock); the privilege test.
-- [ ] T006-073 The documents of the follow-up (requests (4) and (5)): ADR-0098's decisions 5 and 8 get a "Refined by
+- [ ] Task 006-073 The documents of the follow-up (requests (4) and (5)): Architecture decision 0098's decisions 5 and 8 get a "Refined by
   Architecture decision 0099" pointer; its derivation of the cap of four says the causes of 1.8 count toward it (Decision
   006-031); the runbook `docs/runbooks/lease-withdrawal.md` gains the activation of `lease-withdrawal-v2` and its forward order;
   Gap 006-032 closed with the merge. Evidence: the documentation checks.
-- [ ] T006-074 A hand-back from a session stored at 1.8 or later that this build cannot honour lapses (request (10) of
+- [ ] Task 006-074 A hand-back from a session stored at 1.8 or later that this build cannot honour lapses (request (10) of
   Decision 006-059, round 16 of the delivery acknowledgement design; added on 2026-11-24, delegate, Owner decision
   2026-11-24-4): in `hand_back_verdict` (`crates/application/src/worker/withdrawal.rs`), a session whose stored minor,
   before the clamp, is 8 or more but whose minor clamped to this build's ceiling is below 8 decides `Lapse` (`STALE_ATTEMPT`,
@@ -235,7 +235,7 @@ barriers.
 
 ### Server
 
-- [ ] T006-043 The canonical contract in `contracts/worker.proto` ("Added in protocol 1.8"):
+- [ ] Task 006-043 The canonical contract in `contracts/worker.proto` ("Added in protocol 1.8"):
   `TaskLease.acknowledge_before_start = 23`, `TaskLease.attempt_deadline_epoch_ms = 24`, `WorkerCapabilities.declines_acknowledgement = 10`, `AcknowledgeTasks` and its messages
   with `lease_time_left_ms`, the verdict enum with `CANCELLED` and `RETRY`, `TASK_NOT_ACKNOWLEDGED` in the error comment; the Rust
   descriptor baseline; every message with a field ending in `_token` in `skip_debug` (`crates/api-grpc/build.rs`) with a `Debug`
@@ -247,7 +247,7 @@ barriers.
   (Decision 006-063). Evidence: the descriptor test of `contract_grpc_durable_execution`, `cargo clippy --workspace --all-targets`,
   token canaries, and each SDK's byte-equality test of its copy (`sdks/rust/tests/protocol.rs`, the Java `SharedContractsTest` and
   the others) green.
-- [ ] T006-044 The migration of the marks (the `/migration` checklist), which touches no closed capability check and may sort
+- [ ] Task 006-044 The migration of the marks (the `/migration` checklist), which touches no closed capability check and may sort
   before the follow-up's: on `steps`, `lease_hand_back_generation`, `lease_offered_generation` and `lease_capability_generation`
   (`bigint`), `lease_claimed_at`, `lease_claim_incarnation` and `lease_acknowledged_at` (`timestamptz`),
   `provisional_withdrawn_attempt integer`, `withdrawn_lease_token_hash bytea` and `withdrawn_on_hand_back boolean`; on
@@ -258,11 +258,11 @@ barriers.
   registry's part (the requirements read, the trigger, the closed checks) is Task 006-046's, which waits for the follow-up.
   Evidence: the forward test, the refused `down`, the start time read as the runtime role, the privilege audit of
   `integration_platform_foundation`, also as the runtime role.
-- [ ] T006-045 The cause `NOT_ACKNOWLEDGED` of `step.lease_withdrawn` confirmed in the event, the replay, the reset copy, the codec of
+- [ ] Task 006-045 The cause `NOT_ACKNOWLEDGED` of `step.lease_withdrawn` confirmed in the event, the replay, the reset copy, the codec of
   `crates/infra-postgres/src/event_codec.rs`, the events contract and the Studio's closed list of causes, as the follow-up of pull
   request #260 added it (request (2) of Decision 006-059). Evidence: codec round trip, a fixture holding the cause in
   `crates/domain/tests/legacy_replay.rs`, reset copying it.
-- [ ] T006-046 The registry, dormant: the capability `delivery-acknowledgement-v1` known to the registry but listed by no engine yet,
+- [ ] Task 006-046 The registry, dormant: the capability `delivery-acknowledgement-v1` known to the registry but listed by no engine yet,
   and no activation entry yet (Task 006-057 adds it); its migration (the `/migration` checklist), sorted after the follow-up's:
   `delivery_acknowledgement_required()` (`SECURITY DEFINER`, `search_path = pg_catalog, pg_temp`, `public.` names, both requirement
   rows `FOR SHARE` in removal order, returning `lease-withdrawal-v2` as recorded only for both kinds, `delivery-acknowledgement-v1`
@@ -304,7 +304,7 @@ barriers.
   COMMITTED` with its census after the lock, then counts the engine live and refuses with `INSTANCES_LACK_CAPABILITY` naming it),
   and an activation holding the row during the beat (the engine reports a change in progress and keeps refusing); the runbook's forward order, its rule that a silent row is
   removed only once its process is confirmed stopped, and its hand SQL taking `platform_requirement_lock()` first; the capability unknown to the activation command.
-- [ ] T006-047 The claim writes the marks, in each of the three lease statements (`upsert_step`, `upsert_scoped_instance`,
+- [ ] Task 006-047 The claim writes the marks, in each of the three lease statements (`upsert_step`, `upsert_scoped_instance`,
   `upsert_path_instance`): `lease_hand_back_generation`, `lease_claimed_at` and `lease_claim_incarnation` for a session at 1.8 or later; the
   provisional mark and the flag under the conditions of the contract (session at 1.8 or later not declining, both requirements known
   as recorded for their kinds, engine switch on, `provisional_withdrawn_attempt` not the attempt claimed, earlier deadline at least
@@ -322,13 +322,13 @@ barriers.
   barrier test with a run transaction loaded before an acknowledgement and writing the row through each statement that can touch a
   `LEASED` row; the parity test of the macro's two forms against the pure function; the unchanged `LEASE` line of Task 006-055; a declining session's claim not marked (`declined`); a flagged lease with a 20 s `timeoutMs` and a 60 s time-to-live carrying its attempt
   deadline 20 s after the claim, and one with a 60 s `timeoutMs` carrying none; a claim that would mark, whose consumer goes before
-  its commit (D006-092), rolled back with no mark, neither `worker_lease_marks_total` nor `worker_lease_marks_skipped_total`
+  its commit (Decision 006-092), rolled back with no mark, neither `worker_lease_marks_total` nor `worker_lease_marks_skipped_total`
   moving, root and scoped (round 15).
-- [ ] T006-048 Registration: `declines_acknowledgement` stored on the session from each registration (the upsert sets it from the
+- [ ] Task 006-048 Registration: `declines_acknowledgement` stored on the session from each registration (the upsert sets it from the
   registration, so one without it clears it), which the claim of Task 006-047 reads; the negotiation code that answers 8, written and tested with the
   server's constant still at 7. Evidence: the ceiling unit tests of `crates/application/src/worker.rs` with the constant raised in the
   test only, `tests/contract/sdk-multilanguage/grpc/negotiation.rs`, a registration that declines and a later one that does not.
-- [ ] T006-049 `AcknowledgeTasks`: the application service in a module of its own (so the test selector can match it by path), with the
+- [ ] Task 006-049 `AcknowledgeTasks`: the application service in a module of its own (so the test selector can match it by path), with the
   lease identity type `Heartbeat` uses; the binding checks extracted into one function over a narrow trait, shared with the run
   transactions; the call's deadline from its arrival in the outermost layer of the gRPC server, before the per-connection
   concurrency limit, pool acquisition bounded by it, checked before each statement with the
@@ -363,11 +363,11 @@ barriers.
   (`too_late`, `stop_asked`) without it or under a stop, and, with `ALTER ROLE sagat_app SET synchronous_commit = off`, the
   acknowledgement's transaction committing with `local`, read from a test hook of the adapter); every test seam of this task (that
   hook, the per-connection counter's hook, the compiled minor raised for tests, any barrier of `AcknowledgementTx`) behind the
-  `test-support` feature of `sagat-application` or named in the probe list of `test_probe_errors` (D006-093), with a negative case
+  `test-support` feature of `sagat-application` or named in the probe list of `test_probe_errors` (Decision 006-093), with a negative case
   of `scripts/check-architecture.py` for each kind: a production source calling a new probe refused by `test_probe_errors`, and a
   manifest enabling `test-support` outside `[dev-dependencies]` refused by `test_support_errors` (round 15); both the run
   transactions and the acknowledgement refuse the same narrowed binding; the admission properties for limits 1 to 64; the runtime role.
-- [ ] T006-050 The withdrawals: the lost-lease pass withdraws a provisional lease at the first of its expiry and attempt deadline
+- [ ] Task 006-050 The withdrawals: the lost-lease pass withdraws a provisional lease at the first of its expiry and attempt deadline
   (`NOT_ACKNOWLEDGED`); every withdrawal of a marked lease (the pass's, the hand-back's, `NOT_SENT`) takes the report path's binding
   checks (the pass has none), reads both requirements under the locks their removals wait for (one statement, returned as the
   witness `RequirementsHeld`, which the decision function and the application's withdrawal services take instead of booleans), then re-reads
@@ -413,7 +413,7 @@ barriers.
   is ended by one pass with `expire_attempt` (`capped`, `lapsed`) and not picked again by the next, and its hand-back spends the
   attempt at the cap and is answered `STALE_ATTEMPT` with the requirement removed; at the cap, the pass and the hand-back in both
   orders; for each reason of the fleet, root and scoped (the scoped case through `scoped_reports.rs` on the real store, which also
-  closes the item of Gap 006-033 on the scoped half of D006-089): a hand-back of an unmarked 1.8 lease before the activation, one
+  closes the item of Gap 006-033 on the scoped half of Decision 006-089): a hand-back of an unmarked 1.8 lease before the activation, one
   after a removal and a re-activation of a lease claimed before the new recording, one with `lease-withdrawal-v1` and one with
   `lease-withdrawal-v2` not recorded, one with the switch off for an unmarked lease, and one of a lease claimed on another
   incarnation, each answered `STALE_ATTEMPT` with no event, no failure and the step still `LEASED` with its attempt, counted
@@ -440,7 +440,7 @@ barriers.
   same name, still withdrawn; a hand-back of a lease claimed at 1.7 while the session row says 1.8, a lapse (round 16: Decision 006-068; it was an ordinary
   failure); a stopping
   collection drains a withdrawn instance; a cancelled step's hand-back with declared secrets withdraws and cancels.
-- [ ] T006-051 The races, in `tests/fault/sdk-multilanguage/`: the acknowledgement holds the row while the pass's withdrawal waits, and
+- [ ] Task 006-051 The races, in `tests/fault/sdk-multilanguage/`: the acknowledgement holds the row while the pass's withdrawal waits, and
   the reverse; the same with the hand-back's withdrawal; a repeated acknowledgement while the first is held before its commit (the
   second answers `RETRY`, then `ACKNOWLEDGED`); an acknowledgement and a hand-back of the same lease in both orders; a holder that only locks the row; an acknowledgement after a deadline and before the
   pass; a hand-back 1 ms after the expiry with the pass held (withdrawn, attempt not spent), and the same after `CANCELLED`; an
@@ -453,7 +453,7 @@ barriers.
   of a removal of `lease-withdrawal-v2` while a withdrawal holds its row; a binding revocation queued between a withdrawal's binding checks and its re-read,
   and against an acknowledgement. Evidence: barrier tests watched in `pg_stat_activity`, each asserting the journal and that the
   handler would run exactly once, root and scoped.
-- [ ] T006-052 The capability refusal and record: the fence variants (root and path) called only from the capability paths, after the
+- [ ] Task 006-052 The capability refusal and record: the fence variants (root and path) called only from the capability paths, after the
   token and the binding matched; `lease_capability_generation` written once per generation by a conditional update, under the run or
   path lock, committed with `synchronous_commit` at least `local` before anything is handed over or accepted, the call refused when the lease is no longer held, for each
   method in the transaction Decision 006-050 names (root `WriteBlob`'s check transaction now commits); the descriptor-driven contract
@@ -463,13 +463,13 @@ barriers.
   (round 15); the `AppendStepLogs` case once Task 041-7 has merged; with `ALTER ROLE sagat_app SET synchronous_commit =
   off`, the record committing with `local`); a report on a provisional lease is served; a wrong
   token gets the ordinary stale answer.
-- [ ] T006-053 What the server sees of the trust assumption: the violations of Decision 006-053, and calls after a withdrawal, counted and
+- [ ] Task 006-053 What the server sees of the trust assumption: the violations of Decision 006-053, and calls after a withdrawal, counted and
   audited once per step and generation by the identical-record rule, the refusal path committing its audit; hand-backs and
   acknowledgements exempt and counted apart. Evidence: a test for each, including a give-up hand-back before and after the withdrawal
   and an acknowledgement after it, none of which is a violation; a heartbeat after a `NOT_ACKNOWLEDGED` withdrawal raising `SagatCallsAfterWithdrawal` and one
   after a hand-back's withdrawal not raising it, the kind taken from `withdrawn_on_hand_back`; 100 refused capability calls on one provisional lease give one audit
   record, and 100 stale calls with one withdrawn token and 100 different request generations give one.
-- [ ] T006-054 Observability and operations: the counters (with `worker_task_acknowledgement_failures_total{reason}`), the two
+- [ ] Task 006-054 Observability and operations: the counters (with `worker_task_acknowledgement_failures_total{reason}`), the two
   histograms, the gauges (`FILTER` clauses of the operations statistics query, each defined by the macro, read on the primary), the eight alerts (`SagatLeaseAttemptCapped` and `SagatCapabilitiesRefusedRegistrySilent` owned here, the `stop` hand-backs excluded
   from `SagatAcknowledgementsFailing` through the new `mark` and `stop` labels of `worker_leases_undelivered_total`, the ratios over
   the new `worker_lease_marks_total`) with `promtool test rules` cases at the default and at an 18 s time-to-live (added to the CI step), the symptoms in
@@ -487,12 +487,12 @@ barriers.
   record whose status starts with the record's first clause, and line 13 of that README naming the script; a rule in `scripts/check-design-docs.py` that fails on a "(pending Task NNN-xxx" marker whose task
   is ticked.
   Evidence: a telemetry test with bounded labels and a token canary, the `promtool` output, and one drill run.
-- [ ] T006-055 The budget (`tests/integration/claim-transition-efficiency/work_budget.rs`): a run of three chained activities at 1.8 with
+- [ ] Task 006-055 The budget (`tests/integration/claim-transition-efficiency/work_budget.rs`): a run of three chained activities at 1.8 with
   the requirement recorded; `LEASE` and both completion lines unchanged; new lines `ACKNOWLEDGEMENT` (one lease) and `FIRST_HEARTBEAT`
   pinned at their measured counts, asserting no run lock, no scan of the run's steps, no journal or outbox insert, and fewer statements
   than `FIRST_HEARTBEAT`; a call of 64 leases itemised, with the triggers it fires named. Evidence: two equal passes and the itemised
   statements in the task.
-- [ ] T006-056 The gate, before any SDK work and before 1.8 is offered: the workers of `tests/performance/scalability-ha` acknowledge with
+- [ ] Task 006-056 The gate, before any SDK work and before 1.8 is offered: the workers of `tests/performance/scalability-ha` acknowledge with
   the minor raised in the test; the transitions scenario at 1.8 against 1.7 on the same machine and day, with a network between the
   workers and the services, the median of five interleaved runs of each; a fan-out run acknowledged by several hosts; a burst that fills
   the admission reserve; the call duration for 64 leases, the heartbeat's 99th percentile in the burst, the delivery delay, the rise of
@@ -505,7 +505,7 @@ barriers.
   percentile, the throughput, the reviews (none) and the time to recover and the connections per host; otherwise the build stops here, the minor stays at 7, the feature stays dormant, and the owner decides (Decision
   006-057). Evidence: the section of `tests/performance/reports/scalability-ha.md` with its raw capture, and the result recorded in
   Architecture decision 0099.
-- [ ] T006-057 The feature leaves dormancy, only once a released build of the follow-up of pull request #260 has requests (2), (7)
+- [ ] Task 006-057 The feature leaves dormancy, only once a released build of the follow-up of pull request #260 has requests (2), (7)
   and (9) of Decision 006-059: `PROTOCOL_MINOR` and `DELIVERY_ACKNOWLEDGEMENT_PROTOCOL_MINOR` at 8; every engine of the
   build lists `delivery-acknowledgement-v1`, required of engines only; its activation entry, with `empty_fleet: false` and the field
   `requires` of `Activatable`, refusing while `lease-withdrawal-v2` is not recorded for both kinds and while any registered instance, live or lapsed, lacks it;
@@ -521,7 +521,7 @@ barriers.
 
 ### Conformance and SDKs
 
-- [ ] T006-058 The shared harness (`tests/contract/sdk-conformance/`): the fault actions `hold` (a call kept at the transport hook until
+- [ ] Task 006-058 The shared harness (`tests/contract/sdk-conformance/`): the fault actions `hold` (a call kept at the transport hook until
   the scenario releases it) and `dropFrame` (one frame of a stream lost); the platform booted with `lease-withdrawal-v1`, `lease-withdrawal-v2` and
   `delivery-acknowledgement-v1` recorded, and a scenario attribute that boots without them; a host setting that shortens the decline
   period and one that sets the acknowledgement's first backoff step, so a lease can be held in its backoff across a promotion; an
@@ -567,7 +567,7 @@ barriers.
   through the lost-answer case; `RETRY` is a server test (Task 006-049) and an SDK unit test, since the harness holds no row, and
   so is the repeat on `REGISTRY_SILENT`, since the harness cannot silence a registry.
   Evidence: the scenario reviewed; the harness's unit tests of the actions and of the override's comparisons and assertions.
-- [ ] T006-059 TypeScript (`sdks/typescript`): the protocol constant 1.8 (the proto copy and stubs came with Task 006-043),
+- [ ] Task 006-059 TypeScript (`sdks/typescript`): the protocol constant 1.8 (the proto copy and stubs came with Task 006-043),
   `AcknowledgeTasks` in the call wrapper, the host procedure (the flag, never dispatched without `ACKNOWLEDGED` even while declining,
   the acknowledgement concurrent with the next receive, on a transport connection of its own (the SDK's means of §6.2), built by the same function
   as the main connection, with at most 4 calls in flight under the SDK's own permit taken per attempt, retries taking a free permit
@@ -607,23 +607,23 @@ barriers.
   a hand-back answered `STALE_ATTEMPT` with the lease left to lapse whose probe is answered `ACKNOWLEDGED` (counted `recovered`) or
   `CANCELLED`, leading to one more hand-back, nothing run and the call not counted (round 15, Decision 006-067), and a token canary
   of the request. Evidence: `npm test` and the checks of `sdks/AGENTS.md`.
-- [ ] T006-060 Go (`sdks/go`), as T006-059. Evidence: `go test ./...`, `gofmt -l`, `go vet`.
-- [ ] T006-061 Python (`sdks/python`), as T006-059. Evidence: the unit tests, `mypy`, `ruff`.
-- [ ] T006-062 C# (`sdks/dotnet`), as T006-059. Evidence: the unit tests, `dotnet format --verify-no-changes`.
-- [ ] T006-063 Java (`sdks/java`), as T006-059. Evidence: `./mvnw -q verify`.
-- [ ] T006-064 Rust (`sdks/rust`, its four lock files together), as T006-059, and its conformance runner's fault proxy
+- [ ] Task 006-060 Go (`sdks/go`), as Task 006-059. Evidence: `go test ./...`, `gofmt -l`, `go vet`.
+- [ ] Task 006-061 Python (`sdks/python`), as Task 006-059. Evidence: the unit tests, `mypy`, `ruff`.
+- [ ] Task 006-062 C# (`sdks/dotnet`), as Task 006-059. Evidence: the unit tests, `dotnet format --verify-no-changes`.
+- [ ] Task 006-063 Java (`sdks/java`), as Task 006-059. Evidence: `./mvnw -q verify`.
+- [ ] Task 006-064 Rust (`sdks/rust`, its four lock files together), as Task 006-059, and its conformance runner's fault proxy
   (`sdks/rust/conformance/src/faults/grpc.rs`) opening one upstream connection per downstream connection. Evidence: its unit tests,
   `cargo clippy`.
 
 ### Integration
 
-- [ ] T006-065 Six languages: `delivery-acknowledgement` passes in all six with a golden reviewed against what the scenario claims and
+- [ ] Task 006-065 Six languages: `delivery-acknowledgement` passes in all six with a golden reviewed against what the scenario claims and
   blessed once, deliberately; under the override the host scenarios other than `protocol-negotiation` and those that hand back by design
   pass at 1.8 with their existing goldens without `SAGAT_SDK_BLESS`, each having acknowledged a flagged lease; without it every scenario
   passes as before; `protocol-negotiation` gets its new golden for the 1.8 offer; an informative re-run of `sdk-streaming` at 1.8 is
   recorded. Evidence: the `sdk_conformance` runs with their counts (scenarios times languages), skips, the diff of the goldens, and the
   report section.
-- [ ] T006-066 Released v0.2 and the older hosts: the upgrade scenario `provisional-lease-cutover` in
+- [ ] Task 006-066 Released v0.2 and the older hosts: the upgrade scenario `provisional-lease-cutover` in
   `scripts/test-release-upgrade-profile.py` (a v0.2 worker's lease in flight across the upgrade keeps its meaning; no flag before the
   activation; after it a current worker's leases are flagged; the current build replays a journal holding the cause) and its rollback
   case (the switch set off and confirmed, the provisional leases drained while a long acknowledged task runs and a 1.8 worker keeps
@@ -643,7 +643,7 @@ barriers.
   ordinary failure); a host of the SDK build of
   Architecture decision 0098 at 1.5 that hands back (an ordinary failure, the attempt spent). Evidence: the `released-upgrade` job's
   receipts.
-- [ ] T006-067 Documents and review: the 1.8 row of `docs/reference/sdk-compatibility.md` table 1 with its test names, the README of the
+- [ ] Task 006-067 Documents and review: the 1.8 row of `docs/reference/sdk-compatibility.md` table 1 with its test names, the README of the
   conformance suite, the workflow-document reference on the wall time of one attempt under losses, the clarifications of Requirement
   037-006 confirmed against the build (the wording of Decision 006-045: not yet `RUNNING`, no capability served), and the correctness, security and architecture reviewers run on the merged diff with every
   finding answered. Evidence: the reviews saved beside this design's and the `/verify` output.

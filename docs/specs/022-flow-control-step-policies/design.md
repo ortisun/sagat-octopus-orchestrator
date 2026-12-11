@@ -9,7 +9,7 @@ summary: "How feature 022 is built, flow control and step policies: the parts it
 
 # Design: Flow control and step policies
 
-Status: Proposed — not started. The release 0.3.0 slice (US02 and the new US07, OD-2026-11-13-11) is planned in
+Status: Proposed — not started. The release 0.3.0 slice (User story 022-02 and the new User story 022-07, Owner decision 2026-11-13-11) is planned in
 [Release 0.3.0 slice](#release-030-slice) at the end of this file.
 
 ## Summary
@@ -18,10 +18,10 @@ Add four additive IR capabilities (`stepCache`, `earlyReturn`, `failureHandler`,
 two API surfaces over existing admission (standalone steps, draft test runs). Every new decision is a
 journal event committed with the transition it causes; shared cross-run state (cache entries, semaphores,
 handler dispatches) is a set of tenant-keyed PostgreSQL rows changed in documented transactions, after
-each path's own locks and before deferred content usage (per-path orders below and in ADR-0056). Every run
+each path's own locks and before deferred content usage (per-path orders below and in Architecture decision 0056). Every run
 creator admits through one permit port (Run creators). No worker protocol change, no new `Error.code`, no new run
-status. Concurrency permits follow the accepted [ADR-0056](../../adr/ADR-0056-concurrency-keys-are-durable-permits-granted-by-the-waiters-shard-owner.md);
-the other choices are D1160–D1195 in [research.md](research.md).
+status. Concurrency permits follow the accepted [Architecture decision 0056](../../adr/ADR-0056-concurrency-keys-are-durable-permits-granted-by-the-waiters-shard-owner.md);
+the other choices are Decision 1160–Decision 1195 in [research.md](research.md).
 
 ## Technical Context
 
@@ -36,7 +36,7 @@ no new dependency.
 
 **Storage**: PostgreSQL only: new tables in [data-model.md](data-model.md); additive columns on `runs`;
 retained cache values and pins charged to `tenant_content_bytes`. No object-store change (blob outputs are
-not cached, G1161).
+not cached, Gap 1161).
 
 **Testing**: domain unit/property tests; real-PostgreSQL integration and fault suites under
 `tests/{integration,fault,contract,e2e,performance}/flow-control-step-policies/`; five-SDK conformance in
@@ -47,7 +47,7 @@ not cached, G1161).
 
 **Project Type**: modular monolith with shared contracts, five SDKs and the Studio.
 
-**Performance Goals**: benchmark criteria only (NFR-022-004): lookup overhead on step readiness, hit
+**Performance Goals**: benchmark criteria only (Non-functional requirement 022-004): lookup overhead on step readiness, hit
 versus dispatch latency, permit acquisition with 1/16/256 contenders on one key, grant delay after
 release, handler dispatch delay, store-writer throughput. Report environment and failures.
 
@@ -69,7 +69,7 @@ With the 0.3.0 slice: seven user stories, 50 functional requirements, two ADR pr
 | Scheduler | new `crates/scheduler/src/flow_control.rs` | shard-fenced permit grant and queue timeout; cache store writer and purge; handler dispatcher |
 | HTTP API | new `crates/api-http/src/routes/{step_cache.rs,concurrency.rs,failure_handlers.rs,step_executions.rs,test_runs.rs}`, `dto_flow_control.rs` | routes in [contracts/openapi-flow-control.yaml](contracts/openapi-flow-control.yaml) |
 | Telemetry | `crates/telemetry` | closed metric vocabulary below |
-| Apps | `apps/control-plane`, `apps/execution-engine` | flow-control digest key configuration (D1168); no new process |
+| Apps | `apps/control-plane`, `apps/execution-engine` | flow-control digest key configuration (Decision 1168); no new process |
 | Studio | `frontend/apps/studio/src/features/{workflows,runs,operations}` | authoring fields, test panel, run badges, operational views |
 | SDKs | `sdks/typescript/src/{workflow.ts,client.ts}`, `sdks/go/{workflow,client}`, `sdks/python/sagat_octopus_orchestrator/{workflow.py,client.py}`, `sdks/dotnet/src/SagatOctopusOrchestrator.Sdk/{Workflows,SagatClient.cs}`, `sdks/java/sdk/src/main/java/dev/sagatoctopusorchestrator/sdk/{workflow,SagatClient.java}` | builders and client calls |
 
@@ -83,9 +83,9 @@ Each row is one transaction; "commits" lists everything that commits together. L
 the existing order of that path, then its `runs` write (whose trigger updates `run_active_counts`), then
 the new shared rows (cache scope → entry; semaphores sorted by pool, scope, group, key), then, on the
 terminal path only, the namespace failure-handler policy row (`FOR SHARE`), and quota and usage rows last
-(ADR-0027, ADR-0050 slot 8b). After a semaphore a transaction locks only those listed transition rows and
+(Architecture decision 0027, Architecture decision 0050 slot 8b). After a semaphore a transaction locks only those listed transition rows and
 usage rows, never an existing run, count or activity-quota row; the cache and handler-policy rows are the
-transition rows ADR-0050 decision 7 lets this feature list (per-path orders in ADR-0056 decision 2).
+transition rows Architecture decision 0050 decision 7 lets this feature list (per-path orders in Architecture decision 0056 decision 2).
 
 | # | Transaction | Locks (in order) | Commits together |
 |---|---|---|---|
@@ -97,11 +97,11 @@ transition rows ADR-0050 decision 7 lets this feature list (per-path orders in A
 | T6 | `earlyReturn` reached | existing reducer order | result payload, `runs.result_digest`/`result_source`/`result_available_at`, `result.returned`, `run.result_returned` deliveries and NATS hint, next tasks |
 | T7 | Would-finish with handler | existing stop order | `failure_handler.started` (pending status), handler entry tasks or derived child creation (existing child path), outbox; no `run.finished` |
 | T8 | Handler ends / run finishes | existing terminal order → `runs` update → run semaphore → namespace handler policy (share) | `failure_handler.finished`, `run.finished`, run-finished deliveries, permit release (`concurrency.released`), dispatch row when due, outbox |
-| T9 | Handler dispatch | shard fence (share) → dispatch row (`SKIP LOCKED`) → source run identity `KEY SHARE` (ADR-0039 pattern) → ordinary admission locks | handler run (run, journal, tasks, outbox, audit), dispatch `ADMITTED` + `handler_run_id`; or attempts/`next_attempt_at`/`DEAD` in a separate transaction after a refused admission |
-| T10 | Admission with run permit (every run creator, see Run creators) | ADR-0050 merged admission order (C4): slots 1–5 (authority, receipt, aggregates, catalog heads, secrets) → slot 6 `runs` insert (with its `run_active_counts` trigger rows) → **slot 7 semaphore** (insert or update) → slot 8 quota and usage | run, holder or waiter row, `concurrency.acquired` or `concurrency.queued` + queue timer, counters, usage |
-| T11 | Grant to the oldest unpaused waiter whose own limit admits it (skip-ahead, no head-of-line blocking); with 019, by (019 priority 1 first, enqueue time asc) among those (D1602) | shard fence (share) → waiter run (`SKIP LOCKED`) → semaphore | holder row, waiter row removed, timer cancelled, `concurrency.acquired`, first ready tasks, outbox | *Revised 2026-11-13: replaced by T26 (ADR-0089, proposed).*
+| T9 | Handler dispatch | shard fence (share) → dispatch row (`SKIP LOCKED`) → source run identity `KEY SHARE` (Architecture decision 0039 pattern) → ordinary admission locks | handler run (run, journal, tasks, outbox, audit), dispatch `ADMITTED` + `handler_run_id`; or attempts/`next_attempt_at`/`DEAD` in a separate transaction after a refused admission |
+| T10 | Admission with run permit (every run creator, see Run creators) | Architecture decision 0050 merged admission order (C4): slots 1–5 (authority, receipt, aggregates, catalog heads, secrets) → slot 6 `runs` insert (with its `run_active_counts` trigger rows) → **slot 7 semaphore** (insert or update) → slot 8 quota and usage | run, holder or waiter row, `concurrency.acquired` or `concurrency.queued` + queue timer, counters, usage |
+| T11 | Grant to the oldest unpaused waiter whose own limit admits it (skip-ahead, no head-of-line blocking); with 019, by (019 priority 1 first, enqueue time asc) among those (Decision 1602) | shard fence (share) → waiter run (`SKIP LOCKED`) → semaphore | holder row, waiter row removed, timer cancelled, `concurrency.acquired`, first ready tasks, outbox | *Revised 2026-11-13: replaced by T26 (Architecture decision 0089, proposed).*
 | T12 | Queue timeout | timer path (`apply_if`) → run → `runs` update → semaphore | waiter removed, `concurrency.wait_timed_out`, run `FAILED` (`CONCURRENCY_WAIT_TIMEOUT`) directly as in T8 without a workflow handler phase (it never held a permit); namespace dispatch row when due | *Revised 2026-11-13: replaced by T27.*
-| T13 | Step claim with step permit | run → drain fence → session → sorted activity quota rows → sorted semaphores | lease, holder row, journal, outbox | *Revised 2026-11-13: removed by ADR-0089; a gated step is granted before it is `READY` (T26, T28) and the claim takes no semaphore.*
+| T13 | Step claim with step permit | run → drain fence → session → sorted activity quota rows → sorted semaphores | lease, holder row, journal, outbox | *Revised 2026-11-13: removed by Architecture decision 0089; a gated step is granted before it is `READY` (T26, T28) and the claim takes no semaphore.*
 | T14 | Attempt ends | existing completion/failure/expiry order (run → step) → semaphore | existing records + holder row removed, `concurrency.released` | *Revised 2026-11-13: also when a granted step leaves `READY` other than by its lease (T29).*
 | T15 | Standalone admission | existing ad hoc order (017 `RunStore::create`) | private definition (reuse or insert), run, receipt, audit, journal, tasks, outbox |
 | T16 | Draft test admission | workflow row (share, draft revision check) → existing ad hoc order | private definition, run (`DRAFT_TEST`), pin payloads, `step.mocked` for upstream pins, tasks for `startAt`, receipt, audit, NATS hint |
@@ -112,8 +112,8 @@ No transaction locks two existing runs. No provider, worker or HTTP I/O happens 
 
 ### Run creators
 
-ADR-0056's invariant holds only if every writer that creates a run uses the permit admission port (T10).
-Each row needs a test that fails when the creator bypasses it (T022-064).
+Architecture decision 0056's invariant holds only if every writer that creates a run uses the permit admission port (T10).
+Each row needs a test that fails when the creator bypasses it (Task 022-064).
 
 | Creator | Owner | Permit behaviour |
 |---|---|---|
@@ -122,9 +122,9 @@ Each row needs a test that fails when the creator bypasses it (T022-064).
 | `RERUN_AS_NEW`, 017 private reruns, ad hoc and probe admission | 008, 017 | acquire or queue |
 | Standalone steps, draft test runs (draft-test pool), namespace handler dispatch | 022 | acquire or queue |
 | Schedule firing, batch reruns, Signal-with-Start, Update-with-Start | 018 | acquire or queue at admission; with a start delay, at the delay's release |
-| Reset to a point | 018 | acquire a fresh permit in the reset admission transaction or refuse (`CONCURRENCY_PERMIT_UNAVAILABLE`); never queue; copied `concurrency.*` rows are 018-`restored` history; reset rules per event in `contracts/journal-events.md` (D1600) |
+| Reset to a point | 018 | acquire a fresh permit in the reset admission transaction or refuse (`CONCURRENCY_PERMIT_UNAVAILABLE`); never queue; copied `concurrency.*` rows are 018-`restored` history; reset rules per event in `contracts/journal-events.md` (Decision 1600) |
 | Continue-As-New successors | 014 | not applicable: `concurrency` with `continueAsNew` is refused |
-| Any future creator (for example 030 handler runs) | owner feature | MUST call the same port; enforced by T022-064 |
+| Any future creator (for example 030 handler runs) | owner feature | MUST call the same port; enforced by Task 022-064 |
 
 ## Authorization
 
@@ -141,9 +141,9 @@ Each row needs a test that fails when the creator bypasses it (T022-064).
 | Start a standalone step | `run:start` + `step:standalone` (new); `script:read` for a script node; 017 database permissions for a database node | ✓ | ✓ | – | – | – |
 | Start a draft test run | `definition:write` + `run:start` | ✓ | ✓ | – | – | – |
 | Pin from a previous run | test-run permissions + `run:read` + disclosure rights of the pinned value | per grant | per grant | – | – | – |
-| Disclose an early or final result | existing `payload-disclosures` rules (FR-016-007) | per level | per level | per level | public only | – |
+| Disclose an early or final result | existing `payload-disclosures` rules (Requirement 016-007) | per level | per level | per level | public only | – |
 
-The ✓ marks are the proposed built-in role grants; `payload:reveal-pii` stays grant-only (ADR-0033
+The ✓ marks are the proposed built-in role grants; `payload:reveal-pii` stays grant-only (Architecture decision 0033
 addendum). Machine roles (worker, runner, database-runner) receive none of the new permissions. Every
 route resolves tenant and namespace from the authenticated context, returns an opaque `NOT_FOUND` for a
 foreign resource, reauthorizes on idempotent replay, and audits denials through the existing restricted
@@ -189,32 +189,32 @@ by test, not measured capacity.
 |---|---|---|
 | Crash before T1 commits | Predecessor transition rolled back with it, nothing copied | The retried report or pass repeats readiness; one hit at most (fault test) |
 | Crash after T2, before T3 | Step done, obligation pending | Writer leases it later; insert-if-absent makes repeats harmless |
-| T3 refused by content quota | Step and run unaffected | Obligation removed, counted `skipped_quota` (SC-022-002) |
+| T3 refused by content quota | Step and run unaffected | Obligation removed, counted `skipped_quota` (Success criterion 022-002) |
 | Entry invalidated during T1 | Hit commits before invalidation (share lock) or misses after | Barrier test both orders |
 | Two concurrent misses | Both execute; one entry | Second store `duplicate`; documented, not deduplicated |
 | Crash between T6 and continuation | Result persisted with the step | Next step scheduled in T6 itself; replay check |
 | Crash after T7 | Handler phase durable | Handler tasks or child already persisted; restart continues |
-| Handler fails / times out / cancelled | T8 with pending status | Status assertion per `on` value (SC-022-005) |
-| Crash after T8, before T9 | Dispatch `PENDING` | Dispatcher picks it up; exactly one run (SC-022-006) |
+| Handler fails / times out / cancelled | T8 with pending status | Status assertion per `on` value (Success criterion 022-005) |
+| Crash after T8, before T9 | Dispatch `PENDING` | Dispatcher picks it up; exactly one run (Success criterion 022-006) |
 | Crash inside T9 | Rolled back | Retry admits once; same idempotent admission key |
 | Handler workflow missing / quota full | Dispatch retried, then `DEAD` | Namespace alert `failure_handler_dead`; redrive |
 | Lost NATS hint for grant/handler | Rows durable | Scheduler pass finds eligible waiters/dispatches by index |
-| Grant races queue timeout | First commit wins | 20-round race test (SC-022-003) |
+| Grant races queue timeout | First commit wins | 20-round race test (Success criterion 022-003) |
 | Two replicas grant across a shard takeover | Fence rejects the stale one | Takeover barrier test |
 | Crash between release (T8/T14) and grant (T11) | Free capacity, queued waiter | Next pass grants; no permit lost |
 | Holder stuck in `MANUAL_REVIEW` | Permit held | Operational view shows holder age; waiters time out |
 | Duplicate standalone/test request | Same run | Receipt replay with reauthorization |
 | Draft changed during test admission | `CONFLICT` | Revision check under share lock |
 | Worker crash during a mocked node | Not applicable | Mocked nodes never lease (assert zero leases) |
-| Reset of a source that held a run permit | Fresh permit or refusal | 018 reset admission through T10; restored events ignored by the invariant; points inside a handler phase refused (SC-022-015) |
-| Erasure (020) of a source run | Entries and obligations gone; copies listed | T18 then next lookup misses (SC-022-016) |
-| Digest key version changed with live holders/waiters | Activation refused | Startup check per ADR-0056 decision 7 |
+| Reset of a source that held a run permit | Fresh permit or refusal | 018 reset admission through T10; restored events ignored by the invariant; points inside a handler phase refused (Success criterion 022-015) |
+| Erasure (020) of a source run | Entries and obligations gone; copies listed | T18 then next lookup misses (Success criterion 022-016) |
+| Digest key version changed with live holders/waiters | Activation refused | Startup check per Architecture decision 0056 decision 7 |
 | Restart of all engines | Waiting runs, pending obligations, dispatches resume | Restart e2e with queued runs and pending dispatches |
 | Failed compensation then handler | Handler waits for terminal status (`MANUAL_REVIEW` first) | Saga fault test with failed compensation, then operator resolution |
 
 ## Observability
 
-Spans (live, exported by the existing layer; run and attempt spans remain journal-derived, ADR-0017):
+Spans (live, exported by the existing layer; run and attempt spans remain journal-derived, Architecture decision 0017):
 `workflow.cache.lookup`, `workflow.cache.store`, `workflow.cache.invalidate`,
 `workflow.concurrency.acquire`, `workflow.concurrency.grant`, `workflow.failure_handler.dispatch`,
 `workflow.early_return`, `workflow.standalone.admit`, `workflow.test_run.admit`. Attributes: the existing
@@ -248,14 +248,14 @@ Alerts (engine monitor, per namespace, `operational_alerts`): `failure_handler_d
 is zero), `cache_store_backlog`. Each gets a section in the new runbook
 `docs/runbooks/flow-control.md`.
 
-Logs: structured, redacted (ADR-0017 decision 5); key values, cached values, pins and failure messages are
+Logs: structured, redacted (Architecture decision 0017 decision 5); key values, cached values, pins and failure messages are
 never logged.
 
 ## Migration and compatibility plan
 
 - **IR**: additive fields `cache`, `concurrency` (node and top level), `onFailure`, node kind
   `earlyReturn` in `workflow.schema.json` (fragment in [contracts/workflow-ir-fragment.schema.json](contracts/workflow-ir-fragment.schema.json));
-  old fixtures unchanged; disabled capabilities refuse before publication (ADR-0032 decision 3).
+  old fixtures unchanged; disabled capabilities refuse before publication (Architecture decision 0032 decision 3).
 - **REST**: new paths and additive fields only (`Run.resultSource`, `Run.resultAvailableAt`,
   `Run.handlerFor`, `Run.concurrency`, `Run.failureHandler`; origin values `STANDALONE_STEP`,
   `DRAFT_TEST`; subscription event type `run.result_returned`). The existing origin enumeration keeps its
@@ -263,7 +263,7 @@ never logged.
 - **AsyncAPI**: one new message for `run.result_returned` deliveries and the NATS hint; existing messages
   only grow (`docs/architecture/event-schema-evolution.md`); baseline regenerated deliberately.
 - **Worker protocol**: unchanged. Older workers keep working; they never see mocked or cached steps.
-- **Database**: one additive migration after `20261220000000` (D1191): new tables, `runs` columns, origin
+- **Database**: one additive migration after `20261220000000` (Decision 1191): new tables, `runs` columns, origin
   CHECK extension, grants, manifest entries, byte triggers. The down migration refuses while any new row
   exists rather than deleting customer data.
 - **Rollout**: one capability at a time; rollback disables new publication and starts for that capability
@@ -277,21 +277,21 @@ Design checks, not implementation approval or test results.
 
 | Principle | Before research | After design | Evidence / future gate |
 |---|---|---|---|
-| I — durable atomic transitions | Pass | Pass | Transaction table T1–T17; ADR-0056; fault suites T022-020, T022-028, T022-034, T022-038, T022-047; restart e2e T022-059 |
-| II — pure domain, inward dependencies | Pass | Pass | Typed policies in domain; keyed digests in application; `check-architecture.py` (T022-065) |
-| III — at-least-once effects, compensation first | Pass | Pass | Cache refused on effectful nodes (D1163); handler after compensation (FR-022-013); mocks excluded from compensation (D1186) |
-| IV — pinned versions, five SDKs | Pass | Pass | Additive IR; private definitions pinned; SDKs and conformance T022-048..053 |
-| V — tenant boundary, secrets, isolation | Pass | Pass | Keyed digests (D1168); hit authorization (D1166); test runs refused in `prod`; battery and canaries T022-058 |
+| I — durable atomic transitions | Pass | Pass | Transaction table T1–T17; Architecture decision 0056; fault suites Task 022-020, Task 022-028, Task 022-034, Task 022-038, Task 022-047; restart e2e Task 022-059 |
+| II — pure domain, inward dependencies | Pass | Pass | Typed policies in domain; keyed digests in application; `check-architecture.py` (Task 022-065) |
+| III — at-least-once effects, compensation first | Pass | Pass | Cache refused on effectful nodes (Decision 1163); handler after compensation (Requirement 022-013); mocks excluded from compensation (Decision 1186) |
+| IV — pinned versions, five SDKs | Pass | Pass | Additive IR; private definitions pinned; SDKs and conformance Task 022-048..053 |
+| V — tenant boundary, secrets, isolation | Pass | Pass | Keyed digests (Decision 1168); hit authorization (Decision 1166); test runs refused in `prod`; battery and canaries Task 022-058 |
 | VI — OTel, audit, typed errors | Pass | Pass | Observability section; `contracts/errors.md` |
-| VII — inbox/outbox | Pass | Pass | Handler dispatch obligation (D1175); `run.result_returned` deliveries in T6 |
-| VIII — failure tested, honest | Pass | Pass | Rule-9 matrix above; benchmark criteria only; ADR-0056 evidence pending |
+| VII — inbox/outbox | Pass | Pass | Handler dispatch obligation (Decision 1175); `run.result_returned` deliveries in T6 |
+| VIII — failure tested, honest | Pass | Pass | Rule-9 matrix above; benchmark criteria only; Architecture decision 0056 evidence pending |
 
 ## Complexity Tracking
 
 | Addition | Why needed | Simpler alternative rejected because |
 |---|---|---|
-| Asynchronous cache store (obligation + writer) | Completion must never fail on cache quota | In-transaction store turns a full quota into a failed run (ADR-0027 deferred check) |
-| Separate grant transaction for permits | One run lock per transaction | Granting in the release transaction locks two unrelated runs (ADR-0056 option 2) |
+| Asynchronous cache store (obligation + writer) | Completion must never fail on cache quota | In-transaction store turns a full quota into a failed run (Architecture decision 0027 deferred check) |
+| Separate grant transaction for permits | One run lock per transaction | Granting in the release transaction locks two unrelated runs (Architecture decision 0056 option 2) |
 | Keyed digest key in control plane and engine | Business keys are personal data | Plain SHA-256 is an offline oracle for run readers |
 | Handler dispatch table and loop | Exactly one handler run per failure, durable across crashes | Reusing outbound subscriptions would model an internal admission as an at-least-once external send |
 
@@ -299,8 +299,8 @@ Design checks, not implementation approval or test results.
 
 1. Foundations: IR fragment, capability gates, domain policies and events, migration, manifest, permissions,
    digest key port (Phase 2 of [tasks.md](plan.md)).
-2. US02 concurrency (ADR-0056 evidence first), then US01 cache, then US03 handlers — each behind its gate.
-3. US04 early return; US05 standalone; US06 test mode.
+2. User story 022-02 concurrency (Architecture decision 0056 evidence first), then User story 022-01 cache, then User story 022-03 handlers — each behind its gate.
+3. User story 022-04 early return; User story 022-05 standalone; User story 022-06 test mode.
 4. SDKs and conformance, Studio, runbook, canonical contract merge, benchmark, gates.
 
 ## Verification plan
@@ -313,20 +313,20 @@ Design checks, not implementation approval or test results.
 - Contract: OpenAPI/AsyncAPI/IR schema lint and compatibility baselines; error catalogue; five-SDK
   conformance scenarios in [contracts/conformance.md](contracts/conformance.md).
 - Security: tenant battery for every new route; canaries for raw keys, cached values, pins, failure text.
-- Cross-feature: one case per run creator (T022-064, with 018) and the erasure interplay against 020's
-  manifest-driven reference check (T022-063); cases whose owner feature is absent are reported pending.
+- Cross-feature: one case per run creator (Task 022-064, with 018) and the erasure interplay against 020's
+  manifest-driven reference check (Task 022-063); cases whose owner feature is absent are reported pending.
 - E2E: [quickstart.md](quickstart.md) happy and failure demos through the Studio and the CLI.
 - Performance: `tests/performance/reports/flow-control-step-policies.md` with environment and failures.
 - Results are recorded as run; a skipped or failing test is stated (constitution VIII).
 
 ## Release 0.3.0 slice
 
-Added on 2026-11-13 for OD-2026-11-13-11 (research.md, Owner decision of 2026-11-13). Proposed; nothing is
-built. The slice is US02 (concurrency keys, above, unchanged) and US07 (rate limits with buffering,
-FR-022-039..050). Everything above this section stays the plan of the whole feature; this section says
+Added on 2026-11-13 for Owner decision 2026-11-13-11 (research.md, Owner decision of 2026-11-13). Proposed; nothing is
+built. The slice is User story 022-02 (concurrency keys, above, unchanged) and User story 022-07 (rate limits with buffering,
+Requirement 022-039..050). Everything above this section stays the plan of the whole feature; this section says
 what the slice takes from it and what it adds. Rate limits follow the accepted
-[ADR-0088](../../adr/ADR-0088-rate-limits-are-a-durable-window-of-grants-on-the-database-clock-and-the-scheduler-grants-never-the-claim.md);
-the choices are D022-001..017 in [research.md](research.md).
+[Architecture decision 0088](../../adr/ADR-0088-rate-limits-are-a-durable-window-of-grants-on-the-database-clock-and-the-scheduler-grants-never-the-claim.md);
+the choices are Decision 022-001..017 in [research.md](research.md).
 
 ### What the slice takes from the plan above
 
@@ -340,8 +340,8 @@ the choices are D022-001..017 in [research.md](research.md).
 | Permissions | none new (`ops:read` lists keys, existing cancel cancels a waiter) | `cache:invalidate`, `failure-handler:manage`, `step:standalone` |
 | REST | `Run.concurrency`, `Run.rateLimit`, `GET .../concurrency-keys`, `GET .../rate-limit-keys` | every other path of the fragment |
 | Worker protocol | unchanged | unchanged |
-| SDKs | `concurrency` and `rateLimit` builders in six languages (the Rust SDK is new to this feature, D022-016) | the other builders and client calls |
-| Studio | the two declarations in the workflow settings and the node inspector, the waiting state on runs and steps, the two key lists | the rest of T022-054..056 |
+| SDKs | `concurrency` and `rateLimit` builders in six languages (the Rust SDK is new to this feature, Decision 022-016) | the other builders and client calls |
+| Studio | the two declarations in the workflow settings and the node inspector, the waiting state on runs and steps, the two key lists | the rest of Task 022-054..056 |
 
 ### Architecture and crate placement (rate limits)
 
@@ -362,17 +362,17 @@ inside the transaction and passed in (`scripts/check-architecture.py` stays gree
 ### Transaction boundaries (rate limits)
 
 Same conventions as the table above. "Window" is the `rate_limit_windows` row of the key; grant and
-waiter rows of a key are touched only under it. Rate-limit rows are rate rows of ADR-0050 slot 8b: they
+waiter rows of a key are touched only under it. Rate-limit rows are rate rows of Architecture decision 0050 slot 8b: they
 come after every entity lock and after a semaphore, sorted by (pool, scope, group, key), and before the
 quota and usage rows. No transaction locks a run after a window row.
 
 | # | Transaction | Locks (in order) | Commits together |
 |---|---|---|---|
-| T19 | Admission of a run whose definition declares `rateLimit` (extends T10; every run creator) | ADR-0050 slots 1–6 → slot 7 semaphore when `concurrency` is also declared → window (insert or update) → quota and usage | run; either the grant row, `rate_limit.granted` (and `concurrency.acquired`) and the first tasks, or the waiter row(s), `rate_limit.queued` (and `concurrency.queued`), the queue timer and no task; counters |
+| T19 | Admission of a run whose definition declares `rateLimit` (extends T10; every run creator) | Architecture decision 0050 slots 1–6 → slot 7 semaphore when `concurrency` is also declared → window (insert or update) → quota and usage | run; either the grant row, `rate_limit.granted` (and `concurrency.acquired`) and the first tasks, or the waiter row(s), `rate_limit.queued` (and `concurrency.queued`), the queue timer and no task; counters |
 | T20 | Grant from the buffer, by the pass of the waiter's shard owner: the oldest unpaused waiter of the key that its own limit and its other gate admit | shard fence (share) → waiter run (`SKIP LOCKED`) → `runs` update → semaphore when declared → window | grant row, waiter row(s) removed, timer cancelled, `rate_limit.granted` (and `concurrency.acquired`); for a run its first ready tasks and outbox; for a step the step `READY` | *Revised 2026-11-13: replaced by T26.*
 | T21 | Queue deadline of a waiting run or step (existing timer pass, `apply_if`) | timer path → run → `runs` update → semaphore when declared → window | waiter removed, `rate_limit.wait_timed_out` (or `concurrency.wait_timed_out` when the permit is what is missing at the deadline); run `FAILED` directly as T12, or the step's failure route | *Revised 2026-11-13: replaced by T27.*
 | T22 | A step with node-level `rateLimit` would become ready (inside the readiness transaction: a worker completion, a scheduler pass, a retry timer or an admission) | the path's existing order → window | either grant row, `rate_limit.granted` and the step `READY`; or waiter row, `rate_limit.queued`, queue timer and the step `WAITING` (`RATE_LIMIT`); next to whatever the path already commits | *Revised 2026-11-13: generalized to every gate and readiness source by T28.*
-| T23 | Lease recording, by the pass: a grant row of the shard with no lease instant whose step has been leased, or has ended without a lease | shard fence (share) → window → grant row | lease instant copied from the `step.leased` fact, or the grant row deleted (slot returned); no run row is locked or written | *Revised 2026-11-13: locks the grant row only, no window (D022-021); accepts only the granted attempt's `step.leased` committed after the grant (D022-029).*
+| T23 | Lease recording, by the pass: a grant row of the shard with no lease instant whose step has been leased, or has ended without a lease | shard fence (share) → window → grant row | lease instant copied from the `step.leased` fact, or the grant row deleted (slot returned); no run row is locked or written | *Revised 2026-11-13: locks the grant row only, no window (Decision 022-021); accepts only the granted attempt's `step.leased` committed after the grant (Decision 022-029).*
 | T24 | Cancellation, run deadline or other terminal transition of a waiter, or of a granted step never leased | the path's order (run → `runs` update → semaphore when declared) → window | waiter removed and `rate_limit.dequeued`, or the unleased grant row removed; with the path's own records |
 | T25 | Purge, in bounded batches | window → grant rows that no acquirer can count any more → the window row itself when it has no waiter and no grant | deletions only |
 
@@ -383,8 +383,8 @@ step with both node-level gates is granted its slot by T20 or T22 and takes its 
 
 The table "Run creators" above applies as written, with "acquire or queue" read as "grant or buffer, for
 each gate the definition declares, through the one port". Two rows differ: a **reset** (018) takes a slot
-or is refused with `RATE_LIMIT_SLOT_UNAVAILABLE` and never waits (D022-010; O1168, decided); **Continue-As-New
-successors** are not applicable because `rateLimit` with `continueAsNew` is refused (G1177). A schedule
+or is refused with `RATE_LIMIT_SLOT_UNAVAILABLE` and never waits (Decision 022-010; Owner question 1168, decided); **Continue-As-New
+successors** are not applicable because `rateLimit` with `continueAsNew` is refused (Gap 1177). A schedule
 firing (018) creates a run that may be buffered here; 018's overlap policy sees it as an open run.
 
 ### Finite ceilings (rate limits)
@@ -403,7 +403,7 @@ firing (018) creates a run that may be buffered here; 018's overlap policy sees 
 | Grants to one key in one pass | 256 | 256 |
 
 The hard ceilings on `limit` bound the grant rows a key can hold (at most its `limit` plus its unleased
-grants) and are design bounds to verify by T022-089, not measured capacity. The per-pass bound caps one
+grants) and are design bounds to verify by Task 022-089, not measured capacity. The per-pass bound caps one
 key at about 512 grants a second at the default interval, above the per-second ceiling.
 
 ### Failure and recovery matrix (rate limits)
@@ -413,18 +413,18 @@ key at about 512 grants a second at the default interval, above the per-second c
 | Crash before T19 or T22 commits | No run or no transition; no grant row | The retried request or report repeats; one grant at most |
 | Crash between a grant and its journal event | Cannot exist: one transaction | Crash-point test around T20 asserts grant row, event and tasks are all present or all absent |
 | Duplicate grant (two replicas across a shard takeover, or a repeated pass) | The stale fence or the missing waiter row makes the second a no-op | Takeover barrier test; the window's grant counter equals the journals' grants |
-| Grant races queue timeout or cancellation | First commit wins | 20 rounds each (SC-022-018) |
+| Grant races queue timeout or cancellation | First commit wins | 20 rounds each (Success criterion 022-018) |
 | Lost hint | Rows durable | The next pass finds waiters by index |
 | Engine down for several windows | Waiters buffered; the window aged | First pass grants at most `limit` per key; restart e2e |
-| Replica clocks disagree | No effect: only the database clock is read | Two replicas with offset process clocks (SC-022-023) |
+| Replica clocks disagree | No effect: only the database clock is read | Two replicas with offset process clocks (Success criterion 022-023) |
 | Database clock moves backwards | Grants pause until it catches up; none added | Test with a clock port set back one window |
-| Flood of starts on one key | Buffer fills, further starts refused; other keys granted | SC-022-017 |
-| Limit lowered while runs wait | No revocation; the policy binds waiters at their next evaluation | SC-022-022 |
-| Workers down while steps are granted | At most `limit` granted and unleased; no further grant | SC-022-021 |
+| Flood of starts on one key | Buffer fills, further starts refused; other keys granted | Success criterion 022-017 |
+| Limit lowered while runs wait | No revocation; the policy binds waiters at their next evaluation | Success criterion 022-022 |
+| Workers down while steps are granted | At most `limit` granted and unleased; no further grant | Success criterion 022-021 |
 | Lease recorded late or the pass crashes before T23 | The grant keeps counting as unleased | Under-delivery only; fault test asserts no early grant |
-| Granted step cancelled before lease | Slot returned in T24 | SC-022-021 |
-| Reset of a rate-limited source | Slot or refusal | With 018 (G1181), T022-086 |
-| Digest key version change with live waiters or grants | Activation refused | As ADR-0056 decision 7, extended to rate rows |
+| Granted step cancelled before lease | Slot returned in T24 | Success criterion 022-021 |
+| Reset of a rate-limited source | Slot or refusal | With 018 (Gap 1181), Task 022-086 |
+| Digest key version change with live waiters or grants | Activation refused | As Architecture decision 0056 decision 7, extended to rate rows |
 
 ### Observability (rate limits)
 
@@ -448,9 +448,9 @@ grants are journal facts, and policy changes use the existing quota-policy audit
 ### Migration and compatibility (the slice)
 
 - **Database**: two additive migrations, each with a refusing down migration, grants for `sagat_app` and
-  manifest entries. The first holds the concurrency tables (the US02 part of T022-009); the second the
-  rate tables (T022-070). The latest migration on `develop` today is `20270112000000`; the numbers are
-  taken at implementation after listing the other branches (D1191). No existing table is altered.
+  manifest entries. The first holds the concurrency tables (the User story 022-02 part of Task 022-009); the second the
+  rate tables (Task 022-070). The latest migration on `develop` today is `20270112000000`; the numbers are
+  taken at implementation after listing the other branches (Decision 1191). No existing table is altered.
 - **IR**: additive `concurrency` and `rateLimit` (top level and on root `activity`/`script`), gated by
   `concurrencyKeys` and `rateLimits`; old documents unchanged; a disabled gate refuses before a version
   exists.
@@ -468,50 +468,50 @@ grants are journal facts, and policy changes use the existing quota-policy audit
 
 | Principle | Result | Evidence / future gate |
 |---|---|---|
-| I — durable atomic transitions | Pass | T19–T25; a grant and its journal event are one transaction; fault suite T022-080 |
+| I — durable atomic transitions | Pass | T19–T25; a grant and its journal event are one transaction; fault suite Task 022-080 |
 | II — pure domain | Pass | The window decision is a domain function of values; the clock is read in the adapter |
-| III — at-least-once effects | Pass | A slot bounds dispatch; it promises nothing about the effect; retries take a new slot (D022-008) |
-| IV — pinned versions, six SDKs | Pass | Additive IR; the acquirer's pinned limit; six-language scenarios T022-084 |
-| V — tenant boundary | Pass | Rows keyed by tenant and namespace; keyed digests and labels; battery T022-090 |
+| III — at-least-once effects | Pass | A slot bounds dispatch; it promises nothing about the effect; retries take a new slot (Decision 022-008) |
+| IV — pinned versions, six SDKs | Pass | Additive IR; the acquirer's pinned limit; six-language scenarios Task 022-084 |
+| V — tenant boundary | Pass | Rows keyed by tenant and namespace; keyed digests and labels; battery Task 022-090 |
 | VI — OTel, audit, typed errors | Pass | Metrics and alerts above; `contracts/errors.md` |
 | VII — inbox/outbox | Pass | A buffered event or cron start is a run; a refused one stays pending in its inbox |
-| VIII — failure tested, honest | Pass | Matrix above; G1174..G1183 state what is not covered or not measured |
+| VIII — failure tested, honest | Pass | Matrix above; Gap 1174..G1183 state what is not covered or not measured |
 
 ### Complexity Tracking (the slice)
 
 | Addition | Why needed | Simpler alternative rejected because |
 |---|---|---|
-| A row per counted grant | A strict window needs the instants | A token bucket is one row but cannot be both strict and fast under a 500 ms pass (D022-003) |
-| A grant pass and lease recording in the scheduler | A slot is freed by time; a step's slot counts from its lease | Granting in the claim adds work to the hot path and makes pollers probe steps they cannot lease (D022-004) |
-| One port for permit and slot | Both or neither, in one lock order | Two independent queues hold one resource while waiting for the other (D022-006) |
+| A row per counted grant | A strict window needs the instants | A token bucket is one row but cannot be both strict and fast under a 500 ms pass (Decision 022-003) |
+| A grant pass and lease recording in the scheduler | A slot is freed by time; a step's slot counts from its lease | Granting in the claim adds work to the hot path and makes pollers probe steps they cannot lease (Decision 022-004) |
+| One port for permit and slot | Both or neither, in one lock order | Two independent queues hold one resource while waiting for the other (Decision 022-006) |
 
 ### Delivery sequence (the slice)
 
-1. Owner gate: O1163–O1168 answered (OD-2026-11-13-16); ADR-0056 and ADR-0088 accepted (OD-2026-11-13-17);
-   ADR-0089 and O1169 still open (T022-107). The instance-capability registry of feature 018 (T018-080,
-   pull request 98) on `develop` (T022-094).
-2. Foundations cut to the slice (T022-002..010, 012..014 as amended; T022-068..070).
-3. US02: T022-021..029, with ADR-0056's evidence.
-4. US07: T022-071..082, with ADR-0088's evidence; the hot-path budget (T022-076) before any call site in
+1. Owner gate: Owner question 1163–Owner question 1168 answered (Owner decision 2026-11-13-16); Architecture decision 0056 and Architecture decision 0088 accepted (Owner decision 2026-11-13-17);
+   Architecture decision 0089 and Owner question 1169 still open (Task 022-107). The instance-capability registry of feature 018 (Task 018-080,
+   pull request 98) on `develop` (Task 022-094).
+2. Foundations cut to the slice (Task 022-002..010, 012..014 as amended; Task 022-068..070).
+3. User story 022-02: Task 022-021..029, with Architecture decision 0056's evidence.
+4. User story 022-07: Task 022-071..082, with Architecture decision 0088's evidence; the hot-path budget (Task 022-076) before any call site in
    a completion is merged.
-5. Surfaces and gates: SDKs (T022-048..052, 067, 083), conformance (T022-053, 084), Studio (T022-054..056
-   cut, 085), creators (T022-064, 086), contracts (T022-060, 087), runbook (T022-061, 088), benchmark
-   (T022-062, 089), battery (T022-058, 090), restart e2e (T022-059), final gates (T022-065).
+5. Surfaces and gates: SDKs (Task 022-048..052, 067, 083), conformance (Task 022-053, 084), Studio (Task 022-054..056
+   cut, 085), creators (Task 022-064, 086), contracts (Task 022-060, 087), runbook (Task 022-061, 088), benchmark
+   (Task 022-062, 089), battery (Task 022-058, 090), restart e2e (Task 022-059), final gates (Task 022-065).
 
 ### Size
 
 63 tasks: 38 existing ones (some narrowed to the slice) and 25 new. By the project's own pace (one
 reviewed pull request per slice of a trust boundary, a CI run of about two hours per push), this is an
-estimate of 20 to 26 pull requests: about 9 for US02 (the admission port touches every run creator), about
-10 for US07, the rest for SDKs, Studio and gates. It is the size of feature 018's foundations, not of a
-patch release item. Body nodes are out of 0.3.0 by the owner's answer to O1167. No date is implied.
+estimate of 20 to 26 pull requests: about 9 for User story 022-02 (the admission port touches every run creator), about
+10 for User story 022-07, the rest for SDKs, Studio and gates. It is the size of feature 018's foundations, not of a
+patch release item. Body nodes are out of 0.3.0 by the owner's answer to Owner question 1167. No date is implied.
 
 ## Revision after the reviews of 2026-11-13
 
 The architecture, security and correctness reviews of the slice at `1a21cbdc` are recorded in
-[reviews/2026-11-13/](../../../specs/022-flow-control-step-policies/reviews/2026-11-13/). This section answers them; where it and the sections above
-disagree, it wins, and the rows above that it replaces say so. Decisions D022-019..034 in
-[research.md](research.md); ADR-0089 (proposed) for the change to accepted ADR-0056.
+reviews/2026-11-13/. This section answers them; where it and the sections above
+disagree, it wins, and the rows above that it replaces say so. Decision 022-019..034 in
+[research.md](research.md); Architecture decision 0089 (proposed) for the change to accepted Architecture decision 0056.
 
 ### Code facts the revision rests on (checked on `origin/develop` at `a4f6e9db`)
 
@@ -524,7 +524,7 @@ disagree, it wins, and the rows above that it replaces say so. Decisions D022-01
 | One function persists every transition and writes the task-ready hint for exactly those three events | `crates/infra-postgres/src/execution.rs` (`persist`) |
 | Runs are inserted only by `PgRunStore::create` and the continue-as-new successors | `crates/infra-postgres/src/execution.rs`, `chain_progress.rs` |
 | Schedule firing is on `develop` | `crates/application/src/schedule_firing.rs`, `runs.rs` |
-| Fleet activation goes through 018's registry; use before activation is refused with the feature's own reason | ADR-0050 decision 9; `docs/specs/018-schedules-bulk-operations/data-model.md` rules 1–5; ADR-0082 |
+| Fleet activation goes through 018's registry; use before activation is refused with the feature's own reason | Architecture decision 0050 decision 9; `docs/specs/018-schedules-bulk-operations/data-model.md` rules 1–5; Architecture decision 0082 |
 | Namespace counters are 16 slot rows maintained by a `SECURITY DEFINER` trigger, read-only to `sagat_app` | migration `20261017000100_active_run_counts` |
 | `runs` has `UNIQUE (tenant_id, namespace_id, id)` | migration `20261102000000_execution_chains` |
 | The budget selector covers `crates/infra-postgres/`, the worker and execution application files and `runs.rs` | `scripts/select-test-targets.py` (`HARNESSES`) |
@@ -553,10 +553,10 @@ locks a run after either.
   the shortest period when an unleased grant holds a slot.
 - Keys are shared between tenants by `crates/scheduler/src/fairness.rs`. A pass visits at most 256 keys and
   makes at most 256 grants per key (the existing per-key bound), each grant its own transaction.
-- Reservation rule (D022-021): on each gate, a waiter at eligible position `p` is granted only when counted
+- Reservation rule (Decision 022-021): on each gate, a waiter at eligible position `p` is granted only when counted
   holders or grants plus `p` are below its own limit.
 
-### Counters (D022-026)
+### Counters (Decision 022-026)
 
 `flow_control_counts (tenant_id, namespace_id, slot 0..15, queued_runs, live_keys)`, slot-8b usage rows, slot
 from the run shard (waiters) or the key shard (keys), maintained by `SECURITY DEFINER` triggers on the waiter,
@@ -569,7 +569,7 @@ Ceilings compare the sum of the 16 slots read after the transaction's own rows, 
 |---|---:|---:|
 | Run waiters per key (concurrency and rate) | 100, and always below the effective `queued_runs` | 10,000 |
 | Step waiters per key | not bounded per key: one per run and gated node | `active_runs` × gated nodes |
-| `limit` per `second` until SC-022-029 meets its floor | 20 | 20 |
+| `limit` per `second` until Success criterion 022-029 meets its floor | 20 | 20 |
 | `limit` per `second` after it | declared | 100 |
 | Keys visited per grant pass | 256 | 256 |
 
@@ -577,35 +577,35 @@ Ceilings compare the sum of the 16 slots read after the transaction's own rows, 
 
 - The gate runs inside `PgRunStore::create`; the continue-as-new inserts of `chain_progress.rs` assert that
   their definition has no run-level gate. `scripts/check-architecture.py` gains a rule that `INSERT INTO runs`
-  appears only in those two files (T022-093).
-- The hot-path budget gains a line for a plain admission in Phase 2, before T022-022 (T022-091); T022-076
+  appears only in those two files (Task 022-093).
+- The hot-path budget gains a line for a plain admission in Phase 2, before Task 022-022 (Task 022-091); Task 022-076
   moves to Phase 2; the selector also selects the budget suite for `crates/scheduler/`,
   `crates/domain/src/execution/` and `crates/application/src/{concurrency,rate_limits,flow_control}.rs`
-  (T022-092).
+  (Task 022-092).
 
 ### Security additions
 
 - Keys: identity-only keys refused, `secret` keys refused, `pii` keys warned, labels `null` for callers who
-  may not disclose the key's source (FR-022-056, FR-022-057); per-key digest rotation with the version in
-  `flow_control_key_versions` (FR-022-053, FR-022-056).
+  may not disclose the key's source (Requirement 022-056, Requirement 022-057); per-key digest rotation with the version in
+  `flow_control_key_versions` (Requirement 022-053, Requirement 022-056).
 - Every foreign key to `runs` from a flow-control table is `(tenant_id, namespace_id, run_id)` →
   `runs (tenant_id, namespace_id, id)`.
 - Position and estimate are computed only by the single-run read; the list filter `group` accepts both
   explicit and derived group names.
-- A grant does not re-authorize the initiator (FR-022-060).
+- A grant does not re-authorize the initiator (Requirement 022-060).
 
 ### Failure and recovery, added
 
 | Failure | Expected state | Handling and test |
 |---|---|---|
-| 64+ steps of key A wait; one step of key B ready | B leased by the next poll | SC-022-024, T022-099 |
-| A readiness source not listed | The reducer still makes a gated step wait | One test per source; `verify_run` (T022-096) |
-| Dual-gated head refused by its other gate | Younger waiters granted only while room remains for it | T022-097 |
-| Dual-gated timeout | One `wait_timed_out`, one `dequeued` | T022-098 |
-| Waiter of a terminal run | Alert `flow_control_waiter_orphaned`, skipped | T022-097 |
-| An engine without the capability is live | Activation refused; use refused | SC-022-027, T022-094 |
-| Pause of a run with a granted, unleased step | Slot and permit returned; asked again on resume | T022-100 |
-| Database clock set back | No grant until it catches up | `libfaketime` in the test container (T022-080) |
+| 64+ steps of key A wait; one step of key B ready | B leased by the next poll | Success criterion 022-024, Task 022-099 |
+| A readiness source not listed | The reducer still makes a gated step wait | One test per source; `verify_run` (Task 022-096) |
+| Dual-gated head refused by its other gate | Younger waiters granted only while room remains for it | Task 022-097 |
+| Dual-gated timeout | One `wait_timed_out`, one `dequeued` | Task 022-098 |
+| Waiter of a terminal run | Alert `flow_control_waiter_orphaned`, skipped | Task 022-097 |
+| An engine without the capability is live | Activation refused; use refused | Success criterion 022-027, Task 022-094 |
+| Pause of a run with a granted, unleased step | Slot and permit returned; asked again on resume | Task 022-100 |
+| Database clock set back | No grant until it catches up | `libfaketime` in the test container (Task 022-080) |
 
 ### Constitution Check (the revision)
 
@@ -613,11 +613,11 @@ Ceilings compare the sum of the 16 slots read after the transaction's own rows, 
 |---|---|---|
 | I — durable atomic transitions | Pass | T26–T30; readiness, grant and journal in one commit; invariant 11 |
 | II — pure domain | Pass | The readiness mapping is a reducer rule; locks and the clock stay in the adapter |
-| IV — pinned versions | Pass | Registry activation (ADR-0050 decision 9); no mixed fleet runs a gate half |
+| IV — pinned versions | Pass | Registry activation (Architecture decision 0050 decision 9); no mixed fleet runs a gate half |
 | V — tenant boundary | Pass | FKs include the namespace; classified keys; labels gated by disclosure |
-| VIII — failure tested, honest | Pass | The added failure rows; G1184..1186 |
+| VIII — failure tested, honest | Pass | The added failure rows; Gap 1184..1186 |
 
 ### Size, revised
 
-80 tasks: 38 existing, 25 added with the slice, 17 added by the review (T022-091..107). Estimate: 26 to 32
+80 tasks: 38 existing, 25 added with the slice, 17 added by the review (Task 022-091..107). Estimate: 26 to 32
 pull requests, and the registry of feature 018 must be on `develop` first. No date is implied.

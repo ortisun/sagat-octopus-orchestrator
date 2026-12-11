@@ -90,7 +90,7 @@ tests/performance/gitops-versioning/  and  tests/performance/reports/gitops-vers
 | DB transactional outbox | Extra reads/writes | Avoid losing a wakeup after commit |
 | Multi-SDK via proto | More CI and tests | Real parity and low coupling |
 
-## Benchmark (T011-033)
+## Benchmark (Task 011-033)
 
 `tests/performance/gitops-versioning/main.rs` measures publication as the document grows, the switch of the pointer with and without triggers, runs started while it moves, contention on one workflow and across workflows, a long history, the approval path and `sagat` over HTTP for a manifest of fifty workflows; the hypotheses it holds the system to and the figures are in `tests/performance/reports/gitops-versioning.md`.
 
@@ -101,10 +101,10 @@ V2→V3 with a suspended V2 run resumes correctly; rollback only affects new run
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. Published definitions using new capabilities and operation disclosure policies are immutable and each run pins its immutable workflow version and capability requirements. Continuation keeps the same version; rollback disables new starts but retains compatible readers/workers for live runs using those capabilities. Existing root-workflow and publication approval semantics remain unchanged.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical

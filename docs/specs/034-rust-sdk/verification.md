@@ -104,7 +104,7 @@ validation now runs inside the response parser so it preserves status and trace.
 23 unit/native, 29 REST/catalog, one drift, four TLS, one worker configuration and one README
 example passed (59 total). Pagination stays lazy/bounded, encodes opaque cursors, preserves raw
 fields and stops on cancellation. Completion wait timeout returns TRANSPORT/WAIT_TIMEOUT and
-never cancels or changes the run. Remaining T034-002 operations and common conformance stay open.
+never cancels or changes the run. Remaining Task 034-002 operations and common conformance stay open.
 
 Declared state operations/event publication increment: `rust-sdk-state-events-api-red` failed on
 missing public APIs; `rust-sdk-state-events-first-green` passed 32 REST/catalog checks. Additional

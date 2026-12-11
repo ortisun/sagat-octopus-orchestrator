@@ -9,7 +9,7 @@ summary: "For the people who write workflows and workers, and for the people who
 # Runbook: the developer experience (feature 012)
 
 For the people who write workflows and workers, and for the people who keep the local stack and the documentation
-honest. Design: [ADR-0019](../adr/ADR-0019-the-first-day-runs-on-the-real-engine-with-canned-answers-and-a-development-identity-provider.md);
+honest. Design: [Architecture decision 0019](../adr/ADR-0019-the-first-day-runs-on-the-real-engine-with-canned-answers-and-a-development-identity-provider.md);
 decisions and gaps: [`docs/specs/012-developer-experience/research.md`](../specs/012-developer-experience/research.md).
 The path itself is [the quickstart](../quickstarts/README.md).
 

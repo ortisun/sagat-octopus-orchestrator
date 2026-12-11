@@ -8,8 +8,8 @@ date: 2026-10-27
 # Quickstart — feature 026 demo (happy path and failure scenarios)
 
 Status: Proposed — not runnable. Nothing below exists yet: the new routes, CLI subcommands and fixtures
-are what tasks T026-002..066 build. This is the reproducible demo the Definition of Done requires; it
-is executed and its real output recorded by T026-064. Commands that exist today are marked *(exists)*.
+are what Task 026-002..066 build. This is the reproducible demo the Definition of Done requires; it
+is executed and its real output recorded by Task 026-064. Commands that exist today are marked *(exists)*.
 
 ## Prerequisites
 
@@ -18,7 +18,7 @@ is executed and its real output recorded by T026-064. Commands that exist today 
   seed profile; `export SAGAT_TOKEN=$(sagat dev token --subject alice --tenant acme)` *(exists)*.
 - A second identity for decisions: `sagat dev token --subject bob --tenant acme` (operator), and a
   third tenant identity for the cross-tenant check: `--subject eve --tenant other`.
-- The test stand-ins from `tests/support` (T026-003): a Slack/Teams receiver on loopback and an SMTP
+- The test stand-ins from `tests/support` (Task 026-003): a Slack/Teams receiver on loopback and an SMTP
   sink. The deployment points Slack at the stand-in through the development-only base-URL override; a
   production profile refuses that override.
 - `SAGAT_LINK_KEYS` set to a generated development key file (never committed), and
@@ -51,7 +51,7 @@ sagat workflow form refund-request --version 1   # FormModel: AVAILABLE, contact
 Expected: the form lists `orderId` (internal), `amount` (internal), `reason` (pii, textarea) and
 `contactEmail` (pii); the channel test message reaches the stand-in through the delivery pipeline.
 
-## 2. Start from the form and follow the stream (US01, US03)
+## 2. Start from the form and follow the stream (User story 026-01, User story 026-03)
 
 In the Studio: Workflows → `refund-request` → *Start run* → fill the form → *Start*. Open the run →
 *Streams*: the progress bar advances to 1.0 and the list shows each event with its attempt.
@@ -63,7 +63,7 @@ sagat run stream <runId> --channel progress      # SSE; Ctrl-C at event 5, rerun
 Expected: offsets 1..10 exactly once across the reconnection; `end` after the last event once the run is
 terminal; as `viewer` the `stage` field is withheld (internal), the `fraction` is shown (public).
 
-## 3. Decide through the channel (US05)
+## 3. Decide through the channel (User story 026-05)
 
 The approval opens; the stand-in receives one message with order and amount (internal ≤ channel
 ceiling) and a decision link `…/studio/approvals/decide#l=v1.…`. Open the link signed in as `bob`,
@@ -73,7 +73,7 @@ Expected: one decision receipt with `via: SLACK`; the run continues at `notify-r
 receives `chat.update` with "Rejected" and the time only; `steps.approve.output.input.comment` is
 readable by the next step; the link now shows the settled status only.
 
-## 4. Call and wait (US02)
+## 4. Call and wait (User story 026-02)
 
 ```sh
 sagat run execute refund-request --input @small.json --wait 10s     # 200, completion TERMINAL
@@ -84,7 +84,7 @@ sagat run outcome <runId> --wait 30s                                # 200 when i
 Expected: the result is the feature-016 projection for `alice`; repeating the first command with the
 same `--idempotency-key` returns the same run.
 
-## 5. Public link (US04)
+## 5. Public link (User story 026-04)
 
 ```sh
 # setNamespaceQuota exists (feature 009); the resource public_links is new (default 0)
@@ -131,5 +131,5 @@ without any address.
    no value echoed, no run created, no waiter registered.
 
 Record for each step the command, the HTTP status or CLI output, and the audit rows read through
-`GET /v1/audit`, in `verification.md` (T026-066). A step that cannot be executed is reported as not
+`GET /v1/audit`, in `verification.md` (Task 026-066). A step that cannot be executed is reported as not
 executed, with the reason.

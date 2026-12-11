@@ -9,7 +9,7 @@ date: 2026-10-10
 
 # Architecture decision 0016: The Studio is a same-origin app over the REST API; the server validates and compares, and live views follow the journal by sequence
 
-Status: **Accepted** | Date: 2026-10-10 | Feature: 007 | Builds on ADR-0008 (the runtime graph is a projection of the journal) and ADR-0003 (the declarative IR); changes neither
+Status: **Accepted** | Date: 2026-10-10 | Feature: 007 | Builds on Architecture decision 0008 (the runtime graph is a projection of the journal) and Architecture decision 0003 (the declarative IR); changes neither
 
 ## Context
 
@@ -68,9 +68,9 @@ memory, never in storage, a cookie or a URL, and is gone when the page is reload
 - A new endpoint set to keep compatible: `validate`, `diff`, `graph/changes`, `stream`, in the OpenAPI contract
   with conformance tests; the shape of `RuntimeNode`/`RuntimeEdge` became named schemas shared by the graph and its
   changes.
-- The server polls the database for every open stream (gap G143); a push from the engine belongs to the scale
+- The server polls the database for every open stream (Gap 143); a push from the engine belongs to the scale
   feature. Streams are a bounded resource per tenant.
 - A Studio on another origin is an ingress decision (a reverse proxy that serves both), not an option of the API.
-- Browsers show no payload: the journal has none, by design (G144).
+- Browsers show no payload: the journal has none, by design (Gap 144).
 - The Studio is a test target of its own: unit and component tests, and journeys in a real browser against a
   real platform, run by the same harness style as the SDK conformance suite.

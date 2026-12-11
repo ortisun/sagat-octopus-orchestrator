@@ -21,8 +21,8 @@ existing ones from `docs/quickstarts/README.md`.
   docker compose -f infra/docker/compose.yaml --env-file infra/docker/.env --profile seed run --rm seed
   ```
 
-- The four capabilities enabled for the local deployment *(proposed configuration, task T022-005)* and the
-  flow-control digest key generated into the ignored local env file *(proposed, task T022-007)*.
+- The four capabilities enabled for the local deployment *(proposed configuration, Task 022-005)* and the
+  flow-control digest key generated into the ignored local env file *(proposed, Task 022-007)*.
 - A `dev` namespace (seeded) and a `prod` namespace for the refusal checks.
 - The demo workflow `order-intake` from
   [contracts/workflow-ir-fragment.schema.json](contracts/workflow-ir-fragment.schema.json) (`examples`),
@@ -39,7 +39,7 @@ sagat worker dev --mocks order-intake.mocks.yaml --workflow order-intake.workflo
 fails `crm.notify` permanently when `input.failNotify` is true. (These are worker canned answers, the
 existing `sagat worker dev --mocks` feature, not test-mode pins.)
 
-## 1. Step cache (US01)
+## 1. Step cache (User story 022-01)
 
 Happy path:
 
@@ -63,7 +63,7 @@ sagat workflow run order-intake --input '{"sku":"A-1","accountId":"acc-3"}' --wa
 Expected: the third run leases `price` again; the audit log has one `cache.invalidated` record without the
 key value.
 
-## 2. Early return (US04)
+## 2. Early return (User story 022-04)
 
 ```sh
 sagat workflow run order-intake --input '{"sku":"B-2","accountId":"acc-4"}' --await-result   # (proposed flag)
@@ -75,7 +75,7 @@ Expected: the command prints the result about 2 s after start while `sagat workf
 Failure scenario: `--input '{"sku":"B-2","accountId":"acc-5","failNotify":true}'`. Expected: the early
 result is returned, the run ends `FAILED`, and the result disclosure still returns the early value.
 
-## 3. Failure handler (US03)
+## 3. Failure handler (User story 022-03)
 
 Using the failure run of section 2: the definition declares `onFailure: {workflow: notify-failure}`.
 Expected journal order: `step.failed (notify)` → `failure_handler.started` (detail `pending_status: FAILED`) →
@@ -96,7 +96,7 @@ Expected: exactly one `notify-failure` run with `handlerFor` = the failed run, w
 version before the failure instead leaves the dispatch retrying, then `DEAD` with a `failure_handler_dead`
 alert; `redrive` admits it after the version is restored.
 
-## 4. Concurrency by key (US02)
+## 4. Concurrency by key (User story 022-02)
 
 ```sh
 for i in 1 2 3; do sagat workflow run order-intake --input '{"sku":"D-4","accountId":"acc-7"}'; done
@@ -111,7 +111,7 @@ Failure scenario: set `queueTimeoutMs: 3000` in a new version, start three same-
 third end `FAILED` with `CONCURRENCY_WAIT_TIMEOUT` while the second starts; restart the engine during the
 wait and observe the same outcome.
 
-## 5. Standalone step (US05)
+## 5. Standalone step (User story 022-05)
 
 ```sh
 sagat step run --activity catalog.price --input '{"sku":"E-5"}' --idempotency-key demo-e5-0001 --wait   # (proposed)
@@ -120,7 +120,7 @@ sagat step run --activity catalog.price --input '{"sku":"E-6"}' --idempotency-ke
 sagat workflow runs --origin STANDALONE_STEP                                                          # (proposed filter flag)
 ```
 
-## 6. Draft test run (US06)
+## 6. Draft test run (User story 022-06)
 
 Edit the draft of `order-intake` (do not publish), then:
 
@@ -137,7 +137,7 @@ run. The second creates no lease at all (`notify` is mocked when reached). The s
 namespace fails with `FORBIDDEN` / `TEST_RUN_PRODUCTION_NAMESPACE`; omitting the `price` pin fails with
 `MISSING_PIN` naming `price`.
 
-## Automated equivalents (proposed targets, task T022-003)
+## Automated equivalents (proposed targets, Task 022-003)
 
 ```sh
 cargo test -p sagat-tests --test integration_flow_control_step_policies --locked
@@ -149,7 +149,7 @@ SAGAT_SDK_SCENARIO=flow-cache cargo test -p sagat-tests --test sdk_conformance -
 Record the actual commands, exits and environment in the feature's verification record; a skipped or
 failing scenario is reported as such.
 
-## 7. Rate limit with buffering (US07, release 0.3.0 slice)
+## 7. Rate limit with buffering (User story 022-07, release 0.3.0 slice)
 
 Proposed; nothing here runs yet. The workflow `provider-sync` (second example of
 `contracts/workflow-ir-fragment.schema.json`) declares `rateLimit: {key: "input.providerId", limit: 100,

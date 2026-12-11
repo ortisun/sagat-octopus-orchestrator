@@ -11,8 +11,8 @@ Owner instruction, 2026-10-26: “Continue com a implementacao do restante agora
 Baseline: `develop@70f0943540859a4b581b8a848e7ed3fa53edbf8a`; branch
 `feature/014-v0.3-completion`. Preserve sibling worktrees and their uncommitted changes.
 
-The release target is 0.3.0. The eight remaining canonical tasks are T014-014–017,
-T014-040, T014-042–044. Their original acceptance criteria remain in force; this
+The release target is 0.3.0. The eight remaining canonical tasks are Task 014-014–017,
+Task 014-040, Task 014-042–044. Their original acceptance criteria remain in force; this
 ledger decomposes execution and does not close them. Feature 016 and 017 are
 released dependencies, not new product scope. GitHub Releases remains the delivery channel.
 
@@ -60,7 +60,7 @@ choice of the current review and smaller decisions remains applicable.
 - Existing scalar/path stores and dormant capacity/source-certification stores are available.
   Dormant storage is not evidence of enabled nested execution.
 
-Refs: T014-014, T014-015, T014-016, T014-017, T014-040, T014-042, T014-043, T014-044.
+Refs: Task 014-014, Task 014-015, Task 014-016, Task 014-017, Task 014-040, Task 014-042, Task 014-043, Task 014-044.
 
 ## Executed baseline and historical fixture limitation
 
@@ -75,7 +75,7 @@ producer passed 1/1; current attachment failed before reporting with
 `VersionMissing(20261206000000)`. The immutable unpublished `6c44a0e4` profile has
 OpenBao at `20261122000000` and the open-step indexes at `20261206000000`; the released
 integrated profile preserves develop's index migration at `20261122000000` and OpenBao
-at `20261122000100`. ADR-0036 explicitly excludes rewriting this incompatible history.
+at `20261122000100`. Architecture decision 0036 explicitly excludes rewriting this incompatible history.
 
 The candidate test was not accepted, and no migration ledger, applied migration or runtime
 authority was changed to make it pass. The foreign worktree remains untouched. Historical
@@ -503,11 +503,11 @@ before further builds. Its actual header confirms596tests, and a private copy of
 executable is retained before additional compilation. `timer-19c60a86-frozen-integration`
 is pending. Subsequent final release gates must likewise have fixed input provenance.
 
-## Fifth increment: explicit zero tenant iteration policy (O701)
+## Fifth increment: explicit zero tenant iteration policy (Owner question 701)
 
 Integrated the existing capacity-protocol lane's owner decision records with --no-ff,
 commit0ff0678e. Its final net diff changes documentation only; no withdrawn pause-based
-model was activated. D704 keeps only fresh admission gated; D705 leaves descendant joins
+model was activated. Decision 704 keeps only fresh admission gated; Decision 705 leaves descendant joins
 and current possession authority as separately unimplemented obligations.
 
 The bounded zero-policy contract is zero-iteration-policy.md. Real REDs:
@@ -554,7 +554,7 @@ Clippy passed138.25s, then41.48s after the added HTTP case. Contracts passed8dev
 experience +18classification +48primitives,0failed/ignored,65.46s command. fmt, architecture
 (24crates), agent configuration and Studio generation/check pass. Three bounded review cycles
 completed: the last found only wording that overstated all reductions as blocking and an
-awkward explicit-zero term; both are corrected to D704's exact retained<limit rule. No
+awkward explicit-zero term; both are corrected to Decision 704's exact retained<limit rule. No
 required storage/locking/range/permission defect remained in that final review. This closes
 only the explicit-zero increment; full fixed-source native/SDK/upgrade/resource and release
 gates remain open.
@@ -610,7 +610,7 @@ a scoped receiver.
 Dispatch identity design review requires explicit tenant in scan CAS, both root-only discovery
 queries plus marker guard, and a concrete old-dispatcher activation barrier. The first two
 are now named in the bounded proposal and require native regression tests. The last remains
-an explicit unimplemented SC-014-005 activation blocker: no dispatcher generation exists,
+an explicit unimplemented Success criterion 014-005 activation blocker: no dispatcher generation exists,
 and scheduler fencing/TTL alone cannot prove its termination. Native scoped row creation
 and publication stay closed; the identity preparation does not claim mixed-version safety.
 
@@ -1656,7 +1656,7 @@ no protocol baseline was blessed or changed. Receipts are preserved in
 Strict workspace/all-target Clippy also passes (169.35s); formatting, architecture
 and agent configuration pass. The new CI run must pass before merge. This build fix closes
 neither general nesting nor the remaining canonical release tasks.
-Refs: T014-043, T033-007.
+Refs: Task 014-043, Task 033-007.
 
 ## Repeated downgrade probe diagnosis — 2026-10-29
 
@@ -1682,13 +1682,13 @@ advisory locks after the first refusal and after the final guard check. Existing
 and retained-loop rollback refusal assertions remain. The scenario runs first in CI preflight.
 Full corrected CI is pending. No release or primitive task is closed here.
 
-Refs: T014-043.
+Refs: Task 014-043.
 
 ## Reconciliation with develop and EGM drift report — 2026-11-04
 
 Owner request: reconcile this ledger with what is merged and check it with EGM. Baseline
 `origin/develop@62cc6045` (merge of #90, CI green). **This entry changes no task state.** The
-eight canonical tasks and T033-007 stay unticked, the seven increments above stay unticked, and
+eight canonical tasks and Task 033-007 stay unticked, the seven increments above stay unticked, and
 nothing below is a test result: no build, test or gate was run for it. Findings come from reading
 the code and the documents. The full EGM report, with its limits, is
 [the drift report](evidence/egm-drift-20261104/2026-11-04_DRIFT_REPORT.md).
@@ -1735,17 +1735,17 @@ run). The owner decides whether to delete the branch and keep or drop the patch.
    worker possession guard exist with native tests and no stubs. **No production code calls any
    of them**, nothing creates groups or members (`sagat_app` has no INSERT on them), the scheduler
    has no capacity pass, and `WorkerService::new` sets `child_root_capacity_guard: false`
-   (`crates/application/src/worker.rs:536`). ADR-0075 is still `Proposed`.
+   (`crates/application/src/worker.rs:536`). Architecture decision 0075 is still `Proposed`.
 4. **Quota projection, mixed writers, one nested public shape — open, not started in the
-   product.** No join, no tenant-unit accounting for nested members (D703–D705), and none of the
-   G706 nested limit-1 tests; the only tenant gate remains `tenant_active >= tenant_limit`.
+   product.** No join, no tenant-unit accounting for nested members (Decision 703–Decision 705), and none of the
+   Gap 706 nested limit-1 tests; the only tenant gate remains `tenant_active >= tenant_limit`.
 5. **Common SDK fixtures — open.** Builders and goldens exist; every recorded acceptance pass is
    five-language, and feature 034 makes Rust the sixth (`docs/reference/sdk-compatibility.md:100-101`).
 6. **Fault/security matrix and measurements — open.** The 10,000-item collection runs at widths
    1/16/256 and the 10,000 approvals have measured numbers, all dated 2026-10-17 on an older
    source; "256" is a logical width on one serial in-process driver. There is no nested
    100,000-instance workload (nested scopes are closed), no isolated PostgreSQL resource
-   measurement, and the ceilings O460 and O463 are still open questions.
+   measurement, and the ceilings Owner question 460 and Owner question 463 are still open questions.
 7. **Close-out — open.** No all-green gate run is recorded at the current head; the last full
    one is CI 39057216527 on `7d7868ff`. Since #87 and #90 the whole `sagat-tests` set runs on
    release events, not on every change.
@@ -1754,15 +1754,15 @@ run). The owner decides whether to delete the branch and keep or drop the patch.
 
 | Task | D / P / A | Largest remaining piece |
 |---|---|---|
-| T014-014 | 6 / 4 / 2 | nested admission, shared budget, limit-one/join/reduce-to-zero cases (nested is refused at publication); the named `tests/integration/workflow-primitives/collections.rs` does not exist (the cases live in other files) |
-| T014-015 | 10 / 2 / 1 | nested possession and caller wiring; a run deadline over an open collection fails closed (O382) |
-| T014-016 | 10 / 3 / 2 | broader source and body families refused; no proof plan for them |
-| T014-017 | 6 / 4 / 2 | uncertain-COMMIT and expired-authority compositions of the released-source profiles; the six profile runs on integrated source; `collections.rs` fault target has 2 tests |
-| T014-040 | 9 / 4 / 1 | no run on the integrated source (the evidence is the 87/87 fault run at `7d7868ff`, CI 39057216527); no held-lock race and no secret-marker scan for collections; no seeds retained |
-| T014-042 | 6 / 4 / 4 | nested 100,000-instance workload, isolated PostgreSQL measurement, a rerun on current source, accepted ceilings |
-| T014-043 | 1 / 9 / 0 | no all-green gate run at head; runbook contradicts itself on approvals (`docs/runbooks/workflow-primitives.md:343` against `:17`) and has no capacity guidance |
-| T014-044 | 3 / 1 / 1 | `docs/project/traceability.md` section 014 is dated 2026-10-17, has no requirement→test→contract→metric/log→demo columns, and its counts (139 integration, 26 contract, 25 fault tests) predate most of the work; a static count of test attributes in the current tree finds about 697 integration, 49 contract and 81 fault (top-level files of each target only, nothing executed) |
-| T033-007 | 3 / 3 / 0 | no gate recorded on the final tree; the Redis AOF/healthcheck proof is a manual transcript; no 033 row in the roadmap table; no Redis entry in `docs/releases/unreleased.md` |
+| Task 014-014 | 6 / 4 / 2 | nested admission, shared budget, limit-one/join/reduce-to-zero cases (nested is refused at publication); the named `tests/integration/workflow-primitives/collections.rs` does not exist (the cases live in other files) |
+| Task 014-015 | 10 / 2 / 1 | nested possession and caller wiring; a run deadline over an open collection fails closed (Owner question 382) |
+| Task 014-016 | 10 / 3 / 2 | broader source and body families refused; no proof plan for them |
+| Task 014-017 | 6 / 4 / 2 | uncertain-COMMIT and expired-authority compositions of the released-source profiles; the six profile runs on integrated source; `collections.rs` fault target has 2 tests |
+| Task 014-040 | 9 / 4 / 1 | no run on the integrated source (the evidence is the 87/87 fault run at `7d7868ff`, CI 39057216527); no held-lock race and no secret-marker scan for collections; no seeds retained |
+| Task 014-042 | 6 / 4 / 4 | nested 100,000-instance workload, isolated PostgreSQL measurement, a rerun on current source, accepted ceilings |
+| Task 014-043 | 1 / 9 / 0 | no all-green gate run at head; runbook contradicts itself on approvals (`docs/runbooks/workflow-primitives.md:343` against `:17`) and has no capacity guidance |
+| Task 014-044 | 3 / 1 / 1 | `docs/project/traceability.md` section 014 is dated 2026-10-17, has no requirement→test→contract→metric/log→demo columns, and its counts (139 integration, 26 contract, 25 fault tests) predate most of the work; a static count of test attributes in the current tree finds about 697 integration, 49 contract and 81 fault (top-level files of each target only, nothing executed) |
+| Task 033-007 | 3 / 3 / 0 | no gate recorded on the final tree; the Redis AOF/healthcheck proof is a manual transcript; no 033 row in the roadmap table; no Redis entry in `docs/releases/unreleased.md` |
 
 ### Documents that are behind the code (EGM-reported; not re-checked one by one)
 
@@ -1770,7 +1770,7 @@ run). The owner decides whether to delete the branch and keep or drop the patch.
   deadlines) still say public event-wait bodies stay closed; publication accepts `waitEvent`.
   `scoped-event-waits.md` also describes root-only discovery guards that no longer exist.
 - `control-entry-admission.md` says a zero iteration quota is rejected with 422; the code accepts
-  zero (decision O701), and its required test
+  zero (decision Owner question 701), and its required test
   `public_control_entries_remain_outside_the_frozen_ordinary_leaf_profile` does not exist.
 - `capacity-acquire.md`, `capacity-holder-discovery.md` and `capacity-coordinator.md` have stale
   checklists; two comments still say Acquire is reserved (migration `20261226000000` and
@@ -1790,44 +1790,44 @@ run). The owner decides whether to delete the branch and keep or drop the patch.
 - The scoped timer fire pass appears to need no lease while the event deadline pass requires one
   (`crates/scheduler/src/passes.rs`). No lease check was found inside `timers()`; helpers were not
   traced.
-- `capacity-vacate-acquire.md` says `finality()` becomes a three-way verdict (D708) and that
+- `capacity-vacate-acquire.md` says `finality()` becomes a three-way verdict (Decision 708) and that
   `confirmed_abort` has its own unit test; the reviewer found neither. It also lists no test with
   a RUNNING step, none for Vacate racing Finish, and candidate selection that ignores possession
-  (G715). Reported, not re-checked.
+  (Gap 715). Reported, not re-checked.
 
 ### Needs the owner
 
-- Accept or reject ADR-0075 (worker leases retain ChildRoot possession) and decide the
-  lock-position ADR (G721) before any capacity activation.
-- O460 (is a quadratic collection acceptable for the first release) and O463 (idle tick cost
-  ceiling) gate the acceptance of T014-042.
+- Accept or reject Architecture decision 0075 (worker leases retain ChildRoot possession) and decide the
+  lock-position ADR (Gap 721) before any capacity activation.
+- Owner question 460 (is a quadratic collection acceptable for the first release) and Owner question 463 (idle tick cost
+  ceiling) gate the acceptance of Task 014-042.
 - Whether the first full-stack run since 2026-10-17 may be the release event itself, given that
   the recorded profile passes are at schema 23/24 and the head is at 31.
 - Whether to delete `feature/014-bounded-execution`.
 
-Refs: T014-014, T014-015, T014-016, T014-017, T014-040, T014-042, T014-043, T014-044, T033-007.
+Refs: Task 014-014, Task 014-015, Task 014-016, Task 014-017, Task 014-040, Task 014-042, Task 014-043, Task 014-044, Task 033-007.
 
 
 ## Delegated decisions — 2026-11-04
 
 The owner delegated the open decisions of the entry above ("Tome as decisoes por mim. Que os melhores
 especialistas em arquitetura, dados, banco de dados, decidam."). Three independent read-only reviewers
-gave opinions; the assistant decided from them. The rows are OD-2026-11-04-3 to OD-2026-11-04-9 in
+gave opinions; the assistant decided from them. The rows are Owner decision 2026-11-04-3 to Owner decision 2026-11-04-9 in
 [owner-decisions.md](../../project/owner-decisions.md), `Decided by: delegate` and reversible, and the
 opinions are in [the evidence](evidence/delegated-decisions-20261104/README.md). **This entry changes
 no task state and lowers no acceptance criterion.** Nothing was run.
 
 Outcome of the four items of "Needs the owner":
 
-- **ADR-0075** is accepted for the ChildRoot worker-lease guard only, with the amendments of the
+- **Architecture decision 0075** is accepted for the ChildRoot worker-lease guard only, with the amendments of the
   architecture and PostgreSQL reviews. The guard stays off, and no membership may be created, until
   the twelve conditions of its Activation gate hold. The code does not conform to the amended ADR in
   one respect: the worker claim locks G before it knows the member is the holder
   (`crates/infra-postgres/src/execution/worker_capacity.rs`), which can starve a native Acquire on a
   vacant group. That is activation condition (j).
-- **G721** needs its own lock-graph ADR before any production caller. ADR-0075 does not close it.
-- **O460, O463 and O464** are answered (collection and loop ceilings, 20,000 waits per replica,
-  G520 a documented limitation). T014-042 keeps its original criteria.
+- **Gap 721** needs its own lock-graph ADR before any production caller. Architecture decision 0075 does not close it.
+- **Owner question 460, Owner question 463 and Owner question 464** are answered (collection and loop ceilings, 20,000 waits per replica,
+  Gap 520 a documented limitation). Task 014-042 keeps its original criteria.
 - **`feature/014-bounded-execution`** is deleted; a verified bundle and the patch are in
   `~/Documents/Projects/sagat-worktree-archive-2026-11-02/`.
 - The first full-stack run since 2026-10-17 is a manual rehearsal of the whole stack on `develop`
@@ -1835,60 +1835,60 @@ Outcome of the four items of "Needs the owner":
 
 New work these decisions create, none of it started:
 
-1. The lock-graph ADR (G721), drafted by the capacity lane and accepted before any caller.
+1. The lock-graph ADR (Gap 721), drafted by the capacity lane and accepted before any caller.
 2. Conform the worker claim to the unlocked-header-first rule, with a test that a vacant group's
    Acquire is not starved (activation condition (j)).
 3. The `scheduler_tick_seconds` metric and its two alerts, and the runbook and release-notes text for
    the published ceilings.
-4. Re-run the T014-042 workloads on one release-candidate commit with the method of the data review,
+4. Re-run the Task 014-042 workloads on one release-candidate commit with the method of the data review,
    including the burst of 5,000 approval starts from a definition of at least 100 KB.
-5. The activation-gate items (b) to (i) and (k) to (l) of ADR-0075, which are the nested-capacity
+5. The activation-gate items (b) to (i) and (k) to (l) of Architecture decision 0075, which are the nested-capacity
    work of increments 3 and 4.
 
-Refs: T014-014, T014-015, T014-040, T014-042, T014-043.
+Refs: Task 014-014, Task 014-015, Task 014-040, Task 014-042, Task 014-043.
 
 ## Lock-graph ADR drafted — 2026-11-05
 
-Gap G721 required an ADR before any production caller of the capacity commands, and the delegated
-decision OD-2026-11-04-4 confirmed it. [ADR-0078](../../adr/ADR-0078-capacity-group-lock-order-and-possession-protocol.md)
+Gap 721 required an ADR before any production caller of the capacity commands, and the delegated
+Owner decision 2026-11-04-4 confirmed it. [Architecture decision 0078](../../adr/ADR-0078-capacity-group-lock-order-and-possession-protocol.md)
 is the draft, **Proposed**: a person accepts it. This entry changes no task state, and nothing was run.
 
 What it fixes: the capacity group header G is a leaf lock that no transaction waits for (native commands
 `NOWAIT`, worker claim an unlocked read and then `SKIP LOCKED`, the creator `NOWAIT` before the first
-member insert), so no cycle can include it; the orders already accepted by ADR-0030, ADR-0037 and
-ADR-0038 are left as they are; possession moves only through three fenced commands; the sweeper is the
+member insert), so no cycle can include it; the orders already accepted by Architecture decision 0030, Architecture decision 0037 and
+Architecture decision 0038 are left as they are; possession moves only through three fenced commands; the sweeper is the
 only caller and holds no lock on another connection while it calls a command.
 
 How it was reviewed: an architecture reviewer and a PostgreSQL reviewer read the draft against the code in
 three passes. The first rejected it (a rule that accepted handoff code already breaks; a "total order"
 claim that was false; a wrong foreign-key argument). The second found two errors the author had
 introduced: an operation key of group, epoch and kind that collides for `Finish` (the author confirmed it
-in `capacity.rs`), and the edit of ADR-0075, which became the withdrawal recorded in
-OD-2026-11-05-1. The third found no Blocker or Major.
+in `capacity.rs`), and the edit of Architecture decision 0075, which became the withdrawal recorded in
+Owner decision 2026-11-05-1. The third found no Blocker or Major.
 
 What it leaves open, as work and not as guarantees:
 
 1. The creator: who creates groups and members, its API, audit and grants, and the chain and run lock set
-   it holds, which must be reconciled with ADR-0030 §19, ADR-0037 §6 and the parent-first order of
+   it holds, which must be reconciled with Architecture decision 0030 §19, Architecture decision 0037 §6 and the parent-first order of
    child creation.
 2. The sweeper's coverage: `Finish` accepts any ACTIVE member with a FINAL head (confirmed in the code),
-   but D714 pages `HELD` groups, so a non-holder with a FINAL head, or a vacant group whose members are
-   all FINAL, is never finished or retired; the `possession='HELD'` index D714 assumes does not exist.
+   but Decision 714 pages `HELD` groups, so a non-holder with a FINAL head, or a vacant group whose members are
+   all FINAL, is never finished or retired; the `possession='HELD'` index Decision 714 assumes does not exist.
 3. The worker's complete lock sequence, read by the PostgreSQL review, to be written where a check can
    read it and verified against rule 1.
 4. The checks that do not exist yet: the script extension, a real-PostgreSQL test per writer with G held
-   on another connection, both-order claim-versus-command barriers, the starvation test (ADR-0075 (j)).
+   on another connection, both-order claim-versus-command barriers, the starvation test (Architecture decision 0075 (j)).
 
-Needs a person: accept or decline ADR-0078, and confirm the delegate rows OD-2026-11-04-3 to -9 and
-OD-2026-11-05-1.
+Needs a person: accept or decline Architecture decision 0078, and confirm the delegate rows Owner decision 2026-11-04-3 to -9 and
+Owner decision 2026-11-05-1.
 
-Refs: T014-014, T014-015.
+Refs: Task 014-014, Task 014-015.
 
-## ADR-0075 activation condition (j): unlocked header first — 2026-11-05
+## Architecture decision 0075 activation condition (j): unlocked header first — 2026-11-05
 
 Owner instruction, 2026-11-05: implement every remaining task (the first option of the release
 question). This is the first increment of that run, on `feature/014-claim-header-first`, cut from
-`origin/develop@074e0246`. It closes **one activation condition** of ADR-0075 and **no canonical
+`origin/develop@074e0246`. It closes **one activation condition** of Architecture decision 0075 and **no canonical
 task**; the guard stays off and no membership may be created.
 
 `worker_capacity::available` locked the group header G (`FOR UPDATE SKIP LOCKED`) before it knew
@@ -1920,16 +1920,16 @@ Not proven here: the race between the unlocked read and a concurrent Acquire or 
 reread is unchanged and its existing cases pass, but no barrier test injects a holder change between
 the two reads; that belongs to condition (e)), and any throughput effect.
 
-Refs: T014-014, T014-015 (activation condition j of ADR-0075).
+Refs: Task 014-014, Task 014-015 (activation condition j of Architecture decision 0075).
 
-## ADR-0075 activation condition (d): a capacity-aware candidate window — 2026-11-06
+## Architecture decision 0075 activation condition (d): a capacity-aware candidate window — 2026-11-06
 
 Stacked on the entry above (`feature/014-candidate-window`). It closes **activation condition (d)**
 only for the case its tests show (older ACTIVE ChildRoot non-holders no longer hide the holder from
 the eligible window) and **no canonical task**. An independent review after the pull request opened
-found two ways the window is still crowded, **G724** and **G725** below: both block turning the
+found two ways the window is still crowded, **Gap 724** and **Gap 725** below: both block turning the
 guard on, so (d) is not to be counted as closed for activation until they are. It does
-**not** close G715 in the sense of `capacity-vacate-acquire.md`: the shared runnable predicate the
+**not** close Gap 715 in the sense of `capacity-vacate-acquire.md`: the shared runnable predicate the
 sweeper's Acquire needs, with its differential test over every wake and step status, belongs to
 condition (b) and is still open. The guard stays off.
 
@@ -1950,7 +1950,7 @@ ineligible runs outright. The full regression then failed three tests that passe
 and `runtime_privileges::every_statement_the_stores_issue_is_within_the_runtime_roles_privileges`
 (756 passed / 2 failed and 100 passed / 1 failed). The first two exposed a real conflict: a run the
 prerequisite refuses still needs its claim transaction, because failing a step whose input is over
-the limit is deterministic internal progress that ADR-0075 and O706 say must stay ungated. Hence the
+the limit is deterministic internal progress that Architecture decision 0075 and Owner question 706 say must stay ungated. Hence the
 sample. The third was the audit's extractor, which models a macro only as a fixed prefix plus one
 trailing `$tail`; the two-argument macro of the first attempt truncated the template and the audit
 read `FROM candidates` without its CTE. The final form keeps `claimable_query!` unchanged and adds a
@@ -1963,7 +1963,7 @@ measurement of the guarded variants was made, and condition (i) still needs one.
 one more bounded query. The sample means internal progress of a stuck non-holder waits behind the
 eligible work of the poll and behind older ineligible runs. This entry first said that this is
 bounded because Acquire turns members into holders one at a time; that holds only when the holder
-changes, and a long-lived holder with continuous work never lets it happen (G724).
+changes, and a long-lived holder with continuous work never lets it happen (Gap 724).
 
 Red first, native, `SAGAT_TEST_AS_RUNTIME_ROLE=1`: `a_guarded_poll_is_not_crowded_out_by_older_nonholders`
 returned 0 tasks for 1 expected, and the window test saw `[peer, holder, nonmember]` where
@@ -1984,24 +1984,24 @@ returned 0 tasks for 1 expected, and the window test saw `[peer, holder, nonmemb
 A read-only correctness reviewer read the diff of this entry and of the one above. It found no wrong
 lease grant, no change on the unguarded path (mode 0 has the same rows, order and limits), no
 tenant-boundary or `sagat_app` privilege problem, and no case in which the filter is stricter than
-`worker_capacity::available`. It read the code and ran nothing. The author re-read the code for G724
-and G725 (`crates/application/src/worker.rs`, `crates/infra-postgres/src/workers.rs`); G726 is a
+`worker_capacity::available`. It read the code and ran nothing. The author re-read the code for Gap 724
+and Gap 725 (`crates/application/src/worker.rs`, `crates/infra-postgres/src/workers.rs`); Gap 726 is a
 lead, not reproduced. Nothing is built for them here: the guard is off and no membership can be
 created, so none of this is reachable in production today.
 
-- **G724 (open, blocks activation).** The ineligible sample is the four oldest ineligible runs, the
+- **Gap 724 (open, blocks activation).** The ineligible sample is the four oldest ineligible runs, the
   same four on every poll, and the claim loop stops as soon as the eligible work fills `wanted`.
   With a long-lived holder that always has work and five or more non-holders, the fifth is never
-  offered, so a step with an over-limit input is never failed there, although ADR-0075 and O706 say
+  offered, so a step with an over-limit input is never failed there, although Architecture decision 0075 and Owner question 706 say
   that failure must stay ungated. No test has more than four ineligible runs. Likely fix: rotate the
   sample (an order that changes per poll, or a cursor) and test it with five ineligible runs while the
-  holder keeps filling `wanted`; or fail over-limit inputs of non-holders in a sweep (D714).
-- **G725 (open, blocks activation).** The eligible window can still be filled by runs the claim
+  holder keeps filling `wanted`; or fail over-limit inputs of non-holders in a sweep (Decision 714).
+- **Gap 725 (open, blocks activation).** The eligible window can still be filled by runs the claim
   refuses and the filter does not repeat: a stale head, a finished-only chain, a `SCOPED_PATH`
   `original_run_id`, an ambiguous membership. Four or more older ones with `wanted = 1` hide the
   holder, the defect this entry fixes for non-holders. Likely fix: move the cheap refusals to the
-  ineligible side, or share the predicate with the sweeper (G715).
-- **G726 (open, lead).** (a) A guarded poll opens up to four extra run transactions on the same runs
+  ineligible side, or share the predicate with the sweeper (Gap 715).
+- **Gap 726 (open, lead).** (a) A guarded poll opens up to four extra run transactions on the same runs
   for every worker, empty polls included, and takes their row locks; condition (i) has no measurement.
   (b) The plan assertions bind or inline `$7 = 0`, but production uses prepared statements and may
   reach a generic plan after a few executions, where the `OR` with a correlated `EXISTS` can change
@@ -2013,4 +2013,4 @@ created, so none of this is reachable in production today.
   that poll, and `docs/runbooks/workflow-primitives.md` (around line 746) still describes the older
   meaning of the reasons.
 
-Refs: T014-014, T014-015 (activation condition d of ADR-0075).
+Refs: Task 014-014, Task 014-015 (activation condition d of Architecture decision 0075).

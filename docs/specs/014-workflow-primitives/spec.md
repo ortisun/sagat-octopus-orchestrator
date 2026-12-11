@@ -11,8 +11,8 @@ summary: "What feature 014 does, durable workflow primitives and practical SDK e
 # Durable workflow primitives and practical SDK examples
 
 **Revised**: 2026-10-15, after validation against accepted ADRs and canonical contracts ([analysis](analysis.md))
-**Status**: Architecture accepted in ADR-0030/0031/0032; runtime implementation partial
-Release 0.2.0 follows [ADR-0040](../../adr/ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) for the
+**Status**: Architecture accepted in Architecture decision 0030/0031/0032; runtime implementation partial
+Release 0.2.0 follows [Architecture decision 0040](../../adr/ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) for the
 implemented-subset checkpoint. General nesting and the eight open feature-014 tasks remain
 pending; publication capabilities, authority checks and required technical gates are unchanged.
 
@@ -22,7 +22,7 @@ Developers need to route orders, process a runtime-sized collection, repeat work
 condition is met, request a person's decision, inspect/change a workflow's business state and
 continue a long-lived process without an ever-growing individual run.
 
-The accepted implementation scope includes US01–US07. US01 supplies practical examples of
+The accepted implementation scope includes User story 014-01–User story 014-07. User story 014-01 supplies practical examples of
 **existing** behavior. Bounded switch, run-addressed declared Query/Update and root approval have
 public runtime evidence. Continuation has restricted public paths with an activity followed by
 continuation, an activity and condition choosing continuation or a terminal end, or an activity
@@ -50,7 +50,7 @@ Operators must perform that sequence for every old service; this is no mixed-ver
 claim. Root-addressed signals do not gain scoped-instance addressing. See
 [scoped-event-publication.md](scoped-event-publication.md). A body
 activity may declare `compensateWith`, `reconcileWith`, `irreversible` and `highRisk`, and a failed or
-cancelled scope then compensates its completed iterations (FR-014-005, FR-014-006). A source prefix
+cancelled scope then compensates its completed iterations (Requirement 014-005, Requirement 014-006). A source prefix
 may supply an inline array or its own committed blob through `steps.fetch.output`; source-prefix
 error edges, compensation/reconciliation, effect policies and managed database operations remain
 closed. Producer failure enters no collection, and an uncommitted/foreign blob is not a source
@@ -77,7 +77,7 @@ and active-run admission precede input/initial-state payload retention. This ord
 to existing child creation and evaluated continuation, independently of nested collection capacity.
 Parent cancellation and final notification use a matching child-chain link alone; legacy child
 flag writes are restricted to children without a link and with the exact own-parent association.
-ADR-0037 retains the existing early parent key-share guard solely for identity protection under
+Architecture decision 0037 retains the existing early parent key-share guard solely for identity protection under
 immutable initial/head/link ancestry. It grants no parent mutation authority; the remaining
 lock graph and nested-capacity transactions are still pending.
 Exact-path storage entry also retains an applicable chain lock before its own run, matching full
@@ -103,9 +103,9 @@ recursive graphs that pass the schema return `INVALID_SCOPE`; unsupported expres
 and effective expression byte-limit failures return `EXPRESSION`. An ordinary dangling root
 edge retains `GRAPH`. A rejected draft creates no published version. These diagnostics do not
 widen the accepted runtime shapes.
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) accepts the
-execution design and [ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md)
-accepts the declared-result disclosure policy. [ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md)
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) accepts the
+execution design and [Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md)
+accepts the declared-result disclosure policy. [Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md)
 keeps the existing v1 IR and adds capabilities without introducing a new public revision. These
 decisions do not make unimplemented operations available. `condition`, static `parallel` with `all`/`any`, timers,
 `waitEvent`, child workflows and sagas already exist. `parallel.any` means first **successful**
@@ -115,8 +115,8 @@ A signal-based sample approval is not a native approval with approver authorizat
 The accepted primitives build on these existing rules, which they do not change: a signal is accepted
 only by a step that is waiting for it and is consumed in the same transaction, never buffered
 (`signalRun` in the canonical OpenAPI); compensation runs in reverse topological order and respects branch independence
-(FR-003-002, ADR-0005); general payload inspection discloses only authorized structure (ADR-0028),
-while explicit declared operation results follow ADR-0031;
+(Requirement 003-002, Architecture decision 0005); general payload inspection discloses only authorized structure (Architecture decision 0028),
+while explicit declared operation results follow Architecture decision 0031;
 roles are the built-in ones, with no custom roles (G39); errors use the closed `Error.code` set with
 `details.reason` refinements; `Run.version`/`expectedRunVersion` is the run's optimistic-concurrency
 token; and one child-run tree holds at most 1,024 runs at depth 8 or less.
@@ -137,7 +137,7 @@ operations and chains can use separately named cohesive modules when implemented
 
 ## User Scenarios & Testing *(mandatory)*
 
-### US01 — Learn realistic workflows in any official language (Priority: P1)
+### User story 014-01 — Learn realistic workflows in any official language (Priority: P1)
 
 A developer can copy three order examples, understand their decisions and run the same business
 cases in any of the five SDKs.
@@ -164,7 +164,7 @@ real engine and compare workflow definitions and normalized terminal observation
    canonical definitions, business results and errors match; documentation states which behaviors
    were exercised locally and which require Docker or a language toolchain.
 
-### US02 — Process a collection with bounded concurrency (Priority: P1)
+### User story 014-02 — Process a collection with bounded concurrency (Priority: P1)
 
 An author processes each order line independently, limits simultaneous work and receives results
 in input order regardless of completion order.
@@ -187,7 +187,7 @@ restart, then assert 17 distinct logical instances, ordered results and at most 
 4. **Given** duplicate completion or an expired attempt, **when** it arrives, **then** it cannot append
    a second result, release another concurrency slot or activate an extra iteration.
 
-### US03 — Repeat work durably within a budget (Priority: P1)
+### User story 014-03 — Repeat work durably within a budget (Priority: P1)
 
 An author polls a business condition or retries a business process using explicit iteration and
 deadline limits, without a worker sleeping between iterations.
@@ -208,7 +208,7 @@ that only the third iteration remains; exercise zero iterations and budget exhau
 4. **Given** a timer, signal or cancellation racing a loop transition, **when** one transition commits,
    **then** competing stale transitions cannot create another iteration.
 
-### US04 — Request an authorized human decision (Priority: P1)
+### User story 014-04 — Request an authorized human decision (Priority: P1)
 
 An author pauses a workflow for a named approval policy; an eligible person approves or rejects it,
 with an expiry route and durable evidence of who decided.
@@ -229,7 +229,7 @@ responses, then race a valid response against expiry and observe exactly one cho
 4. **Given** a raw event/signal with an approval-looking payload, **when** delivered, **then** it cannot
    substitute for the authorized decision operation.
 
-### US05 — Choose one of several routes (Priority: P2)
+### User story 014-05 — Choose one of several routes (Priority: P2)
 
 An author declares ordered business cases and a default, avoiding chains of binary conditions.
 
@@ -247,7 +247,7 @@ then verify one recorded route or a typed failure and identical behavior after r
 3. **Given** a persisted choice, **when** restarted, **then** it reuses the choice without evaluating
    predicates against changed business state.
 
-### US06 — Inspect and change declared workflow state (Priority: P2)
+### User story 014-06 — Inspect and change declared workflow state (Priority: P2)
 
 A caller reads a named business query or submits a named, validated update and receives its durable
 result, rather than guessing state from activity logs or treating a signal acknowledgement as a result.
@@ -258,7 +258,7 @@ result, rather than guessing state from activity logs or treating a signal ackno
 and race two updates with the same expected state revision; assert one mutation and stable replayed
 response.
 
-**Release gate**: ADR-0031 accepts explicit declared-result disclosure separately from ADR-0028
+**Release gate**: Architecture decision 0031 accepts explicit declared-result disclosure separately from Architecture decision 0028
 structural inspection. The bounded run-addressed slice is enabled after authorization, audit,
 bounded result, receipt/replay, transaction-fault and all-five conformance tests passed. The
 chain-addressed Query/Update routes have chain-before-run locking, authorization, audit, head-CAS,
@@ -284,7 +284,7 @@ state with structured primitives remain disabled until separate evidence passes.
 5. **Given** an attempt to use a query/update handler for arbitrary code, network access or waiting,
    **when** published, **then** validation rejects it.
 
-### US07 — Continue a process in a fresh run (Priority: P3)
+### User story 014-07 — Continue a process in a fresh run (Priority: P3)
 
 An author ends a completed processing segment and explicitly hands selected state to a successor,
 keeping the chain discoverable and the old history intact.
@@ -333,64 +333,64 @@ verify one successor per segment, one current chain member and independently ins
 
 ### Functional Requirements
 
-- **FR-014-001**: Provide three runnable examples in all five official SDK languages using only
+- **Requirement 014-001**: Provide three runnable examples in all five official SDK languages using only
   released/current repository behavior: `order-routing`, `order-fulfillment`, `order-reminder`, with
   documented approved/rejected inputs and injected permanent failure.
-- **FR-014-002**: Validate the five examples through public SDK APIs against shared canonical
+- **Requirement 014-002**: Validate the five examples through public SDK APIs against shared canonical
   definitions and normalized results, and document prerequisites, credentials from the environment,
   terminal assertions, observability and the boundary between available and proposed primitives.
-- **FR-014-003**: Reject structural cycles, escaping/overlapping bodies, unbounded repetition and
+- **Requirement 014-003**: Reject structural cycles, escaping/overlapping bodies, unbounded repetition and
   unsupported primitive contracts before publication; every dynamic instance has a durable identity.
-- **FR-014-004**: `forEach` and value-returning `map` MUST use the same bounded collection semantics:
+- **Requirement 014-004**: `forEach` and value-returning `map` MUST use the same bounded collection semantics:
   snapshot membership once, stable indices, configurable concurrency, deterministic input-order
   aggregation and an empty result for an empty collection.
-- **FR-014-005**: Collection failure/cancellation MUST stop admission, fence late attempts, drain
+- **Requirement 014-005**: Collection failure/cancellation MUST stop admission, fence late attempts, drain
   active work and apply existing effect reconciliation and saga semantics without claiming rollback.
-  Compensation keeps FR-003-002: reverse topological order within an iteration, no order between
+  Compensation keeps Requirement 003-002: reverse topological order within an iteration, no order between
   collection iterations (independent branches), and reverse iteration order for sequential loops.
-- **FR-014-006**: `while` MUST evaluate before its first body and `repeatUntil` after each body; both
+- **Requirement 014-006**: `while` MUST evaluate before its first body and `repeatUntil` after each body; both
   MUST persist each carried-state/result/decision checkpoint, enforce explicit iteration/deadline
   limits and support a durable between-iteration delay without holding a worker.
-- **FR-014-007**: Native approval MUST bind the request to its workflow instance, eligibility policy,
+- **Requirement 014-007**: Native approval MUST bind the request to its workflow instance, eligibility policy,
   initiating identity and deadline, and expose approve/reject/expire outcomes without a worker lease.
   Eligibility names subjects of the run's namespace and, optionally, built-in roles; there are no
   custom roles or identity-provider groups to name (G39; feature 013 excludes group mapping).
-- **FR-014-008**: Approval decisions MUST authorize the caller at decision time, deduplicate responses,
+- **Requirement 014-008**: Approval decisions MUST authorize the caller at decision time, deduplicate responses,
   select exactly one outcome transactionally and reject raw signals as decisions; default policy
   excludes the initiator (the run's recorded `startedBy`; a continuation successor keeps the chain's
   original one) and cross-tenant requests reveal no resource existence.
-- **FR-014-009**: `switch` MUST select the first true predicate in declaration order, require a default,
+- **Requirement 014-009**: `switch` MUST select the first true predicate in declaration order, require a default,
   record the selected route and reject predicate failures without falling through.
-- **FR-014-010**: Workflow-defined Query MUST be a bounded, side-effect-free read over one committed
+- **Requirement 014-010**: Workflow-defined Query MUST be a bounded, side-effect-free read over one committed
   state snapshot, return the observed run version (`Run.version`) and state revision and expose only
   its declared closed result schema under explicit `disclosure: declared-business-result-v1`
-  (ADR-0031). Ordinary graph, journal, SSE and structural inspection retain their existing
+  (Architecture decision 0031). Ordinary graph, journal, SSE and structural inspection retain their existing
   payload/value boundaries; namespace operation grants cover all declared operation names.
-- **FR-014-011**: Workflow-defined Update MUST be a bounded declarative validation/state-change/result
+- **Requirement 014-011**: Workflow-defined Update MUST be a bounded declarative validation/state-change/result
   operation with run-scoped serialization, durable idempotency, typed rejection and optional expected
   state revision; it MUST NOT execute user code, perform external effects, wait inside the operation
   or schedule work. In the first increment only Updates change declared state.
-- **FR-014-012**: Continue-As-New MUST atomically close one segment, create exactly one successor,
+- **Requirement 014-012**: Continue-As-New MUST atomically close one segment, create exactly one successor,
   advance a durable chain and persist transferred input/state; it MUST require quiescence and preserve
   the original version, parent relationship and original chain deadline.
-- **FR-014-013**: Callers MUST be able to inspect individual segments and chain links; writes targeting
+- **Requirement 014-013**: Callers MUST be able to inspect individual segments and chain links; writes targeting
   an old run MUST NOT silently move to its successor; explicit chain commands MUST atomically resolve
   the current run and deduplicate across rollover; existing completion waits remain segment waits
   and a new explicit chain wait follows FINAL; a parent awaiting a child MUST follow the chain
   until its final segment, and a terminal segment MUST never reopen.
-- **FR-014-014**: All new transitions MUST preserve journal order, scheduler ownership, worker fencing,
+- **Requirement 014-014**: All new transitions MUST preserve journal order, scheduler ownership, worker fencing,
   inbox/outbox deduplication and transactional scheduling/timer/subscription boundaries through crashes.
-- **FR-014-015**: All primitives MUST enforce tenant-scoped admission, size, rate, concurrency and
+- **Requirement 014-015**: All primitives MUST enforce tenant-scoped admission, size, rate, concurrency and
   retention limits; nested scopes share run budgets and Continue-As-New MUST NOT reset chain-wide
   deadline, authorization or tenant usage accounting. The existing child-run tree budget (1,024
   runs, depth 8) counts children started inside bodies and every successor of a continuing child.
-- **FR-014-016**: Published definitions MUST be immutable and feature compatibility explicitly
+- **Requirement 014-016**: Published definitions MUST be immutable and feature compatibility explicitly
   versioned; existing runs and SDK protocol minors retain their semantics, and all five SDKs MUST
   pass the same reviewed canonical contract and fault scenarios before a primitive is advertised.
-- **FR-014-017**: Every primitive MUST expose correlated traces, bounded-cardinality metrics, redacted
+- **Requirement 014-017**: Every primitive MUST expose correlated traces, bounded-cardinality metrics, redacted
   structured logs, typed errors (existing `Error.code` plus a `details.reason`) and durable audits
   for decisions, denials and manual interventions. The journal-derived runtime graph and telemetry
-  projection (ADR-0016/0017) MUST show scoped instances, chosen routes and chain links with their
+  projection (Architecture decision 0016/0017) MUST show scoped instances, chosen routes and chain links with their
   lag; a Studio without support for a new capability shows those nodes as unsupported, never fails.
 
 ### Non-functional requirements
@@ -408,17 +408,17 @@ The IR remains `sagat-octopus-orchestrator.io/v1` with additive capability decla
 worker identity uses independent minor 1.5. Preserve previously accepted definitions and stored
 runs. Publication checks enabled capabilities; the API version alone does not select runtime behavior.
 
-- **NFR-014-001 (durability)**: A successfully committed logical instance, approval, update or handoff
+- **Non-functional requirement 014-001 (durability)**: A successfully committed logical instance, approval, update or handoff
   survives process/broker restart; duplicate delivery cannot create a second transition. External
   effects remain at-least-once and require idempotency/reconciliation where critical.
-- **NFR-014-002 (security)**: Tenant/namespace identity comes from authorization context; every command,
+- **Non-functional requirement 014-002 (security)**: Tenant/namespace identity comes from authorization context; every command,
   snapshot, chain link and payload reference enforces that boundary. Secrets never enter journal,
   audit, telemetry or responses. Authorization fails closed.
-- **NFR-014-003 (resource bounds)**: Publication and runtime reject declared/executed budgets above
+- **Non-functional requirement 014-003 (resource bounds)**: Publication and runtime reject declared/executed budgets above
   configured limits. Benchmark the bounded fanout, nested-loop and 10,000-suspended-approval cases on
   a documented environment; publish queue delay, memory, journal growth and failures as measurements,
   not capacity promises.
-- **NFR-014-004 (compatibility)**: Declarative expression semantics, numbers, UTC instants, errors,
+- **Non-functional requirement 014-004 (compatibility)**: Declarative expression semantics, numbers, UTC instants, errors,
   cancellation and normalized outcomes are identical across the five SDKs and survive supported
   upgrades with active old-version runs.
 
@@ -437,33 +437,33 @@ runs. Publication checks enabled capabilities; the API version alone does not se
 
 ### Measurable Outcomes
 
-- **SC-014-001**: Each of the five language examples demonstrates all three workflows and the same
+- **Success criterion 014-001**: Each of the five language examples demonstrates all three workflows and the same
   approved/rejected/failure outcomes through a reproducible automated check.
-- **SC-014-002**: Every acceptance scenario US02–US07 has automated happy/failure evidence before its
+- **Success criterion 014-002**: Every acceptance scenario User story 014-02–User story 014-07 has automated happy/failure evidence before its
   primitive is released; every official SDK produces matching reviewed observations for each.
-- **SC-014-003**: Fault injection at each decision/handoff boundary produces no duplicate logical
+- **Success criterion 014-003**: Fault injection at each decision/handoff boundary produces no duplicate logical
   iteration, accepted approval, applied update or successor, and loses no acknowledged transition.
-- **SC-014-004**: All cross-tenant, revoked-role, over-budget and secret-marker negative cases are
+- **Success criterion 014-004**: All cross-tenant, revoked-role, over-budget and secret-marker negative cases are
   denied or redacted; errors include a stable code and trace correlation without sensitive content.
-- **SC-014-005**: Existing workflows remain executable after upgrade while active new primitive runs
+- **Success criterion 014-005**: Existing workflows remain executable after upgrade while active new primitive runs
   resume after restart with unchanged selected version and recorded decisions.
-- **SC-014-006**: The resource benchmark reports observed concurrency within configured limits,
+- **Success criterion 014-006**: The resource benchmark reports observed concurrency within configured limits,
   zero dedicated workers for suspended approvals/loop delays and measured resource use for all
   three workloads, with reproducible environment and failures disclosed.
 
 ## Assumptions and dependencies
 
 - The user-authorized examples extend feature 012 and reuse approved 001/002/006 contracts. Future
-  runtime changes require the dependency/ADR review in T014-002 before changing those contracts.
+  runtime changes require the dependency/ADR review in Task 014-002 before changing those contracts.
 - Runtime foundations are features 001 (contracts/security), 002 (durability), 003 (sagas), 004
   (events), 006 (SDK conformance), 008 (telemetry), 009 (security/quotas), 010 (scheduler ownership)
   and 011 (versioning). Studio authoring/visualization changes belong to feature 007 and need a
   separately approved dependent delivery; the runtime journal remains the source of graph truth.
 - First native approval release supports one eligible decision, not quorum or delegation. Query and
   Update use declared expressions over persisted state, not arbitrary language callbacks.
-- Settled on 2026-10-14: the value-disclosure policy for Query/Update results (ADR-0031, refining
-  ADR-0028), the compensation rule for iterations and the role grants of the new permissions
-  (ADR-0030, refining ADR-0005) and the additive v1 IR (ADR-0032). The bounded product defaults are
+- Settled on 2026-10-14: the value-disclosure policy for Query/Update results (Architecture decision 0031, refining
+  Architecture decision 0028), the compensation rule for iterations and the role grants of the new permissions
+  (Architecture decision 0030, refining Architecture decision 0005) and the additive v1 IR (Architecture decision 0032). The bounded product defaults are
   listed in [research.md](research.md#accepted-bounded-product-decisions). Accepting them proves no
   runtime behavior; each primitive still needs its release evidence in `tasks.md`.
 - Still pending, outside the first increment: whether workflow nodes may assign declared state and
@@ -475,8 +475,8 @@ runs. Publication checks enabled capabilities; the API version alone does not se
 
 
 Production script incident attribution follows the same applicable chain/own-run entry under
-ADR-0038, then retains its existing binding EXCLUSIVE and own-step guards through audit commit.
-This refines ADR-0022's reproduced opposite binding/run edge. Incident wire, current fenced
+Architecture decision 0038, then retains its existing binding EXCLUSIVE and own-step guards through audit commit.
+This refines Architecture decision 0022's reproduced opposite binding/run edge. Incident wire, current fenced
 validation and audit-only semantics remain the existing feature009 dependency; no nested
 execution capability or complete group lock graph is accepted.
 
@@ -496,7 +496,7 @@ Existing017 managed report receipt replay retains binding before catalog/current
 It preserves durable ownership and current authorization after session clearance; its focused
 ordering barrier contributes to B0 and does not prove general nested/group ordering.
 
-ADR-0039 advances the unrelated rerun source identity guard before creation admission without
+Architecture decision 0039 advances the unrelated rerun source identity guard before creation admission without
 authorizing source business state. Its runtime-role PostgreSQL/OpenBao race reproduces and fixes
 the source/catalog deadlock; nested groups and remaining B0/B1 work stay unaccepted.
 
@@ -518,7 +518,7 @@ append-only receipts and narrow runtime column privileges. Empty downgrade is re
 retained row prevents downgrade under table locks. This is no native Finish or nested execution
 capability. Permanent chain FKs currently pin chain/run history; C0 must resolve retention/replay
 compatibility before production activation. Evidence: tasks/project-completion/evidence/
-capacity-finish-schema-20261018. T014-014..017/040 and broader acceptance remain open.
+capacity-finish-schema-20261018. Task 014-014..017/040 and broader acceptance remain open.
 
 ### Dormant native capacity Finish checkpoint — 2026-10-18
 
@@ -566,7 +566,7 @@ producer-preservation evidence remains limited until the new tests pass. No new 
 schema, API, caller, grant or publication shape is introduced. Scoped Finish continues to refuse
 any parent/chain context, including a genuine child certificate.
 
-The reviewed contract is [leaf-child-source-preservation.md](../../../tasks/project-completion/leaf-child-source-preservation.md).
+The reviewed contract is leaf-child-source-preservation.md.
 The first baseline requires genuine public creation/closure, metadata-only exact certification,
 missing-closure/current-fence/qualified-identity controls, cold original-record replay and a genuine
 certificate that still cannot authorize Scoped Finish. The baseline passes both focused tests in
@@ -574,7 +574,7 @@ default and runtime-role modes; exact evidence is in ordinary-child-source-basel
 (PROPAGATE/DETACH/REQUEST_CANCEL), own-child cancellation/drain and terminal fanout are separate
 subsequent proofs. Nonjournaled parent flag changes do not imply a stale child Run revision.
 General nesting, current-member authority, C0/mixed writers, resource ceilings and release gates
-remain unaccepted. This is a bounded evidence refinement under ADR-0030/0031/0032.
+remain unaccepted. This is a bounded evidence refinement under Architecture decision 0030/0031/0032.
 
 
 The ordinary-child incoming parent flag family now has real PROPAGATE/DETACH/REQUEST_CANCEL
@@ -624,7 +624,7 @@ Q1 closed RunDataLimit vocabulary/domain/codec preparation and Q1a four new pure
 
 `9fd9405f` adds the guarded internal native drain writer. C1 owner/checkpoint gaps were corrected; fresh bounded C2 on e0928f4f found no required issue. Strict PostgreSQL library Clippy/fmt/architecture pass with1117 unchanged inputs; executed native behavior tests are zero. The old unconditional RuntimeNotIntegrated refusal has been replaced by checked audit/evidence plus locked source/budget/stop predicates; normal scheduler/report producers remain absent. Native positive/replay/corruption/fault/runtime acceptance and End correction remain pending. This intermediate source is not a deployable bridge.
 
-`46d3824f` corrects Q7b's unconditional report-outbox assumption to existing durable collection discovery. Report refusal creates no outgoing obligation or task release; its expected new outbox count is zero, with journal/projection/audit/receipt/telemetry atomic. The actual later drain retains its own outbox. Fresh bounded amendment review found no issue under Constitution I/VII and ADR-0002/0017. Cold normal-tick discovery without hints remains a required unexecuted gate. No public message, grant or shape, ADR divergence or canonical task closure follows.
+`46d3824f` corrects Q7b's unconditional report-outbox assumption to existing durable collection discovery. Report refusal creates no outgoing obligation or task release; its expected new outbox count is zero, with journal/projection/audit/receipt/telemetry atomic. The actual later drain retains its own outbox. Fresh bounded amendment review found no issue under Constitution I/VII and Architecture decision 0002/0017. Cold normal-tick discovery without hints remains a required unexecuted gate. No public message, grant or shape, ADR divergence or canonical task closure follows.
 
 
 ## Actual legacy-output compatibility acceptance — 2026-10-18
@@ -659,7 +659,7 @@ This does not broaden loop bodies, frozen OrdinaryLeafV1, event waits, child or 
 See [scoped-timer-runtime.md](scoped-timer-runtime.md) for the exact lifecycle, rejection and
 acceptance boundaries; canonical tasks and full release acceptance remain open.
 
-### Explicit zero iteration policy (O701)
+### Explicit zero iteration policy (Owner question 701)
 
 A tenant-wide iteration_concurrency policy may be explicitly0. It gates only fresh admission,
 retaining already accepted members and reserved drain; raising it permits remaining captured
@@ -704,4 +704,4 @@ and actual validation status are in [capacity-acquire.md](capacity-acquire.md).
 coordinated Constitution/ADR proposal. It changes cancellation/review and uncertain-effect recovery;
 existing acceptance claims above remain historical and do not prove the new target. This notice did
 not itself activate implementation. Delivery 1 is now implementation in verification; ADR adoption,
-validation and US04 remain open.
+validation and User story 014-04 remain open.

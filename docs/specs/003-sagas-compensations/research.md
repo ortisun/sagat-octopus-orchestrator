@@ -40,13 +40,13 @@ Orchestrate long-running business transactions, with compensations, controlled r
 - Latency and overhead benchmarks on the critical path defined for this feature.
 - Detail compliance and retention requirements according to the deployment environment.
 
-## Gaps found while implementing (T003-001)
+## Gaps found while implementing (Task 003-001)
 
 The specification and `docs/architecture/sagas.md` were read against the code that this feature builds. What the documents promised, what is built and what is not:
 
 | # | Gap | What was done | State |
 |---|---|---|---|
-| G51 | `plan.md` proposes `crates/saga/src/{coordinator,reconcile}.rs`, `crates/infra-postgres/src/sagas.rs` and `crates/api-http/src/routes/saga_operations.rs`. None exists: the coordinator is a function of the run state, so it lives where the run state is reduced. | The coordinator is `crates/domain/src/execution/sagas.rs` (a pure function from the run state to the next journal event), the definition-level rules are `crates/domain/src/saga.rs` and `workflow.rs`, persistence is inside `crates/infra-postgres/src/execution.rs` with `breaker.rs` and `signals.rs` beside it, and the operator decisions go through the existing `operateRun` route. A separate crate would have had to import the whole run state to decide anything, and the architecture check (15 crates, no cycles) would have gained an edge for no isolation in return. Recorded in ADR-0010 and in `plan.md`. | Accepted |
+| G51 | `plan.md` proposes `crates/saga/src/{coordinator,reconcile}.rs`, `crates/infra-postgres/src/sagas.rs` and `crates/api-http/src/routes/saga_operations.rs`. None exists: the coordinator is a function of the run state, so it lives where the run state is reduced. | The coordinator is `crates/domain/src/execution/sagas.rs` (a pure function from the run state to the next journal event), the definition-level rules are `crates/domain/src/saga.rs` and `workflow.rs`, persistence is inside `crates/infra-postgres/src/execution.rs` with `breaker.rs` and `signals.rs` beside it, and the operator decisions go through the existing `operateRun` route. A separate crate would have had to import the whole run state to decide anything, and the architecture check (15 crates, no cycles) would have gained an edge for no isolation in return. Recorded in Architecture decision 0010 and in `plan.md`. | Accepted |
 | G52 | `docs/architecture/sagas.md` names five outcomes (COMPLETED, PARTIAL, FAILED, NOT_POSSIBLE, MANUAL_REVIEW); the specification names four (COMPENSATED, PARTIAL, COMPENSATION_FAILED, MANUAL_REVIEW). | The specification wins, because it is the one with acceptance criteria. `MANUAL_REVIEW` is a *state* of a run that waits for a person (it ends in one of the three outcomes), `NOT_POSSIBLE` is `irreversible` (a property of a step, reported as `PARTIAL`), and `FAILED` is `COMPENSATION_FAILED`. The mapping is in `docs/architecture/sagas.md`. | Done |
 | G53 | A compensation must be idempotent and must tolerate an effect that never happened: the platform compensates a step whose outcome is unknown *defensively* (D64). The platform cannot check that a worker's compensation honours that. | The idempotency key (D62) is what the platform can give, and the target's own key is handed over with it, so the provider can tell what is meant. Documented as a requirement on authors in `docs/architecture/worker-runtime-protocol.md` and the runbook. | Accepted |
 | G54 | The circuit breaker counts every attempt of a compensation that ended without success, including a permanent business refusal ("already released") reported as a failure. A provider that answers that way for a few runs in a row would open the breaker for everyone in the tenant. | The remedy is for the compensation to report "already done" as a success (it is the idempotent answer); `SAGAT_COMPENSATION_BREAKER_THRESHOLD=0` turns the breaker off. Whether to tell a transient failure from a permanent one needs the worker to say which, and the protocol has `retryable` only for that. | Accepted |
@@ -87,7 +87,7 @@ Default compensation review must survive cancellation/deadline; explicit saga `f
 terminal failure/history without a promised active post-terminal review queue. Unknown external
 effects require consultation/review unless the specific compensation exception is qualified by
 provider evidence, current authority and adapter tests, including finality and late effects.
-O381 is answered “hold for both” at product level. At this decision point the explicit-saga
-correction was not implemented. Delivery 1 is now implementation in verification; O380 scope-level
+Owner question 381 is answered “hold for both” at product level. At this decision point the explicit-saga
+correction was not implemented. Delivery 1 is now implementation in verification; Owner question 380 scope-level
 policy fields remain deferred, earlier D63/D66 and other dated evidence remain historical, and no
 acceptance is claimed by this note.

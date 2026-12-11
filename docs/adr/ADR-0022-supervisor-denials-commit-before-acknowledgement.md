@@ -9,11 +9,11 @@ date: 2026-10-11
 
 # Architecture decision 0022: Supervisor denials commit before acknowledgement
 
-Status: **Accepted** | Date: 2026-10-11 | Feature: 009 | Refines ADR-0013
+Status: **Accepted** | Date: 2026-10-11 | Feature: 009 | Refines Architecture decision 0013
 
 ## Context
 
-ADR-0013 made the sandbox supervisor the only network path available to an untrusted script. It
+Architecture decision 0013 made the sandbox supervisor the only network path available to an untrusted script. It
 also made denial evidence part of the terminal execution report. That timing leaves a durability
 gap: the supervisor can tell the script that a request was denied, then the runner can crash before
 the terminal report reaches the control plane. The network remains closed, but the acknowledged
@@ -35,7 +35,7 @@ denial to script code.
   actual run, step, namespace, script activity and artifact, attempt, generation, token hash,
   database-clock expiry, worker session and current binding. For tests it validates the locked test
   row, status, namespace, token hash and database-clock expiry.
-* Production serialization is refined by [ADR-0038](ADR-0038-production-incidents-follow-execution-lock-entry.md):
+* Production serialization is refined by [Architecture decision 0038](ADR-0038-production-incidents-follow-execution-lock-entry.md):
   applicable member chain → exact own run → binding EXCLUSIVE → own step → audit dedupe.
   The original binding-before-run order has a reproduced cycle with ordinary report entry.
   Test incidents still lock their test-run row before audit deduplication. Current lease/binding

@@ -1261,7 +1261,7 @@ version (Requirement 044-026).
      nets off the held blob it releases. A blob
      whose carrier schema classifies any field `secret` is never delivered to a workflow, query or replay-check token:
      its `HistoryEvent` payload is the placeholder `EXTERNAL_CONTENT_NOT_INSPECTED`, `ReadBlob` refuses it and no
-     command may name it, because the server cannot redact a blob (feature 016, FR-016-015). A blob written under a
+     command may name it, because the server cannot redact a blob (feature 016, Requirement 016-015). A blob written under a
      lease that ends without a committed command naming it is released, with its charge, by the blob pass after its
      deletion is confirmed (Architecture decision 0027); the claim releases nothing.
   4. The lease journals only `workflow_task.started` (no `step.leased`) with its time (section 1.8), the window start
@@ -1674,7 +1674,7 @@ complete updates are accepted
 (`CLOSING_WINDOW_COMMAND` otherwise). When the window is used up no further workflow task is offered, and the engine ends
 the run `FAILED` (`HISTORY_LIMIT`) through the stop drain.
 
-A **reset** of a code run (feature 018) offers points only where feature 018 does (FR-018-035: a root run outside a
+A **reset** of a code run (feature 018) offers points only where feature 018 does (Requirement 018-035: a root run outside a
 continuation chain), so it is not a remedy for a child or a chained code run, and it is to its current code version only (another version is Gap 044-019), in one
 transaction under Architecture decision 0050, refined for code runs (Architecture decision 0105): an eligible point is
 the end of the journal block of a completion where no `c-<n>` step has an attempt in flight, no outcome is unknown, no
@@ -1827,7 +1827,7 @@ new version of its classification rules, the carriers of a code version (an acti
 `outputSchema`, a signal's and an event entry's schema, a children entry's `outputSchema`), and every other payload of a
 code run (side-effect values, the declared state, update arguments and results, a continue-as-new input without a
 schema) is classified `pii` as a whole; feature 016's refusal of annotations in `state.schema`, an update's
-`argsSchema` and its `resultSchema` (`CLASSIFICATION_NOT_APPLICABLE`, FR-016-004) holds for code versions too. That refines the reading of Architecture decision 0033 that a payload with no schema at all
+`argsSchema` and its `resultSchema` (`CLASSIFICATION_NOT_APPLICABLE`, Requirement 016-004) holds for code versions too. That refines the reading of Architecture decision 0033 that a payload with no schema at all
 is structure only for everyone, as Decision 302 of feature 016 did for events, and extends the closed carrier set of
 Architecture decision 0036 decision 6: an operator repairing a run under review and a replayer need those values, so a
 holder of the reveal grant sees them and every other reader receives structure only (Architecture decision 0108). The
@@ -2535,7 +2535,7 @@ during and after a workflow task, the "during" ones released at a
 barrier inside the lease; the oracle is the sequence of activations a live worker recorded, compared with the activations
 a replaying worker derives from `ReadHistory`.
 
-- [ ] T044-1 Write the documents the code will follow: the code mode in `docs/architecture/workflow-ir-and-sdk-modes.md`
+- [ ] Task 044-1 Write the documents the code will follow: the code mode in `docs/architecture/workflow-ir-and-sdk-modes.md`
   (the third row becomes "Workflow as code"), `docs/architecture/execution-semantics.md` (the workflow task, the
   activation window, the pending rule, the review causes), `docs/architecture/overview.md` (invariant 1: a run is pinned
   to one version at any moment; the start version is its identity origin), `docs/contributing/architecture-checks.md`
@@ -2556,8 +2556,8 @@ a replaying worker derives from `ReadHistory`.
   Verification: `python3 scripts/check-docs-index.py`, `python3 scripts/check-plain-words.py --base origin/develop`; a
   reviewer reads each page against this design.
   Refs: Requirement 044-001, Requirement 044-003, Requirement 044-011, Requirement 044-012
-  Owner-gate: OD-2026-11-24-2, OD-2026-11-24-3
-- [ ] T044-2 Contracts and their scaffolding: `workflow.schema.json` (`oneOf`, the `code` object, the envelope, the code
+  Owner-gate: Owner decision 2026-11-24-2, Owner decision 2026-11-24-3
+- [ ] Task 044-2 Contracts and their scaffolding: `workflow.schema.json` (`oneOf`, the `code` object, the envelope, the code
   profiles, the code variants of `update` and the `workerQueries` entry), `worker.proto` and `worker.baseline.json`
   (Technical Plan 13.1, the deferrable tasks' fields reserved) with an `UNIMPLEMENTED` stub per new RPC in
   `crates/api-grpc`, `openapi.yaml` (Technical Plan 13.2, each new operation `x-planned: '044'` and listed in `not_built`
@@ -2589,8 +2589,8 @@ a replaying worker derives from `ReadHistory`.
   `docs/specs/044-workflow-as-code/contracts/node-spec.baseline.json`),
   `contract_workflow_as_code::every_new_event_kind_has_a_reset_rule`, `contract_workflow_as_code::the_history_export_format_matches_its_baseline`.
   Refs: Requirement 044-001, Requirement 044-003, Requirement 044-015, Requirement 044-023, Requirement 044-025, Requirement 044-033, Non-functional requirement 044-006
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-30 The golden corpus: `docs/specs/044-workflow-as-code/contracts/goldens/` with the reference workflow functions
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-30 The golden corpus: `docs/specs/044-workflow-as-code/contracts/goldens/` with the reference workflow functions
   as pseudo-code (one per conformance scenario) and their expected commands, their histories as `HistoryEvent` JSON lines
   in the proto3 JSON mapping, the seed, primitive and RFC 8785 vectors as hexadecimal (non-BMP keys and number printing
   included), the command chain vectors; reviewed under `AGENTS.md` rule 18 (a golden changes only after reading its
@@ -2606,8 +2606,8 @@ a replaying worker derives from `ReadHistory`.
   job of `.github/workflows/ci.yml` gains `setup-node` 22); the red side is Task 044-5's
   `the_rfc8785_vectors_of_the_corpus_hold` and `the_chain_of_the_golden_commands_is_the_golden_hash`.
   Refs: Requirement 044-006, Requirement 044-007, Requirement 044-010
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-4 Domain: `DefinitionGraph::Code` and the composition with the overlay, the reserved node and the changed
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-4 Domain: `DefinitionGraph::Code` and the composition with the overlay, the reserved node and the changed
   `NodeId::is_derived`, `forward` and `parse_stored`, `NodeKind::WorkflowTask`, `RunEvent::is_visible` and
   `is_waking(origin)`, the reducer rules of the workflow-task step, the code run state (lifecycle, pending rule, counts,
   review causes), the commands, the chain rule over opaque digests behind `CommandDigester`, the envelope check with entry
@@ -2643,8 +2643,8 @@ a replaying worker derives from `ReadHistory`.
   `every_definition_loader_calls_the_composer` and `only_append_events_inserts_into_run_events` are written red here and
   turn green with Task 044-31.
   Refs: Requirement 044-004, Requirement 044-005, Requirement 044-007, Requirement 044-008, Requirement 044-013, Requirement 044-034
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-5 The fragment parse in code-profile mode behind the codec port (`crates/application/src/definitions.rs`,
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-5 The fragment parse in code-profile mode behind the codec port (`crates/application/src/definitions.rs`,
   `crates/infra-ir`), with `parse_code_node_spec` for the overlay's specs; the public RFC 8785 function
   `sagat_infra_ir::canonical::rfc8785(value: &serde_json::Value) -> Vec<u8>` (`mod canonical` becomes `pub mod canonical`
   in `crates/infra-ir/src/lib.rs`, while `canonical_json` and `digest_of` stay `pub(crate)`) and `Sha256CommandDigester`, which implements
@@ -2660,8 +2660,8 @@ a replaying worker derives from `ReadHistory`.
   `a_node_spec_round_trips_through_the_codec` (against `docs/specs/044-workflow-as-code/contracts/node-spec.baseline.json`),
   `the_chain_of_the_golden_commands_is_the_golden_hash`.
   Refs: Requirement 044-007, Requirement 044-012, Requirement 044-013
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-6 Migration of Technical Plan 14 with the migration checklist and the storage classification, before Task
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-6 Migration of Technical Plan 14 with the migration checklist and the storage classification, before Task
   044-3: the code columns and tables, `run_events.origin`, the `steps` changes, the capability `code-workflows-v1` in the
   `Capability` enumeration (`crates/application/src/instances.rs`) and the three closed checks, the trigger that refuses
   removing the requirement, `platform_requirement_hold` (section 14, shared with Architecture decision 0110), the
@@ -2693,8 +2693,8 @@ a replaying worker derives from `ReadHistory`.
   `integration_platform_foundation::runtime_role::the_runtime_role_can_do_exactly_what_the_control_plane_needs` and
   `...::runtime_privileges::every_statement_the_stores_issue_is_within_the_runtime_roles_privileges` extended.
   Refs: Requirement 044-001, Requirement 044-002, Requirement 044-004, Requirement 044-023
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-3 Publication of a code version (after Tasks 044-4, 044-5 and 044-6): the refusal of a children entry whose
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-3 Publication of a code version (after Tasks 044-4, 044-5 and 044-6): the refusal of a children entry whose
   `outputSchema` drops a `secret` annotation of its listed child version, the `code` object, the digest form,
   the uniqueness of the workflow type in its namespace, the envelope (exact entries for secrets, precedence, schemas,
   risk metadata whose names are entries, flow control, the timeout level, approval rules, script entries, children with
@@ -2719,8 +2719,8 @@ a replaying worker derives from `ReadHistory`.
   `...::a_late_instance_without_the_code_capability_closes_its_gate`, `...::a_stored_code_version_reads_back_byte_identical`,
   `...::an_event_type_named_like_a_signal_is_refused`.
   Refs: Requirement 044-001, Requirement 044-013, Requirement 044-030
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-31 The store's side of the code definition and the typed append: `PgRunStore` loads the overlay (one indexed
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-31 The store's side of the code definition and the typed append: `PgRunStore` loads the overlay (one indexed
   statement on a cache miss) and composes the code definition; the free function
   `append_events(conn: &mut PgConnection, run: &RunJournalRef, rows: &[JournalRow])` of section 4.3, each row with its
   origin, replaces every raw `INSERT INTO run_events` of the seven files below, from a `PgRunTx` and from the paths that
@@ -2745,8 +2745,8 @@ a replaying worker derives from `ReadHistory`.
   refuses a raw journal insert, `integration_workflow_as_code::nodes::an_unknown_node_fails_closed_in_ensure_activity_bound`
   (asserting `INTERNAL` with `NODE_MISSING` and the run unchanged).
   Refs: Requirement 044-004, Requirement 044-034
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-7 Run creation of a code run (seed, pin, workflow-task step `READY` with its reserved activity name, hint) in
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-7 Run creation of a code run (seed, pin, workflow-task step `READY` with its reserved activity name, hint) in
   the creators of design 043's table that start a run directly (rows of the start route, triggers, schedules and batch
   starts) and row 4 (a rerun, `RERUN_AS_NEW` and batch `RERUN`, which for a code run starts on the source's current
   code version with a new seed and pin, `crates/application/src/runs.rs`); children and successors in Task 044-22,
@@ -2755,8 +2755,8 @@ a replaying worker derives from `ReadHistory`.
   Red tests: `integration_workflow_as_code::creation::starting_a_code_run_schedules_its_first_workflow_task_in_the_creating_transaction`,
   `...::a_code_run_gets_a_fresh_32_byte_seed_and_its_pin`, `...::a_rerun_of_a_moved_code_run_starts_on_its_current_code_version`.
   Refs: Requirement 044-002, Requirement 044-010
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-8 The workflow task lease (`crates/application/src/worker.rs`, `worker/scoped_claims.rs`,
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-8 The workflow task lease (`crates/application/src/worker.rs`, `worker/scoped_claims.rs`,
   `crates/infra-postgres/src/workers.rs`, `crates/api-grpc`): registration against `worker_binding_workflow_types` and
   the binding service and schemas, the four binding checks and session closing on revocation, the reserved name in the
   candidate scan, the workflow-task arm of the claim (digest, pause, no activity quota, breaker, pool or run-document
@@ -2787,8 +2787,8 @@ a replaying worker derives from `ReadHistory`.
   `...::an_activity_rpc_still_refuses_messages_over_320_kib`; and, a guard green before and after the change, the
   existing `integration_claim_transition_efficiency::work_budget::a_lease_and_a_completion_cost_what_the_budget_says_once`.
   Refs: Requirement 044-002, Requirement 044-003, Requirement 044-032, Non-functional requirement 044-006, Non-functional requirement 044-007
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-9 The batched completion transaction of Technical Plan 5.2, the pending rule, the waking transactions of 5.3,
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-9 The batched completion transaction of Technical Plan 5.2, the pending rule, the waking transactions of 5.3,
   the deferral record and its comparison, the blob-reference check, and the reconciler's journal check.
   Files: create `crates/infra-postgres/src/execution/crash_point.rs`, `crates/infra-postgres/src/execution/code_completion.rs`
   (the batched path of `PgRunTx`) and `scripts/test-workflow-as-code-process-faults.sh`; modify
@@ -2843,8 +2843,8 @@ a replaying worker derives from `ReadHistory`.
   sequence),
   and `integration_claim_transition_efficiency::work_budget::a_completion_of_403_commands_of_every_kind_stays_within_63_statements`.
   Refs: Requirement 044-004, Requirement 044-005, Requirement 044-012, Requirement 044-031, Non-functional requirement 044-003
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-10 The TypeScript runtime and API (`sdks/typescript`, entry point `workflows`): the bundler and manifest
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-10 The TypeScript runtime and API (`sdks/typescript`, entry point `workflows`): the bundler and manifest
   command, the context without a host global, the string bridge, the replaced globals, the UTC precondition, the
   activation loop, the cache reuse by window start, the command comparison, the primitives, the replayer, the test
   environment, the client additions, the capability declaration; the bundler package `sdks/typescript-workflows-bundler/`.
@@ -2869,8 +2869,8 @@ a replaying worker derives from `ReadHistory`.
   `inline values exceeded is thrown at the same call live and in replay`, `a gated activity input is never a blob`,
   `replay of an unknown export format is refused`.
   Refs: Requirement 044-006, Requirement 044-010, Requirement 044-011, Requirement 044-025
-  Owner-gate: OD-2026-11-24-1
-- [ ] T044-11 Detection and report of nondeterminism and the server's review path for every cause of Technical Plan 6.3.
+  Owner-gate: Owner decision 2026-11-24-1
+- [ ] Task 044-11 Detection and report of nondeterminism and the server's review path for every cause of Technical Plan 6.3.
   Red tests: `integration_workflow_as_code::review::a_completion_with_a_foreign_command_chain_puts_the_run_under_review`,
   `...::a_changed_activity_input_on_replay_is_a_chain_mismatch`, `...::a_changed_set_state_on_replay_is_a_chain_mismatch`,
   one test per cause (`...::nondeterminism_reviews_at_once_with_the_servers_expected_command`,
@@ -2882,8 +2882,8 @@ a replaying worker derives from `ReadHistory`.
   Files: modify `crates/domain/src/execution/code/` (the causes), `crates/application/src/workflow_tasks.rs`,
   `crates/infra-postgres/src/execution/code_completion.rs`.
   Refs: Requirement 044-006, Requirement 044-007, Requirement 044-008, Requirement 044-009, Non-functional requirement 044-007
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-12 The remedies: the review retry, reset of a code run (Technical Plan 6.3), cancellation of a run under review, the closing window
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-12 The remedies: the review retry, reset of a code run (Technical Plan 6.3), cancellation of a run under review, the closing window
   of `HISTORY_LIMIT` and its exhaustion; their audit.
   Red tests: `integration_workflow_as_code::remedies::retry_ends_a_workflow_task_failed_review_and_runs_the_failed_activation`,
   `...::retry_of_a_chain_mismatch_is_allowed`, `...::retry_is_refused_for_a_nondeterminism_review`,
@@ -2910,8 +2910,8 @@ a replaying worker derives from `ReadHistory`.
   Files: modify `crates/application/src/runs/reset.rs`, `crates/infra-postgres/src/execution/resets.rs`,
   `crates/scheduler/src/passes.rs` (the window pass), `crates/application/src/runs.rs` (the review retry).
   Refs: Requirement 044-008, Requirement 044-010, Requirement 044-027
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-13 Verified moves: the single-run route as a one-item job, the batch action with its frozen selection and
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-13 Verified moves: the single-run route as a one-item job, the batch action with its frozen selection and
   per-item re-authorization, replay-check leases claimed by polling with per-item read tokens, the per-item transaction
   through the domain command and `sagat_move_code_run`, the envelope check, the dry run, the item deadline.
   Red tests: `integration_workflow_as_code::moves::a_move_applies_only_after_a_matching_replay`,
@@ -2942,8 +2942,8 @@ a replaying worker derives from `ReadHistory`.
   `crates/application/src/runs/batch_items.rs`, `crates/domain/src/batch.rs` (the action, skip reasons and defer causes),
   `crates/infra-postgres/src/batch.rs`, `crates/api-grpc/src/service.rs` (the replay-check RPCs).
   Refs: Requirement 044-023, Requirement 044-026
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-14 (deferrable) The sticky preference and eager dispatch on the server and in the six SDKs, after feature 006's
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-14 (deferrable) The sticky preference and eager dispatch on the server and in the six SDKs, after feature 006's
   delivery acknowledgement.
   Red tests: `integration_workflow_as_code::sticky::a_sticky_workflow_task_goes_to_its_session_first`,
   `...::the_timer_pass_rewrites_an_expired_sticky_name_and_writes_its_hint`, `...::release_sticky_of_another_session_changes_nothing`,
@@ -2952,8 +2952,8 @@ a replaying worker derives from `ReadHistory`.
   `...::an_unacknowledged_eager_lease_expires_without_an_unknown_outcome`,
   `...::an_eager_workflow_task_is_returned_only_to_a_sticky_session_of_the_current_digest`, `...::an_idempotent_replay_returns_no_lease`.
   Refs: Requirement 044-021, Non-functional requirement 044-002, Non-functional requirement 044-004
-  Owner-gate: OD-2026-11-24-1
-- [ ] T044-15 The Python runtime (`sdks/python`, `sagat_octopus_orchestrator.workflows`): the deterministic loop, the
+  Owner-gate: Owner decision 2026-11-24-1
+- [ ] Task 044-15 The Python runtime (`sdks/python`, `sagat_octopus_orchestrator.workflows`): the deterministic loop, the
   private module namespace with the SDK's importer, the audit hook, the key cap, the hash-seed and UTC preconditions and
   the fingerprint, the manifest command, the API, the replayer, the client additions, the capability declaration; a
   `setup-python` step listing `3.11` before `3.12` (so `python3` stays 3.12 for the steps after it) in the `sdks` job of
@@ -2965,8 +2965,8 @@ a replaying worker derives from `ReadHistory`.
   `test_a_seed_of_0_is_refused`,
   `test_replay_of_the_golden_histories_makes_the_golden_commands`.
   Refs: Requirement 044-006, Requirement 044-010, Requirement 044-011, Requirement 044-025
-  Owner-gate: OD-2026-11-24-1
-- [ ] T044-16 The Go runtime (`sdks/go`, package `workflow`, `cmd/sagatvet`): the `iter.Pull` dispatcher, `workflow.Go`,
+  Owner-gate: Owner decision 2026-11-24-1
+- [ ] Task 044-16 The Go runtime (`sdks/go`, package `workflow`, `cmd/sagatvet`): the `iter.Pull` dispatcher, `workflow.Go`,
   `Channel`, `Selector`, `SortedKeys`, the analyzer and its test helper (on `golang.org/x/tools` at the newest release
   at least two weeks old when the task starts whose `go.mod` declares `go` at most 1.25.0, or a gap if none, per the policy of `sdks/go/README.md`, listed in its Dependencies, its
   `go/analysis`, `singlechecker` and `analysistest`, added to `sdks/go/go.mod` and reviewed as esbuild is), the manifest
@@ -2974,8 +2974,8 @@ a replaying worker derives from `ReadHistory`.
   Red tests (`go test`): `TestSagatvetRefusesGoStatementsSelectAndMapRange`, `TestSelectorResolvesInJournalOrder`,
   `TestABlockingNativeChannelStopsAtTheActivationDeadline`, `TestReplayOfTheGoldenHistories`.
   Refs: Requirement 044-006, Requirement 044-010, Requirement 044-011, Requirement 044-025
-  Owner-gate: OD-2026-11-24-1
-- [ ] T044-17 The C# runtime (`sdks/dotnet`, packages `Workflows` and `Workflows.Analyzers`): the scheduler, the invariant
+  Owner-gate: Owner decision 2026-11-24-1
+- [ ] Task 044-17 The C# runtime (`sdks/dotnet`, packages `Workflows` and `Workflows.Analyzers`): the scheduler, the invariant
   culture, the UTC precondition, the per-call scheduler check, the analyzer
   (`sdks/dotnet/src/SagatOctopusOrchestrator.Workflows.Analyzers/`, `netstandard2.0`, on `Microsoft.CodeAnalysis.CSharp`
   4.11.0, with `sdks/dotnet/tests/SagatOctopusOrchestrator.Workflows.Analyzers.Tests/` on
@@ -2989,8 +2989,8 @@ a replaying worker derives from `ReadHistory`.
   Red tests (`dotnet test`): `ConfigureAwaitFalseBeforeAnSdkCallFailsTheWorkflowTask`, `TheAnalyzerFlagsDateTimeNowAndTaskRun`,
   `RegistrationRefusesALocalTimeZoneOtherThanUtc`, `ReplayOfTheGoldenHistories`.
   Refs: Requirement 044-006, Requirement 044-010, Requirement 044-011, Requirement 044-025
-  Owner-gate: OD-2026-11-24-1
-- [ ] T044-18 The Java runtime (`sdks/java`, new artifact `sagat-workflows` for Java 21, in the module
+  Owner-gate: Owner decision 2026-11-24-1
+- [ ] Task 044-18 The Java runtime (`sdks/java`, new artifact `sagat-workflows` for Java 21, in the module
   `sdks/java/workflows/` with its `<module>` entry in `sdks/java/pom.xml` and `maven.compiler.release` 21 for that module
   only, the parent staying on 17): the permit dispatcher on virtual
   threads, the per-call thread check, the time zone and locale precondition, the manifest flag, the API, the replayer,
@@ -3002,24 +3002,24 @@ a replaying worker derives from `ReadHistory`.
   version 65),
   `registrationRefusesADefaultTimeZoneOtherThanUtc`, `replayOfTheGoldenHistories`.
   Refs: Requirement 044-006, Requirement 044-010, Requirement 044-011, Requirement 044-025
-  Owner-gate: OD-2026-11-24-1
-- [ ] T044-19 The Rust runtime (`sdks/rust`, feature `workflows`): the executor on threads without a Tokio runtime, the
+  Owner-gate: Owner decision 2026-11-24-1
+- [ ] Task 044-19 The Rust runtime (`sdks/rust`, feature `workflows`): the executor on threads without a Tokio runtime, the
   caught panic, the replacement of a stuck thread, the clippy fragment, the manifest flag, the API, the replayer, the
   client additions, the capability declaration; the root, `sdks/rust`, conformance and consumer lock files updated in one
   commit.
   Red tests (`cargo test`): `a_tokio_sleep_in_a_workflow_fails_the_workflow_task`, `a_stuck_activation_thread_is_replaced_and_counted`,
   `replay_of_the_golden_histories`.
   Refs: Requirement 044-006, Requirement 044-010, Requirement 044-011, Requirement 044-025
-  Owner-gate: OD-2026-11-24-1
-- [ ] T044-20 Patches in the six SDKs, and the abandoned-activation cap.
+  Owner-gate: Owner decision 2026-11-24-1
+- [ ] Task 044-20 Patches in the six SDKs, and the abandoned-activation cap.
   Red tests: in each SDK, under its naming (`patched is false on a history without the marker`,
   `test_patched_is_false_on_a_history_without_the_marker`, `TestPatchedIsFalseOnAHistoryWithoutTheMarker`,
   `PatchedIsFalseOnAHistoryWithoutTheMarker`, `patchedIsFalseOnAHistoryWithoutTheMarker`,
   `patched_is_false_on_a_history_without_the_marker`) and the same for "four abandoned activations withdraw the workflow
   types".
   Refs: Requirement 044-011, Requirement 044-024
-  Owner-gate: OD-2026-11-24-1
-- [ ] T044-21 Signals, updates and declared queries for code runs on the server, after the buffered-signals design 054
+  Owner-gate: Owner decision 2026-11-24-1
+- [ ] Task 044-21 Signals, updates and declared queries for code runs on the server, after the buffered-signals design 054
   (which takes Architecture decision 0111's inbox and its refinement for code versions, Gap 044-017) is approved and
   its inbox task built: signals through the inbox and their consumption, the hold of `signal-inbox-v1` at publication
   in place of Task 044-3's refusal, the with-start calls, the update transitions, the engine's finishing of open updates
@@ -3055,8 +3055,8 @@ a replaying worker derives from `ReadHistory`.
   receipts), `crates/application/src/declared_operations.rs`, `crates/infra-postgres/src/declared_operations.rs`, the
   inbox files of Architecture decision 0111's own task.
   Refs: Requirement 044-014, Requirement 044-015, Requirement 044-016, Requirement 044-032
-  Owner-gate: OD-2026-11-24-1, OD-2026-11-24-3
-- [ ] T044-22 Children, continue-as-new and sagas from code on the server (Files: `crates/infra-postgres/src/chain_progress.rs`
+  Owner-gate: Owner decision 2026-11-24-1, Owner decision 2026-11-24-3
+- [ ] Task 044-22 Children, continue-as-new and sagas from code on the server (Files: `crates/infra-postgres/src/chain_progress.rs`
   and `crates/scheduler/src/passes.rs` for the continuation pass's code arm, `crates/domain/src/execution/sagas.rs`,
   `crates/infra-postgres/src/execution.rs` for the saga rows, `crates/domain/src/execution/command.rs` for
   `CancelOrigin`): the run-scoped saga plan in `run_sagas` and
@@ -3118,8 +3118,8 @@ a replaying worker derives from `ReadHistory`.
   `...::a_deferred_terminal_command_with_an_obligation_from_the_same_completion_replays_cold`,
   `...::continue_as_new_to_a_graph_version_is_refused`.
   Refs: Requirement 044-018, Requirement 044-019, Requirement 044-020, Requirement 044-022, Requirement 044-031
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-23 The namespace pause and the run view: the pause route and setting checked in the claim and the completion,
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-23 The namespace pause and the run view: the pause route and setting checked in the claim and the completion,
   the run view of a code run (observed graph from its steps, overlay and journal, `Code-orchestrated`) and its review
   banner, the command line (`sagat workflow publish-code`, `history export`, `move`).
   The commands: `sagat workflow publish-code --manifest <file> --envelope <file>`, `sagat workflow history export
@@ -3138,8 +3138,8 @@ a replaying worker derives from `ReadHistory`.
   the Studio test `a code run under review shows its cause and its remedies` (`npm test` in `frontend/apps/studio`), the
   command-line test `history_export_writes_json_lines_the_replayers_read` (`cargo test -p sagat-cli`).
   Refs: Requirement 044-028, Requirement 044-033
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-24 Security tests and the server side of the history export: the export route with the redaction of feature
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-24 Security tests and the server side of the history export: the export route with the redaction of feature
   016 and its format; tenant boundary on every new route, task, RPC and table; no secret in a workflow task; no payload or
   free text in a review, report, metric or log; the bounds of Requirement 044-032; the cross-tenant battery's entries
   (each operation leaves `not_built` with its `body_of` entry); the runtime role; feature 016's new rules version for
@@ -3189,8 +3189,8 @@ a replaying worker derives from `ReadHistory`.
   export; whichever of Tasks 044-24, 044-23 and 044-33 lands first creates it, and the others add to it), modify `crates/application/src/code_history.rs`,
   `tests/contract/security-multitenancy/rest/battery.rs`.
   Refs: Requirement 044-003, Requirement 044-013, Requirement 044-025, Requirement 044-032, Non-functional requirement 044-007
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-33 Telemetry, audit and the version list: the metric enumerations of Technical Plan 15 in
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-33 Telemetry, audit and the version list: the metric enumerations of Technical Plan 15 in
   `crates/telemetry/src/metrics.rs`, the spans, the attempt arms of `crates/application/src/telemetry.rs`, the
   `AuditAction` variants, the version-list route (in `crates/api-http/src/routes/code_workflows.rs`) and read model, the
   alert kind `WORKFLOW_TASK_UNSERVED`.
@@ -3202,15 +3202,15 @@ a replaying worker derives from `ReadHistory`.
   Red tests: `crates/telemetry` `the_code_metric_labels_are_closed`, `integration_workflow_as_code::telemetry::each_audit_action_is_written_once`,
   `...::the_version_list_counts_open_runs_and_sessions_per_digest`, `...::the_attempts_of_a_code_run_close_every_workflow_task`, `...::an_unserved_run_raises_the_alert_after_60_seconds`.
   Refs: Requirement 044-028
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-25 Measurements on the reference worker host and the database host: replay cost per SDK at 10,240, 51,200 and
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-25 Measurements on the reference worker host and the database host: replay cost per SDK at 10,240, 51,200 and
   58,368 events, cache memory per SDK, latency, commits and statements; the comparison with Temporal for the benchmark of
   owner decision 2026-11-24-1.
   Verification: the report under `docs/specs/044-workflow-as-code/evidence/` with environment, commands and failures; a budget
   the measurement contradicts becomes a follow-up task.
   Refs: Non-functional requirement 044-001, Non-functional requirement 044-002, Non-functional requirement 044-004, Non-functional requirement 044-005, Success criterion 044-003
-  Owner-gate: OD-2026-11-24-1
-- [ ] T044-26 The six-SDK conformance scenarios of the Verification Plan (after Tasks 044-13, 044-20, 044-21, 044-22 and
+  Owner-gate: Owner decision 2026-11-24-1
+- [ ] Task 044-26 The six-SDK conformance scenarios of the Verification Plan (after Tasks 044-13, 044-20, 044-21, 044-22 and
   044-24), with reviewed
   goldens: the scenario format gains `codeWorkflow` (a reference function of the corpus each runner implements, and a
   second version of it to induce a mismatch), the step operations `publishCode`, `registerWorkflowWorker`,
@@ -3223,8 +3223,8 @@ a replaying worker derives from `ReadHistory`.
   Verification: `cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored` with no selection filter, all
   registered scenarios passing in all six SDKs.
   Refs: Requirement 044-006, Requirement 044-009, Requirement 044-010, Requirement 044-011, Requirement 044-014, Requirement 044-015, Requirement 044-016, Requirement 044-018, Requirement 044-019, Requirement 044-020, Requirement 044-022, Requirement 044-023, Requirement 044-024, Success criterion 044-001
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-27 (deferrable) The interactions of Technical Plan 12, each when its feature is built: the gates of feature
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-27 (deferrable) The interactions of Technical Plan 12, each when its feature is built: the gates of feature
   022, the routing of feature 019, the search attributes of feature 020 (with their command and event), the encoded
   payloads of feature 031, the timeout fields of design 045 in the activity code profile.
   Red tests: `integration_workflow_as_code::interactions::a_concurrency_key_on_a_code_activity_waits_for_its_grant`,
@@ -3232,8 +3232,8 @@ a replaying worker derives from `ReadHistory`.
   `...::an_encoded_signal_payload_reaches_the_function_unread_by_the_server`, `...::a_search_attribute_command_is_journaled_and_indexed`,
   `...::a_schedule_to_start_timeout_from_code_is_enforced`, `...::an_expired_attempt_deadline_never_reviews_the_workflow_task_step`.
   Refs: Requirement 044-029
-  Owner-gate: OD-2026-11-24-1
-- [ ] T044-28 The fault suite of Success criterion 044-002: a changed function deployed while 100 runs are open, with and
+  Owner-gate: Owner decision 2026-11-24-1
+- [ ] Task 044-28 The fault suite of Success criterion 044-002: a changed function deployed while 100 runs are open, with and
   without a move; every worker restarted with cold caches; a worker killed during a move's replay; a cold worker on a
   history of 51,200 events; the replay comparison of every code column and of the overlay rows after every scenario.
   Red tests: `fault_workflow_as_code::a_deploy_without_a_move_changes_no_run`, `fault_workflow_as_code::a_move_moves_only_matching_runs`,
@@ -3241,8 +3241,8 @@ a replaying worker derives from `ReadHistory`.
   `fault_workflow_as_code::a_cold_worker_replays_51200_events_within_its_lease`,
   `fault_workflow_as_code::every_code_column_equals_a_replay_after_every_scenario`.
   Refs: Requirement 044-023, Requirement 044-027, Success criterion 044-002
-  Owner-gate: OD-2026-11-24-3
-- [ ] T044-29 (deferrable) Worker queries: the route, the table, the publication check, the metric, the durable `QUERY`
+  Owner-gate: Owner decision 2026-11-24-3
+- [ ] Task 044-29 (deferrable) Worker queries: the route, the table, the publication check, the metric, the durable `QUERY`
   rows claimed by polling, `RespondWorkerQuery` from the committed state, argument and answer validation, the bounds, in
   the server and the six SDKs; the scenario `code-worker-queries` leaves `.json.pending`.
   Red tests: `integration_workflow_as_code::worker_queries::a_worker_query_is_answered_from_the_last_committed_completion`,
@@ -3251,11 +3251,11 @@ a replaying worker derives from `ReadHistory`.
   `...::a_65th_worker_query_in_a_namespace_is_refused`, `...::a_worker_query_to_a_run_under_review_is_unavailable`,
   `...::a_worker_query_to_an_ended_run_is_unavailable`.
   Refs: Requirement 044-017, Requirement 044-032
-  Owner-gate: OD-2026-11-24-3
+  Owner-gate: Owner decision 2026-11-24-3
 
 #### Follow-up tasks
 
-- [ ] T044-34 The lifetime of command-value blobs, answering the approval re-reads (correctness 1, 2, 6, 7; architecture 1,
+- [ ] Task 044-34 The lifetime of command-value blobs, answering the approval re-reads (correctness 1, 2, 6, 7; architecture 1,
   4; egm-review 1, 2, 3, 7): the blob pass releases an uncommitted, unheld `COMMAND_VALUE` blob once its lease is no
   longer the step's current one (an arm of `claim_expired`), so a run's 32 and the tenant's ceiling empty within a lease
   cycle, not 24 hours; the ownership arm and the commit accept a blob of any earlier, unreleased lease of the run's
@@ -3269,35 +3269,35 @@ a replaying worker derives from `ReadHistory`.
   `...::a_third_lease_uploads_after_the_pass_releases_the_earlier_ones`, `...::a_swept_earlier_blob_answers_command_value_released`,
   `...::held_blobs_never_block_a_childs_upload`, `...::a_seventeenth_upload_racing_the_expiry_does_not_deadlock`.
   Refs: Requirement 044-004, Non-functional requirement 044-006
-  Owner-gate: OD-2026-11-26-441
-- [ ] T044-35 Refusal counting in the journal (correctness 3; architecture 2; egm-review 4): only
+  Owner-gate: Owner decision 2026-11-26-441
+- [ ] Task 044-35 Refusal counting in the journal (correctness 3; architecture 2; egm-review 4): only
   `run_command_value_ceiling` feeds `uncounted_expiries`, `tenant_share` joining the reasons that never count; an
   expiry after a reason that never counts leaves the streak as it is; `workflow_task.timed_out` carries whether it was
   counted and the refusal's reason, and the reducer and `verify_run` derive the streak and `next_attempt_at` from it.
   Red tests: `integration_workflow_as_code::completion::uncounted_expiries_replay_equal_to_the_stored_count`,
   `...::a_tenant_share_refusal_never_counts`.
   Refs: Requirement 044-008
-  Owner-gate: OD-2026-11-26-451
-- [ ] T044-36 Carried state against an `active` successor (correctness 4; architecture 3; egm-review 5): the SDK bounds
+  Owner-gate: Owner decision 2026-11-26-451
+- [ ] Task 044-36 Carried state against an `active` successor (correctness 4; architecture 3; egm-review 5): the SDK bounds
   carried state against the current version only; the completion checks it against the resolved successor's
   `state.maxBytes` and `state.schema` and refuses it as `COMMAND_INVALID` offering a retry, like a successor input
   outside its `inputSchema`; Requirement 044-019 and Architecture decision 0105 decision 5 say so.
   Red tests: `integration_workflow_as_code::children::a_carried_state_outside_the_active_successors_schema_is_refused`.
   Refs: Requirement 044-019
-  Owner-gate: OD-2026-11-26-454
-- [ ] T044-37 The consumption list's inline reserve (correctness 5): the SDK reserves the consumption list's size, known
+  Owner-gate: Owner decision 2026-11-26-454
+- [ ] Task 044-37 The consumption list's inline reserve (correctness 5): the SDK reserves the consumption list's size, known
   from the history, at the activation's start beside the state's reserve; Architecture decision 0107's limit says so.
   Red tests (each SDK): `a gated call with a long consumption list throws at the same call live and in replay`.
   Refs: Requirement 044-014, Non-functional requirement 044-006
-  Owner-gate: OD-2026-11-26-457
-- [ ] T044-38 A verifier session that is no longer live (egm-review 6, 8): the move discards the verdict and creates the
+  Owner-gate: Owner decision 2026-11-26-457
+- [ ] Task 044-38 A verifier session that is no longer live (egm-review 6, 8): the move discards the verdict and creates the
   item's check again, deferred `REPLAY_PENDING`, without counting, at most three times, then ends `FAILED` with the
   error code `VERIFIER_SESSION_ENDED`, which `code_moves_total` gains as a verdict label.
   Red tests: `integration_workflow_as_code::moves::a_re_registered_verifier_session_recreates_the_check`,
   `...::a_fourth_dead_verifier_session_ends_verifier_session_ended`.
   Refs: Requirement 044-023
-  Owner-gate: OD-2026-11-26-458
-- [ ] T044-39 Before Task 044-6, adopt Architecture decision 0112, accepted with design 054 after this design's approval (Gaps
+  Owner-gate: Owner decision 2026-11-26-458
+- [ ] Task 044-39 Before Task 044-6, adopt Architecture decision 0112, accepted with design 054 after this design's approval (Gaps
   054-007 and 054-012): the hold's body is design 054's Technical Plan 15 (the requirement epoch `FOR SHARE` first, in the
   registry's lock order, then the requirement's row read without a lock), which replaces Decision 044-206 and the body in section
   14; the refusal of removing `code-workflows-v1` while a code version exists is one row of `platform_requirement_floors` and one
@@ -3310,8 +3310,8 @@ a replaying worker derives from `ReadHistory`.
   `integration_platform_foundation::requirement_hold::an_activation_commits_under_a_continuous_stream_of_holds` and
   `...::a_removal_commits_under_a_continuous_stream_of_holds`.
   Refs: Requirement 044-030
-  Owner-gate: OD-2026-11-26-565
-- [ ] T044-40 Before Task 044-21, cite design 054's inbox contract (Gap 054-006): an inbox row is deleted when it is consumed, not
+  Owner-gate: Owner decision 2026-11-26-565
+- [ ] Task 044-40 Before Task 044-21, cite design 054's inbox contract (Gap 054-006): an inbox row is deleted when it is consumed, not
   marked consumed (Technical Plan 10 of design 054), `consume_pending_signals` consumes a completion's sequences all or nothing and
   refuses a sequence that is not a pending signal of that run (Requirement 054-017), each row's `version_id` classifies its payload,
   and an undeclared name on a code run follows Requirement 054-003; drop from Architecture decision 0108 the statement that a code
@@ -3320,8 +3320,8 @@ a replaying worker derives from `ReadHistory`.
   Red tests: `integration_workflow_as_code::signals::a_consumed_signal_leaves_no_inbox_row`,
   `...::a_consumption_list_with_one_unknown_sequence_consumes_nothing`.
   Refs: Requirement 044-014
-  Owner-gate: OD-2026-11-26-565
-- [ ] T044-41 Before Task 044-21, apply design 054's 2 MiB cap to a code version's signal declarations (Gap 054-008):
+  Owner-gate: Owner decision 2026-11-26-565
+- [ ] Task 044-41 Before Task 044-21, apply design 054's 2 MiB cap to a code version's signal declarations (Gap 054-008):
   publication refuses a sum of `maxPending` above 1,000 (`SIGNAL_BOUNDS_OVER_RUN`) and a sum of `maxPending × maxBytes` above
   2,097,152 bytes, half of a run's 4 MiB (`SIGNAL_BYTES_OVER_RUN`), as Requirement 054-001 does for graph documents; every code run
   refuses a new signal `409 SIGNAL_PENDING_BYTES_FULL` while its pending bytes and the payload together would pass 2,097,152 bytes
@@ -3332,7 +3332,7 @@ a replaying worker derives from `ReadHistory`.
   Red tests: `integration_workflow_as_code::publication::code_signal_declarations_above_2_mib_are_refused`,
   `integration_workflow_as_code::signals::a_signal_past_2_mib_of_pending_bytes_is_refused_pending_bytes_full`.
   Refs: Requirement 044-014, Requirement 044-027
-  Owner-gate: OD-2026-11-26-565
+  Owner-gate: Owner decision 2026-11-26-565
 
 ### Verification Plan
 

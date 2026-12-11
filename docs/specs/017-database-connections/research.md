@@ -24,8 +24,8 @@ The feature worktree was cut from fetched `origin/develop` at `6ede1c7`. The ori
 - [Integration UI](../../../frontend/apps/studio/src/features/integrations/IntegrationsPage.tsx) and [events runbook](../../runbooks/events.md) configure inbound brokers and separate outbound subscriptions. Neither is a generic database-connection API.
 - [Secret service](../../../crates/application/src/secrets.rs), [secret types](../../../crates/domain/src/secrets.rs) and [security runbook](../../runbooks/security-governance.md) provide names, authorization, sealed local versions and lease-bound resolution. A cipher interface is not already an asynchronous OpenBao lifecycle adapter.
 - [Workflow contract](../../../contracts/workflow.schema.json) has activity/script secret declarations. No database node or generic connection-reference contract is accepted at this baseline.
-- [ADR-0028](../../adr/ADR-0028-authorized-structural-payload-inspection.md) authorizes structural inspection, not unrestricted SQL-result disclosure. The proposed database result action needs its own reviewed permission/disclosure contract.
-- The separate local worktree `sagat-octopus-orchestrator-013-otel-openbao`, branch `feature/013-otel-openbao`, contains an uncommitted `docs/specs/013-otel-openbao/spec.md` draft and no plan/tasks. It proposes OpenBao authority, workload identities, cross-system reconciliation and migration. Its proposed ADR-0022 number collides with the integrated supervisor-denial ADR; do not link that number as accepted or silently copy its constitution changes.
+- [Architecture decision 0028](../../adr/ADR-0028-authorized-structural-payload-inspection.md) authorizes structural inspection, not unrestricted SQL-result disclosure. The proposed database result action needs its own reviewed permission/disclosure contract.
+- The separate local worktree `sagat-octopus-orchestrator-013-otel-openbao`, branch `feature/013-otel-openbao`, contains an uncommitted `docs/specs/013-otel-openbao/spec.md` draft and no plan/tasks. It proposes OpenBao authority, workload identities, cross-system reconciliation and migration. Its proposed Architecture decision 0022 number collides with the integrated supervisor-denial ADR; do not link that number as accepted or silently copy its constitution changes.
 - Separate work on secret worker pools, result retention, payload classification and workflow primitives is not assumed merged. Reconcile exact capabilities during planning instead of relying on branch names as proof.
 
 ## Official sources consulted
@@ -57,14 +57,14 @@ Implementation is authorized. Actual checks are recorded in `verification.md`; t
 
 ## Target driver implementation decision (2026-10-17)
 
-Use tokio-postgres 0.7.18 with an already pinned TCP/TLS socket and sqlparser 0.63.0 for a conservative single-statement AST subset. Inspecting dependency sources identified DEBUG query logging, INFO notices and an unbounded individual frame codec; the adapter adds a pre-allocation frame/aggregate budget, discards asynchronous notices and the Sagat log layer suppresses the driver and SQL-parser targets. Use fresh sessions per attempt under distributed lease capacity and a local semaphore; zero idle lifetime avoids credential retention and untrusted session-state reuse. This refines the bounded pool implementation without changing ADR-0035 authority/execution semantics. See [adapter contract](contracts/postgres-executor.md) for sources, result format and limitations.
+Use tokio-postgres 0.7.18 with an already pinned TCP/TLS socket and sqlparser 0.63.0 for a conservative single-statement AST subset. Inspecting dependency sources identified DEBUG query logging, INFO notices and an unbounded individual frame codec; the adapter adds a pre-allocation frame/aggregate budget, discards asynchronous notices and the Sagat log layer suppresses the driver and SQL-parser targets. Use fresh sessions per attempt under distributed lease capacity and a local semaphore; zero idle lifetime avoids credential retention and untrusted session-state reuse. This refines the bounded pool implementation without changing Architecture decision 0035 authority/execution semantics. See [adapter contract](contracts/postgres-executor.md) for sources, result format and limitations.
 
 ## Reconciliation with the separate 013 draft
 
 Feature 017 implements the async `SecretProvider` boundary, fixed KV-v2 credential paths,
 durable provisioning receipts, token-file identity, explicit per-secret migration and bounded
 cleanup. The separate unmerged 013 worktree remains owned by its author and was not modified.
-When that draft is resumed, depend on 017's accepted ADR-0035 and provider contracts; reuse these
+When that draft is resumed, depend on 017's accepted Architecture decision 0035 and provider contracts; reuse these
 interfaces/migrations rather than create a second authority or duplicate schema. Its wider
 signing-key migration, dynamic database credentials and telemetry replacement require their own
 approved scope and evidence. The existing mixed local/remote signing consumers now fail closed

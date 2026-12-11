@@ -10,9 +10,9 @@ date: 2026-11-26
 # Architecture decision 0058: Engine-local data transforms run in per-attempt sandboxes over immutable snapshots, and assets are published by an atomic PostgreSQL pointer
 
 **Status:** Accepted (2026-11-26, delegate under Owner decision 2026-11-24-4; recorded as Owner decision 2026-11-26-164). Proposed 2026-10-26.
-**Decided by:** agent proposal (2026-10-26; revised 2026-10-27 after the architecture review and coordinator decisions). Revised against `develop` on 2026-11-26 after an independent audit of feature 024: the data containers are requested through the sandbox runner's attempt API of [Architecture decision 0079](ADR-0079-the-lake-runner-asks-the-sandbox-runner-for-an-attempt-never-for-a-container.md) instead of being started by the process that claims the task, feature 035's lake runner path is reused wherever it applies, and Owner questions 1240 to 1243 are decided (Owner decisions 2026-11-26-160 to 2026-11-26-163). Accepted the same day by the coordinating session under the owner's delegation; the owner may overrule it by a later decision. Corrected 2026-11-27 after the correctness review of feature 024 (Decision 024-016 of its research): decision 4 now states what binds the audit to the bytes and what the digest comparison proves, decision 9 how a step source is classified and that a `dataQuery` never reads a feature 017 database result, and decision 10 which other records are protected and that the API justification stays charged (Decisions 024-016 and 024-017; delegate row OD-2026-11-27-242, requested); the direction of the decision is unchanged.
-**Refines / supersedes:** **Supersedes in part** [ADR-0023](ADR-0023-blob-store-claim-check.md) ("committed blobs are never deleted", for the `DATA_SNAPSHOT_PART` purpose only) and [ADR-0027](ADR-0027-durable-content-rate-and-retention-quotas.md) ("does not authorize deletion of customer data", for snapshot bytes under the retention an asset manager declares only), both on Owner decision 2026-11-26-163. **Refines** [ADR-0013](ADR-0013-scripts-run-in-containers-the-control-plane-never-touches.md) (a `data` container profile with declared mounts, as Architecture decision 0071 did with the `lake` profile; the `runner` role and its permission set are unchanged), Architecture decision 0079 (a third exclusive mode of the sandbox runner, `data`, served through the same three calls, with its own slot and user range and one data-mode request member, see decision 1), [Architecture decision 0071](ADR-0071-lake-writes-and-destinations-are-managed-effects-recovered-at-the-destination.md) (decision 1: a third profile-bound deployment of the managed executor, `warehouse`; decisions 7 and 8: a recovery rule and an egress ceiling for every new driver), ADR-0023 (an additive ranged read on the `BlobBackend` port; a separate pending-upload ceiling for the new purpose), ADR-0027 (a `data` accounting class, the `tenant_data_bytes` aggregate, and the publication event as a bounded `protected_system` record), ADR-0033 (the `dataQuery` output joins the feature 016 carrier set with a platform-derived schema) and [ADR-0035](ADR-0035-database-connections-and-managed-execution.md) decision 4 (the warehouse deployment). Leaves unchanged ADR-0035 decision 10 and [ADR-0036](ADR-0036-integrated-scoped-managed-and-classified-execution.md) decisions 1 and 6: DuckDB is a data node, not a feature 017 driver. Coordinates with ADR-0054 (feature 020), which excludes `DATA_SNAPSHOT_PART` blobs from run purge; this decision owns their retention.
-**Dependents to update** (each by its own owner; listed so that none is forgotten): ADR-0013 (a "refined by ADR-0058" note for the data profile); Architecture decision 0079 (rule 1 names the `data` mode beside `lake` and script; the data-mode request member `layer` of decision 1 below is that decision's `/v1` data path, or a `/v2` path if its owner prefers it); `docs/architecture/security-and-sandbox.md` (data profile, `data-runner` role); ADR-0023 (note on the purpose and the port method); ADR-0027 (the `data` class); `crates/infra-postgres/storage-classification.json`; the feature 016 carrier list (coordinator decision C6); feature 020's content-store registry (coordinator decision C8); feature 023's Requirement 023-027 (feature 024 does not need an image catalog for `python-data`, Owner decision 2026-11-26-162, so the image-catalog parts of that requirement are not built); design 046 (the `python-data` language uses its Python path unchanged: the `pypi` ecosystem, its gateway, policy, layer and lease block); the register of worker-protocol minors in `sdks/SPEC.md` section 9 (the minor this feature takes when its contract merges).
+**Decided by:** agent proposal (2026-10-26; revised 2026-10-27 after the architecture review and coordinator decisions). Revised against `develop` on 2026-11-26 after an independent audit of feature 024: the data containers are requested through the sandbox runner's attempt API of [Architecture decision 0079](ADR-0079-the-lake-runner-asks-the-sandbox-runner-for-an-attempt-never-for-a-container.md) instead of being started by the process that claims the task, feature 035's lake runner path is reused wherever it applies, and Owner questions 1240 to 1243 are decided (Owner decisions 2026-11-26-160 to 2026-11-26-163). Accepted the same day by the coordinating session under the owner's delegation; the owner may overrule it by a later decision. Corrected 2026-11-27 after the correctness review of feature 024 (Decision 024-016 of its research): decision 4 now states what binds the audit to the bytes and what the digest comparison proves, decision 9 how a step source is classified and that a `dataQuery` never reads a feature 017 database result, and decision 10 which other records are protected and that the API justification stays charged (Decisions 024-016 and 024-017; delegate row Owner decision 2026-11-27-242, requested); the direction of the decision is unchanged.
+**Refines / supersedes:** **Supersedes in part** [Architecture decision 0023](ADR-0023-blob-store-claim-check.md) ("committed blobs are never deleted", for the `DATA_SNAPSHOT_PART` purpose only) and [Architecture decision 0027](ADR-0027-durable-content-rate-and-retention-quotas.md) ("does not authorize deletion of customer data", for snapshot bytes under the retention an asset manager declares only), both on Owner decision 2026-11-26-163. **Refines** [Architecture decision 0013](ADR-0013-scripts-run-in-containers-the-control-plane-never-touches.md) (a `data` container profile with declared mounts, as Architecture decision 0071 did with the `lake` profile; the `runner` role and its permission set are unchanged), Architecture decision 0079 (a third exclusive mode of the sandbox runner, `data`, served through the same three calls, with its own slot and user range and one data-mode request member, see decision 1), [Architecture decision 0071](ADR-0071-lake-writes-and-destinations-are-managed-effects-recovered-at-the-destination.md) (decision 1: a third profile-bound deployment of the managed executor, `warehouse`; decisions 7 and 8: a recovery rule and an egress ceiling for every new driver), Architecture decision 0023 (an additive ranged read on the `BlobBackend` port; a separate pending-upload ceiling for the new purpose), Architecture decision 0027 (a `data` accounting class, the `tenant_data_bytes` aggregate, and the publication event as a bounded `protected_system` record), Architecture decision 0033 (the `dataQuery` output joins the feature 016 carrier set with a platform-derived schema) and [Architecture decision 0035](ADR-0035-database-connections-and-managed-execution.md) decision 4 (the warehouse deployment). Leaves unchanged Architecture decision 0035 decision 10 and [Architecture decision 0036](ADR-0036-integrated-scoped-managed-and-classified-execution.md) decisions 1 and 6: DuckDB is a data node, not a feature 017 driver. Coordinates with Architecture decision 0054 (feature 020), which excludes `DATA_SNAPSHOT_PART` blobs from run purge; this decision owns their retention.
+**Dependents to update** (each by its own owner; listed so that none is forgotten): Architecture decision 0013 (a "refined by Architecture decision 0058" note for the data profile); Architecture decision 0079 (rule 1 names the `data` mode beside `lake` and script; the data-mode request member `layer` of decision 1 below is that decision's `/v1` data path, or a `/v2` path if its owner prefers it); `docs/architecture/security-and-sandbox.md` (data profile, `data-runner` role); Architecture decision 0023 (note on the purpose and the port method); Architecture decision 0027 (the `data` class); `crates/infra-postgres/storage-classification.json`; the feature 016 carrier list (coordinator decision C6); feature 020's content-store registry (coordinator decision C8); feature 023's Requirement 023-027 (feature 024 does not need an image catalog for `python-data`, Owner decision 2026-11-26-162, so the image-catalog parts of that requirement are not built); design 046 (the `python-data` language uses its Python path unchanged: the `pypi` ecosystem, its gateway, policy, layer and lease block); the register of worker-protocol minors in `sdks/SPEC.md` section 9 (the minor this feature takes when its contract merges).
 **Enforced by:** planned; until each exists the rule it names is review only:
 - `scripts/check-architecture.py`: the data runner (`sagat-data-runner`) joins the packages that reach neither `bollard` nor `sagat-infra-sandbox` (the rule of Architecture decision 0079 rule 2, `LAKE_RUNNER_PACKAGES`); only `sagat-infra-data` may depend on `parquet`; only `sagat-infra-database` may depend on a target-database driver crate; no Rust package depends on DuckDB, Polars or Arrow compute (Task 024-005, decision 1);
 - the mount-profile unit test in `crates/infra-sandbox` and the container canaries (Tasks 024-028, 024-039, decision 1); the data-mode tests of the attempt API against the in-memory engine double (Task 024-073, decision 1);
@@ -34,7 +34,7 @@ write transaction so readers keep the previous version). The forces:
   recommends an isolated container. Constitution Principle V forbids untrusted code in the control
   plane or scheduler; the feature 017 database runner holds the credentials of every concurrent
   attempt it serves.
-- ADR-0013's container takes code and input on standard input and returns one line; it has no mounts,
+- Architecture decision 0013's container takes code and input on standard input and returns one line; it has no mounts,
   because a writable disk has no per-container quota without XFS project quotas. Datasets of hundreds
   of MiB cannot travel that way.
 - Feature 035 (merged) already runs a platform-owned Python runtime in per-attempt containers for its
@@ -47,9 +47,9 @@ write transaction so readers keep the previous version). The forces:
   `sandbox_api`), and reads its inputs with lease-authorized `ReadBlob` calls that the lease
   transaction allows per attempt (`step_lease_blobs`, migration `20270111000000_lake_blob_pins`).
 - Readers must never see a half-written dataset, and "publish" must be decided by the authority.
-  PostgreSQL is the authority (ADR-0002); object stores reached through the provider-neutral port of
-  ADR-0023 share no compare-and-set primitive and cannot commit with a step transition and its outbox.
-- ADR-0023 keeps committed blobs forever and ADR-0027 does not authorize deleting customer data (G42).
+  PostgreSQL is the authority (Architecture decision 0002); object stores reached through the provider-neutral port of
+  Architecture decision 0023 share no compare-and-set primitive and cannot commit with a step transition and its outbox.
+- Architecture decision 0023 keeps committed blobs forever and Architecture decision 0027 does not authorize deleting customer data (G42).
   Snapshots are large and superseded routinely; without a retention rule they grow without bound. The
   owner's delegate decided that they may be destroyed under the retention an asset manager declares
   (Owner decision 2026-11-26-163).
@@ -78,7 +78,7 @@ write transaction so readers keep the previous version). The forces:
      member is `layer`: for a Polars attempt, the digest of a design 046 layer record that this
      sandbox runner itself materialized and verified, which selects that volume and nothing else
      (like a slot selects a user); a digest it does not hold is `refused`.
-   - The container profile is ADR-0013's (no network interface but loopback, read-only root, all
+   - The container profile is Architecture decision 0013's (no network interface but loopback, read-only root, all
      capabilities dropped, `no-new-privileges`, default seccomp, the slot's unprivileged user, cgroup
      limits) with exactly these mounts: the attempt directory, read-only (`ro,noexec,nosuid,nodev`) as
      a sub-path of the work volume, whose `in/` holds the staged inputs; `/out` and `/spill`, tmpfs
@@ -102,7 +102,7 @@ write transaction so readers keep the previous version). The forces:
    through lease-authorized `ReadBlob` calls of exactly the pinned objects; any other data object MUST
    look missing to that lease. The audit phase may read back only the parts that this attempt and
    generation uploaded.
-3. **Engine-verified snapshots.** Snapshot bytes MUST be Parquet parts in the platform's ADR-0023 blob
+3. **Engine-verified snapshots.** Snapshot bytes MUST be Parquet parts in the platform's Architecture decision 0023 blob
    backend under the namespace (Owner decision 2026-11-26-160) with the purpose `DATA_SNAPSHOT_PART`,
    uploaded with the exact attempt fence. A snapshot record MUST be created only in the completion
    transaction, after `apps/execution-engine` itself verified each part's fence, measured size and
@@ -126,7 +126,7 @@ write transaction so readers keep the previous version). The forces:
    producer's first lease (or supplied by an API caller), in one transaction with the publication
    record, the inbox event `data.asset.published`, the outbound delivery rows and the audit — and,
    when a run publishes, with the step or node transition, journal, next tasks and outbox. Asset heads
-   MUST be locked in ADR-0050's slot 4b at admission (and the namespace data-catalog fence in slot 4a
+   MUST be locked in Architecture decision 0050's slot 4b at admission (and the namespace data-catalog fence in slot 4a
    by writers), and after the run and authority guards elsewhere, before any row that references
    them. Apart from an explicit, audited API rollback, an older snapshot MUST NOT overwrite a newer
    publication. Readers MUST pin snapshot ids.
@@ -138,13 +138,13 @@ write transaction so readers keep the previous version). The forces:
    `DELETING`, only by this feature's retention, only under the retention the asset manager declared
    on the asset (Owner decision 2026-11-26-163), only after a committed decision that rechecked
    live-run pins under the asset row lock and found no allow-list row of `step_lease_blobs` left for
-   the part, and audited in the deciding transaction. Deletion follows ADR-0023's tombstone and
+   the part, and audited in the deciding transaction. Deletion follows Architecture decision 0023's tombstone and
    durable-retry rules; bytes are released from `tenant_data_bytes` only after confirmed deletion.
-   Run purge (feature 020, ADR-0054) MUST NOT delete this purpose nor snapshot metadata (snapshots,
+   Run purge (feature 020, Architecture decision 0054) MUST NOT delete this purpose nor snapshot metadata (snapshots,
    parts, provenance, audits, publications), which this decision owns: purging a producer run must
    not remove what a current pointer, a pin or a provenance edge names. Every other purpose keeps its
    feature 020-owned retention. Copies that left the platform are not reached, and the runbook says so.
-8. **Remote engines.** MySQL, MariaDB, SQL Server, BigQuery and Snowflake remain in ADR-0035's model
+8. **Remote engines.** MySQL, MariaDB, SQL Server, BigQuery and Snowflake remain in Architecture decision 0035's model
    and its `database-runner` role: their credential is disclosed only to the lease-owning
    `database-runner` with `database:execute`, which is Principle V's second declared set; no
    constitution amendment is needed. BigQuery and Snowflake MUST run in a deployment bound to a
@@ -166,7 +166,7 @@ write transaction so readers keep the previous version). The forces:
    source, which has no declared columns, counts as `pii` unless its source output is a feature 016
    carrier that declares a level for every field. A `dataQuery` MUST NOT read a feature 017 database
    result: publication refuses such a step source, so the result stays behind `database:result:read`
-   as ADR-0035 decision 10 requires; only a `dataTransform` may stage one, into an asset whose
+   as Architecture decision 0035 decision 10 requires; only a `dataTransform` may stage one, into an asset whose
    manager declares the column levels.
 10. **Accounting.** Snapshot bytes MUST be charged once, to `tenant_data_bytes` under a `data` class,
     when each part upload is reserved and measured; `DATA_SNAPSHOT_PART` uploads have their own
@@ -176,7 +176,7 @@ write transaction so readers keep the previous version). The forces:
     and of a `dataPublish` node (closed metadata, at most 4 KiB) is a `protected_system` record too,
     so a full content quota never rolls back an auto-publishing completion or a `dataPublish`. The
     API publication's justification (at most 1,024 bytes) is tenant-authored text and stays in the
-    charged `content` class, as ADR-0027 requires: an API publication obeys the content quota and is
+    charged `content` class, as Architecture decision 0027 requires: an API publication obeys the content quota and is
     refused `QUOTA_EXCEEDED` at a full quota, with nothing written. The
     transaction that ends an attempt without committing its parts MUST claim them for deletion, so a
     failed or retried attempt does not hold `tenant_data_bytes` until the upload time to live.
@@ -218,10 +218,10 @@ write transaction so readers keep the previous version). The forces:
    fewer, but its role holds `database:execute` and its process links the driver crates; a data
    attempt needs neither, and a profile would leave a stolen data token one role away from database
    credentials; rejected.
-4. **Keep ADR-0013 unchanged and stream datasets through standard input and output** — no new mounts,
+4. **Keep Architecture decision 0013 unchanged and stream datasets through standard input and output** — no new mounts,
    but a GiB-sized input and output through one pipe and one result line has no seekable access for
    Parquet and no bound other than the pipe; rejected.
-5. **Publish by an object-store manifest or a lake catalog (DuckLake, Iceberg)** — the ADR-0023 port
+5. **Publish by an object-store manifest or a lake catalog (DuckLake, Iceberg)** — the Architecture decision 0023 port
    has no common compare-and-set and the manifest cannot commit with the step transition and outbox.
    Feature 035's Iceberg tables stay customer-owned external assets; exporting a snapshot to one is
    an `icebergWrite` step whose record source is the snapshot's Parquet parts (not in this delivery,
@@ -230,30 +230,30 @@ write transaction so readers keep the previous version). The forces:
    engine bug shares memory with other attempts' credentials; DuckDB's own guidance rejects
    settings-only isolation.
 7. **DuckDB as a feature 017 database driver** — reuses the connection catalog and result view, but
-   puts a managed database task in the sandbox (against ADR-0036 decision 1) and needs a
-   classification gate on the feature 017 result view (against ADR-0035 decision 10, ADR-0036
+   puts a managed database task in the sandbox (against Architecture decision 0036 decision 1) and needs a
+   classification gate on the feature 017 result view (against Architecture decision 0035 decision 10, Architecture decision 0036
    decision 6).
 8. **A platform-curated Python catalog image for Polars (feature 023's image-catalog runtime)** — one
    reviewed set of packages, but the platform would keep a re-pin cadence and strand older versions
    at each re-pin; rejected by Owner decision 2026-11-26-162 in favour of each script version's own
    lock and design 046's signed layer under the namespace's supply-chain policy.
 9. **Trust the sandbox's schema and audit report** — the contract becomes advisory.
-10. **Presigned or direct object transfer for snapshot bytes** — ADR-0023 requires a new decision with
+10. **Presigned or direct object transfer for snapshot bytes** — Architecture decision 0023 requires a new decision with
     benchmark data first; kept as Gap 1247.
 11. **One database-runner deployment with public and private egress** — fewer pods, but a compromised
-    warehouse attempt could reach private networks (the reason ADR-0055 rejects its option 4).
+    warehouse attempt could reach private networks (the reason Architecture decision 0055 rejects its option 4).
 
 ## Consequences
 
 - Good: readers see whole snapshots; publication, rollback and retention are ordinary audited
-  PostgreSQL transactions; DuckDB and Polars keep the ADR-0013 isolation except declared, bounded
+  PostgreSQL transactions; DuckDB and Polars keep the Architecture decision 0013 isolation except declared, bounded
   mounts; the engine socket never enters the process that parses tenant output; the feature 017
   driver, role and result-view rules stay untouched; the data path is the lake path with fewer
   privileges, so its tests and its operations are largely shared.
 - Bad: two attempts per transform (transform and audit) add container start-up latency, and the audit
   reads the parts back from the platform (a second transfer of the snapshot); tmpfs output and spill
   consume the container's memory, so the budget classes must cover them; snapshot bytes pass through
-  the engine process (ADR-0023), bounding size (2 GiB hard, provisional) and throughput until
+  the engine process (Architecture decision 0023), bounding size (2 GiB hard, provisional) and throughput until
   measured; the data runtime image must be maintained; row-level audit outcomes are only as
   trustworthy as the sandbox (Gap 98, Gap 1249); the footer decoder parses tenant bytes in the engine
   process, bounded and fuzzed, with a separate verifier process as the fallback (Gap 1256).
@@ -278,7 +278,7 @@ write transaction so readers keep the previous version). The forces:
 ## Evidence
 
 None yet beyond the merged feature 035 attempt path this decision reuses. Constitution Governance
-requires, before the superseded parts of ADR-0023 and ADR-0027 are accepted as implemented, benchmark
+requires, before the superseded parts of Architecture decision 0023 and Architecture decision 0027 are accepted as implemented, benchmark
 data (staging and footer-verification throughput, container start-up, tmpfs memory use, publication
 commit latency on a declared environment; Task 024-066), failure tests (the mount-profile test,
 executing from `/out`, filling `/out` past `size=`, the crash matrix of Success criterion 024-006) and

@@ -80,24 +80,24 @@ the same length/character and namespace constraints apply.
 An optional `lake` section turns on the runner's lake profile. **Absent means off.** Present, it is validated whole when
 the runner starts, and a value outside its bounds stops the runner: nothing is defaulted that is a decision about security.
 **A configuration with a `lake` section makes a lake runner: it serves the lake activity and no SQL**, and one without it is
-the SQL runner it has always been (D035-143). The runner's own side is built: it polls, resolves the connection, runs the attempt
+the SQL runner it has always been (Decision 035-143). The runner's own side is built: it polls, resolves the connection, runs the attempt
 in the sandbox and reports. What is not built is the rest of the stack around it (compose and Helm, the container end to end, a
 database result kept as a blob as the source of records), so do not rely on it to write to a table yet.
 
-**The result of a SQL step as records** (D035-145). A write that names the node of a SQL step takes the result that step retained: the server turns its rows into
+**The result of a SQL step as records** (Decision 035-145). A write that names the node of a SQL step takes the result that step retained: the server turns its rows into
 records (one object a row, keyed by the column, each value as the cell holds it; a binary cell stays the typed cell) when it leases the write, so the runner sees inline
 records and nothing else. The lease is audited as a read of the result (`database.result_read`, for the run, naming the node and no value). A statement that selects no
 column, or two columns of one name, fails the write for good (`DATABASE_CONFIGURATION_INVALID`); a node that produced no result, `DATABASE_RESULT_UNAVAILABLE`; a result kept as
-a blob (above 256 KiB) is refused by name (`DATABASE_CAPABILITY_UNAVAILABLE`, G035-067). The connection the rows came from is asked again when they are written: paused, or with its
-secret taken from the actors since the statement ran, it makes the write wait (the refusal is audited) until it is resumed. Owners: the initiator is asked for no `database:result:read` (O035-008).
+a blob (above 256 KiB) is refused by name (`DATABASE_CAPABILITY_UNAVAILABLE`, Gap 035-067). The connection the rows came from is asked again when they are written: paused, or with its
+secret taken from the actors since the statement ran, it makes the write wait (the refusal is audited) until it is resumed. Owners: the initiator is asked for no `database:result:read` (Owner question 035-008).
 
-**Record blobs** (D035-144). A step whose records are blobs is leased only when every blob is a committed output of a step of the same run and
+**Record blobs** (Decision 035-144). A step whose records are blobs is leased only when every blob is a committed output of a step of the same run and
 the descriptor in the run's data is the catalog's; the lease pins them to the attempt it grants, and the runner's `ReadBlob` reads exactly those, while
 the run is live. A step that names a blob that is not the run's, or lies about its size or digest, fails for good (`DATABASE_RESULT_UNAVAILABLE`) and is
 never leased. A runner that asks for any other blob is answered as if it did not exist, and one `database.denied` record names the run (never the blob):
 seeing it means a runner asked for something its lease did not name, which a correct runner never does. The lease is checked when a read starts: a
-download already under way is not cut when the run is cancelled, and a runner is not limited in how often it asks (G035-081). The pins are released
-with the retention of the terminal run (D035-148): the job that releases the credential pins deletes them a day after the run ended, in the same
+download already under way is not cut when the run is cancelled, and a runner is not limited in how often it asks (Gap 035-081). The pins are released
+with the retention of the terminal run (Decision 035-148): the job that releases the credential pins deletes them a day after the run ended, in the same
 transaction, and a pin of an attempt that has ended authorizes nothing in the meantime. Rolling back the migration that makes them is closed while a
 pin exists, as for the credential pins: wait for the job, or delete the pins of attempts that are over as the owner (`DELETE FROM step_lease_blobs`,
 once no lake attempt is in flight); the reads they allowed are in the audit trail (`blob.read`), and the release itself is not audited.
@@ -128,7 +128,7 @@ once no lake attempt is in flight); the reads they allowed are in the audit trai
   `maxCommitRetries` (4, at most 16), `maxDecodedBytes` (16 GiB), `maxMetadataBytes` (64 MiB), `hostStartSecs` (30),
   `killLimitSecs` (20) and `largeAboveBytes` (none).
 
-**The identity of a lake runner carries the profile `lake`** (D035-136). A dedicated runner registers only for the managed
+**The identity of a lake runner carries the profile `lake`** (Decision 035-136). A dedicated runner registers only for the managed
 activities of the profile its binding carries, whatever its patterns cover, so a runner bound to `*` is still of one profile
 and a stolen lake token cannot register as a SQL runner. Bind it with the profile named, and with the activity it serves:
 
@@ -140,7 +140,7 @@ curl -X PUT "$SAGAT/namespaces/$NAMESPACE_ID/worker-bindings/$RUNNER_SUBJECT" \
 
 What a person who connects a catalog does and sees is in [the guide](../guides/iceberg-connections.md).
 
-**A development runner and plain `http`** (O035-010, option b). Every runner refuses an S3 endpoint and an OAuth2 token endpoint that are not `https`; the catalog's address may be `http` on the loopback. A runner
+**A development runner and plain `http`** (Owner question 035-010, option b). Every runner refuses an S3 endpoint and an OAuth2 token endpoint that are not `https`; the catalog's address may be `http` on the loopback. A runner
 that is a **development** one (its `development` setting, which the relay already reads to open the loopback) also accepts the S3 endpoint and the token endpoint over `http` **on the loopback**, so that
 the fixtures of `infra/docker/compose.lake.yaml` can be reached; it tells the host so on every request line, and a runner that is not a development one never does. Never set it in production: the server
 lets only a development namespace save such a connection, and the runner is the second place that decides.
@@ -161,7 +161,7 @@ ignores the profile, so bind a lake runner to the exact activity, as above, and 
 activity (the answer counts them in `revoked`). The registration of a `database` runner for the lake activity, of a `lake`
 runner for the SQL activity, of both, or of an ordinary activity beside either, is refused as not bound.
 
-**What a lake runner does** (D035-143).
+**What a lake runner does** (Decision 035-143).
 
 - *It holds as many attempts as it has slots.* It registers with `min(maxConcurrent, slots)` as what it can hold, asks each poll for
   at most the slots nobody holds (at most four), and neither registers nor polls while there is none. A slot whose container may
@@ -177,7 +177,7 @@ runner for the SQL activity, of both, or of an ordinary activity beside either, 
   code and whether the step may be tried again; a cancel the control plane asked for is `DATABASE_CANCELLED` before the host has the
   request and `OUTCOME_UNKNOWN` after; a lease that is lost is reported as nothing at all. A completion the control plane
   refuses as not the step's is failed as `LAKE_HOST_PROTOCOL`.
-- *It probes a connection* (D035-150, slice S6b). It offers the write and the probe **in one session**, and a probe is run as an
+- *It probes a connection* (Decision 035-150, slice S6b). It offers the write and the probe **in one session**, and a probe is run as an
   attempt like a write, in a container with a slot of its own and the same relay, but it stages nothing, has no effect key and writes
   nothing, so it is never counted as a write and its end is never unknown. The lease names the time of one check; the attempt gets
   three of them and a margin of three seconds, **at most 22 seconds**, counted **from the moment the lease was taken** (a connection
@@ -218,9 +218,9 @@ runner for the SQL activity, of both, or of an ordinary activity beside either, 
   `database_runner_lake_directories_total` (removed or failed by the sweep). **From the control plane, not the runner:** `lake_probe_checks_total{check,outcome,code}`, once per check of a probe result the server kept
   (`check` is `CATALOG_AUTH`, `WAREHOUSE` or `STORAGE_ACCESS`; `outcome` `PASSED`, `FAILED` or `SKIPPED`; `code` the closed code of a failure, `none` otherwise; never a connection, a run or a tenant). A failed check is a result and not a
   fault of the platform, so a rising `FAILED` with `STORAGE_UNAVAILABLE` or `DATABASE_AUTHENTICATION_FAILED` is the customers' catalogs and stores, while a probe that fails as a step is the platform's and counts here as nothing. Not yet: the phase histograms, the effect-key
-  lookup counter, and the audit of what the relay refused (the protocol has no call for it: G035-078).
+  lookup counter, and the audit of what the relay refused (the protocol has no call for it: Gap 035-078).
 
-**The credentials of a lake step** (D035-141). A lake runner that has leased its step asks `ResolveDatabase` for the connection and
+**The credentials of a lake step** (Decision 035-141). A lake runner that has leased its step asks `ResolveDatabase` for the connection and
 its secrets. Nothing is resolved unless the session offers the lake activity **and** its binding is of the profile `lake` alone
 (the same check the lease makes, repeated where the secret leaves). The answer carries the stored connection in `iceberg` and a
 `credentials` map with `catalog` and `storage`: only the ones the connection names (a catalog that delegates the storage credentials
@@ -232,7 +232,7 @@ terminal retention of the run, all roles together. **The process that serves the
 without it the step is not found, as any lake node is on a process that has the lake off. The runner that carries out the attempt
 is not built yet, so a deployment should not rely on this to write to a table.
 
-**The completion of a lake step** (D035-142). The runner reports `CompleteStep` with the receipt of the write. The server reads it into typed fields, holds it to the step (the
+**The completion of a lake step** (Decision 035-142). The runner reports `CompleteStep` with the receipt of the write. The server reads it into typed fields, holds it to the step (the
 effect key, the ref, the mode, that a commit has a snapshot and that an empty batch is not accepted), and keeps the receipt it wrote again: never the bytes the runner sent. A completion
 that no resolve preceded, or a receipt that is not the step's, is refused (`INVALID_ARGUMENT`), leaves the step as it was and is audited once for the run; a lake step cannot upload a
 blob. A step whose lease lapsed waits for an operator (`LEASE_EXPIRED`), and a commit whose receipt the run has no room to keep waits with an unknown outcome. **Rotating a secret does not
@@ -274,5 +274,5 @@ For a custom target directory, set `SAGAT_DATABASE_RUNNER_BIN` to the executable
 The fixture launches real PostgreSQL/OpenBao and a separate runner with a cleared
 environment. It covers typed and blob results, writes, lost completion acknowledgments,
 heartbeat loss, namespace capability refusal, shared local pool limits, namespace
-fairness, policy reload, graceful shutdown and TRACE canaries. T017-024 tracks further
+fairness, policy reload, graceful shutdown and TRACE canaries. Task 017-024 tracks further
 crash/restore tests, including process interruption during active writes/reporting.

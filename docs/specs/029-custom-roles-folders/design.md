@@ -11,7 +11,7 @@ summary: "How feature 029 is built, custom roles, groups, folders and per-operat
 
 Status: Proposed — not started.
 
-[ADR-0064](../../adr/ADR-0064-access-grants-add-and-only-restricted-folders-and-operation-lists-narrow.md).
+[Architecture decision 0064](../../adr/ADR-0064-access-grants-add-and-only-restricted-folders-and-operation-lists-narrow.md).
 Revised on 2026-10-26 after independent security and architecture reviews, and on 2026-10-27 after an
 architecture re-review (research.md, "Review findings" and "Re-review findings").
 
@@ -28,7 +28,7 @@ grants, and so does adding a member to a group. Decisions keep today's order (pe
 then visibility), so missing and hidden targets answer alike. Narrowing ships per item kind only after a
 contract test proves every operation declares what it decides and discloses, an opacity battery (as every
 built-in human role) and a canary scan prove hidden items never leak, and every live control-plane instance
-reports the capability in feature 018's instance-capability registry (T018-080), deployed one release
+reports the capability in feature 018's instance-capability registry (Task 018-080), deployed one release
 earlier. No IR,
 worker-protocol, AsyncAPI, run-transition or scheduler change.
 
@@ -53,12 +53,12 @@ injection per statement; Chromium e2e; six-SDK conformance; benchmark.
 
 **Performance Goals**: benchmark criteria only (NFR-029-PERF). No promise before measurement.
 
-**Constraints**: fail closed; no cache unless versioned; tenant-keyed rows; ADR-0014 `begin_safely` for every
+**Constraints**: fail closed; no cache unless versioned; tenant-keyed rows; Architecture decision 0014 `begin_safely` for every
 new transaction; audit in the same transaction; closed metric labels; runtime-role privileges only.
 
 **Scale/Scope**: 5 new permissions (built-in roles are additive: other drafts add machine roles and grants,
 so tests assert set properties, never counts); 34 new REST operations; `x-access` on every operation (160 today); every
-role-only decision migrated: 154 `principal.authorize(Permission::…)` sites in 25 application files at the baseline (199 `authorize(Permission::…)` calls across the crates on `develop` at 2026-11-24; the architecture rule of T029-016, not a count, is the authority) plus the
+role-only decision migrated: 154 `principal.authorize(Permission::…)` sites in 25 application files at the baseline (199 `authorize(Permission::…)` calls across the crates on `develop` at 2026-11-24; the architecture rule of Task 029-016, not a count, is the authority) plus the
 other role reads listed under "Enforcement migration".
 
 ## Architecture and crate placement
@@ -113,7 +113,7 @@ counted.
    `crates/application/src/{payload_disclosure,event_payloads}.rs` and
    `crates/infra-postgres/src/{declared_operations,approval_progress,event_payloads,payload_disclosure,
    managed_secrets,reveal_grants,database,database_results,secrets}.rs`, `database/admission.rs`. Machine
-   checks (`workers.rs`, runner routes) keep their role and binding logic (D1459). A new rule in
+   checks (`workers.rs`, runner routes) keep their role and binding logic (Decision 1459). A new rule in
    `scripts/check-architecture.py` fails on `Role::grants`, `Principal::authorize` or `== Role::` outside
    `domain::access` and an explicit allowlist of machine routes; `docs/contributing/architecture-checks.md`
    gains its row.
@@ -124,7 +124,7 @@ counted.
    `visibleFolders(kind)` set to SQL as a parameter, and no SQL predicate re-derives the rules (a property
    test checks listing ≡ `visible(i)`). Hidden-item probe audits go to the collapsing denial path off the
    response path. `Authorizer::recheck_for_subject(subject, ns, item, permission)` evaluates on behalf of a
-   recorded subject; 018 schedule actions (against `authorizedBy`, FR-018-015) and 026 link submissions
+   recorded subject; 018 schedule actions (against `authorizedBy`, Requirement 018-015) and 026 link submissions
    (against the link owner) call it at fire or submit time when 029 is enabled, and 020 list queries and
    saved views, 021 resources and 025 MCP tool listing and calls use the same evaluator. Rate admission (`api_admission.rs`) resolves visibility before charging, so a hidden
    target is charged as a missing one.
@@ -140,12 +140,12 @@ counted.
    Restricted mode and lists enable for a kind only after (a) its opacity battery over every operation that
    names or discloses the kind, as every built-in human role and a level-only member, (b) a canary scan of
    every operation's responses, headers and rate effects for a hidden canary item (audit reads excluded,
-   G1451), and (c) 018's instance-capability registry in service fleet-wide with `access-narrowing-v1`
-   activated by an operator (FR-029-037).
+   Gap 1451), and (c) 018's instance-capability registry in service fleet-wide with `access-narrowing-v1`
+   activated by an operator (Requirement 029-037).
 
 ## Transaction boundaries
 
-All new transactions start with `begin_safely` (ADR-0014). "Fence" means the access fences below.
+All new transactions start with `begin_safely` (Architecture decision 0014). "Fence" means the access fences below.
 
 | Operation | Commits together | Fences / notes |
 |---|---|---|
@@ -159,7 +159,7 @@ All new transactions start with `begin_safely` (ADR-0014). "Fence" means the acc
 | Operation list create/narrow/widen/delete | list and principals rows, audit; creating a list requires the recorded requirement the same way | tenant shared + namespace exclusive, then the epoch row; workflow `KEY SHARE NOWAIT` |
 | Membership role change / deletion (operator) | cascade/trigger removals and `access.revoked_on_role_change` audit | existing operator transaction; `SECURITY DEFINER` trigger as in `20261220000000` |
 | Sensitive decision (store rechecks) | the existing decision and its existing audit | adds shared fences and the evaluator read |
-| Preview | nothing (read-only snapshot) | returns folder revision; apply must match; advisory for group and assignment changes (G1458) |
+| Preview | nothing (read-only snapshot) | returns folder revision; apply must match; advisory for group and assignment changes (Gap 1458) |
 
 No outbox, journal, timer or subscription row is written; nothing consumes access changes asynchronously.
 
@@ -168,14 +168,14 @@ No outbox, journal, timer or subscription row is written; nothing consumes acces
 Fences are transaction advisory locks `access:t:{tenant}` and `access:n:{tenant}:{namespace}`
 (`pg_advisory_xact_lock[_shared](hashtextextended(key, 0))`, as `reveal_grants.rs` does).
 
-- **Admission slots (ADR-0050 decision 7, coordinator decision C4).** 029 appears twice. In slot 1, with the
+- **Admission slots (Architecture decision 0050 decision 7, coordinator decision C4).** 029 appears twice. In slot 1, with the
   026 public-link row or 027 app-session row, only the access-capability check runs (018 registry epoch: a
   read, no lock). In slot 4a, after the request receipt (2), run-creating aggregates (3) and existing runs
   (3R), and after 017's namespace secret/catalog lock, 021's variable fence and 024's data-catalog fence,
   come memberships `FOR SHARE` (`sagat_lock_memberships`) → the two shared 029 access fences → the namespace
   row; slot 4b (catalog heads), 5 (secrets), 6 (new runs), 7 (022 semaphores) and 8 (bookkeeping, usage)
   follow. This matches the implemented 017 order (catalog lock before memberships).
-- **Readers** that are not admissions (transitions on an existing run) keep their ADR-0050 order (run row
+- **Readers** that are not admissions (transitions on an existing run) keep their Architecture decision 0050 order (run row
   first, 014's chain before run) and take both shared fences immediately after the membership share locks of
   that path. They read access tables without row locks.
 - **Writers** set `lock_timeout` (2 s) for fence acquisition, take membership share locks, the fences, then
@@ -190,7 +190,7 @@ Fences are transaction advisory locks `access:t:{tenant}` and `access:n:{tenant}
   recorded; the operator's activation and removal commands lock that row `FOR UPDATE` and take no access
   fence, so they serialize with folder and list creation without a cycle.
 - The lock-order inventory of every caller of `effective_permission_in_tx`, item creation in a folder and
-  publication is T029-012, with barrier tests (move vs publish, move vs connection admission, folder delete
+  publication is Task 029-012, with barrier tests (move vs publish, move vs connection admission, folder delete
   vs item creation, long reader vs queued writer) before any store recheck is switched.
 
 ## Authorization matrix (administration)
@@ -215,7 +215,7 @@ Fences are transaction advisory locks `access:t:{tenant}` and `access:n:{tenant}
 | Create a list, remove principals | `definition:write` on the workflow | — (narrowing) |
 | Add principals, delete a list | `definition:write` + `role:assign` in N + the right to call it without the list | `canWidenList` (no list can lock everyone out) |
 | Read operation lists | `definition:write` on the workflow, or `access:read` in N | — |
-| Write a connection (non-admin) | `database:manage` (sensitive) + `secret:use` + the secret's list | — (FR-029-036) |
+| Write a connection (non-admin) | `database:manage` (sensitive) + `secret:use` + the secret's list | — (Requirement 029-036) |
 | Explain (subject, permission, target) | own subject, or `access:read` in the target's scope | explainer must see the target |
 | Auth context for a namespace | member | — |
 
@@ -250,29 +250,29 @@ Default built-in grants: `admin` gains the five new permissions; no other built-
 
 Zero refuses new creation; a lowered limit keeps existing rows usable and removable. One evaluation reads at
 most 64 groups and 64 + 64 × 128 assignment rows, aggregated to at most 500 role permission sets; the
-benchmark (T029-064) decides whether these limits are published as measured.
+benchmark (Task 029-064) decides whether these limits are published as measured.
 
 ## Failure and recovery matrix
 
 | Failure (rule 9) | Expected behaviour | Test |
 |---|---|---|
-| Crash at each statement of an access change, create-in-folder, move, preview/apply | change and audit both present, or both absent | fault per statement (T029-059) |
-| Lost response, duplicate request | key replays the original result; changed body `IDEMPOTENCY_KEY_REUSED`; a replay naming a hidden item is refused | integration (T029-034) |
-| Audit insert fails | whole change rolls back; nothing authorized | fault (T029-059) |
-| Concurrent reduction of a granter's power vs their grant | fence serializes; one consistent order | barrier (T029-043) |
+| Crash at each statement of an access change, create-in-folder, move, preview/apply | change and audit both present, or both absent | fault per statement (Task 029-059) |
+| Lost response, duplicate request | key replays the original result; changed body `IDEMPOTENCY_KEY_REUSED`; a replay naming a hidden item is refused | integration (Task 029-034) |
+| Audit insert fails | whole change rolls back; nothing authorized | fault (Task 029-059) |
+| Concurrent reduction of a granter's power vs their grant | fence serializes; one consistent order | barrier (Task 029-043) |
 | Concurrent edits of one folder or role | revision CAS, `REVISION_CONFLICT` | integration |
-| Move or list write vs a publish or admission holding the item | `NOWAIT` fails, ≤ 3 retries, then `ACCESS_WRITE_CONTENDED`; no deadlock | barrier (T029-012) |
+| Move or list write vs a publish or admission holding the item | `NOWAIT` fails, ≤ 3 retries, then `ACCESS_WRITE_CONTENDED`; no deadlock | barrier (Task 029-012) |
 | Long sensitive reader vs queued tenant writer | writer times out after `lock_timeout`; readers resume | barrier, benchmark |
-| Revocation vs in-flight Query/Update, approval, disclosure; revocation vs signal/update | first commit wins; the loser is refused and audited | barrier (T029-060) |
+| Revocation vs in-flight Query/Update, approval, disclosure; revocation vs signal/update | first commit wins; the loser is refused and audited | barrier (Task 029-060) |
 | Membership deleted or role changed during an admin write | cascade or `UNKNOWN_SUBJECT`/`PRINCIPAL_NOT_ELIGIBLE`; no orphan | integration |
-| Store unavailable or slow during evaluation | `UNAVAILABLE` (retryable); never allow | fault (T029-059) |
-| Unknown permission or level in a stored row | that source contributes nothing; logged without values; never allow | unit + fault (T029-059) |
-| Stream open across revocation | ends within 30 s; resume `404` | e2e (T029-038) |
-| Older binary in service while restriction is requested | through 018's registry: the operator's activation is refused while any live control-plane instance lacks the capability, and narrowing objects are refused until activation; once recorded, a lacking registry-aware binary answers `503` on its next admission and stream re-evaluation, including after a pause beyond the liveness window; binaries older than the registry release do not register and are not protected (G1459, 018 G1607) | integration with a live older replica (T029-003), runbook |
+| Store unavailable or slow during evaluation | `UNAVAILABLE` (retryable); never allow | fault (Task 029-059) |
+| Unknown permission or level in a stored row | that source contributes nothing; logged without values; never allow | unit + fault (Task 029-059) |
+| Stream open across revocation | ends within 30 s; resume `404` | e2e (Task 029-038) |
+| Older binary in service while restriction is requested | through 018's registry: the operator's activation is refused while any live control-plane instance lacks the capability, and narrowing objects are refused until activation; once recorded, a lacking registry-aware binary answers `503` on its next admission and stream re-evaluation, including after a pause beyond the liveness window; binaries older than the registry release do not register and are not protected (Gap 1459, 018 Gap 1607) | integration with a live older replica (Task 029-003), runbook |
 | Downgrade with restricted folders or lists present | refused by readiness; remove all restriction and lists, then the operator clears the requirement; the down migration still refuses while access rows exist | runbook, integration |
 | Lost broker delivery | not applicable: access changes publish nothing | run suites regression |
 | Failed compensation | not applicable: no external effect; a connection moved mid-attempt keeps 017 in-flight semantics | 017 regression |
-| Restart | no in-memory state; identical decisions before and after | restart test (T029-059) |
+| Restart | no in-memory state; identical decisions before and after | restart test (Task 029-059) |
 
 ## Observability
 
@@ -290,8 +290,8 @@ benchmark (T029-064) decides whether these limits are published as measured.
 
 ## Migration, compatibility and rollback
 
-- **Prerequisite release** (before 029): feature 018's instance-capability registry (T018-080: registration
-  before serving, heartbeat, per-admission and per-stream re-check, activation) deployed fleet-wide; T029-003
+- **Prerequisite release** (before 029): feature 018's instance-capability registry (Task 018-080: registration
+  before serving, heartbeat, per-admission and per-stream re-check, activation) deployed fleet-wide; Task 029-003
   is the vehicle; 029 adds only the refusal of narrowing writes until an operator activates `access-narrowing-v1`. Upgrades must pass through it before restriction is enabled;
   Compose, which does not route by readiness, is covered by the per-admission re-check.
 - **029 migration**: additive, timestamp allocated at implementation (after `20261220000000`); tables of
@@ -312,33 +312,33 @@ Design checks, not implementation approval.
 
 | Principle | Before research | After design | Evidence / gate |
 |---|---|---|---|
-| I — durable atomic transitions | Pass | Pass | No run transition changes; each change commits with its audit; fences serialize decisions (T029-012, T029-059, T029-060) |
-| II — pure domain, inward deps, no empty mappers | Pass | Pass | Pure `domain/src/access.rs`; one store call per decision; new architecture rule (T029-005, T029-016) |
-| III — at-least-once effects, honest compensation | Pass | Pass | No external effect; connection writes need secret authority (T029-056) |
-| IV — pinned versions, compatible contracts, six SDKs | Pass | Pass | No IR/protocol change; additive REST/manifest with declared carve-out (T029-062, T029-065, T029-066) |
-| V — isolation, tenant boundary, secrets, fail closed | Pass | Justified | Fails closed in this design (`worker:bind`, `secret:manage` reserved); pre-guard binaries cannot be protected, so restriction needs the prerequisite release (Complexity Tracking; T029-003, T029-026, T029-036, T029-039, T029-042) |
-| VI — OTel, audit, typed errors | Pass | Pass | Closed metrics, audit per change, reasons with remediation, canaries (T029-008, T029-009, T029-061) |
+| I — durable atomic transitions | Pass | Pass | No run transition changes; each change commits with its audit; fences serialize decisions (Task 029-012, Task 029-059, Task 029-060) |
+| II — pure domain, inward deps, no empty mappers | Pass | Pass | Pure `domain/src/access.rs`; one store call per decision; new architecture rule (Task 029-005, Task 029-016) |
+| III — at-least-once effects, honest compensation | Pass | Pass | No external effect; connection writes need secret authority (Task 029-056) |
+| IV — pinned versions, compatible contracts, six SDKs | Pass | Pass | No IR/protocol change; additive REST/manifest with declared carve-out (Task 029-062, Task 029-065, Task 029-066) |
+| V — isolation, tenant boundary, secrets, fail closed | Pass | Justified | Fails closed in this design (`worker:bind`, `secret:manage` reserved); pre-guard binaries cannot be protected, so restriction needs the prerequisite release (Complexity Tracking; Task 029-003, Task 029-026, Task 029-036, Task 029-039, Task 029-042) |
+| VI — OTel, audit, typed errors | Pass | Pass | Closed metrics, audit per change, reasons with remediation, canaries (Task 029-008, Task 029-009, Task 029-061) |
 | VII — inbox/outbox, redeliverable events | Pass | Pass | Nothing published; external group deliveries left to their source feature with an inbox-style contract |
-| VIII — failure tests, honest contracts | Pass | Pass | Failure matrix; per-kind capability gates instead of unproven restriction (T029-039, T029-059, T029-060) |
+| VIII — failure tests, honest contracts | Pass | Pass | Failure matrix; per-kind capability gates instead of unproven restriction (Task 029-039, Task 029-059, Task 029-060) |
 
 ## Complexity Tracking
 
 | Choice | Why needed | Simpler alternative rejected because |
 |---|---|---|
-| Restricted folders replace the ceiling for level permissions | Folders must hide work from namespace-wide roles | Additive-only folders hide nothing; deny rules are unexplainable (D1445) |
+| Restricted folders replace the ceiling for level permissions | Folders must hide work from namespace-wide roles | Additive-only folders hide nothing; deny rules are unexplainable (Decision 1445) |
 | Per-kind gates on `x-access`, battery and canary scan | Every role-only route would fail open under restriction | Careful migration without a contract check repeats the risk D50 removed for tenants |
 | Depending on 018's instance-capability registry, shipped one release earlier | Binaries that predate restriction would ignore it during a rollout or downgrade; a readiness probe alone leaves a window and Compose ignores readiness | A 029-only table would duplicate the registry 018 and 031 share; documenting "upgrade every replica first" is not enforceable |
 | Placement in its own table | Item tables carry immutability triggers and row locks used by publication and admission | A column on items breaks 017's identity trigger and contends with publish locks |
 
 ## Delivery sequence
 
-1. Prerequisite release: 018's instance-capability registry (T018-080) fleet-wide.
+1. Prerequisite release: 018's instance-capability registry (Task 018-080) fleet-wide.
 2. Foundational: classification, evaluator and vectors; schema, fences, store, fact query; inventory and
    architecture rule; lock-order proofs; errors, audit, metrics, quotas.
-3. US01 custom roles and assignments, with module-by-module call-site migration.
-4. US02 groups. 5. US03 open folders, placement, moves, coverage, battery, scan, then restriction for
-   workflows and runs. 6. US04 delegation matrix. 7. US05 operation lists. 8. US06 explanation, auth
-   context, Studio. 9. US07 scripts and connections (their own kind gates). 10. US08 claim refusal and the
+3. User story 029-01 custom roles and assignments, with module-by-module call-site migration.
+4. User story 029-02 groups. 5. User story 029-03 open folders, placement, moves, coverage, battery, scan, then restriction for
+   workflows and runs. 6. User story 029-04 delegation matrix. 7. User story 029-05 operation lists. 8. User story 029-06 explanation, auth
+   context, Studio. 9. User story 029-07 scripts and connections (their own kind gates). 10. User story 029-08 claim refusal and the
    contract hand-off. 11. Gates: SDKs, benchmark, contracts merge, runbook, docs, traceability.
 
 ## Verification plan
@@ -353,7 +353,7 @@ regressions `integration_security_multitenancy`, `contract_rest_security_multite
 Studio `npm --prefix frontend run typecheck|test|build` and the Chromium journey. Results are recorded as
 run, with failures and skips; nothing in this plan is evidence.
 
-*Note 2026-11-08 (018 T018-080, G2001).* The request path below reads the epoch row `FOR SHARE`, and the runtime role has `SELECT` only on `platform_requirement_epoch` (a share lock needs `UPDATE`): it needs a definer function the runtime role can execute, not a bare statement. And a `FOR SHARE` held for a whole tenant transaction makes a queued activation's `FOR UPDATE` wait, and that wait stalls the registration of every new process: read the epoch, do not hold it. Not built here (029 is not approved).
+*Note 2026-11-08 (018 Task 018-080, Gap 2001).* The request path below reads the epoch row `FOR SHARE`, and the runtime role has `SELECT` only on `platform_requirement_epoch` (a share lock needs `UPDATE`): it needs a definer function the runtime role can execute, not a bare statement. And a `FOR SHARE` held for a whole tenant transaction makes a queued activation's `FOR UPDATE` wait, and that wait stalls the registration of every new process: read the epoch, do not hold it. Not built here (029 is not approved).
 
 ## Readiness against `develop` (2026-11-24)
 
@@ -362,14 +362,14 @@ Re-read against `develop` at `2c94064f`. The decisions are in research.md ("Read
 
 | Change on `develop` or in release 0.3.0 | Effect on this plan |
 |---|---|
-| Feature 018's instance-capability registry is built (T018-080 ticked; ADR-0082 accepted) and ships in 0.3.0 | T029-003 is no longer a separate release: the registry refuses the operator's activation of `access-narrowing-v1` while any live control plane lacks it, which is the guarantee the earlier release gave; the 2026-11-08 note above on reading the epoch without holding it still applies |
+| Feature 018's instance-capability registry is built (Task 018-080 ticked; Architecture decision 0082 accepted) and ships in 0.3.0 | Task 029-003 is no longer a separate release: the registry refuses the operator's activation of `access-narrowing-v1` while any live control plane lacks it, which is the guarantee the earlier release gave; the 2026-11-08 note above on reading the epoch without holding it still applies |
 | Five permissions were added since the baseline (`schedule:read`, `schedule:write`, `schedule:operate`, `run:batch`, `database:browse`) | Classified in `contracts/permission-catalog.json` (Decision 029-005); the catalog has 58 entries with this feature's five, plus design 013's `identity:manage`, reserved |
-| The `authorize(Permission::…)` sites grew from 154 to about 200 | The inventory is regenerated at build by the T029-016 rule; the plan's count is the baseline's |
-| Design 013 delivers external groups and member management (O1440, O1442) | US08 changes from "refuse" to "evaluate fresh external groups, read-only here"; `EXTERNAL_GROUP_READ_ONLY` joins the reasons; the group-source contract is amended (SCIM in 0.3.0) |
-| Design 050's one capability list (ADR-0143) | `accessControl` becomes the `access.*` names of that list |
-| The Rust SDK (feature 034) | Six SDKs in the scenario and the reasons (T029-062) |
-| Astryx (ADR-0101) | The Access screens use the interface module; the folder tree on the list pages follows design 050's editor slice |
-| Feature 027 in the same release | The app item kind joins the catalog's item kinds through T027-038, after T029-013 |
+| The `authorize(Permission::…)` sites grew from 154 to about 200 | The inventory is regenerated at build by the Task 029-016 rule; the plan's count is the baseline's |
+| Design 013 delivers external groups and member management (Owner question 1440, Owner question 1442) | User story 029-08 changes from "refuse" to "evaluate fresh external groups, read-only here"; `EXTERNAL_GROUP_READ_ONLY` joins the reasons; the group-source contract is amended (SCIM in 0.3.0) |
+| Design 050's one capability list (Architecture decision 0143) | `accessControl` becomes the `access.*` names of that list |
+| The Rust SDK (feature 034) | Six SDKs in the scenario and the reasons (Task 029-062) |
+| Astryx (Architecture decision 0101) | The Access screens use the interface module; the folder tree on the list pages follows design 050's editor slice |
+| Feature 027 in the same release | The app item kind joins the catalog's item kinds through Task 027-038, after Task 029-013 |
 | Workflow as code (design 044) | A code workflow is a workflow item: it is placed, hidden and evaluated as one; its declared Queries and Updates take operation lists like a graph's |
 | Constitution 5.0.0 | No principle this plan cites changed; the Check stands |
 

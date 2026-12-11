@@ -7,11 +7,11 @@ date: 2026-10-27
 
 # Released-worker Applied output quota and original-effect drain
 
-Refs: T014-016/017/040, FR-014-005/014/015/017. Acceptance work, not a new public capability.
+Refs: Task 014-016/017/040, Requirement 014-005/014/015/017. Acceptance work, not a new public capability.
 
 The actual released v0.2.0 already charges successful collection-owner outputs. Its producer
 cannot be assumed to create the uncharged-owner shape from the unpublished6c44a0e4 profile;
-ADR-0036 refuses that conflicting migration history without an explicitly proven bridge.
+Architecture decision 0036 refuses that conflicting migration history without an explicitly proven bridge.
 Do not manufacture a legacy projection or edit SQLx history to reuse that old fixture.
 
 Instead, use the real released public writer to finish nine one-item collections, each retaining

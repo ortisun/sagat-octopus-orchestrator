@@ -5,7 +5,7 @@ area: specs
 date: 2026-10-12
 ---
 
-# Send signal — T007-056 / G167
+# Send signal — Task 007-056 / Gap 167
 
 The owner's 2026-10-12 completion request includes the remaining Studio action. This slice
 uses the already approved feature 002 signal API without changing execution semantics.

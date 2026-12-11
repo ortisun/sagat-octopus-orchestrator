@@ -8,7 +8,7 @@ date: 2026-10-27
 # Quickstart — feature 018 demo
 
 This page is the demo the Definition of Done asks for. It was run for real twice against the development stack of this
-repository, by following it from the top: on 2026-11-09 (commit `98818160` plus the changes of T018-075) and again on
+repository, by following it from the top: on 2026-11-09 (commit `98818160` plus the changes of Task 018-075) and again on
 **2026-11-11 (commit `83447218`, the images built from that tree)**, which is the run the outputs below come from unless a
 line says otherwise. The second pass added what the tree gained since the first (the provenance of a run, the business-id
 prefix of a schedule's action and of a batch selector, the bound on a selection that keeps failing). Each output below is the
@@ -139,7 +139,7 @@ export CART=$(curl -sS "$SAGAT_SERVER/workflows" -H "$AUTH" -H 'X-Octopus-Namesp
 (Every request of the REST API that reads or writes inside a namespace names it, by the path as the schedule routes do or by the
 header `X-Octopus-Namespace: payments`; every write carries an `Idempotency-Key`.)
 
-## 2. Happy path — a schedule (US01, US02)
+## 2. Happy path — a schedule (User story 018-01, User story 018-02)
 
 ```sh
 curl -sS -X POST "$SAGAT_SERVER/namespaces/$NS/schedules" \
@@ -179,7 +179,7 @@ curl -sS "$SAGAT_SERVER/runs?scheduleId=$SCHEDULE&limit=2" -H "$AUTH" -H 'X-Octo
 {"runId":"01a1ca36-f5af-70f6-bbdc-7f5dde861dc6","status":"SUCCEEDED","startedBy":"system:schedule:01a1ca36-31fc-706e-8daf-2238a92c24cd"}
 ```
 
-Each run has `startedBy: system:schedule:<id>` and, since G2057 was closed, the schedule action that made it: `schedule {scheduleId, nominalTime,
+Each run has `startedBy: system:schedule:<id>` and, since Gap 2057 was closed, the schedule action that made it: `schedule {scheduleId, nominalTime,
 kind, revision}` in `GET /runs/{id}` and in every item of `GET /runs`. Its **nominal** time is the exact minute (the first column above), the time the
 schedule calculated, to the microsecond; its actual time is the start of the run, within the 5 s of jitter after it, and stays on the action
 (`GET /namespaces/$NS/schedules/$SCHEDULE/actions`: `"nominalTime":"2026-11-11T10:46:00Z","actualTime":"2026-11-11T10:46:01.905586Z"`), because the
@@ -191,7 +191,7 @@ curl -sS "$SAGAT_SERVER/runs?scheduleId=$SCHEDULE&limit=1" -H "$AUTH" -H 'X-Octo
 sagat workflow inspect 01a1ca36-f5af-70f6-bbdc-7f5dde861dc6     # a line after "started …": started by schedule <id> (scheduled), nominal time …, revision 1
 ```
 
-This is **step 2.4 of the first pass, which failed on 2026-11-09 and was fixed afterwards without a rerun on the stack (G2066); the second pass
+This is **step 2.4 of the first pass, which failed on 2026-11-09 and was fixed afterwards without a rerun on the stack (Gap 2066); the second pass
 ran it on the rebuilt stack, and it passes**. The two commands, as run:
 
 ```text
@@ -206,7 +206,7 @@ The run made by a *run now* has `"kind":"TRIGGERED"` and, as nominal time, the i
 `BACKFILL`. The Studio's run page says "Started by schedule *name* (scheduled), nominal time …" with a link to the schedule (read in the browser: section 2.5),
 and the six SDKs read it as `Run.schedule`.
 
-`sagat schedule get $SCHEDULE` says when it acts next (the jittered times) and how many of the runs it started are still open (a run that has ended is not listed, whether or not the schedule has taken its next step; before T018-075 it was, for as long as the schedule was paused):
+`sagat schedule get $SCHEDULE` says when it acts next (the jittered times) and how many of the runs it started are still open (a run that has ended is not listed, whether or not the schedule has taken its next step; before Task 018-075 it was, for as long as the schedule was paused):
 
 ```text
 schedule 01a1ca36-31fc-706e-8daf-2238a92c24cd  hello-every-minute  ACTIVE  revision 1
@@ -277,7 +277,7 @@ curl -sS "$SAGAT_SERVER/audit?limit=100" -H "$AUTH" -H 'X-Octopus-Namespace: pay
 
 (the other schedules of this page, section 3.1, add their own `schedule.created`, `schedule.updated` and `schedule.triggered` rows; `schedule.paused` and `schedule.created` of this schedule are further down the list)
 
-### 2.4 The webhook of a run a schedule started (G2066)
+### 2.4 The webhook of a run a schedule started (Gap 2066)
 
 `run.finished` goes to a subscriber with `data.scheduleId` and `data.nominalTime` when a schedule started the run, and with neither for any other
 run; no event carries a business identifier. A subscription needs a signing secret and an egress rule for the host (needs the key ring of section 1);
@@ -303,7 +303,7 @@ run.finished | PENDING | 1 | NETWORK | {"data":{"namespaceId":"01a1ca35-911f-74d
 
 The first body carries `scheduleId` and `nominalTime` (the run was bound to `mc-2026-11-11T10:49:12Z` and the body says nothing of it); the second, of a run that had
 a business id of its own (`plain-webhook-1`) and no schedule, carries neither. (A later segment of a chain a schedule started carries
-neither: G2063; the second pass did not run a chain.)
+neither: Gap 2063; the second pass did not run a chain.)
 
 ### 2.5 The Studio, in a browser (what the feature added)
 
@@ -323,10 +323,10 @@ move between pages by the Studio's own links: a reload signs you out). The secon
   from the dialog.
 - **A run page**: `STARTED BY SCHEDULE minute-cart (scheduled), nominal time Nov 11, 2026, 7:50:00 AM` (the time of the browser's zone, UTC-3) beside `BUSINESS ID
   mc-2026-11-11T10:50:00Z`; for a run a reset made, `RESET FROM run e9a16884; this run keeps the first 1 event of it`.
-- **Batches** lists the jobs with their progress (`12 of 12`, `2 of 2`, `0 of 0`); it does not show the selector or the prefix of a job (G2084). The page of a job that ended
+- **Batches** lists the jobs with their progress (`12 of 12`, `2 of 2`, `0 of 0`); it does not show the selector or the prefix of a job (Gap 2084). The page of a job that ended
   `SELECTION_FAILED` (section 6) says `Failed`, `The job stopped. The platform could not select the runs.` and `0 of 0 runs have an outcome`.
 
-## 3. Happy path — business identifier and delay (US03)
+## 3. Happy path — business identifier and delay (User story 018-03)
 
 A business id is held by **one open run**. `hello-world` finishes in 0.3 s, so a second start a moment later may find it
 closed and start a new run (the default policy allows a duplicate once the holder has ended); to see the conflict, use `cart`,
@@ -383,7 +383,7 @@ After two minutes the first step is released once, within about a second of the 
     12  run.finished  [SUCCEEDED]
 ```
 
-### 3.1 The runs of a schedule under a business id (FR-018-016)
+### 3.1 The runs of a schedule under a business id (Requirement 018-016)
 
 The step of the first demo that was refused (`422`, "business identifiers on schedules are not available yet") now makes the id. **Run on the
 stack on 2026-11-11 (second pass).** Two schedules over `cart`, whose runs stay open: `minute-cart` fires every minute and lets runs overlap
@@ -524,7 +524,7 @@ batch job 01a1ca38-de2e-7424-97a2-19bc98bc7395  CANCEL  COMPLETED
 and the two runs were `CANCELLED` (`hcx-2026-11-11T10:47:08Z`, `hc-2026-11-11T10:46:48Z`). The job's **cancel** is in section 6 (a job over `mc-` at one item a second, cancelled by hand). The
 prefix is customer text, kept in the job and in no read of it (`batch get` and `batch items` do not return it; the batch tests: `batch_business_id_selector::`, `privacy::`).
 
-## 4. Happy path — Signal-with-Start (US04)
+## 4. Happy path — Signal-with-Start (User story 018-04)
 
 ```sh
 sagat workflow signal-with-start cart --business-id cart-42 --input '{"cartId":"cart-42"}' \
@@ -552,7 +552,7 @@ The run proceeds to `compose` and `deliver`. Repeating the call while the run is
 nothing. **That depends on the run still being open**: once the worker has finished it, the identifier is free and the call
 starts a new run and signals it (`started: true`); with `hello-world` the run is over in 0.3 s.
 
-## 5. Happy path — batch and reset (US05, US06)
+## 5. Happy path — batch and reset (User story 018-05, User story 018-06)
 
 The runs to act on: twelve more `cart` runs, all waiting. A job selects the runs of a **selector**, which is JSON: a filter
 (`workflowId`, `versionId`, `status`, `origin`, `scheduleId`, `createdAfter`, `createdBefore`) or a list of run ids. The status
@@ -651,11 +651,11 @@ Delivering again what the run received after the point is the deployment setting
 
 | Scenario | How | Shown | Test |
 | --- | --- | --- | --- |
-| Engine killed while schedules are due | `docker compose -f infra/docker/compose.yaml --env-file infra/docker/.env kill execution-engine` a second before a minute, then `up -d execution-engine` 20 s later | the time that fell due while the engine was down (23:37:00, killed at 23:36:59, back at 23:37:21) was started once on its return and none was doubled or lost (`catchup-demo`, with `ALLOW_ALL`: 23:36, 23:37 and 23:38 `STARTED`, one run each); `hello-every-minute` (`SKIP`) recorded `SKIPPED_OVERLAP` at 23:38 because its 23:37 run was still open: **the worker had stopped with the engine** (start it again). The crash inside a firing, after each of its statements, is the test's **Second pass (2026-11-11):** `catchup-demo` (`ALLOW_ALL`, a catch-up window of 120 s) was created at 10:52:5x; the engine was killed at 10:52:59 and brought back at 10:53:21: the time that fell due meanwhile, 10:53:00, was started once on the return (`10:53:00 STARTED`, `10:54:00 STARTED`, one run each, none doubled or lost); the worker had stopped with the engine (`the platform refused to hand out tasks (Unavailable): tcp connect error`, G2060 again) and was started again. | `fault_schedules_bulk_operations firing::`, `upgrade::` |
+| Engine killed while schedules are due | `docker compose -f infra/docker/compose.yaml --env-file infra/docker/.env kill execution-engine` a second before a minute, then `up -d execution-engine` 20 s later | the time that fell due while the engine was down (23:37:00, killed at 23:36:59, back at 23:37:21) was started once on its return and none was doubled or lost (`catchup-demo`, with `ALLOW_ALL`: 23:36, 23:37 and 23:38 `STARTED`, one run each); `hello-every-minute` (`SKIP`) recorded `SKIPPED_OVERLAP` at 23:38 because its 23:37 run was still open: **the worker had stopped with the engine** (start it again). The crash inside a firing, after each of its statements, is the test's **Second pass (2026-11-11):** `catchup-demo` (`ALLOW_ALL`, a catch-up window of 120 s) was created at 10:52:5x; the engine was killed at 10:52:59 and brought back at 10:53:21: the time that fell due meanwhile, 10:53:00, was started once on the return (`10:53:00 STARTED`, `10:54:00 STARTED`, one run each, none doubled or lost); the worker had stopped with the engine (`the platform refused to hand out tasks (Unavailable): tcp connect error`, Gap 2060 again) and was started again. | `fault_schedules_bulk_operations firing::`, `upgrade::` |
 | Outage longer than the catch-up window | a schedule with `"catchupMode":"ONE","catchupWindowMs":120000` (`sagat schedule create --definition FILE`), `docker compose … stop execution-engine` for 5 min 15 s, then `up -d execution-engine` | `23:42:00 STARTED` (the earliest time inside the window), `23:43:00 COALESCED` (`summaryCount: 1`), `23:39:00 MISSED_CATCHUP_WINDOW` (`summaryCount: 3`, last `23:41:00`: the times older than the window, in one summary) **Second pass (2026-11-11):** `catchup-demo`, the engine stopped from 10:54:44 to 11:00:00 (5 min 16 s): `10:59:00 STARTED` (the earliest time inside the window), `11:00:00 COALESCED` (`summaryCount: 1`), `10:55:00 MISSED_CATCHUP_WINDOW` (`summaryCount: 4`, `summaryLastNominalTime` `10:58:00`: the times older than the window, in one summary). | `catchup::` |
 | Authority revoked | a member (`dev-dana`, `developer`) creates a schedule; the operator then removes the member (no REST route does: `DELETE FROM memberships …` as the database owner) | next action `AUTHORITY_REVOKED`, schedule `PAUSED` with `note: "the authorizing subject can no longer start runs"`, `noteBy: system`, audit `schedule.auto_paused` by `system:schedule:<id>` ("authority revoked") **Second pass (2026-11-11):** `dev-dana` (developer) created `by-dana` at 11:00:37 and was removed at once with `DELETE FROM memberships …` as the database owner; at 11:01:00 `SCHEDULED AUTHORITY_REVOKED`, the schedule `PAUSED`, `note: "the authorizing subject can no longer start runs"`, `noteBy: system`, audit `schedule.auto_paused` by `system:schedule:<id>` (`authority revoked`). | `authority::` |
 | Signal-with-Start on a workflow whose entry does not wait | `sagat workflow signal-with-start hello-world --business-id sws-hello-1 --input '{"name":"x"}' --signal item-added` | `409`, `details.reason` `SIGNAL_NOT_ACCEPTED_AT_START`: "the new run would not accept that signal: nothing was created"; `GET …/business-ids/sws-hello-2` is `404` **Second pass (2026-11-11):** `409 SIGNAL_NOT_ACCEPTED_AT_START` (CLI exit 1: `the new run would not accept that signal: nothing was created`); `GET …/business-ids/sws-hello-1` is `404`. | `with_start::`, `with_start_rest::` |
-| Batch cancelled half way | a job at 1 item a second over twelve waiting runs, `sagat batch cancel <id> --reason "stop now please"` after 5 s | the job `CANCELLING`, then `CANCELLED` (by REST, `POST …/cancel` with `{"reason":"stop now please"}`: `12 selected: 5 succeeded, 0 skipped, 0 failed, 7 cancelled`; with the fixed CLI, over 22 waiting runs: `22 selected: 6 succeeded, 0 skipped, 0 failed, 16 cancelled`); the runs it had cancelled stay cancelled. Cancelling again: `409 BATCH_NOT_CANCELLABLE` ("The job already ended."); without `--reason` the CLI says `--reason is required` (exit 2). **The first demo failed here: the CLI sent no body and the platform answered `400 content type must be application/json` (defect, fixed in T018-075)** **Second pass (2026-11-11):** a job over the prefix `mc-` (12 runs) at one item a second, cancelled by `sagat batch cancel <id> --reason "stop now please"` after four seconds: `is CANCELLING: what is in flight finishes, the rest is cancelled`, then `CANCELLED`, `12 selected: 4 succeeded, 0 skipped, 0 failed, 8 cancelled, 0 deferred` (items 1 to 4 `SUCCEEDED`, 5 to 12 `CANCELLED`; the eight runs of the cancelled items were still `WAITING`); a second cancel `409 BATCH_NOT_CANCELLABLE` ("The job already ended."); without `--reason`, `sagat: --reason is required`, exit 2. The fixed CLI works on the stack. | `batch::`, `schedule_and_batch::a_job_is_read_listed_its_items_shown_and_cancelled` |
+| Batch cancelled half way | a job at 1 item a second over twelve waiting runs, `sagat batch cancel <id> --reason "stop now please"` after 5 s | the job `CANCELLING`, then `CANCELLED` (by REST, `POST …/cancel` with `{"reason":"stop now please"}`: `12 selected: 5 succeeded, 0 skipped, 0 failed, 7 cancelled`; with the fixed CLI, over 22 waiting runs: `22 selected: 6 succeeded, 0 skipped, 0 failed, 16 cancelled`); the runs it had cancelled stay cancelled. Cancelling again: `409 BATCH_NOT_CANCELLABLE` ("The job already ended."); without `--reason` the CLI says `--reason is required` (exit 2). **The first demo failed here: the CLI sent no body and the platform answered `400 content type must be application/json` (defect, fixed in Task 018-075)** **Second pass (2026-11-11):** a job over the prefix `mc-` (12 runs) at one item a second, cancelled by `sagat batch cancel <id> --reason "stop now please"` after four seconds: `is CANCELLING: what is in flight finishes, the rest is cancelled`, then `CANCELLED`, `12 selected: 4 succeeded, 0 skipped, 0 failed, 8 cancelled, 0 deferred` (items 1 to 4 `SUCCEEDED`, 5 to 12 `CANCELLED`; the eight runs of the cancelled items were still `WAITING`); a second cancel `409 BATCH_NOT_CANCELLABLE` ("The job already ended."); without `--reason`, `sagat: --reason is required`, exit 2. The fixed CLI works on the stack. | `batch::`, `schedule_and_batch::a_job_is_read_listed_its_items_shown_and_cancelled` |
 | Reset to a sequence that is not a point | `sagat workflow reset <run> --sequence 5 --acknowledge --reason "choose a sequence that is not a point"` | `422`, `RESET_POINT_NOT_ELIGIBLE`: "Choose a sequence listed by `listResetPoints`." **Second pass (2026-11-11):** `RESET_POINT_NOT_ELIGIBLE` (CLI exit 1): "Choose a sequence listed by listResetPoints." | `reset::` |
 | Reset that delivers again on a deployment without the setting | the control plane started with `SAGAT_RESET_REAPPLY_ENABLED=false`, `--reapply all` | `422`, `RESET_REAPPLY_NOT_AVAILABLE`: "Ask for `reapply: NONE`, or ask the operator of the platform to enable reset reapply."; nothing is made **Second pass (2026-11-11):** the control plane recreated with `SAGAT_RESET_REAPPLY_ENABLED=false`: `RESET_REAPPLY_NOT_AVAILABLE`, and `sagat workflow resets <source>` still lists only the one reset it had (none was made); the switch was turned on again afterwards. | `reapply::` |
 | Reset that would deliver more than 256 things | `many-ticks`, a run of 257 sequential waits for `tick`, sent 257 signals (about 11 s, the script is in verification.md), then `reset … --sequence 1 --reapply signals` | `422`, `RESET_REAPPLY_TOO_MANY` ("The run received more than 256 signals and retained Updates after that point; choose a later point or `reapply: NONE`"), for the preview as well; `sagat workflow resets` says no reset was made **Second pass (2026-11-11):** `many-ticks`, 257 signals sent in 11 s (11:02:42 to 11:02:53, then `SUCCEEDED`); `reset-points` lists only the start; the preview and the reset of point 1 with `--reapply signals`: `RESET_REAPPLY_TOO_MANY`; `no reset was made from run …`. | `reapply::the_ceiling_is_the_most_a_reapply_holds_and_one_more_refuses_the_preview_and_the_reset` |
@@ -673,7 +673,7 @@ Delivering again what the run received after the point is the deployment setting
 | Quota at zero | `PUT /namespaces/$NS/quotas/schedules` with `{"limit":0}`, then create a schedule | `429`, `QUOTA_EXCEEDED`, `details.reason` `SCHEDULE_LIMIT` ("schedules in the namespace"); the existing schedule fired at the next minute; `DELETE …/quotas/schedules` put the default back **Second pass (2026-11-11):** `PUT …/quotas/schedules` with `{"limit":0}` answered `{"resource":"schedules","limit":0,"source":"namespace","ceiling":200,"used":4}`; `sagat schedule create` then `429 QUOTA_EXCEEDED`, `details` `{"limit":"schedules in the namespace","reason":"SCHEDULE_LIMIT"}`; `DELETE` put the default (200) back and the create worked. | `limits::` |
 | A schedule's action whose business id is held (new) | run now twice in one second on `minute-cart` (policy `FAIL`) and on `hourly-cart` (`USE_EXISTING`): section 3.1 | `BUSINESS_ID_CONFLICT` with the reason `BUSINESS_ID_IN_USE`, no run (the run list under the prefix kept only the first run); `ALREADY_ACTED` naming the run that holds the id; the schedule stayed `ACTIVE` | `scheduled_business_ids::`, `fault … firing::` |
 | A batch selection that keeps failing, `SELECTION_FAILED` (new) | in this demo's database only, as its owner: `CREATE FUNCTION … PERFORM pg_sleep(30)` and `CREATE TRIGGER … BEFORE INSERT ON batch_items`, so that the insert of the round runs into the round's own ten-second statement timeout (a real `57014`); then `sagat batch create --business-id-prefix cs- --action CANCEL --reason "demo: a selection that keeps failing"`; the trigger and the function are dropped at the end | The job stayed `SELECTING` while its rounds failed, one about every 10 s plus the wait: failures 1, 2 and 3 on record at 11:03:10, 11:03:25 and 11:03:45; the wait is the database's `next_slot_at`, 5, 10 and 20 s (`19.5 s` ahead right after the third); `sagat batch get` says `SELECTING` and `0 selected`; the REST read has no count, no cause and no selector; the engine log has one `WARN` for each failure carrying **the job id, `failures` and `sqlstate: 57014` and nothing else** (a search of the whole engine log for the prefix found no line); `batch_selection_failures_total{outcome="retry"}` was 3 on the engine's metrics port, 4 after the fourth. **The 25 minutes of the real backoff were not waited for:** the owner set `selection_failures` to 10 (`UPDATE batch_jobs …`), and the next failed round ended the job `FAILED` with `SELECTION_FAILED` (`failures` 11, `finished_at` set, audit `batch.finished` by `system:engine` with the reason `SELECTION_FAILED`, the line `a batch job failed: its selection rounds kept failing`, `{outcome="failed"} 1`; `sagat batch get`: `failed: SELECTION_FAILED`). A second job over the failing selection, **cancelled while it waited**, went `CANCELLING` and `CANCELLED` within two seconds (the cancel does not wait for the backoff); with the trigger dropped, a job over the same prefix completed (`2 selected: 1 succeeded, 1 skipped`) | `batch_selection_failures::`, `fault … batch_selection::` |
-| The alert for a job that ended `SELECTION_FAILED`, on the stack's Prometheus (new) | `SagatBatchSelectionFailed`: `sum(increase(batch_selection_failures_total{outcome="failed"}[15m])) > 0`; Prometheus is the repository's image, `prometheus.yml` and `alerts.yaml` (section 1) | Prometheus loaded the 34 rules with no error (`health: ok`), the two alerts of the feature among them. **First run: the alert stayed `inactive` after a job had ended `SELECTION_FAILED`**: the series `{outcome="failed"}` did not exist before the job and appeared with the value 1 (its samples `1,1,1,1,1,1`), which `increase` does not count (`sum(increase(…))` was 0), so the alert would have fired for the second job an engine ended and never for the first (**FAILED, then DEFECT FIXED**: G2102). After the fix (the two series are created at zero when an executor is built) and the engine rebuilt from the tree: before any job `batch_selection_failures_total{outcome="retry"} 0` and `{outcome="failed"} 0` on the engine's port; after a job ended `SELECTION_FAILED` the `increase` was 1.02 and the alert was **`firing`**. The same run showed that the job's `finishedAt` had been the instant its last round began, up to ten seconds before the end (**DEFECT FIXED**: G2103; after the fix `finished_at` 11:18:45.932 and the log line 11:18:45.936) | `batch_selection_failures::the_two_series_of_the_selection_counter_exist_at_zero_before_the_first_failure`, `batch_selection_failures::a_job_that_fails_its_selection_is_finished_when_…`, `infra/observability/tests/batch_stalled_test.yaml` |
+| The alert for a job that ended `SELECTION_FAILED`, on the stack's Prometheus (new) | `SagatBatchSelectionFailed`: `sum(increase(batch_selection_failures_total{outcome="failed"}[15m])) > 0`; Prometheus is the repository's image, `prometheus.yml` and `alerts.yaml` (section 1) | Prometheus loaded the 34 rules with no error (`health: ok`), the two alerts of the feature among them. **First run: the alert stayed `inactive` after a job had ended `SELECTION_FAILED`**: the series `{outcome="failed"}` did not exist before the job and appeared with the value 1 (its samples `1,1,1,1,1,1`), which `increase` does not count (`sum(increase(…))` was 0), so the alert would have fired for the second job an engine ended and never for the first (**FAILED, then DEFECT FIXED**: Gap 2102). After the fix (the two series are created at zero when an executor is built) and the engine rebuilt from the tree: before any job `batch_selection_failures_total{outcome="retry"} 0` and `{outcome="failed"} 0` on the engine's port; after a job ended `SELECTION_FAILED` the `increase` was 1.02 and the alert was **`firing`**. The same run showed that the job's `finishedAt` had been the instant its last round began, up to ten seconds before the end (**DEFECT FIXED**: Gap 2103; after the fix `finished_at` 11:18:45.932 and the log line 11:18:45.936) | `batch_selection_failures::the_two_series_of_the_selection_counter_exist_at_zero_before_the_first_failure`, `batch_selection_failures::a_job_that_fails_its_selection_is_finished_when_…`, `infra/observability/tests/batch_stalled_test.yaml` |
 
 ## 7. Automated evidence
 

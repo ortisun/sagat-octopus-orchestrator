@@ -43,7 +43,7 @@ https://eu-west.local:8443/v1/region` → `role: ACTIVE, epoch: 1, protection: P
 `eu-central` → `role: PASSIVE`; `curl -si https://eu-central.local:8443/v1/ready` → `503` with reason
 `REGION_PASSIVE`; `region_role{role="passive"} 1` on the eu-central engine's `/metrics`.
 
-## 2. Happy path: planned switchover (US02, SC-032-001)
+## 2. Happy path: planned switchover (User story 032-02, Success criterion 032-001)
 
 ```sh
 tests/performance/multi-region-failover/ledger.sh start   # starts runs, signals, webhooks and completions
@@ -66,7 +66,7 @@ every run replays (`dr_verify`); `scheduler_shards_owned` sums to 64 in eu-centr
 round; subscribers with `ops.region.activated` receive one notice per namespace; Studio's Operations →
 Region shows epoch 2, active `eu-central`.
 
-## 3. Failure path: unplanned failover with a partition (US03, SC-032-002/003/004)
+## 3. Failure path: unplanned failover with a partition (User story 032-03, Success criterion 032-002/003/004)
 
 ```sh
 infra/dr/region-drill.sh --reset --mode sync_quorum
@@ -101,7 +101,7 @@ absent from the file); `control-plane region-emit-tombstones` with the same repo
 tombstones to a test 020 sink, which also received per-run tombstones when runs continued in the new
 epoch.
 
-## 3b. In-region failover inside the cell (D1591)
+## 3b. In-region failover inside the cell (Decision 1591)
 
 ```sh
 infra/dr/region-drill.sh --reset --mode sync_quorum
@@ -139,5 +139,5 @@ infra/dr/region-drill.sh                    # all scenarios; writes tests/perfor
 
 ## Reviews
 
-Independent read-only reviews (security, correctness, architecture) are recorded here by T032-052, with
+Independent read-only reviews (security, correctness, architecture) are recorded here by Task 032-052, with
 what each finding became.

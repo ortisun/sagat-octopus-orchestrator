@@ -63,7 +63,7 @@ A run is `RUNNING`, `WAITING` (nothing runnable: every active step waits), `PAUS
 ## Invariants
 
 - Every tenant-scoped row carries `tenant_id` and every foreign key is the composite `(tenant_id, id)`: the database refuses a run, step, event, payload reference or parent link that points into another tenant. The tenant is never a request parameter (D4).
-- A run changes only inside one transaction that holds its row lock; the journal, the projections, the outbox, the audit record and the idempotency record commit together or not at all (FR-002-003).
+- A run changes only inside one transaction that holds its row lock; the journal, the projections, the outbox, the audit record and the idempotency record commit together or not at all (Requirement 002-003).
 - The journal is append-only and the published version is immutable (triggers, `ENABLE ALWAYS`); `run_version` equals the sequence of the last event and guards the run row (`UPDATE ... WHERE run_version = $loaded`).
 - A lease report needs attempt, generation and token; a stale holder changes nothing (D27).
 - The state is derived: replaying the journal reproduces the projections (`verify_run`, proven after every random action by the property tests).

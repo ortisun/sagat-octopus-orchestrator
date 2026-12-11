@@ -15,49 +15,49 @@ feature-scoped, as in feature 033, so they cannot clash with the global ranges o
 
 Asked before the specification was written; recorded in `docs/project/owner-decisions.md`.
 
-- **D035-001 — Write modes.** The owner chose append, overwrite and upsert (merge by key) for the
+- **Decision 035-001 — Write modes.** The owner chose append, overwrite and upsert (merge by key) for the
   first delivery, against the recommendation of append + overwrite with upsert later. Consequence:
-  row-level deletes, key validation and concurrent-upsert isolation are in scope (FR-035-016,
-  FR-035-017, US05).
-- **D035-002 — Catalogs and storage.** The owner chose the broad set: REST, AWS Glue, Hive Metastore
+  row-level deletes, key validation and concurrent-upsert isolation are in scope (Requirement 035-016,
+  Requirement 035-017, User story 035-05).
+- **Decision 035-002 — Catalogs and storage.** The owner chose the broad set: REST, AWS Glue, Hive Metastore
   and JDBC catalogs; S3-compatible storage, Google Cloud Storage and ADLS Gen2 — against the
   recommendation of REST + S3-compatible first. Consequence: one fixture per type, emulator fidelity
-  gaps (G035-003) and a larger network-policy surface (FR-035-004).
-- **D035-003 — Destination model.** The Iceberg destination is a new connection kind of the feature-017
+  gaps (Gap 035-003) and a larger network-policy surface (Requirement 035-004).
+- **Decision 035-003 — Destination model.** The Iceberg destination is a new connection kind of the feature-017
   catalog (recommended option). It reuses revisions, OpenBao secrets, probe, managed executor, network
   policy and ad hoc admission, and takes no dependency on the PR #53 drafts (020, 021, 024).
 
 ## Specification defaults (agent, reviewable at `/speckit-clarify`)
 
-- **D035-004 — Tables are the customer's.** The step writes into existing tables and never changes a
-  schema, partition spec, sort order, property or ref (FR-035-011, FR-035-012), mirroring 017's "no
+- **Decision 035-004 — Tables are the customer's.** The step writes into existing tables and never changes a
+  schema, partition spec, sort order, property or ref (Requirement 035-011, Requirement 035-012), mirroring 017's "no
   provisioning".
-- **D035-005 — Effect key in the snapshot summary, lookup before writing.** An Iceberg commit is an
+- **Decision 035-005 — Effect key in the snapshot summary, lookup before writing.** An Iceberg commit is an
   atomic metadata swap, and the snapshot summary accepts writer properties; the stable step idempotency
   key goes there, and the executor searches the target ref's retained history for it before
-  committing (FR-035-013, FR-035-018). Precedent to verify during planning: Flink's Iceberg sink
+  committing (Requirement 035-013, Requirement 035-018). Precedent to verify during planning: Flink's Iceberg sink
   records its last committed checkpoint id in the snapshot summary to avoid duplicate commits on
   recovery. The lookup is conclusive only within retained history; otherwise the outcome is unknown
-  (FR-035-019). This is a reconciliation lookup in the sense of constitution III, not an exactly-once
+  (Requirement 035-019). This is a reconciliation lookup in the sense of constitution III, not an exactly-once
   claim.
-- **D035-006 — Revert is a new inverse commit, never a rollback of the table pointer.** Rolling the
-  table back to an older snapshot would discard concurrent writers' commits (FR-035-021).
-- **D035-007 — Destructive modes are opt-in per connection revision.** Default allowed modes are
-  `append` only; overwrite and upsert need an administrator's explicit revision (FR-035-005).
-- **D035-008 — Classification ceiling.** Default ceiling `internal`; `pii` only by a holder of the 016
+- **Decision 035-006 — Revert is a new inverse commit, never a rollback of the table pointer.** Rolling the
+  table back to an older snapshot would discard concurrent writers' commits (Requirement 035-021).
+- **Decision 035-007 — Destructive modes are opt-in per connection revision.** Default allowed modes are
+  `append` only; overwrite and upsert need an administrator's explicit revision (Requirement 035-005).
+- **Decision 035-008 — Classification ceiling.** Default ceiling `internal`; `pii` only by a holder of the 016
   reveal grant; `secret` never; undeclared fields count as `pii` (016 restrictive reading, owner
-  decision 2026-10-17 item 3) (FR-035-005, FR-035-025).
-- **D035-009 — File locations are data.** Iceberg data file paths can embed partition values, so file
-  locations never appear in outputs, logs, spans, audit or errors (FR-035-027, FR-035-030).
-- **D035-010 — Parquet only in this delivery.** Tables whose default data file format is ORC or Avro
-  are refused (FR-035-011, G035-002).
-- **D035-011 — Catalog responses are untrusted.** Table locations, configuration overrides and vended
+  decision 2026-10-17 item 3) (Requirement 035-005, Requirement 035-025).
+- **Decision 035-009 — File locations are data.** Iceberg data file paths can embed partition values, so file
+  locations never appear in outputs, logs, spans, audit or errors (Requirement 035-027, Requirement 035-030).
+- **Decision 035-010 — Parquet only in this delivery.** Tables whose default data file format is ORC or Avro
+  are refused (Requirement 035-011, Gap 035-002).
+- **Decision 035-011 — Catalog responses are untrusted.** Table locations, configuration overrides and vended
   endpoints returned by a catalog are confined to the connection's warehouse locations and pass the
-  network policy (FR-035-004), so a hostile or misconfigured catalog cannot redirect writes.
-- **D035-012 — Lookup and commit are tied by a conditional commit.** Every Iceberg catalog commits by
+  network policy (Requirement 035-004), so a hostile or misconfigured catalog cannot redirect writes.
+- **Decision 035-012 — Lookup and commit are tied by a conditional commit.** Every Iceberg catalog commits by
   compare-and-swap of the table's metadata pointer. Each commit request is conditional on the exact
   state the attempt last searched for its effect key, and a moved table means a new search before any
-  retry (FR-035-018). This closes the race between a stale attempt and its successor without relying
+  retry (Requirement 035-018). This closes the race between a stale attempt and its successor without relying
   on lease timing. The plan must show that the client's own internal commit retries do not bypass the
   search (a client that silently re-applies an append to a newer state would reopen the race).
 
@@ -65,22 +65,22 @@ Asked before the specification was written; recorded in `docs/project/owner-deci
 
 Recorded in the spec's Clarifications section and in `docs/project/owner-decisions.md`.
 
-- **D035-013 — Batch size.** At most 2 GiB per step, in at most 32 record blobs of up to 64 MiB each
-  (ADR-0023 blob ceiling), streamed into files (FR-035-009, FR-035-028, SC-035-009). Recommended
+- **Decision 035-013 — Batch size.** At most 2 GiB per step, in at most 32 record blobs of up to 64 MiB each
+  (Architecture decision 0023 blob ceiling), streamed into files (Requirement 035-009, Requirement 035-028, Success criterion 035-009). Recommended
   option. This resolves the earlier inconsistency between a single-blob source (64 MiB) and the
-  100 MiB benchmark of SC-035-009. The ceiling equals feature 024's snapshot ceiling.
-- **D035-014 — Deletes in upsert.** An upsert step may declare a delete marker, a boolean record field
-  that is not a table column; marked keys are removed in the same commit (FR-035-016, US05 scenario 6).
+  100 MiB benchmark of Success criterion 035-009. The ceiling equals feature 024's snapshot ceiling.
+- **Decision 035-014 — Deletes in upsert.** An upsert step may declare a delete marker, a boolean record field
+  that is not a table column; marked keys are removed in the same commit (Requirement 035-016, User story 035-05 scenario 6).
   Recommended option.
-- **D035-015 — Unknown record fields.** Refused by default; a step may declare that they are ignored
-  (dropped before any check, counted, never written). No schema change ever (FR-035-010,
-  FR-035-027). Recommended option.
-- **D035-016 — Snapshot summary identifiers.** Effect key, run id, step id, workflow name and published
-  version; no values, actor or tenant identity, or credentials (FR-035-013). The owner chose the
+- **Decision 035-015 — Unknown record fields.** Refused by default; a step may declare that they are ignored
+  (dropped before any check, counted, never written). No schema change ever (Requirement 035-010,
+  Requirement 035-027). Recommended option.
+- **Decision 035-016 — Snapshot summary identifiers.** Effect key, run id, step id, workflow name and published
+  version; no values, actor or tenant identity, or credentials (Requirement 035-013). The owner chose the
   richer lineage option over the recommendation (key + run and step ids), accepting that workflow
-  names become visible to readers of the table's metadata. Answers O035-001.
-- **D035-017 — No table creation.** Confirms D035-004: a missing table fails with a typed error; the
-  step never creates tables (FR-035-011). Recommended option.
+  names become visible to readers of the table's metadata. Answers Owner question 035-001.
+- **Decision 035-017 — No table creation.** Confirms Decision 035-004: a missing table fails with a typed error; the
+  step never creates tables (Requirement 035-011). Recommended option.
 
 ## Scope extension: step-output destinations (owner, 2026-10-27)
 
@@ -88,77 +88,77 @@ Owner's words: "Quero que o output dos steps também possam ser salvas no iceber
 Exemplo. Acabei finalizar um pagamento, esse pagamento poderia descer para o lake". Asked as four
 questions after the clarification session; recorded in `docs/project/owner-decisions.md`.
 
-- **D035-018 — Both modes, chosen per destination.** A step's output may go to synchronous
+- **Decision 035-018 — Both modes, chosen per destination.** A step's output may go to synchronous
   destinations (inside the run; dependents wait) and asynchronous ones (batched export after commit).
   The recommendation was asynchronous only, for the payment-to-lake example.
-- **D035-019 — Five destination kinds, all in both modes.** Iceberg, customer PostgreSQL, object
+- **Decision 035-019 — Five destination kinds, all in both modes.** Iceberg, customer PostgreSQL, object
   storage files, ClickHouse and broker streams. The recommendation for the synchronous mode was
-  Iceberg and PostgreSQL only; the owner chose all five (FR-035-038..042, US08).
-- **D035-020 — Asynchronous export is 020's.** Draft 020 already specifies declared records
-  (FR-020-019) exported by sinks (`OBJECT_STORAGE`, `CLICKHOUSE`, `POSTGRESQL`, `STREAM`, `PULL`) from
-  the journal with per-sink cursors; its US04 is the payment example. 020 gains an `ICEBERG` sink that
+  Iceberg and PostgreSQL only; the owner chose all five (Requirement 035-038..042, User story 035-08).
+- **Decision 035-020 — Asynchronous export is 020's.** Draft 020 already specifies declared records
+  (Requirement 020-019) exported by sinks (`OBJECT_STORAGE`, `CLICKHOUSE`, `POSTGRESQL`, `STREAM`, `PULL`) from
+  the journal with per-sink cursors; its User story 035-04 is the payment example. 020 gains an `ICEBERG` sink that
   reuses this feature's connection kind and lookup (recommended option). 020's pending constitution
   amendment concerns retention, not the export.
-- **D035-021 — Synchronous destinations do not depend on 020.** They reuse this feature's record
-  sources and mapping (FR-035-009, FR-035-010) over the step's output, not 020's declared-record
-  contract, so they can be built before 020; the Studio shows both modes together (FR-035-044).
+- **Decision 035-021 — Synchronous destinations do not depend on 020.** They reuse this feature's record
+  sources and mapping (Requirement 035-009, Requirement 035-010) over the step's output, not 020's declared-record
+  contract, so they can be built before 020; the Studio shows both modes together (Requirement 035-044).
   Agent decision; reviewable.
-- **D035-022 — Destination writes are derived steps scheduled by the accepted completion.** The
-  completion transaction schedules them (constitution I); dependents wait for them (FR-035-035).
-  Precedent: derived compensation steps (ADR-0010).
-- **D035-023 — Default failure policy `hold`.** A destination outage must not compensate a source
+- **Decision 035-022 — Destination writes are derived steps scheduled by the accepted completion.** The
+  completion transaction schedules them (constitution I); dependents wait for them (Requirement 035-035).
+  Precedent: derived compensation steps (Architecture decision 0010).
+- **Decision 035-023 — Default failure policy `hold`.** A destination outage must not compensate a source
   step's committed effect (a charged payment); `fail` and `continue` are explicit choices
-  (FR-035-037). Agent decision; owner question O035-004.
-- **D035-024 — Recovery per kind** (FR-035-039..042): PostgreSQL by a constraint-backed key in one
+  (Requirement 035-037). Agent decision; Owner question 035-004.
+- **Decision 035-024 — Recovery per kind** (Requirement 035-039..042): PostgreSQL by a constraint-backed key in one
   transaction; object storage by an effect-key object name, create-only or checked, compared by
   checksum; ClickHouse by the effect key as the insert deduplication token, bounded by the server's
-  guarantee; broker streams by delivery rows committed with the completion (ADR-0025) and a stable
+  guarantee; broker streams by delivery rows committed with the completion (Architecture decision 0025) and a stable
   message id, at-least-once.
-- **D035-025 — Two new 017 connection kinds**, `object_storage` and `clickhouse`; broker streams reuse
-  ADR-0025/033 outbound destinations; PostgreSQL reuses the 017 kind.
+- **Decision 035-025 — Two new 017 connection kinds**, `object_storage` and `clickhouse`; broker streams reuse
+  Architecture decision 0025/033 outbound destinations; PostgreSQL reuses the 017 kind.
 
 ## Gaps
 
-- **G035-001** — Kerberos-secured Hive Metastores are not supported in this delivery.
-- **G035-002** — ORC and Avro data files are not written; such tables are refused.
-- **G035-003** — Emulator fidelity: Glue, GCS and ADLS Gen2 (and possibly the REST catalog flavours
+- **Gap 035-001** — Kerberos-secured Hive Metastores are not supported in this delivery.
+- **Gap 035-002** — ORC and Avro data files are not written; such tables are refused.
+- **Gap 035-003** — Emulator fidelity: Glue, GCS and ADLS Gen2 (and possibly the REST catalog flavours
   of cloud vendors) will be tested against local emulators or reference implementations; real-service
   verification needs cloud accounts the repository does not hold. Each such type is labelled
-  "verified against <emulator>" until real-service evidence exists (FR-035-032, SC-035-010).
-- **G035-004** — No atomic commit across several tables.
-- **G035-005** — A revert cannot proceed after the table owner compacts, rewrites or expires the files
-  involved; it waits for a person (FR-035-021). Expiry also shortens the lookup window (FR-035-018).
-- **G035-006** — Table maintenance stays with the customer; frequent small commits produce small
+  "verified against <emulator>" until real-service evidence exists (Requirement 035-032, Success criterion 035-010).
+- **Gap 035-004** — No atomic commit across several tables.
+- **Gap 035-005** — A revert cannot proceed after the table owner compacts, rewrites or expires the files
+  involved; it waits for a person (Requirement 035-021). Expiry also shortens the lookup window (Requirement 035-018).
+- **Gap 035-006** — Table maintenance stays with the customer; frequent small commits produce small
   files, documented in the runbook but not mitigated by the platform.
-- **G035-007** — The table's sort order is not enforced on write.
-- **G035-008** — ClickHouse deduplication holds only for table engines that deduplicate inserts and
+- **Gap 035-007** — The table's sort order is not enforced on write.
+- **Gap 035-008** — ClickHouse deduplication holds only for table engines that deduplicate inserts and
   within the server's deduplication window; outside it an uncertain insert goes to review
-  (FR-035-041).
-- **G035-009** — Broker streams are at-least-once: a consumer may see a message twice and must
-  deduplicate by message id (FR-035-042, ADR-0025).
-- **G035-010** — No atomicity across destinations: one destination can hold the data while another
+  (Requirement 035-041).
+- **Gap 035-009** — Broker streams are at-least-once: a consumer may see a message twice and must
+  deduplicate by message id (Requirement 035-042, Architecture decision 0025).
+- **Gap 035-010** — No atomicity across destinations: one destination can hold the data while another
   failed (edge cases); only Iceberg destinations can be reverted.
-- **G035-011** — With synchronous destinations every run makes its own commit or insert; at high
+- **Gap 035-011** — With synchronous destinations every run makes its own commit or insert; at high
   volume Iceberg gets many small commits and files. The asynchronous 020 sink batches; the runbook
   says which mode suits which volume.
 
 ## Owner questions
 
-- **O035-001** — Should the snapshot summary carry the run and step identifiers beside the effect key
+- **Owner question 035-001** — Should the snapshot summary carry the run and step identifiers beside the effect key
   (useful lineage, but platform identifiers become visible to everyone who can read the customer's
   table metadata) or the effect key only? Recommendation: effect key plus run and step ids, no actor
-  or tenant identity (as written in FR-035-013); confirm at `/speckit-clarify`. **Answered
-  2026-10-27 (D035-016):** the owner added the workflow name and version.
-- **O035-002** — Priority of ORC/Avro (G035-002) and Kerberos Hive (G035-001) for a later delivery.
-- **O035-003** — Default and maximum limits per step (records, bytes, files) and the reference
-  environment of SC-035-009; the plan proposes values, the owner approves them. **Answered
-  2026-11-02 (D035-070):** the plan's table is approved as written.
-- **O035-004** — Confirm `hold` as the default failure policy of synchronous destinations (D035-023).
-  **Answered 2026-11-02 (D035-070):** confirmed.
-- **O035-005** — Should 020's `OBJECT_STORAGE` and `CLICKHOUSE` sinks reference the new 017 connection
+  or tenant identity (as written in Requirement 035-013); confirm at `/speckit-clarify`. **Answered
+  2026-10-27 (Decision 035-016):** the owner added the workflow name and version.
+- **Owner question 035-002** — Priority of ORC/Avro (Gap 035-002) and Kerberos Hive (Gap 035-001) for a later delivery.
+- **Owner question 035-003** — Default and maximum limits per step (records, bytes, files) and the reference
+  environment of Success criterion 035-009; the plan proposes values, the owner approves them. **Answered
+  2026-11-02 (Decision 035-070):** the plan's table is approved as written.
+- **Owner question 035-004** — Confirm `hold` as the default failure policy of synchronous destinations (Decision 035-023).
+  **Answered 2026-11-02 (Decision 035-070):** confirmed.
+- **Owner question 035-005** — Should 020's `OBJECT_STORAGE` and `CLICKHOUSE` sinks reference the new 017 connection
   kinds (`object_storage`, `clickhouse`) instead of carrying their own settings and secret, so a
   destination is configured once for both modes? Recommendation: yes (020's `POSTGRESQL` sink already
-  uses a 017 connection, and its `ICEBERG` sink will). **Answered 2026-11-02 (D035-070):** yes.
+  uses a 017 connection, and its `ICEBERG` sink will). **Answered 2026-11-02 (Decision 035-070):** yes.
 
 ## Sources to consult during planning
 
@@ -184,14 +184,14 @@ is measured on this platform yet.
   `table/metadata.py`, `io/__init__.py` at that tag.
 - Iceberg Java 1.12.0 (2026-09-30): `docs/docs/configuration.md`, `SnapshotProducer.java`; Flink sink
   `IcebergFilesCommitter.java` and `SinkUtil.java` at apache-iceberg-1.12.0 (snapshot-summary
-  idempotency precedent, D035-005 confirmed).
+  idempotency precedent, Decision 035-005 confirmed).
 - ClickHouse 26.8 LTS (v26.8.34.13-lts, 2026-10-22): `src/Core/Settings.cpp`, `MergeTreeSettings.cpp`,
   `SettingsChangesHistory.cpp`; https://clickhouse.com/blog/clickhouse-release-26-01.
 - Conditional creates: https://aws.amazon.com/about-aws/whats-new/2024/08/amazon-s3-conditional-writes,
   https://docs.cloud.google.com/storage/docs/request-preconditions,
   https://learn.microsoft.com/en-us/rest/api/storageservices/specifying-conditional-headers-for-blob-service-operations,
   https://developers.cloudflare.com/r2/api/s3/api/, https://github.com/minio/minio (archived).
-- Fixture images on Docker Hub, Quay and MCR (tags and push dates in D035-041).
+- Fixture images on Docker Hub, Quay and MCR (tags and push dates in Decision 035-041).
 
 ### Facts that drive the design
 
@@ -228,27 +228,27 @@ is measured on this platform yet.
   with destination kinds WEBHOOK, NATS, KAFKA, SQS; Redis Streams (033) is not merged; no
   classification-ceiling check exists; no parquet, arrow, iceberg or ClickHouse crate is in the
   workspace; `object_store` 0.14.2 is; worker protocol minor is 6 and drafts 020, 021, 025 and 026 each
-  plan 1.7; managed database execution is root-only (ADR-0036 decision 3).
+  plan 1.7; managed database execution is root-only (Architecture decision 0036 decision 3).
 
 ### Decisions
 
-- **D035-026 — Iceberg client: PyIceberg 0.12.0 in a pinned Python runtime.**
+- **Decision 035-026 — Iceberg client: PyIceberg 0.12.0 in a pinned Python runtime.**
   *Rationale:* the only client that commits append, overwrite (filter and dynamic partitions) and
   upsert/delete to named branches on all four catalogs and three storages, with snapshot properties
   and REST credential vending. *Alternatives:* iceberg-rust 0.10.1 (append to `main` only, no Hive
-  commits — fails D035-001/002; revisit when overwrite #3300 and RowDelta #2203 ship); Iceberg Java
+  commits — fails Decision 035-001/002; revisit when overwrite #3300 and RowDelta #2203 ship); Iceberg Java
   1.12.0 (complete, but a JVM in the executor, larger image and attack surface; kept as the fallback
-  for v3 and merge-on-read, G035-015/016).
-- **D035-027 — One runner binary, two deployments.** `apps/database-runner` keeps the `database`
+  for v3 and merge-on-read, Gap 035-015/016).
+- **Decision 035-027 — One runner binary, two deployments.** `apps/database-runner` keeps the `database`
   deployment (PostgreSQL operations, PostgreSQL and ClickHouse destinations) and gains a `lake`
   deployment built as a new image target `lake-runner`: the same binary plus the Python lake runtime
   (`runners/lake/`). Both run as `Role::DatabaseRunner` with activities under the reserved
-  `sagat.database.` prefix, so ordinary workers can never claim them and no role is added (ADR-0036
+  `sagat.database.` prefix, so ordinary workers can never claim them and no role is added (Architecture decision 0036
   decision 5 keeps seven roles). *Alternatives:* a new `apps/lake-runner` binary and machine role
   (duplicates lease/credential code and changes the role catalog); per-attempt containers through
   `apps/sandbox-runner` (strongest isolation, but needs a networked container profile and 1–3 s
   start-up per step; recorded as the escalation path if a lake-runtime CVE class appears).
-- **D035-028 — One Python subprocess per attempt.** *(Superseded by D035-048 after the security review.)* The runner spawns `python3 -I` on the pinned host
+- **Decision 035-028 — One Python subprocess per attempt.** *(Superseded by Decision 035-048 after the security review.)* The runner spawns `python3 -I` on the pinned host
   program for each attempt; it is never shared between attempts, tenants or connections, receives the
   attempt's resolved credentials only on standard input, inherits no platform credential or token in
   its environment, works in a per-attempt directory on a size-limited volume, and is killed on lease
@@ -257,17 +257,17 @@ is measured on this platform yet.
   customer storage; a process boundary per attempt confines a parser compromise to that attempt's own
   credentials. *Alternative:* a long-lived Python worker shared by attempts (cheaper, but one hostile
   table could read another tenant's credentials from memory).
-- **D035-029 — Egress of the lake runtime goes through a per-attempt relay.** *(Revised by D035-049.)* The host program
+- **Decision 035-029 — Egress of the lake runtime goes through a per-attempt relay.** *(Revised by Decision 035-049.)* The host program
   configures every client (REST HTTP, Glue and S3 SDK endpoints, GCS, Azure, Hive Thrift, the JDBC
   catalog database) to connect through local ports owned by the Rust runner: an HTTPS `CONNECT` proxy
   and TCP relays. The runner applies 017's destination policy (`crates/infra-database/src/network.rs`)
   on every connection: resolve once, check every address, connect to the checked address, deny
   loopback, link-local, metadata and platform state endpoints. A deployment `NetworkPolicy` limits the
   pod to the operator-approved ranges as a second layer. Canary tests run each client with direct
-  egress blocked to prove it only works through the relay (G035-018). *Alternative:* trust the
-  libraries' own resolution (no enforcement of FR-035-004 against a catalog that redirects).
-- **D035-030 — Commit protocol of the host program** (FR-035-013, FR-035-018, D035-012):
-  1. Load the table; check compatibility (FR-035-011); read the target ref's head `H`.
+  egress blocked to prove it only works through the relay (Gap 035-018). *Alternative:* trust the
+  libraries' own resolution (no enforcement of Requirement 035-004 against a catalog that redirects).
+- **Decision 035-030 — Commit protocol of the host program** (Requirement 035-013, Requirement 035-018, Decision 035-012):
+  1. Load the table; check compatibility (Requirement 035-011); read the target ref's head `H`.
   2. Search for the effect key by walking parent snapshots from `H` until a snapshot older than the
      first attempt's start minus 5 minutes (catalog clock margin). The search is *conclusive* when the
      walk reaches such a snapshot, or the table's first snapshot, with an unbroken parent chain;
@@ -277,39 +277,39 @@ is measured on this platform yet.
   4. Write data and delete files in the attempt's directory under the table location.
   5. Commit once with requirements `assert-table-uuid` and `assert-ref-snapshot-id(ref, H)`, and
      `snapshot_properties` `sagat.effect-key`, `sagat.run-id`, `sagat.step-id`, `sagat.workflow`,
-     `sagat.workflow-version` on every snapshot of the commit (D035-016). PyIceberg's internal retry is
+     `sagat.workflow-version` on every snapshot of the commit (Decision 035-016). PyIceberg's internal retry is
      neutralised by overriding `commit.retry.num-retries = 0` on the loaded table object in memory
      (never committed to the table); test T-commit-once proves exactly one commit request per search.
      If that override proves ineffective, the host builds the updates and calls the catalog's commit
-     directly (G035-020).
+     directly (Gap 035-020).
   6. Conflict (the ref moved): back to step 2 over the new snapshots, re-validate overwrite and upsert
-     scopes against them (FR-035-017), within the commit-retry bound. Commit state unknown (timeout or
+     scopes against them (Requirement 035-017), within the commit-retry bound. Commit state unknown (timeout or
      5xx): back to step 2; because both a delayed request and a new one assert the same `H`, at most one
      can land, and either carries the key.
   *Rationale:* conditional commits plus search-before-every-commit make duplicates impossible between
   any two attempts that follow the protocol, independent of lease timing; Flink's committer uses the
   same summary-marker idea.
-- **D035-031 — Files of a crashed attempt are the table owner's.** The host deletes the files it
+- **Decision 035-031 — Files of a crashed attempt are the table owner's.** The host deletes the files it
   wrote when its own commit is definitively refused; after a process or pod crash the platform cannot
   prove which files were written, so the next attempt's receipt flags `priorAttemptMayHaveLeftFiles`
-  and the runbook points to orphan-file removal. Amends FR-035-020.
-- **D035-032 — Copy-on-write for row-level changes; v3 refused.** Upsert, delete markers and filter
+  and the runbook points to orphan-file removal. Amends Requirement 035-020.
+- **Decision 035-032 — Copy-on-write for row-level changes; v3 refused.** Upsert, delete markers and filter
   overwrites are copy-on-write. A table that prefers merge-on-read is still written correctly for
   every spec-conforming reader; the receipt records `rowLevelMode: COPY_ON_WRITE` and the runbook
   states the cost. Format v3 tables are refused (`ICEBERG_UNSUPPORTED_TABLE`); v1 and v2 are written.
-  Amends FR-035-016 and US05 scenario 4.
-- **D035-033 — Records reach the host as files.** The runner reads the step's record blobs over the
+  Amends Requirement 035-016 and User story 035-05 scenario 4.
+- **Decision 035-033 — Records reach the host as files.** The runner reads the step's record blobs over the
   existing lease-checked `ReadBlob` and writes them, or the inline records, to the attempt directory;
   the host reads NDJSON and Parquet into Arrow batches and casts them to the table's Arrow schema
   with checked casts only. Append streams batches (`RecordBatchReader`); overwrite and upsert
-  materialise the batch, so they have a lower default ceiling (D035-046).
-- **D035-034 — PostgreSQL destination in the database deployment.** Fixed, platform-generated
+  materialise the batch, so they have a lower default ceiling (Decision 035-046).
+- **Decision 035-034 — PostgreSQL destination in the database deployment.** Fixed, platform-generated
   statements in `crates/infra-database`: column and constraint discovery by fixed catalog queries,
   quoted identifiers checked against the discovered columns, `INSERT … ON CONFLICT (<key>) DO NOTHING`
   for `insert` and `… DO UPDATE SET` for `upsert`, all records in one transaction with 017 deadlines.
-  The key-backed statement is the declared, proven effect contract ADR-0035 decision 11 requires, so
+  The key-backed statement is the declared, proven effect contract Architecture decision 0035 decision 11 requires, so
   ambiguous commits are retried automatically.
-- **D035-035 — ClickHouse destination in the database deployment.** HTTPS over the workspace
+- **Decision 035-035 — ClickHouse destination in the database deployment.** HTTPS over the workspace
   `reqwest`; `INSERT INTO <db>.<table> (<columns>) FORMAT JSONEachRow` with
   `insert_deduplication_token = <effect key>`, `deduplicate_insert = 'enable'` and `async_insert = 0`
   (synchronous acknowledgement). The probe reads the table engine and deduplication settings from
@@ -317,94 +317,94 @@ is measured on this platform yet.
   first attempt is below the smaller of the declared and discovered window seconds minus a margin, and
   only for a table whose deduplication the probe confirmed; otherwise `OUTCOME_UNKNOWN`. Tested LTS:
   26.8.
-- **D035-036 — Object storage destination in the lake deployment.** NDJSON is encoded by the runner,
+- **Decision 035-036 — Object storage destination in the lake deployment.** NDJSON is encoded by the runner,
   Parquet by the host (PyArrow); the upload uses `object_store` 0.14 (features `aws`, `gcp`, `azure`)
   with `PutMode::Create`. The probe writes a probe object twice and expects the second create to be
   refused; a provider that does not refuse is marked `conditionalCreate: false`, and writes then use
   an existence check plus the `sagat-sha256` metadata comparison. Object name:
   `<prefix>/<workflow>/<destination>/dt=<run admission date, UTC>/<hex sha-256 of the effect key>.<ext>`.
-- **D035-037 — Broker stream destination through the engine's delivery pipeline.** *(Revised by D035-052 and D035-053.)* A new
+- **Decision 035-037 — Broker stream destination through the engine's delivery pipeline.** *(Revised by Decision 035-052 and Decision 035-053.)* A new
   `OutboundKind::StepOutput`; `webhook_deliveries` gain nullable `run_id` and `step_key` linking a
   delivery to its derived destination step; the source step's completion transaction inserts one
   delivery per record (`event_id` = UUID v5 of the effect key and record index) on a subscription
   whose purpose is `STEP_OUTPUT` (it receives no run events, as 020's `STREAM` sink requires); the
   dispatcher transaction that settles a step's last delivery completes or fails the derived step.
-  Kinds: NATS, Kafka, SQS (ADR-0025); Redis Streams once 033 merges (G035-017). Amends FR-035-042.
-- **D035-038 — Destination writes are derived nodes, root-only.** *(Policies revised by D035-055; derivation point by D035-054.)* Publication derives one node
+  Kinds: NATS, Kafka, SQS (Architecture decision 0025); Redis Streams once 033 merges (Gap 035-017). Amends Requirement 035-042.
+- **Decision 035-038 — Destination writes are derived nodes, root-only.** *(Policies revised by Decision 035-055; derivation point by Decision 035-054.)* Publication derives one node
   `<source>~d.<name>` (`NodeOrigin::Destination`, `steps.kind = 'DESTINATION'`) per synchronous
   destination, between the source and its successors, as `derive_companions` does for compensation.
-  The effect key is the source key plus `~d.<name>`. Following ADR-0036 decision 3, `icebergWrite`
+  The effect key is the source key plus `~d.<name>`. Following Architecture decision 0036 decision 3, `icebergWrite`
   nodes and destinations are refused inside structured bodies (forEach, while, repeatUntil, scopes) and
-  in continuation combinations until per-instance credential pins are proven (G035-019); amends
-  FR-035-034. Failure policies map to existing states: `hold` → step `WAITING`/`OPERATOR` with
+  in continuation combinations until per-instance credential pins are proven (Gap 035-019); amends
+  Requirement 035-034. Failure policies map to existing states: `hold` → step `WAITING`/`OPERATOR` with
   `RETRY_STEP` or `RESOLVE_STEP` (`SUCCEEDED`, or the new `SKIPPED`, valid only for destination
   steps); `fail` → step `FAILED` and the normal failure routing; `continue` → step `SKIPPED` with the
   failure receipt, and `RETRY_STEP` stays allowed on it while the run is not terminal (the effect key
   is unchanged, so a redrive cannot duplicate).
-- **D035-039 — Classification by declared record schema.** *(Superseded by D035-051.)* `icebergWrite` and each destination MAY
+- **Decision 035-039 — Classification by declared record schema.** *(Superseded by Decision 035-051.)* `icebergWrite` and each destination MAY
   declare a `recordSchema` with `x-sagat-classification`, a new member of 016's closed carrier set;
   undeclared fields are `pii`; a mapping from a source output field inherits that field's level from
   the source node's `outputSchema`. The ceiling check is static at publication and repeated at lease
   time against the pinned connection revision. A new domain function
   `classification::within(level, ceiling)` is added. Database results (017) are outside 016's
-  carriers (ADR-0036 decision 6), so their fields count as `pii`.
-- **D035-040 — Connection kinds and credentials.** `ConnectionConfig` gains `Iceberg`,
+  carriers (Architecture decision 0036 decision 6), so their fields count as `pii`.
+- **Decision 035-040 — Connection kinds and credentials.** `ConnectionConfig` gains `Iceberg`,
   `ObjectStorage` and `ClickHouse` variants (driver tags `iceberg`, `object_storage`, `clickhouse` in
   the existing `config` JSON; no new column). Every variant, PostgreSQL included, gains
   `egressCeiling` (default `internal`; existing revisions read as `internal`). `ResolvedDatabase`
   gains additive fields for the three new kinds; credentials keep the 017 two-phase OpenBao path.
-- **D035-041 — Fixtures** (pinned tags at least two weeks old): `rustfs/rustfs:1.0.1` (S3),
+- **Decision 035-041 — Fixtures** (pinned tags at least two weeks old): `rustfs/rustfs:1.0.1` (S3),
   `apache/iceberg-rest-fixture:1.10.1`, `quay.io/lakekeeper/catalog:v0.14.0` (REST with vended
   credentials), `apache/hive:standalone-metastore-4.2.1`, the repository's PostgreSQL image (JDBC/SQL
-  catalog), `motoserver/moto:5.2.4` (Glue, conflicts untestable — G035-012),
+  catalog), `motoserver/moto:5.2.4` (Glue, conflicts untestable — Gap 035-012),
   `fsouza/fake-gcs-server:1.56.1`, `mcr.microsoft.com/azure-storage/azurite:3.37.0` (blob endpoint
-  only — G035-013), `clickhouse/clickhouse-server:26.8.25.14`; images pinned by digest when added.
-- **D035-042 — Typed failures.** New codes join the closed `DatabaseFailure` set (both `code()` and
+  only — Gap 035-013), `clickhouse/clickhouse-server:26.8.25.14`; images pinned by digest when added.
+- **Decision 035-042 — Typed failures.** New codes join the closed `DatabaseFailure` set (both `code()` and
   `parse()`), the REST `ErrorCode` set for publication refusals, and `sdks/error-catalog.json`; the list
   is in contracts/errors.md, with a new test that pins the full set.
-- **D035-043 — Protocol minor.** The additive worker-protocol fields take the next free minor when this
+- **Decision 035-043 — Protocol minor.** The additive worker-protocol fields take the next free minor when this
   feature merges; 1.7 is claimed by drafts 020, 021, 025 and 026, so the number is assigned at merge
   and recorded in `SPECIFICATION-INDEX.md` (shared-concern registry).
-- **D035-044 — One migration**, timestamp `20270115000000_lake_destinations` (after every branch's
+- **Decision 035-044 — One migration**, timestamp `20270115000000_lake_destinations` (after every branch's
   latest, `20261225000000`): `steps.kind` accepts `DESTINATION`; `webhook_deliveries` gains `run_id`,
   `step_key` and the `STEP_OUTPUT` kind; subscriptions gain `purpose`; quota resources and permissions;
   `sagat_app` grants; storage classification of every new variable-size column.
-- **D035-045 — Ceilings** proposed in plan.md "Finite ceilings" (answers O035-003 as a proposal; the
+- **Decision 035-045 — Ceilings** proposed in plan.md "Finite ceilings" (answers Owner question 035-003 as a proposal; the
   owner approves the values).
-- **D035-046 — Lower default for materialising modes.** Overwrite and upsert default to 256 MiB of
-  record input per step (ceiling 2 GiB, D035-013) because they hold the batch in memory; append
+- **Decision 035-046 — Lower default for materialising modes.** Overwrite and upsert default to 256 MiB of
+  record input per step (ceiling 2 GiB, Decision 035-013) because they hold the batch in memory; append
   streams and defaults to 1 GiB.
-- **D035-047 — ADR-0071** records D035-026..030 and D035-038 as one decision (proposed).
+- **Decision 035-047 — Architecture decision 0071** records Decision 035-026..030 and Decision 035-038 as one decision (proposed).
 
 ### New gaps
 
-- **G035-012** — Glue commit conflicts cannot be tested locally: moto ignores `VersionId`; SC-035-004
+- **Gap 035-012** — Glue commit conflicts cannot be tested locally: moto ignores `VersionId`; Success criterion 035-004
   for Glue needs a real AWS account.
-- **G035-013** — Azurite has no ADLS Gen2 (DFS) endpoint; ADLS is tested through the blob endpoint
+- **Gap 035-013** — Azurite has no ADLS Gen2 (DFS) endpoint; ADLS is tested through the blob endpoint
   that PyIceberg's `adlfs` uses, and DFS-only accounts need a real storage account.
-- **G035-014** — RustFS support for `If-None-Match` is unverified; the probe decides per connection
-  (D035-036).
-- **G035-015** — Format v3 tables are refused until PyIceberg writes v3 (or the Java fallback lands).
-- **G035-016** — Merge-on-read preferences are not honoured; row-level changes are copy-on-write.
-- **G035-017** — Redis Streams broker destinations wait for feature 033 to merge.
-- **G035-018** — A client library that ignores the relay configuration would bypass D035-029 inside
+- **Gap 035-014** — RustFS support for `If-None-Match` is unverified; the probe decides per connection
+  (Decision 035-036).
+- **Gap 035-015** — Format v3 tables are refused until PyIceberg writes v3 (or the Java fallback lands).
+- **Gap 035-016** — Merge-on-read preferences are not honoured; row-level changes are copy-on-write.
+- **Gap 035-017** — Redis Streams broker destinations wait for feature 033 to merge.
+- **Gap 035-018** — A client library that ignores the relay configuration would bypass Decision 035-029 inside
   the operator-approved ranges; per-client canaries and the NetworkPolicy bound the risk.
-- **G035-019** — Destinations and `icebergWrite` are root-only (ADR-0036 decision 3).
-- **G035-020** — Neutralising PyIceberg's internal commit retry must be proven by T-commit-once
-  before the protocol of D035-030 is claimed.
+- **Gap 035-019** — Destinations and `icebergWrite` are root-only (Architecture decision 0036 decision 3).
+- **Gap 035-020** — Neutralising PyIceberg's internal commit retry must be proven by T-commit-once
+  before the protocol of Decision 035-030 is claimed.
 
 ## Review round 1 (2026-10-27)
 
-Independent read-only reviews of the plan, ADR-0071, the data model and the contracts: an
+Independent read-only reviews of the plan, Architecture decision 0071, the data model and the contracts: an
 `architecture-reviewer` (3 blocking, 9 should-fix, 7 minor) and a `security-reviewer` (3 high, 9 medium,
 6 low, 2 suspicions). Every finding was checked against the code it cites; all are accepted. The
-decisions below change the design; the contracts, data model, plan and ADR-0071 were updated in the
+decisions below change the design; the contracts, data model, plan and Architecture decision 0071 were updated in the
 same change.
 
-- **D035-048 — Each lake attempt runs in its own sandbox container** (supersedes D035-028; security
+- **Decision 035-048 — Each lake attempt runs in its own sandbox container** (supersedes Decision 035-028; security
   H1). A subprocess with the runner's UID, pod network and `/work` volume could read the runner's
   identity token, other attempts' records and relays. The host now runs in a per-attempt container
-  with a `lake` profile of the feature-005 container driver (ADR-0013): own user, pid, mount and
+  with a `lake` profile of the feature-005 container driver (Architecture decision 0013): own user, pid, mount and
   network namespaces; no network interface but loopback; read-only root; no capabilities;
   `no-new-privileges`; seccomp; cgroup `memory.max`, `pids.max` and CPU; a distinct UID; core dumps
   off; only the image's `/opt/sagat/lake`, the attempt directory and one Unix socket mounted. The
@@ -413,7 +413,7 @@ same change.
   start-up cost (1–3 s per attempt) is accepted. The exact co-location of the lake runner and the
   sandbox runner (one pod sharing an `emptyDir`, or a node-local socket) is fixed by spike T-isolation
   in I0, whose acceptance tests are the H1 scenarios; I1 cannot close before it passes.
-- **D035-049 — The relay is the only route, authenticated and over a Unix socket** (revises D035-029;
+- **Decision 035-049 — The relay is the only route, authenticated and over a Unix socket** (revises Decision 035-029;
   security H1, H2, L). The container has no route but a Unix socket in its attempt directory, served
   by the lake runner's relay and authenticated by a per-attempt token. An in-container forwarder, part
   of the pinned host program, exposes it as loopback ports to the client libraries. The relay allows
@@ -422,21 +422,21 @@ same change.
   allowed only if they match. TLS through the TCP relays is verified against the declared host name
   (psycopg `host=<name> hostaddr=127.0.0.1 sslmode=verify-full`; Thrift TLS `server_hostname`).
   Denied connections are counted and returned in the result for auditing.
-- **D035-050 — Catalog-supplied configuration is filtered** (security H2). The host accepts from the
+- **Decision 035-050 — Catalog-supplied configuration is filtered** (security H2). The host accepts from the
   REST `/v1/config` response and `LoadTable.config` only a closed allowlist of keys (warehouse,
   prefix, and the vended credential keys of the declared storage type); it pins `py-io-impl` and the
   FileIO implementation, refuses remote signing unless the connection declares it, sets
   `AWS_EC2_METADATA_DISABLED=true`, never uses ambient credential chains (GCS and Azure credentials
   are passed explicitly), and fails closed when credentials are missing. The allowlist is tested by a
   hostile-catalog fixture returning `py-io-impl`, `s3.endpoint`, `s3.proxy-uri` and signer settings.
-- **D035-051 — Record schemas are egress annotations, not disclosure carriers** (supersedes D035-039;
+- **Decision 035-051 — Record schemas are egress annotations, not disclosure carriers** (supersedes Decision 035-039;
   architecture B1). Making `recordSchema` a member of 016's carrier set would let a `public`
-  annotation downgrade a `pii` source field under ADR-0036 D283, and the reserved `sagat.database.*`
-  nodes are outside that set (ADR-0036 decision 6). The effective level of a written field is the
+  annotation downgrade a `pii` source field under Architecture decision 0036 Decision 283, and the reserved `sagat.database.*`
+  nodes are outside that set (Architecture decision 0036 decision 6). The effective level of a written field is the
   **stricter** of the level inherited from the source (`outputSchema`, 016) and any level the
   `recordSchema` declares; fields with neither are `pii`; database results are `pii`. A test proves
   that a `public` annotation cannot lower an inherited `pii` field.
-- **D035-052 — Broker destinations: inline sources only, a ceiling, and a payload by reference**
+- **Decision 035-052 — Broker destinations: inline sources only, a ceiling, and a payload by reference**
   (architecture B2, security H3 and M3, M8). Broker-stream destinations accept only `output`,
   `outputPath` or `inline` records (no blob or database-result source, so no object I/O inside the
   completion transaction). `STEP_OUTPUT` subscriptions gain `egressCeiling` (setting `pii` needs the
@@ -448,81 +448,81 @@ same change.
   delivery worker composes the body when it sends. Total delivery bytes per completion are capped (4
   MiB default, 16 MiB ceiling). The body uses the existing versioned event envelope with type
   `step.output.v1` rather than a new CloudEvents body.
-- **D035-053 — The engine, not the dispatcher, settles destination steps** (architecture B1). Under
-  ADR-0025 the delivery worker commits only delivery and subscription state, and steps belong to the
-  scheduler shard owner (ADR-0020). The dispatcher's settling transaction adds an outbox hint
+- **Decision 035-053 — The engine, not the dispatcher, settles destination steps** (architecture B1). Under
+  Architecture decision 0025 the delivery worker commits only delivery and subscription state, and steps belong to the
+  scheduler shard owner (Architecture decision 0020). The dispatcher's settling transaction adds an outbox hint
   `destination.delivery.settled`; the shard owner completes or fails the waiting destination step by
   reading the authoritative delivery rows, and a reconciliation scan finds `WAITING(DELIVERY)` steps
   whose deliveries are all terminal.
-- **D035-054 — Destination nodes are derived at parse, before region analysis, and never stored**
+- **Decision 035-054 — Destination nodes are derived at parse, before region analysis, and never stored**
   (architecture S1). They are part of the forward graph, so parallel joins and saga regions must see
   them; they belong to the source's saga region, and the `fail` policy is an ordinary forward-step
   failure in that region.
-- **D035-055 — Failure policies without reopening terminal steps** (architecture S2). `hold` →
+- **Decision 035-055 — Failure policies without reopening terminal steps** (architecture S2). `hold` →
   `WAITING(OPERATOR)`; `RETRY_STEP` (needs `run:operate`) or the existing `ReviewAction::Skip`, widened
   from compensation steps to destination steps (needs `saga:override`); no new `RESOLVE_STEP SKIPPED`.
   `continue` → terminal `SKIPPED` with the failure receipt; it is never reopened. A later redrive is
   an ad hoc destination execution (017 ad hoc admission) that reuses the destination's effect key, so
-  it cannot duplicate (amends FR-035-037). `OUTCOME_UNKNOWN` → `WAITING(OPERATOR)`, since a reserved
+  it cannot duplicate (amends Requirement 035-037). `OUTCOME_UNKNOWN` → `WAITING(OPERATOR)`, since a reserved
   activity cannot declare `reconcileWith`.
-- **D035-056 — Revert is a reserved compensation** (architecture S3). The workflow validation that
+- **Decision 035-056 — Revert is a reserved compensation** (architecture S3). The workflow validation that
   rejects reserved activities in `compensate_with` admits `sagat.database.iceberg.revert` for
   `icebergWrite` nodes only; the derived `~c` node uses the source node's connection pin (root path).
-- **D035-057 — Deployment profiles bind identities and activities** (architecture S4, security M2).
+- **Decision 035-057 — Deployment profiles bind identities and activities** (architecture S4, security M2).
   Each `DatabaseRunner` binding names a profile (`database` or `lake`). The server allows only that
   profile's activities, only once the negotiated minor includes them, and `ResolveDatabase` refuses a
   connection kind outside the profile. A runner offers the new activities only when the agreed minor
   includes them, so mixed versions keep working.
-- **D035-058 — Build separation** (architecture S5). `apps/database-runner` gains a `lake` cargo
+- **Decision 035-058 — Build separation** (architecture S5). `apps/database-runner` gains a `lake` cargo
   feature, built in a separate `cargo build` invocation for the `lake-runner` image, so feature
   unification cannot enable `object_store`'s `gcp` and `azure` in other binaries. The fitness check
   inspects `cargo tree -e features` for `control-plane` and `execution-engine`, not just crate edges.
-- **D035-059 — Rollout and rollback** (architecture S6, S7). `lake.enabled` gates admission as well as
+- **Decision 035-059 — Rollout and rollback** (architecture S6, S7). `lake.enabled` gates admission as well as
   publication. An older engine refuses runs whose version uses the feature with a typed
   `UNSUPPORTED_NODE` (tested). The down migration also refuses while any subscription has
   `purpose = 'STEP_OUTPUT'`.
-- **D035-060 — ClickHouse retries need both windows proven** (architecture S8, security M6). The
+- **Decision 035-060 — ClickHouse retries need both windows proven** (architecture S8, security M6). The
   writer reads the engine and deduplication settings at the start of every attempt, and records the
   table's per-partition maximum block number before the first insert. A retry is automatic only when
   both the elapsed time and the block-number delta since then are inside the windows; otherwise the
   outcome is unknown. Identifiers are matched against `system.tables` and `system.columns`; table and
   column names travel as `{name:Identifier}` query parameters with percent-encoding. The target
   database must be the connection's database (the IR field is removed).
-- **D035-061 — The runner's own HTTP clients follow the policy** (security M1, L). The `object_store`
+- **Decision 035-061 — The runner's own HTTP clients follow the policy** (security M1, L). The `object_store`
   and `reqwest` clients use a resolver backed by `NetworkPolicy::resolve`, `redirect::Policy::none()`,
   `no_proxy()` and explicit credentials only. IPv6 metadata addresses `fd00:ec2::254` and `fd20:ce::254`
   are added to `network.rs`'s prohibited set.
-- **D035-062 — Receipts and diagnostics are rebuilt, not passed through** (security M4, M5). The
+- **Decision 035-062 — Receipts and diagnostics are rebuilt, not passed through** (security M4, M5). The
   receipt schema forbids unevaluated properties; the runner rebuilds each receipt from typed fields.
   Host standard error is never stored or logged: only a closed exception class and a line count.
-- **D035-063 — Bounded decoding** (security M7). Limits on decoded bytes (8× the input ceiling), row
+- **Decision 035-063 — Bounded decoding** (security M7). Limits on decoded bytes (8× the input ceiling), row
   group size, metadata file size and manifest count, enforced by the host inside the container's
   `memory.max`.
-- **D035-064 — Object checksums are over the records, not the file** (architecture minor). Parquet
+- **Decision 035-064 — Object checksums are over the records, not the file** (architecture minor). Parquet
   bytes are not guaranteed to be identical across attempts, so the object metadata
   `sagat-records-sha256` holds the SHA-256 of the canonical NDJSON form of the mapped records, and
   `ALREADY_PRESENT` compares that value.
-- **D035-065 — Browse results are not run content** (security suspicion). Browse executions are ad
+- **Decision 035-065 — Browse results are not run content** (security suspicion). Browse executions are ad
   hoc runs with origin `CATALOG_BROWSE`. Run lists and reads exclude that origin for everyone. The
   browse endpoint returns the result only to the actor who started it, and keys a same-key replay by
   tenant, namespace and actor (another actor gets the same 404 as a missing browse). Tests check both.
-- **D035-066 — Authorization follows the code's role grants** (architecture B3). `database:write` is
+- **Decision 035-066 — Authorization follows the code's role grants** (architecture B3). `database:write` is
   admin-only, so publishing and ad hoc execution of Iceberg writes and of database-backed destinations
   are admin-only, as 017 writes are. Developers browse (`database:browse`, new) and probe
   (`database:use`). Broker destinations need `event:manage`. Retrying a destination needs
-  `run:operate`; skipping it needs `saga:override`. ADR-0071 records the permission-catalog change
-  (ADR-0036 decision 5: 48 → 49 as written; 52 → 53 on develop, amended by D035-071).
+  `run:operate`; skipping it needs `saga:override`. Architecture decision 0071 records the permission-catalog change
+  (Architecture decision 0036 decision 5: 48 → 49 as written; 52 → 53 on develop, amended by Decision 035-071).
 
 ### New gaps (review round 1)
 
-- **G035-021** — Bucket confinement to `warehouseLocations` cannot be enforced at the relay
+- **Gap 035-021** — Bucket confinement to `warehouseLocations` cannot be enforced at the relay
   (path-style S3 hides the bucket, and shared front ends allow domain fronting); it rests on the
   sandboxed host and on credentials scoped to the declared prefixes. The probe tries one write outside
   the prefix and warns if it is allowed, and the runbook requires prefix-scoped credentials.
-  *2026-11-09 (D035-150):* the Iceberg probe is read-only and does not try the write; the warning belongs to the object-storage probe (US07). For an Iceberg connection the runbook's control
+  *2026-11-09 (Decision 035-150):* the Iceberg probe is read-only and does not try the write; the warning belongs to the object-storage probe (User story 035-07). For an Iceberg connection the runbook's control
   is the only one against an over-broad credential.
-- **G035-022** — The co-location mechanism of D035-048 is unproven until spike T-isolation passes.
-- **G035-023** — Python supply chain: pip and setuptools are removed from the runtime image,
+- **Gap 035-022** — The co-location mechanism of Decision 035-048 is unproven until spike T-isolation passes.
+- **Gap 035-023** — Python supply chain: pip and setuptools are removed from the runtime image,
   `pip-audit` runs on a schedule as well as on bumps, and an SBOM is published with the image.
 
 ## Review round 2 — verification (2026-10-27)
@@ -531,23 +531,23 @@ A read-only verification pass checked the six blocking and high findings of roun
 three partly. It found ten new contradictions introduced by the revision. All were fixed in the same
 change:
 
-- **D035-067 — Credentials reach the container over the relay**, not through the sandbox runner's
+- **Decision 035-067 — Credentials reach the container over the relay**, not through the sandbox runner's
   start request. The lake runner writes a per-attempt token file into the attempt directory, and the
   host authenticates on the relay socket and reads its request line there. The start request carries
   no credential.
-- **D035-068 — Broker destination retry and redrive.** A broker step has no activity, so `RETRY_STEP`
+- **Decision 035-068 — Broker destination retry and redrive.** A broker step has no activity, so `RETRY_STEP`
   under `hold` returns it to `WAITING(DELIVERY)`. The shard owner re-inserts any missing delivery
   idempotently (unique on subscription and `event_id`, from the retained payload digest), the operator
-  redrives dead deliveries with the ADR-0025 action, and T11 settles it again. Under `continue` the
+  redrives dead deliveries with the Architecture decision 0025 action, and T11 settles it again. Under `continue` the
   step stays `SKIPPED` and the redrive is the delivery redrive alone.
-- **D035-069 — Retrying an unknown outcome needs `saga:override`.** That matches
+- **Decision 035-069 — Retrying an unknown outcome needs `saga:override`.** That matches
   `crates/application/src/runs.rs`, which already requires it for waiting steps whose outcome may have
   happened. `run:operate` covers only retrying a failed destination. The authorization matrix,
-  FR-035-045, the data model and the contracts now agree.
+  Requirement 035-045, the data model and the contracts now agree.
 
 The other fixes were wording:
 
-- ADR-0071 names its departures from ADR-0036 decision 6, ADR-0033, ADR-0010 and ADR-0013.
+- Architecture decision 0071 names its departures from Architecture decision 0036 decision 6, Architecture decision 0033, Architecture decision 0010 and Architecture decision 0013.
 - The record-schema description and the "undeclared" wording are corrected.
 - The error description now covers every broker cap.
 - The quickstart's list of admin-published destinations is complete.
@@ -556,34 +556,34 @@ The other fixes were wording:
 
 ## Implementation start (2026-11-02)
 
-- **D035-070 — Owner gates of T035-001.** On 2026-11-02 the owner accepted ADR-0071, approved the
-  "Finite ceilings" table of plan.md as written (answers O035-003; the values are now D035-045 as
+- **Decision 035-070 — Owner gates of Task 035-001.** On 2026-11-02 the owner accepted Architecture decision 0071, approved the
+  "Finite ceilings" table of plan.md as written (answers Owner question 035-003; the values are now Decision 035-045 as
   approved, not proposed), confirmed `hold` as the default failure policy of synchronous destinations
-  (answers O035-004, confirms D035-023) and decided that 020's `OBJECT_STORAGE` and `CLICKHOUSE` sinks
-  reference the new 017 connection kinds (answers O035-005). The record is
-  `docs/project/owner-decisions.md`, 2026-11-02, items 1–4. O035-002 stays open and does not block I0–I1.
-  Developers may not publish writes: D035-066 and ADR-0036 decision 5 stand.
-- **D035-071 — Reserved numbers re-checked against `origin/develop` `df59eb0e` (T035-002).**
+  (answers Owner question 035-004, confirms Decision 035-023) and decided that 020's `OBJECT_STORAGE` and `CLICKHOUSE` sinks
+  reference the new 017 connection kinds (answers Owner question 035-005). The record is
+  `docs/project/owner-decisions.md`, 2026-11-02, items 1–4. Owner question 035-002 stays open and does not block I0–I1.
+  Developers may not publish writes: Decision 035-066 and Architecture decision 0036 decision 5 stand.
+- **Decision 035-071 — Reserved numbers re-checked against `origin/develop` `df59eb0e` (Task 035-002).**
   - Migration `20270115000000_lake_destinations` still sorts after every branch's latest migration;
-    the latest is now `20261231000000_capacity_worker_membership_indexes` (D035-044 named
+    the latest is now `20261231000000_capacity_worker_membership_indexes` (Decision 035-044 named
     `20261225000000`).
-  - ADR-0071 is still the only ADR with this number. ADR-0072..0076 are taken by features 036, 033,
+  - Architecture decision 0071 is still the only ADR with this number. Architecture decision 0072..0076 are taken by features 036, 033,
     034, the capacity work and 037.
   - The permission catalog has **52** entries on develop (`crates/domain/tests/identity.rs`,
     `Permission::ALL.len()`), not 48. `database:browse` makes it **53**. Every "48 → 49" in this
-    feature (D035-066, plan.md, data-model.md, T035-011) now reads "52 → 53"; the grants do not change.
+    feature (Decision 035-066, plan.md, data-model.md, Task 035-011) now reads "52 → 53"; the grants do not change.
   - `PROTOCOL_MINOR` is 6 in `crates/application/src/worker.rs`, as the plan assumed. The 035 fields
-    still take the next free minor when the feature merges (D035-043).
-- **D035-072 — The independent reader needs two crates, and three advisories are ignored with a written
+    still take the next free minor when the feature merges (Decision 035-043).
+- **Decision 035-072 — The independent reader needs two crates, and three advisories are ignored with a written
   reason.** `iceberg` 0.10.1 has no storage features (`default = []`): S3 access lives in the sibling
-  crate `iceberg-storage-opendal` 0.10.1 (feature `opendal-s3`). T035-005 named only `iceberg`; the
+  crate `iceberg-storage-opendal` 0.10.1 (feature `opendal-s3`). Task 035-005 named only `iceberg`; the
   reader therefore declares both, as dev-dependencies of `sagat-tests` only, and
   `scripts/check-architecture.py` refuses any `iceberg*` dependency of another package, of any kind
   (negative tests in `scripts/tests/test_check_architecture.py`). The two crates add 94 crates to
   `Cargo.lock`; no existing crate changes version (18 crates gain a second, older version beside the
   current one). They make `cargo audit --deny warnings` fail on three advisories, which the owner
-  decided on 2026-11-02 ("Ignorar os 3, documentados") to ignore until 2026-12-02: G035-024.
-- **G035-024 — Advisories reached only through the test-only Iceberg reader.**
+  decided on 2026-11-02 ("Ignorar os 3, documentados") to ignore until 2026-12-02: Gap 035-024.
+- **Gap 035-024 — Advisories reached only through the test-only Iceberg reader.**
   RUSTSEC-2026-0194 and RUSTSEC-2026-0195 (`quick-xml` 0.39.4, severity 7.5: quadratic run time on
   duplicate-attribute checks, and unbounded namespace allocation in `NsReader`), pulled in by
   `opendal-core` 0.57.0 and `opendal-service-s3` 0.57.0 under `iceberg-storage-opendal`; both fixes
@@ -595,14 +595,14 @@ The other fixes were wording:
   "2 vulnerabilities found, 1 denied warning" without them; the lockfile before the change passed.
   *Exit condition:* remove the ignores when opendal moves to `quick-xml` >= 0.41 and parquet drops
   `paste`; re-evaluate on 2026-12-02.
-- **G035-025 — RustFS reports healthy before its storage layer is ready.** `GET /health` answers 200 while a bucket
+- **Gap 035-025 — RustFS reports healthy before its storage layer is ready.** `GET /health` answers 200 while a bucket
   request still gets `503 Service not ready: waiting for storage_quorum`. A first `tests/support/lake.rs` waited for
   `/health` and failed in 1 of 4 runs of the container case. `LakeAdmin::create_bucket` now waits for that 503 and for
   no other refusal, under `bounded::within` (a store that never becomes ready ends the stage in a named panic).
   Evidence: `create_bucket_waits_while_the_store_says_it_is_not_ready` (three 503s, then the bucket) failed first with
   the production message; 12 consecutive runs of `integration_iceberg_writes` passed afterwards. *Exit condition:*
   none while RustFS is the S3 fixture; the same wait applies to any fixture that reports health early.
-- **G035-026 — One unexplained failure of a lake fixture, and the diagnosis added to catch the next.** In 1 of 12
+- **Gap 035-026 — One unexplained failure of a lake fixture, and the diagnosis added to catch the next.** In 1 of 12
   consecutive runs of `integration_iceberg_writes` (with two container cases running at once) the case
   `the_admin_creates_a_table_the_catalog_can_load` panicked at the lookup of the REST fixture's mapped port, right
   after `start()` returned; the panic text was not kept, so the cause is not known. 24 and then 30 consecutive runs
@@ -615,7 +615,7 @@ The other fixes were wording:
   checks the three facts; two mutations of the diagnosis (log dropped, state always "failed") each failed it.
   *Exit condition:* if the failure returns, its panic now names the cause; record it here and fix that cause. Close
   this gap after the lake fixtures have run in CI without a failure for a release cycle.
-- **D035-073 — What the contract tests of T035-007 pin, where the task text was imprecise.** Amended here, not
+- **Decision 035-073 — What the contract tests of Task 035-007 pin, where the task text was imprecise.** Amended here, not
   reinterpreted in silence (specs/AGENTS.md). Decided by: delegate.
   - *Samples.* The fourteen IR and five receipt samples of planning were checked in a scratch directory and never
     saved, so they are written again: 8 whole workflow documents under `tests/contract/iceberg-writes/fixtures/ir/valid`
@@ -624,7 +624,7 @@ The other fixes were wording:
   - *`GET /database-drivers`* exists since feature 017 (`listDatabaseDrivers`, `x-implemented: '017'`). 035 widens the
     `DatabaseDriverList` schema to the four drivers and the operation keeps its marker; the operations that carry
     `x-implemented: '035'` are the two catalog-browse operations.
-  - *Markers (amended again at T035-008).* The two catalog-browse operations are merged before any route serves them.
+  - *Markers (amended again at Task 035-008).* The two catalog-browse operations are merged before any route serves them.
     `tests/AGENTS.md` fixes the convention: a planned operation carries `x-planned`, a built one `x-implemented`, and
     the cross-tenant battery attacks every `x-implemented` operation live and lists the others by name. They therefore
     carry `x-planned: '035'` and are listed in the battery's operations not built yet; the task that adds a route flips
@@ -638,16 +638,16 @@ The other fixes were wording:
     for it; it was removed as a duplicate, and the new messages joined `worker.baseline.json` (344 lines added, none
     removed).
   - *Errors.* Each code of the table in errors.md is an entry of `sdks/error-catalog.json` with the table's retry flag
-    (D035-042); that needs a typed constant in each of the six SDKs, whose own tests require one per code, so it is
-    T035-024's work and not the contract merge's (done on 2026-11-05: the 25 entries are in the catalog and every SDK
+    (Decision 035-042); that needs a typed constant in each of the six SDKs, whose own tests require one per code, so it is
+    Task 035-024's work and not the contract merge's (done on 2026-11-05: the 25 entries are in the catalog and every SDK
     has its constants). Each refusal reason (the `VALIDATION_FAILED` reasons, `UNSUPPORTED_NODE`, `CREDENTIAL_IN_URI`) is written
     in the OpenAPI `Error` schema, where the reasons of the existing codes are; a reason refines a code and is not a
     new `Error.code`. The existing step failure codes of 017 (`DATABASE_*`) are not in the catalog today, so the table's
-    `OUTCOME_UNKNOWN` joins it with the new ones; T035-024 chooses the entry shape.
+    `OUTCOME_UNKNOWN` joins it with the new ones; Task 035-024 chooses the entry shape.
   - *Placement.* The loop and `chainPolicy` refusals of `database` are made by the publication codec, not by the JSON
     Schema, so the schema cases cover the root-only rule (a body refuses `icebergWrite` and `destinations`) and the
-    codec rules stay with the domain tests (T035-009..).
-- **D035-074 — Who may set the `pii` egress ceiling, and where that is checked.** FR-035-005 says only a holder of
+    codec rules stay with the domain tests (Task 035-009..).
+- **Decision 035-074 — Who may set the `pii` egress ceiling, and where that is checked.** Requirement 035-005 says only a holder of
   the reveal grant of the namespace. Decided by: delegate (found by an independent review of PR #95: the domain rule
   existed with no caller, so nothing enforced it).
   - *Where.* In `write_connection`, in the transaction that writes the revision, by
@@ -662,8 +662,8 @@ The other fixes were wording:
     `payload:reveal-pii` (403), as disclosure refuses. It is not 404 (the actor does manage connections, so nothing
     is hidden) and not 409 (the state of the resource is not the cause).
   - *Reach.* Only the store and the service can set a ceiling today; the REST body still refuses the field
-    (G035-027 item 7), so the grant check is reached through the application service until the connections work of
-    US01 opens the field.
+    (Gap 035-027 item 7), so the grant check is reached through the application service until the connections work of
+    User story 035-01 opens the field.
   - *Evidence.* `egress_ceiling_needs_the_reveal_grant` (integration_database_connections, real PostgreSQL): seen
     failing first, with the store accepting a `pii` write by an admin who held no grant (`main.rs:703`, revision 1
     stored at `pii`). After the fix `integration_database_connections` passes 7 of 7, and 7 of 7 with
@@ -671,19 +671,19 @@ The other fixes were wording:
     scenario at the pause that follows the revocation (`main.rs:797`); it was restored. The REST body still refusing the
     field and the response not carrying it are pinned by two unit tests in `dto_database.rs` (each failed under its
     own mutation), and the stored shape of a revision written before the feature by a golden in `infra-postgres`.
-- **D035-075 — Every catalog browse is one audit row.** `contracts/connections.md` says every browse is audited. The
+- **Decision 035-075 — Every catalog browse is one audit row.** `contracts/connections.md` says every browse is audited. The
   first version of `AuditAction::DatabaseCatalogBrowsed` collapsed repeats like the denial actions do, which would have
   hidden how much of a catalog someone walked. None of the three actions of the lake (`database.catalog_browsed`,
   `destination.decided`, `iceberg.revert_requested`) collapses; the volume of browse rows is bounded by the browse limit
-  of the API (30 a minute for an actor, D035-066), not by a dedupe. Decided by: delegate (found by an independent
+  of the API (30 a minute for an actor, Decision 035-066), not by a dedupe. Decided by: delegate (found by an independent
   review of PR #95). Evidence: `the_audit_actions_of_the_lake_have_stable_names_and_none_collapses_repeats`
   (domain, `tests/audit.rs`).
-- **D035-076 — Configuration hygiene: where the hostile catalog lives, and what the filter accepts.** T035-018 and
-  T035-033, amended here and not reinterpreted in silence (specs/AGENTS.md). Decided by: delegate.
+- **Decision 035-076 — Configuration hygiene: where the hostile catalog lives, and what the filter accepts.** Task 035-018 and
+  Task 035-033, amended here and not reinterpreted in silence (specs/AGENTS.md). Decided by: delegate.
   - *Placement.* The hostile catalog is `runners/lake/tests/hostile_catalog.py`, not `tests/fixtures/lake/hostile-catalog/`
     as the task says. `scripts/select-test-targets.py` treats a file under `tests/` that no target owns as shared by
     the suites, so a fixture there would turn a change to the lake runtime into a run of every target (Constitution
-    4.1.0, CI gates). Next to the runtime it stays inside the lake gate, and the Rust canaries of T035-031 start it from
+    4.1.0, CI gates). Next to the runtime it stays inside the lake gate, and the Rust canaries of Task 035-031 start it from
     there. It serves over real HTTP on the loopback, so a test parses the JSON a client receives.
   - *Allowlist.* From `/v1/config`: `warehouse` and `prefix` only, the overrides over the defaults. From
     `LoadTable.config`: the vended credential keys of the declared storage type, and only when the connection declares
@@ -710,13 +710,13 @@ The other fixes were wording:
     scheme check, an uncounted denial, an unchecked catalog prefix, an unchecked ADLS authority, an unbounded warehouse
     value, undeclared vended credentials, user info in an S3 prefix, an unconfined warehouse. Two survived the first
     tests (the ADLS authority and the length of a warehouse value); each has a test now and none survives.
-- **D035-077 — What the `sagat.lake.v1` codec accepts, and what it leaves to later tasks.** T035-017 and T035-032 (the
+- **Decision 035-077 — What the `sagat.lake.v1` codec accepts, and what it leaves to later tasks.** Task 035-017 and Task 035-032 (the
   Rust half). Decided by: delegate.
   - *Heartbeats.* The contract says at most one a second. The runner measures when a line arrived, and a socket
     delivers late lines in a burst, so a window of one second holds two lines (the one on time and one of slack) and a
     third is a flood (`HeartbeatFlood`). The time comes in as an argument, so no test sleeps.
   - *One result.* A second result, or any line after the result, is `LineAfterResult`; a host that closes without one is
-    `NoResult`; a line over 1 MiB is `LineTooLong` (**16 KiB since D035-110**). The attempt driver reads the socket a line at a time
+    `NoResult`; a line over 1 MiB is `LineTooLong` (**16 KiB since Decision 035-110**). The attempt driver reads the socket a line at a time
     under that bound.
   - *The result line.* Exactly `{"receipt": …, "relayDenials": n}` or `{"failure": …, "relayDenials": n}`; any other set of
     members is `UnknownMember`, and a count that is not an integer from 0 to 2^32-1 is `Malformed`. Every
@@ -732,7 +732,7 @@ The other fixes were wording:
     the reasons of each code arrive with the check that raises it (`ICEBERG_UNSUPPORTED_TABLE` names none today).
   - *The request.* The envelope (`protocol`, `operation`, `effectKey`, `firstAttemptStartedAt`, `relay`) is typed and a body
     cannot override it. The body of each operation (the pinned connection with its credentials, the table, the mode, the
-    limits) is an open map for now: its typed builder comes with the task that adds the operation (US01 and US02), and
+    limits) is an open map for now: its typed builder comes with the task that adds the operation (User story 035-01 and User story 035-02), and
     the Iceberg connection model does not exist yet. That is a pending decision and not a design. The token and the body
     are never shown by `Debug`.
   - *Standard error.* Reduced to a closed `ExceptionClass` and a line count; the text is not kept. The class is the last
@@ -744,13 +744,13 @@ The other fixes were wording:
     imports). 25 mutations of the codec were applied one at a time and all are caught; the first run let one survive
     (an object-storage receipt that accepts unknown fields: the test only tried the Iceberg receipt) and a test now
     covers both kinds.
-- **D035-078 — The relay's wire protocol and policy.** T035-016 and T035-030 (the Rust half), which left the wire format to
+- **Decision 035-078 — The relay's wire protocol and policy.** Task 035-016 and Task 035-030 (the Rust half), which left the wire format to
   the implementation. Decided by: delegate.
   - *Wire.* One connection per tunnel to the attempt's Unix socket. Line 1 is `SAGAT-RELAY/1 <token>`; anything else, or a
     wrong token, a preface over 256 bytes or one that is late, closes the connection with no reply, so a process that is
     not the attempt's host learns nothing. Line 2 is `CONNECT host:port HTTP/1.1` with its headers (an HTTP proxy tunnel)
     or `TCP <name>` (a mapping the connection declared, for Hive and a catalog database). `CONTROL`, the conversation of
-    `sagat.lake.v1`, is served by the attempt driver (T035-035) and is refused here. Replies: `200`, `403`, `502` or `400`
+    `sagat.lake.v1`, is served by the attempt driver (Task 035-035) and is refused here. Replies: `200`, `403`, `502` or `400`
     with no body for a tunnel; `OK` or `DENIED` for a mapping. A reply never repeats the target. The request is read a byte
     at a time and no more than 8 KiB, so bytes a client sends right behind the request reach the destination.
   - *Policy, in this order.* The name (a host and port the connection declared, or an S3 regional endpoint of its region
@@ -763,8 +763,8 @@ The other fixes were wording:
   - *Evidence.* `cargo test -p sagat-infra-lake`: 34 relay cases, written first; clippy `-D warnings` clean. 24 mutations of
     the first version, all caught (one survived the first run because a test case ended the request in a way that was
     refused for another reason; the case now isolates the rule).
-- **D035-079 — What the independent security review of the relay changed.** An independent read of `relay.rs` found seven
-  things; four were fixed with tests, one hardened, two are left to the attempt driver (G035-029). Decided by: delegate.
+- **Decision 035-079 — What the independent security review of the relay changed.** An independent read of `relay.rs` found seven
+  things; four were fixed with tests, one hardened, two are left to the attempt driver (Gap 035-029). Decided by: delegate.
   - *The relay was open by default.* `RelayConfig::new` took no list of networks, so a driver that forgot `with_deny` let a
     tenant point a declared name at the cluster's own addresses (a service IP, the PostgreSQL pod). The operator's allowed
     networks are now a required argument, as for the managed database executor: an address outside them is refused and an
@@ -785,8 +785,8 @@ The other fixes were wording:
     counter, an unbracketed authority, a zero limit, mapping names, a short token, any character in a token, a constant
     token), all caught. The gaps the reviewer listed in the tests were closed: an IPv4-mapped answer is connected to as
     IPv4, a mapped metadata address through a mapping is refused, spellings of an undeclared name are refused.
-- **D035-080 — The Iceberg connection: one document from the API to the database, and a SQL step never uses it.** T035-038,
-  T035-041, T035-042 and the REST half of T035-043. Decided by: delegate.
+- **Decision 035-080 — The Iceberg connection: one document from the API to the database, and a SQL step never uses it.** Task 035-038,
+  Task 035-041, Task 035-042 and the REST half of Task 035-043. Decided by: delegate.
   - *The type.* `ConnectionConfig::Iceberg(Box<IcebergConfig>)` in `crates/domain/src/database/iceberg.rs`, member by
     member the `IcebergConnectionConfig` schema of the OpenAPI contract: the four catalogs, the three storage types, the
     prefixes, the modes (`append` by default), the two secret references, the ceiling and the limits. Every rule of
@@ -796,20 +796,20 @@ The other fixes were wording:
     namespace (`requires_development()`, enforced where PostgreSQL's plaintext already is, in the transaction that
     writes the revision). A Hive metastore with `tls: none` is for a deployment that allows it
     (`uses_unauthenticated_metastore()`): `ConnectionService` refuses it with `UNAUTHENTICATED_METASTORE_NOT_ALLOWED`
-    unless `with_unauthenticated_metastore_allowed(true)`, and nothing sets that yet (G035-030).
+    unless `with_unauthenticated_metastore_allowed(true)`, and nothing sets that yet (Gap 035-030).
   - *A SQL step never uses a lake connection.* `secret()` and `limits()` were the accessors of a PostgreSQL connection;
     they are `sql_secret()` and `sql_limits()`, which are `None` for a lake connection, and every SQL path answers that
     the connection is unavailable: admission (a published `database` step that names it is `NotFound`, as an unknown
     connection is), the execution of a step, the managed executor, the SQL runner and the gRPC answer of the SQL profile.
-    The lake profile answers a lake connection (T035-044).
+    The lake profile answers a lake connection (Task 035-044).
   - *Stored and shown as the same document.* The stored form is the contract's document (the egress ceiling only when it
     is not the default, the modes in the order written); the reader ignores a member it does not know and checks every
     rule again, so a document that breaks one is corrupt and is not used. The REST body is `deny_unknown_fields` at every
     level, and `type` selects the one member that may be present.
   - *Both secrets, and the ceiling.* `write_connection` locks and checks every secret the connection names (one for
-    PostgreSQL, a catalog's and a storage's for Iceberg) for OpenBao authority, and the `pii` check of D035-074 applies to
+    PostgreSQL, a catalog's and a storage's for Iceberg) for OpenBao authority, and the `pii` check of Decision 035-074 applies to
     both kinds. `egressCeiling` is part of the REST body of both kinds and the response omits `internal`, which closes
-    G035-027 item 7.
+    Gap 035-027 item 7.
   - *Refusals.* `AppError::InvalidConnection { reason }` is a `422 VALIDATION_FAILED` whose `details.reason` is the closed
     name, with one sentence of advice for each of the fourteen reasons; the message never repeats a value.
   - *Evidence.* `cargo test` of the domain, application, API, store, executor and gRPC crates: 91 suites, 0 failed. The
@@ -818,24 +818,24 @@ The other fixes were wording:
     `SAGAT_TEST_AS_RUNTIME_ROLE=1`, with a new scenario (`lake.rs`) against real PostgreSQL and OpenBao: the stored
     document, the retry, the audit row, another tenant's 404, a missing secret writing nothing, a SQL step refused,
     plaintext by environment, the `pii` grant, and the history of a paused connection.
-- **D035-081 — The container's side: the forwarder, the host skeleton and how it is started.** T035-030 (the forwarder)
-  and T035-032 (the host skeleton). Decided by: delegate.
+- **Decision 035-081 — The container's side: the forwarder, the host skeleton and how it is started.** Task 035-030 (the forwarder)
+  and Task 035-032 (the host skeleton). Decided by: delegate.
   - *The entry point.* `lake-runtime.md` says `python3 -I -X utf8 /opt/sagat/lake/host.py`, but the image holds the package at
-    `/opt/sagat/lake/sagat_lake/` and T035-032 names `sagat_lake/host.py`. The host is started as
+    `/opt/sagat/lake/sagat_lake/` and Task 035-032 names `sagat_lake/host.py`. The host is started as
     `python3 -I -X utf8 /opt/sagat/lake/sagat_lake/host.py --attempt-dir /work/<attempt-id>`. `-I` ignores `PYTHONPATH` and
     does not put the script's directory on the path, so the file puts its package's parent on `sys.path` itself, once, when it is
     run as a script; a test starts the real process isolated to prove it. The text of the contract is amended with the
-    contract-touching PR that follows (G035-031), because a contract file selects every suite.
+    contract-touching PR that follows (Gap 035-031), because a contract file selects every suite.
   - *The control conversation.* After the relay's first line, the host sends `CONTROL`; the lake runner answers with the one
     request line; the host writes its heartbeat lines and its one result line on the same connection and closes it. The
     token is read from `relay.token` in the attempt directory and has the shape the relay checks (32 to 128 of `A-Z a-z 0-9
-    - _`). The Rust relay refuses `CONTROL` today, since the attempt driver serves it (T035-035).
+    - _`). The Rust relay refuses `CONTROL` today, since the attempt driver serves it (Task 035-035).
   - *What the host does and does not do.* `PR_SET_DUMPABLE=0` is the first action, even for a bad argument list. The request is
     read to at most 4 MiB, counting the payload and not its newline, and a line that never ends is refused as soon as it passes
     the bound; 30 s is the wait for it. A heartbeat is written every second while an operation works, never after the result.
     The host serves no operation yet, and a request for one is `LAKE_HOST_PROTOCOL`. An exception no operation expected is
     `WORKER_ERROR` and writes only the name of its class to standard error. `relayDenials` is always 0: the count is the
-    runner's, which owns the relay (G035-028).
+    runner's, which owns the relay (Gap 035-028).
   - *Failures cannot carry text.* `Failure` refuses a code, a column or a reason the runner would refuse, so a bug cannot
     produce a result line that fails the whole attempt as a protocol break.
   - *The forwarder.* One HTTP proxy port and one TCP port per declared mapping, on `127.0.0.1` with ports the system chooses.
@@ -846,8 +846,8 @@ The other fixes were wording:
     `ruff format --check` and `mypy` (strict) clean. Written first and seen failing. 22 mutations of the forwarder, the host and
     the failures are all caught; the first run let two survive (nothing pinned the request bound apart from the length check, and
     the length check counted the newline, which a test of the exact boundary now covers). The relay is a double that speaks the
-    bytes of the Rust one (`tests/relay_double.py`); the real clients through the real relay are T035-031.
-- **G035-027 — Places where the contract fragments do not yet fit the canonical shapes or the code.** Found while writing
+    bytes of the Rust one (`tests/relay_double.py`); the real clients through the real relay are Task 035-031.
+- **Gap 035-027 — Places where the contract fragments do not yet fit the canonical shapes or the code.** Found while writing
   the contract tests; none is pinned by a test yet, each is settled by the task that implements it.
   1. `connections.md` names `ConnectionProbeResult.checks[]`, but the canonical OpenAPI has no such schema: the probe
      returns a `Run` and `DatabaseConnectionProbe` is the latest-probe read. The schema to extend is chosen with the
@@ -856,70 +856,70 @@ The other fixes were wording:
      one to eight items of `run.finished`. `events` must become optional for that purpose, or the purpose must be
      refused with events; the subscription task decides.
   3. The ClickHouse destination "declares only the table" while `tableIdentifier` requires a namespace; the samples
-     use `target.relation`, which the fragment allows. The T035-008 merge states which of the two is canonical.
+     use `target.relation`, which the fragment allows. The Task 035-008 merge states which of the two is canonical.
   4. The fragment says every root-level output-producing node gains `destinations`, without listing them. The merge
      adds the property to the two kinds the contract tests cover, `activity` and `database`. `script`, `child` and
      `icebergWrite` itself are undecided: `icebergWrite` refuses the property (its definition is closed), and the
      schema does not read it on a `script` or `child` node (open objects), so only the codec stops it there, as it
      does on every node until the domain parses destinations.
   5. connections.md widens `operateRun` and adds a redrive through `database-executions` for `DESTINATION` steps. Both
-     change existing operations, so they are merged with the step kind (the destination tasks), not at T035-008, which
+     change existing operations, so they are merged with the step kind (the destination tasks), not at Task 035-008, which
      keeps the 170 existing operations byte-identical.
   6. The Studio lists a lake connection by its driver and offers neither the PostgreSQL form nor a probe for it, because
      `DatabaseConnection.config` is now a union; the kind-specific forms are the Studio tasks of the feature.
-  7. *Closed in D035-080.* The OpenAPI allows `egressCeiling` on a PostgreSQL connection and the REST body now takes it,
-     for both kinds; the store checks the reveal grant for `pii` (D035-074).
+  7. *Closed in Decision 035-080.* The OpenAPI allows `egressCeiling` on a PostgreSQL connection and the REST body now takes it,
+     for both kinds; the store checks the reveal grant for `pii` (Decision 035-074).
   8. `DatabaseFailure::retryable()` (the retry flag of the table of failure codes) has no production reader yet; the
      pin tests keep it equal to `contracts/errors.md`, and the retry decision of the lake and destination steps is
      the first reader (the lake driver and destination tasks, which map a step failure to a retry).
   *Exit condition:* each is closed by the task that implements the operation, with a test.
-- **G035-028 — Where the host reports its configuration denials.** `Hygiene.denied` counts what the filter refused by a
+- **Gap 035-028 — Where the host reports its configuration denials.** `Hygiene.denied` counts what the filter refused by a
   closed kind (`key_not_allowed`, `location_not_allowed`, `credential_missing`), but the result line of `sagat.lake.v1`
   has one count, `relayDenials`, which is the relay's, and an extra field is `LAKE_HOST_PROTOCOL`. So nothing carries the
-  host's count to the runner's audit and metrics yet. Pending decision, taken with the codec (T035-032): add a typed
+  host's count to the runner's audit and metrics yet. Pending decision, taken with the codec (Task 035-032): add a typed
   `hygieneDenials` object to the result line (a change to `lake-runtime.md` and to the codec tests), or fold the count
   into `relayDenials` and lose the kind. A location or credential denial already fails the attempt with its code; the
-  dropped keys are the part that would be invisible. *Exit condition:* T035-032 decides and a test shows the count
+  dropped keys are the part that would be invisible. *Exit condition:* Task 035-032 decides and a test shows the count
   reaching the audit.
-- **G035-029 — What the attempt driver must do with the relay.** The relay is a library until the driver (T035-035) builds it
+- **Gap 035-029 — What the attempt driver must do with the relay.** The relay is a library until the driver (Task 035-035) builds it
   from a pinned connection; these are the review's findings that only the driver can close, each with the test that
   closes it. (1) Pass the operator's allowed networks and the platform's state networks from the deployment, and never
   an unconditional `0.0.0.0/0`. (2) Set `development(true)` only from the deployment's development profile, since it
   allows the loopback interface. (3) Create the socket in a directory only the runner and the slot's user can reach, set
   `with_peer_uid` to the slot's user id, and write `relay.token` mode 0400 from `RelayToken::generate`. (4) The container's
-  forwarder (`runners/lake/sagat_lake/forwarder.py`, T035-030) is not written. (5) Reading the request a byte at a time
+  forwarder (`runners/lake/sagat_lake/forwarder.py`, Task 035-030) is not written. (5) Reading the request a byte at a time
   costs up to 8 K system calls per connection; the connection limit and the handshake timeout bound it, and a buffered
-  reader that hands its unread bytes to the tunnel would be cheaper. *Exit condition:* closed by T035-035 and T035-030
-  with the integration tests of T035-031.
-- **G035-030 — What the Iceberg connection leaves open.** (1) The OpenAPI pattern of `warehouseLocations`,
+  reader that hands its unread bytes to the tunnel would be cheaper. *Exit condition:* closed by Task 035-035 and Task 035-030
+  with the integration tests of Task 035-031.
+- **Gap 035-030 — What the Iceberg connection leaves open.** (1) The OpenAPI pattern of `warehouseLocations`,
   `^(s3|gs|abfss)://[^?#@\s]+$`, excludes `@`, so the `abfss://container@account.dfs.core.windows.net/...` form that ADLS
   needs cannot be sent over REST, while the domain and the host's hygiene filter accept it. S3 and GCS are unaffected;
   the contract is amended with the phase of every storage type. (2) `GET /database-drivers` still lists PostgreSQL only:
-  `iceberg` is listed when a probe exists (T035-045), so it does not advertise an unbuilt capability. (3)
+  `iceberg` is listed when a probe exists (Task 035-045), so it does not advertise an unbuilt capability. (3)
   `allowUnauthenticatedMetastore` is a builder on `ConnectionService` whose default is off, and no control-plane setting
   turns it on, so a Hive metastore without TLS is refused everywhere until one does. (4) The Studio does not know the new
-  kind (T035-046); its types already read the union. (5) The lake profile does not answer a lake connection yet
-  (T035-044); until then nothing can resolve one. *Exit condition:* each is closed by the task named, with a test.
-- **G035-031 — The container's side leaves open.** (1) The text of `lake-runtime.md` gives the host's path as
-  `/opt/sagat/lake/host.py` (D035-081); it is amended with a PR that touches the contract. (2) The relay double and the Rust relay
-  are two implementations of one wire and can drift; T035-031 runs the real forwarder against the real relay. (3) The forwarder
+  kind (Task 035-046); its types already read the union. (5) The lake profile does not answer a lake connection yet
+  (Task 035-044); until then nothing can resolve one. *Exit condition:* each is closed by the task named, with a test.
+- **Gap 035-031 — The container's side leaves open.** (1) The text of `lake-runtime.md` gives the host's path as
+  `/opt/sagat/lake/host.py` (Decision 035-081); it is amended with a PR that touches the contract. (2) The relay double and the Rust relay
+  are two implementations of one wire and can drift; Task 035-031 runs the real forwarder against the real relay. (3) The forwarder
   accepts any number of local clients and each one costs a relay connection; the relay's own cap makes the rest wait, and the
   container's `pids.max` and `memory.max` bound the forwarder, but the forwarder has no cap of its own. (4) No operation is served:
   `probe`, `icebergWrite`, `icebergRevert`, `objectWrite` and `browse` arrive with their tasks. (5) The Rust relay answers `CONTROL`
   with `400` until the driver serves it. *Exit condition:* each is closed by the task named, with a test.
-- **D035-082 — The Studio form for the Iceberg connection.** T035-046. Decided by: delegate.
+- **Decision 035-082 — The Studio form for the Iceberg connection.** Task 035-046. Decided by: delegate.
   - *Offered by the deployment.* A new connection can be Iceberg only if `GET /namespaces/{id}/database-drivers` lists
     `iceberg` (the contract says the Studio and the SDKs never hard-code the list); a failed or PostgreSQL-only answer leaves
     PostgreSQL alone. An existing connection keeps its kind.
   - *Scope.* The form edits a REST catalog over S3-compatible storage, which is what the task names. A connection of another
-    catalog or storage type is listed and deleted but has no edit button until T035-078 (`editableIcebergOf` decides).
+    catalog or storage type is listed and deleted but has no edit button until Task 035-078 (`editableIcebergOf` decides).
   - *Credentials.* Catalog and storage credentials are an existing OpenBao secret or values entered once and written to OpenBao
     first (017's flow), as the JSON of `data-model.md` "Credential secrets" (OAuth2 `clientId`/`clientSecret`, bearer `token`,
     AWS keys). The secret is named `lake-catalog-<request id>` or `lake-storage-<request id>`; a retry reuses the id, changed
     values take a new one, and the values leave the state once the write succeeds. The connection body carries references only.
     Vended storage credentials need the catalog to delegate access, and then no storage secret is written, even if one was typed.
   - *The ceiling.* `pii` is offered only to a session that holds `payload:reveal-pii`. That is a hint: the namespace reveal grant
-    is the server's decision (D035-074) and the save shows its answer through the error state.
+    is the server's decision (Decision 035-074) and the save shows its answer through the error state.
   - *Saving is not proof.* The form says that saving does not test the catalog or the storage, and shows no connectivity result.
   - *Evidence.* `ConnectionsPage.test.tsx`: 30 tests (8 of the earlier behaviour, one of them adapted, and 22 new). The form was written
     before its tests, so rule 18 was not followed to the letter; a mutation run is what shows that the tests catch it: 30 mutations
@@ -927,16 +927,16 @@ The other fixes were wording:
     vended state kept after the catalog stops delegating, `limits: {}` sent, more than 16 locations, an empty catalog URL, the
     type chooser on an edit through the cached driver list). Each became a test and all six are now caught. `npm run lint`,
     `typecheck`, `check:api`, `npm test` (87 files, 1,217 tests) and `npm run build` pass.
-- **G035-032 — What the Studio form leaves open.** (1) `GET .../database-drivers` returns PostgreSQL alone today, so no
-  deployment offers the form yet: the lake entries arrive with `lake.enabled` (T035-036) and the rest of T035-043. (2) The
-  per-check probe results of T035-046 need the probe (T035-045) and a field for them: `DatabaseConnectionProbe` in the OpenAPI
-  carries `run`, `revision` and `failureCode`, while T035-040 asks for `CATALOG_AUTH`, `WAREHOUSE` and `STORAGE_ACCESS` with the
-  tested revision and time. That is a contract amendment with T035-045; `ConnectionProbe` stays PostgreSQL-only until then.
-  (3) Other catalogs and stores (T035-078) and the browser journey (T035-074). (4) `remoteSigning` is kept on an edit and cannot
-  be set (D035-050). (5) The `@sagat/e2e` typecheck was not run here: it needs the TypeScript SDK built first
+- **Gap 035-032 — What the Studio form leaves open.** (1) `GET .../database-drivers` returns PostgreSQL alone today, so no
+  deployment offers the form yet: the lake entries arrive with `lake.enabled` (Task 035-036) and the rest of Task 035-043. (2) The
+  per-check probe results of Task 035-046 need the probe (Task 035-045) and a field for them: `DatabaseConnectionProbe` in the OpenAPI
+  carries `run`, `revision` and `failureCode`, while Task 035-040 asks for `CATALOG_AUTH`, `WAREHOUSE` and `STORAGE_ACCESS` with the
+  tested revision and time. That is a contract amendment with Task 035-045; `ConnectionProbe` stays PostgreSQL-only until then.
+  (3) Other catalogs and stores (Task 035-078) and the browser journey (Task 035-074). (4) `remoteSigning` is kept on an edit and cannot
+  be set (Decision 035-050). (5) The `@sagat/e2e` typecheck was not run here: it needs the TypeScript SDK built first
   (`sdks/typescript/conformance/prepare.sh`), as in CI. *Exit condition:* each is closed by the task named, with a test.
-- **D035-083 — The `lake` container profile, its engine and what the isolation tests found.** T035-028 (the profile and
-  the engine; the sandbox-runner API is not built), T035-015 (the Docker half) and the first half of T035-029. Decided by:
+- **Decision 035-083 — The `lake` container profile, its engine and what the isolation tests found.** Task 035-028 (the profile and
+  the engine; the sandbox-runner API is not built), Task 035-015 (the Docker half) and the first half of Task 035-029. Decided by:
   delegate.
   - *Where.* `crates/infra-sandbox/src/lake.rs` holds the configuration as a pure function (`container_config`) and
     `lake/engine.rs` the engine calls (`run`, `start`, `exec`, `stop`, `sweep`, the work volume). They are not inside
@@ -953,7 +953,7 @@ The other fixes were wording:
   - *Found: a memory-backed volume keeps its content only while some container has it mounted.* The first run of the tests
     lost the directories when the preparer exited. In a deployment the lake runner's own mount keeps the volume for as long
     as the runner runs; a restart of the runner drops every attempt directory, which is acceptable because the next attempt's
-    lookup resolves whatever the lost one had sent (D035-030). The tests use a holder container for the same reason.
+    lookup resolves whatever the lost one had sent (Decision 035-030). The tests use a holder container for the same reason.
   - *Found: a test sweep must not share a label with its neighbours.* A sweep by owner removed the containers of tests that
     ran at the same time; every test case has its own owner label now.
   - *Evidence.* 19 configuration tests (`crates/infra-sandbox/tests/lake_profile.rs`) and 49 mutations of the module, six of
@@ -972,20 +972,20 @@ The other fixes were wording:
     (`network_mode: none` and the disabled-network flag are each enough alone). The probes were fixed, both network settings
     are mutated together, and all are now caught. `cargo clippy -p sagat-infra-sandbox -p sagat-tests --all-targets -- -D
     warnings`, `cargo fmt --check` and `check-architecture.py` pass.
-- **G035-033 — What the lake profile leaves open.** (1) **Who gives a file to the user of a slot.** A token that is mode 0400 and
+- **Gap 035-033 — What the lake profile leaves open.** (1) **Who gives a file to the user of a slot.** A token that is mode 0400 and
   owned by the user of the slot needs `CAP_CHOWN`; the tests use a root holder. A lake runner that is a plain user
-  (`USER 10001`) cannot do it, so one of three has to be chosen before T035-035: the runner runs with the capability (a file or
+  (`USER 10001`) cannot do it, so one of three has to be chosen before Task 035-035: the runner runs with the capability (a file or
   ambient capability), the sandbox runner prepares the directory (it holds the engine, and the token is a per-attempt relay
   token, not an external credential), or the slot users share a group and the mount alone separates the attempts, which gives
   up the defence in depth that a user per slot is for. (2) A user namespace of the container's own is the engine's setting
   (`userns-remap`, rootless mode, gVisor); the tests do not assert it. (3) The Kubernetes half of the spike (a pod sharing an
-  `emptyDir`, the Helm profile, the validation profile) is not run, so T035-029 stays open and G035-022 is not closed.
-  (4) The start, stop and kill API of the sandbox runner, and its per-node ceiling, are not built (the second half of T035-028);
-  the engine's `start`, `stop` and `sweep` are what it will call. (5) The runtime image does not exist yet (T035-027): the
+  `emptyDir`, the Helm profile, the validation profile) is not run, so Task 035-029 stays open and Gap 035-022 is not closed.
+  (4) The start, stop and kill API of the sandbox runner, and its per-node ceiling, are not built (the second half of Task 035-028);
+  the engine's `start`, `stop` and `sweep` are what it will call. (5) The runtime image does not exist yet (Task 035-027): the
   tests use `python:3.13-alpine` (`SAGAT_LAKE_ISOLATION_IMAGE` names another). (6) `/dev/shm` is a separate memory-backed
   scratch of the engine's default size that the profile does not set. *Exit condition:* each is closed by the task named, with a
   test; (1) needs a decision first.
-- **D035-084 — The `icebergWrite` node in the domain (append only).** T035-047 (its tests) and T035-052 (the type and the
+- **Decision 035-084 — The `icebergWrite` node in the domain (append only).** Task 035-047 (its tests) and Task 035-052 (the type and the
   node). Decided by: delegate.
   - *Where.* `crates/domain/src/database/iceberg_write.rs` (`IcebergWrite`, `IcebergWriteParts`, `TableIdentifier`,
     `ColumnMapping`, `RecordSource`, `WriteIntent`, the two reserved names and the ceilings) and `Node::iceberg` /
@@ -996,7 +996,7 @@ The other fixes were wording:
     irreversible unless the step declares `compensation: revert`; `check_node` recomputes it and refuses any other. A revert is
     `compensate_with` on the reserved revert name, which only an Iceberg write may name, and the derived `<id>~c` runs it (derived
     companions are built after the declared nodes are checked, so they never meet the reserved-name rule).
-  - *Root-only (G035-019).* `WorkflowError::IcebergNodeNotRoot` for a step in a body, beside a forEach, while or repeatUntil root
+  - *Root-only (Gap 035-019).* `WorkflowError::IcebergNodeNotRoot` for a step in a body, beside a forEach, while or repeatUntil root
     node, or under a continuation policy; saga, parallel and the other root nodes stay legal. The codes `INVALID_ICEBERG_NODE` and
     `ICEBERG_NODE_NOT_ROOT` are mapped in `crates/application/src/definitions.rs`.
   - *Bounds.* A mapped field is a JSON pointer (`/a/b`, no empty segment, at most 512 bytes), at most 16 segments deep; a column
@@ -1005,26 +1005,26 @@ The other fixes were wording:
     character anywhere; the limits are those of a connection (`LakeLimits`).
   - *A rule the contract does not state.* A field is mapped once and a column is written once (`DuplicateField`,
     `DuplicateColumn`): two fields into one column would make the write depend on record order. The schema has no
-    `uniqueItems` for it, so the contract is amended with the codec (G035-034).
+    `uniqueItems` for it, so the contract is amended with the codec (Gap 035-034).
   - *Append only.* `WriteIntent` has one variant. Overwrite and upsert need options (a scope and a filter, key columns and a
-    delete marker) and tests of their own, so they arrive with user stories 4 and 5 (T035-080, T035-085); `recordSchema` arrives
-    with the codec (T035-053), which is where it is read.
+    delete marker) and tests of their own, so they arrive with user stories 4 and 5 (Task 035-080, Task 035-085); `recordSchema` arrives
+    with the codec (Task 035-053), which is where it is read.
   - *Evidence.* 22 tests in `crates/domain/tests/iceberg_write.rs`, written first and seen failing (the types did not exist);
     35 mutations of the module and of the changes in `workflow.rs`, all caught (three needed a better pattern to compile or
     match, none survived); the whole `sagat-domain` suite, `cargo clippy --workspace --all-targets -- -D warnings` and
     `cargo fmt --check` pass.
-- **G035-034 — What the domain node leaves open.** (1) The contract schema should say that a field and a column are each mapped
-  once (D035-084); until then the domain refuses what the schema accepts. (2) At most 32 record blobs is a constant
+- **Gap 035-034 — What the domain node leaves open.** (1) The contract schema should say that a field and a column are each mapped
+  once (Decision 035-084); until then the domain refuses what the schema accepts. (2) At most 32 record blobs is a constant
   (`MAX_RECORD_BLOBS`): the count is known only when the expression is evaluated, so publication and the runner enforce it
-  (T035-054, T035-056). (3) The codec still refuses `icebergWrite` (`ICEBERG_WRITE_NOT_ENABLED`, T035-053), so no published
+  (Task 035-054, Task 035-056). (3) The codec still refuses `icebergWrite` (`ICEBERG_WRITE_NOT_ENABLED`, Task 035-053), so no published
   definition can carry the node yet. (4) Places that branch on a database node's presence and need an Iceberg decision, found
   by a read-only survey on 2026-11-05: the fail-closed default of `DefinitionStore::check_database_access` (an Iceberg node
   passes silently today), `infra-postgres` `definitions.rs:215`, `execution.rs:450` and `:1086`, `database/admission.rs:57` and
   `:111`, `application/src/worker.rs:1006`, `:1078`, `:1270`, `:2156` and `managed_capabilities_allowed`, the scoped worker
   paths, `api-http/src/dto_exec.rs:576` (the step type label), and `apps/database-runner` (`runner.rs:188`, `attempt.rs:42`).
   (5) The HTTP reason, the CLI help (`apps/cli/src/diagnostics.rs`) and `docs/quickstarts/errors.md` for the two new codes come
-  with the publication checks (T035-054). *Exit condition:* each is closed by the task named, with a test.
-- **D035-085 — The `icebergWrite` codec, and a store that fails closed until its admission exists.** T035-053. Decided by:
+  with the publication checks (Task 035-054). *Exit condition:* each is closed by the task named, with a test.
+- **Decision 035-085 — The `icebergWrite` codec, and a store that fails closed until its admission exists.** Task 035-053. Decided by:
   delegate.
   - *A pure parser.* `crates/infra-ir/src/lake.rs` builds `Node::iceberg` from the node the schema describes; `convert.rs` no
     longer refuses it and `schema.rs` knows the type (`ROOT_NODE_TYPES`, and a diagnostic that does not echo a value). There is
@@ -1035,7 +1035,7 @@ The other fixes were wording:
     the run would hang. So the store refuses a definition that holds an Iceberg node: the default of
     `DefinitionStore::check_database_access`, `PgDefinitionStore::check_database_access` and `admit_definition`, which the
     transaction of a publication also calls. The author sees what an unusable connection shows (`NotFound`). This is a marked
-    placeholder, replaced by T035-054 (access, allowed modes, ceiling, `lake.enabled`).
+    placeholder, replaced by Task 035-054 (access, allowed modes, ceiling, `lake.enabled`).
   - *Refused as unsupported, never dropped.* An `overwrite` or `upsert` option (also beside `append`) and a `recordSchema`: a
     step that wrote less than it said, or that lost a stricter classification of its fields, is worse than none.
   - *Evidence.* 14 tests in `crates/infra-ir/tests/iceberg_write.rs` (written first and seen failing: 10 of 12 failed because the
@@ -1043,16 +1043,16 @@ The other fixes were wording:
     `integration_database_connections` against real PostgreSQL and OpenBao, which now publishes an Iceberg write and sees it
     refused (1 passed in 220 s). 15 mutations of the codec, all caught. The guard of `admit_definition` is mutation-checked
     against the real-store scenario.
-- **G035-035 — What the codec leaves open.** (1) `lake.enabled` and the code `LAKE_DISABLED` are not built (T035-036): until they
+- **Gap 035-035 — What the codec leaves open.** (1) `lake.enabled` and the code `LAKE_DISABLED` are not built (Task 035-036): until they
   are, the refusal is the one of an unusable connection. (2) `records.databaseResult` must name an earlier root-level database
-  node of the same run; neither the codec nor the graph checks it (T035-054). (3) Run admission (`execution.rs`, `worker.rs`
-  and their scoped paths) still keys on `database_operation()`; a definition with an Iceberg node cannot exist until T035-054,
-  so nothing reaches it, but each site needs a decision then (G035-034 item 4). (4) The author-feedback path (`validate`) calls only
+  node of the same run; neither the codec nor the graph checks it (Task 035-054). (3) Run admission (`execution.rs`, `worker.rs`
+  and their scoped paths) still keys on `database_operation()`; a definition with an Iceberg node cannot exist until Task 035-054,
+  so nothing reaches it, but each site needs a decision then (Gap 035-034 item 4). (4) The author-feedback path (`validate`) calls only
   `check_database_access` and is not covered by the real-store scenario, which exercises the publication. (5) Overwrite, upsert
-  and `recordSchema` come with their tasks (T035-080, T035-085, T035-054). *Exit condition:* each is closed by the task named,
+  and `recordSchema` come with their tasks (Task 035-080, Task 035-085, Task 035-054). *Exit condition:* each is closed by the task named,
   with a test.
-- **D035-086 — The lake containers run as their slot's user in the runner's group.** Closes point 1 of G035-033. **Decided by:
-  owner** (OD-2026-11-05-2).
+- **Decision 035-086 — The lake containers run as their slot's user in the runner's group.** Closes point 1 of Gap 035-033. **Decided by:
+  owner** (Owner decision 2026-11-05-2).
   - *The decision.* The runner, a plain user, makes the attempt directory 0770, `relay.token` 0640 and `relay.sock` 0660 in its own
     group; the container runs as `<slot uid>:<runner gid>`. `LakeSpec` carries the group (never root's); `container_config` sets
     `user: "<uid>:<group>"`.
@@ -1060,11 +1060,11 @@ The other fixes were wording:
     attempt's directory. The separation is the sub-path mount and the token on the relay. The decision is stated by a test that
     fails if the user becomes a boundary again (`the_user_of_a_slot_is_not_a_boundary_between_attempts`).
   - *The contract.* `lake-runtime.md` is amended: the modes and owners above, and the host path `python3 -I -X utf8
-    /opt/sagat/lake/sagat_lake/host.py` (D035-081, point 1 of G035-031).
+    /opt/sagat/lake/sagat_lake/host.py` (Decision 035-081, point 1 of Gap 035-031).
   - *Evidence.* 20 configuration tests; 9 tests against a real Docker engine (the group of the container, a container in another
     group reading nothing, the slot's own token readable, the cost test); 3 mutations of the group logic, all caught, one of them
     against the real engine.
-- **D035-087 — The lake is one operator switch that the publication path reads; `LAKE_DISABLED` names it.** Part of T035-036.
+- **Decision 035-087 — The lake is one operator switch that the publication path reads; `LAKE_DISABLED` names it.** Part of Task 035-036.
   **Decided by: delegate** (the owner delegated the decisions of this feature).
   - *The decision.* `SAGAT_LAKE_ENABLED` is a strict boolean (`true` or `false`; anything else is a configuration error) of the
     control plane, off when unset. `ServeConfig.lake_enabled` reaches `DefinitionService` and `PublishingService` through
@@ -1073,11 +1073,11 @@ The other fixes were wording:
     or connections, so an operator who left the lake off is told about the switch and not about a connection; **validation**
     reports the same problem at the node. A **draft** may hold the node either way: an author can prepare a workflow before the
     operator turns the lake on, and nothing runs from a draft.
-  - *What it does not do.* With the switch on, the store still fails closed until the publication checks exist (T035-054, D035-085):
+  - *What it does not do.* With the switch on, the store still fails closed until the publication checks exist (Task 035-054, Decision 035-085):
     the switch is necessary, not sufficient. It is read once at start; changing it takes a restart, like `SAGAT_SCHEDULES_ENABLED`.
   - *The error mapping.* `LAKE_DISABLED`, `INVALID_ICEBERG_NODE` and `ICEBERG_NODE_NOT_ROOT` have an HTTP reason, a CLI help text and
     a section of `docs/quickstarts/errors.md` with the same sentence. The two reasons of the domain were already problem codes
-    of validation (`ir_problems`) but had no HTTP `details.reason`, help or section; the note of T035-024 deferred them to the check
+    of validation (`ir_problems`) but had no HTTP `details.reason`, help or section; the note of Task 035-024 deferred them to the check
     that raises them, and publication now raises them.
   - *Evidence.* 4 application tests (refused at publication, named by validation, still the store's call with the lake on, no cost
     for a definition without the node); 1 configuration test (off by default, strict); 3 HTTP mapping tests; the real-store scenario of
@@ -1085,29 +1085,29 @@ The other fixes were wording:
     and `the_lake_switch_reaches_the_services_that_publish` in `e2e_platform_foundation`, which starts the real `serve` both ways
     and publishes over REST. 15 mutations of the gate (the default, the inverted switch, each of the two gates, the problem
     code, the setter, the configuration variable read two ways, the wiring in `serve`, the three HTTP reasons and the node, the CLI
-    sentence): 14 caught, 1 survives (G035-036 point 3).
-- **G035-036 — What the switch leaves open.** (1) The execution engine has no `SAGAT_LAKE_ENABLED` and run admission
-  (`runs.rs`, `worker.rs`) does not check it: T035-020 asks that "both publication and admission" refuse, and only publication does,
-  so T035-036 stays unticked. A definition with an Iceberg node cannot exist until T035-054, so no run can meet the gap before
-  the task closes it (T035-055). (2) The deployment documents (compose, runbook `docs/runbooks/lake-destinations.md`) do not list the
-  switch yet; it goes in with the runtime image (T035-027) and the runbook. (3) **One mutant survives:** `PublishingService::with_lake_enabled`
+    sentence): 14 caught, 1 survives (Gap 035-036 point 3).
+- **Gap 035-036 — What the switch leaves open.** (1) The execution engine has no `SAGAT_LAKE_ENABLED` and run admission
+  (`runs.rs`, `worker.rs`) does not check it: Task 035-020 asks that "both publication and admission" refuse, and only publication does,
+  so Task 035-036 stays unticked. A definition with an Iceberg node cannot exist until Task 035-054, so no run can meet the gap before
+  the task closes it (Task 035-055). (2) The deployment documents (compose, runbook `docs/runbooks/lake-destinations.md`) do not list the
+  switch yet; it goes in with the runtime image (Task 035-027) and the runbook. (3) **One mutant survives:** `PublishingService::with_lake_enabled`
   forwards the switch to the service that approved publication and promotion go through (`publish_through`), and no test sees
   it. The plain `POST .../publish` does not use that service, so the e2e test does not reach it; a test needs a namespace
   publication policy that asks for approval and a second approver (or `tests/support` changed, which selects every suite in CI).
   Nothing can hold an Iceberg version for these paths to promote or approve until the store's guard is replaced, so the code is
-  unreachable today, not untested by choice. *Exit condition:* point 1 by T035-055 with a test of a run that is refused with the
-  lake off; point 2 by the runbook; point 3 by T035-054, whose publication checks make a version holding the node reachable and
+  unreachable today, not untested by choice. *Exit condition:* point 1 by Task 035-055 with a test of a run that is refused with the
+  lake off; point 2 by the runbook; point 3 by Task 035-054, whose publication checks make a version holding the node reachable and
   must be tested through the approval path with the lake off and on.
-- **D035-088 — The level of a written field is read by the codec from a plain reference, and anything else is `pii`.** Part of
-  T035-054 (the egress check of FR-035-025). **Decided by: delegate** (the owner delegated the decisions of this feature).
+- **Decision 035-088 — The level of a written field is read by the codec from a plain reference, and anything else is `pii`.** Part of
+  Task 035-054 (the egress check of Requirement 035-025). **Decided by: delegate** (the owner delegated the decisions of this feature).
   - *The problem.* 016 classifies the input, the result and the output of each step, and nothing derived from them, so the
-    platform cannot follow a value through an expression. FR-035-025 asks for "the level inherited from its source (the source step's
+    platform cannot follow a value through an expression. Requirement 035-025 asks for "the level inherited from its source (the source step's
     output schema)", and does not say how a step's source is found.
   - *The decision.* Only a **plain reference** is followed: `input.a.b`, or `steps.<id>.output.a.b` for a root step. Its list of records is
     read at that place of the schema, each mapped field below the record (`/a/b`, or the whole record when the step lists no
-    columns) takes the level the schema gives it, and `written_level(inherited, None)` applies (D035-051: unmarked is `pii`). Everything
+    columns) takes the level the schema gives it, and `written_level(inherited, None)` applies (Decision 035-051: unmarked is `pii`). Everything
     else is `pii`: any other expression (an index, an operator, a call, an unknown name), a list of blobs, and a database result (which is
-    `pii` by D035-051 whatever a schema says). A carrier with no schema, or a step that does not exist, is `pii`.
+    `pii` by Decision 035-051 whatever a schema says). A carrier with no schema, or a step that does not exist, is `pii`.
   - *Strictest wins, and what a schema does not say is `pii`.* A field is as strict as the strictest level that can reach it: every
     record position the schema describes on its own (`prefixItems`, then the remaining `items`), and everything below the place that
     answers, which is the schema that governs a name or an item the pointer did not spell out (`additionalProperties`, the remaining
@@ -1121,23 +1121,23 @@ The other fixes were wording:
     digest changes. A step that carries no list is refused whole (`EgressRefusal::NotComputed`), so a codec that forgot to classify
     fails closed. Admission restores the pinned version and meets the same list.
   - *What it gives up.* An author who builds the records with an expression gets `pii` for every field, so the connection needs a `pii`
-    ceiling (which needs the reveal grant of the namespace) until `recordSchema` (T035-085) lets them declare levels, and a write from
-    blobs or a database result needs the same. That is FR-035-025's rule, now visible: the common safe shape is a plain reference to a
+    ceiling (which needs the reveal grant of the namespace) until `recordSchema` (Task 035-085) lets them declare levels, and a write from
+    blobs or a database result needs the same. That is Requirement 035-025's rule, now visible: the common safe shape is a plain reference to a
     classified schema.
   - *Evidence.* 9 tests of the domain type and its check (`crates/domain/tests/iceberg_egress.rs`), 32 tests of the codec
     (`crates/infra-ir/tests/iceberg_egress.rs`; publication and restore agree, the canonical document is the document and nothing
     more). Two mutation rounds: 23 mutations of the first version (4 survived the first tests and each got a test) and 24 of the
     reading above (5 survived the first tests: a secret below an unnamed property, a schema with no type, a type given as a list,
     the bound on positions, and a carrier counted into another; each got a test), all caught in the end.
-- **G035-037 — What the levels leave open.** (1) Nothing compares the levels with the ceiling of a connection yet: the publication
-  check (access, allowed modes, `CLASSIFICATION_EGRESS_REFUSED`, connection kind and pins) is the rest of T035-054, and the store still
-  fails closed until it lands. (2) `recordSchema` declares levels that can only raise these (T035-085). (3) A numeric segment of
+- **Gap 035-037 — What the levels leave open.** (1) Nothing compares the levels with the ceiling of a connection yet: the publication
+  check (access, allowed modes, `CLASSIFICATION_EGRESS_REFUSED`, connection kind and pins) is the rest of Task 035-054, and the store still
+  fails closed until it lands. (2) `recordSchema` declares levels that can only raise these (Task 035-085). (3) A numeric segment of
   a mapped field (`/items/0/x`) reads everything under the list or object it indexes, and a structure or a whole record is at least
   `pii` because the schema cannot say it is closed: conservative, and a complaint to take up if authors need a lower level (the
-  walk would have to expose `additionalProperties: false`, and `recordSchema` of T035-085 would let an author say it). (4) A reference through a body-local step or `result` is not followed. *Exit condition:*
-  point 1 by the next slice of T035-054, with a test of a `pii` field against an `internal` ceiling and of a `secret` field.
-- **D035-089 — The settings of the connection decide a lake write at publication, and a run of one is refused until its admission
-  exists.** The rest of T035-054. **Decided by: delegate** (the owner delegated the decisions of this feature).
+  walk would have to expose `additionalProperties: false`, and `recordSchema` of Task 035-085 would let an author say it). (4) A reference through a body-local step or `result` is not followed. *Exit condition:*
+  point 1 by the next slice of Task 035-054, with a test of a `pii` field against an `internal` ceiling and of a `secret` field.
+- **Decision 035-089 — The settings of the connection decide a lake write at publication, and a run of one is refused until its admission
+  exists.** The rest of Task 035-054. **Decided by: delegate** (the owner delegated the decisions of this feature).
   - *Publication and feedback.* In the store's admission, in the transaction of the publication and for the author's feedback
     (`validate`), an Iceberg write needs `database:use` and `database:write` of every actor (it is a write), an active connection of
     the namespace at the pinned revision or the current one, of the lake kind, reachable (plaintext only in a development
@@ -1154,11 +1154,11 @@ The other fixes were wording:
     These are `VALIDATION_FAILED`, not hidden: the author may use the connection, so nothing is learned that they could not read.
     The domain decides (`refusal_by` is pure and tested without a database); the store finds the connection.
   - *Run creation.* `create` of a run, and the replay of a run that is already there, now see an Iceberg write: a definition that
-    holds one is refused at run creation with the same refusal as an unusable connection, until T035-055 builds the admission
+    holds one is refused at run creation with the same refusal as an unusable connection, until Task 035-055 builds the admission
     (pins, quotas, the direct, child, event, rerun and ad hoc paths). Without this the removal of the store's fail-closed guard would
-    have let a published version start a run that waits for a worker that is not there (the hazard of G035-035). A published Iceberg
+    have let a published version start a run that waits for a worker that is not there (the hazard of Gap 035-035). A published Iceberg
     version exists after this change; it cannot run.
-  - *Where the cases live.* T035-048 names `tests/integration/iceberg-writes/publication.rs`. The cases are in the lifecycle scenario of
+  - *Where the cases live.* Task 035-048 names `tests/integration/iceberg-writes/publication.rs`. The cases are in the lifecycle scenario of
     `integration_database_connections` (`lake.rs`) instead, because the world, the OpenBao secret, the roles and the connections are
     there, and a second copy would double a start-up of about a minute. This decision amends the task text.
   - *Evidence.* 7 and 9 domain tests (the decision, the levels), 6 application tests, 7 HTTP tests, the CLI consistency test, and the
@@ -1168,29 +1168,29 @@ The other fixes were wording:
     developer is refused and audited; a paused connection is refused; a run of the published version is refused; the promotion of the
     version to another namespace is refused with the lake off, not found without the target's connection, and published with it.
     Publication never contacts the catalog: `catalog.example` does not resolve and the publication succeeds. 26 mutations of the
-    decision, the conversions, the HTTP details and the store; 25 caught, 1 survives (G035-038 point 1). It also closes the mutant
-    that survived in #115 (`PublishingService` forwarding the switch; G035-036 point 3), now caught by the promotion. Two more
+    decision, the conversions, the HTTP details and the store; 25 caught, 1 survives (Gap 035-038 point 1). It also closes the mutant
+    that survived in #115 (`PublishingService` forwarding the switch; Gap 035-036 point 3), now caught by the promotion. Two more
     mutations of the pinned-revision rule, both caught by the scenario case that tightens the modes of a connection and then
     publishes a step pinned to the first revision. A correctness review and a security review read this change and the levels of
-    D035-088 before it merged; what they found is fixed (D035-088, D035-090) or recorded below.
-- **G035-038 — What the publication checks leave open.** (1) The replay of a run receipt (`check_database_replay`) sees an Iceberg
+    Decision 035-088 before it merged; what they found is fixed (Decision 035-088, Decision 035-090) or recorded below.
+- **Gap 035-038 — What the publication checks leave open.** (1) The replay of a run receipt (`check_database_replay`) sees an Iceberg
   write like the creation does, but no test reaches it: no run of an Iceberg write can exist yet, so there is no receipt to replay. It
-  is defensive, and T035-055 gives it its test with the run admission. (2) `records.databaseResult` must name an earlier root-level
-  database step of the same definition; neither the codec nor the graph checks it (G035-035 point 2). (3) The worker paths (claim, scoped
+  is defensive, and Task 035-055 gives it its test with the run admission. (2) `records.databaseResult` must name an earlier root-level
+  database step of the same definition; neither the codec nor the graph checks it (Gap 035-035 point 2). (3) The worker paths (claim, scoped
   claim, ad hoc, rerun) still branch on `database_operation()` only; none can meet an Iceberg write while a run of one is refused at
-  creation (T035-055 decides each). (4) The ACL of the secrets cannot be told apart from the role at publication in the current role
+  creation (Task 035-055 decides each). (4) The ACL of the secrets cannot be told apart from the role at publication in the current role
   matrix (only an administrator holds `database:write`, and an administrator may use any secret), so a lake connection whose secret
-  ACL excludes the publisher has no test of its own; it is the same code the SQL path runs. *Exit condition:* points 1 and 3 by T035-055;
-  point 2 closed by D035-090; point 4 when a role other than an administrator can hold `database:write`. (5) The deployment's
+  ACL excludes the publisher has no test of its own; it is the same code the SQL path runs. *Exit condition:* points 1 and 3 by Task 035-055;
+  point 2 closed by Decision 035-090; point 4 when a role other than an administrator can hold `database:write`. (5) The deployment's
   `allowUnauthenticatedMetastore` is checked when a connection is written (`crates/application/src/database.rs`) and not again at
-  admission, so turning the flag off later leaves an old Hive `tls: none` connection publishable. The run admission of T035-055 must
+  admission, so turning the flag off later leaves an old Hive `tls: none` connection publishable. The run admission of Task 035-055 must
   check it again. (6) The codec reads a mapped field's JSON pointer (`~1` before `~0`, a numeric segment as everything under what
-  it indexes). The host that writes the record (`runners/lake`, T035-057) must read the same property for `~0`, `~1` and a number
+  it indexes). The host that writes the record (`runners/lake`, Task 035-057) must read the same property for `~0`, `~1` and a number
   on an array, or the field that is written differs from the field that was classified; its tests must pin that. (7) An
   egress refusal is not audited (a `database.denied` is for an access denial) and `validate` audits nothing, as for the SQL path;
   a refusal to send `secret` data may deserve a record of its own when the audit vocabulary is next touched.
-- **D035-090 — A database result is read from a database step that runs before the write, and the graph checks it.** Closes point 2 of
-  G035-035 and G035-038. **Decided by: delegate** (the owner delegated the decisions of this feature).
+- **Decision 035-090 — A database result is read from a database step that runs before the write, and the graph checks it.** Closes point 2 of
+  Gap 035-035 and Gap 035-038. **Decided by: delegate** (the owner delegated the decisions of this feature).
   - *The rule.* `records.databaseResult` names a node of the same graph. It has to exist, to be a managed database step, and control has
     to be able to pass from it to the write along the edges of the graph, so its result is there when the write starts. A node that
     does not exist, one that is not a database step, the write itself, a database step after the write, and one on another branch
@@ -1208,14 +1208,14 @@ The other fixes were wording:
     refusals failed; so did the parallel, saga and failed-source cases once a review asked for them). Two rounds of mutation: 7 of the
     first version (one survived: the visited set, caught by the linear-time test) and 14 of the version that follows a join and drops
     the error edge of the source (one survived and showed a call that nothing needed, which is removed); all caught.
-- **D035-091 — The host decides three things with pure functions: how a value maps, whether the key is already there, and whether
-  the table can be written.** T035-049 and T035-057, first part. **Decided by: delegate** (the owner delegated the decisions
+- **Decision 035-091 — The host decides three things with pure functions: how a value maps, whether the key is already there, and whether
+  the table can be written.** Task 035-049 and Task 035-057, first part. **Decided by: delegate** (the owner delegated the decisions
   of this feature).
   - *Why pure.* The correctness of the write rests on these three decisions, and each can be tested without a catalog, an object
-    store or a container: `mapping.py` (a record against the schema of the table), `lookup.py` (the walk of D035-030 over a mapping
-    of snapshots) and `compat.py` (FR-035-011 over facts read from the loaded table). The host's adapters (the table, its
+    store or a container: `mapping.py` (a record against the schema of the table), `lookup.py` (the walk of Decision 035-030 over a mapping
+    of snapshots) and `compat.py` (Requirement 035-011 over facts read from the loaded table). The host's adapters (the table, its
     snapshots, its metadata size) come later and only build their inputs.
-  - *The mapping table is published* in `docs/guides/iceberg-type-mapping.md` (FR-035-010 asks for one published table; none existed).
+  - *The mapping table is published* in `docs/guides/iceberg-type-mapping.md` (Requirement 035-010 asks for one published table; none existed).
     The choices it makes where the specification was silent: a large integer may arrive as a string of ASCII digits; a number is
     read with its digits (`parse_float=Decimal`), so `12.50` stays `12.50`; a decimal never takes a float (it is already
     inexact), and a digit that would be rounded away is `SCALE_OVERFLOW` while a trailing zero is accepted; `NaN` and the
@@ -1227,29 +1227,29 @@ The other fixes were wording:
     `UNKNOWN_FIELD` (ignoring unknown fields is for the record); a column named in the step's mapping that the table lacks is
     `UNKNOWN_FIELD`, and a field the mapping does not name is neither written nor unknown.
   - *Lookup.* `OUTCOME_UNKNOWN`, with no text, for a search that cannot decide (a parent the table no longer holds inside the
-    window, or more than 10,000 snapshots) and for the effect key found on another ref (FR-035-019, the edge case of the
+    window, or more than 10,000 snapshots) and for the effect key found on another ref (Requirement 035-019, the edge case of the
     specification). A key on the target ref wins even when the same commit is visible from another ref. A snapshot exactly at the
     start minus five minutes is not older than the window, so the walk goes on to its parent.
   - *Compatibility.* Format versions 1 and 2 are written, 3 and anything newer are not; the default file format is Parquet,
     read without regard to case; the transforms are `identity` and `void` only, because those are the ones the runtime
-    can apply (G035-040; the first version of this decision accepted year, month, day, hour, bucket and truncate and was wrong); a location is inside the warehouse by path and not by text (`warehouse-evil` is not
+    can apply (Gap 035-040; the first version of this decision accepted year, month, day, hour, bucket and truncate and was wrong); a location is inside the warehouse by path and not by text (`warehouse-evil` is not
     below `warehouse`), a `..` segment is inside nothing, and an empty root allows nothing rather than everything. The checks
     run in a fixed order: the size of the metadata, the ref, the format version, the file format, the transforms, the location
-    provider (D035-092), the locations.
+    provider (Decision 035-092), the locations.
   - *Evidence.* 64 tests of the mapping, 25 of the lookup and 45 of the compatibility, written first and seen failing (the modules
     did not exist). Mutations of each module: 35 of the mapping (7 survived the first tests and each got a test or, for a check
     that was redundant, was removed), 17 of the lookup (2 survived and each got a test) and 22 of the compatibility (3 survived:
     tests were added for one, and two checks that nothing needed were removed, leaving 21); all caught in the end. The whole of `runners/lake`: 348 passed, 1
     skipped; `ruff check`, `ruff format --check` and `mypy` clean.
-- **G035-039 — What the host's pure checks leave open.** (1) Nothing builds their inputs yet: the facts of a loaded PyIceberg
+- **Gap 035-039 — What the host's pure checks leave open.** (1) Nothing builds their inputs yet: the facts of a loaded PyIceberg
   table, the mapping of its snapshots, the reading of NDJSON and Parquet into records, the Arrow batches, the data files in the
-  attempt's directory and the conditional commit (T035-034) are still to write, and the T-commit-once spike (T035-019) that
-  decides whether PyIceberg's retry can be switched off still has to run. (2) `test_append.py` of T035-049 is not written, and
-  with it the bounds on decoding (D035-063). (3) The rules for overwrite and upsert (a scope, a delete marker, duplicate keys,
-  identifier fields) are not in `compat.py`; they come with T035-082 and T035-088. (4) The type table names the types the
+  attempt's directory and the conditional commit (Task 035-034) are still to write, and the T-commit-once spike (Task 035-019) that
+  decides whether PyIceberg's retry can be switched off still has to run. (2) `test_append.py` of Task 035-049 is not written, and
+  with it the bounds on decoding (Decision 035-063). (3) The rules for overwrite and upsert (a scope, a delete marker, duplicate keys,
+  identifier fields) are not in `compat.py`; they come with Task 035-082 and Task 035-088. (4) The type table names the types the
   Iceberg v1 and v2 formats have; `timestamp_ns`, `variant` and the geometry types are v3 and refused with the version.
-  *Exit condition:* points 1 and 2 by the append path of T035-057; point 3 by the tasks named.
-- **G035-040 — The runtime cannot write a table partitioned by anything but identity or void.** Found 2026-11-06 by writing to
+  *Exit condition:* points 1 and 2 by the append path of Task 035-057; point 3 by the tasks named.
+- **Gap 035-040 — The runtime cannot write a table partitioned by anything but identity or void.** Found 2026-11-06 by writing to
   a table of each transform with the packages the runtime image holds. `identity` and `void` write. `year`, `month`, `day`,
   `hour`, `bucket[n]` and `truncate[n]` fail with `NotInstalledError: pyiceberg_core needs to be installed`: PyIceberg 0.12 applies
   them with the optional package `pyiceberg-core`, and `runners/lake/requirements.in` is
@@ -1262,9 +1262,9 @@ The other fixes were wording:
   of the image (the Dockerfile installs wheels only), and run `pip-audit` and the SBOM check, since it puts a native (Rust) wheel in the
   sandbox image. *Exit condition:* the owner decides; then `_TRANSFORM` in `compat.py` accepts the transforms that a test of
   writing to a table of each shows the runtime applies.
-  *2026-11-06, closed by D035-103: the owner said to follow the recommendation, `pyiceberg-core` is in the lock and `compat.py` accepts every transform.*
-- **D035-092 — The host reads the facts of a table from the table PyIceberg loaded, and refuses a table that names its own location
-  provider.** T035-057, second part. **Decided by: delegate** (the owner delegated the decisions of this feature).
+  *2026-11-06, closed by Decision 035-103: the owner said to follow the recommendation, `pyiceberg-core` is in the lock and `compat.py` accepts every transform.*
+- **Decision 035-092 — The host reads the facts of a table from the table PyIceberg loaded, and refuses a table that names its own location
+  provider.** Task 035-057, second part. **Decided by: delegate** (the owner delegated the decisions of this feature).
   - *The adapters.* `runners/lake/sagat_lake/table_facts.py` builds the inputs of `compat.check` and `lookup.lookup` from a loaded
     table and reads nothing else (no listing, no scan): `facts_of` (the table location, the metadata file, `write.data.path` and
     `write.metadata.path` when not empty, the format version, `write.format.default` with Parquet as the default, the transforms of
@@ -1300,32 +1300,32 @@ The other fixes were wording:
     rules in `compat.py`: 32 on the first version (2 survived and got tests; 1 equivalent) and 16 on the review fixes (2 survived and
     got tests: a metadata file that starts like the warehouse by text, and the root that is trusted while only what is below it is
     cleaned); all caught in the end. `runners/lake`: 398 passed, 1 skipped; `ruff check`, `ruff format --check` and strict `mypy` clean.
-  - *Still open (G035-039):* the readers of NDJSON and Parquet into records, `modes/append.py`, the conditional commit and the
-    T035-019 spike, the deletion of the attempt's own files, `priorAttemptMayHaveLeftFiles` and `test_append.py`.
-- **G035-041 — A table's own properties reach PyIceberg's file IO, and the host's filter does not look at them.** Found 2026-11-06 by
-  the security review of D035-092 and checked in the source. PyIceberg builds the IO of a table from the catalog's properties
+  - *Still open (Gap 035-039):* the readers of NDJSON and Parquet into records, `modes/append.py`, the conditional commit and the
+    Task 035-019 spike, the deletion of the attempt's own files, `priorAttemptMayHaveLeftFiles` and `test_append.py`.
+- **Gap 035-041 — A table's own properties reach PyIceberg's file IO, and the host's filter does not look at them.** Found 2026-11-06 by
+  the security review of Decision 035-092 and checked in the source. PyIceberg builds the IO of a table from the catalog's properties
   **overridden by the table's own** (`catalog/rest/__init__.py:837`: `{**metadata.properties, **table_response.config, ...}`; the SQL,
   Glue, Hive and DynamoDB catalogs pass `metadata.properties` to `_load_file_io` as well), and `load_file_io` imports and calls the class
   named by `py-io-impl` first (`io/__init__.py:371`). So `py-io-impl`, `s3.endpoint`, `s3.proxy-uri`, signer and credential keys in the
-  properties of a table beat what D035-050 pins, and it happens inside `load_table`, before any fact is read. `Hygiene.accept_table`
+  properties of a table beat what Decision 035-050 pins, and it happens inside `load_table`, before any fact is read. `Hygiene.accept_table`
   filters `LoadTable.config` and the four location properties, and reads nothing else of `metadata.properties`. The relay allow-list
-  (D035-049) still stops a redirected endpoint from leaving the sandbox; the import of a named class is not stopped by it.
+  (Decision 035-049) still stops a redirected endpoint from leaving the sandbox; the import of a named class is not stopped by it.
   *Measured the same day:* `tests/test_table_io_premise.py` makes the catalog pin `py-io-impl` and the table name another class;
-  PyIceberg builds the table's, on `load_table`. **Closed for the REST path by D035-094** (`accept_table` returns only the table
+  PyIceberg builds the table's, on `load_table`. **Closed for the REST path by Decision 035-094** (`accept_table` returns only the table
   properties the host lets PyIceberg see, with the hostile fixture carrying `py-io-impl` and `s3.endpoint` in a table's properties).
   *Still open, exit condition:* the loader that builds the REST catalog hands PyIceberg `AcceptedTable.properties` and not the
   document's own (it does not exist yet); and for a catalog that reads the metadata file itself (Glue, Hive, SQL) the loader builds the
   table's IO from the host's own properties, or that catalog type is refused until it does.
-  *2026-11-06, the REST half is closed end to end by D035-102 (`LakeRestCatalog` hands PyIceberg the accepted properties); Glue, Hive
+  *2026-11-06, the REST half is closed end to end by Decision 035-102 (`LakeRestCatalog` hands PyIceberg the accepted properties); Glue, Hive
   and JDBC remain.*
-- **G035-042 — Table properties that size the write are not bounded.** Found by the same review. The retry loop reads
+- **Gap 035-042 — Table properties that size the write are not bounded.** Found by the same review. The retry loop reads
   `commit.retry.num-retries`, `.max-wait-ms` and `.total-timeout-ms` from the table (2026-11-06, measured: a table that says 6
-  retries gets 7 commit requests; see T035-034), and the write reads `write.target-file-size-bytes` and the Parquet row-group, page,
-  dictionary and bloom-filter sizes. The first is closed by the in-memory pin of T035-034. For the rest only the sandbox's memory and
+  retries gets 7 commit requests; see Task 035-034), and the write reads `write.target-file-size-bytes` and the Parquet row-group, page,
+  dictionary and bloom-filter sizes. The first is closed by the in-memory pin of Task 035-034. For the rest only the sandbox's memory and
   time limits stop a hostile value. *Exit condition:* the host pins or caps them in memory the way it pins the retries, when the
   append path writes.
-- **D035-093 — The commit is made once: the host sets PyIceberg's commit retry to zero on the table it loaded, and the claim is
-  measured.** T035-034 (the part that decides G035-020) and the Python half of T035-019. **Decided by: delegate** (the owner delegated
+- **Decision 035-093 — The commit is made once: the host sets PyIceberg's commit retry to zero on the table it loaded, and the claim is
+  measured.** Task 035-034 (the part that decides Gap 035-020) and the Python half of Task 035-019. **Decided by: delegate** (the owner delegated
   the decisions of this feature).
   - *Measured* (2026-11-06, PyIceberg 0.12.0; a REST catalog over real HTTP on the loopback with a real SQL catalog behind it,
     counting the commit requests one `append` sends). Without the override: a refused commit (409) is sent **5 times** (PyIceberg
@@ -1334,31 +1334,31 @@ The other fixes were wording:
     token). The number of retries is read from `commit.retry.num-retries` among the properties of **the table the catalog returned**:
     a table whose properties say 6 gets 7 requests, so the owner of a table chooses how often the host commits. A writer that loses a
     race is rebased and lands its rows on top of the new head without the host having searched the new history, which is the
-    hazard D035-030 exists to prevent.
+    hazard Decision 035-030 exists to prevent.
   - *With the override.* `commit.pin_commit_once(table)` sets that one property to `"0"` on the loaded table object, in memory; the
     stored table never has it and the other properties are kept. Then every answer above is one request, except the 401; a table that
     says 1000 gets none; a writer that loses a real race is refused with `CommitFailedException` by the requirement on the head that
     PyIceberg adds itself, and nothing of ours lands; an uncontested commit lands once and carries its effect key.
   - *The one repeat left* is the 401: PyIceberg's REST client asks again once after refreshing the token. The catalog applied nothing
     to a request it did not authorise, so it is safe and it is at most one more request.
-  - *Consequence for G035-020.* The override works on PyIceberg 0.12.0, so the fallback of D035-030 (build the updates and call the
+  - *Consequence for Gap 035-020.* The override works on PyIceberg 0.12.0, so the fallback of Decision 035-030 (build the updates and call the
     catalog's commit directly) is not needed. The tests that state what PyIceberg does without it are kept as the premise: a newer
     PyIceberg that changes the mechanism fails them, and the override is looked at again then.
   - *Evidence.* `runners/lake/tests/test_commit.py` (17 tests) with the fixture `counting_catalog.py`, written first and seen failing
     (the module did not exist); 6 mutations of `commit.py`, all caught; `runners/lake`: 370 passed, 1 skipped; `ruff check`, `ruff
-    format --check` and strict `mypy` clean. **Not done:** T035-019 as written (the Rust test with the counting relay in front of the
-    REST fixture, end to end through the relay; it needs Docker), and the rest of T035-034 (the conditional commit around the append,
+    format --check` and strict `mypy` clean. **Not done:** Task 035-019 as written (the Rust test with the counting relay in front of the
+    REST fixture, end to end through the relay; it needs Docker), and the rest of Task 035-034 (the conditional commit around the append,
     which comes with the append mode).
-- **G035-043 — PyIceberg's REST client has no request timeout.** Measured 2026-11-06 with a scratch script against a local catalog
+- **Gap 035-043 — PyIceberg's REST client has no request timeout.** Measured 2026-11-06 with a scratch script against a local catalog
   that accepts the commit and never answers: three seconds later `append` was still waiting, and `catalog/rest/__init__.py` passes no
-  `timeout` to `requests`. FR-035-018 and D035-030 step 6 speak of a commit that "times out", but nothing in PyIceberg produces one.
+  `timeout` to `requests`. Requirement 035-018 and Decision 035-030 step 6 speak of a commit that "times out", but nothing in PyIceberg produces one.
   *Exit condition:* decide when the catalog loader is written between (a) mounting an adapter with a timeout on the catalog's session
   (`catalog._session`, a private attribute, pinned by the exact version 0.12.0 and a test) and (b) relying on the sandbox runner's
-  deadline of the attempt (T035-035) and treating the killed attempt as an unknown outcome, which D035-030 already handles by
+  deadline of the attempt (Task 035-035) and treating the killed attempt as an unknown outcome, which Decision 035-030 already handles by
   searching the history again. Either way a test must show the hang ends.
-- **D035-094 — A table's properties pass an allowlist before PyIceberg sees them.** T035-018 follow-up, closing the REST half of G035-041.
+- **Decision 035-094 — A table's properties pass an allowlist before PyIceberg sees them.** Task 035-018 follow-up, closing the REST half of Gap 035-041.
   **Decided by: delegate** (the owner delegated the decisions of this feature).
-  - *Why.* D035-050 filtered the catalog's own configuration (`/v1/config` and `LoadTable.config`) and left the `properties` of the table's
+  - *Why.* Decision 035-050 filtered the catalog's own configuration (`/v1/config` and `LoadTable.config`) and left the `properties` of the table's
     metadata alone except for four locations. PyIceberg merges those over the catalog's properties when it builds the file IO, so a
     table could name the class to import and move the endpoint, the proxy, the signer and the region. The premise is measured in
     `test_table_io_premise.py`.
@@ -1366,25 +1366,25 @@ The other fixes were wording:
     `schema.` family (the whole key, in exact case, as PyIceberg reads it) and drops and counts every other: `py-io-impl`, `s3.*`,
     `gcs.*`, `adls.*`, `client.*`, `uri`, `warehouse`, `token`, `credential`, `rest.*`, and also the harmless `owner` and `comment`, so
     the count is a trend for the audit of a connection and not an alarm by itself. `write.py-location-provider.impl` is kept on purpose:
-    dropping it would give the table a default placement without anyone having said no, and D035-092 refuses it. The properties that
+    dropping it would give the table a default placement without anyone having said no, and Decision 035-092 refuses it. The properties that
     move the data files are still checked as locations.
   - *Evidence.* 24 new tests in `test_config_hygiene.py` (the hostile table served over real HTTP, 14 keys that must not pass, the six
     families that must, a value that is not text, the provider) and 2 premise tests; 18 mutations of the filter, all caught (one needed a
     corrected mutation to be applied). `runners/lake`: 424 passed, 1 skipped; `ruff check`, `ruff format --check` and strict `mypy` clean.
-- **D035-095 — An attempt writes its data files under one directory, and the host deletes exactly that directory's files when a commit
-  is refused.** T035-057, third part (D035-030 step 4, FR-035-020). **Decided by: delegate** (the owner delegated the decisions of this
+- **Decision 035-095 — An attempt writes its data files under one directory, and the host deletes exactly that directory's files when a commit
+  is refused.** Task 035-057, third part (Decision 035-030 step 4, Requirement 035-020). **Decided by: delegate** (the owner delegated the decisions of this
   feature).
   - *Measured* (2026-11-06, PyIceberg 0.12.0, a SQL catalog and a file warehouse). Setting `write.data.path` on the loaded table object, in
     memory, to `<data location>/<attempt id>` puts every data file of the next append in that directory, and the stored table never has the
     property. A commit that is refused (409) leaves **only the data file** there: PyIceberg removes the manifests it built for the refused
-    commit (the metadata directory is the same before and after) but cannot know the data files, which is the leak FR-035-020 asks the host
+    commit (the metadata directory is the same before and after) but cannot know the data files, which is the leak Requirement 035-020 asks the host
     to close.
   - *`pin_attempt_directory(table, attempt_id)`* (`runners/lake/sagat_lake/attempt.py`) sets it and returns the directory. The data
     location is the table's own `write.data.path` or `<location>/data`, computed from the properties and not by asking PyIceberg for
     its location provider, which imports the class a table names. The id is 1 to 64 letters, digits and hyphens and starts with a letter or a
     digit, so it cannot name another directory. A table laid out by hash (`write.object-storage.enabled`) keeps its files below the directory.
   - *`remove_attempt_files(table, directory, attempt_id, warehouse_locations=...)`* is the dangerous half and trusts nothing. It deletes
-    only below a directory that is inside the warehouse by path (the rule of D035-092, so a `..`, a `#`, an encoded dot are not) and whose
+    only below a directory that is inside the warehouse by path (the rule of Decision 035-092, so a `..`, a `#`, an encoded dot are not) and whose
     last segment is the attempt's own id: the whole data location, another attempt's directory, an id that starts or ends like the attempt's,
     a directory below the attempt's and a way out are all refused with `WORKER_ERROR` before anything is listed, because they would be a bug
     of the host and the host must not delete on the strength of one. A directory that does not exist has nothing in it; removing twice is
@@ -1394,15 +1394,15 @@ The other fixes were wording:
     passed, 1 skipped; `ruff check`, `ruff format --check` and strict `mypy` clean.
   - *The mutation harness had a flaw, found here.* Two mutants of the same size written within one second share a bytecode cache entry, so
     the second was judged by the first one's code and was reported "caught" without being tried. With `PYTHONDONTWRITEBYTECODE=1` the
-    mutation suites of D035-092, D035-093 and D035-094 were run again: no survivor appeared in them (the trailing-slash survivor of this
+    mutation suites of Decision 035-092, Decision 035-093 and Decision 035-094 were run again: no survivor appeared in them (the trailing-slash survivor of this
     module was the only one the flaw had hidden, and it got its test).
-- **G035-044 — Removing the files of an attempt is written only for PyIceberg's own file IO.** `remove_attempt_files` lists and deletes with
-  `pyarrow.fs` through `PyArrowFileIO`, which serves S3 and GCS. The file IO of ADLS is fsspec's (D035-050); for it the function refuses
+- **Gap 035-044 — Removing the files of an attempt is written only for PyIceberg's own file IO.** `remove_attempt_files` lists and deletes with
+  `pyarrow.fs` through `PyArrowFileIO`, which serves S3 and GCS. The file IO of ADLS is fsspec's (Decision 035-050); for it the function refuses
   with `WORKER_ERROR` and deletes nothing, a test shows it with the fsspec IO on a local warehouse. *Exit condition:* write the fsspec
   listing and test it against an Azurite container (the compose file of the repository would need the component, pinned, with a healthcheck),
   or decide that an ADLS attempt leaves its orphans to the lifecycle rule of the storage account.
-- **D035-096 — A number written to cost something is refused cheaply, and a value is never stored as zero.** Fixes three defects of the
-  mapping of D035-091, found by probing it with hostile numbers before writing the readers. **Decided by: delegate** (the owner delegated
+- **Decision 035-096 — A number written to cost something is refused cheaply, and a value is never stored as zero.** Fixes three defects of the
+  mapping of Decision 035-091, found by probing it with hostile numbers before writing the readers. **Decided by: delegate** (the owner delegated
   the decisions of this feature).
   - *Measured* (2026-11-06, Python 3.12). Records are read with `parse_float=Decimal`, so `1e1000000` is a `Decimal` of one digit with
     an exponent of a million. Mapped to an `int` or `long` column, `int()` of it built a number of a million digits: **20 seconds** of CPU,
@@ -1418,8 +1418,8 @@ The other fixes were wording:
     one more test for zero in a `float` column. `runners/lake`: the mapping suite 102 passed; whole suite below.
   - *Not changed:* a number with a large negative exponent into a `decimal` or an integer column is `SCALE_OVERFLOW` or `TYPE` at once; a
     huge positive exponent into a `decimal` is `OVERFLOW` at once (the context precision bounds `quantize`); both were measured and are tested.
-- **D035-097 — The NDJSON of an attempt is read a bounded line at a time, and what is wrong carries nothing.** T035-057, fourth part
-  (D035-033, D035-063). **Decided by: delegate** (the owner delegated the decisions of this feature).
+- **Decision 035-097 — The NDJSON of an attempt is read a bounded line at a time, and what is wrong carries nothing.** Task 035-057, fourth part
+  (Decision 035-033, Decision 035-063). **Decided by: delegate** (the owner delegated the decisions of this feature).
   - *`records.read_ndjson(path, budget, max_line_bytes=...)`* (`runners/lake/sagat_lake/records.py`) yields the records of one file in
     order. A line is at most `max_line_bytes` (16 MiB by default), terminator included, and it is read with `readline(limit + 1)` so that a
     line with no end is never read whole: a test spies on the calls and none asks for more than a line may hold. The files of a step share a
@@ -1439,8 +1439,8 @@ The other fixes were wording:
     hang, which is a legitimate catch of a loop that never ends); two survived the first tests and each got one (the unbounded `readline`, which
     only a spy can see, and the Unicode blanks). `runners/lake`: 531 passed, 1 skipped; `ruff check`, `ruff format --check` and strict
     `mypy` clean.
-- **D035-098 — The mapped rows reach PyIceberg as Arrow batches built against a storage schema and cast to the table's own.** T035-057, fifth
-  part (D035-033). **Decided by: delegate** (the owner delegated the decisions of this feature).
+- **Decision 035-098 — The mapped rows reach PyIceberg as Arrow batches built against a storage schema and cast to the table's own.** Task 035-057, fifth
+  part (Decision 035-033). **Decided by: delegate** (the owner delegated the decisions of this feature).
   - *Measured* (2026-11-06, PyIceberg 0.12.0, pyarrow 26.0.1). `RecordBatch.from_pylist` cannot build Arrow's uuid extension type from Python
     values (`ArrowNotImplementedError`), but it builds the fixed binary of 16 that the type is stored as from a `uuid.UUID`, and a cast of
     that storage to the extension type works at the top level and inside a struct, a list and a map. So `batches.to_batches` builds the rows
@@ -1451,22 +1451,22 @@ The other fixes were wording:
     uuid values and one with uuid keys, the edges of every range, `NaN` and the infinities, the earliest and latest date and timestamp) is
     mapped, batched, appended and scanned back, and what comes back equals what went in.
   - *Bounded.* A batch is cut at `max_rows` (1,024) or when it has taken `max_bytes` (32 MiB) of what the reader spent on its rows, read
-    from a `meter` (the `Budget` of D035-097); a row past the limit is a batch of one; rows are taken as they are needed, which a test checks.
+    from a `meter` (the `Budget` of Decision 035-097); a row past the limit is a batch of one; rows are taken as they are needed, which a test checks.
   - *Evidence.* 28 tests in `test_batches.py`, written first and seen failing (the module did not exist); 28 mutations, all caught after the
     survivors asked for three things: a test of the byte limit at its edge and of a meter that does not start at zero, and the removal of code
     that did nothing (the explicit uuid-to-bytes conversion, which pyarrow does itself and the round trip proves, the field metadata of the
     storage schema, which the cast restores, and the copy of each row).
-- **D035-099 — A map key is primitive.** Found by the batches work. A struct, a list or a map is a legal key in the format and an unhashable
+- **Decision 035-099 — A map key is primitive.** Found by the batches work. A struct, a list or a map is a legal key in the format and an unhashable
   one in Python: `mapping._map` looks for the same key twice with a set and crashed with `TypeError: unhashable type: 'dict'`, which would
   have ended the attempt with the wrong failure. A key of another type than a primitive is now `ICEBERG_SCHEMA_MISMATCH`, `TYPE`, with the
   column, for a non-empty and an empty map alike (the table cannot be written either way). 3 cases written first, 4 mutations, all caught.
-- **G035-045 — PyIceberg 0.12 streams a write only into an unpartitioned table.** `Transaction.append` accepts a `RecordBatchReader` and
+- **Gap 035-045 — PyIceberg 0.12 streams a write only into an unpartitioned table.** `Transaction.append` accepts a `RecordBatchReader` and
   microbatches it by `write.target-file-size-bytes`, but passing one for a partitioned table raises `NotImplementedError` (a test shows
-  both). The only partition transforms the runtime applies are `identity` and `void` (G035-040), and an identity-partitioned table is
-  partitioned: for it the append builds a whole Arrow table in memory. D035-033 and D035-046 say append streams; for a partitioned table it
-  does not, so its effective ceiling is the lower one that overwrite and upsert have. *Exit condition:* the append mode of T035-057
-  chooses the stream or the table by the partition spec, and the effective ceiling of the step says which (T035-046).
-- **G035-046 — PyIceberg 0.12 writes a null list of structs and a null map with struct values as empty.** Found by the round trip. The
+  both). The only partition transforms the runtime applies are `identity` and `void` (Gap 035-040), and an identity-partitioned table is
+  partitioned: for it the append builds a whole Arrow table in memory. Decision 035-033 and Decision 035-046 say append streams; for a partitioned table it
+  does not, so its effective ceiling is the lower one that overwrite and upsert have. *Exit condition:* the append mode of Task 035-057
+  chooses the stream or the table by the partition spec, and the effective ceiling of the step says which (Task 035-046).
+- **Gap 035-046 — PyIceberg 0.12 writes a null list of structs and a null map with struct values as empty.** Found by the round trip. The
   projection that PyIceberg runs on every write rebuilds a list whose elements are structs with
   `LargeListArray.from_arrays(list_array.offsets, value_array)` and a map whose values are structs with `MapArray.from_arrays(...)`
   (`io/pyarrow.py`, `ArrowProjectionVisitor.list` and `.map`, citing apache/arrow#38809), and neither keeps the validity of the container: a
@@ -1479,19 +1479,19 @@ The other fixes were wording:
   *Exit condition:* either a PyIceberg that keeps the validity, or the host patches the two methods with the mask (a pinned version, a
   version guard and the same round trip), or the host writes its data files itself; until then a table with an optional list of structs
   takes only records that name the column.
-- **D035-100 — The append mode: one commit per search, a directory per try, and nothing deleted that a landed commit may reference.**
-  T035-057, sixth part (D035-030, D035-031, FR-035-018, FR-035-020). **Decided by: delegate** (the owner delegated the decisions of this
+- **Decision 035-100 — The append mode: one commit per search, a directory per try, and nothing deleted that a landed commit may reference.**
+  Task 035-057, sixth part (Decision 035-030, Decision 035-031, Requirement 035-018, Requirement 035-020). **Decided by: delegate** (the owner delegated the decisions of this
   feature).
   - *The flow* (`runners/lake/sagat_lake/modes/append.py`, `append(load_table, request)`). Load the table; check that it can be written
-    (D035-092); search the history of the ref for the effect key and, if it is there, return that commit's receipt without writing a file
-    (`foundByLookup`); otherwise write the files and commit once, asserting the head that was read (D035-093); then decide from the answer.
+    (Decision 035-092); search the history of the ref for the effect key and, if it is there, return that commit's receipt without writing a file
+    (`foundByLookup`); otherwise write the files and commit once, asserting the head that was read (Decision 035-093); then decide from the answer.
   - *A refused commit* (`CommitFailedException`: the catalog says it did not land) deletes the files of that try, loads the table again,
     searches again and commits again, up to `max_commit_retries`, then `ICEBERG_COMMIT_CONFLICT`. A race is tested for real (another writer
     commits between the load and the commit), with the number of commit requests counted at the catalog.
   - *An unknown outcome* (any error after the commit request was sent that is not a refusal: a 500, a lost connection) **deletes nothing**,
     because the commit may have landed and may reference the files. The host loads again and searches: the key is there, and that commit is
     the receipt; or it is not, and a new try asserts the head it reads, so a request still in flight and the new one cannot both land. Beyond
-    the bound, `OUTCOME_UNKNOWN`, with every try's files left in place (D035-031). Whether a commit was sent is not guessed: the catalog's
+    the bound, `OUTCOME_UNKNOWN`, with every try's files left in place (Decision 035-031). Whether a commit was sent is not guessed: the catalog's
     `commit_table` is wrapped for the duration of the try.
   - *A directory per try* (`<attempt id>-<n>`, the attempt id at most 60 characters), so the files of a refused try can be deleted without
     touching those of a try that is still unknown. When the step ends committed or found, the directories of the unknown tries are cleaned
@@ -1511,7 +1511,7 @@ The other fixes were wording:
     else in a receipt; or `EMPTY_NO_COMMIT` with no snapshot. No records means `ICEBERG_SCOPE_VIOLATION` unless the step allows it.
     `ignoredFields`, `uncommittedFiles` and `priorAttemptMayHaveLeftFiles` appear only when they are true or non-zero.
   - *A stream or a table.* An unpartitioned table is written from a `RecordBatchReader` (bounded memory); a partitioned one from a whole Arrow
-    table (G035-045).
+    table (Gap 035-045).
   - *Evidence.* 53 tests in `test_append.py` through the REST catalog over real HTTP with a real SQL catalog behind it (the happy path, a
     repeat, a key deep in the history, a race, conflicts past the bound, a lost response with the commit applied, a 500 and a closed
     connection with it not applied, an outcome that stays unknown, an unknown try's files cleaned after a later commit, no records, a bad
@@ -1524,11 +1524,11 @@ The other fixes were wording:
     no case at all, because PyIceberg makes no catalog call while it writes, and the clause was removed. The files of `attempt.py` got 6
     more (what is kept, what fails, what a directory is). All caught in the end. `runners/lake`: 655 passed, 1 skipped; `ruff check`,
     `ruff format --check` and strict `mypy` clean.
-- **G035-047 — The host has no entry point yet.** `append(load_table, request)` is a function; nothing builds an `AppendRequest` from the
+- **Gap 035-047 — The host has no entry point yet.** `append(load_table, request)` is a function; nothing builds an `AppendRequest` from the
   one JSON line of `sagat.lake.v1`, loads the catalog from the pinned connection (with `Hygiene.accept_table` and a request timeout,
-  G035-041 and G035-043), reads `inputs` in Parquet, or writes the result line. *Exit condition:* `host.py` gains the `icebergWrite`
+  Gap 035-041 and Gap 035-043), reads `inputs` in Parquet, or writes the result line. *Exit condition:* `host.py` gains the `icebergWrite`
   operation that does, tested through the protocol; overwrite and upsert follow.
-- **D035-101 — The request line is checked field by field, against the limits of the domain.** T035-057, seventh part (G035-047, first
+- **Decision 035-101 — The request line is checked field by field, against the limits of the domain.** Task 035-057, seventh part (Gap 035-047, first
   half). **Decided by: delegate** (the owner delegated the decisions of this feature).
   - *`request.parse_write(document, attempt_dir=...)`* (`runners/lake/sagat_lake/request.py`) turns the one JSON line of `sagat.lake.v1`
     into a `WriteRequest`: the table, an `AppendRequest` and the pinned connection. The runner is the platform's own, but the line carries
@@ -1555,14 +1555,14 @@ The other fixes were wording:
     their edge from both sides, what the platform publishes up to its limits, the repr, the failure), written first and seen failing
     (the module did not exist); 68 mutations, all caught after the corrections that the survivors asked for (a mapping that is not a list,
     the limits taken from the domain). One mutation, a time with an offset, is an equivalent mutant: the next step refuses it anyway.
-- **D035-102 — The REST catalog of the host believes nothing the catalog says about itself, its tables or its credentials.** T035-018
-  follow-up, closing the REST half of G035-041 and G035-043 with a real client. **Decided by: delegate** (the owner delegated the decisions
+- **Decision 035-102 — The REST catalog of the host believes nothing the catalog says about itself, its tables or its credentials.** Task 035-018
+  follow-up, closing the REST half of Gap 035-041 and Gap 035-043 with a real client. **Decided by: delegate** (the owner delegated the decisions
   of this feature).
   - *`rest_catalog.LakeRestCatalog`* is PyIceberg 0.12.0's `RestCatalog` with three changes, each where an answer would otherwise be used
     before anyone looked at it. (1) `/v1/config` is read through `Hygiene.catalog_config` (only `warehouse` and `prefix` are taken) and
     the result is overridden by what the connection declares, with the file IO pinned. (2) A table's response goes through
     `Hygiene.accept_table` and the new `Hygiene.storage_credentials` before `_response_to_table` builds its file IO: the locations must lie in
-    the warehouse, the table's properties pass the allowlist of D035-094, the config and the vended credentials keep only the keys of the
+    the warehouse, the table's properties pass the allowlist of Decision 035-094, the config and the vended credentials keep only the keys of the
     declared storage, and a credential for a prefix outside the warehouse is dropped and counted. (3) Every request of the session has a time
     limit unless the caller names one (`session.request` is wrapped, since PyIceberg posts a commit with `session.post(url, data=...)` and
     no timeout).
@@ -1574,8 +1574,8 @@ The other fixes were wording:
   - *`_fetch_config` is a copy* of PyIceberg's with the filtering (the one place where `self.uri` and the properties are set from the
     response); the version is pinned in the lock and the tests above show the behaviour, so an upgrade that changes it is noticed.
   - *Left open.* The loader that builds the properties of this catalog from the connection (`auth` oauth2, bearer or sigv4, the storage
-    block, the credentials) and the `icebergWrite` operation of `host.py` are not here (G035-047). Glue, Hive and JDBC catalogs read the
-    metadata file themselves and do not pass through `accept_table`: G035-041 stays open for them. A request timeout for those
+    block, the credentials) and the `icebergWrite` operation of `host.py` are not here (Gap 035-047). Glue, Hive and JDBC catalogs read the
+    metadata file themselves and do not pass through `accept_table`: Gap 035-041 stays open for them. A request timeout for those
     catalogs' own clients is also open.
   - *Evidence.* 16 tests in `test_rest_catalog.py` (the lying config, the lying table, the vended credentials declared and not, the storage
     credentials of the warehouse and of others, the time limits, the pin when the caller forgot it) and 13 more in `test_config_hygiene.py`
@@ -1583,7 +1583,7 @@ The other fixes were wording:
     tests (an exact message for the timeout check, which urllib3 would otherwise match, and the pin when the caller did not name the IO);
     one, a timeout of `0` from a caller replaced by the default, is an equivalent mutant because urllib3 refuses `0`. `runners/lake`: 683
     passed, 1 skipped; `ruff check`, `ruff format --check` and strict `mypy` clean.
-- **D035-103 — The runtime has `pyiceberg-core`, and every partition transform is written.** Closes G035-040. **Decided by: owner**
+- **Decision 035-103 — The runtime has `pyiceberg-core`, and every partition transform is written.** Closes Gap 035-040. **Decided by: owner**
   (2026-11-06, "Seguir as recomendações", after being asked: "Porque precisamos do pyiceberg core?").
   - *Why.* PyIceberg 0.12 computes the partition value of each row while it writes. It does `identity` and `void` itself and delegates
     `year`, `month`, `day`, `hour`, `bucket[n]` and `truncate[n]` to the native package `pyiceberg-core`, which is the iceberg-rust
@@ -1608,9 +1608,9 @@ The other fixes were wording:
     does not make because a change of `.github/workflows` runs the whole stack.
   - *Cost.* A native (Rust) wheel in the sandbox image. It is built by the Apache Iceberg project from the same source as the crate in
     `tests/Cargo.toml`, is hash-locked, and the sandbox has no network and a read-only root.
-- **D035-104 — The choice of PyIceberg over iceberg-rust is reviewed again, and stands.** Asked by the owner on 2026-11-06 ("Reavalie o
+- **Decision 035-104 — The choice of PyIceberg over iceberg-rust is reviewed again, and stands.** Asked by the owner on 2026-11-06 ("Reavalie o
   iceberg rust"). **Decided by: owner** (told the result, "Seguir com o plano então").
-  - *What was checked* (2026-11-06; releases, the pull requests D035-026 named, the epic and two files of the source through the GitHub API).
+  - *What was checked* (2026-11-06; releases, the pull requests Decision 035-026 named, the epic and two files of the source through the GitHub API).
     iceberg-rust is at **v0.11.0 (2026-11-03)**. Its notes add variant, the reading of v3 deletion vectors, encryption, the endpoints of
     `/v1/config`, an `AuthManager`, and `write.metadata.path`, and no write action. FastAppend is still the only transaction action;
     `FastAppendAction` has no branch parameter (its methods are `with_check_duplicate`, `add_data_files`, `set_commit_uuid` and
@@ -1620,13 +1620,13 @@ The other fixes were wording:
     2026-10-03. The Hive Metastore catalog's `update_table` still returns `FeatureUnsupported`.
   - *Against the scope* (modes append, overwrite and upsert; named branches; REST, Glue, Hive and JDBC catalogs; the commit under our
     control; credentials vended by the REST catalog): iceberg-rust covers append to `main` with snapshot properties and nothing else of it.
-    D035-026 and ADR-0071 stand.
+    Decision 035-026 and Architecture decision 0071 stand.
   - *Trigger to look again:* a published release with the overwrite action, a branch on the commit actions and a Hive `update_table`. The
     gain would be an image without Python and one language in the platform. Look at each release of iceberg-rust.
   - *Not verified:* the Glue and JDBC catalogs, ADLS and GCS through OpenDAL, and the use of REST `storage-credentials` in the code (only
     its absence from the release notes).
-- **D035-105 — The pinned connection is turned into the catalog client by the host, and the catalog is asked only for what the
-  connection declares.** T035-018 follow-up; closes the loader half of G035-047. **Decided by: delegate** (the owner delegated the
+- **Decision 035-105 — The pinned connection is turned into the catalog client by the host, and the catalog is asked only for what the
+  connection declares.** Task 035-018 follow-up; closes the loader half of Gap 035-047. **Decided by: delegate** (the owner delegated the
   decisions of this feature; the shape of `credentials` was announced to the owner on 2026-11-06 and not objected to).
   - *The shape of the request's `connection`* is the one of `data-model.md` §1, as stored, with the secrets next to it:
     `catalog: {type: "rest", rest: {uri, warehouse, accessDelegation, prefix?, auth?, remoteSigning?}}`,
@@ -1634,10 +1634,10 @@ The other fixes were wording:
     `credentials: {catalog?: {...}, storage?: {...}}`, where each is the secret document of the data model (`{clientId, clientSecret}`
     for OAuth2, `{token}` for a bearer, `{accessKeyId, secretAccessKey, sessionToken?}` for S3). `request.py` checks that `credentials`
     has those two keys at most and that each is text to text; `connection.py` checks the rest. **`contracts/lake-runtime.md` still says
-    `"credentials": {...resolved values...}`; it is updated with the Rust runner that writes it (T035-035), because a change of a
+    `"credentials": {...resolved values...}`; it is updated with the Rust runner that writes it (Task 035-035), because a change of a
     contract file runs the whole stack in CI.**
   - *`connection.open_connection(connection)`* returns the hygiene of the attempt (storage type, warehouse locations, what may be
-    delegated), the client properties, and `catalog(request_timeout=...)`, which builds the `LakeRestCatalog` of D035-102. Serves a
+    delegated), the client properties, and `catalog(request_timeout=...)`, which builds the `LakeRestCatalog` of Decision 035-102. Serves a
     REST catalog with no authentication, OAuth2 or a bearer token, over S3 with static or vended credentials. A Glue, Hive or JDBC
     catalog, SigV4, remote signing, GCS, ADLS and an assumed role (`roleArn`, `externalId`) are not served yet and are
     `LAKE_HOST_PROTOCOL`, like anything unknown or of the wrong shape. A static credential that is missing is told apart, with the
@@ -1658,12 +1658,12 @@ The other fixes were wording:
     one loads a table with the file IO pinned, the credentials in and no delegation header sent, one gets a `ReadTimeout`), 2 groups in
     `test_config_hygiene.py` and 5 cases in `test_rest_catalog.py` for the delegation, and `test_request.py` moved to the new shape.
     Written before the module; I did not run them before it existed, so they were not "seen failing" except the 8 of the delegation,
-    which were. `runners/lake`: 965 passed, 1 skipped; `ruff` and strict `mypy` clean. No mutation pass (OD-2026-11-06-2).
-- **G035-048 — The Glue, Hive and JDBC catalogs, SigV4, remote signing, GCS, ADLS and an assumed role have no loader.** Each is a
-  `LAKE_HOST_PROTOCOL` today. They read the metadata file themselves, so G035-041 and G035-043 apply to them again. *Exit condition:*
+    which were. `runners/lake`: 965 passed, 1 skipped; `ruff` and strict `mypy` clean. No mutation pass (Owner decision 2026-11-06-2).
+- **Gap 035-048 — The Glue, Hive and JDBC catalogs, SigV4, remote signing, GCS, ADLS and an assumed role have no loader.** Each is a
+  `LAKE_HOST_PROTOCOL` today. They read the metadata file themselves, so Gap 035-041 and Gap 035-043 apply to them again. *Exit condition:*
   one loader per catalog and storage with its own hostile test, in the order the owner's connections need them.
-- **D035-106 — The host serves `icebergWrite`: parse, open the catalog, append, answer with the receipt.** T035-057, last part of the host
-  side; closes G035-047. **Decided by: delegate** (the owner delegated the decisions of this feature).
+- **Decision 035-106 — The host serves `icebergWrite`: parse, open the catalog, append, answer with the receipt.** Task 035-057, last part of the host
+  side; closes Gap 035-047. **Decided by: delegate** (the owner delegated the decisions of this feature).
   - *The operation* (`runners/lake/sagat_lake/write.py`, `iceberg_write(attempt_dir)`; `host.main` builds `operations_for(attempt_dir)` and
     passes it to `run`) does what the protocol asks in order: `request.parse_write`, `connection.open_connection`, `modes.append.append`,
     and the result is the receipt. PyIceberg blocks, so the whole of it runs on a thread (`asyncio.to_thread`) and the event loop keeps writing
@@ -1690,26 +1690,26 @@ The other fixes were wording:
     that must not reach the result or either standard stream, an unexpected exception (only the class name on stderr), and a failure of the
     closed set raised by the opener. The two old host tests that used `icebergWrite` as "an operation not served" use `objectWrite`.
     `runners/lake`: 986 passed, 1 skipped; `ruff` and strict `mypy` clean. The test of the whole line through the real `host.py` as a
-    subprocess and the real relay of the Rust runner (T035-031) are not here.
-- **G035-049 — Nothing runs the host yet.** The Rust side is not written: the attempt driver (T035-035) that leases the task, writes
+    subprocess and the real relay of the Rust runner (Task 035-031) are not here.
+- **Gap 035-049 — Nothing runs the host yet.** The Rust side is not written: the attempt driver (Task 035-035) that leases the task, writes
   `in/`, opens the relay and asks the sandbox runner for the container, the `lake` profile of the sandbox runner, the image target, the
-  admission of a run that contains an Iceberg write (T035-055), and the update of `contracts/lake-runtime.md` to the shape of `connection`
-  and `credentials` of D035-105. Also open: the Parquet input, overwrite and upsert, the catalogs and storages of G035-048, and
+  admission of a run that contains an Iceberg write (Task 035-055), and the update of `contracts/lake-runtime.md` to the shape of `connection`
+  and `credentials` of Decision 035-105. Also open: the Parquet input, overwrite and upsert, the catalogs and storages of Gap 035-048, and
   `priorAttemptMayHaveLeftFiles`, which the runner has to set from its lease. *Exit condition:* the driver, tested against the real host in
   its container.
-- **D035-107 — A Parquet blob is a table of records, read into the JSON form of the mapping table, so one mapping decides for both
-  formats.** T035-057, the Parquet input that G035-039 left open; the question the earlier note called a decision ("checked casts or the
+- **Decision 035-107 — A Parquet blob is a table of records, read into the JSON form of the mapping table, so one mapping decides for both
+  formats.** Task 035-057, the Parquet input that Gap 035-039 left open; the question the earlier note called a decision ("checked casts or the
   JSON-pointer mapping"). **Decided by: delegate** (the owner delegated the decisions of this feature).
   - *The choice.* Each row of the file is a record, and each cell is turned into the representation `docs/guides/iceberg-type-mapping.md`
     publishes for JSON, then the record goes through `mapping.map_record` and the step's JSON-pointer `mapping` exactly as an NDJSON line
-    does. Rejected: casting the Arrow table straight to the table's schema (D035-033 said "checked casts only"). It would have been a
+    does. Rejected: casting the Arrow table straight to the table's schema (Decision 035-033 said "checked casts only"). It would have been a
     second mapping table with its own lossless rules to publish, test and keep equal to the first, for a path whose only consumer is the
     same step. The cost of the choice is a Python object per cell, which is why the rows are read a batch at a time.
   - *The conversion* (`runners/lake/sagat_lake/parquet_input.py`, `read_parquet`): a date as `YYYY-MM-DD`; a time and a timestamp as
     `isoformat`, which keeps the offset the mapping stores as UTC; binary and fixed binary as the typed cell with padded base64; a uuid as
     its canonical text; a decimal as `Decimal`; a list as a list; a struct as an object; a map as an array of `{"key", "value"}`; a
     dictionary-encoded column as its values; integers, floats (`NaN` and the infinities included), booleans and text as they are.
-  - *Bounded* (D035-063). The length of the footer is read from the last eight bytes and bounded (16 MiB) **before** the footer is parsed;
+  - *Bounded* (Decision 035-063). The length of the footer is read from the last eight bytes and bounded (16 MiB) **before** the footer is parsed;
     the uncompressed size of each row group, which the footer states, is spent from the step's `Budget` **before** that row group is decoded,
     so the first byte over the limit stops the step with no row of that group delivered; rows are decoded a batch at a time
     (`iter_batches(batch_size=1024, row_groups=[i])`). A footer can understate a row group; `memory.max` of the container is what stops
@@ -1726,21 +1726,21 @@ The other fixes were wording:
     kinds of file that are not Parquet, the footer bound at its edge, the row-group budget at its edge, a shared budget, a duplicate
     column, the types without a form, the lossy and lossless nanoseconds, a missing file, no value in a failure, bounded batches), a
     test and ten format cases in `test_request.py` and 4 tests in `test_append.py` for the wiring (Parquet and NDJSON in one commit, a cell that does not fit, a file that
-    is not Parquet, the shared budget). Written before the module; seen failing for its absence. No mutation pass (OD-2026-11-06-2).
+    is not Parquet, the shared budget). Written before the module; seen failing for its absence. No mutation pass (Owner decision 2026-11-06-2).
     `runners/lake`: 1022 passed, 1 skipped; `ruff` and strict `mypy` clean.
-- **G035-050 — The Parquet reader trusts the footer's sizes.** Decompression bombs inside a page, a column chunk that decodes to far more
+- **Gap 035-050 — The Parquet reader trusts the footer's sizes.** Decompression bombs inside a page, a column chunk that decodes to far more
   than the row group declares, and a footer that understates, are stopped by `memory.max` of the container and by its deadline, not by the
-  host. *Exit condition:* a test that runs the host in the container of the image with a crafted file and the real limits (T035-031/035),
+  host. *Exit condition:* a test that runs the host in the container of the image with a crafted file and the real limits (Task 035-031/035),
   and, if it is not enough, a limit on the compressed size of a column chunk read from the footer.
-- **D035-108 — The receipts the Python host writes are checked against `receipts.schema.json`, the same file the Rust runner's types are
+- **Decision 035-108 — The receipts the Python host writes are checked against `receipts.schema.json`, the same file the Rust runner's types are
   checked against.** Conformance of the two halves of the wire without running one against the other. **Decided by: delegate**.
   - *Why.* The runner rebuilds each receipt from typed fields with `deny_unknown_fields` (`crates/infra-lake/src/protocol/receipt.rs`) and
     refuses a line that is not exactly what the schema describes. The host and the runner were written apart; a member the host
     spells differently would show only when the driver exists. The Rust tests (`crates/infra-lake/tests/protocol.rs`) validate their samples
     against the schema; this adds the same check on the Python side, so each half conforms to the one contract and the two conform to each
     other through it. The envelope of the request already agrees by reading: the Rust `encode_request` writes `protocol`, `operation`,
-    `effectKey`, `firstAttemptStartedAt` and `relay`, which `request.py` expects, and leaves the body, which the Rust builder of T035-035
-    has to write in the shape of D035-101 and D035-105.
+    `effectKey`, `firstAttemptStartedAt` and `relay`, which `request.py` expects, and leaves the body, which the Rust builder of Task 035-035
+    has to write in the shape of Decision 035-101 and Decision 035-105.
   - *The checker* (`runners/lake/tests/schema_check.py`, about 70 lines) implements the keywords that file uses (`type`, `const`, `enum`,
     `pattern`, `maxLength`, `required`, `properties`, `allOf`, `$ref`, `unevaluatedProperties: false`) and **reports a keyword it does not
     know**, so a schema that grows one cannot turn the check into a pass. No dependency is added to the image or the lock.
@@ -1750,8 +1750,8 @@ The other fixes were wording:
     an outcome outside the enum, a missing `ref`, format version 3, a snapshot id with letters). The host never writes `droppedValues`.
   - *Not covered.* The failure line (`{"failure": {...}}`) has no schema file; the Rust `HostFailure::from_wire` is its definition, and
     `test_host_protocol.py` checks the Python side against the table of codes in `failure.rs`. Receipts of the other operations come with them.
-- **D035-109 — The body of the `icebergWrite` request is built by a typed Rust builder, `WriteAppend`, and the line it writes is a fixture
-  that both halves read.** First slice of T035-035. **Decided by: delegate**.
+- **Decision 035-109 — The body of the `icebergWrite` request is built by a typed Rust builder, `WriteAppend`, and the line it writes is a fixture
+  that both halves read.** First slice of Task 035-035. **Decided by: delegate**.
   - *Why.* The runner's envelope (`encode_request`) was typed but the body was an open map, so the one place where the platform's
     definition meets the host's parser was unchecked. A member spelled differently, a limit above what the host accepts, or a secret with a
     newline would show only as `LAKE_HOST_PROTOCOL` from inside a container. The builder refuses all of it before a container exists, and
@@ -1766,17 +1766,17 @@ The other fixes were wording:
     that are not served (`overwrite`, `upsert`) are `null`. `Debug` shows no secret and no value of the body.
   - *What the builder checks that the domain does not own.* The record file name (one path component, 1 to 128 bytes, no leading dot), 1 to
     32 files each named once, at most 16 commit retries, byte ceilings up to `i64::MAX` (sent as decimal strings), the deadline as an
-    instant that exists in the calendar (not only its shape), the ref, the 5 snapshot properties the platform writes (D035-016), at most
+    instant that exists in the calendar (not only its shape), the ref, the 5 snapshot properties the platform writes (Decision 035-016), at most
     1024 mapped columns with no field and no column twice, 1 to 16 warehouse locations of at most 2048 bytes and secrets of at most 16384
     bytes without a byte below `0x20` or `DEL` (the host's own rule for a secret). Every ceiling is in **bytes**, as the host counts.
     `encode_request` also refuses an effect key or a first-attempt instant the host would refuse (`EncodeError::Envelope`) and a line
     longer than the host reads, 4 MiB without its newline (`EncodeError::TooLong`): the `catalog` and `storage` documents are forwarded as
     stored, so that size bound is the only one on them.
   - *What it does not check.* Which connections the host serves. A Glue, Hive or JDBC catalog, GCS or ADLS, an assumed role, remote
-    signing and an `http` S3 endpoint are refused by `connection.py` as `LAKE_HOST_PROTOCOL` today (G035-048); a copy of that list in Rust
+    signing and an `http` S3 endpoint are refused by `connection.py` as `LAKE_HOST_PROTOCOL` today (Gap 035-048); a copy of that list in Rust
     would have to move with the host, so the host stays the one place that knows, and admission is where a connection it cannot open
     should be refused with a name. The module doc says so; an earlier draft of it claimed the opposite.
-  - *What it found (G035-051, closed).* `ColumnMapping::new` accepted `/a~2`, `/a~` and `/~x`, which RFC 6901 does not allow and the host
+  - *What it found (Gap 035-051, closed).* `ColumnMapping::new` accepted `/a~2`, `/a~` and `/~x`, which RFC 6901 does not allow and the host
     refuses as a protocol break, so a step that validated and published would have failed at run time with `LAKE_HOST_PROTOCOL`. The domain
     now refuses a `~` that does not start `~0` or `~1` (`IcebergWriteError::Field`), at the place the step is written. The contract
     schema's pattern (`^(/[^/]+)+$`) is looser and is left as it is: changing a contract file selects the whole stack, and the domain is where
@@ -1791,7 +1791,7 @@ The other fixes were wording:
       use `é` at the edge of the ref, the location, the secret and the property value. Two inputs of the same name would have been read
       twice and written twice (the host does not deduplicate); a field or a column mapped twice likewise: both are refused. A request line
       over 4 MiB was bounded nowhere before the host dropped it: refused in `encode_request`.
-    - *Host defects found by the review, fixed here (G035-052, G035-053).* `mapping.py` read an array index with `str.isdigit()`:
+    - *Host defects found by the review, fixed here (Gap 035-052, Gap 035-053).* `mapping.py` read an array index with `str.isdigit()`:
       `"²"` raises `ValueError` (reported as `WORKER_ERROR`, not as a schema mismatch), `"٣"` selected element 3, and `"01"` selected
       element 1, which RFC 6901 forbids. It is now `0|[1-9][0-9]*` in ASCII. A namespace level or a table named `.` or `..` was
       accepted, and `requests` removes dot segments from the path (checked: namespace `..` and table `t` is sent to `/v1/p/tables/t`, not
@@ -1801,7 +1801,7 @@ The other fixes were wording:
       ceiling, the calendar lists, and the envelope, on the host's own parser. It passed on the first run: the host already agreed on all of
       them. That is the intent of the test (it fails the day one side moves a number alone), not a finding.
     - *Not done.* `encode_request` returns a plain `Vec<u8>` that holds the relay token and every secret, and its `Debug` would print
-      them; as before, zeroising and not showing it belong to the driver that owns the buffer (T035-035, next slice). A definition
+      them; as before, zeroising and not showing it belong to the driver that owns the buffer (Task 035-035, next slice). A definition
       stored before this change with a mapped field such as `/a~x`, or a table named `..`, now fails to load in `infra-ir`; the feature
       is unreleased and `lake.enabled` is off by default, so none is expected, and I did not search a database for one.
   - *Evidence.* `cargo test -p sagat-infra-lake`: 90 passed (22 in `write_body.rs`); `cargo test -p sagat-domain`: 848 passed, 0 failed
@@ -1810,17 +1810,17 @@ The other fixes were wording:
     `cargo clippy --workspace --all-targets --locked -- -D warnings` clean (the only warnings are the vendored `rskafka`'s);
     `check-architecture.py`, `check-design-docs.py`, `check-agent-config.py` pass; unit tests of `sagat-infra-ir` and
     `sagat-application` (76 and 7) pass. The Rust tests failed first (the builder or the field did not exist, a compile error), and one
-    of them was wrong once (the base builder already maps `/amount`) and was corrected, not the code. No mutation pass (OD-2026-11-06-2).
+    of them was wrong once (the base builder already maps `/amount`) and was corrected, not the code. No mutation pass (Owner decision 2026-11-06-2).
     Not run: `crates/application/tests/definition_service.rs` (Docker); it holds no `~` pointer and no dot-segment name.
-- **G035-051 — Closed by D035-109.** A mapped field with a `~` that is not `~0` or `~1` validated in the domain and failed in the host.
-- **G035-052 — Closed by D035-109.** `mapping.py` accepted Unicode digits and leading zeros as array indexes and crashed on `"²"`.
-- **G035-053 — Closed by D035-109.** A namespace level or table named `.` or `..` changed the path of the catalog request.
-- **D035-110 — The control conversation is a function over a stream, the relay hands the host's `CONTROL` connection to the driver once, and
-  the rest of the attempt driver is cut into the slices below.** Second slice of T035-035. **Decided by: delegate**.
+- **Gap 035-051 — Closed by Decision 035-109.** A mapped field with a `~` that is not `~0` or `~1` validated in the domain and failed in the host.
+- **Gap 035-052 — Closed by Decision 035-109.** `mapping.py` accepted Unicode digits and leading zeros as array indexes and crashed on `"²"`.
+- **Gap 035-053 — Closed by Decision 035-109.** A namespace level or table named `.` or `..` changed the path of the catalog request.
+- **Decision 035-110 — The control conversation is a function over a stream, the relay hands the host's `CONTROL` connection to the driver once, and
+  the rest of the attempt driver is cut into the slices below.** Second slice of Task 035-035. **Decided by: delegate**.
   - *What I found before cutting.* My earlier note said the sandbox side had nothing for a lake container. It has more: the `lake` profile
     (`container_config`, `crates/infra-sandbox/src/lake.rs`) and the engine calls (`LakeEngine::{connect, create_work_volume, run, start,
-    sweep}` and `LakeContainer::{exec, stop}`, `lake/engine.rs`) exist and pass T035-015 against a real engine. What does **not** exist is
-    the way the *lake runner* asks for a container: D035-048 says it never receives the engine socket, and `apps/sandbox-runner` today only
+    sweep}` and `LakeContainer::{exec, stop}`, `lake/engine.rs`) exist and pass Task 035-015 against a real engine. What does **not** exist is
+    the way the *lake runner* asks for a container: Decision 035-048 says it never receives the engine socket, and `apps/sandbox-runner` today only
     polls the control plane for build and test jobs (its `api.rs` is the client of that, with an admin page on `/livez`). Also, the relay
     answered `CONTROL` (the word the host sends after its token, `host.py`) as an unsupported request: nothing served the conversation.
   - *Done in this slice.* (1) `crates/infra-lake/src/control.rs`, `converse(stream, request, config, began, on_heartbeat)`: writes the one
@@ -1838,17 +1838,17 @@ The other fixes were wording:
     already "out of the window" and any number of beats at that instant passed. Now `checked_sub`: before the first second nothing
     expires. Tests: `a_flood_in_the_first_second_is_a_flood_even_at_the_very_first_instant` (seen failing at `0ns`) and
     `a_beat_leaves_the_window_exactly_one_second_after_it_arrived`.
-  - *The rest of T035-035, in the order that keeps each slice testable without a container.*
+  - *The rest of Task 035-035, in the order that keeps each slice testable without a container.*
     (a) **Supervisor** (pure): events in (beat, result, lease lost, cancelled, deadline, memory kill, host exited, sandbox refused), a
     decision out (keep going, or kill and report this code), with the clock injected. (b) **Staging**: `/work/<attempt>/` with the
-    modes of D035-086 (directory 0770, token 0640, socket 0660 in the runner's group), `in/` files from inline records, `ReadBlob` and a 017
+    modes of Decision 035-086 (directory 0770, token 0640, socket 0660 in the runner's group), `in/` files from inline records, `ReadBlob` and a 017
     result, the effective limit checked while streaming (`ICEBERG_LIMIT_EXCEEDED` before any container), removal and zeroising at the end.
     (c) **A `LakeSandbox` port** (start by attempt id and limits, wait for the exit, kill) with an in-memory double for the driver's tests
     and an adapter to the API of (d). (d) **The sandbox-runner API** (below). (e) **`apps/database-runner/src/lake.rs`**: lease, two-phase
     `ResolveDatabase`, the above in order, the receipt rebuilt from the typed result, `CompleteStep` or `FailStep`; registration of the lake
-    activities only when `lake.enabled`. (f) Compose and Helm co-location, the image target, the canaries of T035-031 (the real Python host
+    activities only when `lake.enabled`. (f) Compose and Helm co-location, the image target, the canaries of Task 035-031 (the real Python host
     through the real relay, which neither language's tests can show; the Python `relay_double.py` is the stand-in until then).
-  - *Recommendation for (d), which is G035-022's open half; to be decided with that slice and recorded as an ADR because it adds a server
+  - *Recommendation for (d), which is Gap 035-022's open half; to be decided with that slice and recorded as an ADR because it adds a server
     to the one process that holds the engine socket.* The lake runner asks the sandbox runner over a node-local Unix socket (a directory
     both mount, `SO_PEERCRED` checked) for three calls: start, wait and kill, as small HTTP/JSON on the `axum` the sandbox runner already
     links, not gRPC (no streaming, no code generation for three calls). **The request carries no image, mount, user, capability or
@@ -1856,10 +1856,10 @@ The other fixes were wording:
     allocates the slot (the uid) itself, clamps the limits to its ceilings, and refuses an attempt directory that is not already in the
     work volume under a valid attempt id. It enforces the "lake containers per node" ceiling and gives every container a hard deadline at
     start, so a lake runner that dies leaves nothing running past it (the existing label sweep removes the rest). Refused alternatives:
-    the lake runner linking `LakeEngine` itself (gives the credential-holding process the engine socket: D035-048; fine in the integration
+    the lake runner linking `LakeEngine` itself (gives the credential-holding process the engine socket: Decision 035-048; fine in the integration
     tests, which already do it) and a control-plane-brokered job claimed by the sandbox runner like a build (a table, a lease type and
     polling latency on every attempt, in the files the 018 and 014 sessions are changing; it stays the fallback if a node-local socket
-    cannot be provisioned on Kubernetes, which T035-029 decides, and if none co-locates the owner chooses, as that task says).
+    cannot be provisioned on Kubernetes, which Task 035-029 decides, and if none co-locates the owner chooses, as that task says).
   - *Independent review (security and correctness reviewers, given the files and the contract, not my conclusion).* Both read the hand-over
     and found no way for a process without the token to get the stream, for two token holders to both get it, for a stream to be lost
     between the sender and the receiver, for a secret to reach a `Debug` or an error, or for the `'static` bound to change what `handle`
@@ -1868,7 +1868,7 @@ The other fixes were wording:
     - *Fixed.* **The line limit was a megabyte, and the runner parses a line into a tree before it checks the shape.** A line of `0,` becomes
       sixteen times its size in values: about sixteen megabytes per hostile attempt, in the process that holds the credentials, outside the
       container's cgroup. A legitimate result line has no collection in it (an effect key of at most 512 characters, a ref of at most 256,
-      counts of at most 19 digits) and is under 4 KiB, so `MAX_LINE_BYTES` is now **16 KiB**, which revises the 1 MiB of D035-077. A test
+      counts of at most 19 digits) and is under 4 KiB, so `MAX_LINE_BYTES` is now **16 KiB**, which revises the 1 MiB of Decision 035-077. A test
       pins the longest receipt the contract allows under half of it, and one pins the amplification. **After the result the runner read
       up to the whole line allowance** (`1056768` bytes taken in the test) **and a stray byte without a newline was accepted** if the host
       then stayed silent, because the timeout dropped what `read_until` had read; both are fixed by asking `fill_buf` whether any byte is
@@ -1877,15 +1877,15 @@ The other fixes were wording:
       count the bytes taken from the stream (a `Counting` wrapper), and I loosened the allowance to three times to see the line test fail
       (`57344 bytes were taken for a limit of 16384`) before restoring it.
     - *Documented, for the supervisor and the driver.* `converse` bounds each line, not the conversation: a host that beats at least every
-      15 s may go on for ever, so the attempt's deadline, a lost lease and a cancellation end it by dropping the future (G035-054's
+      15 s may go on for ever, so the attempt's deadline, a lost lease and a cancellation end it by dropping the future (Gap 035-054's
       supervisor). `on_heartbeat` must not block: the `Decoder` judges a beat by when it is read, so a runner that stalls for a second or two
-      reads the host's beats in one burst and calls it a flood (D035-077's slack of one extra beat covers about a second); that is an
+      reads the host's beats in one burst and calls it a flood (Decision 035-077's slack of one extra beat covers about a second); that is an
       availability limit and the next attempt resolves what was sent. The sustained rate the `Decoder` accepts is two beats a second, not
-      one (D035-077; unchanged).
-    - *G035-056 (new).* `peer_uid` is optional on the relay, and `CONTROL` is the first request that gives the peer something: whoever
-      presents the token first receives the request line with the credentials. The token file is group-readable (D035-086), so the driver
+      one (Decision 035-077; unchanged).
+    - *Gap 035-056 (new).* `peer_uid` is optional on the relay, and `CONTROL` is the first request that gives the peer something: whoever
+      presents the token first receives the request line with the credentials. The token file is group-readable (Decision 035-086), so the driver
       must set `with_peer_uid` to the slot's user, and the driver slice needs a test that a peer of another user is refused.
-    - *G035-057 (new, not this slice).* A failure line's `column` and a receipt's strings are host-controlled text, and the host holds the
+    - *Gap 035-057 (new, not this slice).* A failure line's `column` and a receipt's strings are host-controlled text, and the host holds the
       credentials. They are bounded (128 characters for a column, typed fields for a receipt) but a column is free text, so a compromised
       host has a few dozen bytes per attempt through it to whatever the runner shows or audits. When the driver reports a failure it must
       treat `column` as untrusted (a conservative character set, or only a column the platform can match against the table).
@@ -1893,32 +1893,32 @@ The other fixes were wording:
     `write_body.rs`, 1 unit); `cargo fmt --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings` clean (only the
     vendored `rskafka` warns). Written before the code and seen failing: the control tests (the module did not exist; two of them then failed
     for the reasons above, one of them my test's, an unused `_host` binding dropped the stream before the script ran), the relay tests (no
-    `take_control`), the Decoder test, and after the review the four tests above. No mutation pass (OD-2026-11-06-2). Not run: the real
-    Python host against this relay (T035-031).
+    `take_control`), the Decoder test, and after the review the four tests above. No mutation pass (Owner decision 2026-11-06-2). Not run: the real
+    Python host against this relay (Task 035-031).
   - *Not done.* Nothing here starts a container or reads a record; `T035-035` stays unticked.
-- **G035-054 — Which code a kill reports is not in the contract.** `errors.md` has `LAKE_HOST_PROTOCOL` (no result line, malformed or extra
+- **Gap 035-054 — Which code a kill reports is not in the contract.** `errors.md` has `LAKE_HOST_PROTOCOL` (no result line, malformed or extra
   fields) and `LAKE_SANDBOX_UNAVAILABLE` (the container could not be started), and `lake-runtime.md` lists the kill conditions (lease loss,
   cancellation, deadline, missing heartbeat, `memory.max`) without codes. Proposed for the supervisor slice: a silent or protocol-breaking host
   and an exit with no result are `LAKE_HOST_PROTOCOL` (done here for the conversation); a deadline is `DATABASE_TIMEOUT`; a cancellation is
   `DATABASE_CANCELLED`; a lease loss reports nothing (fenced); a `memory.max` kill needs a decision (`ICEBERG_LIMIT_EXCEEDED` says the write was
   too large, `LAKE_HOST_PROTOCOL` says the host broke). Whichever, the next attempt's effect-key lookup settles what was already sent
-  (D035-030), so none of them is `OUTCOME_UNKNOWN`. *Exit condition:* the supervisor's table, with a test for each row, and `errors.md` if a
+  (Decision 035-030), so none of them is `OUTCOME_UNKNOWN`. *Exit condition:* the supervisor's table, with a test for each row, and `errors.md` if a
   code is added.
-- **G035-055 — The sandbox-runner API for the lake runner (the open half of G035-022).** See the recommendation in D035-110 (d). The ADR
-  is written and Proposed (ADR-0079, D035-116, 2026-11-07). *Exit condition:* the ADR accepted, the API, the engine additions, the per-node
-  ceiling, and T035-015 run through it on Compose, and on Kubernetes under T035-029.
-- **G035-056 — The relay does not require `peer_uid`, and `CONTROL` is the first request that gives the peer something.** Whoever
-  presents the token first receives the request line with the credentials; the token file is group-readable (D035-086). *Exit condition:*
-  the driver sets `RelayConfig::with_peer_uid` to the slot's user, with a test that a peer of another user is refused (D035-110, review).
-- **G035-057 — A failure's `column` is text the host chooses, and the host holds the credentials.** Narrowed by D035-111 (a column that is
+- **Gap 035-055 — The sandbox-runner API for the lake runner (the open half of Gap 035-022).** See the recommendation in Decision 035-110 (d). The ADR
+  is written and Proposed (Architecture decision 0079, Decision 035-116, 2026-11-07). *Exit condition:* the ADR accepted, the API, the engine additions, the per-node
+  ceiling, and Task 035-015 run through it on Compose, and on Kubernetes under Task 035-029.
+- **Gap 035-056 — The relay does not require `peer_uid`, and `CONTROL` is the first request that gives the peer something.** Whoever
+  presents the token first receives the request line with the credentials; the token file is group-readable (Decision 035-086). *Exit condition:*
+  the driver sets `RelayConfig::with_peer_uid` to the slot's user, with a test that a peer of another user is refused (Decision 035-110, review).
+- **Gap 035-057 — A failure's `column` is text the host chooses, and the host holds the credentials.** Narrowed by Decision 035-111 (a column that is
   not a plain name is not repeated); not closed, because letters and digits still carry a few dozen bytes an attempt. *Exit condition:* the
   driver reports a column only when the platform can match it (a mapped column, or a field of the staged records), or the owner accepts
   the channel.
-- **G035-054 — Closed by D035-111.**
-- **D035-111 — What the runner reports when an attempt ends, and which ending wins when two are ready.** Third slice of T035-035.
+- **Gap 035-054 — Closed by Decision 035-111.**
+- **Decision 035-111 — What the runner reports when an attempt ends, and which ending wins when two are ready.** Third slice of Task 035-035.
   **Decided by: delegate**.
   - *Why a table in its own module.* The driver waits on the conversation, the container, the deadline, the lease and a cancellation at
-    once, and the contract lists the kill conditions without saying what each reports (G035-054). `crates/infra-lake/src/supervisor.rs`
+    once, and the contract lists the kill conditions without saying what each reports (Gap 035-054). `crates/infra-lake/src/supervisor.rs`
     is that table as a pure function, `dispose(Ended, ContainerFacts) -> Disposition`, with no I/O and no clock: every row is a test, and
     `Ended` is exhaustive so a new way to end is a compile error until someone decides.
   - *The rows.* The host's receipt completes the step (and stands whatever happens to the container afterwards); the host's failure is
@@ -1935,9 +1935,9 @@ The other fixes were wording:
     because the next attempt's lookup settles it. That holds only for the endings the engine retries (`LAKE_HOST_PROTOCOL`,
     `LAKE_SANDBOX_UNAVAILABLE`); a deadline or a cancellation is not retried, so a commit that landed just before it would have ended
     as a final failure with a snapshot in the table and no receipt, and nothing would ever look the effect key up. Two precedents say
-    otherwise: the 017 executor turns a timeout or cancel after dispatch into `OutcomeUnknown` (`executor.rs`), and G035-043 says to treat
+    otherwise: the 017 executor turns a timeout or cancel after dispatch into `OutcomeUnknown` (`executor.rs`), and Gap 035-043 says to treat
     a killed attempt as an unknown outcome. So the facts now carry whether the request was sent (`AttemptFacts::request_sent`), and
-    after it a deadline or a cancel is `OUTCOME_UNKNOWN`; a person retries it with `saga:override` (D035-069) and the lookup finds the
+    after it a deadline or a cancel is `OUTCOME_UNKNOWN`; a person retries it with `saga:override` (Decision 035-069) and the lookup finds the
     commit (`foundByLookup`) instead of writing again. The memory kill stays `ICEBERG_LIMIT_EXCEEDED`: a kill while data files are built
     is the usual case, and a manual retry finds a commit made just before it, but this is a residual risk, not a proof.
   - *Differs from the 017 runner on purpose.* `apps/database-runner/src/attempt.rs` folds three causes into one cancellation token (the
@@ -1950,7 +1950,7 @@ The other fixes were wording:
   - *Which ending wins.* Two can be ready in the same poll. `Ended::strongest` decides, with a test for every pair: a lost lease, then a
     result the host gave, then a cancellation, then the deadline, then a broken conversation, then a host that never connected, then a
     sandbox that did not start. A result that arrives as the deadline passes is a completed step; a lost lease beats even a result.
-  - *G035-057 narrowed.* A failure's `column` is kept only if it is letters and digits of any script, `_`, `.`, `-` and a space; anything
+  - *Gap 035-057 narrowed.* A failure's `column` is kept only if it is letters and digits of any script, `_`, `.`, `-` and a space; anything
     with an encoding character (`+ / =`), markup, a separator or an invisible one is dropped and the code is reported without it. A
     control character never gets here: the decoder refuses a failure that has one.
   - *Independent review (correctness reviewer, given the files and the contract, not my conclusion).* `strongest` is right (exhaustive
@@ -1959,7 +1959,7 @@ The other fixes were wording:
     - *Fixed.* The unknown outcome after a deadline or a cancel (above). **A host could report any code**, including `DATABASE_CANCELLED`,
       `DATABASE_TIMEOUT` and `LAKE_SANDBOX_UNAVAILABLE`, because the decoder accepted every code of the table and the supervisor passed it
       through: a hostile or buggy host could make a run look cancelled or timed out. The decoder now accepts the 18 codes a host may
-      report (`HOST_MAY_REPORT`, `OUTCOME_UNKNOWN` among them because the host reports it when its lookup is inconclusive, D035-030 step
+      report (`HOST_MAY_REPORT`, `OUTCOME_UNKNOWN` among them because the host reports it when its lookup is inconclusive, Decision 035-030 step
       3), and anything else is `InvalidFailure`, which is `LAKE_HOST_PROTOCOL`. A list of that kind can drift, so a test scans the Python
       host's sources for the code literals it raises and fails if one is not on the list (it fails closed and visibly when a Hive loader
       or a new operation adds a code). A memory kill no longer blames the write for a host that **never connected** (a container that dies
@@ -1969,27 +1969,27 @@ The other fixes were wording:
       still valid at the server; the step is leased again and the lookup finds the commit. The engine's `oom_killed` is Docker's
       `State.OOMKilled`, which an OOM event on any process of the cgroup sets: a host that lost a child to it and then went quiet for
       another reason reads as a memory kill (the host is the only process and its threads are not processes, so this is the rare case).
-      `LakeContainer` has no inspect, so the attempt path has no source for `memory_killed` until G035-055. `SandboxUnavailable` now
+      `LakeContainer` has no inspect, so the attempt path has no source for `memory_killed` until Gap 035-055. `SandboxUnavailable` now
       says it also covers a sandbox lost mid-attempt, which may leave a host running that holds credentials; the next attempt's
-      conditional commit does not mind it (D035-030), and the driver slice must still try to kill it.
+      conditional commit does not mind it (Decision 035-030), and the driver slice must still try to kill it.
     - *Tests.* The memory guard lists now include `InvalidReceipt` and `InvalidFailure`; a host failure with a memory-killed container
       is tested; the retry flags are asserted; rows have their `request_sent` variants.
   - *Evidence.* `cargo test -p sagat-infra-lake`: 148 passed (22 in `supervisor.rs`, 24 in `control.rs`, 40 in `relay.rs`, 39 in
     `protocol.rs`, 22 in `write_body.rs`, 1 unit); `cargo fmt --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings`
     clean. The decoder tests (a host cannot report a code of the runner's) were written first and seen failing (`DATABASE_CANCELLED` was
     accepted). For the supervisor I changed tests and module together before running, so those were not seen failing; they are
-    equality assertions on the code of each row. No mutation pass (OD-2026-11-06-2).
+    equality assertions on the code of each row. No mutation pass (Owner decision 2026-11-06-2).
   - *Not done.* Nothing calls `dispose` yet: the driver (`lake.rs`) gathers the facts and acts on the answer, and the container's
-    `memory_killed` comes from the sandbox API (G035-055).
-- **D035-112 — The attempt directory and the record files are made by `AttemptDir`, with the modes of D035-086 and the limit counted while
-  the bytes stream.** Fourth slice of T035-035. **Decided by: delegate**.
+    `memory_killed` comes from the sandbox API (Gap 035-055).
+- **Decision 035-112 — The attempt directory and the record files are made by `AttemptDir`, with the modes of Decision 035-086 and the limit counted while
+  the bytes stream.** Fourth slice of Task 035-035. **Decided by: delegate**.
   - *What it is.* `crates/infra-lake/src/staging.rs`. `AttemptDir::create(work_root, attempt_id, token, limits)` makes
     `<work>/<attempt id>/` (0770, which must not exist), `in/` (0770) and `relay.token` (0640, the token and a newline, which is what the
     host's `read_token` reads). The modes are set explicitly after each creation, because a umask only takes bits away. The attempt id is
     the intersection of the host's pattern and the lake profile's (1 to 60 lower-case hexadecimal digits and hyphens, starting with a
     digit), so it cannot name another path. `stage_inline(records)` writes `in/inline.ndjson`, one compact JSON value a line;
     `stage_blob(format, stream)` writes `in/blob-<n>.<ndjson|parquet>` byte for byte; `inputs()` is the list the request builder takes
-    (`WriteAppend`, D035-109). `remove()` deletes the directory with the token in it, and `Drop` does it if the driver forgot.
+    (`WriteAppend`, Decision 035-109). `remove()` deletes the directory with the token in it, and `Drop` does it if the driver forgot.
   - *The limit.* Bytes of every file together, and records (the inline records and the lines of NDJSON blobs, counted with or without a last
     newline; a blank line counts). Going over is `StagingError::LimitExceeded`, which the driver reports as `ICEBERG_LIMIT_EXCEEDED` before
     any container starts; the partial file is removed. A blob is read in 64 KiB chunks and stopped at the limit, so a stream that never
@@ -2003,7 +2003,7 @@ The other fixes were wording:
     exact byte and record limits for inline and blob sources, an endless blob, a failing stream, a refused blob leaves no file, 32 files,
     the inputs feed `WriteAppend`, removal and drop, a removal that fails and is retried, a call dropped midway); `cargo fmt --check` and `cargo clippy --workspace --all-targets --locked -- -D
     warnings` clean. The module and the tests were written together before the first run, so they were not seen failing for the absence of
-    the module; the first run failed to compile on two type slips of mine in the tests. No mutation pass (OD-2026-11-06-2).
+    the module; the first run failed to compile on two type slips of mine in the tests. No mutation pass (Owner decision 2026-11-06-2).
   - *Independent review (security reviewer, given the files and the contract, not my conclusion).* No tenant string reaches a path (the id
     is `[0-9a-f-]`, names come from a counter and an enum); `create` returns `Exists` before the value exists, so `Drop` never removes a
     directory the runner did not make; a planted symlink cannot make `remove_dir_all` leave the directory (the pinned toolchain unlinks
@@ -2017,42 +2017,42 @@ The other fixes were wording:
       any non-zero `u64` (no test can feed 2^64 bytes, so this one is by reading). A call dropped midway (the caller's deadline on a
       stalled source) removes the half-made blob and leaves its name usable (`Partial`); with the guard's removal disabled three tests
       fail, which I did to see that they are real. The id's doc said "starts with a digit"; it starts with a hexadecimal digit.
-    - *Not fixed, because it changes an owner decision: O035-006.* The container has the directories read-write in the runner's group
-      (D035-086, OD-2026-11-05-2), so a compromised host can create in them a directory the runner cannot enter (owned by the slot's user,
+    - *Not fixed, because it changes an owner decision: Owner question 035-006.* The container has the directories read-write in the runner's group
+      (Decision 035-086, Owner decision 2026-11-05-2), so a compromised host can create in them a directory the runner cannot enter (owned by the slot's user,
       mode 0700, or 000) and `remove_dir_all` stops at it. Repeated, that fills the size-limited work volume and the effect crosses
-      tenants (G035-060). The host writes nothing in the directory (I searched `runners/lake`: it reads `relay.token` and `in/*` and
+      tenants (Gap 035-060). The host writes nothing in the directory (I searched `runners/lake`: it reads `relay.token` and `in/*` and
       connects to `relay.sock`, which needs search on the directory and write on the socket, not write on the directory), so 0750 on
       `<attempt>/` and `in/` would take the ability away and nothing else. That tightens a mode the owner chose, and `lake-runtime.md` and
       the isolation tests state it, so it waits for an answer; 0770 stays until then.
     - *For the driver.* Wrap `stage_*` in a timeout (a stalled source holds a blocking thread); the attempt directory takes the group of the
       work root if that is setgid, so the volume's manifest says it must not be; zeroising is the driver's (above). The wording of the
-      slice list in D035-110 (b) said "removal and zeroising at the end": zeroising is not here.
+      slice list in Decision 035-110 (b) said "removal and zeroising at the end": zeroising is not here.
   - *Not done.* The zeroising of the token and of the encoded request line is the driver's, in `apps/database-runner` where `zeroize` is
     already a dependency (adding it here would change a manifest). Nothing calls staging yet.
-- **O035-006** — Should the attempt directories be 0750 instead of 0770? (D035-086 chose 0770 in the runner's group.) *Recommendation: yes.*
+- **Owner question 035-006** — Should the attempt directories be 0750 instead of 0770? (Decision 035-086 chose 0770 in the runner's group.) *Recommendation: yes.*
   The container reads `relay.token` and `in/*` and connects to `relay.sock`; it never writes in `<attempt>/` or `in/`. With 0770 a
-  compromised host can create a directory the runner cannot enter, which cannot be removed (G035-060). With 0750 it cannot create
+  compromised host can create a directory the runner cannot enter, which cannot be removed (Gap 035-060). With 0750 it cannot create
   anything. The token (0640), the record files (0640) and the socket (0660) keep their modes. It changes the amended text of
-  `lake-runtime.md`, the isolation tests of T035-015 and the `container_config` test that states the group, so it needs the owner's word.
+  `lake-runtime.md`, the isolation tests of Task 035-015 and the `container_config` test that states the group, so it needs the owner's word.
   *Until answered:* 0770, as decided.
-- **G035-060 — A compromised host can leave a tree on the work volume that the runner cannot remove.** See O035-006 and the review in
-  D035-112. `AttemptDir::remove` keeps the handle on failure so the driver can retry and report; what the runner cannot enter, it cannot
-  delete. *Exit condition:* the owner answers O035-006 (0750 closes it), or a cleanup through the engine (a container as the slot's user
+- **Gap 035-060 — A compromised host can leave a tree on the work volume that the runner cannot remove.** See Owner question 035-006 and the review in
+  Decision 035-112. `AttemptDir::remove` keeps the handle on failure so the driver can retry and report; what the runner cannot enter, it cannot
+  delete. *Exit condition:* the owner answers Owner question 035-006 (0750 closes it), or a cleanup through the engine (a container as the slot's user
   that deletes the directory) is built, and the work volume's free space is a metric.
-- **G035-058 — A Parquet blob counts toward the bytes and not toward the records.** The runner does not parse a footer, so
-  `max_records` is not enforced on Parquet input by the runner; the host's decoded-bytes budget (8 times the byte ceiling, D035-107) is the
+- **Gap 035-058 — A Parquet blob counts toward the bytes and not toward the records.** The runner does not parse a footer, so
+  `max_records` is not enforced on Parquet input by the runner; the host's decoded-bytes budget (8 times the byte ceiling, Decision 035-107) is the
   bound. *Exit condition:* read the row count from the footer in the runner (a Thrift read of a bounded tail), or accept the budget as the
   bound and say so in `lake-runtime.md` with the next contract change.
-- **G035-059 — The contract stages a 017 database result as `result.json`, and the host reads only NDJSON and Parquet.** `lake-runtime.md`
+- **Gap 035-059 — The contract stages a 017 database result as `result.json`, and the host reads only NDJSON and Parquet.** `lake-runtime.md`
   step 2 says "a 017 database result as `result.json`"; `request.py` accepts the formats `ndjson` and `parquet` only. A step has exactly one
   record source (`RecordSource`), so the driver turns the result's rows into JSON values and stages them with `stage_inline`; the file the
   contract names is not one the host reads. *Exit condition:* the driver does so, with a test, and `lake-runtime.md` says it with the next
   contract change.
-- **D035-113 — `run_attempt` joins the relay, the sandbox, the conversation and the supervisor behind a `LakeSandbox` port, and is tested
-  with a scripted host on the real socket.** Fifth slice of T035-035. **Decided by: delegate**.
+- **Decision 035-113 — `run_attempt` joins the relay, the sandbox, the conversation and the supervisor behind a `LakeSandbox` port, and is tested
+  with a scripted host on the real socket.** Fifth slice of Task 035-035. **Decided by: delegate**.
   - *What it is.* `crates/infra-lake/src/attempt.rs`. The port has three calls (`start(StartRequest)`, `exited(id)`, `kill(id) ->
     ContainerExit`), and a start request carries an attempt id and a life time and **no credential, image, mount, user or command**
-    (D035-110, G035-055). `run_attempt(sandbox, attempt_dir, relay, plan, signals, on_heartbeat) -> AttemptOutcome` runs the attempt: it
+    (Decision 035-110, Gap 035-055). `run_attempt(sandbox, attempt_dir, relay, plan, signals, on_heartbeat) -> AttemptOutcome` runs the attempt: it
     starts nothing for an attempt that is over (cancelled, lease lost, deadline past); binds `relay.sock` with mode 0660; takes the
     hand-over of `CONTROL`; asks for the container; waits for the host up to `host_start`, or until the container is gone, the step is
     cancelled, the lease is lost or the deadline passes; runs the conversation, with the same four able to end it; joins the ending with
@@ -2060,7 +2060,7 @@ The other fixes were wording:
     start that failed); stops the relay; and returns what `dispose` says plus `request_sent`, `memory_killed` and the relay's denials.
   - *The request goes out only when the host has connected.* `request_sent` is false for every ending before that, so the credentials
     never left the runner for a host that did not start, a deadline that passed, a cancel or a lost lease; those stay a plain timeout or
-    cancellation, and only the endings after the request are `OUTCOME_UNKNOWN` (D035-111).
+    cancellation, and only the endings after the request are `OUTCOME_UNKNOWN` (Decision 035-111).
   - *A race this found.* The first version computed the container's life time from the deadline after a check that began the attempt;
     under load the deadline passed in between, and the sandbox would have been asked for a container with no time left. Found by
     running 24 copies of the test binary at once (8 failed, on the double's own assertion that the life time is positive). The time left is
@@ -2100,7 +2100,7 @@ The other fixes were wording:
     - *Fixed. Dropping the future left the relay serving.* The relay's task is held by a guard that stops it and aborts the task. The
       container is not killed on a drop (that needs an `await`); the backstop is the life time in `StartRequest::deadline`, which the
       sandbox enforces even if the runner is gone, and this is now in the module doc.
-    - *Fixed. `peer_uid` was not required* (G035-056, the part that belongs to `run_attempt`): a relay that does not check its peer is
+    - *Fixed. `peer_uid` was not required* (Gap 035-056, the part that belongs to `run_attempt`): a relay that does not check its peer is
       refused (`Relay::requires_peer`, `SandboxUnavailable`, nothing started), and a process of another user that has the token is
       refused by the relay and counted. The slot's user is still the caller's to pass to the relay.
     - *Fixed. `Plan` and `AttemptOutcome` derived `Debug`* over the request bytes and over `Ended`, which holds the raw column of a
@@ -2118,13 +2118,13 @@ The other fixes were wording:
     copies at once and 48 copies at once, twice, pass; `cargo fmt --check` and `cargo clippy --workspace --all-targets --locked -- -D
     warnings` clean. The first 19 tests were written with the module and passed at once; the observer tests of `control.rs` were
     written first and failed to compile; the rest of the review's tests were written before the fixes and failed to compile for the new
-    API, and their runtime failures were not all seen before the fix, except as the mutation above. No mutation pass (OD-2026-11-06-2).
-  - *Not done.* The production `LakeSandbox` (a client of the sandbox runner: G035-055 and its ADR), the slot's user for the relay's
+    API, and their runtime failures were not all seen before the fix, except as the mutation above. No mutation pass (Owner decision 2026-11-06-2).
+  - *Not done.* The production `LakeSandbox` (a client of the sandbox runner: Gap 035-055 and its ADR), the slot's user for the relay's
     `peer_uid` (the caller), zeroising the request buffer, the lease heartbeat that feeds `on_heartbeat`, `ResolveDatabase`, `ReadBlob`,
     and the report to the control plane (`apps/database-runner/src/lake.rs`).
-- **D035-114 — What the sandbox may reach is derived from the pinned connection by a closed function, `endpoint_policy`.** Sixth slice of
-  T035-035. **Decided by: delegate**.
-  - *Why.* D035-049 says the relay allows only the endpoints declared on the pinned connection or derived from its storage type and
+- **Decision 035-114 — What the sandbox may reach is derived from the pinned connection by a closed function, `endpoint_policy`.** Sixth slice of
+  Task 035-035. **Decided by: delegate**.
+  - *Why.* Decision 035-049 says the relay allows only the endpoints declared on the pinned connection or derived from its storage type and
     region. The relay had the pieces (`Endpoint`, `EndpointPolicy`, `with_s3_regional`) and nothing built an allowance from the documents
     the platform stores. This is where the text of a URL becomes a list of hosts a sandbox that holds credentials may connect to.
   - *What it is.* `crates/infra-lake/src/policy.rs`, `endpoint_policy(catalog, storage, locations)` and `Connection::endpoint_policy()`.
@@ -2132,11 +2132,11 @@ The other fixes were wording:
     its token endpoint (`https` only). S3 without an `endpoint` gets the official regional hosts of its region and of each bucket the
     warehouse locations name (path-style and dual-stack, and virtual-hosted for a bucket without a dot). S3 with an `endpoint` (an
     S3-compatible store) declares that address, `https` only, **and AWS's regional hosts are not added beside it**: they reach any bucket
-    of anyone's (G035-021), and a store that is not AWS has no use for them.
+    of anyone's (Gap 035-021), and a store that is not AWS has no use for them.
   - *Closed.* A URL that could name another host than it seems to is refused: user information, a query, a fragment, a backslash,
     whitespace, a control character, a non-ASCII byte, a port that is not 1 to 65535, an address with a colon and no brackets, an
     unclosed bracket, more than 2 KiB. Every connection the host cannot open yet is refused with a name before a container is started
-    (a Glue, Hive or JDBC catalog, GCS or ADLS, an assumed role, remote signing, SigV4: G035-048), because an allowance for a connection
+    (a Glue, Hive or JDBC catalog, GCS or ADLS, an assumed role, remote signing, SigV4: Gap 035-048), because an allowance for a connection
     that cannot run is an allowance for nothing. The region and the buckets are checked whether or not S3's hosts are used. Errors are a
     closed kind and repeat nothing of the document (a URL may be a secret pasted where an address was meant).
   - *Independent review (security reviewer, given the files and the contract, not my conclusion).* No security finding: every URL form it
@@ -2158,9 +2158,9 @@ The other fixes were wording:
       are_refused_here`, and **one corpus of catalog addresses (`tests/contract/iceberg-writes/fixtures/urls/catalog-uris.json`) is read by
       the Rust test and by `runners/lake/tests/test_wire_urls.py`**, so the two parsers cannot drift apart without a test failing on one side
       (9 addresses both accept, 21 both refuse; the host agreed with all 30 on the first run).
-    - *Recorded, not changed (all fail closed).* G035-061: a development namespace cannot use a plain-`http` S3 or token endpoint, which the
+    - *Recorded, not changed (all fail closed).* Gap 035-061: a development namespace cannot use a plain-`http` S3 or token endpoint, which the
       domain accepts (`infra-postgres` has a fixture with `http://rustfs.local:9000`): the host and this policy both refuse it
-      (D035-105), so the Compose fixtures of T035-004 need a development-only decision. G035-062: regions outside `amazonaws.com[.cn]`
+      (Decision 035-105), so the Compose fixtures of Task 035-004 need a development-only decision. Gap 035-062: regions outside `amazonaws.com[.cn]`
       (`amazonaws.eu`), buckets the domain accepts and S3 no longer creates (uppercase, underscores, under three characters), and whether
       PyArrow with `us-east-1` asks for `s3.amazonaws.com` (the legacy global host) instead of the regional one, which I did not measure.
   - *Evidence.* `cargo test -p sagat-infra-lake`: 243 passed (26 in `policy.rs`, which also pins that the connection of the wire fixture
@@ -2169,21 +2169,21 @@ The other fixes were wording:
     and passed at once; the virtual-addressing test was written before the fix and failed for the right reason. Two mutations by hand:
     letting AWS's hosts in beside a custom endpoint fails its test; accepting user information in the authority does **not** fail any,
     because `Endpoint::new` already refuses a host with an `@` (an equivalent mutant: the explicit check is defence in depth). No mutation
-    pass (OD-2026-11-06-2).
+    pass (Owner decision 2026-11-06-2).
   - *Not done.* The operator's list of networks the relay may reach (`RelayConfig::new(allow)`) and the mappings for non-HTTP routes
-    (Hive, a JDBC catalog) come with the loaders (G035-048); nothing calls `endpoint_policy` yet: the driver builds the `Relay` with it.
-- **G035-061 — A development namespace cannot use a plain-`http` S3 or token endpoint.** The domain accepts one
+    (Hive, a JDBC catalog) come with the loaders (Gap 035-048); nothing calls `endpoint_policy` yet: the driver builds the `Relay` with it.
+- **Gap 035-061 — A development namespace cannot use a plain-`http` S3 or token endpoint.** The domain accepts one
   (`crates/domain/src/database/iceberg.rs`; the `infra-postgres` round-trip fixture uses `http://rustfs.local:9000`); the host
-  (`connection.py`, D035-105) and `endpoint_policy` refuse it, on purpose. The Compose fixtures of T035-004 (RustFS, a catalog) need a
+  (`connection.py`, Decision 035-105) and `endpoint_policy` refuse it, on purpose. The Compose fixtures of Task 035-004 (RustFS, a catalog) need a
   decision: a development-only allowance in the host and in the policy, tied to the relay's `development(true)`, or `https` fixtures.
   *Exit condition:* that decision, with a test on both sides.
-- **G035-062 — The S3 allowance is narrower than S3.** `endpoint_policy` fails closed for regions outside `amazonaws.com[.cn]` (the
+- **Gap 035-062 — The S3 allowance is narrower than S3.** `endpoint_policy` fails closed for regions outside `amazonaws.com[.cn]` (the
   `amazonaws.eu` partition), for buckets the domain accepts and S3 no longer creates (uppercase, underscores, fewer than three
   characters), and I did not measure whether PyArrow with `us-east-1` asks for the legacy global host `s3.amazonaws.com` instead of
   `s3.us-east-1.amazonaws.com` (a test asserts the legacy host is not allowed). *Exit condition:* measure it against the pinned
   PyArrow, and either allow the host or write down why not; decide the other partitions with the loaders.
-- **D035-115 — The runner reads the Iceberg connection of `ResolveDatabase` into the documents the host reads, and zeroises the
-  secret bytes as it parses them.** Seventh slice of T035-035, and the runner's half of T035-044. **Decided by: delegate**.
+- **Decision 035-115 — The runner reads the Iceberg connection of `ResolveDatabase` into the documents the host reads, and zeroises the
+  secret bytes as it parses them.** Seventh slice of Task 035-035, and the runner's half of Task 035-044. **Decided by: delegate**.
   - *Why.* The server answers `ResolveDatabase` with the typed message `IcebergConnection` (`worker.proto`, already in the contract):
     the settings of one revision and `credentials`, a map with one entry per secret (`catalog`, `storage`), each the JSON document of the
     data model. The host reads the documents as the platform *stores* them (`to_json`). Something has to turn the one into the other,
@@ -2191,7 +2191,7 @@ The other fixes were wording:
   - *What it is.* `apps/database-runner/src/lake/connection.rs`, `convert(&mut pb::IcebergConnection) -> Converted`. A REST catalog over
     S3 becomes the stored documents (`{"type":"rest","rest":{...}}`, `{"type":"s3","s3":{...},"credentials":"static"|"vended"}`); an
     empty string is "not set" (protobuf has no other); the allowed modes and the limits are carried (`0` is not set). Glue, Hive, JDBC,
-    GCS and ADLS are `Unsupported`, with a name, before a container is started (G035-048); an incomplete connection is `Shape`. **A test
+    GCS and ADLS are `Unsupported`, with a name, before a container is started (Gap 035-048); an incomplete connection is `Shape`. **A test
     holds the result to the wire fixture** that the Rust request builder and the Python host both read, so the stored JSON of the domain,
     the protobuf and the request line agree on this connection.
   - *Secrets.* Each entry of `credentials` must be a JSON object of text to text, at most 16 KiB, with no name twice (refused at parse
@@ -2215,7 +2215,7 @@ The other fixes were wording:
   - *What the zeroisation does not reach (stated, not hidden).* `serde_json` copies a string that contains an escape (`"`, `\`, a control
     character) into a scratch buffer of its own, and the message of a type error repeats the value it met; both are dropped unscrubbed. A
     secret with an escape, and a document of the wrong shape, can therefore leave a short-lived copy in freed heap memory that this module
-    cannot zero. A hand-written parser or a scrubbing allocator could; neither is in this slice (G035-063 covers the same family in
+    cannot zero. A hand-written parser or a scrubbing allocator could; neither is in this slice (Gap 035-063 covers the same family in
     `infra-lake`).
   - *Evidence.* `cargo test -p sagat-database-runner`: 25 passed (21 in `lake::connection`, 1 new in `capability`); `cargo fmt --check`,
     `cargo clippy --workspace --all-targets --locked -- -D warnings` and the three repository checkers clean. The module and the tests
@@ -2224,21 +2224,21 @@ The other fixes were wording:
     location bytes, secret bound, remote signing, role ARN, unknown key, byte zeroisation, `Debug` redaction, lake-map scrub), and each
     is killed by a test. One survived the first time (the unknown-key test added a third entry, so the entry bound refused it before the
     name was looked at); the test now has two entries and kills it. `Guard::drop` calling `scrub` is not observable after the drop and is
-    covered by reading, not by a test; `scrub` itself is tested directly. No mutation pass (OD-2026-11-06-2).
-  - *Not done, and why this slice has no new dependency.* The server does not fill `iceberg` yet (T035-044: nothing in `service.rs` or
+    covered by reading, not by a test; `scrub` itself is tested directly. No mutation pass (Owner decision 2026-11-06-2).
+  - *Not done, and why this slice has no new dependency.* The server does not fill `iceberg` yet (Task 035-044: nothing in `service.rs` or
     `worker/database.rs` mentions Iceberg). `Converted` is not yet turned into `infra_lake::Connection`: that needs
     `sagat-infra-lake` as a dependency of `sagat-database-runner`, and **a new dependency edge changes `Cargo.lock`, which the CI
     selector treats as an input of every package (every unit test and every integration target)**. The same goes for `zeroize` in
-    `infra-lake` (G035-063). Both are one deliberate change, taken together with the driver, rather than one expensive CI run each.
-- **G035-063 — `infra-lake` holds the secrets as plain strings.** `Connection` keeps them in `BTreeMap<String, String>`, the body in
+    `infra-lake` (Gap 035-063). Both are one deliberate change, taken together with the driver, rather than one expensive CI run each.
+- **Gap 035-063 — `infra-lake` holds the secrets as plain strings.** `Connection` keeps them in `BTreeMap<String, String>`, the body in
   `serde_json::Value` strings, and `encode_request` returns a `Vec<u8>` of the whole line; none is zeroised when it is dropped. The runner
-  can zeroise what it owns (D035-115) but not what `infra-lake` copies. *Exit condition:* `zeroize` in `infra-lake`'s manifest (a
+  can zeroise what it owns (Decision 035-115) but not what `infra-lake` copies. *Exit condition:* `zeroize` in `infra-lake`'s manifest (a
   `Cargo.lock` change, so the whole CI: do it once, with the `database-runner` → `infra-lake` edge), secrets as `Zeroizing`, the body
   scrubbed on drop, and `encode_request` returning a `Zeroizing<Vec<u8>>`, each with a test.
-  *Closed by D035-122* (the scrub on drop and the type of the secrets are not observable by a test without `unsafe`, which the workspace forbids;
+  *Closed by Decision 035-122* (the scrub on drop and the type of the secrets are not observable by a test without `unsafe`, which the workspace forbids;
   the escape-scratch residual stays).
-- **D035-116 — The lake runner asks the sandbox runner for an attempt, never for a container (ADR-0079, Proposed).** Closes the API half of
-  G035-022 / G035-055 as a decision; **Decided by: delegate** (the owner's delegation for feature 035), to be accepted by a person because it
+- **Decision 035-116 — The lake runner asks the sandbox runner for an attempt, never for a container (Architecture decision 0079, Proposed).** Closes the API half of
+  Gap 035-022 / Gap 035-055 as a decision; **Decided by: delegate** (the owner's delegation for feature 035), to be accepted by a person because it
   adds a server to the process that holds the engine socket. *What it is:* a node-local Unix-socket API of three calls on a **lake-mode**
   sandbox runner (`POST /v1/attempts/{id}`, `GET .../wait`, `DELETE`), the request an attempt id, a **slot** in a range, a closed budget
   **class** and a deadline, nothing else; the lake runner links neither `bollard` nor `infra-sandbox`. *What the reviews changed* (a security
@@ -2246,12 +2246,12 @@ The other fixes were wording:
   **before** `start`, so the slot is the lake runner's choice in a range the sandbox validates (a sandbox-allocated uid could not satisfy
   `with_peer_uid`); all lifecycle state is rebuilt from engine labels (the deadline is a label, swept every 30 s, because the existing
   sweeper runs every 300 s by age since creation); no tombstones; the deadline is refused, not clamped; one budget became two classes (the
-  plan has 2 GiB and 6 GiB); lake mode is exclusive (ADR-0071 and the plan say a lake sandbox runner serves only lake containers);
+  plan has 2 GiB and 6 GiB); lake mode is exclusive (Architecture decision 0071 and the plan say a lake sandbox runner serves only lake containers);
   the `lstat` check is advisory and the engine's sub-path confinement is a tested precondition; drain, wire-type ownership and version
   skew are specified. *Not built:* everything; the ADR lists the checks it needs and the `LakeEngine` additions (list, inspect, wait, kill
-  by label reading the out-of-memory flag first). Kubernetes (T035-029) stays open and rules 2 and 3 are conditional on it.
-- **D035-117 — The engine lists, finds, waits for and ends a lake container by its labels (ADR-0079, rule 7).** Eighth slice of T035-035 and
-  the engine half of what G035-055 depends on. **Decided by: delegate**.
+  by label reading the out-of-memory flag first). Kubernetes (Task 035-029) stays open and rules 2 and 3 are conditional on it.
+- **Decision 035-117 — The engine lists, finds, waits for and ends a lake container by its labels (Architecture decision 0079, rule 7).** Eighth slice of Task 035-035 and
+  the engine half of what Gap 035-055 depends on. **Decided by: delegate**.
   - *What.* `container_config` writes `sagat.lake.slot`, `.class` and `.deadline` beside the owner and attempt labels (`LakeSpec` gains
     `class` and `deadline_epoch_secs`); `LakeEngine` gains `launch`, `list`, `find`, `wait`, `end`, `sweep_expired` and `connect_unix`,
     with `LakeInfo`, `Wait`, `EndedContainer` and `Sweep`, and `EngineError::{Exists, Invalid}`. Nothing calls it yet: the API is the next
@@ -2282,7 +2282,7 @@ The other fixes were wording:
     `sweep_expired` hid a failure behind `0`; the memory flag could be overwritten by a later answer; a `hold` of `Duration::MAX`
     panicked; the poll interval 250 ms to 500 ms. **Tests:** the flaky wait (`sleep 3` against a 500 ms wait) became two cases, a vacuous
     user-id assertion was dropped, and the fixture now ends what a failed case leaves. **Not taken:** one poller for all waiters (their
-    number is bounded by the ceiling, ADR-0079 rule 4; G035-064); a lifetime parameter on `sweep_expired` (the age sweep `sweep` runs
+    number is bounded by the ceiling, Architecture decision 0079 rule 4; Gap 035-064); a lifetime parameter on `sweep_expired` (the age sweep `sweep` runs
     beside it and takes the unlabelled, see the doc); a paused container on a real engine (`LakeEngine` cannot pause one; a paused
     state counts as not ended, which is unit-tested).
   - *Obligations on the API slice, from the reviews.* The handler MUST refuse a deadline above `now + ceiling` using its own clock and
@@ -2298,14 +2298,14 @@ The other fixes were wording:
     existed); the lifecycle cases were written before the API and failed to compile against it, and the fixes of the review were written
     with their tests together. Instead 21 single mutations were run by hand, 20 killed by a test: the one that survived (`end` skipping
     its own attempt check) is equivalent, because `find`, which it calls, validates the same name and the answer is the same. No mutation
-    pass (OD-2026-11-06-2).
+    pass (Owner decision 2026-11-06-2).
   - *Not done.* The sandbox-runner API itself; the production `LakeSandbox` client; the lake-mode exclusivity; the work-volume mount read
     only; the Compose service. The cases leave a few seconds of real time (the grace of the engine's kill, 5 s, twice).
-- **G035-064 — The engine calls poll.** `wait` is one scan of the engine's containers per waiter every 500 ms, and `end` and the sweep end
+- **Gap 035-064 — The engine calls poll.** `wait` is one scan of the engine's containers per waiter every 500 ms, and `end` and the sweep end
   containers one engine call at a time (four at once in the sweep). That is nothing at the plan's 2 to 8 containers per node and a cost at
-  hundreds. *Exit condition:* measure it with the API under its ceiling (the canaries of T035-031), and put one poller per owner behind
+  hundreds. *Exit condition:* measure it with the API under its ceiling (the canaries of Task 035-031), and put one poller per owner behind
   the waiters if the scans show.
-- **D035-118 — The wire of the lake sandbox API has one home and one corpus (ADR-0079, rules 3, 5 and 14).** Ninth slice of T035-035, and the
+- **Decision 035-118 — The wire of the lake sandbox API has one home and one corpus (Architecture decision 0079, rules 3, 5 and 14).** Ninth slice of Task 035-035, and the
   dependency-free half of the API: the types, the strict readers and the corpus, so that the whole-CI change that follows (the sandbox
   runner's server, the lake runner's client, the `database-runner` → `infra-lake` edge, `zeroize`) is only plumbing. **Decided by: delegate**.
   - *What.* `crates/infra-lake/src/sandbox_api.rs`: `StartBody` (slot, class, deadline; nothing else), `Class` (a closed set of two),
@@ -2325,12 +2325,12 @@ The other fixes were wording:
   - *Evidence.* `cargo test -p sagat-infra-lake --test sandbox_api`: 13 passed; the array case failed first, for the reason above. 16
     single mutations by hand (a status unchecked, a member added or missing, a name twice, the body bound, the slot range, the deadline
     of zero, the uid range, a class in capitals, a reason dropped, for the three readers and the request) were each killed by a test.
-    No mutation pass (OD-2026-11-06-2). `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and the
+    No mutation pass (Owner decision 2026-11-06-2). `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and the
     three repository checkers clean.
   - *Not done.* Everything with a socket: the server (lake mode, the listener and its limits, admission over `LakeEngine`), the client
     behind `LakeSandbox`, the equality of `uid_for_slot` here and in `crates/infra-sandbox` (a test in the sandbox runner, which will
     depend on both: the `tests` crate depends on only one of them, and an edge there would select the whole CI for one assertion).
-- **D035-119 — Lake mode of the sandbox runner serves the API of ADR-0079.** Tenth slice of T035-035 and the server half of the API:
+- **Decision 035-119 — Lake mode of the sandbox runner serves the API of Architecture decision 0079.** Tenth slice of Task 035-035 and the server half of the API:
   `sandbox-runner lake`. **Decided by: delegate**. It changes `Cargo.lock` (the sandbox runner depends on `sagat-infra-lake` and on
   `rustix`; `tempfile` is a dev-dependency of two crates), which selects the whole CI: one deliberate run. The client (and so the HTTP
   client's dependencies), the `database-runner` → `infra-lake` edge and `zeroize` are the next lock change.
@@ -2366,8 +2366,8 @@ The other fixes were wording:
     for a bounded time; a reservation and its container are counted once; `Exists` is `started` only for the same slot and class; the admin
     listener is bound before the socket; the body is read within five seconds; the gauge falls when containers end;
     the large class's file limit is not the small one's; the work root is checked; the engine's API version is checked.
-    **Not taken:** a configurable slot range (G035-065); ending the drain early when idle, the comparison of the node's memory with the
-    machine's, and a bound on hyper's header buffer, which holds the 4 KiB limit as policy after the head is parsed (G035-066); an overlap
+    **Not taken:** a configurable slot range (Gap 035-065); ending the drain early when idle, the comparison of the node's memory with the
+    machine's, and a bound on hyper's header buffer, which holds the 4 KiB limit as policy after the head is parsed (Gap 035-066); an overlap
     check of the socket directory with the work root; a suspicion about the per-attempt lock map that is a few bytes at worst.
   - *Found by the cases themselves.* A mutation of the ceiling check made a case **hang** (the second start waited on a gate nobody opened):
     the gates of the fake now give way after five seconds and the waits of the cases are bounded, so that a missing protection fails a suite
@@ -2378,11 +2378,11 @@ The other fixes were wording:
     `integration_iceberg_writes` against the project's Docker (29.5.2): 48 passed (27 of the lifecycle, two of them new: the engine's API
     version, real and scripted); `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and the three repository
     checkers clean. **Mutations by hand: 32 on the server and 3 on `serve_unix`, all killed by a test.** The reviews' findings were fixed
-    together with their cases, so those were not seen failing first; the mutations stand in for that. No mutation pass (OD-2026-11-06-2).
+    together with their cases, so those were not seen failing first; the mutations stand in for that. No mutation pass (Owner decision 2026-11-06-2).
   - *Not done.* The client behind `LakeSandbox` and the case that runs it against this server and a real engine over the real socket
-    (ADR-0079 rule 14); the Compose service and the Kubernetes shape (T035-029); the isolation cases through this API.
-- **D035-120 — The lake runner reaches the sandbox API through a client that believes only an exact answer.** Eleventh slice of T035-035 and
-  the client half of the API of ADR-0079: `SocketSandbox` in `crates/infra-lake/src/sandbox_api/client.rs`, behind the `LakeSandbox` port.
+    (Architecture decision 0079 rule 14); the Compose service and the Kubernetes shape (Task 035-029); the isolation cases through this API.
+- **Decision 035-120 — The lake runner reaches the sandbox API through a client that believes only an exact answer.** Eleventh slice of Task 035-035 and
+  the client half of the API of Architecture decision 0079: `SocketSandbox` in `crates/infra-lake/src/sandbox_api/client.rs`, behind the `LakeSandbox` port.
   **Decided by: delegate**. It changes `Cargo.lock` by the dependencies of `sagat-infra-lake` (`hyper` with its client feature,
   `hyper-util`, `http-body-util`, `bytes`; four lines, no new package), which selects the whole CI.
   - *What.* One connection to the node-local socket per call (connect within 2 s; optionally the kernel's word that the process at the other
@@ -2391,8 +2391,8 @@ The other fixes were wording:
     wait) and `kill`. The port changed with it: `StartRequest` carries the slot and the budget class the lake runner chose (the relay needs
     the peer's user `uid_for_slot(slot)` before the container starts), `SandboxError::Refused(Reason)` keeps the reason of a refusal, and
     `AttemptOutcome.sandbox_refusal` carries it to the report, so that a refusal is not shown as an outage.
-  - *Rules of the client (ADR-0079 rule 6, held by cases).* An answer that is not exactly one of those the wire defines is never read as
-    started or as ended (the strict readers of D035-118). A wait never resolves on a transport error, a timeout or a malformed answer: it
+  - *Rules of the client (Architecture decision 0079 rule 6, held by cases).* An answer that is not exactly one of those the wire defines is never read as
+    started or as ended (the strict readers of Decision 035-118). A wait never resolves on a transport error, a timeout or a malformed answer: it
     pauses (at least 250 ms after "running", so a server that answers at once is not asked in a loop; backing off to 2 s after an error)
     and asks again, and an attempt id the API would refuse is pending for ever instead of being sent. A kill is "not confirmed" unless the
     server says `ended: true`. The deadline goes in whole milliseconds, rounded up and never zero. An id that fails `attempt_id_ok` is
@@ -2400,7 +2400,7 @@ The other fixes were wording:
   - *Independent review (security-reviewer, given the client, the port and the ADR, not my conclusion).* No Blocker and no Major. Its findings
     were fixed together with their cases (the round-trip file), so those cases were not seen failing first; the hand mutations below stand
     in for that. **Obligations it left, not code of this slice:**
-    the relay of an attempt is built with `with_peer_uid(uid_for_slot(slot))` (G035-056); the trace context and the failure-kind metric are
+    the relay of an attempt is built with `with_peer_uid(uid_for_slot(slot))` (Gap 035-056); the trace context and the failure-kind metric are
     the driver's (`apps/database-runner/src/lake.rs`). **Residual, accepted and written down:** a `kill` and the `start` before it are on
     separate connections, so the kill may reach the server first; the relay is already stopped by then and the container ends by its
     deadline label (the sweep is the clock), and the driver may kill again.
@@ -2413,8 +2413,8 @@ The other fixes were wording:
     checkers clean. **Mutations by hand on the client: all killed by a test but one**, "the abort of the connection's driver removed", which
     survives because hyper itself ends a connection whose request was dropped: an equivalent mutant today, kept as a guarantee that does
     not depend on the library (its comment says so). Several of my own cases were wrong the first time (an id that is not hexadecimal, the
-    size of a chunk, a counter read before the call it counted) and were corrected, not retried. No mutation pass (OD-2026-11-06-2).
-  - *Against a real engine (ADR-0079 rule 14).* `tests/integration/iceberg-writes/sandbox_api.rs`: the client, the node (`serve::run` with the
+    size of a chunk, a counter read before the call it counted) and were corrected, not retried. No mutation pass (Owner decision 2026-11-06-2).
+  - *Against a real engine (Architecture decision 0079 rule 14).* `tests/integration/iceberg-writes/sandbox_api.rs`: the client, the node (`serve::run` with the
     Docker adapter) and the project's Docker (29.5.2, API 1.54) on a real socket, with a real memory-backed work volume and a real sub-path
     mount. Two cases: an attempt is started, the engine holds one container of it in the slot, the class and the deadline label that were
     asked for, the wait ends when the container has, and the kill removes it and says so; an attempt without its directory is refused as
@@ -2426,22 +2426,22 @@ The other fixes were wording:
   - *Not done.* A container that is held up, through the API and the real engine (the ceiling, the deadline sweep, a kill of one that runs):
     the stand-in image has no host program, so the container the API starts ends by itself; those are `lifecycle.rs` (the engine) and
     `roundtrip.rs` (the router). That the work root the node checks and the volume the container mounts are one volume (they are two in
-    these cases so that they run against an engine in another machine; the deployment is T035-029). The `database-runner` → `infra-lake`
-    edge, `zeroize` (G035-063) and the driver; the Compose service and the Kubernetes shape (T035-029).
-- **D035-121 — The attempt input of a lake step has one wire, a strict reader and one corpus.** Twelfth slice of T035-035 and the shape that
-  T035-056 will build. **Decided by: delegate**. No `Cargo.lock` change: the reader is in `sagat-infra-lake`, which already links what it uses.
+    these cases so that they run against an engine in another machine; the deployment is Task 035-029). The `database-runner` → `infra-lake`
+    edge, `zeroize` (Gap 035-063) and the driver; the Compose service and the Kubernetes shape (Task 035-029).
+- **Decision 035-121 — The attempt input of a lake step has one wire, a strict reader and one corpus.** Twelfth slice of Task 035-035 and the shape that
+  Task 035-056 will build. **Decided by: delegate**. No `Cargo.lock` change: the reader is in `sagat-infra-lake`, which already links what it uses.
   - *What.* `crates/infra-lake/src/protocol/attempt_input.rs`: `AttemptInput::read(input_json)`, a document of schema
     `sagat.lake.attempt-input.v1` with the effect key, the instant of the first attempt, the five snapshot properties the platform writes, the
     table, the ref, the mode, the records, the mapping, three flags (`ignoreUnknownFields`, `allowEmpty`, `priorAttemptMayHaveLeftFiles`) and the
     effective limits (`maxRecordBytes`, `maxRecords`, `timeoutMs`). **No credential, no relay, no connection and no deadline**: the credentials
     come from `ResolveDatabase`, the relay is the runner's, and the deadline is the lease's. `AttemptInput::write_append` joins it with what the
-    runner owns (the resolved connection, the staged files, the host limits) into the `WriteAppend` of D035-109.
+    runner owns (the resolved connection, the staged files, the host limits) into the `WriteAppend` of Decision 035-109.
   - *Decisions.* The reader is **strict in the way the host's request is**: one object of at most 4 MiB in which **no name is written twice at
     any depth** (`serde_json::Value` keeps the last of a name written twice and drops the first, which is how a limit or a mapping could be read
     as one the author did not write), every member present and of its type, no member the contract does not name. The records are exactly one
     of `inline` (objects; the size is the document's) and `blobs` (1 to 32, a UUID and `ndjson` or `parquet` each, each once). What the contract
     names and this runner does not serve is refused **as unsupported by name**, not read as something else: the operations other than
-    `icebergWrite`, the modes other than `append`, and a 017 database result as the source (G035-067). The limits are the intersection that the
+    `icebergWrite`, the modes other than `append`, and a 017 database result as the source (Gap 035-067). The limits are the intersection that the
     server computes, as it does for a SQL step (`database_snapshot`); the runner may still lower them with its own deployment ceilings. An
     error names the member and never a value, and a `Debug` shows how many records and not the records.
   - *A cost I accepted.* The ranges of the three limits (1 KiB to 2 GiB, 1 to 100 million records, 1 to 3600 s) are copied from the domain's
@@ -2455,11 +2455,11 @@ The other fixes were wording:
     all killed by a test**; two checks (`is_empty` of the effect key and of the ref) were redundant with `plain` (an equivalent mutant), so they
     were removed and not tested. (The first mutation of a name twice was built wrongly, `false && insert(..)` skips the insert, so other tests
     killed it for another reason; rebuilt as `insert(..).is_some() && false`, it is killed by the corpus.) `cargo clippy -p sagat-infra-lake
-    --all-targets -- -D warnings` clean. No mutation pass (OD-2026-11-06-2).
-  - *Not done.* The server that builds the document (T035-056; its test reads this corpus), the driver that reads it
+    --all-targets -- -D warnings` clean. No mutation pass (Owner decision 2026-11-06-2).
+  - *Not done.* The server that builds the document (Task 035-056; its test reads this corpus), the driver that reads it
     (`apps/database-runner/src/lake`), and the sentence in `contracts/worker-protocol.md`, which still names the content in prose (a contract
-    edit selects the whole stack in CI: it goes with the driver). The other modes and operations (T035-080, T035-085, revert, probe, browse).
-- **D035-122 — `infra-lake` holds the secrets zeroising (closes G035-063).** Thirteenth slice of T035-035. **Decided by: delegate**. It changes
+    edit selects the whole stack in CI: it goes with the driver). The other modes and operations (Task 035-080, Task 035-085, revert, probe, browse).
+- **Decision 035-122 — `infra-lake` holds the secrets zeroising (closes Gap 035-063).** Thirteenth slice of Task 035-035. **Decided by: delegate**. It changes
   `Cargo.lock` by one line (`zeroize` in `sagat-infra-lake`, already in the lock), which selects the whole CI: it goes with the client's PR.
   - *What.* `Connection` keeps the catalog's and the storage's secrets as `Zeroizing<String>` (the caller's `String` is **moved** in, not
     copied, so the signature of `Connection::new` is unchanged and a caller that holds `Zeroizing` text hands over the string inside, the same
@@ -2479,19 +2479,19 @@ The other fixes were wording:
     would survive; it is an unobservable one, not an equivalent one. **Residual, written down:** `serde_json` writes a string that holds an
     escape (`"`, `\`, a control character) through a scratch buffer of its own that is freed unscrubbed; a secret with one leaves a short-lived
     copy in freed memory. A hand-written writer or a scrubbing allocator could close it; neither is in this slice.
-- **D035-123 — The plan for the lake attempt driver, in the order that keeps each piece testable (the rest of T035-035).** Documentation only.
-  **Decided by: delegate**. What is built is in D035-109..122; this is how the pieces are joined, so that the next slices do not have to decide it
+- **Decision 035-123 — The plan for the lake attempt driver, in the order that keeps each piece testable (the rest of Task 035-035).** Documentation only.
+  **Decided by: delegate**. What is built is in Decision 035-109..122; this is how the pieces are joined, so that the next slices do not have to decide it
   again after a context is lost. Nothing here is built.
   - *Edge and lock.* `apps/database-runner` depends on `sagat-infra-lake` (one `Cargo.lock` line); added with the first slice that uses it, because
     an unused dependency is a lint failure.
   - *Slice A, settings (`apps/database-runner/src/lake/settings.rs`).* A `lake` section of the runner's file configuration (`deny_unknown_fields`;
     absent means the lake profile is off and the lake activities are not registered): `workRoot` (absolute, exists), `sandboxSocket` (absolute) and
-    the user the sandbox runner must run as (`SocketSandbox::expecting_server`), `slots` (how many; the lake runner picks the slot, ADR-0079 rule 5),
+    the user the sandbox runner must run as (`SocketSandbox::expecting_server`), `slots` (how many; the lake runner picks the slot, Architecture decision 0079 rule 5),
     `relayAllowCidrs` (**required and non-empty outside development: an empty list reaches nothing**, fail closed, because the relay's own denial list
     removes loopback, link-local and metadata but cannot say which public ranges a deployment trusts), `maxBytes` and `maxRecords` of one attempt's
     staging, the host's ceilings (`maxCommitRetries` at most 16, `maxDecodedBytes`, `maxMetadataBytes`), `hostStartSecs`, `killLimitSecs`, and the byte
     count above which an attempt asks for the `large` class (when the node has one).
-  - *Slice B, prepare (`lake/prepare.rs`).* From the lease input (`AttemptInput`, D035-121), the connection (`connection::convert`, D035-115), a
+  - *Slice B, prepare (`lake/prepare.rs`).* From the lease input (`AttemptInput`, Decision 035-121), the connection (`connection::convert`, Decision 035-115), a
     source of blobs (a port over `ReadBlob`) and the settings, to a `Prepared` (the staged attempt directory, the request line as a `Zeroizing`
     buffer, the relay's configuration for the user of the slot, the plan) or a failure. Order: the mode is one the connection allows; the limits are
     the **intersection** of the step's, the connection's and the settings'; the token is generated and the directory created; the sources are staged
@@ -2502,7 +2502,7 @@ The other fixes were wording:
     `DATABASE_CAPABILITY_UNAVAILABLE`. A directory that cannot be made or written: `WORKER_ERROR`. The sandbox: `LAKE_SANDBOX_UNAVAILABLE` (retryable);
     a refusal for `ceiling` is the same code with the reason in the metric, not in the failure.
   - *Slice C, driver (`lake/driver.rs`).* Behind ports: the control plane (`resolve`, `read_blob`, heartbeat) and `LakeSandbox`. It prepares, builds the
-    `Relay` for the user of the slot (`with_peer_uid(uid_for_slot(slot))`, G035-056, which `run_attempt` already refuses to run without), calls
+    `Relay` for the user of the slot (`with_peer_uid(uid_for_slot(slot))`, Gap 035-056, which `run_attempt` already refuses to run without), calls
     `run_attempt`, takes `Disposition`, removes the directory, and returns what to report. A start refused for the slot is tried once with another
     slot; any other refusal ends the attempt. Tested with a scripted host on the real socket, as `crates/infra-lake/tests/attempt.rs` does; that
     scaffold moves behind a `test-support` feature of `infra-lake` rather than being copied.
@@ -2510,14 +2510,14 @@ The other fixes were wording:
     poll loop dispatches on `lease.activity_name`; the registration offers the lake activities only when the section is present and the negotiated
     protocol minor includes them. The `contracts/worker-protocol.md` sentence about the lease input goes in this slice (a contract edit selects the
     whole stack in CI, so it is made once).
-  - *Not decided here.* The server's builder of the input and the resolution of two pinned secrets (T035-044, T035-056; a migration, because the SQL
-    runner pins one secret per attempt), the admission of a lake run (T035-055; `runs.rs`, which the open 018 branches change), and the completion of the
-    step (T035-059).
-- **G035-068 — The per-record size limit is carried and enforced nowhere.** `maxRecordBytes` is in the connection's limits (`LakeLimits`), in the
+  - *Not decided here.* The server's builder of the input and the resolution of two pinned secrets (Task 035-044, Task 035-056; a migration, because the SQL
+    runner pins one secret per attempt), the admission of a lake run (Task 035-055; `runs.rs`, which the open 018 branches change), and the completion of the
+    step (Task 035-059).
+- **Gap 035-068 — The per-record size limit is carried and enforced nowhere.** `maxRecordBytes` is in the connection's limits (`LakeLimits`), in the
   step's, and now in the attempt input, but staging counts the **total** bytes and the number of records, and the host's `maxDecodedBytes` is a
   total too. A record of 1 GiB inside a 2 GiB total passes every check. *Exit condition:* the staging of inline records and of NDJSON blobs refuses a
   line over the limit (`ICEBERG_LIMIT_EXCEEDED`), with a test at the edge; a Parquet row is not parsed by the runner and stays with the host's total.
-- **D035-124 — The `lake` section of the runner's configuration (slice A of D035-123).** **Decided by: delegate**. It changes `Cargo.lock` by one
+- **Decision 035-124 — The `lake` section of the runner's configuration (slice A of Decision 035-123).** **Decided by: delegate**. It changes `Cargo.lock` by one
   line (the edge `sagat-database-runner` → `sagat-infra-lake`, which this slice uses for the slot constants).
   - *What.* `apps/database-runner/src/lake/settings.rs`: `LakeSettings` (the file's section, `deny_unknown_fields`) and `Settings` (validated and
     parsed), wired into `Config` as an optional member that `Config::validate` checks whole. Absent is off. What a deployment must say has no
@@ -2526,7 +2526,7 @@ The other fixes were wording:
   - *Decisions.* Paths are absolute and may not climb. The sandbox runner's user is neither root nor one of the containers' users (the lake range,
     both edges tested). `slots` is 1 to 4096. **`relayAllowCidrs` is required and non-empty outside development** (an empty list reaches nothing,
     so a configuration that left it out could not work and is refused instead of being left to fail at the first attempt); `0.0.0.0/0` and
-    `::/0` are an explicit, valid answer (*corrected by D035-127:* the relay itself refuses loopback, link-local, metadata and other special-use addresses, and no private
+    `::/0` are an explicit, valid answer (*corrected by Decision 035-127:* the relay itself refuses loopback, link-local, metadata and other special-use addresses, and no private
     network; the platform's own ranges are the operator's `relayDenyCidrs`), and at most 256
     ranges. A bare address is not a range. A section that is not valid stops the runner at start.
   - *Evidence.* 9 unit tests in `settings.rs` and one in `config.rs` (absent means off; present is validated whole; an unknown member, a bad
@@ -2535,13 +2535,13 @@ The other fixes were wording:
     validated by `Config`, the empty allowance taken, a path that climbs, each edge of the lake users, root as the sandbox user, zero slots, too
     many ranges, a threshold above the ceiling). The runbook `docs/runbooks/database-runner.md` documents the section and says plainly that
     nothing serves lake activities yet.
-  - *Not done.* Slices B, C and D of D035-123 (prepare, driver, shell). Whether `workRoot` exists and is a directory and whether the socket answers is
+  - *Not done.* Slices B, C and D of Decision 035-123 (prepare, driver, shell). Whether `workRoot` exists and is a directory and whether the socket answers is
     checked when the lake runner starts serving, not by this validation (it is pure).
-- **D035-125 — Preparing an attempt: staged, built and refused with a code before any container (slice B of D035-123).** **Decided by:
-  delegate**. No `Cargo.lock` change (the edge came with D035-124).
+- **Decision 035-125 — Preparing an attempt: staged, built and refused with a code before any container (slice B of Decision 035-123).** **Decided by:
+  delegate**. No `Cargo.lock` change (the edge came with Decision 035-124).
   - *What.* `apps/database-runner/src/lake/prepare.rs`: `prepare(input, connection, blobs, settings, attempt)` takes the lease input
-    (`AttemptInput`, D035-121), the connection `convert` read (D035-115, **consumed**: its secrets are moved into the request's connection), a `Blobs`
-    port (`ReadBlob` under the lease in production, `open(blob) -> reader`), the settings (D035-124) and what is particular to the attempt (`Attempt`:
+    (`AttemptInput`, Decision 035-121), the connection `convert` read (Decision 035-115, **consumed**: its secrets are moved into the request's connection), a `Blobs`
+    port (`ReadBlob` under the lease in production, `open(blob) -> reader`), the settings (Decision 035-124) and what is particular to the attempt (`Attempt`:
     its id, the slot, when the host must be done, the development flag), and returns a `Prepared` (the staged directory, the request line as a
     `Zeroizing` buffer, the `RelayConfig` for the user of the slot, the bytes staged for the choice of the class) or a `PrepareError`. Order: the mode is
     one the connection allows; the relay's allowance is derived from the connection (a connection the host cannot open is refused before anything is
@@ -2563,22 +2563,22 @@ The other fixes were wording:
     limit ignored in turn, the loosest timeout, any peer served, another token, milliseconds dropped, a limit read as a source failure, the secrets
     swapped, bytes not counted, blobs backwards, a retryable limit failure).
   - *Not covered.* That the development flag reaches the relay: `RelayConfig` does not expose it, so only a relay that connects to a loopback target
-    can show it (the driver's test, slice C). The per-record size limit (G035-068). A blob source over the real `ReadBlob` (slice D).
-- **D035-126 — The lake driver: one attempt from the lease's input to what is reported (slice C of D035-123).** **Decided by: delegate**. No
+    can show it (the driver's test, slice C). The per-record size limit (Gap 035-068). A blob source over the real `ReadBlob` (slice D).
+- **Decision 035-126 — The lake driver: one attempt from the lease's input to what is reported (slice C of Decision 035-123).** **Decided by: delegate**. No
   `Cargo.lock` change (`tokio`'s `net` feature is a dev-dependency of the database runner, already in the lock through `infra-lake`).
   - *What.* `apps/database-runner/src/lake/driver.rs`: `Driver::run(job, connection, signals, on_heartbeat) -> Finished`. It reads the input
-    (`AttemptInput`), takes a slot from the `SlotPool`, derives the deadline, prepares the attempt (D035-125), builds the `Relay` for the user of the
+    (`AttemptInput`), takes a slot from the `SlotPool`, derives the deadline, prepares the attempt (Decision 035-125), builds the `Relay` for the user of the
     slot, calls `run_attempt` behind the `LakeSandbox` port and says what to report (`Report::{Complete, Fail, Abandon}`) with the facts the runner
     keeps (the request was sent, the container was confirmed gone, the relay's denials, the sandbox's refusal, where the directory was left). It
     does **not** talk to the control plane: the connection is already resolved, the signals are the lease's, and the report is the caller's to send.
-    `infra-lake` gains `AttemptDir::keep` (first written as `release`, D035-127), which lets go of a directory without removing it.
-  - *Decisions (the deadline, the slot and the dropped future were corrected by D035-127).* **The directory is removed only when the sandbox confirmed the container gone**; otherwise it is released and its path is returned in
+    `infra-lake` gains `AttemptDir::keep` (first written as `release`, Decision 035-127), which lets go of a directory without removing it.
+  - *Decisions (the deadline, the slot and the dropped future were corrected by Decision 035-127).* **The directory is removed only when the sandbox confirmed the container gone**; otherwise it is released and its path is returned in
     `Finished::left`, because the container may still have it mounted and its credentials are good until its deadline (the sweep, slice D, takes it
     once its deadline is past). A removal that fails is also released, not forgotten. **The slot is free when the attempt is over,** whatever the
     outcome (the sandbox is the one that refuses a slot still in use). **Slots are taken in turn,** not the lowest free, so that the user of the
     container that has just ended is not the user of the next. **The deadline is the least of the lease's end and the step's timeout** (the strictest
     of the step's and the connection's). **The class is `large`** when the staged bytes are *over* `largeAboveBytes` and the settings name one; the
-    threshold itself is `small`. **No retry with another slot** (this amends D035-123 slice C, which said to try once more): the code
+    threshold itself is `small`. **No retry with another slot** (this amends Decision 035-123 slice C, which said to try once more): the code
     `LAKE_SANDBOX_UNAVAILABLE` is retryable, the server retries the step, and the next attempt takes the next slot; a retry inside would need a second
     relay and a second preparation of the same sources for a case that, with one lake runner to a node, comes only from a leftover container whose
     label deadline will remove it. The peer of the relay is `peer_for_slot(slot)`: `40000 + slot` in production (`Driver::new`), the test's own user in a
@@ -2593,17 +2593,17 @@ The other fixes were wording:
     back, each side of the deadline, the threshold, the slots always the lowest, a failure abandoned, the request reported unsent, the refusal lost, the
     code of no slot, the large class never asked).
   - *Not covered.* That the development flag reaches the relay (needs a relay that connects to a loopback target). A directory whose removal fails (it
-    needs a subdirectory the runner cannot enter, made by another user: G035-060). The metrics of an attempt. The sweep of released directories, the
+    needs a subdirectory the runner cannot enter, made by another user: Gap 035-060). The metrics of an attempt. The sweep of released directories, the
     shared heartbeat and report loop, the registration and the real `ReadBlob` source (slice D).
-- **D035-127 — Corrections after the independent review of the stack D035-120..126.** **Decided by: delegate**. A security and a correctness
-  reviewer were given the patch and the documents, not my conclusion (the rule of D035-119), and every claim was read against the code before it was
-  taken. **No Blocker; six Majors between them, all taken.** No `Cargo.lock` change. As in D035-119, the findings were fixed together with their cases,
+- **Decision 035-127 — Corrections after the independent review of the stack Decision 035-120..126.** **Decided by: delegate**. A security and a correctness
+  reviewer were given the patch and the documents, not my conclusion (the rule of Decision 035-119), and every claim was read against the code before it was
+  taken. **No Blocker; six Majors between them, all taken.** No `Cargo.lock` change. As in Decision 035-119, the findings were fixed together with their cases,
   so those were not seen failing first; **nineteen hand mutations of the fixes stand in for that, and all are killed.**
   - *The relay had no deny list (Major, security).* `prepare` never called `with_deny`, and the network check the relay uses refuses loopback,
     `0.0.0.0/8`, multicast and reserved ranges, link-local, `192.0.0.0/24`, 6to4 and Teredo, and the metadata addresses: **not the private ranges, not
     the pod and service networks, not the platform's own state.** A tenant declares the endpoints of its connection, so a catalog at an address inside the platform would have been reached by a compromised
     host through a raw TCP tunnel. The SQL runner closes this with `deployment.denyCidrs`, required outside development; the lake relay had no
-    counterpart, and the sentence of the contract ("deny … platform state endpoints") and of D035-124 that said the relay did it by itself was wrong:
+    counterpart, and the sentence of the contract ("deny … platform state endpoints") and of Decision 035-124 that said the relay did it by itself was wrong:
     the operator's list is the only thing that can name the platform. **`relayDenyCidrs`**, required and non-empty outside development, is applied
     with `with_deny`; a deny range wins over an allow range. Tested with a real relay: a declared host that resolves to `10.0.0.5` is refused
     (`403`, counted as `address_forbidden`) and, with the list empty, the same name and address are let through, so the list is what refuses it.
@@ -2626,7 +2626,7 @@ The other fixes were wording:
     `LAKE_HOST_PROTOCOL`, not a commit of this step: a compromised host could otherwise have the server record a snapshot the step did not write.
   - *Settings.* `sandboxUid` refuses 65534, the user the kernel reports for an unmapped one; `workRoot` is bounded so that
     `<workRoot>/<attempt id>/relay.sock` fits a socket path (longer, every attempt would fail to bind, which is retryable and would retry for ever).
-  - *Also taken.* The attempt id is `UUIDv4` (ADR-0079 rule 10: opaque and random; v7 is time-ordered). The inline records are **moved** out of the
+  - *Also taken.* The attempt id is `UUIDv4` (Architecture decision 0079 rule 10: opaque and random; v7 is time-ordered). The inline records are **moved** out of the
     input (`AttemptInput::take_records`), not cloned. `Driver`'s fields are private (`Driver::new` for production; the peer function is a test
     seam inside the module). `Finished::cause` says why no container was asked for (`Input`, `Over`, `NoSlot`, `NoUser`, `Prepare(kind)`, `Relay`).
     Four tests that could not fail for the thing they named are replaced: the relay is shown to serve the user it was built for and no other, the
@@ -2635,34 +2635,34 @@ The other fixes were wording:
     tests of another crate use it, and a feature gate would be a seam of its own. `SocketSandbox::expecting_server` stays optional in the type,
     because the driver is generic over the sandbox: **the shell (slice D) must build it with `settings.sandbox_uid`** (an obligation, not code).
   - *Said for the next slices.* The egress ceiling is carried and not re-checked by the runner: the lease input has no classification, and
-    publication checks it against the pinned revision, which cannot change under a run (T035-055 pins it). `ReadBlob` must be scoped to the run by
-    the server, or an author could load another workflow's output into a lower-ceiling table (T035-056/slice D). The resolved secrets live across the
+    publication checks it against the pinned revision, which cannot change under a run (Task 035-055 pins it). `ReadBlob` must be scoped to the run by
+    the server, or an author could load another workflow's output into a lower-ceiling table (Task 035-056/slice D). The resolved secrets live across the
     staging awaits; the shell may resolve **after** staging to shorten that window, which is a decision for slice D.
   - *Evidence.* `cargo test -p sagat-database-runner -p sagat-infra-lake`: 352 passed, 0 failed; `cargo clippy --workspace --all-targets --locked -- -D
     warnings` and `cargo fmt --check` clean; the three repository checkers clean.
-- **G035-069 — A transient fault while staging is a permanent failure.** A `ReadBlob` network error or `ENOSPC` while writing becomes
+- **Gap 035-069 — A transient fault while staging is a permanent failure.** A `ReadBlob` network error or `ENOSPC` while writing becomes
   `StagingError::Io`, then `WORKER_ERROR`, which the contract does not retry; and `Blobs::open` returns `Err(())`, so a missing blob (permanent) and a
   timeout (transient) look alike. Nothing was sent to the host, so a retry would be safe. One tenant filling the work volume fails other tenants'
   steps for good. *Exit condition:* a typed error from `Blobs::open`, `ENOSPC` told apart in staging, and a retryable code for them in
   `contracts/errors.md` (a contract change, so the whole CI): decided with the real `ReadBlob` source in slice D.
-- **G035-070 — Numbers in inline records go through `f64`.** `serde_json` without `arbitrary_precision` or `float_roundtrip` reads an integer above
+- **Gap 035-070 — Numbers in inline records go through `f64`.** `serde_json` without `arbitrary_precision` or `float_roundtrip` reads an integer above
   `u64::MAX` as a float and some decimals one unit off in the last place; `1e5` is staged as `100000.0`. The server builds the document with the same
   crate, so this is the platform's behaviour already, not a regression of the reader. *Exit condition:* a corpus case for each, and either the two
   features turned on workspace-wide or a sentence in the guide that exact numbers travel in a blob.
-- **G035-071 — What cancellation can leave behind, and what a big document costs.** An `AttemptDir` dropped while a `spawn_blocking` writer of
+- **Gap 035-071 — What cancellation can leave behind, and what a big document costs.** An `AttemptDir` dropped while a `spawn_blocking` writer of
   `stage_*` is still running can lose to the file it creates (`ENOTEMPTY`, ignored by `Drop`): the directory, with the token and part of the
   records, stays with no handle. A 4 MiB document of `{},` is about a million and a half values in the reader, tens of megabytes, and the input is
   read before a slot is taken, so it is bounded by the runner's `maxConcurrent` (64) and not by the slots. *Exit condition:* the sweep of slice D
   (by age, past the attempt's deadline) takes the leftovers; the memory is measured there, and the parse moves after the slot if it matters.
-- **D035-128 — The sweep of attempt directories nobody removed (a piece of slice D of D035-123).** **Decided by: delegate**. No `Cargo.lock` change.
+- **Decision 035-128 — The sweep of attempt directories nobody removed (a piece of slice D of Decision 035-123).** **Decided by: delegate**. No `Cargo.lock` change.
   - *What.* `apps/database-runner/src/lake/sweep.rs`: `sweep(work_root, now, older_than)` and `keep_sweeping(…)`. The driver keeps a directory when the
-    container may still be running, and a dropped or aborted attempt can leave one (G035-071); each holds the relay token and the author's records on
+    container may still be running, and a dropped or aborted attempt can leave one (Gap 035-071); each holds the relay token and the author's records on
     a volume the container shares. The sweep removes **by age**: a directory unchanged for longer than the longest attempt can last (one hour, the
     longest `timeoutMs` the input accepts, plus the 90 s the slot is held back, plus five minutes: `SWEEP_AFTER`) belongs to no running attempt,
     because its container ended by its deadline label and nothing else touches it.
-  - *Decisions.* It touches **real directories whose name is an attempt id** (ADR-0079's rule) and nothing else; a link is never followed, a file or
+  - *Decisions.* It touches **real directories whose name is an attempt id** (Architecture decision 0079's rule) and nothing else; a link is never followed, a file or
     another name is left and counted as `foreign`. The age is the directory's last change and the edge itself is young. A directory it cannot remove
-    (the container's user left in it a subdirectory the runner cannot enter: G035-060, O035-006) is counted `failed` and tried again by the next pass.
+    (the container's user left in it a subdirectory the runner cannot enter: Gap 035-060, Owner question 035-006) is counted `failed` and tried again by the next pass.
     The removal runs on a blocking thread. The pass is reported to a callback, because the metrics are not registered for it yet.
   - *Evidence.* 7 unit tests against a real temporary directory (the set of ages, the edge, the threshold, a link to a directory outside that stays
     intact, a file and a foreign name left alone, a directory the runner cannot enter counted and then taken once it can be, an unreadable root, the
@@ -2671,15 +2671,15 @@ The other fixes were wording:
     counted as removed, a sweeper that never stops).
   - *Not done.* Nothing calls it: the shell (the rest of slice D) starts `keep_sweeping` with `SWEEP_AFTER` and the runner's stop token, once per minute or
     so, and counts what it reports. The test of a directory the runner cannot enter is skipped in effect when the tests run as root, which can enter it.
-- **D035-129 — The blobs of an attempt arrive whole or not at all (a piece of slice D of D035-123).** **Decided by: delegate**. No `Cargo.lock` change.
+- **Decision 035-129 — The blobs of an attempt arrive whole or not at all (a piece of slice D of Decision 035-123).** **Decided by: delegate**. No `Cargo.lock` change.
   - *What.* `apps/database-runner/src/lake/blobs.rs`: `LeaseBlobs`, the `Blobs` port over `ReadBlob` under the lease (the server checks the lease and
     audits the read), and `BlobReader`, the `AsyncRead` under it, generic over the stream of messages so that it is tested without a server. The port's
-    error is now a type of its own, `BlobError` (it does not say why: G035-069 is about telling the causes apart).
+    error is now a type of its own, `BlobError` (it does not say why: Gap 035-069 is about telling the causes apart).
   - *Decisions.* **What arrives is what was named, whole.** The first message is the header and it is for the blob that was asked for; the size is a
     non-negative number and the digest 64 lower-case hexadecimal digits; the chunks add up to the declared size, and **not a byte past it is handed
     on** (a stream that does not stop is cut at the declared size, not at the staging limit); at the end the SHA-256 of what was read is the header's
     and the count is the size. A truncated or altered blob is an error at the end of the read, and a second header, an empty message or a failing
-    stream is an error where it happens; after an error every read says so again. Staging removes the partial file when its source fails (D035-112),
+    stream is an error where it happens; after an error every read says so again. Staging removes the partial file when its source fails (Decision 035-112),
     so a corrupt blob is never left in `in/` as if it were whole: shown with the real `stage_blob`.
   - *Evidence.* 12 unit tests (whole in pieces of every size, empty, a read buffer smaller than a piece, altered bytes, short, past the size,
     failed-stays-failed, a stream that fails, a second header, a header for another blob, eight kinds of start that is not a header, a header whose size
@@ -2687,8 +2687,8 @@ The other fixes were wording:
     `cargo clippy -p sagat-database-runner --all-targets --locked -- -D warnings` clean. **Ten hand mutations, all killed**; the first run of the
     mutations left one alive (the size check, when the digest matches what arrived), and the case that kills it was added.
   - *Not covered.* The `ReadBlob` call itself (`LeaseBlobs::open`, a request built from the lease and the call): it is exercised by the end-to-end
-    canary against a real server, not here. Slice D must still scope the blob to the run on the server (D035-127).
-- **D035-130 — The server side of a lake step: what exists, what blocks it, and the order to build it.** Documentation only. **Decided by: delegate**.
+    canary against a real server, not here. Slice D must still scope the blob to the run on the server (Decision 035-127).
+- **Decision 035-130 — The server side of a lake step: what exists, what blocks it, and the order to build it.** Documentation only. **Decided by: delegate**.
   Written from a read-only reading of the code (2026-11-07, `Explore`); each slice re-reads what it touches before it starts, because the 018 pull
   requests (#91, #98) change `crates/application/src` while they are open. Nothing here is built.
   - *What exists.* The node (`Node::iceberg`, root-only, the reserved activity `sagat.database.iceberg.write`, `IcebergWrite` with its accessors),
@@ -2713,47 +2713,47 @@ The other fixes were wording:
     storage cannot both be pinned (a migration; `/migration`). (5) **Pins**: the lake loop of `check_definition` ignores the run's pins and resolves by
     the node's own revision or the current one, so with the guard gone a floating write would re-resolve at claim or replay instead of using the
     pinned revision. (6) **Quotas**: the concurrency counts (`database_admission`, `quotas.rs:1109`) are blind to the kind, so lake attempts would
-    consume SQL concurrency, and there are no lake quota resources (T035-055 asks for 8 per namespace and 32 per tenant). (7) **`ReadBlob`** is scoped to
+    consume SQL concurrency, and there are no lake quota resources (Task 035-055 asks for 8 per namespace and 32 per tenant). (7) **`ReadBlob`** is scoped to
     the tenant and namespace (`BlobAccess`, `blobs.rs:99`), not to the run, and `check_blob_access` (`worker.rs:1730`) refuses it for a managed step; the
     precedent for run scope is `collection_source.rs:247` (the run's input blob or a `StepOutput` of this run). (8) **Creation audit**: `audit_database_denial`
     (`runs.rs:934`) audits only `DatabaseUnavailable` and `DatabaseLimit`, not `LakeRefused`.
-  - *The input document (T035-056).* Built where the SQL path sets `b"{}"` (`worker.rs:1119-1131`, `claim_root_run`), as the document the reader of D035-121
+  - *The input document (Task 035-056).* Built where the SQL path sets `b"{}"` (`worker.rs:1119-1131`, `claim_root_run`), as the document the reader of Decision 035-121
     accepts; **the shared corpus is the check** (a test in the `tests` crate, which depends on both ends, reads every builder output through
     `AttemptInput::read`). Facts: the run, node and step ids (`tx.info()`, `instance_step_id`), the attempt (`step.attempt() + 1` before `lease_step`), the
     workflow name (`tx.parts().0.name()`), the **database clock** (`RunTx::now()`, `clock_timestamp()`; `WorkerService` itself is on `SystemClock`). Gaps in
     the facts: the **workflow version number** is not on `RunInfo` (only the version id; `workflow_versions.version_number`, read elsewhere in
     `telemetry.rs:151`), **the first attempt's start is stored nowhere** (only the journal event `step.leased` with `attempt=1`), and `allowEmpty`, which the
-    runner's reader requires, **has no field in `IcebergWriteParts`** (*corrected by D035-131:* the schema names it only in the overwrite
+    runner's reader requires, **has no field in `IcebergWriteParts`** (*corrected by Decision 035-131:* the schema names it only in the overwrite
     section; an append never allows an empty write, so it is `false` for the one mode that exists). The effect key defaults to `"{run_id}:{node}"`
     (`task_identity`, stable across attempts). Records: `run_result` / `collection_source` already evaluate an expression to canonical JSON or a
-    `$blob` descriptor; an inline source must be an array of objects, a blob source is mapped to `[{"id","format"}]`, and a 017 result is G035-067.
+    `$blob` descriptor; an inline source must be an array of objects, a blob source is mapped to `[{"id","format"}]`, and a 017 result is Gap 035-067.
     The builder must refuse a document over 4 MiB (the runner's bound) with a named error, instead of leasing it for the runner to refuse as a
     permanent configuration failure; the server's own cap is 8 MiB (`MAX_TASK_INPUT_BYTES`).
   - *The order.* (A) **Predicate and kinds**: `managed_kind()` replaces `database_operation().is_some()` in the places above, SQL behaviour unchanged,
     with a test that proves it on the existing SQL suites. (B) **Registration**: profiles, per-profile activities and the minor, with a migration for the
     binding's profile. (C) **Resolve for a lake step**: the sum type for `ResolvedDatabase`, the conversion to `pb::IcebergConnection`, and the
-    migration for two pinned secrets, with a test against the runner's `convert` through the shared wire fixture. (D) **The input builder** (T035-056)
-    against the corpus, with the three facts above stored or read. (E) **Admission** (T035-055: pins on the five paths, the quotas, the guard opened,
-    `LakeRefused` audited), which waits for the 018 pull requests. (F) **Completion** (T035-059) and `ReadBlob` scoped to the run. (G) **The runner's
-    shell** (slice D of D035-123), then the end-to-end canary. A and B are safe to land alone (no lake step can start); C to F are one feature
+    migration for two pinned secrets, with a test against the runner's `convert` through the shared wire fixture. (D) **The input builder** (Task 035-056)
+    against the corpus, with the three facts above stored or read. (E) **Admission** (Task 035-055: pins on the five paths, the quotas, the guard opened,
+    `LakeRefused` audited), which waits for the 018 pull requests. (F) **Completion** (Task 035-059) and `ReadBlob` scoped to the run. (G) **The runner's
+    shell** (slice D of Decision 035-123), then the end-to-end canary. A and B are safe to land alone (no lake step can start); C to F are one feature
     from the point of view of a run, and only E opens the door.
-- **D035-131 — The server's half of the attempt input: the effective limits and a builder held to the runner's corpus (slice D of D035-130).** **Decided
-  by: delegate**. No `Cargo.lock` change. Nothing calls the builder yet: the lease path does not know a lake step (D035-130).
+- **Decision 035-131 — The server's half of the attempt input: the effective limits and a builder held to the runner's corpus (slice D of Decision 035-130).** **Decided
+  by: delegate**. No `Cargo.lock` change. Nothing calls the builder yet: the lease path does not know a lake step (Decision 035-130).
   - *What.* (1) `LakeLimits::effective(connection)` in the domain (`EffectiveLakeLimits`, three defaults). (2) `lake_attempt_input(write, facts,
     records, limits)` in `crates/application/src/worker/lake_input.rs`: a pure function from what the server knows to the document the runner's
-    strict reader accepts (D035-121). It reads nothing and stores nothing: the **records come already evaluated** (an inline array of objects or a
+    strict reader accepts (Decision 035-121). It reads nothing and stores nothing: the **records come already evaluated** (an inline array of objects or a
     list of blobs), the first attempt's instant comes as an `OffsetDateTime` (it formats it in UTC to the millisecond, so a malformed instant cannot
     be written), and the ids, the workflow and its version come as text. (3) `tests/contract/iceberg-writes/attempt_input_builder.rs`: the suite that
     depends on both ends, which is where the two are held together.
   - *Decisions.* **Each limit is the strictest of the step's and the connection's, and the platform's default when neither says** (1 MiB a record,
     1,000,000 records, 600,000 ms): the corpus's base document uses the same three, and ten minutes is the sandbox runner's default ceiling, so a
     default write is never refused by it. **A default is a default and not a ceiling**: the domain's comment said "the minimum of the platform's, the
-    namespace's, the connection's and the step's", but there is no platform or namespace policy for lake limits (G035-072), so a step may name more
+    namespace's, the connection's and the step's", but there is no platform or namespace policy for lake limits (Gap 035-072), so a step may name more
     than the default when its connection does not forbid it. **The builder refuses what it controls, with a name, before the step is leased**: a
     record that is not an object, no blob or more than 32 or one twice, an effect key the host would refuse, and a document over the runner's 4 MiB
     (the server's own cap of a lease input is 8 MiB, so without this the runner would refuse a permanent configuration failure after the step was
     claimed); a test holds the bound equal to the reader's. **`allowEmpty`** is `false`: the schema names it only in the overwrite section
-    (T035-080), an append never allows an empty write (D035-130 had said it had no home; corrected there).
+    (Task 035-080), an append never allows an empty write (Decision 035-130 had said it had no home; corrected there).
   - *Evidence.* 5 tests in the domain (strictest, symmetric, one side only, default not a ceiling, defaults inside the accepted bounds) and 10 in the
     contract suite: **the builder reproduces the corpus's base document member for member**; every document it builds in a grid of shapes (a
     namespace of eight levels, nested fields, inline, empty, blobs, every combination of the two flags) is accepted by the reader and read back as what
@@ -2762,21 +2762,21 @@ The other fixes were wording:
     read, one byte more is refused by the builder); an instant in another offset is written in UTC; the document carries no credential, relay,
     connection or deadline. `cargo test -p sagat-domain -p sagat-application`: 1144 passed; clippy for the crates and the test crate clean. **Sixteen
     hand mutations, all killed.**
-  - *Not done.* Everything that feeds it: evaluating the records from the run's data (`run_result` / `collection_source`, D035-130), reading the
+  - *Not done.* Everything that feeds it: evaluating the records from the run's data (`run_result` / `collection_source`, Decision 035-130), reading the
     workflow version number and the first attempt's start (stored nowhere), the claim path that calls it, and the connection's limits as the
     server reads them.
-- **G035-072 — There is no platform or namespace policy for lake limits.** The doc of `LakeLimits` says the effective value is the minimum of the platform's,
+- **Gap 035-072 — There is no platform or namespace policy for lake limits.** The doc of `LakeLimits` says the effective value is the minimum of the platform's,
   the namespace's, the connection's and the step's, and the SQL runner has such a policy (`database policy`, `DatabaseLimits`). For a lake write only the
-  step's and the connection's exist; the platform contributes a default (D035-131). *Exit condition:* a decision (product) on whether an operator caps
+  step's and the connection's exist; the platform contributes a default (Decision 035-131). *Exit condition:* a decision (product) on whether an operator caps
   lake writes per namespace, with a home for it next to the SQL policy; until then the only ceilings are the contract's absolute bounds and the runner's
   own (`maxBytes`, `maxRecords`).
-- **D035-132 — The wire form of an Iceberg connection, held to the runner's reading of it (slice C of D035-130, the pure half).** **Decided by:
+- **Decision 035-132 — The wire form of an Iceberg connection, held to the runner's reading of it (slice C of Decision 035-130, the pure half).** **Decided by:
   delegate**. `Cargo.lock` changes by one line (the test crate depends on `sagat-database-runner`, so that the two ends can be compared).
   - *What.* `crates/api-grpc/src/lake_connection.rs`: `iceberg_connection(config, secrets) -> pb::IcebergConnection`, the server's end of what
     `ResolveDatabase` answers a lake runner with, and `LakeSecrets`, the two resolved secrets (`catalog`, `storage`) as bytes, whose `Debug` shows only
     whether each is there. It writes **every shape the proto carries** (REST with OAuth2, bearer or SigV4; Glue; Hive; JDBC; S3, GCS, ADLS; vended or
-    static storage); which of them the lake host can open is the **runner's** to refuse with a name (G035-048), not the server's to hide: a connection the
-    platform stored is answered as stored. Nothing calls it yet (the resolve path for a lake step is slice C, D035-130).
+    static storage); which of them the lake host can open is the **runner's** to refuse with a name (Gap 035-048), not the server's to hide: a connection the
+    platform stored is answered as stored. Nothing calls it yet (the resolve path for a lake step is slice C, Decision 035-130).
   - *Decisions.* An absent optional setting is the empty string and the runner reads it as absent; `limits` is absent when none is set (zero means "not
     set" for the others); the egress ceiling is always set (the runner refuses a connection without one); the modes keep their order; only the secrets
     that were resolved are in `credentials`, under `catalog` and `storage`.
@@ -2790,16 +2790,16 @@ The other fixes were wording:
     clean; the architecture check passes. **Thirteen hand mutations, all killed.**
   - *Not done.* The sum type for `ResolvedDatabase` (it carries a mandatory SQL operation and one credential), the two-secret pin and its migration, the
     resolve path that resolves both secrets in two phases and answers with this message, and the profile check that only the lake profile may resolve the
-    kind (D035-130 B and C). The stored form is checked here against the wire fixture only; the store's own writer is private to `infra-postgres`.
-- **D035-133 — The append builders in the six SDKs, held to one build-only scenario.** **Decided by: delegate**. No `Cargo.lock` change. The
-  task text (T035-064, T035-067..072) is amended, not silently reinterpreted: it says five SDKs and names `database.ts`, `database.py`,
+    kind (Decision 035-130 B and C). The stored form is checked here against the wire fixture only; the store's own writer is private to `infra-postgres`.
+- **Decision 035-133 — The append builders in the six SDKs, held to one build-only scenario.** **Decided by: delegate**. No `Cargo.lock` change. The
+  task text (Task 035-064, Task 035-067..072) is amended, not silently reinterpreted: it says five SDKs and names `database.ts`, `database.py`,
   `database.go`, `FlowDatabase.cs` and `tests/contract/sdk-conformance/database.rs`; there are **six** official SDKs (Rust is the sixth,
   `sdks/AGENTS.md`), the builders live in files of their own (below), and the conformance runners need no Rust file of the harness.
   - *What.* `icebergWrite(id, options)` in TypeScript (`src/iceberg.ts`), Python (`iceberg.py`, `Flow.iceberg_write`), Go
     (`workflow/iceberg.go`), Java (`IcebergWriteOptions.java`, `Flow` and `WorkflowBuilder`), C# (`IcebergWriteOptions.cs`, `FlowIceberg.cs`) and
     Rust (`workflow/iceberg.rs`, `Builder::iceberg_write`). The node is `{id, type: "icebergWrite", mode: "append", connectionRef, table,
     records, ref?, mapping?, ignoreUnknownFields?, limits?, compensation?, onError?}`; **the mode is not an option**: overwrite and upsert are not
-    built (T035-080, T035-085, T035-089), so no SDK can say them. `connectionRef` is the one check of a managed step, now a single function in each
+    built (Task 035-080, Task 035-085, Task 035-089), so no SDK can say them. `connectionRef` is the one check of a managed step, now a single function in each
     SDK that `database` uses too.
   - *Decisions.* One fixed message, `invalid iceberg write` (code `VALIDATION_FAILED`), with no value in it; a supplied empty `mapping` or `limits`
     stays `[]` or `{}`, an absent option is omitted; the bounds are the schema's (namespace 1..8 levels, names and `ref` 1..255 bytes without a
@@ -2807,7 +2807,7 @@ The other fixes were wording:
     rows, a field or a column used once, `maxRecordBytes` 1,024..2,147,483,648, `maxRecords` 1..100,000,000, `timeoutMs` 1,000..3,600,000), except
     **an expression is held to 1..1,024 UTF-8 bytes where the schema says 4,096**, because that is what the engine takes (the same rule as every
     other expression an SDK builds). A typed SDK cannot express an unknown member the same way in six languages, so the shared scenario holds no
-    refusal for one; Rust refuses it when the options are decoded, the other runners ignore it, and the server's codec refuses it (T035-053).
+    refusal for one; Rust refuses it when the options are decoded, the other runners ignore it, and the server's codec refuses it (Task 035-053).
   - *Evidence.* `tests/contract/sdk-conformance/scenarios/iceberg-write-builders.json` (build only: eight valid workflows, among them every option, each
     record source, the edge of every bound and non-ASCII names, and 29 refusals, one for each rule, that must carry the fixed message) and its golden
     `expected/iceberg-write-builders.workflows.json`, **written by `SAGAT_SDK_BLESS=1` from TypeScript, Python and Go together after the harness had
@@ -2818,11 +2818,11 @@ The other fixes were wording:
     Because the connection check of `database` was moved into the shared function in every SDK, the `database-connections` scenario (the real
     database runner, PostgreSQL and OpenBao on the project's own daemon) was rerun in all six languages and passed.
   - *Honest limit.* The builders and their tests were written together; no test of them was seen failing first, and **no mutation pass was made**
-    (it is off until a release closes, OD-2026-11-06-2). What stands in for it is that the scenario holds both sides of each bound, which an
+    (it is off until a release closes, Owner decision 2026-11-06-2). What stands in for it is that the scenario holds both sides of each bound, which an
     off-by-one in any of the six languages would fail.
-  - *Not done.* The receipts and the errors of a real run, and an unsupported capability failing explicitly (T035-064's other two bullets) need the
-    server's lease path (D035-130 E). The Studio editor and the `recordSchema` and overwrite options.
-- **D035-134 — The managed kind: one predicate for "an isolated runner executes this step" (slice A of D035-130).** **Decided by: delegate**. No
+  - *Not done.* The receipts and the errors of a real run, and an unsupported capability failing explicitly (Task 035-064's other two bullets) need the
+    server's lease path (Decision 035-130 E). The Studio editor and the `recordSchema` and overwrite options.
+- **Decision 035-134 — The managed kind: one predicate for "an isolated runner executes this step" (slice A of Decision 035-130).** **Decided by: delegate**. No
   `Cargo.lock` change, no migration, no contract change. A lake step still cannot start (the guard of `check_definition` and the registration are
   untouched), so this lands alone and changes nothing a run can observe.
   - *What.* `sagat_domain::database::ManagedKind { Sql, Lake }` and `Node::managed_kind()`. The seven places of the worker paths that asked
@@ -2854,8 +2854,8 @@ The other fixes were wording:
     it is unrelated to the worker paths). The `database-connections` scenario in TypeScript and Python (their toolchains were removed after the
     builders were checked). No test lets a lake step through the lease paths, since none can start: the proof for the lake side is the check, the
     domain test and the reading above; the end-to-end test waits for admission (E).
-  - *Not done.* B (registration profiles), C (resolve for a lake step and the two-secret pin), E, F and G of D035-130.
-- **D035-135 — A lake runner may register: one profile per registration, by activity set (slice B of D035-130, the first half).** **Decided by:
+  - *Not done.* B (registration profiles), C (resolve for a lake step and the two-secret pin), E, F and G of Decision 035-130.
+- **Decision 035-135 — A lake runner may register: one profile per registration, by activity set (slice B of Decision 035-130, the first half).** **Decided by:
   delegate**. No migration, no contract file of the API, no `Cargo.lock` change. A lake step still cannot start (the admission guard is closed), so a
   runner that registers waits for nothing, and the SQL profile is unchanged.
   - *What.* `managed_capabilities_allowed` (`crates/application/src/worker.rs`, called by the application and by the store's `create_session`) accepts a
@@ -2863,17 +2863,17 @@ The other fixes were wording:
     a mix of the two, an ordinary activity beside either, an empty list, and every activity the server does not serve yet: the revert, the
     destinations, the probe and the browse. Every other role is still refused the reserved prefix. The binding's patterns decide, as always, whether the
     subject may register that activity at all.
-  - *What this is not.* **It does not replace D035-057.** That decision persists the profile on the binding (`worker_bindings.profile`, T035-025), so
+  - *What this is not.* **It does not replace Decision 035-057.** That decision persists the profile on the binding (`worker_bindings.profile`, Task 035-025), so
     that an identity is of one profile whatever it is bound to. This slice judges the profile per registration: a runner bound to a wildcard can still
     register as one profile in one session and as the other in the next, which the persisted profile would forbid, and which matters for "a stolen lake
-    token cannot reach PostgreSQL credentials" (D035-058). With no lake work in existence that costs nothing today, and it is **a condition on the
-    next step**: admission of a lake run (D035-130 E) does not open before the profile is persisted (T035-025, T035-026) or a decision accepts this form
-    with its consequence written. `contracts/worker-protocol.md` says so. *Closed on 2026-11-08 by D035-136: the profile is persisted.*
+    token cannot reach PostgreSQL credentials" (Decision 035-058). With no lake work in existence that costs nothing today, and it is **a condition on the
+    next step**: admission of a lake run (Decision 035-130 E) does not open before the profile is persisted (Task 035-025, Task 035-026) or a decision accepts this form
+    with its consequence written. `contracts/worker-protocol.md` says so. *Closed on 2026-11-08 by Decision 035-136: the profile is persisted.*
   - *Decisions.* The minor stays 1.6 and is not raised for the lake profile: the `ResolvedDatabase` fields it needs are already in the 1.6 schema, the lake
     runner is first-party, an old server refuses the new activity at registration (`NotBound`: the reverted rule answered it in the red run) and an old runner never
     offers it. *Exit condition:* the first lake wire difference, or a second lake runner of another version, takes the next free minor (the drafts 020, 021, 025
     and 026 also name 1.7). The revert is not accepted yet because the compensation node it runs is not a managed step (`managed_kind` is `None` for a
-    derived compensation node), so it would be leased as an ordinary activity: that belongs with completion and compensation (D035-130 F).
+    derived compensation node), so it would be leased as an ordinary activity: that belongs with completion and compensation (Decision 035-130 F).
   - *Evidence.* `crates/application/tests/managed_registration.rs` (4 tests: both profiles accepted at the managed minor and above, a mix, an ordinary
     activity beside either, an empty list, every unserved activity and the minor below the managed one refused, no other role admitted; **seen failing
     first** on the lake acceptance, the refusals already held) and `lake::registration` in `tests/integration/database-connections/lake.rs` (the
@@ -2882,9 +2882,9 @@ The other fixes were wording:
     and a runner identity refused; **seen failing** with the rule reverted, at the lake registration that must succeed). fmt and clippy `-D warnings` for the
     application, store, gRPC and test crates; the tests of `sagat-application` and `sagat-api-grpc`; `integration_database_connections` 7 and again as the
     runtime role 7, `integration_database_runner` 1 (1 ignored), `integration_iceberg_writes` 50; `contract_iceberg_writes` after the contract note.
-  - *Not done.* The persisted profile and `ResolveDatabase` refusing a kind outside it (T035-025, T035-026, slice C); the lease of lake work, which is
+  - *Not done.* The persisted profile and `ResolveDatabase` refusing a kind outside it (Task 035-025, Task 035-026, slice C); the lease of lake work, which is
     admission (E); the runner's own offering of the activity by the agreed minor (`apps/database-runner/src`, slice G).
-- **D035-136 — The profile of a dedicated runner is persisted on its binding (slice C1 of D035-130; the condition of D035-135).** **Decided by:
+- **Decision 035-136 — The profile of a dedicated runner is persisted on its binding (slice C1 of Decision 035-130; the condition of Decision 035-135).** **Decided by:
   delegate**. One migration, one REST field, no new minor, no `Cargo.lock` change. A lake step still cannot start.
   - *What.* `worker_bindings.profile` (`database` by default, or `lake`; CHECK `worker_bindings_profile_valid`), migration
     `20270109000000_worker_binding_profile` (additive: a constant default, so no rewrite; the `down` refuses while any binding is not `database`, with
@@ -2892,7 +2892,7 @@ The other fixes were wording:
     the identity's advisory lock, and a registration that finds two refuses. `BindingProfile` in the domain; `managed_profile(activities)` in the
     application is the profile an offer is for (`managed_capabilities_allowed` is now written with it). **A dedicated runner registers only when the
     profile of its binding is the profile of what it offers**, whatever its patterns cover, so a runner bound to `*` is of one profile and the
-    reasoning of D035-058 (a stolen lake token cannot reach PostgreSQL credentials) holds. A replacement that changes the profile closes the
+    reasoning of Decision 035-058 (a stolen lake token cannot reach PostgreSQL credentials) holds. A replacement that changes the profile closes the
     sessions that offer the other one, counted in `revoked`, and releases their attempts, as it does for a pattern that no longer covers.
   - *REST.* `PUT /namespaces/{id}/worker-bindings/{subject}` takes an optional `profile` (`database` or `lake`; absent keeps the one in force, `database`
     for a new binding; another value is 422), and a binding in any answer carries `profile` (required in the schema: the server always sends it). The
@@ -2935,7 +2935,7 @@ The other fixes were wording:
     in it; enforcement is not affected, and pools already behave so), and the registration refusals still return `NotBound` without telling the caller why.
   - *Not done.* `ResolveDatabase` refusing a kind outside the caller's profile (slice C), the runner offering the lake activity by the agreed minor (G), and
     a `--profile` for `sagat worker bind` (that command binds the identity of a worker's own token for development and keeps the profile in force).
-- **D035-137 — A run may carry an Iceberg write when the deployment turns the lake on (slice E of D035-130, the first half).** **Decided by:
+- **Decision 035-137 — A run may carry an Iceberg write when the deployment turns the lake on (slice E of Decision 035-130, the first half).** **Decided by:
   delegate**. No migration, no contract change, no `Cargo.lock` change. **Off by default**, and with it off nothing a run can see changes.
   - *What.* `lake.enabled` (`SAGAT_LAKE_ENABLED`) now reaches the processes that admit and lease runs: `PgRunStore::with_lake_enabled`, set from
     `ServeConfig.lake_enabled` in the control plane (the store that starts runs) and from the new `EngineConfig.lake_enabled` in the execution engine
@@ -2950,12 +2950,12 @@ The other fixes were wording:
     stop it is to pause the connection, which both refuse. `database_writes` now counts an Iceberg write as a write, so the run of a lake-only
     workflow started by a schedule takes the same locks and the same authority re-check as one with a SQL step.
     The quickstart for `LAKE_DISABLED` says the setting belongs on the engine replicas too, and no longer says publication waits for checks that exist.
-    The setting is read by the shared `flag()` (`true`, `false`, `yes`, `no`, `1`, `0`; empty is false; anything else is refused), as D035-087 says loosely.
+    The setting is read by the shared `flag()` (`true`, `false`, `yes`, `no`, `1`, `0`; empty is false; anything else is refused), as Decision 035-087 says loosely.
   - *What it does not do.* A run of an Iceberg write can now be created and pinned, and then waits: nothing leases its step. `database_claim` and the
     resolve path read the SQL operation of the node, so a lake runner that registers has its claim refused at every poll. That is the work of C (resolve,
     two secrets), D (the input fed from the run), F (completion) and G (the runner's shell). **A deployment must not turn the lake on to write to a
-    table yet.** *(D035-138 lets a lake runner lease the step; it still cannot get its credentials.)*
-  - *Not done (T035-055).* The lake quota rows (8 per namespace, 32 per tenant; `QuotaResource` is a domain-wide enum and the concurrency counts are blind
+    table yet.** *(Decision 035-138 lets a lake runner lease the step; it still cannot get its credentials.)*
+  - *Not done (Task 035-055).* The lake quota rows (8 per namespace, 32 per tenant; `QuotaResource` is a domain-wide enum and the concurrency counts are blind
     to the kind), the `LakeRefused` audit at creation (`runs.rs`, which the 018 pull requests change), and a test of each creation path: the direct start
     and its replay are tested; child, event and rerun use the same store function and ad hoc refuses a lake write by construction (it asks for a SQL
     operation), none of them tested separately.
@@ -2971,14 +2971,14 @@ The other fixes were wording:
     plane and test crates; the engine's and the control plane's tests; `integration_database_connections` 7 and as the runtime role 7;
     `integration_database_runner`; `integration_iceberg_writes` 50; `contract_iceberg_writes` 35; `contract_developer_experience`;
     `integration_platform_foundation` 102.
-- **D035-138 — A lake runner leases its step, with the attempt input made from the run's data (the lease half of D035-130: the feed of D, and the claim of C/E).**
+- **Decision 035-138 — A lake runner leases its step, with the attempt input made from the run's data (the lease half of Decision 035-130: the feed of D, and the claim of C/E).**
   **Decided by: delegate**. No migration, no contract file, no `Cargo.lock` change. With the lake off (the default) nothing a run can see changes.
   - *What.* A lake runner of the `lake` profile, registered for `sagat.database.iceberg.write`, polls and is handed the step of a run whose
     connection it may serve, with `input_json` = the document its own strict reader accepts, made **from the run's own data**:
     `lake_lease_document` (`worker/lake_lease.rs`, pure) evaluates the record source over the run's data (`collection_source`, the same expression
-    semantics as the rest of the workflow), takes the strictest limits of the step and of the connection, and calls `lake_attempt_input` (D035-131).
+    semantics as the rest of the workflow), takes the strictest limits of the step and of the connection, and calls `lake_attempt_input` (Decision 035-131).
     The facts come from `RunTx::lake_lease_facts` (default `Err`, fail closed): the connection's limits **at the revision the run was admitted with**
-    (the pin, D035-137), the number of the workflow version (`workflow_versions.version_number`), and the instant of the first lease of the step. The
+    (the pin, Decision 035-137), the number of the workflow version (`workflow_versions.version_number`), and the instant of the first lease of the step. The
     effect key is the task's own idempotency key (`{run}:{node}`, stable across attempts), a test holds the two equal.
   - *The first attempt's instant is read from the journal and no column is added.* `min(occurred_at)` of the `step.leased` events of the node is the
     instant by the database's clock that wrote it, bit for bit; for the first attempt, which has no event yet, it is the transaction's own time. An attempt
@@ -2986,7 +2986,7 @@ The other fixes were wording:
     wrong window could miss it. `priorAttemptMayHaveLeftFiles` is true when an earlier lease is in the journal.
   - *The claim.* `database_admission` has a lake variant inside the one function, chosen by the managed kind: the role, `admit_node`, the pool refusal over
     **both** secrets of the connection (catalog and storage), and a budget of its own, **8 attempts in a namespace and 32 in a tenant as constants until the
-    quota rows exist** (T035-055); the per-connection pool and the SQL limits are the SQL step's and are left out. The SQL concurrency count now excludes
+    quota rows exist** (Task 035-055); the per-connection pool and the SQL limits are the SQL step's and are left out. The SQL concurrency count now excludes
     lake attempts, so they no longer use up its budget. `LakeRefused` at a claim is a denial like a refused SQL claim, not an error of the whole poll.
   - *What cannot be made fails the step for good.* The document is made **after** the claim was admitted, so that a runner which fails the role, pool or
     concurrency checks cannot cause a permanent failure; then, if the data cannot make it, the step fails with a closed code, permanent (the data of a run
@@ -2994,7 +2994,7 @@ The other fixes were wording:
     (`reject_input`, the general form of `reject_large_input`, with a metric label per reason). `DATABASE_CONFIGURATION_INVALID`: the record source does not
     select a list of objects (a missing value, a scalar, a record that is not an object, a blob where inline was asked). `DATABASE_CAPABILITY_UNAVAILABLE`:
     a blob source or the result of a SQL step, named instead of a step that hangs (the lease would have to mint the blob descriptors as a capability, which
-    waits for the `ReadBlob` scoped to the run; G035-067 for the SQL result). `ICEBERG_LIMIT_EXCEEDED`: a document over the 4 MiB the runner reads.
+    waits for the `ReadBlob` scoped to the run; Gap 035-067 for the SQL result). `ICEBERG_LIMIT_EXCEEDED`: a document over the 4 MiB the runner reads.
   - *Evidence.* Pure: `lake_lease_document` (7 tests in `contract_iceberg_writes`, 42 in all; the suite did not compile without the module): the records are
     the selected values and the reader reads them back, an empty selection, the strictest limits, each non-list-of-objects, the two unserved sources, an
     oversized document is exactly `ICEBERG_LIMIT_EXCEEDED`. Real store (`lake_lease::run` in `integration_database_connections`, **written first and seen
@@ -3009,13 +3009,13 @@ The other fixes were wording:
     `integration_database_connections` 7 and as the runtime role 7; `integration_database_runner`; `integration_iceberg_writes` 50;
     `integration_durable_execution` 179; `integration_security_multitenancy` 126; the `database-connections` SDK scenario in Go, C#, Java and Rust against
     the real runner.
-  - *Closes* G035-075 (a healthy lake claim is not a denial) and the SQL half of G035-074 (the SQL count excludes lake attempts).
+  - *Closes* Gap 035-075 (a healthy lake claim is not a denial) and the SQL half of Gap 035-074 (the SQL count excludes lake attempts).
   - *Not done.* `ResolveDatabase` for a lake step: a runner that is handed the step cannot yet get its credentials (slice C, with the two-secret pin and
     the sum type); the completion and failure reports of a lake step and the revert (F); `ReadBlob` scoped to the run, and with it the blob and
-    database-result record sources; the lake quota rows and the kind-aware `quotas.rs` and `database_results.rs` (G035-074's other half, T035-055);
+    database-result record sources; the lake quota rows and the kind-aware `quotas.rs` and `database_results.rs` (Gap 035-074's other half, Task 035-055);
     the runner's own shell (G). Not tested: a secret pool that refuses the catalog secret or the storage secret separately, a role revoked between
     registration and poll, and the document's limits after the connection was tightened (they come from the pinned revision by construction).
-- **D035-139 — The credential pin of an attempt is keyed by the role of the secret (slice C of D035-130, the first half: the vocabulary and the schema).**
+- **Decision 035-139 — The credential pin of an attempt is keyed by the role of the secret (slice C of Decision 035-130, the first half: the vocabulary and the schema).**
   **Decided by: delegate**. One migration. Nothing a SQL attempt can see changes, and no lake credential is resolved yet.
   - *What.* `SecretRole` (`primary`, `catalog`, `storage`) and `ConnectionConfig::secret_slots()` in the domain: the secrets of a connection with the role each
     plays, in a fixed order (the primary one of a SQL connection; the catalog's then the storage's of a lake one). `ManagedKind::profile()`: the binding
@@ -3047,19 +3047,19 @@ The other fixes were wording:
     disagreeing rows; red by compile first); real store (`executor.rs`): with the binding changed to `lake` by hand a SQL step is not resolved, nor with the
     session changed to offer the lake activity, and put back the same runner resolves again (red first: the resolve succeeded). **Three hand mutations, all
     killed**: the store not applying the fence, the fence ignoring the binding, the fence ignoring what the session offers.
-  - *Not done: the rest of T035-044.* The order of the design (an independent read-only design of 2026-11-08): the sum type for `DatabaseInput` and `ResolvedDatabase` with SQL
-    unchanged (done, D035-140); the lake snapshot (done, D035-141), the two pins and the two audits in the second transaction after both reads (sequential, catalog then storage; either secret
+  - *Not done: the rest of Task 035-044.* The order of the design (an independent read-only design of 2026-11-08): the sum type for `DatabaseInput` and `ResolvedDatabase` with SQL
+    unchanged (done, Decision 035-140); the lake snapshot (done, Decision 035-141), the two pins and the two audits in the second transaction after both reads (sequential, catalog then storage; either secret
     rotated between the phases makes the resolve fail and pins nothing); `ResolvedDatabase.iceberg` built by `iceberg_connection`; the retention and
     cleanup characterisation. Until then a lake runner that is handed its step cannot get its credentials.
-- **D035-140 — What a worker is handed for a managed step is a sum of the two kinds (slice C of D035-130, the second step: the types).**
+- **Decision 035-140 — What a worker is handed for a managed step is a sum of the two kinds (slice C of Decision 035-130, the second step: the types).**
   **Decided by: delegate**. A refactor: nothing a SQL attempt can see changes, and the store does not yet select a lake step.
   - *What.* `DatabaseInput` is a connection and a `DatabaseWork`: `Sql { operation, secret }` or `Lake { secrets }`, each secret a `SelectedSecret`
     (its `SecretRole`, the stored secret the attempt is to use, and the version now in force). `DatabaseInput::secrets()` is the one list the resolve
     reads from the provider and pins, whatever the kind. `ResolvedDatabase` is a connection, a lease expiry and a `ResolvedGrant`: `Sql { operation,
-    credential }` or `Lake(ResolvedLake { catalog, storage })`, each secret optional because a connection has the ones its shape names (D035-139). The
+    credential }` or `Lake(ResolvedLake { catalog, storage })`, each secret optional because a connection has the ones its shape names (Decision 035-139). The
     store pins a list (`pin_database_credentials`) under the role of each secret, and reads a pin by role (`database_pinned_secret(node, role)`); the
     SQL paths ask for `primary`. The application refuses a lake input before it reads anything from the provider, and the wire mapping refuses a lake
-    grant, both marked as the pending half of T035-044.
+    grant, both marked as the pending half of Task 035-044.
   - *Why a sum and not optional fields.* A struct with `operation: Option<_>` and a list of credentials would let a SQL step be handed no statement, or a lake
     step a statement, and every consumer would have to remember which combination is possible. The compiler now holds that. The SQL secret is boxed: a
     `SelectedSecret` is 360 bytes against the 24 of the lake list (clippy `large_enum_variant`).
@@ -3072,7 +3072,7 @@ The other fixes were wording:
     statements); `contract_iceberg_writes` 42. The architecture and agent-configuration checks.
     *Not run for this step:* the `database-connections` SDK scenario, which the mapping change does not reach (the SQL wire answer is the same message); it
     runs with the pull request and before the step that opens the lake arm.
-- **D035-141 — A lake step is handed its credentials: the snapshot, the reads, the pins and the audit (slice C of D035-130, the third step).**
+- **Decision 035-141 — A lake step is handed its credentials: the snapshot, the reads, the pins and the audit (slice C of Decision 035-130, the third step).**
   **Decided by: delegate**. The store selects a lake step, the worker service resolves it and the wire answers it; what carries out the attempt (the runner shell, slice G)
   is not built, so nothing yet uses the answer.
   - *What.* The store (`lake_snapshot`, beside the SQL path, which keeps its order of checks) refuses a subject with none of the pools of any of the secrets
@@ -3088,8 +3088,8 @@ The other fixes were wording:
     catalog and storage name one secret would otherwise leave one record for two disclosures. *A mistake of this step, recorded:* the first version wrote one
     record listing both secrets, because `Effects` carried one; I read the contract again before the pull request, and the test was changed first (red: one
     record where two were expected), then the field and the writers.
-  - *Empty list refused, in both layers.* A valid lake connection names at least one secret (D035-139), so a connection read back with none is not one this
-    capability serves. The store and the service refuse it before anything is read, **which amends D035-139**, which said the code would treat an empty list as
+  - *Empty list refused, in both layers.* A valid lake connection names at least one secret (Decision 035-139), so a connection read back with none is not one this
+    capability serves. The store and the service refuse it before anything is read, **which amends Decision 035-139**, which said the code would treat an empty list as
     a resolve with nothing to read: a runner handed nothing is a runner that was not meant to run.
   - *A connection whose catalog and storage name one secret* reads it twice and pins it twice, once per role: two reads of the same version is the price of
     one rule for both roles. Not deduplicated.
@@ -3122,14 +3122,14 @@ The other fixes were wording:
     only whether any pin names the operation, whatever its role, so a version a catalog or storage pin holds is kept.
   - *The process that serves the worker gRPC needs `SAGAT_LAKE_ENABLED`*, as the one that leases does: with it off the resolve of a lake step is `NotFound`
     and nothing is pinned (tested). Written in `docs/runbooks/database-runner.md` and `docs/quickstarts/errors.md`.
-  - *Not done, and why T035-044 is ticked anyway.* What the task asks for is built and each part has its test. Not exercised: the answer through the real gRPC
+  - *Not done, and why Task 035-044 is ticked anyway.* What the task asks for is built and each part has its test. Not exercised: the answer through the real gRPC
     server with a lake step (the platform harness does not turn the lake on, and nothing would call it before the runner shell, slice G, which will be its
     first caller); `check_database_blob_upload` and the output scan still read the `primary` pin, so a lake step that uploaded would be refused (read in the
     code, not exercised; its results go through slice F).
-- **D035-142 — The server completes a lake step from a receipt it rebuilds (slice F of D035-130; T035-059, T6 of the plan).**
+- **Decision 035-142 — The server completes a lake step from a receipt it rebuilds (slice F of Decision 035-130; Task 035-059, T6 of the plan).**
   **Decided by: delegate**. Designed by an independent read-only pass over the code (2026-11-08), whose findings are the ground of this record. Steps S1 to S4
   below (the design proposed a scan of the receipt for the secrets and a second transaction; see *No scan* for why they are not here); S5 (the operator
-  decisions on an unknown outcome) is **not** taken here: it is G035-077 and O035-007, right after this record.
+  decisions on an unknown outcome) is **not** taken here: it is Gap 035-077 and Owner question 035-007, right after this record.
   - *What a lake `CompleteStep` met before this slice* (read in the code): the managed branch of `complete` takes the primary pin of the step, which a lake
     step does not have, and answers `Unavailable`; it would also have met the SQL result validator, which refuses unknown members, and the SQL credential
     codec, which refuses a lake secret. So a committed write could not be reported at all.
@@ -3154,9 +3154,9 @@ The other fixes were wording:
   - *No scan of the receipt for the secrets of the step* (the design pass proposed one, with a second transaction around the vault reads, as the SQL path has).
     The receipt has no member that can hold text the server did not supply: the effect key and the ref are compared with what the server knows, and every
     other member is a count, an identifier, a flag or a member of a closed set. The scan of a SQL result exists because rows are arbitrary; here the typed
-    rebuild is the mechanism (D035-062), and not scanning means the completion needs no read of the vault, so a vault that is down cannot fail a completion
+    rebuild is the mechanism (Decision 035-062), and not scanning means the completion needs no read of the vault, so a vault that is down cannot fail a completion
     after the commit it reports. A count can carry a few bytes of a secret in its digits; no scan finds that, and the SQL scan does not claim to either.
-  - *The SQL result route does not serve a lake step* (G035-074, the result half): `database_results.rs` excludes the lake activity, so the receipt of a lake
+  - *The SQL result route does not serve a lake step* (Gap 035-074, the result half): `database_results.rs` excludes the lake activity, so the receipt of a lake
     step is `NotFound` there instead of an unaudited failure of the validator of rows.
   - *Evidence.* In `lake_resolve.rs`, inside the lifecycle of `integration_database_connections` (real PostgreSQL and OpenBao): no completion before the resolve; no
     completion with a service that has no codec; seven receipts that are not the step's (another effect key, another ref, another mode, `REVERTED`, another kind, a
@@ -3175,8 +3175,8 @@ The other fixes were wording:
     a gRPC client stands in for the lake runner: it leases the step (the lake activity, the run asked for), resolves its connection (the message of the lake with `catalog` and `storage` and
     nothing of SQL, no secret in its `Debug`), has a receipt of another effect refused as `InvalidArgument` with the run still `RUNNING`, completes the step with the receipt of the step (the run is
     `SUCCEEDED`), and finds a replay of the same report `already_applied`. It passed on its first run, so it was shown to be able to fail: with the storage secret left out of the answer, it fails
-    at the list of secrets. This closes the gap D035-141 and the first draft of this record named (the completion through the real gRPC server); what it does not cover is the runner's own
-    requests against this server (D035-143 tests them against a scripted service).
+    at the list of secrets. This closes the gap Decision 035-141 and the first draft of this record named (the completion through the real gRPC server); what it does not cover is the runner's own
+    requests against this server (Decision 035-143 tests them against a scripted service).
   - *What two more independent reviews found (2026-11-08, security and correctness of the server side, read-only; nothing that lets another principal obtain a secret) and what was done.*
     Fixed, test first, each with its mutation killed: a completion that no resolve preceded was `Unavailable`, which reads as retryable though it never will succeed: it is `NotAllowed`
     now (the missing codec stays `Unavailable`); a receipt the runner sent that is not the step's left no trace, against rule 10: a collapsing denial audit for the run now; a commit whose
@@ -3192,20 +3192,20 @@ The other fixes were wording:
     an expiry does to the step is the domain's to judge (a lease that lapsed under a lake step is `WAITING` for an operator with `LEASE_EXPIRED`, tested). **A repeated resolve of the same
     attempt is not audited again** (an identical event is recorded once, as for SQL): the first disclosure is. **A pinned version outlives a rotation** for the attempt that holds it, until
     its lease ends: rotating a leaked secret does not cut an attempt in flight (the runbook says so).
-  - *Not done in this slice.* S5 (G035-077, O035-007). The per-write audit and the `lake_*` metrics (T035-061). `OUTCOME_UNKNOWN` evidence on the waiting step (O035-007). T035-059 stays unticked: it asks
-    for T035-050 and T035-051 to pass, which need the runner and a container.
-- **G035-077 — D035-069 says the code already requires `saga:override` to retry an unknown outcome. It does not.** `review_instance` (`runs.rs`) maps
+  - *Not done in this slice.* S5 (Gap 035-077, Owner question 035-007). The per-write audit and the `lake_*` metrics (Task 035-061). `OUTCOME_UNKNOWN` evidence on the waiting step (Owner question 035-007). Task 035-059 stays unticked: it asks
+    for Task 035-050 and Task 035-051 to pass, which need the runner and a container.
+- **Gap 035-077 — Decision 035-069 says the code already requires `saga:override` to retry an unknown outcome. It does not.** `review_instance` (`runs.rs`) maps
   `Retry` to `run:operate` and only `Skip` and `Resolve` to `saga:override`, and the domain refuses a retry of an unknown outcome outright
-  (`retry_review`: `OutcomeUnresolved`, pinned by `operator_actions.rs`). The authorization matrix, FR-035-045 and D035-069 promise an operator can
-  `RETRY_STEP` a lake write whose outcome is unknown, with `saga:override`. Found by the design pass of D035-142. Until O035-007 is answered the only ways
+  (`retry_review`: `OutcomeUnresolved`, pinned by `operator_actions.rs`). The authorization matrix, Requirement 035-045 and Decision 035-069 promise an operator can
+  `RETRY_STEP` a lake write whose outcome is unknown, with `saga:override`. Found by the design pass of Decision 035-142. Until Owner question 035-007 is answered the only ways
   out of an unknown outcome are the ones the code has: resolve it by decision (`saga:override`), or let the run go on to its compensation.
-- **O035-007** — May an operator retry a lake write whose outcome is unknown? *Recommendation: yes, for Iceberg writes only.* The effect key lets the next
-  attempt find the commit or prove it absent (D035-030), so the retry does not write twice; it needs `run:operate` **and** `saga:override`, and the step is
+- **Owner question 035-007** — May an operator retry a lake write whose outcome is unknown? *Recommendation: yes, for Iceberg writes only.* The effect key lets the next
+  attempt find the commit or prove it absent (Decision 035-030), so the retry does not write twice; it needs `run:operate` **and** `saga:override`, and the step is
   leased again with `priorAttemptMayHaveLeftFiles`. SQL steps and everything else stay refused. It reverses, for one kind of step, a rule of the domain that
   its tests pin ("an unknown outcome is never retried"), and it changes `retry_review` and the check in `review_instance`, so it is the owner's call. The
   evidence on the waiting step (the target ref, the window searched, whether the key was found elsewhere) needs a closed reason on the wire, which is a
   `worker.proto` change and a minor version: the same question.
-- **D035-143 — The lake runner's shell: the part of the runner that talks to the control plane around the driver (slice G of D035-130; T035-058).**
+- **Decision 035-143 — The lake runner's shell: the part of the runner that talks to the control plane around the driver (slice G of Decision 035-130; Task 035-058).**
   **Decided by: delegate**. Designed by an independent read-only pass over the code (2026-11-08), whose findings are the ground of this record.
   - *What was found.* The driver (`run_attempt`, `Driver`) already took a resolved connection and the two signals, but nothing in the binary called it: `Driver::new`
     appeared only in its own tests, `keep_sweeping` and `LeaseBlobs::new` were never called, and the validated lake section was discarded. The SQL shell hard-coded its
@@ -3221,11 +3221,11 @@ The other fixes were wording:
   - *Two tokens, and a drain that is a lost lease.* A cancel the control plane asked for is `cancelled`; a lease that is lost is `lease_lost`; a drain gives the leases up as
     lost and **never** cancels them, because the supervisor's table makes a cancel after the request is sent `OUTCOME_UNKNOWN`, and a rollout would make every write under way
     unknown. What a lost lease leaves is the lease expiring and the next attempt's lookup by the effect key. The grace is 30 s for the attempts and up to 30 s to settle
-    the kills; a pod's termination grace has to be longer (the runbook says so; it is G035-066's kind of obligation, which no test can hold).
+    the kills; a pod's termination grace has to be longer (the runbook says so; it is Gap 035-066's kind of obligation, which no test can hold).
   - *The configuration decides the profile.* A `lake` section makes a lake runner that offers the lake activity and no SQL, and a section that is wrong, or a `workRoot` that
     is not a directory, stops the runner at start; it is not left off or served as SQL. The lake section still needs the SQL `deployment` and `namespaces` blocks of the file
     (only the namespace ids and slugs are used): a default, recorded rather than changed.
-  - *A refused completion is a breach of the protocol.* The server (D035-142) refuses a receipt that is not the step's as `NotAllowed`, which is `InvalidArgument` on the wire;
+  - *A refused completion is a breach of the protocol.* The server (Decision 035-142) refuses a receipt that is not the step's as `NotAllowed`, which is `InvalidArgument` on the wire;
     the runner then fails the step with `LAKE_HOST_PROTOCOL` (retryable). It cannot happen while the driver holds the host to the request, so it is a check, tested with a scripted refusal.
   - *Evidence.* 132 tests in the runner (it had 98): the scripted service, the SQL pin, the shared lease machinery (5), admission (4), the answer reader (4), the attempt (9 against the
     scripted service and the scripted host on the real relay socket, plus 5 of the metrics), the serve loop (6: the activity offered, the slots, no poll without a free slot, a drain that
@@ -3251,64 +3251,64 @@ The other fixes were wording:
     directory was not counted (`database_runner_lake_directories_total{outcome="kept"}`) and the tenant was not recorded in the span; **(7)** a test that could not fail (it asserted that the
     slots of a driver it had just made were free) now looks at the slots and the sandbox of the lease; and the tests the reviewer found missing were added (a refusal that is not
     `InvalidArgument`, a cancel after the request is sent through the whole shell).
-  - *Found and not fixed: G035-079.* The host names the column of a schema mismatch and the runner drops it: `FailStep` carries only a closed code (`safe_message` is discarded by the
-    server, as `worker.rs` says for every managed failure), so the supervisor's "its column when it is a plain name" has nowhere to go. Same exit as G035-078 and O035-007: a
+  - *Found and not fixed: Gap 035-079.* The host names the column of a schema mismatch and the runner drops it: `FailStep` carries only a closed code (`safe_message` is discarded by the
+    server, as `worker.rs` says for every managed failure), so the supervisor's "its column when it is a plain name" has nowhere to go. Same exit as Gap 035-078 and Owner question 035-007: a
     `worker.proto` field and a minor version. Residual copies of the secrets in the buffers of the transport (tonic and hyper keep the frame that carried them) are a limit the
     SQL runner has too and this one does not close: not verified by a test, and said here. The work root has to be dedicated to the runner and not persistent (an `emptyDir`): the sweep
     removes by the shape of a name and by age, and what an aborted attempt leaves is removed only by the next process, after about an hour.
-  - *Not done: G035-078 and the rest of T035-058.* Compose and Helm, the container end to end (T035-062), the proof of the shell itself against a real control plane (the server's half is proved on the wire
+  - *Not done: Gap 035-078 and the rest of Task 035-058.* Compose and Helm, the container end to end (Task 035-062), the proof of the shell itself against a real control plane (the server's half is proved on the wire
     by `lake_grpc.rs`, with a gRPC client in the runner's place; running the shell against that server needs the scripted sandbox in a crate the tests crate can use, which the
     design asked to move behind a `test-support` feature), the phase histograms, the lookup counter, `ReadBlob` scoped to the run and the record sources other than inline.
-- **G035-078 — What the relay refused is counted, not audited.** The relay counts its denials by reason and the runner has them in the result of every attempt, but the worker protocol has no call to
+- **Gap 035-078 — What the relay refused is counted, not audited.** The relay counts its denials by reason and the runner has them in the result of every attempt, but the worker protocol has no call to
   put them in the audit trail (`FailStep` and `CompleteStep` carry no such field), and a new field is a `worker.proto` change and a minor version. Until then they are a metric
-  (`lake_relay_denials_total`) and the log of the attempt. T035-058 asks for the audit and stays open for it. *Exit condition:* the owner's word on the minor (the same question as the evidence on
-  an unknown outcome, O035-007), or a decision that a metric is the record.
-- **G035-079 — The column the host names for a schema mismatch is dropped on the way to the control plane.** `ICEBERG_SCHEMA_MISMATCH` carries the column in the host's failure
+  (`lake_relay_denials_total`) and the log of the attempt. Task 035-058 asks for the audit and stays open for it. *Exit condition:* the owner's word on the minor (the same question as the evidence on
+  an unknown outcome, Owner question 035-007), or a decision that a metric is the record.
+- **Gap 035-079 — The column the host names for a schema mismatch is dropped on the way to the control plane.** `ICEBERG_SCHEMA_MISMATCH` carries the column in the host's failure
   line, and the runner keeps it when it is a plain name (`Failure.column`), but `FailStep` has no field for it and `safe_message` is discarded by the server. The person who reads the
-  failed run sees the code and not which column. *Exit condition:* a field in `worker.proto` and a minor version (with G035-078 and O035-007), or the decision that the code is enough.
-- **G035-073 — A refused run of an Iceberg write is neither opaque nor audited at creation.** `audit_database_denial` (`runs.rs`) audits only
+  failed run sees the code and not which column. *Exit condition:* a field in `worker.proto` and a minor version (with Gap 035-078 and Owner question 035-007), or the decision that the code is enough.
+- **Gap 035-073 — A refused run of an Iceberg write is neither opaque nor audited at creation.** `audit_database_denial` (`runs.rs`) audits only
   `DatabaseUnavailable` and `DatabaseLimit`, and `LakeRefused` keeps its detail (the node, the field paths and classification levels) for a caller who holds
   `run:start` and `database:use`, where a refused SQL run is an opaque `NotFound`. The detail is the publisher's to see; a starter is not that person.
-  *Exit condition:* T035-055, in `runs.rs` once the 018 pull requests have landed: audit it, and answer a run start with the opaque refusal while
+  *Exit condition:* Task 035-055, in `runs.rs` once the 018 pull requests have landed: audit it, and answer a run start with the opaque refusal while
   publication keeps the detail.
-- **G035-074 — The SQL queries do not tell a lake step from a SQL one.** The concurrency counts (`execution/database.rs`, `quotas.rs`) and the SQL result
+- **Gap 035-074 — The SQL queries do not tell a lake step from a SQL one.** The concurrency counts (`execution/database.rs`, `quotas.rs`) and the SQL result
   route (`database_results.rs`) join `run_database_connections` without the kind of the connection, so a lake step that leases would consume the SQL
   budgets and a finished one would be readable through `database:result:read`. Latent: no lake step leases yet. *Exit condition:* before the first
-  lake lease (slices C and F): filter by the managed kind, and give lake attempts their own quota rows (T035-055).
-  *2026-11-08, half closed by D035-138:* a lake step now leases; the SQL concurrency count excludes lake attempts and lake attempts have a budget of their
+  lake lease (slices C and F): filter by the managed kind, and give lake attempts their own quota rows (Task 035-055).
+  *2026-11-08, half closed by Decision 035-138:* a lake step now leases; the SQL concurrency count excludes lake attempts and lake attempts have a budget of their
   own (constants). Still open, and now reachable: the count in `quotas.rs` and the quota rows.
-  *2026-11-08, the result route closed by D035-142:* `database_results.rs` excludes the lake activity.
-- **G035-075 — With the lake on, a lake runner's claim is refused and audited at every poll.** The snapshot and the admission of a claim read the SQL
+  *2026-11-08, the result route closed by Decision 035-142:* `database_results.rs` excludes the lake activity.
+- **Gap 035-075 — With the lake on, a lake runner's claim is refused and audited at every poll.** The snapshot and the admission of a claim read the SQL
   operation and the SQL secret of the node. Bounded by the poll rate, and a deployment is told not to turn the lake on yet. *Exit condition:* slice C.
-  *2026-11-08, closed by D035-138:* a lake claim reads the pool refusal over the connection's secrets and the lake budget, and a healthy one writes no denial.
-- **G035-076 — With the lake off, the replay of the start of a run that exists answers `NotFound`.** The run was created while the lake was on and is
+  *2026-11-08, closed by Decision 035-138:* a lake claim reads the pool refusal over the connection's secrets and the lake budget, and a healthy one writes no denial.
+- **Gap 035-076 — With the lake off, the replay of the start of a run that exists answers `NotFound`.** The run was created while the lake was on and is
   still running; a client retry is told the creation failed. It is what "refused as before" does to a run that exists. *Exit condition:* decide with
-  T035-055 whether the replay of an existing run bypasses the switch (the pins exist), or the switch is documented as one that is not turned off while
+  Task 035-055 whether the replay of an existing run bypasses the switch (the pins exist), or the switch is documented as one that is not turned off while
   lake runs are in flight.
-- **G035-065 — The slot range is not configurable.** ADR-0079 rule 5 has the node configure the range of slots; any slot below 4096 is
+- **Gap 035-065 — The slot range is not configurable.** Architecture decision 0079 rule 5 has the node configure the range of slots; any slot below 4096 is
   accepted. One lake runner to a sandbox runner (the owner label) makes that harmless. *Exit condition:* a range in the configuration the day
   two lake runners share a node.
-- **G035-066 — Deployment obligations of the node that no test can hold.** The drain is a fixed 30 s, so an orchestrator must give the process
+- **Gap 035-066 — Deployment obligations of the node that no test can hold.** The drain is a fixed 30 s, so an orchestrator must give the process
   at least that and the 10 s grace before it kills it (a Compose `stop_grace_period`, a pod's `terminationGracePeriodSeconds`); the node's memory
   is what the operator says it is and is not compared with the machine's; hyper's header buffer, not the 4 KiB policy, bounds what a request
-  head can hold. *Exit condition:* the Compose service and the Helm shape of T035-029 set the grace and size the memory from the machine.
-- **G035-067 — A 017 database result as the source of a lake write has no wire yet.** The reader of the attempt input (D035-121) refuses
+  head can hold. *Exit condition:* the Compose service and the Helm shape of Task 035-029 set the grace and size the memory from the machine.
+- **Gap 035-067 — A 017 database result as the source of a lake write has no wire yet.** The reader of the attempt input (Decision 035-121) refuses
   `records.databaseResult` as unsupported by name. A 017 result is retained as a blob in the SQL runner's JSON form, which the host does not
-  read (G035-059), so either the driver reads that blob and turns the rows into JSON values for `stage_inline` (then the document names the
+  read (Gap 035-059), so either the driver reads that blob and turns the rows into JSON values for `stage_inline` (then the document names the
   blob, for instance `{"databaseResult": {"blob": "<id>"}}`), or the server turns it into an NDJSON blob when it builds the input (then the
-  runner never sees the source). *Exit condition:* decided with the conversion (G035-059) and T035-056; the corpus case "a database result is a
-  source this runner does not serve" becomes an accepted case and a refused one. *Narrowed (D035-145, 2026-11-08):* the second way, in its inline form: the server turns a result kept
+  runner never sees the source). *Exit condition:* decided with the conversion (Gap 035-059) and Task 035-056; the corpus case "a database result is a
+  source this runner does not serve" becomes an accepted case and a refused one. *Narrowed (Decision 035-145, 2026-11-08):* the second way, in its inline form: the server turns a result kept
   inline (up to 256 KiB) into inline records at the lease. What remains of this gap is a result kept as a blob, which is refused by name; the first way (the runner reads the blob)
   and a blob of NDJSON made by the server are both still open, and the reader keeps refusing `records.databaseResult`.
-- **D035-144 — A lake lease reads exactly the blobs its document names: the catalog's word, a pin per attempt, and a `ReadBlob` that asks the pin (slice R of D035-130; T035-056).**
+- **Decision 035-144 — A lake lease reads exactly the blobs its document names: the catalog's word, a pin per attempt, and a `ReadBlob` that asks the pin (slice R of Decision 035-130; Task 035-056).**
   **Decided by: delegate**. Designed by an independent read-only pass over the code (2026-11-08), whose findings are the ground of this record; it is a trust boundary,
   so the steps below each carry their own tests and the last one an independent review before it is merged.
-  - *What was found.* A blob source failed the lease with `DATABASE_CAPABILITY_UNAVAILABLE` (D035-138) and a managed lease is refused `ReadBlob` altogether
+  - *What was found.* A blob source failed the lease with `DATABASE_CAPABILITY_UNAVAILABLE` (Decision 035-138) and a managed lease is refused `ReadBlob` altogether
     (`check_blob_access`, `worker.rs`): the refusal covers SQL and lake, read and write. The scope of a read is the tenant and the namespace (`BlobAccess`), and
     `BlobService::read` checks no run, so the lake gate has to be stricter than the ordinary one: an ordinary read also serves an `Uploaded` step output and a committed run
     input. The lease transaction holds the tenant's advisory lock and cannot do object I/O or ask the catalog through its own pool (`BlobCatalog::find`), which is why
     the lookup is a method of the run's transaction. A 017 result is the SQL step's output: inline JSON up to 256 KiB and a blob up to 4 MiB above that, so it stays
-    G035-067 and is not part of this step.
+    Gap 035-067 and is not part of this step.
   - *Decided.* (1) **The descriptor in the workflow value proves nothing.** The `blobs` expression names one to 32 descriptors (a list, or a lone descriptor read as a
     list of one), each once; the catalog says what the run's own steps committed (`RunTx::lake_record_blobs`: tenant, namespace, this run as the owner of a
     `STEP_OUTPUT`, `COMMITTED`), and the lease takes the blob only when the descriptor of the data equals the catalog's in size, digest and media type. The media type of
@@ -3324,7 +3324,7 @@ The other fixes were wording:
     (no sweep or retention removes bytes a live attempt may read) and `down` refuses while any pin exists.
   - *Defaults taken, none of them product decisions.* A lone descriptor is a list of one; a blob of the run's input is not a record source of a lake write (it is not the
     output of a step, and the contract says "committed by earlier steps of the same run"); the classification of a blob's content is the flat `pii` the egress check
-    already gives every blob field (FR-016-015: the bytes are never inspected, so a finer level cannot be proven, and this record does not pretend it can).
+    already gives every blob field (Requirement 016-015: the bytes are never inspected, so a finer level cannot be proven, and this record does not pretend it can).
   - *Done in this slice so far (each its own commit, tests first).* The pure admission (`named_records`, `lake_lease_document`, 16 tests in the file, 12 hand mutations killed; two
     checks of `named_records` are repeated by the document builder, so they have a test of their own to be killed by) and the catalog's word (`lake_lease_facts` beside
     it: `lake_record_blobs`, one scenario over every kind of row that is not the run's, 6 mutations killed; the tenant predicate survives by construction, because the
@@ -3362,10 +3362,10 @@ The other fixes were wording:
     an ordinary step's `ReadBlob` is exactly what it was. What they found, all low, and what was done with each: (1) *the migration's comment was wrong and its `down` can never be
     satisfied*: pins go with their run and nothing purges a run, so once a lake step that names blobs was leased the rollback is closed. The text now says so and the guard's error
     carries the operator's way out (delete the pins of attempts that are over, as the owner: they authorize nothing and the reads are in the audit trail); the guard stays strict, as
-    for the credential pins; **G035-080**. (2) *`DELETE` was granted to the runtime role and nothing deletes a pin*: dropped, and a test holds `SELECT` and `INSERT` granted and
+    for the credential pins; **Gap 035-080**. (2) *`DELETE` was granted to the runtime role and nothing deletes a pin*: dropped, and a test holds `SELECT` and `INSERT` granted and
     `UPDATE` and `DELETE` not (two mutations). (3) *the refusals of the pin's constraints were asserted as "an error"*: they are pinned to their SQLSTATE now (`23514`, `23503`). (4)
     *each lake read took the namespace's secrets lock and the run's lock, and the gate repeated the binding, owner and lease checks it had just made*: the repeat is gone (the read
-    keeps what a report is held to beyond them: a cancel of the step, a stop reason, a finished run); a limit on refused reads per attempt is **G035-081**. (5) *two comments claimed
+    keeps what a report is held to beyond them: a cancel of the step, a stop reason, a finished run); a limit on refused reads per attempt is **Gap 035-081**. (5) *two comments claimed
     more than their assertions*: the 33-blob case does hold the order (the store would refuse a list of 33 itself and fail the poll, so the poll that must not fail is the proof) and
     its comment now says so; the assertion about the first attempt's token no longer claims to prove that the pin is keyed by the attempt (`lake_read.rs` does). (6) *a blob the run's
     child committed is not this run's*: it fails as unavailable; "earlier steps" is enforced by what the run's data holds, since an expression can name only an output that
@@ -3384,26 +3384,26 @@ The other fixes were wording:
     blocks on a run) timed out. The first fix, the lock after a long comment, was not enough: that test reads the **first 1024 bytes** of the waiting statement from `pg_stat_activity`, so the
     lock statements are the first lines of the file now. I had not run that suite because I had touched three of its files (the stamp of the schema boundary) and took it for a suite of
     ignored tests; CI selects a suite for the files it contains. Run the suites of the files you edit, and the whole of a suite that undoes migrations when you add one.
-  - *Not done in this slice.* A SQL result as a source (G035-067); the container end to end (T035-062); the limits of G035-080 and G035-081.
-- **G035-080 — Pins of lake blobs are never deleted. CLOSED by D035-148 (2026-11-09).** `step_lease_blobs` rows go with their run, and nothing purges a run, so up to 32 rows per lake attempt that names blobs stay for
+  - *Not done in this slice.* A SQL result as a source (Gap 035-067); the container end to end (Task 035-062); the limits of Gap 035-080 and Gap 035-081.
+- **Gap 035-080 — Pins of lake blobs are never deleted. CLOSED by Decision 035-148 (2026-11-09).** `step_lease_blobs` rows go with their run, and nothing purges a run, so up to 32 rows per lake attempt that names blobs stay for
   ever, and the rollback of the migration that makes the table stays closed until an operator deletes them. *Exit condition:* the retention of runs (or of their pins) when it exists; the
   `down` guard can then let the pins of finished runs through. **Corrected (2026-11-09, architecture review):** the claim that "the credential pins of a lake or SQL attempt do the same" was wrong:
   `secret_cleanup.rs` deletes the rows of `step_database_credentials` 24 hours after their run is terminal, so the blob pins can be released by the same job, and no retention of runs is needed.
   What stops it is the grant (`SELECT` and `INSERT` only, by my own review fix) and the job not knowing the table; the fix is a migration that grants `DELETE`, a release step in the job, and the
   `down` guard needing only the pins of runs that are not yet released.
-- **G035-081 — The reads of a lake attempt are not limited, and a stream outlives its lease.** A compromised lake runner with a live lease can call `ReadBlob` as often as it likes: each
+- **Gap 035-081 — The reads of a lake attempt are not limited, and a stream outlives its lease.** A compromised lake runner with a live lease can call `ReadBlob` as often as it likes: each
   call takes the run's lock and the namespace's secrets lock (the one every heartbeat of a managed attempt already takes) and a refused one writes an audit transaction (one record,
   collapsed). And the lease is checked when a read starts, so a download in flight goes on after a cancel or a lapse, for up to the transfer timeout; that is the ordinary `ReadBlob`
   too. *Exit condition:* a budget of refused reads per attempt (after N, answer as stale without a write), and cutting the stream when the lease ends, with the transfer limits of
   the blob service.
-- **D035-145 — A lake write takes the result a SQL step retained: the server makes the records at the lease (slice R6 of D035-130; T035-056; narrows G035-067).**
-  **Decided by: delegate**, but one part of it is a question of the owner (O035-008, below) and the default taken is stated. Designed from the code of 2026-11-08.
+- **Decision 035-145 — A lake write takes the result a SQL step retained: the server makes the records at the lease (slice R6 of Decision 035-130; Task 035-056; narrows Gap 035-067).**
+  **Decided by: delegate**, but one part of it is a question of the owner (Owner question 035-008, below) and the default taken is stated. Designed from the code of 2026-11-08.
   - *What was found.* Publication already holds that a `databaseResult` source names a SQL node that runs before the write (`workflow.rs`, `InvalidIcebergNode`), and the egress check
-    gives every result field `pii` (`lake_egress.rs`). The runner's reader refuses `records.databaseResult` by name (D035-121). The retained result is the typed document of
+    gives every result field `pii` (`lake_egress.rs`). The runner's reader refuses `records.databaseResult` by name (Decision 035-121). The retained result is the typed document of
     feature 017 (`columns`, `rows` of `{type, value}`, `affectedRows`, `truncated`), kept inline in the step output up to `MAX_PAYLOAD_BYTES` (256 KiB) and, above that, as a blob.
   - *Decided.* (1) **The server turns the result into inline records when it makes the lease document** (`worker/lake_result.rs`, called by `named_records`), so the runner never sees
     the source and its reader keeps refusing `records.databaseResult`: there is no new wire. (2) **A row is an object keyed by its column, and each value is the cell's own**: an
-    integer and a decimal stay the strings of their digits (which the host reads exactly, `docs/guides/iceberg-type-mapping.md`, and which a JSON number would not hold past 2^53, G035-070),
+    integer and a decimal stay the strings of their digits (which the host reads exactly, `docs/guides/iceberg-type-mapping.md`, and which a JSON number would not hold past 2^53, Gap 035-070),
     a timestamp and a date are text, a JSON value is itself, and a `binary` cell stays the typed cell, which is how the host reads a binary column. (3) **The closed codes, all
     permanent** (a result does not change): a node that produced no output (it failed, or an error edge went round it), a document that is not a whole result, a truncated one, a row
     of the wrong width or a member more are `DATABASE_RESULT_UNAVAILABLE`; a statement that selects no column, two columns of one name or a column of no name are
@@ -3419,7 +3419,7 @@ The other fixes were wording:
   - *What two independent reviews found (2026-11-09, security and correctness, read-only, given the diff and the record) and what was done.* Neither found a transactional defect in the
     audit (it is written with the lease, in its transaction, once per granted lease, rolled back with it, and not collapsed, so a retry is a second row), anything that corrupts data silently,
     a node that can be named from another run, child run, namespace or tenant, a value that reaches an audit record, a log or an error, or a way to make the converter work without bound (256 KiB in,
-    4 MiB out). **The position of O035-008 held, for a reason that was not pinned:** to cause a lake write a principal needs `database:use` and `database:write`, checked live at the lease for
+    4 MiB out). **The position of Owner question 035-008 held, for a reason that was not pinned:** to cause a lake write a principal needs `database:use` and `database:write`, checked live at the lease for
     the publisher, the initiator and, for a child, the root initiator, and only Admin holds `database:write`, who also holds `database:result:read`. A test now says so (no built-in role may write
     to a database without the right to read a result; shown by mutation), so the day a role may, the lake write is a bulk export and the test is where it is noticed. What they found, and what was
     done: (1) *a `secret` declared on the output of the SQL step would be lost* (security, the one rated medium): it cannot be declared: 016 takes an output schema from an activity, a script, a
@@ -3432,14 +3432,14 @@ The other fixes were wording:
     (`runners/lake/tests/test_result_records.py`, 47 cases). Writing it, two of my own expectations were wrong and the host was right (a trailing zero is not a digit rounded away; a `fixed` of the wrong
     length is `TYPE`). What the host does for each cell is in `docs/guides/iceberg-type-mapping.md` now. (7) a test that skipped a kind the validator dropped asserts every kind is kept. 9 hand mutations
     of these, all killed (one redone: a first pattern removed the label and not the name). **Decided, not done:** a `json` object does not go into a `string` column, a SQL integer does not go
-    into a `float`, and a result cannot fill a column of type `timestamp` (G035-082); the SQL step's own connection was not re-admitted at the lease (G035-083, closed afterwards); the audit of a retried attempt is not asserted
+    into a `float`, and a result cannot fill a column of type `timestamp` (Gap 035-082); the SQL step's own connection was not re-admitted at the lease (Gap 035-083, closed afterwards); the audit of a retried attempt is not asserted
     by a test (the code writes one row for each lease).
-  - *Not done.* A result above the inline bound (a blob of JSON up to 4 MiB), which stays refused by name: G035-067. The container end to end (T035-062).
-- **G035-082 — What a SQL result cannot be written to.** The SQL step keeps a `timestamp` only as `timestamptz` (with its offset), an integer as the string of its digits and a JSON value as itself, and the
+  - *Not done.* A result above the inline bound (a blob of JSON up to 4 MiB), which stays refused by name: Gap 035-067. The container end to end (Task 035-062).
+- **Gap 035-082 — What a SQL result cannot be written to.** The SQL step keeps a `timestamp` only as `timestamptz` (with its offset), an integer as the string of its digits and a JSON value as itself, and the
   host never coerces. So a result cannot fill a column of type `timestamp` (`ZONE`), a SQL integer does not go into a `double` or `float` column (`TYPE`), and a `json` object or list does not go into a `string`
   column (`TYPE`); each is refused loudly and none rounded, and the step has no transform to turn one into the other. *Exit condition:* a transform in the step (a cast of a column), or the authors cast in the
   statement; until then the guide says so.
-- **G035-083 — The SQL step's connection is not re-admitted when its result is written.** `admit_node` takes the lake node as the one selected at the lease, so the connection of the SQL step, its secret
+- **Gap 035-083 — The SQL step's connection is not re-admitted when its result is written.** `admit_node` takes the lake node as the one selected at the lease, so the connection of the SQL step, its secret
   access list and its status are not asked again: pausing that connection, or taking the actors' access to its secret, after the statement succeeded does not stop a write of the rows already retained.
   The lake connection is asked again, and the rows were legitimately in the run's data. *Exit condition:* the source node among the nodes admitted at the lease, with the invariant of
   `admission.rs` ("a revocation that has returned stops every subsequent admission") written for it.
@@ -3447,80 +3447,80 @@ The other fixes were wording:
   unchanged). The wire scenario of the result source pauses the connection the rows came from after the statement succeeded and sees the write wait, the refusal audited for the run, and the write leased
   once the connection is resumed (the secret that is taken from the actors goes through the same check, `resolve_connection`, and only the pause is tested); it pauses an unrelated connection of the same workflow and sees the write leased. Two hand mutations, both killed (the source not asked; every node asked, which the
   first version of the test did not catch because its workflow had only the two nodes, so a third was added).
-- **O035-008** — Must the initiator (or the publisher) of a run also hold `database:result:read` for a lake write to take a SQL result? *Recommendation: no.* The result is read by the
+- **Owner question 035-008** — Must the initiator (or the publisher) of a run also hold `database:result:read` for a lake write to take a SQL result? *Recommendation: no.* The result is read by the
   platform, for the run, inside the authority the workflow was admitted with: the SQL step was admitted for the connection it queried, the lake connection admits the publisher and the
   initiator, every field of a result is `pii` for the egress check so the connection's ceiling is `pii` (which took the reveal grant of the namespace to set), and the read is audited.
-  `database:result:read` is the right to *see* the result through the API, which a lake write does not give; ADR-0035 item 10 forbids a bulk export through that route. *Cost of yes:* a
+  `database:result:read` is the right to *see* the result through the API, which a lake write does not give; Architecture decision 0035 item 10 forbids a bulk export through that route. *Cost of yes:* a
   check of that permission for the initiator at the lease (the principal is known there: `database_claim` already admits the initiator for the connection), and a refusal code for it. Decided here as
   "no, and audited" until the owner says otherwise.
-- **D035-146 — A committed Iceberg write is audited once, at the completion (FR-035-030; T035-061).** **Decided by: delegate.** FR-035-030 and plan.md ("writes (once per committed write)") say a write is audited;
+- **Decision 035-146 — A committed Iceberg write is audited once, at the completion (Requirement 035-030; Task 035-061).** **Decided by: delegate.** Requirement 035-030 and plan.md ("writes (once per committed write)") say a write is audited;
   `data-model.md` §5 listed the actions of the feature and none for a write, and the trail held the refusals of a lake step and not its commits. (1) **A new action, `IcebergWriteCommitted`**
-  (`iceberg.write_committed`), is recorded for the run in the transaction of the completion of a lake step, made from the receipt the server built (D035-142) and from the step, never from what the runner sent:
+  (`iceberg.write_committed`), is recorded for the run in the transaction of the completion of a lake step, made from the receipt the server built (Decision 035-142) and from the step, never from what the runner sent:
   the node, the connection, the table (`namespace.name`) and the snapshot, and the rows added when the receipt has them. Nothing a row held, no partition value, no location, no credential and no
-  effect key reaches it, and only numbers come from the receipt (first read again from the canonical bytes with their digits checked, then, after the architecture review of D035-147, taken from the typed receipt through the port). (2) **Once per write:** a replay of the report
+  effect key reaches it, and only numbers come from the receipt (first read again from the canonical bytes with their digits checked, then, after the architecture review of Decision 035-147, taken from the typed receipt through the port). (2) **Once per write:** a replay of the report
   returns its stored answer before any effect is built; a refused receipt is not a commit (its record is the denial, as before); a receipt that is not of a commit (a write of no record, a revert, another
   kind) is not audited as one; the action does not collapse repeats, since a write is not something a caller repeats and none must be hidden. (3) **A commit the run had no room to keep is audited as the commit
-  it was:** the run records an unknown outcome (D035-142, review), and the recovery that records it carries the audit, so the trail and the step do not disagree about whether the table changed. (4) **Done, test first:**
+  it was:** the run records an unknown outcome (Decision 035-142, review), and the recovery that records it carries the audit, so the trail and the step do not disagree about whether the table changed. (4) **Done, test first:**
   the wire scenario (`lake_grpc.rs`: none for a refused receipt; one for the completion, naming the step, the connection, the table, the snapshot and the rows, and none of a value, a credential, a
   location or the effect key; still one after a replay) and the commit the run could not keep (`lake_resolve.rs`: 0 where 1 was expected until the recovery carried the audit), and three unit tests of the
   reading of the receipt. 6 hand mutations killed; a seventh, a write of no record audited as a commit, survives by construction (such a receipt has no snapshot and a snapshot is required).
-  (5) **Not done here:** the audit of an unknown outcome as such (the operator's decision is the audited event, D035-069, and waits for O035-007), of a revert (T035-105), and the spans,
-  the server-side metrics and the canaries of T035-061.
-- **D035-147 — What the architecture review of the merged lake stack found, and what was done with it (2026-11-09; T035-127 asks for this review at the end of the feature; this is its first pass).**
-  **Decided by: delegate.** An independent, read-only `architecture-reviewer` read the merged stack against the constitution, `scripts/check-architecture.py`, ADR-0079 and this record. It found no layering
+  (5) **Not done here:** the audit of an unknown outcome as such (the operator's decision is the audited event, Decision 035-069, and waits for Owner question 035-007), of a revert (Task 035-105), and the spans,
+  the server-side metrics and the canaries of Task 035-061.
+- **Decision 035-147 — What the architecture review of the merged lake stack found, and what was done with it (2026-11-09; Task 035-127 asks for this review at the end of the feature; this is its first pass).**
+  **Decided by: delegate.** An independent, read-only `architecture-reviewer` read the merged stack against the constitution, `scripts/check-architecture.py`, Architecture decision 0079 and this record. It found no layering
   violation the checker would catch, no transaction-boundary defect (the resolve, the lease with its pins, the completion with its audit are each one transaction, and the second transaction of the resolve repeats
   the fence and compares what the first read) and a sound migration set (additive, grants, a guarded `down` with the run lock first, a classification entry, a test). What it found, hardest to change first:
-  (1) **ADR-0079 is still `Proposed` and its fitness function did not exist**, though the sandbox-runner lake server and the client of its `/v1` wire are merged and depended on. Rule 2 (`sagat-database-runner` and
+  (1) **Architecture decision 0079 is still `Proposed` and its fitness function did not exist**, though the sandbox-runner lake server and the client of its `/v1` wire are merged and depended on. Rule 2 (`sagat-database-runner` and
   `sagat-infra-lake` reach neither `bollard` nor `sagat-infra-sandbox`) is true today and nothing kept it true, against rule 21 of `AGENTS.md`. **Built:** `check-architecture.py` follows the dependencies of the two
   packages through every workspace crate (normal and build dependencies count, a dev dependency does not) and names the way in; a rule that names a package the workspace no longer has is an error and not a pass.
   5 tests of the checker, red first. The second half of the ADR's list (the compose files and the Helm templates mount no engine socket) is not built, and the acceptance of the ADR stays the owner's.
-  (2) **The wire contracts have three homes and the application knows another layer's JSON**: the receipt port returns canonical bytes and `committed_facts` (D035-146, mine) reads them again in the application; the lease
+  (2) **The wire contracts have three homes and the application knows another layer's JSON**: the receipt port returns canonical bytes and `committed_facts` (Decision 035-146, mine) reads them again in the application; the lease
   document is built with `json!` in the application and read by a strict reader in `sagat-infra-lake`, with the schema string and the size bound written twice and tied only by a test. The receipt is fixed (2026-11-09): the port returns `RebuiltReceipt`, the canonical bytes and, for a commit only, a `CommittedWrite` of two numbers (the snapshot and the rows added), filled by the adapter from
   its typed fields; the application reads no wire and nothing but numbers can reach the audit, so `committed_facts`, its digit checks and its three unit tests are gone, held by two cases of the codec's own tests
-  and four hand mutations. The lease document is **G035-084**. (3) **Two independent `SAGAT_LAKE_ENABLED` switches** (control plane and execution engine), with no authority in PostgreSQL and no
-  check that they agree: **G035-085**. (4) **G035-080 was wrong about the credential pins** (corrected above) and the blob pins can be released by the same job (done: D035-148). (5) **The ceilings of a lake attempt
-  are constants in the adapter, and saturation is audited as a denial**: **G035-086**. (6) **`serve` and `serve_lake` are one loop twice**, the protocol minor is a literal in two places and a `>= 6` in SQL, and the attempts
-  metric has no profile label: **G035-087**. (7) **D035-069 says an unknown-outcome retry needs `saga:override` and the code refuses the retry**: already G035-077 and O035-007, and with G035-078 and G035-079 they
+  and four hand mutations. The lease document is **Gap 035-084**. (3) **Two independent `SAGAT_LAKE_ENABLED` switches** (control plane and execution engine), with no authority in PostgreSQL and no
+  check that they agree: **Gap 035-085**. (4) **Gap 035-080 was wrong about the credential pins** (corrected above) and the blob pins can be released by the same job (done: Decision 035-148). (5) **The ceilings of a lake attempt
+  are constants in the adapter, and saturation is audited as a denial**: **Gap 035-086**. (6) **`serve` and `serve_lake` are one loop twice**, the protocol minor is a literal in two places and a `>= 6` in SQL, and the attempts
+  metric has no profile label: **Gap 035-087**. (7) **Decision 035-069 says an unknown-outcome retry needs `saga:override` and the code refuses the retry**: already Gap 035-077 and Owner question 035-007, and with Gap 035-078 and Gap 035-079 they
   need one `worker.proto` minor, so they are to be decided together.
-- **G035-084 — The lease document has two homes.** `lake_input.rs` (application) builds it with `json!`; `protocol/attempt_input.rs` (infra-lake) reads it strictly; `MAX_INPUT_BYTES` and the schema string are written in both
+- **Gap 035-084 — The lease document has two homes.** `lake_input.rs` (application) builds it with `json!`; `protocol/attempt_input.rs` (infra-lake) reads it strictly; `MAX_INPUT_BYTES` and the schema string are written in both
   and `tests/contract/iceberg-writes/attempt_input_builder.rs` is what ties them. A second version of the document is a change in three places. *Exit condition:* the builder behind a port whose adapter lives beside the
   reader, or the constants and the document type in one crate that both link.
-- **G035-085 — The lake switch is read twice and nothing says they agree.** The control plane (`apps/control-plane/src/lib.rs`) and the execution engine that serves the worker gRPC (`apps/execution-engine/src/lib.rs`) each read
-  `SAGAT_LAKE_ENABLED`. Control plane on and engine off: a run is admitted and every claim is refused (the step waits, READY, and the refusal is audited once for the run, and counted); the reverse is G035-076. The wait
-  is the brake of D035-137, so failing the step would be wrong, but nothing tells an operator that the two disagree. *Exit condition:* the engine states its switch where the control plane can read it (a row, in the claim
+- **Gap 035-085 — The lake switch is read twice and nothing says they agree.** The control plane (`apps/control-plane/src/lib.rs`) and the execution engine that serves the worker gRPC (`apps/execution-engine/src/lib.rs`) each read
+  `SAGAT_LAKE_ENABLED`. Control plane on and engine off: a run is admitted and every claim is refused (the step waits, READY, and the refusal is audited once for the run, and counted); the reverse is Gap 035-076. The wait
+  is the brake of Decision 035-137, so failing the step would be wrong, but nothing tells an operator that the two disagree. *Exit condition:* the engine states its switch where the control plane can read it (a row, in the claim
   transaction, or a readiness check), or an alert on lake steps that wait on a refused claim for longer than a threshold.
-- **G035-086 — The ceilings of lake attempts are constants in the adapter, and a full namespace is audited as a denial.** `LAKE_TENANT_CONCURRENCY` (32) and `LAKE_NAMESPACE_CONCURRENCY` (8) are in
-  `infra-postgres/src/execution/database.rs`, where the SQL path reads the policy (G035-072, G035-074). `database_admission` answers `false` for a full namespace as for a refusal, and the claim loop counts it as
-  `database_claims_total{outcome="refused"}` and audits `database.denied`: back-pressure is labelled a security denial. *Exit condition:* the quota rows of T035-055, and a closed reason on the answer so that
+- **Gap 035-086 — The ceilings of lake attempts are constants in the adapter, and a full namespace is audited as a denial.** `LAKE_TENANT_CONCURRENCY` (32) and `LAKE_NAMESPACE_CONCURRENCY` (8) are in
+  `infra-postgres/src/execution/database.rs`, where the SQL path reads the policy (Gap 035-072, Gap 035-074). `database_admission` answers `false` for a full namespace as for a refusal, and the claim loop counts it as
+  `database_claims_total{outcome="refused"}` and audits `database.denied`: back-pressure is labelled a security denial. *Exit condition:* the quota rows of Task 035-055, and a closed reason on the answer so that
   saturation is counted and not audited as a denial.
-- **G035-087 — The lake runner's loop and its protocol are written twice.** `serve` and `serve_lake` in `apps/database-runner/src/runner.rs` are the same register, poll and spawn loop (the comment says so); `"1.6"` is
+- **Gap 035-087 — The lake runner's loop and its protocol are written twice.** `serve` and `serve_lake` in `apps/database-runner/src/runner.rs` are the same register, poll and spawn loop (the comment says so); `"1.6"` is
   a literal in both, and `database_owner` in SQL says `accepted_protocol_minor >= 6` instead of reading `DATABASE_PROTOCOL_MINOR`; `database_runner_attempts_total` has no `profile` label, so an operator cannot separate
   SQL from lake. *Exit condition:* one loop with the profile as a parameter, the constant used where the literal is, and the label (a reviewed change of the metric's vocabulary).
-- **G035-088 — Nothing in the host routes the S3 client through the relay (found building the probe host, slice S5; 2026-11-09).** `forwarder.py` is written and tested, but `host.py` never starts it and nothing sets
+- **Gap 035-088 — Nothing in the host routes the S3 client through the relay (found building the probe host, slice S5; 2026-11-09).** `forwarder.py` is written and tested, but `host.py` never starts it and nothing sets
   `s3.proxy-uri`. PyArrow's S3 file system does **not** read `HTTPS_PROXY`: tried with a proxy that refuses every `CONNECT` and only `HTTPS_PROXY` set, it went straight for the host name (`curlCode: 6, Could not resolve
   hostname`), whereas with `s3.proxy-uri` given it reports the refused tunnel (`CONNECT tunnel failed, response 403`). `requests` (the catalog client) does read the environment. So in the real sandbox, which has no route but the
-  relay's socket, the catalog would work through a proxy variable and **neither a write's data files nor the probe's `STORAGE_ACCESS` would reach the store**. This is the state of the write today and it is T035-031's to
-  prove (the relay canaries for the I1 clients, G035-018, G035-029); it is recorded here so that the probe's storage check is not read as proven inside the sandbox: S5 proves it against the real S3 client over the
-  loopback, over TLS and behind a proxy that refuses (`s3.proxy-uri` given by hand). *Exit condition:* the host starts the forwarder and sets the proxy for both clients, and T035-031's canary covers the probe's storage check.
-- **G035-089 — An unknown warehouse cannot be told from a wrong path or a catalog that is down (found building the probe host, slice S5; 2026-11-09).** The REST client sends the warehouse with `GET /v1/config`, so a catalog
+  relay's socket, the catalog would work through a proxy variable and **neither a write's data files nor the probe's `STORAGE_ACCESS` would reach the store**. This is the state of the write today and it is Task 035-031's to
+  prove (the relay canaries for the I1 clients, Gap 035-018, Gap 035-029); it is recorded here so that the probe's storage check is not read as proven inside the sandbox: S5 proves it against the real S3 client over the
+  loopback, over TLS and behind a proxy that refuses (`s3.proxy-uri` given by hand). *Exit condition:* the host starts the forwarder and sets the proxy for both clients, and Task 035-031's canary covers the probe's storage check.
+- **Gap 035-089 — An unknown warehouse cannot be told from a wrong path or a catalog that is down (found building the probe host, slice S5; 2026-11-09).** The REST client sends the warehouse with `GET /v1/config`, so a catalog
   that does not know it answers there, with a 400, 404 or 422 that PyIceberg raises as a generic `RESTError`; the probe says `CATALOG_UNAVAILABLE` on `CATALOG_AUTH` for it, and on `WAREHOUSE` for a 404 of the namespace
-  page. D035-150 allows no new code and the contract has none for "the warehouse is not there". *Exit condition:* the I1 canaries against a real catalog (Polaris, Lakekeeper, Nessie) show what each answers for an unknown
+  page. Decision 035-150 allows no new code and the contract has none for "the warehouse is not there". *Exit condition:* the I1 canaries against a real catalog (Polaris, Lakekeeper, Nessie) show what each answers for an unknown
   warehouse, and the owner decides between a reason in the details of the result and a code of its own. The same hole shows for a bucket that does not exist and for a location the S3 client refuses (an empty path segment):
   both are `STORAGE_UNAVAILABLE`, which says the storage check did not pass and not why.
-- **G035-090 — What the probe does not change and a reader should know (the review of slice S5; 2026-11-09).** (a) **Redirects are followed**: the catalog client is `requests`, which follows a 3xx, and the target is
+- **Gap 035-090 — What the probe does not change and a reader should know (the review of slice S5; 2026-11-09).** (a) **Redirects are followed**: the catalog client is `requests`, which follows a 3xx, and the target is
   checked by nothing in the host (the declared address is checked at `_url`; a redirect is not); `requests` drops the `Authorization` header across hosts, and the OAuth2 token endpoint is declared and https. The relay
-  policy applies to every `CONNECT` the client makes, a redirect's included, once G035-088 is closed, and the probe is meant to say what a write would find, so it follows what a write follows. A probe is the first
+  policy applies to every `CONNECT` the client makes, a redirect's included, once Gap 035-088 is closed, and the probe is meant to say what a write would find, so it follows what a write follows. A probe is the first
   operation that tells the tenant how each request ended, which makes a followed redirect an oracle of reachability for whatever the relay allows. *Exit:* with the relay in place, decide whether the client refuses
   redirects (`max_redirects = 0`, a 3xx as `CATALOG_UNAVAILABLE`) for the write and the probe alike. (b) **The bodies of the other catalog calls are not bounded** (`LoadTable`, a commit: PyIceberg's own methods); only
   the two the probe makes are. (c) **A false negative**: credentials that may write and not list (no `ListBucket`) get a `403` for the `HEAD` of an object that is not there yet, and the check says
-  `DATABASE_AUTHENTICATION_FAILED` although a write would work; D035-150 asks for "list at most one key", so this is the check's definition, and the runbook has to say it. An HTTP `400` is also read as an authentication
+  `DATABASE_AUTHENTICATION_FAILED` although a write would work; Decision 035-150 asks for "list at most one key", so this is the check's definition, and the runbook has to say it. An HTTP `400` is also read as an authentication
   failure (an expired session token is one) and a wrong region is a `400` too. (d) **A catalog that does not say it lists namespaces** passes `WAREHOUSE` with no request, because the server refuses a `SKIPPED` with no
   earlier failure. (e) **A pinned warehouse outside the declared locations** is a `failure` line (`ICEBERG_LOCATION_NOT_ALLOWED` from `open_connection`, before any request) and not a result, since the first check has
   no outcome to give; the domain does not refuse such a connection when it is made. *Exit:* the domain refuses it at creation, or the result gets a way to say it. (f) **A store can choose among the codes the storage
   check may use** for its own connection, `DATABASE_DESTINATION_DENIED` included, by what its error text says; nothing reads that code in a probe result as evidence about the relay (the runner counts the relay's
   denials itself). (g) `host.py` does not catch a `RecursionError` from `json.loads` of a request nested deeper than the interpreter allows; the line is written by the platform's own runner from validated types, so it is
   not reachable that way, and it is not part of this change.
-- **G035-091 — `lifecycle::end_reads_the_memory_flag_before_it_removes_the_container` failed twice on CI and passed on the third run of the same commit; the cause is not known (2026-11-09).** PR #188 (the Python probe host, no
+- **Gap 035-091 — `lifecycle::end_reads_the_memory_flag_before_it_removes_the_container` failed twice on CI and passed on the third run of the same commit; the cause is not known (2026-11-09).** PR #188 (the Python probe host, no
   Rust production code) failed it in two attempts of `rust (fmt, clippy, tests)` (run 42613203984, 12:05 and 12:13 UTC): "the memory kill was lost: `EndedContainer { existed: true, memory_killed: false, confirmed: true }`"
   (`tests/integration/iceberg-writes/lifecycle.rs:443`), and passed at 12:42 on the same commit. *What was ruled out:* develop (three variants of it, each a comment only: the suite's file touched, the unit-test step added, and a
   source of `runners/lake` changed, which selects the same four lake suites as #188) **passed it** on CI at 12:23, 12:30 and 12:37; it also passed on 7 Nov in three runs after the suite had its present tests; the runner
@@ -3530,22 +3530,22 @@ The other fixes were wording:
   flag when it processes the OOM event, which can follow the exit event; a read that lands between the two says `false` for good. *Exit condition:* if it recurs, make `end_one` read the flag again for a short grace when the
   container died of SIGKILL (exit code 137) and the flag is still false, with a test that holds the engine's answer back (a fake engine that sets the flag one inspect late), and say so here. Not changed now: a fix of an
   unreproduced cause would be a guess, and the test has not failed since.
-- **G035-092 — The typed result of a probe tells a tenant what the platform's network can reach (found by the security review of slice S6b; 2026-11-09).** A probe is the first thing in the platform that lets a tenant
+- **Gap 035-092 — The typed result of a probe tells a tenant what the platform's network can reach (found by the security review of slice S6b; 2026-11-09).** A probe is the first thing in the platform that lets a tenant
   *name an address and read a typed answer about it*: the connection's catalog and storage URLs are the tenant's, the relay (the egress proxy with the operator's deny list) dials them from inside the platform, and
   the result says which check failed with which code. Two answers differ in a way a tenant can read: **a name that resolves into the deny list is refused by the relay (the check is `DESTINATION_DENIED`) and a
   name that does not exist is a 502 (`CATALOG_UNAVAILABLE` / `STORAGE_UNAVAILABLE`)**, so a cluster-internal name can be told from one that is not there; and on an address the deny list allows, **a closed port and a
-  filtered one differ** (a refusal against `TIMEOUT`), so a port can be scanned within what the list allows. What a probe does *not* leak: no body of a response (the host reads at most 1 MiB and keeps none of it, G035-090),
+  filtered one differ** (a refusal against `TIMEOUT`), so a port can be scanned within what the list allows. What a probe does *not* leak: no body of a response (the host reads at most 1 MiB and keeps none of it, Gap 035-090),
   no header, no address. *Not decided here, and why:* each way of closing it costs something a user sees. (a) **One reply for every refusal of the relay** (a 403 and a 502 look the same to the host, so a probe says
   `CATALOG_UNAVAILABLE` for both): the cheapest, and a tenant with a mistyped internal name is told less. (b) **A per-tenant rate limit of probes** beyond the server's budget of one in a namespace and four in a tenant:
   it slows a scan and closes nothing. (c) **Refusing a cluster-local name when the connection is created or changed** (the deny list is the operator's and the platform keeps no copy of it, so this is a new rule with a
-  new place to keep it). The owner picks: **O035-009**. *Until then:* a probe needs `database:write` on the connection and a run of its own (audited, with the tenant and the connection), the budget above holds, and
-  the answers of the relay are as they were for every other egress of the platform. *Exit condition:* O035-009 answered and the chosen check written with its test, or the decision that the typed result is the product.
-- **O035-009** — Should a probe say the same thing for every refusal of the relay, and should a probe have a rate limit of its own? *Recommendation: (a) yes, for the two refusals that name the platform's own network
+  new place to keep it). The owner picks: **Owner question 035-009**. *Until then:* a probe needs `database:write` on the connection and a run of its own (audited, with the tenant and the connection), the budget above holds, and
+  the answers of the relay are as they were for every other egress of the platform. *Exit condition:* Owner question 035-009 answered and the chosen check written with its test, or the decision that the typed result is the product.
+- **Owner question 035-009** — Should a probe say the same thing for every refusal of the relay, and should a probe have a rate limit of its own? *Recommendation: (a) yes, for the two refusals that name the platform's own network
   (a destination the deny list forbids and a name that does not resolve), and no rate limit now.* The typed result is what makes a probe useful (a tenant is told that the catalog said 401 or that TLS failed), and the
   two answers whose difference reveals the network are the ones a tenant cannot act on anyway: an address the operator denies is not a thing a tenant mends. *Cost of yes:* a tenant who mistyped a host is told
   "unavailable" and not "denied". *Cost of no:* the platform's internal names can be enumerated by anyone who may create a connection. *Decided by:* delegate; the default taken until it is answered is the
-  present behaviour, written as G035-092.
-- **D035-148 — The pins of lake blobs are released by the retention job of the credential pins (closes G035-080; D035-147 item 4).** **Decided by: delegate.** `release_terminal_credential_pins`
+  present behaviour, written as Gap 035-092.
+- **Decision 035-148 — The pins of lake blobs are released by the retention job of the credential pins (closes Gap 035-080; Decision 035-147 item 4).** **Decided by: delegate.** `release_terminal_credential_pins`
   (`infra-postgres/src/secret_cleanup.rs`) selects a run that ended more than 24 hours ago and still holds a credential pin **or a blob pin**, and deletes both kinds in the transaction it
   already opens for the run, under the namespace's secrets lock. A run whose lake attempt never resolved its credentials holds blob pins and nothing else, which is why the selection is the
   OR of the two. The delete is scoped to the run it selected (tenant, namespace, run), and a run that ended a moment ago keeps its pins. Migration `20270112000000_lake_blob_pin_release`
@@ -3555,7 +3555,7 @@ The other fixes were wording:
   lifecycle scenario `durable_provider_intents` (the pins of the old run go, a run with nothing but blob pins is found, a run that ended a moment ago keeps its pin and the release of
   another run does not touch it), the privilege audit (`DELETE` granted, `UPDATE` not), the roll-back of the grant (`the_release_of_the_lake_blob_pins_is_a_grant_and_rolls_back_as_one`) and
   four hand mutations (see the pull request).
-- **D035-149 — The canary test of the server's half of a lake write searches every table, the REST views, the refused answers and the log (T035-061; NFR-035-SEC).** **Decided by: delegate.**
+- **Decision 035-149 — The canary test of the server's half of a lake write searches every table, the REST views, the refused answers and the log (Task 035-061; NFR-035-SEC).** **Decided by: delegate.**
   `lake_canaries.rs` plants five canaries (the catalog's secret, the storage's secret, a value of the records, the location of a file, the text of a host error) and makes the calls a hostile
   or careless runner can make with text in them: eleven receipts (a field the receipt does not have, three of them; text where the effect key, the branch, the mode, the outcome, the kind,
   the row-level mode, a count or the snapshot belongs), a failure whose code is a secret, and a failure with a closed code and a message made of all of them. Then it searches **every base
@@ -3567,7 +3567,7 @@ The other fixes were wording:
   completion logged at TRACE, and a receipt that tolerates a field it does not have. *Found:* nothing; the server's half was clean. *Not covered:* the host and the sandbox runner (other
   processes, tested in `runners/lake/tests/`), the spans (they do not exist yet), and a leak into a table through a column the search reads as something other than its text (an encrypted
   column holds no canary by design).
-- **D035-150 — The probe of an Iceberg connection (T035-040, T035-045; FR-035-006; REVISED 2026-11-09 after an independent architecture review; nothing is built).** **Decided by: delegate.**
+- **Decision 035-150 — The probe of an Iceberg connection (Task 035-040, Task 035-045; Requirement 035-006; REVISED 2026-11-09 after an independent architecture review; nothing is built).** **Decided by: delegate.**
   *History, so that it is not repeated.* The first text of this decision proposed a third optional payload of `Node`, a node type outside the public schema, "claim, admission and pin unchanged", four new
   failure codes and a failed check as a successful step. The `architecture-reviewer` read it against the code and found four of its premises false: (1) every restore of a stored definition
   validates against the one embedded public schema (`infra-ir/src/lib.rs`, `validated_stored_document`), so a node type outside it could not be stored; (2) three of the four codes already exist
@@ -3583,8 +3583,8 @@ The other fixes were wording:
   `workflow.schema.json`: a reserved node type there would be permanent public surface that no author may use, and SDK generators and the reference docs would carry it. The IR codec gets a second
   restore method for **private definitions**, chosen by the loader from what it already knows (`private_execution_definitions`), and the publication path never reaches it. S1 starts with a
   spike of that signal and, if the loader cannot tell the two apart without a migration, falls back to a reserved type in the public schema (refused at publication with a stated reason), recorded
-  as an amendment of this decision. Either way an N-1 server cannot restore a probe document and answers `UNSUPPORTED_NODE` as D035-059 already accepts for writes; probe documents are private and
-  short-lived. This is hard to reverse, so S1 carries **ADR-0080** (*a platform-reserved node type is a private document*) with the alternatives and its fitness function: a test that a stored probe
+  as an amendment of this decision. Either way an N-1 server cannot restore a probe document and answers `UNSUPPORTED_NODE` as Decision 035-059 already accepts for writes; probe documents are private and
+  short-lived. This is hard to reverse, so S1 carries **Architecture decision 0080** (*a platform-reserved node type is a private document*) with the alternatives and its fitness function: a test that a stored probe
   document restores through the private entry and is refused by the public one. *The start.* `probe_connection` reads the connection's kind before it builds the document (the same answer for a
   missing connection, another tenant's and a connection of another kind), refuses when `lake.enabled` is off (otherwise the probe waits its 30 s and times out), builds the lake document for an
   Iceberg connection, and keeps at most one probe in flight per connection and revision (each probe costs a container, two secret reads and a call to the customer's catalog). `rerun_private`
@@ -3602,25 +3602,25 @@ The other fixes were wording:
   existing reader sees a failure and not a healthy connection), adds `checks[]` (additive in `ProbeMetadata` and in `DatabaseConnectionProbe`), and says in the contract that `status` means *the
   probe ran*; `SKIPPED` is *not confirmed*, never *passed*, and a result whose payload was purged reads as *no checks*, never as *passed*. The time of the probe is the journal's instant, not the
   host's. The read of the retained output joins the payload as `database_results.rs` does, and is tested as the runtime role. *Codes.* **No new code.** The pair (check, code) is the distinction
-  T035-040 asks for: a wrong secret is `DATABASE_AUTHENTICATION_FAILED` on `CATALOG_AUTH` (or on `STORAGE_ACCESS`), an untrusted certificate `DATABASE_TLS_FAILED`, a host the egress policy
+  Task 035-040 asks for: a wrong secret is `DATABASE_AUTHENTICATION_FAILED` on `CATALOG_AUTH` (or on `STORAGE_ACCESS`), an untrusted certificate `DATABASE_TLS_FAILED`, a host the egress policy
   refuses `DATABASE_DESTINATION_DENIED`, an unreachable catalog or storage `CATALOG_UNAVAILABLE` or `STORAGE_UNAVAILABLE`; a code never has to say which side failed when the check does.
   *Registration and rollout.* The lake profile accepts the two lake activities (`managed_profile` accepts one name today), and the lake runner offers both in **one** session (today it registers one
   session for the write); a server that refuses the second activity leaves the runner serving writes only, which is tested. The new lease operation is a wire difference, so it takes the next
-  minor of the worker protocol (1.7), **together with** G035-077/078/079 and O035-007, which already need one. Order: server, then bindings (`docs/runbooks/database-runner.md` covers only the write
+  minor of the worker protocol (1.7), **together with** Gap 035-077/078/079 and Owner question 035-007, which already need one. Order: server, then bindings (`docs/runbooks/database-runner.md` covers only the write
   today), then runners; a runner that is leased something it does not serve fails the lease at once instead of letting it sit to the deadline. *Telemetry.* `lake_probe_checks_total{check,outcome,code}`
   (closed labels, no connection name); a probe never appears in the write's failure-rate metrics, because its step succeeds. *Audit.* No new action: the run's start (`CONNECTION_PROBE`), the two
-  secret reads and any denial are already recorded, and a test shows that the run reaches the connection through the pin. *The write outside the prefix (G035-021).* **Not in the Iceberg probe.**
+  secret reads and any denial are already recorded, and a test shows that the run reaches the connection through the pin. *The write outside the prefix (Gap 035-021).* **Not in the Iceberg probe.**
   A probe that writes is a write effect (an object, a name that cannot collide, a delete that can fail), and `contracts/lake-runtime.md` puts it in the object-storage probe. The cost is real and
   recorded: the Iceberg path has **only the runbook's control** (credentials scoped to the declared prefixes) against an over-broad credential, where round 1 had the probe's warning as well.
-  FR-035-006 is still met (it asks for the storage access *within the declared locations*). T035-040, T035-045, `lake-runtime.md` and G035-021 say so (dated notes, 2026-11-09). A `warning`
+  Requirement 035-006 is still met (it asks for the storage access *within the declared locations*). Task 035-040, Task 035-045, `lake-runtime.md` and Gap 035-021 say so (dated notes, 2026-11-09). A `warning`
   outcome never existed in the contract (`PASSED | FAILED | SKIPPED`). *Slices (each its own pull request, tests first):* **S0** the six sites and the fitness check (no probe in it); **S1** the managed
-  payload enum, `ManagedKind::LakeProbe`, the private restore, ADR-0080, the fixed document and the origin gate; **S2** the start (kind lookup, `lake.enabled`, one in flight), admission, claim, pin
+  payload enum, `ManagedKind::LakeProbe`, the private restore, Architecture decision 0080, the fixed document and the origin gate; **S2** the start (kind lookup, `lake.enabled`, one in flight), admission, claim, pin
   and the probe's ceiling, with one table-driven test that admits, claims and completes every managed node shape and shows the cross-completion refused; **S3** the probe input and its reader, the
   lease, the registration of two activities and the protocol minor; **S4** the result port, its codec and corpus, the completion, `latest_connection_probe` with `checks[]` and the derived
   `failureCode`, OpenAPI, Studio types, `GET /database-drivers`, the probe class in `lake_canaries.rs`; **S5** the host (`probe.py`, pytest); **S6** the runner and the sandbox request for the
-  operation, the runbook; **S7** the Studio (T035-046); **S8** metrics, docs and the guide. *Not verified by the review:* the Python host, the parity checks of the six SDK catalogs (no code is added,
-  so none is needed), and ADR-0071 in full.
-  *Progress and one change of plan (2026-11-09).* S0 is #180, S1a (the managed payload enum, `LakeProbe`, `ManagedKind::LakeProbe`, ADR-0080) #181, S1b (the private twin of the IR parse entry
+  operation, the runbook; **S7** the Studio (Task 035-046); **S8** metrics, docs and the guide. *Not verified by the review:* the Python host, the parity checks of the six SDK catalogs (no code is added,
+  so none is needed), and Architecture decision 0071 in full.
+  *Progress and one change of plan (2026-11-09).* S0 is #180, S1a (the managed payload enum, `LakeProbe`, `ManagedKind::LakeProbe`, Architecture decision 0080) #181, S1b (the private twin of the IR parse entry
   points, the private schema derived from the public one, the `icebergProbe` node) #182, and S1c (the `IrCodec` private entries that fail closed, `DefinitionCache::{parse_private_document,
   get_or_parse_private}` and the platform's fixed `lake_probe_document`) its own pull request. **The loader's join on `workflows.internal` moves from S1c to S2.** Without a probe document in a
   stored version the join cannot be told from its absence (an ordinary document parses the same under both grammars, so every mutation of the join survives), and a probe run cannot be created
@@ -3651,7 +3651,7 @@ The other fixes were wording:
   `infra-lake` is the runner's, S6); (5) **a probe's completion is refused** until its typed result exists (S4): without it a leased probe fell through both the receipt branch and the SQL
   branch and completed as an ordinary step, with whatever a runner sent. **No protocol minor is taken** (this narrows the review's finding 5 and the minor planned here as 1.7): the
   probe's lease rides the existing `input` payload and a runner that offers the probe is by definition one that knows it; the *offer* is the negotiation, an older runner never offers it and so is
-  never handed one. The minor that G035-077/078/079 and O035-007 need is still theirs. *Not in S3:* the one-in-flight-per-connection rule at the start (it belongs with the REST start, S6),
+  never handed one. The minor that Gap 035-077/078/079 and Owner question 035-007 need is still theirs. *Not in S3:* the one-in-flight-per-connection rule at the start (it belongs with the REST start, S6),
   the result (S4), the host (S5), the runner (S6).
   *S4a (2026-11-09): the result of a probe is accepted as typed fields and kept as the server's own writing.* The domain holds what makes a set of checks a result (`ProbeResult::new`: the three checks
   in order, a failed one with a code allowed **for that check**, no other with one, everything after a failure skipped, a skip with a cause except the storage check on vended credentials; the table of codes is in
@@ -3674,7 +3674,7 @@ The other fixes were wording:
   the codes a check may fail with); the Studio's generated types follow (23 additive lines). The real REST bodies of the scenario are validated against the OpenAPI document. *Mutations:* eight, all killed
   (one did not compile the first time and was redone). *For the Studio (S7):* `ConnectionProbe.tsx` prints "A successful probe confirms this revision" when the run is `SUCCEEDED` and `failureCode` is
   null; with the derived `failureCode` that stays true only for a connection whose checks all passed, but the Studio must read `checks[]` and confirm a connection only when every check is `PASSED`.
-  *Still to do:* `GET /database-drivers` listing `iceberg` (T035-043, with S6), the host (S5), the runner and the REST start (S6), the Studio (S7).
+  *Still to do:* `GET /database-drivers` listing `iceberg` (Task 035-043, with S6), the host (S5), the runner and the REST start (S6), the Studio (S7).
   *S5 (2026-11-09): the host's `probe` operation.* `runners/lake/sagat_lake/probe.py` (the checks), `probe_codes.py` (the table of codes) and `request.py::parse_probe` (the request), registered beside the write in
   `operations_for`. The request is the lease's members nested in a `probe` member beside the pinned connection (`contracts/lake-runtime.md` has the whole shape); the three checks must be asked for once each, in order.
   *`CATALOG_AUTH`* builds the catalog client; *`WAREHOUSE`* is **one** page of namespaces (`pageSize=1`: PyIceberg's `list_namespaces` follows `next-page-token` until the catalog stops giving one, so a catalog that never
@@ -3705,9 +3705,9 @@ The other fixes were wording:
   decodes them, at most a megabyte, so a gzip bomb or an endless body is refused (`ResponseTooLarge`, a `RequestException`, so a write maps it to `CATALOG_UNAVAILABLE` too), and the encoding is not guessed over a
   megabyte; (6) **a store's words could crash the mapping**: `int()` of 5 000 digits raises (`ValueError`), turning a check result into `WORKER_ERROR`; the numbers are read only when they are a code of at most three
   digits (and `HTTP status 4000` is no longer read as 400); (7) **a location the S3 client refuses** (an empty path segment, which neither the domain nor the host forbids) raised `ArrowInvalid`, which is not an
-  `OSError`, and lost the two checks that had passed; it is now a `STORAGE_UNAVAILABLE` of the storage check. *Not changed, and why (G035-090):* redirects, the bodies of the calls the probe does not make, the
-  false negative of write-only credentials, the pass of a catalog that does not list namespaces, the pinned warehouse outside the locations. *Still to do:* G035-088 (the S3 route inside the sandbox, T035-031),
-  G035-089, G035-090; the runner (offer both lake activities in one session, the sandbox request for `probe`, `ResolveDatabase`, the inline result), the REST start, `GET /database-drivers` (S6), the Studio (S7).
+  `OSError`, and lost the two checks that had passed; it is now a `STORAGE_UNAVAILABLE` of the storage check. *Not changed, and why (Gap 035-090):* redirects, the bodies of the calls the probe does not make, the
+  false negative of write-only credentials, the pass of a catalog that does not list namespaces, the pinned warehouse outside the locations. *Still to do:* Gap 035-088 (the S3 route inside the sandbox, Task 035-031),
+  Gap 035-089, Gap 035-090; the runner (offer both lake activities in one session, the sandbox request for `probe`, `ResolveDatabase`, the inline result), the REST start, `GET /database-drivers` (S6), the Studio (S7).
   *S6 is three slices (2026-11-09; the map of the runner was read first, by an agent, and the rest below is what it found).* **S6a** the probe on the runner's wire, in `crates/infra-lake` and with no change to `apps/`; **S6b** the
   runner (`prepare_probe`, the driver, `serves()`, the shell and its doubles, both activities offered in one session with a write-only fallback, the probe's deadline); **S6c** the REST start, `GET /database-drivers` and the
   runbook. *S6a (built):* (1) `ProbeInput::read`, the strict reader of the lease (one object of at most 4 KiB, no name twice at any depth, every member of its own type and bounds, a slug for the name, a revision of 1
@@ -3726,7 +3726,7 @@ The other fixes were wording:
   the order and the words of the checks, every member that may not be extra, what the request carries, the size bound and the typed outcome of a result, the connection echo, the canonical code, the dispatch on `kind`, the
   effect key on a probe, and every row of `dispose_probe` and the new arm of `dispose`); two more spots are equivalent by construction (the `kind` check inside `from_value` that the decoder's dispatch already
   guarantees, and the `None` arm of the envelope that only `Request::probe` can reach) and are not counted. Three existing tests used `Operation::Probe` with an effect key as a stand-in for "any operation", which is
-  exactly the line the host refuses, so they use `Operation::IcebergWrite` (or `Request::probe` for the table of operation names). *Still to do:* S6b and S6c; G035-088, G035-089, G035-090, G035-091.
+  exactly the line the host refuses, so they use `Operation::IcebergWrite` (or `Request::probe` for the table of operation names). *Still to do:* S6b and S6c; Gap 035-088, Gap 035-089, Gap 035-090, Gap 035-091.
   *S6b (2026-11-09): the runner serves the probe (`apps/database-runner`).* (1) **`prepare_probe`** (sync: a probe stages nothing and has no mode to check, so nothing in it waits): the directory the host finds its token in
   (with a budget of one byte and one record, because the directory needs one to exist), the relay for the user of the slot, and the request line of S6a; and **`probe_timeout_ms`**, the time of an attempt that probes:
   the lease names the time of **one check** and the runner never sees the step's own limit (`timeoutMs` 25 s of the fixed probe document), so this is where they meet: three checks and a margin of 3 s, never more than
@@ -3746,8 +3746,8 @@ The other fixes were wording:
   (7 of the preparation and its relay for the user of the slot and the operator's deny list, 11 of the driver, 6 of the lease to the report, 3 registration cases) and 2 old expectations of "the write alone" changed; the
   runner's library suite is 168 passed (141 before); **21 hand mutations, all killed** (the time of a probe, the ceiling, the directory's budget, the relay's user, an effect key on a probe, the connection **and** revision echo,
   the memory kill, the dispatch by activity, the write metric, the inline result, and each branch of the fallback). *Not done, and not hidden, as first written (the review below closes (i) and (ii)):* (i) the counter `database_runner_lake_probe_offer_total` is not asserted
-  by any test (the registration tests are async and the helper that reads counters is sync); (ii) a probe takes a slot of the same pool as the writes, as D035-150 says, so a probe flood inside the server's budget (one a
-  namespace, four a tenant) holds slots a write could have used; (iii) a lease of an activity the runner does not serve still sits until it expires and reports nothing, as before (D035-150 would have it failed at once, with no
+  by any test (the registration tests are async and the helper that reads counters is sync); (ii) a probe takes a slot of the same pool as the writes, as Decision 035-150 says, so a probe flood inside the server's budget (one a
+  namespace, four a tenant) holds slots a write could have used; (iii) a lease of an activity the runner does not serve still sits until it expires and reports nothing, as before (Decision 035-150 would have it failed at once, with no
   code to fail it with); (iv) the real container path of a probe is not run here: the scripted host double plays the host on the real relay socket, as it does for a write, and the first real run is the canary of S8.
   *The independent review of S6b (2026-11-09).* The security reviewer and the correctness reviewer (read-only agents, given the diff and the contract and not my conclusion; **they read the code and ran nothing**) found no breach
   of the secrets, the admission before disclosure, the relay's policy or the lifecycle, and these, which I took as claims and changed the code for: (a) **a probe could hold every slot** (a probe starts a container for a
@@ -3762,8 +3762,8 @@ The other fixes were wording:
   restart the runner after the binding is widened (nothing re-registers a session in force); (h) **a refused completion of a probe was counted nowhere** (a write's is a failed write): `database_runner_lake_probe_reports_total{outcome="refused"}`;
   (i) dead code and drift: `probe_timeout` (only a test used it), the labels taken for a probe and dropped, the docs of `Finished.probe`, of the modules, of `send` and of `managed_capabilities_allowed`, which said the
   server refuses the probe. The correctness reviewer's three weakest tests were strengthened (the time a probe's container gets is pinned through a lease with another check time, the metrics of the registration are asserted, and the
-  cancel after the request has its driver-level test). *Found and not fixed:* **G035-092** (the typed result is a reachability oracle for the platform's network, and the reviewer's smallest fix is a reply the relay does not
-  vary and a rate limit; O035-009). The reviewer's **finding 5 of the security review** (the fallback sends two registrations per poll interval on a permanent denial, and counts `write_only` only when the second works) is
+  cancel after the request has its driver-level test). *Found and not fixed:* **Gap 035-092** (the typed result is a reachability oracle for the platform's network, and the reviewer's smallest fix is a reply the relay does not
+  vary and a rate limit; Owner question 035-009). The reviewer's **finding 5 of the security review** (the fallback sends two registrations per poll interval on a permanent denial, and counts `write_only` only when the second works) is
   answered by the `not_bound` counter and the runbook; the `denied_both` series it suggests is not added (a binding that covers neither is the `not_bound` of the first offer and the generic refusal of the second).
   *Tests after the review:* the runner's library suite is **186 passed** (168 at the first commit of the slice; 4 of them are the metrics of the registration, which run the async registration in a current-thread runtime inside a
   thread-local recorder that now reads gauges too), `sagat-infra-lake` `probe_wire` 32 (it was 29), `sagat-application` unchanged. Some of the new tests were written **after** the code and not seen failing first: the narrowing of the host's
@@ -3790,16 +3790,16 @@ The other fixes were wording:
   (`SAGAT_TEST_AS_RUNTIME_ROLE=1`), `integration_platform_foundation` 104 (the audit of the SQL literals), the contract suites that read the OpenAPI green; **16 hand mutations of the new code: 13 killed, 3 equivalent** (the kind,
   the dispatch, the check, its three keys (connection, revision, origin), what ends a probe, that a failed one is released, the replay of a retry; **equivalent:** the status filter of `is_lake_connection` (a paused connection
   read as an Iceberg one is refused by admission with the same answer), the namespace predicate (a connection id belongs to one namespace; kept for the index `runs_active_idx`), and the check placed above the quota lock
-  (admission already holds the namespace's lock of secrets to the end of the transaction, which serializes the starts by itself: the comment now says both locks)). *Found and not changed, and not hidden (G035-093).*
-  *`GET /database-drivers` (2026-11-09, the same slice, a second PR).* The list is `postgresql`, and `iceberg` **when the deployment has `lake.enabled`** (D035-082: the Studio decides what a new connection can be from this list, and with
+  (admission already holds the namespace's lock of secrets to the end of the transaction, which serializes the starts by itself: the comment now says both locks)). *Found and not changed, and not hidden (Gap 035-093).*
+  *`GET /database-drivers` (2026-11-09, the same slice, a second PR).* The list is `postgresql`, and `iceberg` **when the deployment has `lake.enabled`** (Decision 035-082: the Studio decides what a new connection can be from this list, and with
   the lake off a connection of that kind could be saved and never used), with `catalogTypes: [rest]`, `storageTypes: [s3]`, `modes: [append]`, `formats: [parquet, ndjson]`: **what is served end to end and not what the
-  domain accepts** (it accepts Glue, Hive, JDBC, GCS and ADLS in a document, and no runner opens them; G035-030 (2) said the list must not advertise an unbuilt capability). `ConnectionService` takes the flag
-  (`with_lake_enabled`, `lake_enabled()`), the control plane and the test harness give it, the body is `DatabaseDriverItem` (`Sql` or `Lake`, untagged; the OpenAPI already had `LakeDatabaseDriver` since T035-008, so
+  domain accepts** (it accepts Glue, Hive, JDBC, GCS and ADLS in a document, and no runner opens them; Gap 035-030 (2) said the list must not advertise an unbuilt capability). `ConnectionService` takes the flag
+  (`with_lake_enabled`, `lake_enabled()`), the control plane and the test harness give it, the body is `DatabaseDriverItem` (`Sql` or `Lake`, untagged; the OpenAPI already had `LakeDatabaseDriver` since Task 035-008, so
   **no contract file changed**). *Tests, red first* (`["postgresql"]` where `["postgresql", "iceberg"]` was expected): the lifecycle scenario holds the body to the OpenAPI and to the exact member lists for the lake on and off,
   and **the real `serve` of `e2e_platform_foundation::the_lake_switch_reaches_the_services_that_publish`** holds the flag to the process the operator starts (a mutation of the control plane's wiring survived the scenario, which builds
   its own services, and is killed by that e2e). **9 hand mutations, all killed** (always, never, another catalog, another storage, another mode, a format missing, the service saying off, the builder forgetting, the control
-  plane not passing it). The Studio form that D035-082 built decides from this list, so with the lake on it can be offered for the first time (G035-032 (1) is closed for such a deployment; **not tried in a browser here**, and the Studio's own tests mock the list). *Not done:* `object_storage` and `clickhouse` are not listed because they are
-  not built; `UNKNOWN_CONNECTION_KIND` (T035-043) belongs to the publication that meets a connection of a kind it cannot use.
+  plane not passing it). The Studio form that Decision 035-082 built decides from this list, so with the lake on it can be offered for the first time (Gap 035-032 (1) is closed for such a deployment; **not tried in a browser here**, and the Studio's own tests mock the list). *Not done:* `object_storage` and `clickhouse` are not listed because they are
+  not built; `UNKNOWN_CONNECTION_KIND` (Task 035-043) belongs to the publication that meets a connection of a kind it cannot use.
   *S7 (2026-11-09), the Studio reads the probe (`frontend/apps/studio/src/features/connections`).* (1) **The page offers `Probe / status` for an Iceberg connection** only when the deployment lists the driver (`GET …/database-drivers`, the
   cue the editor already uses) **and** the connection is of the shape a runner opens (a REST catalog over S3-compatible storage; no runner opens a Glue catalog) **and** the person may read runs; (2) **`ConnectionProbe` shows the checks**
   (`checks[]`: catalog authentication, warehouse, storage access) **by name and by text and shape** (`✓ Passed`, `✗ Failed` with its closed code, `– Skipped, not confirmed`), and says in a `status` line what it may say: **`Confirmed: every check
@@ -3809,44 +3809,44 @@ The other fixes were wording:
   (a probe not yet ended judged, a platform failure or no checks read as healthy, a skipped or a failed check passing, an older revision confirming, a skipped or failed check drawn as passed, the code or the list missing, the
   Iceberg text of a SQL one, the button for a shape no runner opens, without the driver listed, without `run:read`, saving called proof). Two gaps found by the mutations before they ran and closed: the Glue case never listed the driver, so
   it could not tell the shape from the listing; and nothing checked `run:read`. *Gate:* `npm audit` 0, `lint`, `typecheck`, `npm test` 87 files and **1,230 tests** (1,217 before), `build`, `check:api` (the types already had `checks`:
-  the OpenAPI is unchanged). **Not done, and not hidden:** the browser journey of an Iceberg write (T035-074) is not written, and the `@sagat/e2e` typecheck (it needs the TypeScript SDK built first) was not run; the two journeys that exist (`e2e_workflow_studio`, and `e2e_database_connections` for this page) pass; **nothing was tried in a real browser**, and the Studio's
-  tests answer for the platform with a script, so the first real look is S8's canary; the probe is offered for the shapes the Studio can edit only (T035-078 widens it with the other catalogs and stores).
+  the OpenAPI is unchanged). **Not done, and not hidden:** the browser journey of an Iceberg write (Task 035-074) is not written, and the `@sagat/e2e` typecheck (it needs the TypeScript SDK built first) was not run; the two journeys that exist (`e2e_workflow_studio`, and `e2e_database_connections` for this page) pass; **nothing was tried in a real browser**, and the Studio's
+  tests answer for the platform with a script, so the first real look is S8's canary; the probe is offered for the shapes the Studio can edit only (Task 035-078 widens it with the other catalogs and stores).
   *S8 (2026-11-09), the guide:* `docs/guides/iceberg-connections.md` says, for a person who connects a catalog, what is served (a REST catalog over S3), what to create, how to start and read the probe, what each check
   does and which codes it may fail with (written from `lake-runtime.md` and `connections.md`, so that the page and the contract say one thing), when a connection is confirmed, **what a passed probe does not tell you** (that a write will
   commit), and a table of what the person sees when it does not work; the runbook links to it. *Not done in S8, and why:* (1) **the first real run of a probe in a container**: the host refuses a plain-HTTP loopback storage endpoint
   (`_url(…, loopback_http=False)` in `connection.py`), so it cannot be driven directly against the fixtures of `compose.lake.yaml` by hand, and the run it was built for goes through the sandbox and the Rust relay, which is
-  the infrastructure of the end-to-end test T035-062 (`e2e_iceberg_writes` has no test yet); a hand run would have meant bypassing what the host refuses on purpose, so it was not made (**G035-094**); (2) ~~a metric of the probe's result on the server~~ — **I was wrong that it was missing:** `lake_probe_checks_total{check,outcome,code}` has existed since S4b (`count_probe_checks`, once per check of a kept result), but no test held it and the runbook did not name it; both are now done (2026-11-10), and what is still not done is a rule and a dashboard for it in the observability files.
-- **G035-094 — The probe has never run in a real container against a real catalog and store (2026-11-09).** Everything between the REST start and the host's answer is tested with a double on one side or the other: the Python host against
+  the infrastructure of the end-to-end test Task 035-062 (`e2e_iceberg_writes` has no test yet); a hand run would have meant bypassing what the host refuses on purpose, so it was not made (**Gap 035-094**); (2) ~~a metric of the probe's result on the server~~ — **I was wrong that it was missing:** `lake_probe_checks_total{check,outcome,code}` has existed since S4b (`count_probe_checks`, once per check of a kept result), but no test held it and the runbook did not name it; both are now done (2026-11-10), and what is still not done is a rule and a dashboard for it in the observability files.
+- **Gap 035-094 — The probe has never run in a real container against a real catalog and store (2026-11-09).** Everything between the REST start and the host's answer is tested with a double on one side or the other: the Python host against
   PyIceberg's real REST client and S3 client but with network doubles (`test_probe_*.py`, `network_doubles.py`), the runner against a scripted host on the real relay socket, the server against a scripted worker. The pieces
   that only a real run shows are the ones no double can: what PyIceberg does with `pageSize=1` against a catalog that ignores it, what a real S3 server answers to the `HEAD`, the list and the bucket request of `STORAGE_ACCESS`
-  (RustFS and a real AWS S3 may differ), the OAuth2 flow against a real token endpoint, and the time of the whole attempt in a container. *Exit condition:* T035-062 (the end-to-end test with the real sandbox, the real relay and the fixtures of
+  (RustFS and a real AWS S3 may differ), the OAuth2 flow against a real token endpoint, and the time of the whole attempt in a container. *Exit condition:* Task 035-062 (the end-to-end test with the real sandbox, the real relay and the fixtures of
   `compose.lake.yaml`), with a probe of the fixture catalog and storage that passes and one case for each closed code that the fixtures can produce.
-  *Still to do:* T035-061 (the metrics), T035-062 (the end to end, which closes G035-094; **G035-095 was decided on 2026-11-10 (option b) and the host and the runner honour it since the change that records this line**); G035-088 to G035-095.
-- **G035-095 — The server lets a development namespace save a plain-`http` storage or token endpoint, and the runner and the host refuse to run it; the fixtures cannot be reached by the host as designed (found while scoping T035-062; 2026-11-10).**
+  *Still to do:* Task 035-061 (the metrics), Task 035-062 (the end to end, which closes Gap 035-094; **Gap 035-095 was decided on 2026-11-10 (option b) and the host and the runner honour it since the change that records this line**); Gap 035-088 to Gap 035-095.
+- **Gap 035-095 — The server lets a development namespace save a plain-`http` storage or token endpoint, and the runner and the host refuse to run it; the fixtures cannot be reached by the host as designed (found while scoping Task 035-062; 2026-11-10).**
   *What is there.* The domain says a connection that reaches something without transport security is **allowed in a development namespace** (`IcebergConfig::requires_development`: a catalog URI over `http`, an OAuth2 token
   endpoint over `http`, an S3 `endpoint` over `http`), and admission lets it through when the namespace is `dev`. The runner's policy (`crates/infra-lake/src/policy.rs`, `an_s3_endpoint_over_plain_http_is_refused_whatever_the_host`,
   `a_token_endpoint_that_is_not_https_is_refused_even_on_the_loopback`) and the host (`connection.py`: `_url(…, loopback_http=False)` for the S3 endpoint and the token endpoint) accept **`http` only for the catalog's address and only on the loopback**
   (`localhost`, `127.0.0.1`, `::1`); everything else is `https`. *What follows.* (1) **A development connection that the server accepts can never run**: with a plain-`http` S3 endpoint or token endpoint the runner refuses it
   before a container is started (`PrepareError::Connection`, a closed failure of the step), so the probe of such a connection is a failed step and not a typed check, and nothing in the save, the Studio or the guide says why; (2) **the
   quickstart cannot be run as written**: scenario 1 names a catalog at `http://iceberg-rest:8181` (not the loopback) and storage at the RustFS endpoint (plain `http`), which both the runner and the host refuse; (3) **the fixtures of
-  `compose.lake.yaml` that the append path needs (RustFS, the REST fixture) are configured for plain `http`**, so the real end-to-end test of T035-062 has no way to reach them with the host as it is: a real S3 endpoint needs TLS the host trusts. This is a
+  `compose.lake.yaml` that the append path needs (RustFS, the REST fixture) are configured for plain `http`**, so the real end-to-end test of Task 035-062 has no way to reach them with the host as it is: a real S3 endpoint needs TLS the host trusts. This is a
   question of transport security and not of test plumbing, so it is **not decided here**. *Options:* (a) **a TLS front for the fixtures and a CA the host trusts for the test** (the image's trust store, or a bundle the operator
   supplies and the connection names): keeps the host strict, costs a test PKI and a trust-configuration surface that is security-sensitive and has no design yet; (b) **let the host accept an `http` storage or token endpoint on the loopback only
   when the runner says the namespace is development** (the runner already carries `development`, and the relay already opens the loopback only then): smallest, and the dev allowance the domain already states becomes true, at the price of one
   flag in the request line and a rule in the host that production never takes; (c) **take the dev allowance away from the server** (refuse a plain-`http` storage or token endpoint at save, as the runner does): makes the contract honest and
-  leaves T035-062 needing (a). *Recommendation:* **(b) with (c) for what (b) does not cover** (a non-loopback `http` host is refused at save), because it makes the three layers agree and gives the end-to-end test its fixtures without a PKI;
-  the flag must be set by the runner from the namespace and never read from the connection. Owner question **O035-010**, below. *Exit condition:* O035-010 answered, then the test that a development connection with an `http` fixture
-  endpoint is probed to `PASSED` in a real container (T035-062), and the save refusing what the runner refuses.
-- **G035-096 — A memory kill whose out-of-memory flag the engine sets late or never is reported as a host that broke (D035-154; 2026-11-15).** On cgroup v2 Docker can miss containerd's out-of-memory event (moby#41929), and `oom_flag_settles` asks for two seconds only. The lake engine then answers `memory_killed: false` for a container that ended alone on SIGKILL, and the supervisor reports a host that broke instead of `ICEBERG_LIMIT_EXCEEDED`, so the attempt may be retried instead of failing on its limit. Closing it needs a fact the engine API does not give (the container cgroup's `memory.events` `oom_kill` count) or an inference from "ended alone on 137 with a memory limit", which D035-153 declined because a script can `kill -9` itself; the inline-code sandbox makes that inference. *Open:* which of the two, and whether the lake engine and the inline sandbox should agree.
-- **D035-151 — A development runner tells the host so, and the host and the runner honour a plain-`http` storage or token endpoint on the loopback (O035-010 answered (b); 2026-11-10).** *Decided by: the owner (OD-2026-11-10-1).* (1) **The runner's policy** (`crates/infra-lake/src/policy.rs`, `endpoint_policy(…, development)`): the S3 endpoint and the OAuth2 token endpoint may be `http` **on the loopback** when `development` is true; an `http` host that is not the loopback is refused in both cases; (2) **the request line** carries `"development": true` (`Request::with_development`, written only when true, a member of the envelope that a body cannot name; the golden `requests/probe-development.json` is held by the Rust builder and parsed by the host); (3) **the runner sets it from its own `development` setting** in `prepare` and `prepare_probe`, the setting the relay already reads to open the loopback; (4) **the host** (`request.py`, `connection.py`, `write.py`, `probe.py`) reads it as a strict boolean, defaults to false, and passes it to `open_connection(…, development=…)`, which lets `_url` accept `http` on the loopback for the S3 endpoint and the token endpoint only then. *Tests, each seen failing first:* 4 of the policy, 3 of the line, 3 of the preparation, 12 of the host (connection, request, and one operation in which the flag reaches the storage client), the shared golden on both sides; the host suite is 1,348 passed. *Not done, and not hidden:* **(i) the server's half is D035-152, right below**; (ii) the real end to end is still T035-062; (iii) the mutation runs that earlier slices of this feature carried were **against the owner's decision OD-2026-11-06-2** and this one has none.
-- **D035-152 — The server refuses, at save, a plain-`http` address that is not the loopback (the second half of O035-010 answered (b); 2026-11-10).** *Decided by: the owner's "B", read together with the recommendation it answered; the owner may correct it.* **The rule is for saving and not for reading.** `ConnectionConfig::iceberg` (the save, used by the API) now runs `IcebergConfig::validate_saved`, which adds to `validate` that every catalog address, token endpoint and S3 or GCS endpoint over plain `http` names `localhost`, `127.0.0.1` or `::1` (the host's own set, which is stricter than the policy's `127.0.0.0/8`); the store reads with `ConnectionConfig::iceberg_stored` (`validate` alone), so **a revision that an earlier build saved with another host stays readable** and still says it is for development only. *A mistake of mine that the gate caught:* the first version put the rule in `http_uri`, which the read path also goes through, so such a revision became `stored database connection settings violates a domain invariant` (a 500 on a listing, an admission or a replay); a unit test of the store failed, and `a_revision_stored_before_plain_http_named_the_loopback_stays_readable` reproduces it (seen failing first) and now passes. The refusal is `LakeConfigError::PlainHttpOutsideLoopback`, reason `PLAIN_HTTP_OUTSIDE_LOOPBACK`, with its advice in `api-http`; the check comes after the credential check, so a credential in a URI is still that. Before this a development namespace could save `http://catalog.local:8181` and nothing could run it. *Tests:* the domain's (seen failing first: the non-loopback catalog was accepted), the API's per-reason advice (seen failing first: it fell back to the generic one), the body-to-error test of the DTO (**written after the code, not seen failing first**), and the two tests that used `http://catalog.local:8181` now use `http://localhost:8181`. *Not changed, and noted:* the Studio's own URL rule (it allows any `http` host in a development namespace) now meets the server's refusal and shows its advice; the rule is not copied into the form. *Not verified by running:* `tests/integration/database-connections` (it needs the whole scenario; run in the gate of the change).
-- **D035-153 — The lake engine asks again for the memory flag of a container that ended by itself on a SIGKILL (a flake of `end_reads_the_memory_flag_before_it_removes_the_container` on the CI's Linux; 2026-11-14).** *Decided by: me, as a bug fix; no behaviour the owner chose changes.* **The defect:** `LakeEngine::end` (and the one-shot `run`) read `OOMKilled` once, as soon as the container had stopped. The engine sets that flag from an event that can come a moment after the one that says the container stopped, so a memory kill could be reported as `memory_killed: false`, which the supervisor reads as a host that broke instead of `ICEBERG_LIMIT_EXCEEDED`. It was seen once in CI run 43545147630 (`EndedContainer { existed: true, memory_killed: false, confirmed: true }`), and the same suite had passed on the previous head with the same lake code. The inline-code sandbox already handled the race (`oom_flag_settles` in `crates/infra-sandbox/src/docker.rs`, two seconds at most); the lake engine did not. **The fix:** `oom_flag_settles` is a crate function both use, and the lake engine calls it only when `ask_again_for_the_memory_flag` holds: the container ended by itself (the engine answered the kill with 409, not running; in `run`, it did not time out), has stopped, ended on 137, and the flag is not set. **No inference is made** (unlike the inline sandbox's `ended_alone`): if the flag never comes, the answer stays no. *Tests:* `memory_flag_tests::only_a_container_that_ended_alone_on_a_sigkill_without_the_flag_is_asked_again` (written with the code, not seen failing first: the function is new) and `lifecycle::a_container_that_kills_itself_is_not_a_memory_kill` (a container that ends on `kill -9 $$` goes through the new path and stays not a memory kill). *Not proven, and said:* the race itself cannot be forced against a real engine, so the fix is shown by the path it adds and by the CI no longer losing the flag, not by a test that was red first. Locally (Docker Desktop 29.9.3) `integration_iceberg_writes` is 50 passed and 1 failed: `isolation::an_attempt_container_reaches_neither_the_network_nor_the_metadata_service_nor_the_engine` sees the tunnel devices (`gre0`, `sit0`, …) that this kernel creates in every network namespace. That is the local engine, not this change, and the test passes in CI.
-- **D035-154 — The memory-kill case of the lake lifecycle suite waits for the engine to show the flag before it tests the order of read and remove (the flake came back after D035-153, CI run 43751966667 on PR 226; 2026-11-15).** *Decided by: me, as a test fix; no behaviour changes.* **What was seen:** after D035-153, `end_reads_the_memory_flag_before_it_removes_the_container` failed again with `EndedContainer { existed: true, memory_killed: false, confirmed: true }`, on a head whose lake code had passed the run before. So the engine did not set `OOMKilled` within the two seconds `oom_flag_settles` asks for, or not at all: on cgroup v2 Docker sets the flag from containerd's out-of-memory event, which Docker's own test of it (`TestInspectOomKilledTrue`) shows can be missed (moby#41929). **The fix:** the case holds what it is about, the order: it asks the engine itself (up to ten seconds) until it shows the flag, checks that the container ended on 137, and only then calls `end`, which must report the kill. A container whose flag the engine never shows is not this case's to judge, and another one is made, at most three; if none shows it, the case fails and names them. The product is unchanged and makes **no inference** (D035-153): such a kill stays reported as a host that broke (G035-096). *Tests:* the case itself; it cannot be made red on demand against a real engine, since the missing event cannot be forced (said, as in D035-153).
-- **O035-010 — ANSWERED 2026-11-10: (b)** (OD-2026-11-10-1 in `docs/project/owner-decisions.md`; the owner wrote "B", read together with the recommendation that the server also refuses a non-loopback `http` host at save). Which layer owns the development allowance for a plain-`http` storage or token endpoint: the host and the runner (so the server's allowance becomes true, G035-095 option b), the server (so it refuses at save, option c), or a
+  leaves Task 035-062 needing (a). *Recommendation:* **(b) with (c) for what (b) does not cover** (a non-loopback `http` host is refused at save), because it makes the three layers agree and gives the end-to-end test its fixtures without a PKI;
+  the flag must be set by the runner from the namespace and never read from the connection. Owner question **Owner question 035-010**, below. *Exit condition:* Owner question 035-010 answered, then the test that a development connection with an `http` fixture
+  endpoint is probed to `PASSED` in a real container (Task 035-062), and the save refusing what the runner refuses.
+- **Gap 035-096 — A memory kill whose out-of-memory flag the engine sets late or never is reported as a host that broke (Decision 035-154; 2026-11-15).** On cgroup v2 Docker can miss containerd's out-of-memory event (moby#41929), and `oom_flag_settles` asks for two seconds only. The lake engine then answers `memory_killed: false` for a container that ended alone on SIGKILL, and the supervisor reports a host that broke instead of `ICEBERG_LIMIT_EXCEEDED`, so the attempt may be retried instead of failing on its limit. Closing it needs a fact the engine API does not give (the container cgroup's `memory.events` `oom_kill` count) or an inference from "ended alone on 137 with a memory limit", which Decision 035-153 declined because a script can `kill -9` itself; the inline-code sandbox makes that inference. *Open:* which of the two, and whether the lake engine and the inline sandbox should agree.
+- **Decision 035-151 — A development runner tells the host so, and the host and the runner honour a plain-`http` storage or token endpoint on the loopback (Owner question 035-010 answered (b); 2026-11-10).** *Decided by: the owner (Owner decision 2026-11-10-1).* (1) **The runner's policy** (`crates/infra-lake/src/policy.rs`, `endpoint_policy(…, development)`): the S3 endpoint and the OAuth2 token endpoint may be `http` **on the loopback** when `development` is true; an `http` host that is not the loopback is refused in both cases; (2) **the request line** carries `"development": true` (`Request::with_development`, written only when true, a member of the envelope that a body cannot name; the golden `requests/probe-development.json` is held by the Rust builder and parsed by the host); (3) **the runner sets it from its own `development` setting** in `prepare` and `prepare_probe`, the setting the relay already reads to open the loopback; (4) **the host** (`request.py`, `connection.py`, `write.py`, `probe.py`) reads it as a strict boolean, defaults to false, and passes it to `open_connection(…, development=…)`, which lets `_url` accept `http` on the loopback for the S3 endpoint and the token endpoint only then. *Tests, each seen failing first:* 4 of the policy, 3 of the line, 3 of the preparation, 12 of the host (connection, request, and one operation in which the flag reaches the storage client), the shared golden on both sides; the host suite is 1,348 passed. *Not done, and not hidden:* **(i) the server's half is Decision 035-152, right below**; (ii) the real end to end is still Task 035-062; (iii) the mutation runs that earlier slices of this feature carried were **against the owner's Owner decision 2026-11-06-2** and this one has none.
+- **Decision 035-152 — The server refuses, at save, a plain-`http` address that is not the loopback (the second half of Owner question 035-010 answered (b); 2026-11-10).** *Decided by: the owner's "B", read together with the recommendation it answered; the owner may correct it.* **The rule is for saving and not for reading.** `ConnectionConfig::iceberg` (the save, used by the API) now runs `IcebergConfig::validate_saved`, which adds to `validate` that every catalog address, token endpoint and S3 or GCS endpoint over plain `http` names `localhost`, `127.0.0.1` or `::1` (the host's own set, which is stricter than the policy's `127.0.0.0/8`); the store reads with `ConnectionConfig::iceberg_stored` (`validate` alone), so **a revision that an earlier build saved with another host stays readable** and still says it is for development only. *A mistake of mine that the gate caught:* the first version put the rule in `http_uri`, which the read path also goes through, so such a revision became `stored database connection settings violates a domain invariant` (a 500 on a listing, an admission or a replay); a unit test of the store failed, and `a_revision_stored_before_plain_http_named_the_loopback_stays_readable` reproduces it (seen failing first) and now passes. The refusal is `LakeConfigError::PlainHttpOutsideLoopback`, reason `PLAIN_HTTP_OUTSIDE_LOOPBACK`, with its advice in `api-http`; the check comes after the credential check, so a credential in a URI is still that. Before this a development namespace could save `http://catalog.local:8181` and nothing could run it. *Tests:* the domain's (seen failing first: the non-loopback catalog was accepted), the API's per-reason advice (seen failing first: it fell back to the generic one), the body-to-error test of the DTO (**written after the code, not seen failing first**), and the two tests that used `http://catalog.local:8181` now use `http://localhost:8181`. *Not changed, and noted:* the Studio's own URL rule (it allows any `http` host in a development namespace) now meets the server's refusal and shows its advice; the rule is not copied into the form. *Not verified by running:* `tests/integration/database-connections` (it needs the whole scenario; run in the gate of the change).
+- **Decision 035-153 — The lake engine asks again for the memory flag of a container that ended by itself on a SIGKILL (a flake of `end_reads_the_memory_flag_before_it_removes_the_container` on the CI's Linux; 2026-11-14).** *Decided by: me, as a bug fix; no behaviour the owner chose changes.* **The defect:** `LakeEngine::end` (and the one-shot `run`) read `OOMKilled` once, as soon as the container had stopped. The engine sets that flag from an event that can come a moment after the one that says the container stopped, so a memory kill could be reported as `memory_killed: false`, which the supervisor reads as a host that broke instead of `ICEBERG_LIMIT_EXCEEDED`. It was seen once in CI run 43545147630 (`EndedContainer { existed: true, memory_killed: false, confirmed: true }`), and the same suite had passed on the previous head with the same lake code. The inline-code sandbox already handled the race (`oom_flag_settles` in `crates/infra-sandbox/src/docker.rs`, two seconds at most); the lake engine did not. **The fix:** `oom_flag_settles` is a crate function both use, and the lake engine calls it only when `ask_again_for_the_memory_flag` holds: the container ended by itself (the engine answered the kill with 409, not running; in `run`, it did not time out), has stopped, ended on 137, and the flag is not set. **No inference is made** (unlike the inline sandbox's `ended_alone`): if the flag never comes, the answer stays no. *Tests:* `memory_flag_tests::only_a_container_that_ended_alone_on_a_sigkill_without_the_flag_is_asked_again` (written with the code, not seen failing first: the function is new) and `lifecycle::a_container_that_kills_itself_is_not_a_memory_kill` (a container that ends on `kill -9 $$` goes through the new path and stays not a memory kill). *Not proven, and said:* the race itself cannot be forced against a real engine, so the fix is shown by the path it adds and by the CI no longer losing the flag, not by a test that was red first. Locally (Docker Desktop 29.9.3) `integration_iceberg_writes` is 50 passed and 1 failed: `isolation::an_attempt_container_reaches_neither_the_network_nor_the_metadata_service_nor_the_engine` sees the tunnel devices (`gre0`, `sit0`, …) that this kernel creates in every network namespace. That is the local engine, not this change, and the test passes in CI.
+- **Decision 035-154 — The memory-kill case of the lake lifecycle suite waits for the engine to show the flag before it tests the order of read and remove (the flake came back after Decision 035-153, CI run 43751966667 on PR 226; 2026-11-15).** *Decided by: me, as a test fix; no behaviour changes.* **What was seen:** after Decision 035-153, `end_reads_the_memory_flag_before_it_removes_the_container` failed again with `EndedContainer { existed: true, memory_killed: false, confirmed: true }`, on a head whose lake code had passed the run before. So the engine did not set `OOMKilled` within the two seconds `oom_flag_settles` asks for, or not at all: on cgroup v2 Docker sets the flag from containerd's out-of-memory event, which Docker's own test of it (`TestInspectOomKilledTrue`) shows can be missed (moby#41929). **The fix:** the case holds what it is about, the order: it asks the engine itself (up to ten seconds) until it shows the flag, checks that the container ended on 137, and only then calls `end`, which must report the kill. A container whose flag the engine never shows is not this case's to judge, and another one is made, at most three; if none shows it, the case fails and names them. The product is unchanged and makes **no inference** (Decision 035-153): such a kill stays reported as a host that broke (Gap 035-096). *Tests:* the case itself; it cannot be made red on demand against a real engine, since the missing event cannot be forced (said, as in Decision 035-153).
+- **Owner question 035-010 — ANSWERED 2026-11-10: (b)** (Owner decision 2026-11-10-1 in `docs/project/owner-decisions.md`; the owner wrote "B", read together with the recommendation that the server also refuses a non-loopback `http` host at save). Which layer owns the development allowance for a plain-`http` storage or token endpoint: the host and the runner (so the server's allowance becomes true, Gap 035-095 option b), the server (so it refuses at save, option c), or a
   TLS front for the fixtures and a CA the host trusts (option a)? *Recommendation: (b), with the server also refusing a non-loopback `http` host at save.* It is a transport-security rule, so the answer is the owner's; `Decided by: delegate`
   does not extend to widening what the sandboxed host may open. *Cost of (b):* the host has a rule that production must never take, held by a flag the runner sets. *Cost of (c) alone:* the end-to-end test needs (a). *Cost of (a):* a test PKI
   and a trust surface for the host.
-- **G035-093 — What the start of a probe does not do, and a reader should know (the review of slice S6c; 2026-11-09).** (a) **A probe that is stuck is released by the scheduler, not by the start:** `finished_at` is set when the run ends,
+- **Gap 035-093 — What the start of a probe does not do, and a reader should know (the review of slice S6c; 2026-11-09).** (a) **A probe that is stuck is released by the scheduler, not by the start:** `finished_at` is set when the run ends,
   and a probe nobody leases ends at its 30 s deadline by the sweep of overdue runs, so a stopped scheduler leaves a probe in flight and the connection and revision cannot be probed again until it runs. A SQL probe that stuck
   used to hurt only itself. **What ends a probe is tested for the success, the failure of the step and a cancel** (a cancelled probe that no runner took ends at once as `CANCELLED` and frees its connection and revision: `lake_probe_start.rs`, `released_by_a_cancel`, killed by a mutation; 2026-11-09) **and not for the deadline**, which the sweep of the scheduler ends and that scenario does not run (INFERRED); (b) **the `409` is not audited and not counted as a
   denial**, as the other conflicts and quota refusals are not; the metric `database_executions_total{outcome="refused"}` moves; (c) **at the active-run limit the caller gets the limit and not the conflict**, because the

@@ -84,14 +84,14 @@ Final checkpoint rerun: both feature tests passed, including current-role metada
 - Axe checks at widths 320, 768, 1024 and 1440 reported no selected WCAG A/AA violations. The page did not overflow horizontally. Keyboard traversal reached Save; Escape restored focus to the secret action. No page errors or unexpected console warnings/errors; the one aborted resource is intentional fault injection. This is automated accessibility coverage, not a full manual audit.
 - Screenshots were generated under `frontend/e2e/test-results/database-connections-*/` and visually inspected at 320 and 1440. The first view showed an unnecessarily tall form; the final layout groups target and credential fields and collapses optional CA settings. The browser test passed again after that change.
 
-The separate browser harness sets `STUDIO_DATABASE_CONNECTIONS=1`; the existing workflow-only harness does not discover this journey because it does not start OpenBao. CI wiring of the complete feature remains T017-025. Probe, database workflow steps, ad hoc execution, result view and five-SDK support remain pending.
+The separate browser harness sets `STUDIO_DATABASE_CONNECTIONS=1`; the existing workflow-only harness does not discover this journey because it does not start OpenBao. CI wiring of the complete feature remains Task 017-025. Probe, database workflow steps, ad hoc execution, result view and five-SDK support remain pending.
 # Managed database IR checkpoint — 2026-10-17
 
 - `cargo test -p sagat-infra-ir -p sagat-domain --tests`: 383 passed, 0 failed, 0 ignored across 20 targets; then `cargo test -p sagat-domain --test database_connections`: 4 passed after adding cache-weight/policy-mutation coverage (one additional test).
 - `cargo clippy -p sagat-domain -p sagat-application -p sagat-infra-ir --lib -- -D warnings`: passed.
 - `python3 scripts/check-architecture.py`, `cargo fmt --all`, `git diff --check`: passed.
 - Initial red tests rejected the unsupported database node and exposed ordinary reserved-activity forgery. Both pass with the typed node metadata and domain guard. Six IR tests cover lossless values/shared fixture, write safety overrides, reserved names, canary redaction, expression syntax, UTF-8 byte ceilings and invalid tagged values.
-- Domain cache weight includes SQL/parameter bytes. Writes carry existing high-risk/irreversible semantics and one attempt. No SQL or network operation executes in the codec/domain. Ordinary leasing explicitly excludes managed nodes; dedicated admission/executor capability work remains T017-012..017, and five-SDK consumption remains T017-018..019.
+- Domain cache weight includes SQL/parameter bytes. Writes carry existing high-risk/irreversible semantics and one attempt. No SQL or network operation executes in the codec/domain. Ordinary leasing explicitly excludes managed nodes; dedicated admission/executor capability work remains Task 017-012..017, and five-SDK consumption remains Task 017-018..019.
 
 # Connection admission checkpoint — 2026-10-17
 
@@ -99,7 +99,7 @@ The separate browser harness sets `STUDIO_DATABASE_CONNECTIONS=1`; the existing 
 - After adding target-namespace promotion and AlreadyActive revalidation, `cargo test -p sagat-tests --test integration_database_connections --test integration_gitops_versioning -- --nocapture`: 2 + 35 passed, 0 failed/ignored. Promotion fails until the target has its own OpenBao secret/connection; replay fails after the target is paused.
 - `cargo test -p sagat-application --test definition_service`: 39 passed. `cargo check --workspace --all-targets`: passed after updating three older ServeConfig fixtures for the optional OpenBao field and two storage-test publication calls for the typed definition argument.
 - Safe internal `DatabaseUnavailable`/`DatabaseLimit` failures distinguish a denied managed child from a vanished parent reservation; the former durably fails the parent step with `DATABASE_UNAVAILABLE`. API misses remain opaque. Publication/start/promotion/trigger/child denials use bounded `database.denied` audits. Admission emits a skip-all trace and closed-label counter/duration; it performs no external/provider I/O.
-- The shared creation transaction covers current callers; final ad hoc/probe evidence awaits T017-016. Managed leasing/capabilities and actual SQL execution remain pending and are not claimed by these tests.
+- The shared creation transaction covers current callers; final ad hoc/probe evidence awaits Task 017-016. Managed leasing/capabilities and actual SQL execution remain pending and are not claimed by these tests.
 
 
 # Managed capability checkpoint — 2026-10-17
@@ -109,8 +109,8 @@ The separate browser harness sets `STUDIO_DATABASE_CONNECTIONS=1`; the existing 
 - `cargo test -p sagat-tests --test integration_security_multitenancy`: 95 passed, including exhaustive storage classification and ALWAYS-trigger checks. `contract_grpc_security_multitenancy`: 10 passed. `contract_grpc_durable_execution`: 62 passed initially; its one failure was a stale expected negotiated minor (4 instead of 5), corrected and rerun individually: 1 passed, 62 filtered. No claim that the full 63-test target was rerun after that expectation change.
 - `cargo test -p sagat-infra-ir --test database -p sagat-api-grpc --test compatibility`: 7 + 2 passed. The compatibility test passed against the previous baseline before the additive baseline was regenerated; regeneration ran its 2 tests successfully. Domain identity tests: 28 passed (the new role test failed before the role existed).
 - `cargo check --workspace --all-targets`, Studio generated-client refresh/typecheck, architecture check (22 crates), formatting/diff checks and focused library clippy passed during the checkpoint. The final feature delivery still needs the full SDK/browser/runtime gates.
-- Independent read-only review via the `code-review-and-quality` skill found one required issue: managed results were reachable before credential-field scanning. It is fixed with explicit checkpoint guards: managed completion and blob writes are refused; failures accept only fixed `WORKER_ERROR`/`OUTCOME_UNKNOWN`, and the transport discards safe messages. Regression tests exercise attempted credential disclosure through completion, failure code and blob admission. This is a temporary closed gate, not a finished database result path. T017-017 must replace it with tested pin-based field scanning before activating the SQL runner.
-- The protocol/storage capability is implemented. Customer SQL, target network/TLS enforcement, physical executor isolation, configurable policy ceilings, provider cleanup and complete results remain pending T017-014..025.
+- Independent read-only review via the `code-review-and-quality` skill found one required issue: managed results were reachable before credential-field scanning. It is fixed with explicit checkpoint guards: managed completion and blob writes are refused; failures accept only fixed `WORKER_ERROR`/`OUTCOME_UNKNOWN`, and the transport discards safe messages. Regression tests exercise attempted credential disclosure through completion, failure code and blob admission. This is a temporary closed gate, not a finished database result path. Task 017-017 must replace it with tested pin-based field scanning before activating the SQL runner.
+- The protocol/storage capability is implemented. Customer SQL, target network/TLS enforcement, physical executor isolation, configurable policy ceilings, provider cleanup and complete results remain pending Task 017-014..025.
 
 # PostgreSQL target adapter checkpoint — 2026-10-17
 
@@ -122,7 +122,7 @@ The separate browser harness sets `STUDIO_DATABASE_CONNECTIONS=1`; the existing 
 - Independent read-only review found missing destination-port enforcement. Fixed with bounded deployment/namespace destination scopes (CIDRs and ports); disallowed ports fail before DNS. Tests cover both namespace and operator restrictions. The review found no other high-confidence required driver issue; root review additionally caught the SQL-parser logging issue above.
 - Fresh sessions close after each attempt; there is no idle session/credential cache. This implements the finite connection/idle bounds without promising warm-pool reuse. The adapter is not wired into control-plane/scheduler processes. The isolated runner, retained fixed probe, result validation/scanning/disclosure, SDK/UI execution and deployment evidence remain pending. Managed result storage gates are still closed. The new credential codec is a shared strict decoder with initial raw/JSON-escaped detection; encoded/binary scanning is not claimed complete yet.
 
-### T017-017 result disclosure — verified checkpoint
+### Task 017-017 result disclosure — verified checkpoint
 
 Added the dedicated namespace/run/node endpoint, current-role recheck after bounded
 object I/O, committed provenance, EOF/digest/type validation and synchronous audit
@@ -153,9 +153,9 @@ Final evidence for this checkpoint:
 - Feature integration target clippy (`-p sagat-tests --test integration_database_connections -- -D warnings`): passed.
 - Studio `check:api` and `typecheck`: passed. Architecture check: 23 crates passed. Formatting and diff whitespace: passed.
 
-The full feature is still incomplete. T017-015/016 runner/ad hoc/probe, all-five SDK execution, Studio execution/results, deployment, cleanup/restore and final fault/performance gates remain pending.
+The full feature is still incomplete. Task 017-015/016 runner/ad hoc/probe, all-five SDK execution, Studio execution/results, deployment, cleanup/restore and final fault/performance gates remain pending.
 
-### T017-015 isolated runner — 2026-10-17
+### Task 017-015 isolated runner — 2026-10-17
 
 Added the separate `database-runner` process and operator policy file, authenticated
 protocol-1.5 sessions, scoped capability decoding, per-attempt policy reload, typed
@@ -188,11 +188,11 @@ Actual evidence:
 
 See `docs/runbooks/database-runner.md` for exact configuration and reproduction.
 The process enforces local destination/resource policies; actual container/network
-isolation is still a T017-023 deployment gate. Ad hoc/probe admission, five SDKs,
+isolation is still a Task 017-023 deployment gate. Ad hoc/probe admission, five SDKs,
 Studio execution/results, cleanup/restore and final gates remain incomplete.
 
 
-### T017-018/019 five SDK builders and real execution — 2026-10-17
+### Task 017-018/019 five SDK builders and real execution — 2026-10-17
 
 Added public managed database builders in TypeScript, Go, Python, C# and Java;
 explicit literal/expression parameters, scoped connection references, bounded
@@ -240,7 +240,7 @@ Studio execution/results, deployment isolation, cleanup/restore and final featur
 regression/fault gates remain pending.
 
 
-## 2026-10-17 — retained ad hoc executions and fixed probes (T017-012/014/016)
+## 2026-10-17 — retained ad hoc executions and fixed probes (Task 017-012/014/016)
 
 - Added private immutable definitions indexed by tenant/namespace/actor/canonical digest. Internal
   workflows remain inactive and absent from normal definition/version/publication APIs. Existing
@@ -295,7 +295,7 @@ retain the same transaction and lock order. No UPDATE privileges were added.
 - Independent review of the functions and all call sites found no Required/Critical
   findings; the reviewer did not run tests.
 
-## 2026-10-17 — Studio managed authoring, execution and results (T017-021/022)
+## 2026-10-17 — Studio managed authoring, execution and results (Task 017-021/022)
 
 - Registered the canonical database node in the existing visual editor, with a namespace catalog
   picker, revision, query/write choice, SQL, typed bindings and limits. Nested expression bindings
@@ -341,7 +341,7 @@ retain the same transaction and lock order. No UPDATE privileges were added.
 Final checks for this Studio checkpoint: **1,133 tests passed** across **82 files** (22.75 s),
 TypeScript typecheck and ESLint passed, and Clippy with `-D warnings` passed for the HTTP crate and
 both modified Rust integration/browser targets. The final bounded error path has its focused unit
-coverage above; full deployment/SDK/crash gates remain T017-023/024/025.
+coverage above; full deployment/SDK/crash gates remain Task 017-023/024/025.
 
 ## Current database policies and driver discovery — 2026-10-17
 
@@ -364,12 +364,12 @@ coverage above; full deployment/SDK/crash gates remain T017-023/024/025.
   Includes a dispatched write whose result is refused after lowering the current result bound:
   no output retained, expired lease settled to MANUAL_REVIEW, step.needs_review journal, attempt=1,
   no new task and journal/projection consistency. A previously retained authorized result remains
-  readable. This tests server settlement; the separate process-crash drill remains T017-024.
+  readable. This tests server settlement; the separate process-crash drill remains Task 017-024.
 - `cargo test -p sagat-domain --locked`: 312 tests passed across 15 targets, including positive
   policy bounds, zero-count semantics, scopes/units and compatibility defaults.
 - `cargo test -p sagat-tests --test integration_security_multitenancy quota --locked`: 28 passed,
   67 filtered out, 7.98 seconds. Initial run exposed the expected-list expansion and missing storage
-  classification for private-definition actor/digest and run origin from T017-016. Added concrete
+  classification for private-definition actor/digest and run origin from Task 017-016. Added concrete
   protected bounds/owner evidence; the exhaustive catalog/trigger check now passes.
 - OpenAPI lint passes with the existing seven tag-description warnings. Architecture passes for
   24 crates. Independent read-only review found no Required/Critical policy/discovery issue and
@@ -401,7 +401,7 @@ coverage above; full deployment/SDK/crash gates remain T017-023/024/025.
 - Existing ordinary raw/JSON-escaped UTF-8 scanning scope is unchanged; managed result scanning/pins remain separate. Deployment and remaining recovery/final gates are still open.
 
 
-## Deployment and workload identities — T017-023
+## Deployment and workload identities — Task 017-023
 
 - Built actual control-plane, execution-engine, development IdP and database-runner Docker
   targets. The runner image contains its executable, CA roots and non-root account; deployment
@@ -440,7 +440,7 @@ coverage above; full deployment/SDK/crash gates remain T017-023/024/025.
   cluster certificates, storage class and private CIDRs remain deployment-specific inputs.
 
 
-## Recovery, key replacement and process crash — T017-024
+## Recovery, key replacement and process crash — Task 017-024
 
 - `integration_database_runner`: the real process was SIGKILLed after PostgreSQL confirmed
   its insert and before the proxy forwarded CompleteStep. After the actual eight-second
@@ -465,7 +465,7 @@ coverage above; full deployment/SDK/crash gates remain T017-023/024/025.
   was applied: settle pending intents while reconciliation/cleanup remain available, then stop
   every writer and suspend cleanup before taking the recovery point.
 
-## Final delivery gates — T017-025
+## Final delivery gates — Task 017-025
 
 Closed locally on 2026-10-17. All required assertions have passing evidence. Results below
 distinguish the complete first pass from focused reruns; no failed command is described as green.
@@ -562,7 +562,7 @@ and a restarted runner with no repeat of that effect.
   storage/routes and protected backups. The real Kubernetes auth/network proof and same-cluster
   restore scope are described above. No production rollout, new-cluster force-restore proof,
   dynamic database accounts, Kafka target or exactly-once external effect is claimed.
-- All tasks T017-001..025 are complete. [Traceability](traceability.md), the
+- All Task 017-001..025 are complete. [Traceability](traceability.md), the
   [UI guide](../../guides/managed-database-executions.md),
   [SDK guide](../../guides/managed-database-sdk.md) and
   [recovery runbook](../../runbooks/database-recovery.md) describe the delivered behavior.
@@ -571,16 +571,16 @@ and a restarted runner with no repeat of that effect.
 
 Feature 017 was built on `6ede1c78` and merged into the feature-014 base of `develop`
 (`9a57861b`) on `feature/017-database-connections-integration`; the 30 original commits are
-kept in history. Numbers D600+/G600+/O600+ were taken after scanning every local and remote
-branch (highest in use: D527, G526, O501), so they cannot clash. Nothing of feature 016 payload
+kept in history. Numbers Decision 600+/G600+/O600+ were taken after scanning every local and remote
+branch (highest in use: Decision 527, Gap 526, Owner question 501), so they cannot clash. Nothing of feature 016 payload
 classification, of the 014 follow-up runtime work or of `tasks/project-completion` was taken;
 `feature/016-project-completion` was only read, to see how its author resolved the same conflicts
-(its migration numbers were reused so the open branches agree, see D602).
+(its migration numbers were reused so the open branches agree, see Decision 602).
 
 ### Decisions
 
-- **D600 — worker protocol.** `1.5` stays the scoped execution identity of feature 014
-  (ADR-0030, ADR-0032). Managed database capabilities are `1.6`, a superset of `1.5`. The ceiling a
+- **Decision 600 — worker protocol.** `1.5` stays the scoped execution identity of feature 014
+  (Architecture decision 0030, Architecture decision 0032). Managed database capabilities are `1.6`, a superset of `1.5`. The ceiling a
   session may negotiate is `protocol_ceiling(role, scoped_store, database_store)`: a store that
   proves only the database path leaves ordinary workers at `1.4`; scoped without database gives
   `1.5`; both give `1.6`; the `database-runner` machine role, which handles root work only,
@@ -590,14 +590,14 @@ classification, of the 014 follow-up runtime work or of `tasks/project-completio
   default stays `1.5`; a managed lease still needs the runner role, a current binding and `1.6`.
   The runner registers and expects `1.6`. Conformance: `protocol-negotiation` (offer `1.9`
   is served at `1.6`) and `database-connections` (ordinary SDK workers pinned at `1.4`).
-- **D601 — a managed database node is root-only.** `step_database_credentials` keeps a
+- **Decision 601 — a managed database node is root-only.** `step_database_credentials` keeps a
   `instance_path_nodes/indices` pair that a CHECK forces empty, the executor ownership and
   credential pin are addressed by root node, and the runner refuses a lease whose instance path
   is not empty. The domain therefore rejects (`INVALID_DATABASE_NODE`) a database node in a loop or
   collection body (the schema does not even know the node type in a body), a database node in a
   definition that also has a `forEach`, `while` or `repeatUntil` node, and one with a continuation
-  policy. Help text and `docs/quickstarts/errors.md` say so. See G600.
-- **D602 — migrations.** The seven 017 migrations sort after develop's latest
+  policy. Help text and `docs/quickstarts/errors.md` say so. See Gap 600.
+- **Decision 602 — migrations.** The seven 017 migrations sort after develop's latest
   (`20261122000000_steps_open_index`): `20261122000100_openbao_secrets` and
   `20261123000000_database_connections` ... `20261128000000_secret_cleanup`, up/down pairs
   kept. The names and the six later versions equal those the other open branches already
@@ -606,34 +606,34 @@ classification, of the 014 follow-up runtime work or of `tasks/project-completio
   the step credential pin is keyed by the root instance path; `database_policies` keeps
   `iteration_concurrency` in the quota ceiling CHECK that `iteration_capacity_quota` had added
   (it dropped it, so the iteration ceiling could not be stored), up and down.
-- **D603 — ADR number.** 017's ADR-0033 collided with develop's ADR-0033 (payload classification).
+- **Decision 603 — ADR number.** 017's Architecture decision 0033 collided with develop's Architecture decision 0033 (payload classification).
   It is `ADR-0035-database-connections-and-managed-execution`, like on the other open branches;
   every link and code comment was updated.
-- **D604 — secret pools with OpenBao.** The worker pools of a secret (feature 009 G48, merged
+- **Decision 604 — secret pools with OpenBao.** The worker pools of a secret (feature 009 G48, merged
   after 017 was written) are part of the durable provider intent, bound by its HMAC, applied
   in the activation transaction and audited; `put_with_pools` exists on the managed service. The
   HTTP `pools` field works for both authorities.
-- **D605 — report fence.** A failure that acknowledges a cancellation (`CANCELLED`, not
+- **Decision 605 — report fence.** A failure that acknowledges a cancellation (`CANCELLED`, not
   retryable) of a step with declared secrets is judged on lease and attempt when its code is
   scanned; every other failure and every completion keeps the full fence (a cancellation during
   provider I/O still discards the report).
-- **D606 — run creation order.** A retained ad hoc definition is created before the declared
+- **Decision 606 — run creation order.** A retained ad hoc definition is created before the declared
   state of the version is read back (014 verifies it), in the same transaction.
 
 ### Gaps and owner question
 
-- **G600** — managed database nodes cannot yet run inside loop or collection bodies, or in a
-  definition with a continuation policy (D601). Needs scoped credential pins and executor
+- **Gap 600** — managed database nodes cannot yet run inside loop or collection bodies, or in a
+  definition with a continuation policy (Decision 601). Needs scoped credential pins and executor
   ownership.
-- **G601** — the five SDK builders do not pre-check D601; the server refuses it at publication
+- **Gap 601** — the five SDK builders do not pre-check Decision 601; the server refuses it at publication
   with `INVALID_DATABASE_NODE`.
-- **G602** — `approval-chain` originally observed an unstable successor `runVersion` directly
+- **Gap 602** — `approval-chain` originally observed an unstable successor `runVersion` directly
   after the head change. The 2026-10-25 release-gate correction below explains and removes that
   scenario race; it does not change server query or continuation semantics.
-- **G603** — the `database_policies` fix changes the content of a migration other open branches
+- **Gap 603** — the `database_policies` fix changes the content of a migration other open branches
   carry unchanged; they must take the same two lines (up and down).
-- **O600** — does the owner want managed database operations inside loop and collection bodies
-  (G600)? It changes the executor ownership model and needs a plan of its own.
+- **Owner question 600** — does the owner want managed database operations inside loop and collection bodies
+  (Gap 600)? It changes the executor ownership model and needs a plan of its own.
 
 ### What was run on the merged tree
 
@@ -647,7 +647,7 @@ Machine: shared, load average 18-30 during most runs; Docker is the `sagat-remai
 | `cargo test --workspace --locked --no-fail-fast` (the CI command, final tree, runner binary built first) | **3132 passed, 1 failed, 57 ignored**. The failure is `cron::a_schedule_missed_while_nobody_was_looking_fires_once_and_not_for_every_time_it_missed`: the assertion allows a wait of `0.0..=60.5` s for an every-minute schedule and saw `-0.0345`, i.e. the minute boundary passed between the dispatch and the read under load. The events cron code is not touched by 017; `integration_events_webhooks_messaging` alone then passed 111/111 |
 | `integration_database_connections` (3) and `integration_database_runner` (1, the isolated process; the measurement test stays `--ignored`) | pass, also with `SAGAT_TEST_AS_RUNTIME_ROLE=1` |
 | runtime-role sweep: `integration_database_connections`, `integration_database_runner`, `integration_platform_foundation`, `integration_workflow_primitives`, `integration_durable_execution`, `integration_security_multitenancy` | all pass except two `integration_workflow_primitives` tests that hit `No space left on device` while migrating (the Colima VM, shared with other sessions); both pass alone as the runtime role (2/2) |
-| `sdk_conformance`, all 54 scenarios x 5 languages | first run: `database-connections` (the five workers reported 1.5; scenario now pinned to 1.4 like the other root-work scenarios) and `approval-chain` (TypeScript only, G602) failed; both pass on rerun; `protocol-negotiation` was blessed after reading the diff (offer 1.9 -> 1.6, and the merge had put the 017 accepted-version change on the wrong worker: `start-current` is 1.4) and passes unblessed |
+| `sdk_conformance`, all 54 scenarios x 5 languages | first run: `database-connections` (the five workers reported 1.5; scenario now pinned to 1.4 like the other root-work scenarios) and `approval-chain` (TypeScript only, Gap 602) failed; both pass on rerun; `protocol-negotiation` was blessed after reading the diff (offer 1.9 -> 1.6, and the merge had put the 017 accepted-version change on the wrong worker: `start-current` is 1.4) and passes unblessed |
 | `e2e_sdk_multilanguage` / `fault_sdk_multilanguage` (`--ignored`) | 6 / 9 passed (us04 expects 1.9 -> 1.6) |
 | `e2e_developer_experience -- --ignored us03:: order_processing:: saga:: scripts::` | 4 passed |
 | `e2e_workflow_studio -- --ignored journeys`; `e2e_database_connections -- --ignored` (real Chromium, OpenBao, PostgreSQL, the runner) | 1 passed; 1 passed |
@@ -662,9 +662,9 @@ Not run: `tests/e2e/database-connections/compose.py`, `kubernetes.sh`, `recovery
 `e2e_developer_experience onboarding_browser::` (Compose with host bind mounts and a kind
 cluster; the Colima VM has no mounts), `perf_*` and `measure_managed_database_phase_latency`
 (`--ignored` measurements), the Compose overlay `compose.database.yaml` (needs the
-development directory those scripts prepare). The evidence of T017-023 and T017-024 for those
+development directory those scripts prepare). The evidence of Task 017-023 and Task 017-024 for those
 paths is the 2026-10-17 record above; nothing in this integration changes them except the
-protocol minor, the migration numbers and D601.
+protocol minor, the migration numbers and Decision 601.
 
 
 ## Release-gate corrections — 2026-10-25
@@ -768,7 +768,7 @@ and the reviewed Rust benchmark remained byte-identical to `5aec324e`.
 
 The full affected Compose scenario and all current release-head gates remain
 mandatory before merge. A subsequent passing run does not identify or fix the
-discarded historical startup cause. Refs: T017-025, FR-017-020, FR-017-022.
+discarded historical startup cause. Refs: Task 017-025, Requirement 017-020, Requirement 017-022.
 
 ## Final 0.2.0 integration — 2026-10-26
 

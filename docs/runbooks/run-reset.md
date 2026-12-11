@@ -12,7 +12,7 @@ For operators who start a run again from the middle of one that ended ("the firs
 and for the people who answer for what that repeats. It says what a reset does and promises, which points exist, what to read
 before confirming, and what to do when a reset is refused.
 
-Design: decisions D1976 to D1979, D1982 to D1995, D1996 to D2005, D2059 to D2068 and D2079 to D2082 (the expiry), gaps G1980, G1982 to G1988, G1989 to G1992, G2015 to G2018 and G2024 to G2026 in [`docs/specs/018-schedules-bulk-operations/research.md`](../specs/018-schedules-bulk-operations/research.md);
+Design: Decision 1976 to Decision 1979, Decision 1982 to Decision 1995, Decision 1996 to Decision 2005, Decision 2059 to Decision 2068 and Decision 2079 to Decision 2082 (the expiry), Gap 1980, Gap 1982 to Gap 1988, Gap 1989 to Gap 1992, Gap 2015 to Gap 2018 and Gap 2024 to Gap 2026 in [`docs/specs/018-schedules-bulk-operations/research.md`](../specs/018-schedules-bulk-operations/research.md);
 the contract is the `Operations` tag of [`openapi.yaml`](../../contracts/openapi.yaml)
 (`listResetPoints`, `previewReset`, `resetRun`, `listRunResets`, `getRunReset`).
 
@@ -57,7 +57,7 @@ A point is not listed when its prefix holds:
 | an event of a kind this version has no reset rule for | a new kind of event must declare how a reset treats it before it can be copied; `RESET_RULE_MISSING` names the event type |
 | a terminal tail, a compensation or a chain hand-off | these end or undo the run; they are not a place to start again from |
 | an open window, work or scope (an attempt in flight, a wait, a timer, a retry, a branch, a collection or loop not finished successfully) | the new run could not know what to do about it |
-| an event of an iteration (a scope below the root of the run) | this version restores the events of the root only (G1980 (1)) |
+| an event of an iteration (a scope below the root of the run) | this version restores the events of the root only (Gap 1980 (1)) |
 | something that happened to a step later in the source (compensated, skipped, resolved or reconciled) | the new run, which would not have had that happen, cannot inherit it |
 
 Also:
@@ -71,7 +71,7 @@ Also:
 
 ### 2.1 What a reset costs, and what that means for the person who runs it
 
-**Measurements of one machine on one day, not promises** (NFR-018-005; an Apple M3 Max, PostgreSQL 16 in Docker with `fsync` on, the release build, the runtime role, sources built by a worker one activity after another; the report, its method and its failures: [`tests/performance/reports/schedules-bulk-operations.md`](../../tests/performance/reports/schedules-bulk-operations.md), G2046, G2047).
+**Measurements of one machine on one day, not promises** (Non-functional requirement 018-005; an Apple M3 Max, PostgreSQL 16 in Docker with `fsync` on, the release build, the runtime role, sources built by a worker one activity after another; the report, its method and its failures: [`tests/performance/reports/schedules-bulk-operations.md`](../../tests/performance/reports/schedules-bulk-operations.md), Gap 2046, Gap 2047).
 
 - **A reset holds the row of its source run locked for the whole re-emission, about 0.93 ms for every event of the prefix.** The source row is taken at the start of the transaction that creates the new run and released at its commit, and the events are written one statement at a time: 0.95 s at 1,000 events and **4.65 s at 5,000**, the most a reset accepts (`RESET_PREFIX_EVENTS`). Every other writer of that run (a cancel, a retention sweep, another reset) waits that long. The reset as a whole took 4.7 s at 5,000 events, **0.15 to 0.24 s inside the 5 s statement timeout of the pool**: a reset near the ceiling on a slower or a busier database can run into it (what the caller then sees was not measured), so prefer an earlier point for a long run. About 19 s would be the lock of a prefix of 20,000 events (the hard ceiling the plan names; a linear extrapolation, because no code path accepts it): **do not raise the ceiling toward it** before the restore writes the events in pages.
 - **The list of points, the preview and the reset read and replay the whole journal of the source, and the replay costs more than linearly in the length of the journal** (the length of the journal, not of the prefix): the list of points took 9 ms at 1,002 events, 89 ms at 5,002 and **1.3 s at 20,002**; the preview of the same 5,000-event prefix took 98 ms on a journal of 5,002 events and 1.4 s on one of 20,002, and the reset of it 6.0 s (the extra 1.3 s is before the transaction, so the lock is no longer). A run with a journal of hundreds of thousands of events would make the list of points a request of many seconds.
@@ -179,7 +179,7 @@ reset and publishes workflows. The engine has no setting: it reads the versions 
 reset is made by the control plane. With it off, a preview or a reset with `reapply` other than `NONE` is
 `422 RESET_REAPPLY_NOT_AVAILABLE` and nothing is made; `NONE` is served as always. **A retry of a reset that succeeded is answered
 with what it made even where the setting is off now** (the `Idempotency-Key` promise holds): only a request that was never made
-is refused. With it on, a workflow may declare an Update with `reapplyOnReset: true` (ADR-0032: a new publication that declares
+is refused. With it on, a workflow may declare an Update with `reapplyOnReset: true` (Architecture decision 0032: a new publication that declares
 it is refused where the setting is off). Replicas of the control plane read it each; during a rollout a request can be served by
 one and refused by another.
 
@@ -230,24 +230,24 @@ take of a round, 1 to 1,000, default 10, so that one tenant's entries cannot fil
 in seconds: from 3,600, an hour, to 604,800, seven days, both included; default 86,400, a day; anything else, a unit (`24h`) or a
 fraction, refuses to start naming the variable; **the engine alone reads it**, the control plane expires nothing and does not need it).
 **Set the same value on every engine:** an engine applies its window to the entries of the shards it holds, and shards move between
-engines, so the window an entry is judged by is the one of the engine that holds its shard when a round looks (D2082, G2025); each
+engines, so the window an entry is judged by is the one of the engine that holds its shard when a round looks (Decision 2082, Gap 2025); each
 engine logs its `expiry_secs`, `batch` and `per_tenant` once when the pass starts. **The flag governs the completion and the expiry
 together:** with it off in an engine, that engine does neither (see the order of the rollout below).
 Where the control plane has it off, a request for an open source is
 `422 RESET_CANCEL_SOURCE_NOT_AVAILABLE` and nothing is cancelled; **a retry of a request that was accepted is answered from the
 register whatever the setting is now**.
 
-**Order of the rollout (ADR-0081): the engine first, then the control plane; to turn it off, the control plane first.** The
+**Order of the rollout (Architecture decision 0081): the engine first, then the control plane; to turn it off, the control plane first.** The
 dangerous state is the control plane on and every engine off: a request is then accepted and answers `202`, **the customer's run
 is cancelled**, and nothing makes the replacement until an engine has the flag on. No entry is destroyed (it waits in the
 register, counted against the limit), **but nothing expires it either: the expiry is a step of the same pass, so an engine with the
-flag off neither completes nor expires** (D2080, G2024). Every entry that was accepted keeps its place in its namespace, up to the
-limit, **until an engine with the flag on runs**; then the runs are made for the sources that have ended (G1989) and **every entry
+flag off neither completes nor expires** (Decision 2080, Gap 2024). Every entry that was accepted keeps its place in its namespace, up to the
+limit, **until an engine with the flag on runs**; then the runs are made for the sources that have ended (Gap 1989) and **every entry
 older than the window expires at once, at most 100 a second** (the pause after a round that expired entries, so that the writes
 keep to that ceiling: the pause is added to the time of the round, so the pace is lower, and it was not measured for this pass). `scheduler_lag_seconds{pass="resets"}` grows once the sources have ended (the alert `SagatSchedulerLate`); for an entry
 whose source is still open nothing fires, and `workflow_resets_pending` staying high is the sign. An engine with the flag off says
 so in its log when it starts. The registry that would refuse the
-mismatch is not built (ADR-0050 decision 9, T018-080), so do not leave the control plane on while the engines are being
+mismatch is not built (Architecture decision 0050 decision 9, Task 018-080), so do not leave the control plane on while the engines are being
 changed. The engine takes the entries of the shards it holds, like the pass of the batch jobs: several engines never make one
 run twice (a lease that moved, or an entry that another engine completed first, refuses the step and changes nothing).
 
@@ -279,14 +279,14 @@ hold the others (each tenant takes at most `SAGAT_RESET_CANCEL_SOURCE_PER_TENANT
 is left out of the scan until its time).
 
 **What an operator can do about an entry that waits: end the source, or let the entry expire. There is no call to withdraw it**
-(G1991, G2018: the owner decided the expiry, OD-2026-11-08-1, and left the withdrawal for later). Removing the member, or their
+(Gap 1991, Gap 2018: the owner decided the expiry, Owner decision 2026-11-08-1, and left the withdrawal for later). Removing the member, or their
 `run:operate` or `run:start`, makes the engine end the entry `FAILED` `AUTHORITY_REVOKED` **when the source has ended**, not
 before: it does not free the place of the namespace while the source is open. The ways to free the place are to end the source
 (retry, skip or resolve the step, or cancel the run's compensation; the run is cancelled already, so it ends once what is in
 flight has reported), which makes the run the entry asked for (or fails it with one of the reasons above), or to wait for the
 expiry (below). An administrator can raise the limit of a namespace up to the hard ceiling of 64, no further.
 
-**An entry whose source does not end expires** (D2059). An entry that is still `PENDING_SOURCE` **a whole window after its request**
+**An entry whose source does not end expires** (Decision 2059). An entry that is still `PENDING_SOURCE` **a whole window after its request**
 (24 hours; the deployment sets 1 hour to 7 days with `SAGAT_RESET_CANCEL_SOURCE_EXPIRY_SECS` on the engine) while its source is
 still open (a run in `MANUAL_REVIEW` is open) ends `FAILED` with the reason **`SOURCE_DID_NOT_END`**: no run is made, the entry
 leaves `workflow_resets_pending` and its place in the namespace is free again (a new request is accepted at the limit). What the
@@ -323,10 +323,10 @@ because the engine's pass has no request.
 **An entry waits for its source for the window, and no longer.** A source in `MANUAL_REVIEW` (a compensation that
 failed, an unknown outcome) is open: the entry waits for an operator to act on the run (retry, skip or resolve the step); when
 the run ends the entry is completed in the next round, **if that is within the window**; if the window is over first, the entry
-expired (above). There is no call that withdraws an entry (G1991, G2018): it ends `CREATED` or `FAILED`. Entries count against the
+expired (above). There is no call that withdraws an entry (Gap 1991, Gap 2018): it ends `CREATED` or `FAILED`. Entries count against the
 namespace's limit while they wait: **16 per namespace by default, at most 64** (`429 QUOTA_EXCEEDED`, `details.reason`
 `PENDING_RESET_LIMIT`), so a source that never ends holds a place for the window at most **where an engine runs the pass: with the flag
-off in every engine nothing expires an entry and the places stay pinned until one runs** (G2024). `GET /runs/{id}/resets`,
+off in every engine nothing expires an entry and the places stay pinned until one runs** (Gap 2024). `GET /runs/{id}/resets`,
 `sagat workflow resets <run>` and the Studio list the entries with their state and reason.
 
 ## 5. When a reset is refused
@@ -345,7 +345,7 @@ off in every engine nothing expires an entry and the places stay pinned until on
 | `409` | `IDEMPOTENCY_KEY_REUSED` | the same key was used for another request; use a new key |
 | `422` | `RESET_REAPPLY_NOT_AVAILABLE` | `reapply` other than `NONE` on a deployment whose operator did not turn `SAGAT_RESET_REAPPLY_ENABLED` on; ask for `NONE` or turn it on (section 4.1). The sentence the API gives a caller does not name the variable |
 | `422` | `RESET_REAPPLY_TOO_MANY` | more than 256 signals and retained Updates after the point; pick a later point or `NONE` |
-| `422`, no reason | a `sourcePolicy`, a `reapply` or a `businessId` the server does not know, or a reason of fewer than 8 characters | not a policy, or too short (a reason is missing from these answers: G1981) |
+| `422`, no reason | a `sourcePolicy`, a `reapply` or a `businessId` the server does not know, or a reason of fewer than 8 characters | not a policy, or too short (a reason is missing from these answers: Gap 1981) |
 | `400` | | the `Idempotency-Key` starts with `batch:`, `schedule:` or `reset:` (the platform's own) |
 | `403` / `404` | | the caller lacks `run:operate`/`run:start`; or the run does not exist or is another tenant's (the two look the same) |
 
@@ -362,20 +362,20 @@ off in every engine nothing expires an entry and the places stay pinned until on
 
 A rising `NOT_WAITING` or `REVISION_CONFLICT` says that resets are made to points where what followed does not fit: read the report
 of one of them (`GET /runs/{id}/resets`). The Updates a reset delivers again do not have the span and the latency histogram of
-an Update made through the API (G1986); their events are in the journal, and the telemetry derives their spans from it.
+an Update made through the API (Gap 1986); their events are in the journal, and the telemetry derives their spans from it.
 
 ## 7. What is not built yet
 
-- **Delivering again what was received below the root** (an iteration of a collection or a loop; G1983): not delivered, and not
+- **Delivering again what was received below the root** (an iteration of a collection or a loop; Gap 1983): not delivered, and not
   reported.
-- **Withdrawing a reset that waits** (G1991, G2018): an entry ends `CREATED` or `FAILED` (by the judgement of the platform, or by expiring) and nothing else. The expiry
-  is built (section 4.2); **no alert fires when one expires and nothing says that an entry is about to** (G2016): read `workflow_reset_completions_total{outcome="expired"}`.
+- **Withdrawing a reset that waits** (Gap 1991, Gap 2018): an entry ends `CREATED` or `FAILED` (by the judgement of the platform, or by expiring) and nothing else. The expiry
+  is built (section 4.2); **no alert fires when one expires and nothing says that an entry is about to** (Gap 2016): read `workflow_reset_completions_total{outcome="expired"}`.
   An alert on `increase(workflow_reset_completions_total{outcome="expired"}[1h]) > 0`, **with its `promtool` rule test, is a precondition for turning the feature on by default**
-  (ADR-0081 decision 4, G2026); none is written until it can be tested.
+  (Architecture decision 0081 decision 4, Gap 2026); none is written until it can be tested.
 - **A permit of a concurrency key and the checks of the features that are not approved** (`CONCURRENCY_PERMIT_UNAVAILABLE`,
   `RUN_PURGED` and the reasons of a `REMATERIALIZE` rule exist as names; nothing writes them yet).
-- **Points inside a collection, a parallel branch, a loop iteration or a child scope** (G1980 (1)).
-- **A setting for the ceiling** (G1980 (2)).
-- **The permit of a concurrency key** (feature 022, T018-053): a reset takes none; that feature is not approved, so there is no
+- **Points inside a collection, a parallel branch, a loop iteration or a child scope** (Gap 1980 (1)).
+- **A setting for the ceiling** (Gap 1980 (2)).
+- **The permit of a concurrency key** (feature 022, Task 018-053): a reset takes none; that feature is not approved, so there is no
   `CONCURRENCY_PERMIT_UNAVAILABLE` to read yet.
-- **Purging the register** (T018-051): the entries of `run_resets` are kept as long as the runs are.
+- **Purging the register** (Task 018-051): the entries of `run_resets` are kept as long as the runs are.

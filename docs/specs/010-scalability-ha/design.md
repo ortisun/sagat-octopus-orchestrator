@@ -96,7 +96,7 @@ tests/contract/scalability-ha/ (with fixtures/), tests/integration/scalability-h
 3. Command processing: the keeper in the engine, the passes and the outbox dispatcher over the shards they hold, the operator's `scheduling-weight`, metrics, alerts, the chart.
 4. Happy path: `e2e_scalability_ha`, the four stories against real engine processes.
 5. Faults: `fault_failover` (chaos), `fault_scalability_ha`, the drill (`infra/dr/drill.sh`).
-6. Reviews, benchmark, documentation: `quickstart.md`, `tests/performance/reports/scalability-ha.md`, ADR-0020, the two runbooks.
+6. Reviews, benchmark, documentation: `quickstart.md`, `tests/performance/reports/scalability-ha.md`, Architecture decision 0020, the two runbooks.
 
 ## Delivery Gate
 
@@ -148,17 +148,17 @@ The earlier Linux failures remain unclassified `Unavailable` responses; neither
 a later passing run nor controlled pool exhaustion establishes their driver cause.
 Evidence of a deadlock cycle, leak, invalid claim or state inconsistency remains a
 defect even when a client eventually recovers. Integrated-head release gates remain
-mandatory. Refs: T010-034, NFR-010-PERF.
+mandatory. Refs: Task 010-034, NFR-010-PERF.
 
 ## Completion hardening
 
-T010-037 groups named engine loops and server futures in a JoinSet, observes their
+Task 010-037 groups named engine loops and server futures in a JoinSet, observes their
 termination and drains them for at most 30 seconds after shared shutdown. An atomic
 process-failure flag is sticky for both probes. No execution state or fencing semantics
-change. T010-038 installs the real chart and tests queue-driven scaling in a disposable
+change. Task 010-038 installs the real chart and tests queue-driven scaling in a disposable
 cluster; rendering and canary policy tests alone do not close that gate.
 
-T010-040 orders ready activity candidates before transactional admission. PostgreSQL takes shared
+Task 010-040 orders ready activity candidates before transactional admission. PostgreSQL takes shared
 tenant/namespace policy fences then the activity's shared fence, and its exclusive count lock only
 when the effective limit is between 1 and the maximum; defaults and ceilings exclusively fence
 their changed level before writing/auditing. Gated real-DB tests reproduce opposite-node-order
@@ -167,10 +167,10 @@ deadlocks and prove that a limit update cannot acknowledge while an older admiss
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. New scheduler transitions use existing run-shard ownership/fencing and fair bounded admission. Parent child-chain completion is applied under the parent shard fence. Nested low-capacity admission, cross-run quotas and materialization/storage costs require real tests and measurement before release.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical

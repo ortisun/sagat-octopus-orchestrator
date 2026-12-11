@@ -8,9 +8,9 @@ date: 2026-10-27
 # Data model — feature 022 flow control and step policies
 
 Proposed; nothing here exists yet. Every table is tenant-keyed, carries the namespace, is created by one
-additive migration allocated after `20261220000000` (D1191), is granted to the runtime role `sagat_app`
+additive migration allocated after `20261220000000` (Decision 1191), is granted to the runtime role `sagat_app`
 with the minimum privileges listed, and has each variable-size column entered in
-`crates/infra-postgres/storage-classification.json` (ADR-0027). Classes: **content** (charged to
+`crates/infra-postgres/storage-classification.json` (Architecture decision 0027). Classes: **content** (charged to
 `tenant_content_bytes`), **protected** (bounded by a closed schema, pattern or size check with a test).
 
 ## Domain entities and states
@@ -18,12 +18,12 @@ with the minimum privileges listed, and has each variable-size column entered in
 ### Cache policy and entry
 
 `CachePolicy {key: Expression, ttl: Duration, scope: Version | Workflow | Namespace(name), version:
-Option<CacheVersion>}` on a root `activity`/`script` node. Validation: FR-022-001.
+Option<CacheVersion>}` on a root `activity`/`script` node. Validation: Requirement 022-001.
 
 `NodeFingerprint` = digest of (activity name or artifact digest, canonical key-expression text, author
 version, `outputSchema` carrier digest, classification rules version). `CacheScopeId` = digest of (scope
 kind, pinned version id | workflow id | cache name, fingerprint). `KeyDigest` = HMAC-SHA-256 under the
-namespace-separated flow-control key over the canonical key value (D1168).
+namespace-separated flow-control key over the canonical key value (Decision 1168).
 
 Entry lifecycle: `obligation PENDING` → `READY` (stored) → deleted (expired and purged, or invalidated).
 A scope can be invalidated as a whole: entries created at or before `invalidated_at` are dead for lookups
@@ -46,10 +46,10 @@ handler region or derived child `onFailure~h` → `failure_handler.finished{outc
 During the phase the run status is `RUNNING` or `WAITING` and `runs.failure_handler_state = RUNNING`;
 the pending status is stored in `runs.pending_terminal_status`. `CANCELLED` never enters the phase, nor
 does a run that never acquired its run permit (queue timeout, key error at admission): it finishes
-directly and only the namespace handler may apply (D1197). A run holding a permit keeps it through the
+directly and only the namespace handler may apply (Decision 1197). A run holding a permit keeps it through the
 phase and releases it in its terminal transaction.
 
-`FailureContext {status, code, node, attempt, kind, occurredAt}`: closed, payload-free (D1195);
+`FailureContext {status, code, node, attempt, kind, occurredAt}`: closed, payload-free (Decision 1195);
 `kind ∈ {STEP_FAILED, RUN_TIMEOUT, COMPENSATED, PARTIAL, COMPENSATION_FAILED, CONCURRENCY_WAIT_TIMEOUT,
 EXPRESSION_ERROR, STORAGE_QUOTA_EXCEEDED}`. `CONCURRENCY_WAIT_TIMEOUT` as a kind (run never admitted to
 work) reaches only the namespace handler; a step-level timeout is `STEP_FAILED` with that code.
@@ -73,7 +73,7 @@ Step: `READY` with a requirement row → `LEASED` (permit acquired at claim) | `
 
 Private retained definitions reuse the 017 index `(tenant_id, namespace_id, actor, digest)` with origin
 `STANDALONE_STEP` or `DRAFT_TEST` on the run. `TestPin {node, source: Mock | RunPin{run, node}, payload
-digest, floor}`; pins live only in run data, never in a definition (D1186).
+digest, floor}`; pins live only in run data, never in a definition (Decision 1186).
 
 ## PostgreSQL tables
 
@@ -134,7 +134,7 @@ PK `(tenant_id, namespace_id, pool, permit_scope, group_name, key_digest)`; `poo
 `IN ('RUN','STEP')`, so run and step permits never share a row; `group_name` is an explicit group (pattern
 `^[a-z][a-z0-9.-]{0,63}$`) or a derived default (`=<workflow>` for run permits, `=<workflow>/<node>` for
 step permits; at most 130 characters); `holders integer` and `waiters integer` with CHECK `>= 0`;
-`key_version smallint` (digest key version, G1163); `updated_at`. A row with `holders = 0 AND waiters = 0` is deleted by
+`key_version smallint` (digest key version, Gap 1163); `updated_at`. A row with `holders = 0 AND waiters = 0` is deleted by
 the transaction that empties it. Grants: SELECT, INSERT, UPDATE, DELETE. Protected.
 
 ### `concurrency_holders`
@@ -149,7 +149,7 @@ SELECT, INSERT, DELETE. Protected.
 
 PK `(tenant_id, run_id)`; `namespace_id`, `pool`, `permit_scope` (always `RUN`), `group_name`, `key_digest`,
 `declared_limit`, `enqueued_at` (database clock in the admission transaction; ties broken by `run_id`),
-`deadline_at`, `shard smallint` (= `run_shard(run_id)`, ADR-0020).
+`deadline_at`, `shard smallint` (= `run_shard(run_id)`, Architecture decision 0020).
 Indexes: `(tenant_id, namespace_id, group_name, key_digest, enqueued_at, run_id)` for oldest-first;
 `(shard, enqueued_at)` for the grant pass. FK to `runs` and to the semaphore. Grants: SELECT, INSERT,
 DELETE. Protected.
@@ -185,14 +185,14 @@ PK `(tenant_id, run_id, node)`; `namespace_id`, `source_kind` CHECK `IN ('MOCK',
 Immutable (`ALWAYS` trigger refuses UPDATE). Index `(tenant_id, source_run_id) WHERE source_run_id IS NOT
 NULL` for erasure. Grants: SELECT, INSERT, DELETE. Protected.
 
-### Content stores registered with 020 (FR-022-037, coordinator decision C8)
+### Content stores registered with 020 (Requirement 022-037, coordinator decision C8)
 
 Feature 020's reference discovery (020 `data-model.md`, "Reference discovery") reads foreign keys from
 `pg_catalog` plus the content-store registry `crates/infra-postgres/run-content-references.json` of non-FK
 copies with run provenance and their erasure hook. This feature registers there `step_cache_entries`
 (inline copy of `source_run_id`'s output; hook: invalidate by `source_run_id`, T18) and
 `step_cache_hit_provenance` (consumer copies by `source_run_id`; hook: list for 020's erasure policy,
-G1172). `test_run_pins.payload_digest` and `step_cache_store_obligations` reference the run's payload rows
+Gap 1172). `test_run_pins.payload_digest` and `step_cache_store_obligations` reference the run's payload rows
 by foreign key, so the catalog covers them; `test_run_pins.source_run_id` is registered as a copy with
 provenance. Every column is also classified in `storage-classification.json`; a referencing column in
 neither place fails 020's migration test.
@@ -239,7 +239,7 @@ The `origin` CHECK of migration `20261125000000_database_ad_hoc` is extended wit
   release; hit provenance and pins are kept so 020 can reach the consumer copies, and are deleted with
   their own (consumer) run.
 - Semaphores, holders, waiters, requirements: live state only; deleted when released or empty. Rows carry
-  the digest `key_version`; a new version is not activated while any exist (ADR-0056 decision 7).
+  the digest `key_version`; a new version is not activated while any exist (Architecture decision 0056 decision 7).
 - Handler configuration: until cleared (audited). Dispatches: retained with their source run (FK), so
   provenance outlives neither run nor archival decisions of 020.
 - Pins: retained with their test run; test runs follow the run retention of the namespace.
@@ -248,20 +248,20 @@ The `origin` CHECK of migration `20261125000000_database_ad_hoc` is extended wit
 
 chain (if any) → run → shard fence only where the path already holds one (scheduler passes; worker
 completions hold none and T1 adds none) → path-specific existing locks (drain fence, session, activity
-quota; on admission, slots 1–5 of ADR-0050 decision 7) → `runs` insert or update (and its
+quota; on admission, slots 1–5 of Architecture decision 0050 decision 7) → `runs` insert or update (and its
 `run_active_counts` trigger rows; slot 6) → cache scope → cache entry (readiness transitions) →
 semaphores (sorted by pool, scope, group, key; slot 7) → namespace failure-handler policy row
 (`FOR SHARE`, terminal path only) → quota, rate and usage rows and the deferred content flush, always last
 (slot 8b). Semaphores come after every entity lock a path takes before it acquires, releases or grants a
 permit; after a semaphore a transaction locks only the listed transition rows (the failure-handler
 policy row) and usage rows, never an existing run, count or activity-quota row. The cache rows and the
-failure-handler policy row are the transition rows ADR-0050 decision 7 lets each ADR list; ADR-0056
+failure-handler policy row are the transition rows Architecture decision 0050 decision 7 lets each ADR list; Architecture decision 0056
 decision 2 gives every path's order.
 
-## Rate limits (release 0.3.0 slice, US07)
+## Rate limits (release 0.3.0 slice, User story 022-07)
 
-Proposed on 2026-11-13 (D022-001..017, ADR-0088); nothing here exists yet. Created by their own additive
-migration (T022-070), tenant-keyed, granted to `sagat_app` with the privileges listed, every column
+Proposed on 2026-11-13 (Decision 022-001..017, Architecture decision 0088); nothing here exists yet. Created by their own additive
+migration (Task 022-070), tenant-keyed, granted to `sagat_app` with the privileges listed, every column
 protected (closed values, patterns, digests, instants) and entered in `storage-classification.json`.
 
 ### Domain
@@ -274,7 +274,7 @@ dispatches). An absent key means the single key of the group. Group names follow
 A grant **counts** for an acquirer with window `per` at instant `now` when: (run scope) `granted_at >
 now - per`; (step scope) it has no lease instant yet, or `leased_at > now - per`. An acquirer is admitted
 when the grants of its key that count are fewer than its `limit` and no admitted waiter is ahead of it
-(D022-003, D022-005, D022-009). All instants are database-clock values read inside the transaction.
+(Decision 022-003, Decision 022-005, Decision 022-009). All instants are database-clock values read inside the transaction.
 
 Run transitions added: admission → `WAITING(RATE_LIMIT)` (buffered) → `RUNNING` (granted) |
 `FAILED(RATE_LIMIT_WAIT_TIMEOUT)` | `CANCELLED`. A run buffered for both gates is `WAITING(CONCURRENCY)`
@@ -283,7 +283,7 @@ while a concurrency waiter row exists for it and shows both states on the run re
 Step transitions added: would-be-ready → `WAITING(RATE_LIMIT)` (no attempt, not claimable) → `READY`
 (granted) | failure route (`RATE_LIMIT_WAIT_TIMEOUT`). Each retry repeats it after its backoff.
 
-When US03 is built, `RATE_LIMIT_WAIT_TIMEOUT` joins the `kind` values of `FailureContext` with the meaning
+When User story 022-03 is built, `RATE_LIMIT_WAIT_TIMEOUT` joins the `kind` values of `FailureContext` with the meaning
 of `CONCURRENCY_WAIT_TIMEOUT` (the run never started work; only the namespace handler may apply).
 
 ### `rate_limit_windows`
@@ -336,7 +336,7 @@ and the cancellation remove both in one transaction.
 
 Windows, grants and waiters are live state: a waiter lives until its grant, timeout or dequeue; a grant
 row at most one hour after its lease; a window row until it is empty. Rows carry the digest
-`key_version`; a new version is not activated while any exist (ADR-0056 decision 7, extended by ADR-0088
+`key_version`; a new version is not activated while any exist (Architecture decision 0056 decision 7, extended by Architecture decision 0088
 decision 8). Nothing here is retained content, and nothing is copied from a run's payloads, so 020's
 erasure has nothing to register for these tables beyond the foreign keys to `runs`.
 
@@ -344,10 +344,10 @@ erasure has nothing to register for these tables beyond the foreign keys to `run
 
 … → `runs` insert or update → semaphores (slot 7) → **rate-limit window rows, sorted by (pool, scope,
 group, key), then their grant and waiter rows** → quota and usage rows and the deferred content flush,
-always last. The window rows are rate rows of ADR-0050 slot 8b, which ADR-0056 decision 2 already allows
+always last. The window rows are rate rows of Architecture decision 0050 slot 8b, which Architecture decision 0056 decision 2 already allows
 after a semaphore. After a window row a transaction locks no run, count, activity-quota or semaphore row.
 
-## Revision after the reviews of 2026-11-13 (D022-019..034, ADR-0089 proposed)
+## Revision after the reviews of 2026-11-13 (Decision 022-019..034, Architecture decision 0089 proposed)
 
 Where this section and the ones above disagree, this section wins.
 
@@ -379,7 +379,7 @@ Every foreign key to `runs` from a flow-control table is `(tenant_id, namespace_
 ### `flow_control_counts`
 
 PK `(tenant_id, namespace_id, slot)`, `slot` 0..15; `queued_runs bigint`, `live_keys bigint`, both CHECK
-`>= 0`. Slot-8b usage rows (ADR-0050). Maintained only by `SECURITY DEFINER` triggers on the waiter rows
+`>= 0`. Slot-8b usage rows (Architecture decision 0050). Maintained only by `SECURITY DEFINER` triggers on the waiter rows
 (a run counts once whatever its waiter rows) and on the semaphore and window rows (a key counts once per
 row); `sagat_app` has `SELECT` only, as for `run_active_counts`.
 
@@ -398,7 +398,7 @@ rows it actually deleted.
 
 ### Invariants, revised and added
 
-10. *(revised, D022-032)* For each grant `e` of a key with instant `t_e`, limit `limit_e` and period
+10. *(revised, Decision 022-032)* For each grant `e` of a key with instant `t_e`, limit `limit_e` and period
     `period_e` (run scope: `granted_at_us`; step scope: the instant of the matching `step.leased`), the
     grants of that key whose instants lie in `(t_e − period_e, t_e]` number at most `limit_e`. Checked from
     the journals alone.

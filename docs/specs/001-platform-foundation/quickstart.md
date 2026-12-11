@@ -53,7 +53,7 @@ SAGAT_PERF_REPORT=tests/performance/reports/platform-foundation.md \
 To reuse a PostgreSQL you already run instead of a container, set
 `SAGAT_TEST_DATABASE_URL=postgres://user:pass@127.0.0.1:PORT/postgres`.
 
-## 2. Bring up the local environment (US03)
+## 2. Bring up the local environment (User story 001-03)
 
 ```sh
 cp infra/docker/.env.example infra/docker/.env       # edit the values
@@ -111,12 +111,12 @@ every request, so removing one takes effect immediately.
 
 | Story | Scenario | Automated by |
 |---|---|---|
-| US01 | An administrator creates a workspace and a `dev` namespace; both are persisted and visible | `tests/e2e/platform-foundation/us01.rs` |
-| US02 | A client with a valid tenant token lists namespaces and gets only its own, plus a trace id | `…/us02.rs` |
-| US03 | Migrate (twice), seed, start; API and database are healthy | `…/us03.rs`, `scripts/smoke-compose.sh` |
-| US04 | A tenant A user asks for tenant B's resource: nothing is revealed, the attempt is audited | `…/us04.rs` |
+| User story 001-01 | An administrator creates a workspace and a `dev` namespace; both are persisted and visible | `tests/e2e/platform-foundation/us01.rs` |
+| User story 001-02 | A client with a valid tenant token lists namespaces and gets only its own, plus a trace id | `…/us02.rs` |
+| User story 001-03 | Migrate (twice), seed, start; API and database are healthy | `…/us03.rs`, `scripts/smoke-compose.sh` |
+| User story 001-04 | A tenant A user asks for tenant B's resource: nothing is revealed, the attempt is audited | `…/us04.rs` |
 
-## Contract completion evidence (T001-002, T001-030, T001-031)
+## Contract completion evidence (Task 001-002, Task 001-030, Task 001-031)
 
 Run on 2026-10-11 with the pinned Rust toolchain and a local PostgreSQL 16 server; the Cargo
 commands used `CARGO_INCREMENTAL=0` and an isolated target directory:
@@ -148,10 +148,10 @@ contract syntax checks through its contracts job.
 
 Recorded in [`research.md`](research.md): no token revocation list (G7), the `403` audit (G9) is built, and HTTP rate limits remain per process (G13). Create operations are now database-backed and
 idempotent under an optional `Idempotency-Key` (G8 resolved). G6 is closed by feature 008's bounded OTLP/HTTP JSON span
-exporter; protobuf/gRPC OTLP remains feature 008's explicit G169. Access-token `typ` enforcement
+exporter; protobuf/gRPC OTLP remains feature 008's explicit Gap 169. Access-token `typ` enforcement
 is available but off by default (G14). Operations: [`docs/runbooks/control-plane.md`](../../runbooks/control-plane.md).
 
-## Security review evidence (T001-034)
+## Security review evidence (Task 001-034)
 
 An independent, read-only review of the 001 code (authentication, tenant isolation, SQL, error
 handling, the process, the container and CI) found no authentication bypass and no cross-tenant read

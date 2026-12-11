@@ -75,5 +75,5 @@ Kafka, SQS and sandbox containers, so it cannot pass in this environment:
 
 Broker tests report failed container creation; sandbox paths report unavailable execution/build
 infrastructure. These failures remain failures, not passes or exclusions. PostgreSQL 16 in containers
-and `scripts/smoke-compose.sh` still need verification on a working Docker installation. SC-011-003
+and `scripts/smoke-compose.sh` still need verification on a working Docker installation. Success criterion 011-003
 therefore remains partial.

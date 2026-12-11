@@ -9,7 +9,7 @@ date: 2026-11-01
 
 ## Current delivery-1 verification status (2026-11-01)
 
-Delivery 1 (US01–US03) is implemented and locally validated: all 32 delivery tasks are closed
+Delivery 1 (User story 037-01–User story 037-03) is implemented and locally validated: all 32 delivery tasks are closed
 with evidence. The final independent SDK E2E/fault targets passed 6 and 9 tests; all static gates
 passed. There is no remaining local validation blocker in this approved delivery scope. The minimatch blocker is resolved: the private import bridge
 uses pinned upstream 11.0.1, all six locked tool consumers pass, clean host and Node22 Docker
@@ -18,7 +18,7 @@ or matcher implementation was introduced.
 
 The owner retained ordinary feature-009 `SECRET_IN_OUTPUT` as final failure. Successful-result
 storage refusal preserves recovery as specified by 037; no universal secret-output recovery,
-qualified external provider, US04 completion, production release or live-data upgrade is claimed.
+qualified external provider, User story 037-04 completion, production release or live-data upgrade is claimed.
 
 The first broad workspace command exited 101. Its original failures are retained in
 `evidence/d1-final-workspace.txt`; corrected targets are verified separately below. The duplicate
@@ -55,7 +55,7 @@ The run used develop@6b6f0fa4 with the approved B01 documentation changes; produ
 unchanged. The log is retained under [evidence](evidence/baseline-domain-tests.txt).
 
 This was not rerun to validate the new specification: it characterizes existing behavior. It does
-not close any new FR-037/SC-037 criterion. No PostgreSQL, HTTP/gRPC, SDK, distributed fault,
+not close any new Requirement 037-037/SC-037 criterion. No PostgreSQL, HTTP/gRPC, SDK, distributed fault,
 provider or financial integration validation ran in that assessment.
 
 ## Specification preparation
@@ -109,24 +109,24 @@ R2 found no remaining blocker for human design review. Two wording nits were the
 
 [Static check output](evidence/planning-checks.txt): git diff --check exit 0;
 check-agent-config.py exit 0 (`agent configuration ok`); planning validator exit 0. All 34 requirement
-IDs have task/gate coverage; all 34 tasks remain unchecked (32 delivery-1 tasks, 2 US04 evidence/design
+IDs have task/gate coverage; all 34 tasks remain unchecked (32 delivery-1 tasks, 2 User story 037-04 evidence/design
 gates). The comparison covered 3,520 baseline files with no out-of-scope existing-file modification.
 No runtime/source/config/active-feature-pointer change, build, commit or deployment occurred here.
 
-Detailed design approval is the next gate. US04, provider qualification, feature-037 acceptance and
+Detailed design approval is the next gate. User story 037-04, provider qualification, feature-037 acceptance and
 the overall engineering reset remain incomplete. The 94 earlier domain passes still describe the
 old implementation and close no feature-037 criterion.
 
 ## 2026-11-01 — Approved implementation begins
 
-T037-001: git worktree add -b feature/037-compensation-safety ../sagat-octopus-compensation-safety develop
+Task 037-001: git worktree add -b feature/037-compensation-safety ../sagat-octopus-compensation-safety develop
 completed at 6b6f0fa4bb7b622c960e9d149a4b78785ad0647b. 51 changed/untracked files from the reviewed
 develop checkout were copied and SHA-256 verified. No original checkout file changed. Active pointer
 is 037 only in the implementation worktree. Disk check reported 106 GiB available; no heavy build
 was running. Private CARGO_TARGET_DIR and implementation evidence directory recorded in
 /tmp/sagat-037-current.json. No commit or merge performed.
 
-T037-002: approved recovery semantic delta synchronized into SDK/architecture docs and linked
+Task 037-002: approved recovery semantic delta synchronized into SDK/architecture docs and linked
 feature model/contracts; git diff --check exit 0. No wire/property/stub added.
 
 ## 2026-11-01 — Implementation checkpoints (not final acceptance)
@@ -137,17 +137,17 @@ All commands below use the feature worktree at base `6b6f0fa4`, private target,
 Docker Desktop socket; the repository starts its own disposable container. No real provider
 was contacted. No commit, merge or deployment has occurred.
 
-- T037-003/005/007/011 red evidence: `root-red.txt`, `negative-red.txt`, `policy-red.txt`,
+- Task 037-003/005/007/011 red evidence: `root-red.txt`, `negative-red.txt`, `policy-red.txt`,
   `scoped-baseline-red.txt`. They show assertions against unsafe retry, candidate selection
   and erased review. The scoped baseline was reproduced by temporarily restoring only the
   three root-owned production files to base and restoring the working copies immediately;
   this is recorded separately from the subagent's test authorship.
-- T037-004/006/011/012/015/016: `cargo test --locked --offline -p sagat-domain -p sagat-telemetry
+- Task 037-004/006/011/012/015/016: `cargo test --locked --offline -p sagat-domain -p sagat-telemetry
   --no-fail-fast` passed **700 tests**, zero failures/ignored, including all domain saga,
   scoped, full/path parity, property and continuation tests.
   [Full output](evidence/domain-telemetry-final.txt). This does not prove PostgreSQL handoff
   classification or the pending source-aware application telemetry test.
-- T037-007/008: the new operator test first failed with `Forbidden { permission: SagaOverride }`.
+- Task 037-007/008: the new operator test first failed with `Forbidden { permission: SagaOverride }`.
   After removing the obsolete privilege shortcut, the **80 integration_sagas_compensations
   tests passed**, including operator/admin refusal with unchanged durable effects, human
   provenance, held-lock decision/cancel race, negative lookup, and review through stopping.
@@ -159,14 +159,14 @@ was contacted. No commit, merge or deployment has occurred.
   because the new field-rejection test incorrectly treated draft creation as publication;
   fault suite **12 passed/2 failed** on obsolete automatic compensation retry expectations.
   Their test corrections are pending rerun; the combined gate is **not passed**.
-- T037-025 intermediate: focused guard tests first failed **4/24**; after the guard/copy fix
+- Task 037-025 intermediate: focused guard tests first failed **4/24**; after the guard/copy fix
   and correction of obsolete component expectations, `npm test` passed **1,194 tests in
   87 files**. `npm run lint` and `npm run build` passed. Real-browser journeys remain pending.
   [Suite](evidence/studio-suite-green.txt), [lint](evidence/studio-lint.txt),
   [build](evidence/studio-build.txt). The initial unused optional parameter lint failure was
   corrected by removing the obsolete argument from the dialog and guard signature.
 
-Task checkmarks above close only the named checkpoint evidence. T037-031, all provider
+Task checkmarks above close only the named checkpoint evidence. Task 037-031, all provider
 qualification work and the overall engineering reset remain open. Source/test-location
 corrections and fixture errors are recorded in research.md; no passing result is inferred
 from a subagent report.
@@ -205,7 +205,7 @@ tree pass. No full feature, provider qualification, reset completion or merge is
 
 Work remains in `feature/037-compensation-safety` at base `6b6f0fa4`; all pre-existing
 changes were preserved. No commit, merge or deployment. This is defect verification,
-not full delivery-1 or US04 acceptance. The original report missed later temporary
+not full delivery-1 or User story 037-04 acceptance. The original report missed later temporary
 evidence; this checkpoint reruns the relevant gates instead of relying on those claims.
 
 Environment: macOS arm64; repository-owned disposable PostgreSQL fixtures through
@@ -241,7 +241,7 @@ the worker's opaque step UUID with the authored node; corrected to activity iden
 The crash fixture incorrectly manufactured next_attempt_at for a review-waiting step,
 creating a projection mismatch. The chaos test incorrectly waited for review to become
 terminal automatically; it now verifies durable unknown-effect review and rejects every
-duplicate synthetic provider call. See research.md for the T037-027 location amendment.
+duplicate synthetic provider call. See research.md for the Task 037-027 location amendment.
 
 Clippy also exposed an unused import, a large quota-evidence tuple and an unwrap in
 a new fault-test helper; these were corrected without changing runtime semantics.
@@ -253,7 +253,7 @@ Open blocker: `npm audit --json` still reports 14 moderate transitive minimatch 
 with callable CommonJS consumers still required by the current tooling. No audit exception,
 forced override or downgrade was introduced. The overall gate remains unpassed pending
 a compatible upstream fix or reviewed tooling migration. Full workspace tests, all broader
-CI/compose/security/SDK regression gates and US04 are not certified by this checkpoint.
+CI/compose/security/SDK regression gates and User story 037-04 are not certified by this checkpoint.
 
 Final checks in this resumed run:
 
@@ -266,7 +266,7 @@ Final checks in this resumed run:
   in the real cross-language harness. No golden was changed in this resumed run.
 - `cargo fmt --check` and `git diff --check`: exit 0.
 
-T037-013 is closed with current domain and locked-handoff evidence. Broader tasks remain
+Task 037-013 is closed with current domain and locked-handoff evidence. Broader tasks remain
 unchecked where a checkpoint does not prove their whole acceptance matrix.
 
 
@@ -305,7 +305,7 @@ Verified results on the final dependency tree:
   diagnostic skipped (`evidence/d1-static-final-tests.txt`). Independent review confirmed the
   reader-close/kill/join path preserves the deadline and return-code assertions.
 
-### Review backlog observation (T037-029)
+### Review backlog observation (Task 037-029)
 
 `SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --locked --offline -p sagat-tests --test
 integration_sagas_compensations ordinary_unknown_reviews_remain_idle_at_one_one_hundred_and_one_thousand
@@ -333,7 +333,7 @@ observations of ordinary unknown forward reviews, not percentiles, a production 
 about every scoped recovery shape. Broader stop/scope invariants are exercised separately.
 
 Full final workspace, six-language regression scenarios, browser and compose checks are still
-running or pending at this checkpoint. This section does not close T037-031 or US04.
+running or pending at this checkpoint. This section does not close Task 037-031 or User story 037-04.
 
 
 ### Additional final-tree gates completed
@@ -398,7 +398,7 @@ host logging conflict rather than a secret-handling regression.
 
 The first broad run additionally exposed an obsolete durable-output budget assertion;
 its correction and complete integration retest remain in progress. No broad exit-zero
-result or integrated T037-031 completion is claimed at this checkpoint.
+result or integrated Task 037-031 completion is claimed at this checkpoint.
 
 
 The parent's independent runtime-role rerun of every modified primitives module passed
@@ -422,7 +422,7 @@ the final result is review with no stored refused output or automatic retry, and
 accounting plus duplicate-report replay remain verified.
 
 
-### Delivery-1 demonstrations and operating boundary (T037-030)
+### Delivery-1 demonstrations and operating boundary (Task 037-030)
 
 | Demonstration | Observed evidence |
 | --- | --- |
@@ -433,7 +433,7 @@ accounting plus duplicate-report replay remain verified.
 | Successful output refused by storage retains recovery | Durable integration 179; parent hardening/quota 27; parent primitives 90; corrected scoped-blob module 8 passed. Flat collection atomic known-success behavior stays distinct from unknown output loss. |
 | Fresh installation and rollback boundary | Repository compose smoke installed and exercised CLI/SDK/Chromium, then removed its isolated project. The runbook documents removal only before external effects and preservation/fix-forward afterwards. No backup restoration, live-data downgrade, real-provider reconciliation or production rollback rehearsal was executed or claimed. |
 
-Operational review confirmed the documented G28 journal retention/partitioning gap and G182 audit
+Operational review confirmed the documented G28 journal retention/partitioning gap and Gap 182 audit
 retention/export gap. Operators own authorized evidence export, backup/PITR policy and follow-up;
 delivered-outbox cleanup is not evidence retention. Explicit terminal failure has no promised
 post-terminal recovery queue. These are recorded constraints, not placeholders for nonexistent
@@ -478,7 +478,7 @@ is not reported as green. Executable examples continue in the second queued CI c
 
 ## Final delivery-1 result — 2026-11-01
 
-All 32 delivery-1 tasks are closed with observed evidence. US04 tasks T037-032/033 remain open.
+All 32 delivery-1 tasks are closed with observed evidence. User story 037-04 Task 037-032/033 remain open.
 The final gate is a composed validation of unchanged broad-run cases and corrected-target retests;
 neither the initial workspace command (exit 101) nor the first full SDK command (exit 101) is
 misrepresented as green. No unresolved failure remains among the applicable delivery-1 checks.
@@ -509,7 +509,7 @@ contract; the unsupported nested-output runtime fixture is not certified; the 22
 ignores comprise one 10,000-item opt-in case, 19 immutable-old/release-upgrade cases and two private
 probes exercised by their passing parent tests. This fresh-install delivery does not certify live
 data upgrades, amd64 native CI, backup restoration, real-provider finality, regulatory retention,
-US04, a production launch or formal Constitution/ADR adoption. No tests or guarantees are claimed
+User story 037-04, a production launch or formal Constitution/ADR adoption. No tests or guarantees are claimed
 for those excluded activities.
 
 ## Review-blocker closure — 2026-11-01 (Claude, after taking over from Codex)
@@ -517,7 +517,7 @@ for those excluded activities.
 Three independent reviews of PR #75 (security, correctness, architecture) found no security blocker
 and three architecture blockers. They also found three probable correctness Majors and several
 minors. The owner decided the open questions on 2026-11-01 (`docs/project/owner-decisions.md`): authorize
-037, split B01 into PR #77, keep in-place v0.2 upgrade (D1810).
+037, split B01 into PR #77, keep in-place v0.2 upgrade (Decision 1810).
 
 Every behavioral fix was first seen failing for the right reason:
 

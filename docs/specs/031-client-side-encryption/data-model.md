@@ -17,7 +17,7 @@ the base commit is `20261220000000_reveal_grants_role_change`; on `develop` on 2
 | Type | Meaning | Invariants |
 |---|---|---|
 | `Encoding` | `Encrypted` \| `Compressed` | closed; parsed from the two strings |
-| `PointerPattern` | RFC 6901 segments, `*` = every element | 0–16 segments, at most 4 `*`, segment ≤ 128 bytes, total ≤ 512 bytes both as UTF-8 and in its JSON-escaped form (D031-013); no literal `*` property |
+| `PointerPattern` | RFC 6901 segments, `*` = every element | 0–16 segments, at most 4 `*`, segment ≤ 128 bytes, total ≤ 512 bytes both as UTF-8 and in its JSON-escaped form (Decision 031-013); no literal `*` property |
 | `CarrierRef` | `Input`, `Output`, `Node(NodeId)`, `Heartbeat(NodeId)`, `Stream(ChannelName)` | closed; the last two are the side-channel carriers (019, 026) |
 | `EncodedLocation` | `{carrier, pointer, encoding, level}` | `level` is a 016 `Level` |
 | `PayloadPlan` | locations of one version | ≤ 64 per carrier; no location is a prefix of another (no nesting) |
@@ -40,7 +40,7 @@ checkpoint or stream plan, `AnyCodec` if only `Compressed`, `None` otherwise). N
 in `crates/domain/src/identity.rs`; new audit actions in `crates/domain/src/audit.rs`: `codec.endpoint_set`,
 `codec.endpoint_removed`, `codec.assertion_issued`, `codec.assertion_denied`, `payload.key_usage_scan_started`,
 `payload.key_usage_scan_finished`, `run.encoding_refused` (seven; corrected 2026-11-24: the two activation actions are
-dropped, D031-005).
+dropped, Decision 031-005).
 
 The strict JSON parser of envelopes, the undeclared-envelope walk, the schema walk that derives plans and the
 expression access-path analysis are adapter code in `crates/infra-ir` behind application ports, like the 016 walker.
@@ -64,7 +64,7 @@ No run or step state machine changes: refusals reuse the existing failed-step, f
 ### 3.1 `workflow_versions.encoding_rules` (column)
 
 `smallint NOT NULL DEFAULT 0 CHECK (encoding_rules IN (0, 1))`. Existing rows stay `0`; no document, digest or row is
-rewritten. Written only by the publish transaction (ADR-0018), which also reads the activation row (§3.7).
+rewritten. Written only by the publish transaction (Architecture decision 0018), which also reads the activation row (§3.7).
 
 ### 3.2 `workflow_version_encodings` and `workflow_version_codec_nodes` (new, immutable)
 
@@ -78,11 +78,11 @@ Codec nodes: `tenant_id`, `workflow_version_id`, `node_id text`, `needs_cipher b
 workflow_version_id, node_id)`; one row per node whose decode, output, checkpoint or stream plan is non-empty (with an
 encoded input, every task-producing node). The candidate queries anti-join it on the run's version only for a session
 that lacks the codec and only once the requirement is recorded; the locked recheck reads the same need from the pinned
-definition and issues no statement (FR-031-015, D031-010).
+definition and issues no statement (Requirement 031-015, Decision 031-010).
 
 Both tables: `BEFORE UPDATE OR DELETE` trigger raises (`ENABLE ALWAYS`); versions are never deleted. Grants: `sagat_app`
 SELECT, INSERT. Classification: `pointer`, `carrier_key` and `node_id` are `content` (author-derived text, a second
-copy of document bytes, ADR-0027); enums and booleans are `protected_system`.
+copy of document bytes, Architecture decision 0027); enums and booleans are `protected_system`.
 
 ### 3.3 `worker_sessions` (columns)
 
@@ -128,18 +128,18 @@ Classification: `kid`, `kv` `content` (customer-chosen text); the rest `protecte
 
 `text NULL CHECK (refusal_code IN ('ENCODING_REQUIRED','ENVELOPE_INVALID','ENVELOPE_LEVEL_MISMATCH',
 'ENVELOPE_CONTEXT_MISMATCH','ENCODING_CARRIAGE_MISMATCH'))`. A refused match inserts the delivery row with the code, so
-the dispatcher does not retry that consumer (ADR-0012 point 2) and the wait keeps waiting. Closed enum.
+the dispatcher does not retry that consumer (Architecture decision 0012 point 2) and the wait keeps waiting. Closed enum.
 
-### 3.7 Fleet capability and activation (FR-031-036)
+### 3.7 Fleet capability and activation (Requirement 031-036)
 
 031 defines no member table. It uses the instance-capability registry owned by feature 018 (`serving_instances`,
-`platform_requirements`, `platform_requirement_epoch`; FR-018-052, ADR-0050 decision 9, "Instance-capability registry"
+`platform_requirements`, `platform_requirement_epoch`; Requirement 018-052, Architecture decision 0050 decision 9, "Instance-capability registry"
 in `docs/specs/018-schedules-bulk-operations/data-model.md`):
 
 - Every control-plane and execution-engine binary that implements this feature lists the capability
   `payload-encoding-v1` in its `serving_instances.capabilities`.
-- Corrected 2026-11-24 (D031-005): the registry is built
-  (`crates/infra-postgres/migrations/20270113000000_instance_registry.up.sql`, ADR-0082), and its closed capability
+- Corrected 2026-11-24 (Decision 031-005): the registry is built
+  (`crates/infra-postgres/migrations/20270113000000_instance_registry.up.sql`, Architecture decision 0082), and its closed capability
   lists already contain `payload-encoding-v1`. The draft's singleton `payload_encoding_activation` table is dropped: the
   row of `platform_requirements` for `payload-encoding-v1` with kinds `{CONTROL_PLANE, EXECUTION_ENGINE}` **is** the
   activation, and `platform_requirement_history` (actor, database role, epoch, time) is its evidence, since an
@@ -177,7 +177,7 @@ fence function; 018's registry tables are not touched.
 
 Plans live as long as their version (forever today). Endpoints live until deleted. Scans: last 50 per namespace.
 Assertions are never stored (only their audit record). Envelopes follow payload retention, which is undecided (G69);
-operators must keep the customer key versions while data under them may exist (G1534). 019 checkpoints and 026 stream
+operators must keep the customer key versions while data under them may exist (Gap 1534). 019 checkpoints and 026 stream
 events holding envelopes follow those features' stores in 020's content-store registry (coordinator C8).
 
 ## 6. Tenant boundary

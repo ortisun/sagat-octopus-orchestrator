@@ -339,7 +339,7 @@ integration runner waits on the same clause (feature 021, Decision 021-022).
 None open. The design follows Owner decision 2026-11-24-1, the 5.0.0 amendment (Owner decision 2026-11-24-2) and the
 third declared set of 5.1.0 (Owner decision 2026-11-25-3); its choices were taken under Owner decisions 2026-11-20-6 and
 2026-11-24-4 and are recorded as Decisions 047-001 to 047-067 in research.md, with the register's literal marker
-"delegate (OD-2026-11-24-4)". Architecture decisions 0122 and 0123 are accepted with the approval of this design, under
+"delegate (Owner decision 2026-11-24-4)". Architecture decisions 0122 and 0123 are accepted with the approval of this design, under
 Owner decision 2026-11-24-4 (Owner decision 2026-11-24-320), on the approval rule of Owner decision 2026-11-25-2 (pull
 request 284).
 
@@ -630,8 +630,8 @@ Item schemas are in [hub-items.md](contracts/hub-items.md); the codecs live in
   normalised path must match the template. The effect class is the operation kind's for that method or stricter; an effect
   preset states whether the provider deduplicates and by which header (Principle III).
 
-Import and publication use feature 028's routes and module (`crates/application/src/templates.rs`, Tasks T028-062 to
-T028-066), which this design extends with the two kinds, the `revoked` list and the tenant-wide import of providers and
+Import and publication use feature 028's routes and module (`crates/application/src/templates.rs`, Task 028-062 to
+Task 028-066), which this design extends with the two kinds, the `revoked` list and the tenant-wide import of providers and
 types. A `security` revocation writes a block (`hub_item_blocks`) through a definer function the runtime role may call
 during an index refresh; lifting a block is an operator act on the platform-operator surface, and until Architecture
 decision 0074 is accepted it is the schema-owner command `control-plane hub unblock <digest>`, as Architecture decision
@@ -672,9 +672,9 @@ request. These are listed in Architecture decision 0122's "Enforced by".
 - **021:** resources, types, slots, the integration runner and `ResolveResource` are feature 021's. This design provides
   the credential its `oauth` scheme names, the binding rule of Requirement 047-018, the `hub` source of its type catalogue,
   presets, declarations on scripts and activities, and three step-facing codes. It depends on feature 021's Tasks
-  T021-005, T021-012, T021-017, T021-023 and T021-085 (feature 021, Gap 1152), and Task 047-1 edits feature 021's
+  Task 021-005, Task 021-012, Task 021-017, Task 021-023 and Task 021-085 (feature 021, Gap 1152), and Task 047-1 edits feature 021's
   `error-reasons.md`, `integration-runner.md` and `resource-types.md` accordingly.
-- **028:** the index machinery and routes are feature 028's; this design waits for Tasks T028-062 to T028-066.
+- **028:** the index machinery and routes are feature 028's; this design waits for Task 028-062 to Task 028-066.
 - **017:** the OpenBao client is feature 017's, and OpenBao is in its compose overlay `infra/docker/compose.database.yaml`
   with the policies of `infra/openbao/policies/`; the tests start their own OpenBao container, as feature 017's do.
 - **046:** script templates carry manifests and resolve under the namespace's supply-chain policy when published.
@@ -842,7 +842,7 @@ the hub needs feature 028's Tasks 028-062 to 028-067. The tasks that deliver a d
 | Phase C | Task 047-13 | Tasks 047-12, 047-18 (hub screens) |
 | Phase D | Tasks 047-19, 047-20 | Tasks 047-18 (the rest), 047-21, 047-22, 047-23 |
 
-- [ ] T047-1 Land the documents not yet written: the OpenAPI additions from `contracts/rest-api.md`; the worker protocol
+- [ ] Task 047-1 Land the documents not yet written: the OpenAPI additions from `contracts/rest-api.md`; the worker protocol
   additions to `contracts/worker.proto` and `sdks/SPEC.md`; the runbook draft
   `docs/runbooks/oauth-and-hub.md`; the cross-references in features 021 and 028, with the three step-facing rows in
   feature 021's `contracts/error-reasons.md`, the broker mapping in its `contracts/integration-runner.md` and the binding
@@ -850,34 +850,34 @@ the hub needs feature 028's Tasks 028-062 to 028-067. The tasks that deliver a d
   `resources` field of `script` and `activity` nodes; `sdks/error-catalog.json`; the amendment of Requirement 028-041 for
   the hub kinds. Test: `contract_oauth_hub` lints the OpenAPI.
   Refs: Requirement 047-026
-- [ ] T047-2 Domain: the credential state machine with every transition's fence rule and terminal refusals, provider,
+- [ ] Task 047-2 Domain: the credential state machine with every transition's fence rule and terminal refusals, provider,
   registration and scope rules, subject sources, the host-binding parse rules; the five new permissions in the closed
   `Permission::ALL` of `crates/domain/src/identity.rs`. Files: `crates/domain/src/oauth.rs`, `crates/domain/src/identity.rs`. Tests:
   `transitions_*`, `provider_rules_*`, `bound_host_rules_*`.
   Refs: Requirement 047-006, Requirement 047-007, Requirement 047-011
-- [ ] T047-3 `crates/infra-oauth`: token, revocation, userinfo and client-assertion requests over the guarded client;
+- [ ] Task 047-3 `crates/infra-oauth`: token, revocation, userinfo and client-assertion requests over the guarded client;
   bounded, closed parsing; the three methods. Tests against the local OAuth test server (`tests/support/oauth_server.rs`,
   built on `tests/support/oidc.rs`'s token signing and key server and the token routes of `apps/dev-idp`): `methods_*`, `oversized_or_malformed_responses_are_refused`,
   `redirects_are_not_followed`.
   Refs: Requirement 047-003, Requirement 047-026, Non-functional requirement 047-003
-- [ ] T047-4 Migrations, grants and storage classification of data-model.md, except the changes to feature 028's tables
+- [ ] Task 047-4 Migrations, grants and storage classification of data-model.md, except the changes to feature 028's tables
   and the definer function `hub_record_revocation`, which are Task 047-13's; the capability `oauth-broker-v1` in the
   three capability constraints; the OAuth vault's second mount, token and reference type; the OpenBao policy and token in
   Helm and the runbook. Tests: the privilege audit of `integration_platform_foundation`,
   `ordinary_token_is_refused_on_the_oauth_mount`,
   `a_credential_names_exactly_one_registration`.
   Refs: Requirement 047-025, Non-functional requirement 047-001
-- [ ] T047-5 Providers and tenant registrations: REST, write-time checks, vault writes as `oauth-broker`, secret rotation,
+- [ ] Task 047-5 Providers and tenant registrations: REST, write-time checks, vault writes as `oauth-broker`, secret rotation,
   audit. Files: `crates/application/src/oauth/providers.rs`, `crates/api-http/src/routes/oauth.rs`. Tests: the REST contract
   tests, `canaries_never_leave_the_broker` (registrations), `a_rotated_secret_restores_a_broken_registration`.
   Refs: Requirement 047-001, Requirement 047-011
-- [ ] T047-6 The authorization-code flow: requests, the return-path rule, sealed verifiers, the per-person limit, the
+- [ ] Task 047-6 The authorization-code flow: requests, the return-path rule, sealed verifiers, the per-person limit, the
   callback statement and its order, the exchange with `id_token` checks, subjects, reconnects, the incomplete-authorization
   pass. File: `crates/application/src/oauth/authorization.rs`. Tests: `authorization_code_flow_end_to_end`,
   `a_forged_callback_with_another_persons_state_is_refused`, `a_code_from_another_registration_is_refused`,
   `a_double_submit_exchanges_once`, `a_reconnect_to_another_account_is_refused`, `a_terminal_credential_refuses_a_callback`.
   Refs: Requirement 047-004, Requirement 047-005, Requirement 047-006, Requirement 047-007
-- [ ] T047-7 Refresh: acquire, adopt (with the vault probe), call, store, activate, lease clearing; waiters; request windows;
+- [ ] Task 047-7 Refresh: acquire, adopt (with the vault probe), call, store, activate, lease clearing; waiters; request windows;
   provider answers; client-credentials tokens; the sweeper. Files: `crates/application/src/oauth/refresh.rs`,
   `apps/control-plane`. Tests: `two_control_planes_refresh_once`, `a_holder_paused_past_its_lease_activates_nothing`,
   `a_pending_revision_is_adopted_after_a_crash`, `a_disconnect_between_answer_and_store_revokes_the_new_token`,
@@ -886,7 +886,7 @@ the hub needs feature 028's Tasks 028-062 to 028-067. The tasks that deliver a d
   `the_next_attempt_after_reconnecting_succeeds`, `a_claim_interrupted_before_the_abandon_mark_is_finished_by_the_next_probe`,
   `a_destroyed_reference_cannot_be_written_again`.
   Refs: Requirement 047-008, Requirement 047-009, Requirement 047-010, Requirement 047-011
-- [ ] T047-8 The broker passes: keep-alive, expired and incomplete requests, revocation and destruction, withdrawal
+- [ ] Task 047-8 The broker passes: keep-alive, expired and incomplete requests, revocation and destruction, withdrawal
   disconnects, delivery-row cleanup. Files: `crates/application/src/oauth/passes.rs`, `apps/control-plane`. Tests:
   `keep_alive_refreshes_idle_tokens`, `disconnect_revokes_every_refresh_revision`,
   `revocation_with_the_provider_down_ends_unknown`, `withdrawal_disconnects_after_seven_days`,
@@ -895,75 +895,75 @@ the hub needs feature 028's Tasks 028-062 to 028-067. The tasks that deliver a d
   `a_holder_refused_by_an_adopters_tombstone_does_not_revoke_a_live_grant`,
   `the_sweeper_waits_for_a_vault_write_still_running`, `a_suspended_holder_cannot_write_after_its_row_was_closed`.
   Refs: Requirement 047-012, Requirement 047-013
-- [ ] T047-9 Feature 021's `oauth` scheme served by the broker inside `ResolveResource`; the binding rule; resource deletion
+- [ ] Task 047-9 Feature 021's `oauth` scheme served by the broker inside `ResolveResource`; the binding rule; resource deletion
   moving a credential to `DISCONNECTING` with the credential row locked first. Files:
   `crates/application/src/oauth/delivery.rs` and feature 021's resolution module. Tests: feature 021's `http.request` with an
   `oauth` slot, `a_credential_cannot_be_bound_to_a_foreign_host`, `two_deletions_of_resources_naming_one_credential_disconnect_once`.
   Refs: Requirement 047-008, Requirement 047-013, Requirement 047-018
-  Owner-gate: OD-2026-11-25-3
-- [ ] T047-10 Hub item schemas and codecs in `crates/infra-schema/src/hub/`, host patterns, preset path rules, effect
+  Owner-gate: Owner decision 2026-11-25-3
+- [ ] Task 047-10 Hub item schemas and codecs in `crates/infra-schema/src/hub/`, host patterns, preset path rules, effect
   classes; the suite `contract_integration_hub` over `hub/`; the review record format.
   Refs: Requirement 047-019, Requirement 047-022
-- [ ] T047-11 Presets in feature 021's operations (`crates/infra-integrations`). Tests:
+- [ ] Task 047-11 Presets in feature 021's operations (`crates/infra-integrations`). Tests:
   `a_preset_parameter_cannot_change_the_path`, `a_preset_cannot_weaken_the_effect_class`, `bound_host_from_token_response`.
   Refs: Requirement 047-022
-- [ ] T047-12 The four required integrations with reviews, fixtures and recorded-response tests.
+- [ ] Task 047-12 The four required integrations with reviews, fixtures and recorded-response tests.
   Refs: Requirement 047-024, Success criterion 047-003
-- [ ] T047-13 Import, publication and revocation in feature 028's module and routes: the kinds, the `revoked` list, the
+- [ ] Task 047-13 Import, publication and revocation in feature 028's module and routes: the kinds, the `revoked` list, the
   revocations index, tenant-wide imports with `NULLS NOT DISTINCT` keys, the migration of feature 028's tables
   (after Task 028-063), the definer function for blocks, the schema-owner unblock command. Tests:
   `hub_record_revocation_never_lifts_a_block`, `import_creates_drafts_with_provenance`, `import_is_idempotent_by_key`,
   `a_digest_conflict_is_refused`, `publication_runs_the_authored_checks`, `a_security_revocation_blocks_new_admissions`,
   `an_other_revocation_is_a_finding`.
   Refs: Requirement 047-020, Requirement 047-021, Requirement 047-023
-- [ ] T047-14 Intermediate-representation declarations on `script` and `activity` nodes (`crates/infra-ir/src/convert.rs`,
+- [ ] Task 047-14 Intermediate-representation declarations on `script` and `activity` nodes (`crates/infra-ir/src/convert.rs`,
   `diff.rs`, `contracts/workflow.schema.json`), the publication and admission checks
   (`crates/application/src/publishing.rs`, `crates/application/src/runs/`), and the protocol messages in
   `crates/api-grpc`. Tests: `declarations_round_trip`, the publication refusals,
   `without_the_capability_declarations_are_refused`.
   Refs: Requirement 047-014
-- [ ] T047-15 Delivery server side: `ResolveDeclaredResources` with feature 021's checks, its limit class, per-attempt
+- [ ] Task 047-15 Delivery server side: `ResolveDeclaredResources` with feature 021's checks, its limit class, per-attempt
   counting, the audit, lease gating by protocol minor. Files: `crates/application/src/oauth/delivery.rs`,
   `crates/application/src/worker/secrets.rs` and `crates/application/src/worker.rs` (reused checks),
   `crates/infra-postgres/src/execution.rs` (the protocol-minor gating), `crates/api-grpc/src/{service,limits}.rs`. Tests:
   `canaries_never_leave_the_broker`, `a_stale_lease_receives_nothing`, `a_revoked_initiator_receives_nothing`,
   `re_asks_are_bounded_across_control_planes`, `an_old_session_is_not_offered_a_declaring_activity`.
   Refs: Requirement 047-015, Requirement 047-016, Requirement 047-017
-  Owner-gate: OD-2026-11-25-3
-- [ ] T047-16 Scripts: start-time resolution, the `resource` host call, the growing redaction set, the test-run refusal,
+  Owner-gate: Owner decision 2026-11-25-3
+- [ ] Task 047-16 Scripts: start-time resolution, the `resource` host call, the growing redaction set, the test-run refusal,
   `UNIMPLEMENTED` mapped to `CAPABILITY_UNAVAILABLE`. Files: `crates/infra-sandbox/src/protocol.rs`,
   `apps/sandbox-runner/src/{lib,host}.rs`, `crates/infra-sandbox/shims/runtime.{mjs,py}` and the Go, Java and .NET shims in
   `runners/`, so all five sandbox languages offer `resource`. Tests: `a_mid_run_token_is_redacted` (per language),
   `a_test_run_cannot_use_a_resource`.
   Refs: Requirement 047-015, Requirement 047-017
-  Owner-gate: OD-2026-11-25-3
-- [ ] T047-17 SDKs: `resource(name)` in the six SDKs, the `UNIMPLEMENTED` mapping, the conformance scenario
+  Owner-gate: Owner decision 2026-11-25-3
+- [ ] Task 047-17 SDKs: `resource(name)` in the six SDKs, the `UNIMPLEMENTED` mapping, the conformance scenario
   `resource_access` with an old-minor case.
   Refs: Requirement 047-017
-  Owner-gate: OD-2026-11-25-3
-- [ ] T047-18 Studio (`frontend/apps/studio/src/features/oauth/`, the callback route, and feature 028's
+  Owner-gate: Owner decision 2026-11-25-3
+- [ ] Task 047-18 Studio (`frontend/apps/studio/src/features/oauth/`, the callback route, and feature 028's
   `features/templates` extended with the hub kinds) and CLI (`sagat oauth`, and feature 028's `sagat template` extended),
   after Task 028-067, with Studio journey tests (the existing Playwright setup) and CLI contract tests.
   Refs: Requirement 047-027
-- [ ] T047-19 Deployment registrations and offers on the platform-operator surface, after Architecture decision 0074 is
+- [ ] Task 047-19 Deployment registrations and offers on the platform-operator surface, after Architecture decision 0074 is
   accepted. Tests: `offer_opt_in_opt_out_and_withdrawal`, `a_registration_not_offered_is_not_found`,
   `client_credentials_on_a_deployment_registration_is_refused`, `a_withdrawn_offer_cannot_be_opted_into`,
   `one_tenant_cannot_starve_a_shared_registration`.
   Refs: Requirement 047-002
-- [ ] T047-20 The control plane's metrics and audit records of telemetry.md. Test: `metric_labels_are_closed`.
+- [ ] Task 047-20 The control plane's metrics and audit records of telemetry.md. Test: `metric_labels_are_closed`.
   Refs: Requirement 047-026, Non-functional requirement 047-004
-- [ ] T047-21 Benchmark of delivery and refresh (`tests/performance/reports/oauth-broker.md`) with environment and
+- [ ] Task 047-21 Benchmark of delivery and refresh (`tests/performance/reports/oauth-broker.md`) with environment and
   failures.
   Refs: Non-functional requirement 047-002, Success criterion 047-001
-- [ ] T047-22 The remaining integrations (Slack, Atlassian, Salesforce, HubSpot, Notion, Zoom), each with its review,
+- [ ] Task 047-22 The remaining integrations (Slack, Atlassian, Salesforce, HubSpot, Notion, Zoom), each with its review,
   fixtures and tests.
   Refs: Requirement 047-024
-- [ ] T047-23 Runbook, reference pages, quickstart, release notes.
+- [ ] Task 047-23 Runbook, reference pages, quickstart, release notes.
   Refs: Requirement 047-027
 
 #### Follow-up tasks
 
-- [x] T047-29 Record that the condition of this design's approval is met: constitution 5.1.0, with the third declared set
+- [x] Task 047-29 Record that the condition of this design's approval is met: constitution 5.1.0, with the third declared set
   of Principle V, merged into `develop` (pull request #286, merge commit `610c0c09`), so the delivery tasks' gate
   (`Owner-gate: OD-2026-11-25-3`) is satisfied and Architecture decision 0122's condition with it (Owner decision
   2026-11-24-335).
@@ -971,13 +971,13 @@ the hub needs feature 028's Tasks 028-062 to 028-067. The tasks that deliver a d
   Evidence (2026-11-27): `docs/architecture/principles.md` on `develop` reads `**Version**: 5.1.0`, and its Principle V lists "three
     declared sets", the third being a declared resource's non-secret settings and current access token; merge commit
     `610c0c09` of pull request #286.
-- [ ] T047-24 Give a delivery call that finds a refresh running a closed refusal, `CAPABILITY_UNAVAILABLE` with the reason
+- [ ] Task 047-24 Give a delivery call that finds a refresh running a closed refusal, `CAPABILITY_UNAVAILABLE` with the reason
   `REFRESH_IN_FLIGHT` and a retry delay, counted against neither the full calls nor the re-asks; restate Requirement
   047-010 for the gRPC paths (no wait while an admission place is held) and Technical Plan 5's "`RESOURCE_ASK_LIMIT`-style
   refusal"; add the case to the conformance scenario `resource_access`; before Task 047-15.
   Refs: Requirement 047-010, Requirement 047-016
-  Owner-gate: OD-2026-11-25-3
-- [ ] T047-25 Align Technical Plan 12 and Requirement 047-015 with constitution 5.1.0's Principle V (pull request #286;
+  Owner-gate: Owner decision 2026-11-25-3
+- [ ] Task 047-25 Align Technical Plan 12 and Requirement 047-015 with constitution 5.1.0's Principle V (pull request #286;
   Owner decision 2026-11-24-334): the third declared set is the non-secret settings of the pinned resource revision and,
   for an OAuth credential, only its current access token, never a refresh token, client secret or private or signing key;
   an access token with no stated expiry is disclosed only to a managed integration runner (Tasks 047-15 to 047-17 refuse
@@ -988,13 +988,13 @@ the hub needs feature 028's Tasks 028-062 to 028-067. The tasks that deliver a d
   Tasks 047-9 and 047-15 to 047-17 goes through the first set's declared-secret path; before Task 047-9. Test:
   `a_token_without_expiry_is_refused_to_a_script_or_activity`.
   Refs: Requirement 047-015
-  Owner-gate: OD-2026-11-25-3
-- [ ] T047-26 Restate the design as the data model now reads (Decision 047-069): only state transitions and the refresh
+  Owner-gate: Owner decision 2026-11-25-3
+- [ ] Task 047-26 Restate the design as the data model now reads (Decision 047-069): only state transitions and the refresh
   steps increase the fence; destroyers tombstone an unwritten reference first; a losing holder whose revocation fails
   leaves its row `PENDING` for the sweeper; the revision bound is checked at acquire; expiry is dated from the acquire;
   the acquire updates the per-second window; before Tasks 047-7 and 047-8.
   Refs: Requirement 047-009, Requirement 047-013
-- [ ] T047-27 Put only the four tenant permissions in `Permission::ALL` and keep `oauth:offer:manage` and
+- [ ] Task 047-27 Put only the four tenant permissions in `Permission::ALL` and keep `oauth:offer:manage` and
   `hub:version:block` out of it (before Task 047-2); list every protocol-minor gating file (`crates/infra-postgres/src/execution.rs`
   and `execution/path.rs`, `crates/application/src/worker.rs`, `worker/scoped_claims.rs` and `execution.rs`) and add a
   per-task protocol requirement beside the run-wide one (before Task 047-15); name the capability enum of
@@ -1002,7 +1002,7 @@ the hub needs feature 028's Tasks 028-062 to 028-067. The tasks that deliver a d
   Task 047-3, end feature 028's range at 028-067 everywhere, mark the OpenBao bootstrap scripts Modify and name the Helm
   value `controlPlane.studioOrigin`.
   Refs: Requirement 047-015, Requirement 047-025
-- [ ] T047-28 Reference Success criterion 047-002 from Tasks 047-7 and 047-8 and add an end-to-end task for Success
+- [ ] Task 047-28 Reference Success criterion 047-002 from Tasks 047-7 and 047-8 and add an end-to-end task for Success
   criterion 047-001; split Requirement 047-013 into numbered rules; give each file one task and one builder (Task 047-14's
   publication and admission checks in builder A's crates) and give Requirement 047-023's block check at admission and
   delivery a task; write the request and response schemas, the offers listing route and the offer identifier into

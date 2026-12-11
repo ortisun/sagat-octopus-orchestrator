@@ -9,11 +9,11 @@ date: 2026-10-14
 
 # Architecture decision 0031: Declared operations disclose only their authorized business results
 
-Status: **Accepted policy; implementation and release evidence pending** | Date: 2026-10-14 | Feature: 014 | Refines ADR-0028 for declared Query/Update results; preserves its structural inspection policy
+Status: **Accepted policy; implementation and release evidence pending** | Date: 2026-10-14 | Feature: 014 | Refines Architecture decision 0028 for declared Query/Update results; preserves its structural inspection policy
 
 ## Context
 
-ADR-0028 hides every payload scalar and object key in the general inspection API. A schema,
+Architecture decision 0028 hides every payload scalar and object key in the general inspection API. A schema,
 example, default or credential heuristic does not authorize value disclosure. Feature 014 Query
 and Update would return business results, including idempotent receipt replays, so they require
 an explicit separate policy decision before release.
@@ -27,7 +27,7 @@ capability isolation; it cannot infer whether an arbitrary business string is co
 
 ### Explicit operation policy and authorization
 
-1. Each Query/Update declaration in the additive v1 IR (ADR-0032) must contain `disclosure: "declared-business-result-v1"` in
+1. Each Query/Update declaration in the additive v1 IR (Architecture decision 0032) must contain `disclosure: "declared-business-result-v1"` in
    addition to its argument/result schemas and expressions. There is no implicit disclosure value
    inferred from a schema annotation. The publisher deliberately selects that operation's output
    and authorizes its declared business values for callers with the operation permission. Existing
@@ -66,7 +66,7 @@ capability isolation; it cannot infer whether an arbitrary business string is co
    Authors must select business results appropriate for the granted callers; this policy does not
    create a customer classification engine or authorize confidential fields by schema alone.
 6. The normal run resource, graph, SSE, journal listing, audit and telemetry remain payload-free.
-   ADR-0028's inspection API still hides all values and keys and keeps its own permissions. Return
+   Architecture decision 0028's inspection API still hides all values and keys and keeps its own permissions. Return
    operation responses with `Cache-Control: no-store`; no operation arguments/results go in URL
    query strings, logs, span attributes, audit reasons or persistent Studio caches. This delivery
    adds no Studio raw-value viewer.
@@ -77,7 +77,7 @@ capability isolation; it cannot infer whether an arbitrary business string is co
    `runId`, `runVersion` and `stateRevision`, and changes no workflow journal/state/task/timer/
    subscription. A retained terminal run remains queryable. Audit access before returning the
    result; audit/commit failure returns no result. Bound evaluation to the accepted expression
-   subset from ADR-0030 and validate its result. Query access auditing uses the existing access
+   subset from Architecture decision 0030 and validate its result. Query access auditing uses the existing access
    audit mechanism; repeated reads may collapse by actor/run/operation within 300 seconds without
    changing the workflow journal. Arguments/results are never part of the audit key or reason.
 8. A new Update is admitted only in RUNNING/WAITING. Under the run/chain serialization it checks
@@ -102,7 +102,7 @@ capability isolation; it cannot infer whether an arbitrary business string is co
 
 ## Alternatives and consequences
 
-Reusing structural inspection permission would change ADR-0028's audience and purpose. Treating a
+Reusing structural inspection permission would change Architecture decision 0028's audience and purpose. Treating a
 schema as disclosure consent repeats the explicitly rejected assumption. Generic raw-state reads
 or field-selection APIs widen exposure beyond a reviewed operation; arbitrary asynchronous Update
 handlers add a separate lifecycle and are outside this increment.

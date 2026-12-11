@@ -87,7 +87,7 @@ variables in a workflow. Capability parity is reachable without it. Programming-
 | OAuth resource flows, an integration hub | no spec |
 | Forms generated from schemas (starting a run is a JSON text area today), notifications | 026 |
 | Step cache, per-key concurrency, debounce, early return, failure handler, single-step run | 022 |
-| Loops in general use (`forEach` and `while` are refused on the default path) | 014, tasks T014-014 to T014-017 |
+| Loops in general use (`forEach` and `while` are refused on the default path) | 014, Task 014-014 to Task 014-017 |
 | App builder, folders, groups, custom roles | 027, 029 |
 | Warm script containers (a script step costs roughly 0.45 to 0.7 s as recorded) | 019 US08 |
 | More languages, data engines, AI agents and MCP | 023, 024, 025 |
@@ -200,10 +200,10 @@ That is an estimate, not evidence. Past that, only cells raise the ceiling.
 | PostgreSQL high availability is left to the operator; promotion and the address switch are manual | new work |
 | Upgrades need a stop-the-world window; mixed old and new writers are unsupported | no spec |
 | Journal and audit grow without bound, which degrades vacuum, backup size and restore time | 020 |
-| DR evidence is loopback on one machine and leaves out the object store, the key ring and remote backups | G250, G251, no tasks |
+| DR evidence is loopback on one machine and leaves out the object store, the key ring and remote backups | Gap 250, Gap 251, no tasks |
 | No region survival | 032 |
 | No breaker or flow control on forward activities and connectors | 022 |
-| Node drain never tested; zone spread is `ScheduleAnyway`; the sandbox runner has no chart template | G247 |
+| Node drain never tested; zone spread is `ScheduleAnyway`; the sandbox runner has no chart template | Gap 247 |
 | No measured SLOs, no "run made no progress" detector, no dual control on skip-compensation | 008 proposes SLOs |
 
 ## Recommended order
@@ -222,9 +222,9 @@ That is an estimate, not evidence. Past that, only cells raise the ceiling.
 
 - Approve, cut or reorder drafts 019 to 032 and 036, and accept or reject the 25 proposed ADRs.
 - Decide whether "comparable to Temporal" includes workflow as code.
-- Amend the constitution on single region (O1560), on the non-goal of reimplementing Temporal, and on low-code
-  (O1360).
-- Decide O1081, the rule for `pii` leaving the platform, which gates 020, 025, 026 and 031.
+- Amend the constitution on single region (Owner question 1560), on the non-goal of reimplementing Temporal, and on low-code
+  (Owner question 1360).
+- Decide Owner question 1081, the rule for `pii` leaving the platform, which gates 020, 025, 026 and 031.
 - Features 013 (federated login) and 015 are listed in the roadmap and have no specification in the repository.
 
 ## Document drift noticed on the way

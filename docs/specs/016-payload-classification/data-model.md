@@ -77,7 +77,7 @@ Caches (process-local, bounded, no cross-tenant sharing issue because the key is
 
 | Cache | Key | Value | Bound |
 |---|---|---|---|
-| compiled carrier | `(workflow_version_id, carrier)` | `jsonschema::Validator` plus the parsed annotation index | 256 entries and 64 MiB of estimated compiled bytes (D643; was 16 MiB of schema bytes), least recently used; carriers that cannot be compiled are remembered in a separate table of 1,024 (D642) |
+| compiled carrier | `(workflow_version_id, carrier)` | `jsonschema::Validator` plus the parsed annotation index | 256 entries and 64 MiB of estimated compiled bytes (Decision 643; was 16 MiB of schema bytes), least recently used; carriers that cannot be compiled are remembered in a separate table of 1,024 (Decision 642) |
 
 A restart empties it; nothing depends on it for correctness.
 
@@ -113,7 +113,7 @@ Operational notes: the runtime role `sagat_app` gets `SELECT, INSERT, DELETE` on
 the grant count per namespace is enforced at 256 in the granting transaction, counted under a row lock
 on the namespace (as D42 of feature 009 counts under a lock); `crates/infra-postgres/storage-classification.json`
 gets entries for `subject` and `granted_by` as `protected_system` (bounded by the CHECKs above), because
-ADR-0027 requires every variable-length column to be classified. The table is not a content column and
+Architecture decision 0027 requires every variable-length column to be classified. The table is not a content column and
 does not take a quota trigger.
 
 No table stores a classification level, a payload copy or a disclosure result. There is no change to
@@ -136,10 +136,10 @@ No table stores a classification level, a payload copy or a disclosure result. T
 Steps 5 and 6 interlock: the audit record that precedes the bytes has to describe what the answer
 contains, so the projection is computed before commit, from the bytes just read. The store port is
 `read_project_audit(prepared, projector, audience) -> Disclosure`. The transaction stays short because
-the work is bounded (FR-016-024) and CPU-only, with no network call and no external blob read. A failed
+the work is bounded (Requirement 016-024) and CPU-only, with no network call and no external blob read. A failed
 audit insert or commit returns `UNAVAILABLE` and no value.
 
-Locks: `runs ... FOR SHARE` (as ADR-0028), namespace and current membership authority locks,
+Locks: `runs ... FOR SHARE` (as Architecture decision 0028), namespace and current membership authority locks,
 and a shared transaction advisory lock on the namespace's reveal-grant set. Grant revocation takes
 the corresponding exclusive advisory lock, so authorization remains current through the read/audit
 commit. No lock is needed on immutable `workflow_versions`. No scheduler lease, outbox row, timer
@@ -175,20 +175,20 @@ tenant-visible audit. Metrics never carry tenant or run identifiers; spans may c
 
 | Requirement | Code |
 |---|---|
-| FR-016-001..004 | `crates/infra-schema/src/classification.rs`, `crates/infra-ir/src/classification_check.rs`, `crates/infra-ir/src/{schema.rs,convert.rs,lib.rs}`, `workflow.schema.json` |
-| FR-016-005 | `crates/infra-postgres/migrations/*_payload_classification.up.sql`, `crates/infra-postgres/src/definitions.rs` (publish insert) |
-| FR-016-006..009, 013..015 | `crates/application/src/payload_disclosure.rs`, `crates/infra-postgres/src/payload_disclosure.rs`, `crates/api-http/src/routes/payload_disclosure.rs` |
-| FR-016-010..012 | `crates/domain/src/{classification.rs,identity.rs,audit.rs}`, `crates/application/src/{reveal_grants.rs,api_admission.rs}`, `crates/infra-postgres/src/reveal_grants.rs`, `crates/api-http/src/routes/reveal_grants.rs` |
-| FR-016-017 | every file above; the canary suites of `tasks.md` Phase 9 |
-| FR-016-018 | `frontend/apps/studio/src/features/runs/PayloadDisclosure.tsx` |
-| FR-016-019 | `apps/cli/src/{workflow.rs,args.rs,reveal.rs}` |
-| FR-016-020 | `sdks/{typescript,go,python,dotnet,java}/` workflow builders |
-| FR-016-025 | `crates/infra-ir/src/diff.rs` |
-| FR-016-026..029 | `crates/application/src/{events.rs,connectors.rs}`, `crates/infra-postgres/src/{events.rs,connectors.rs}`, `crates/api-http/src/{routes/events.rs,routes/connectors.rs,dto_events.rs}` |
+| Requirement 016-001..004 | `crates/infra-schema/src/classification.rs`, `crates/infra-ir/src/classification_check.rs`, `crates/infra-ir/src/{schema.rs,convert.rs,lib.rs}`, `workflow.schema.json` |
+| Requirement 016-005 | `crates/infra-postgres/migrations/*_payload_classification.up.sql`, `crates/infra-postgres/src/definitions.rs` (publish insert) |
+| Requirement 016-006..009, 013..015 | `crates/application/src/payload_disclosure.rs`, `crates/infra-postgres/src/payload_disclosure.rs`, `crates/api-http/src/routes/payload_disclosure.rs` |
+| Requirement 016-010..012 | `crates/domain/src/{classification.rs,identity.rs,audit.rs}`, `crates/application/src/{reveal_grants.rs,api_admission.rs}`, `crates/infra-postgres/src/reveal_grants.rs`, `crates/api-http/src/routes/reveal_grants.rs` |
+| Requirement 016-017 | every file above; the canary suites of `tasks.md` Phase 9 |
+| Requirement 016-018 | `frontend/apps/studio/src/features/runs/PayloadDisclosure.tsx` |
+| Requirement 016-019 | `apps/cli/src/{workflow.rs,args.rs,reveal.rs}` |
+| Requirement 016-020 | `sdks/{typescript,go,python,dotnet,java}/` workflow builders |
+| Requirement 016-025 | `crates/infra-ir/src/diff.rs` |
+| Requirement 016-026..029 | `crates/application/src/{events.rs,connectors.rs}`, `crates/infra-postgres/src/{events.rs,connectors.rs}`, `crates/api-http/src/{routes/events.rs,routes/connectors.rs,dto_events.rs}` |
 
-## 8. Event inbox and dead letters (US08)
+## 8. Event inbox and dead letters (User story 016-08)
 
-No new table, permission or reason (D305): the check reuses `payload_reveal_grants`, `event:read`,
+No new table, permission or reason (Decision 305): the check reuses `payload_reveal_grants`, `event:read`,
 `payload:read-internal` and `PII_REVEAL_NOT_GRANTED`. The event's `data` is `pii` as a whole (no carrier),
 so there is no walk and no validity gate: the decision is the pure `visibility(Pii, audience)` of section 1.
 

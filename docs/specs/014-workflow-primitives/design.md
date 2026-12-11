@@ -9,7 +9,7 @@ summary: "How feature 014 is built, durable workflow primitives and practical SD
 
 # Design: Durable workflow primitives and practical SDK examples
 
-Release 0.2.0 follows [ADR-0040](../../adr/ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) for the
+Release 0.2.0 follows [Architecture decision 0040](../../adr/ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) for the
 implemented-subset checkpoint. General nesting and the eight open feature-014 tasks remain
 pending; publication capabilities, authority checks and required technical gates are unchanged.
 
@@ -25,9 +25,9 @@ The capacity work is decomposed into bounded transaction families. The implement
 or nested body. Later own-member authority, acquisition/transfer, creation and quota/backfill
 gates remain prerequisites to production activation.
 
-Deliver current-API order examples for all five SDKs (US01), then implement bounded dynamic
+Deliver current-API order examples for all five SDKs (User story 014-01), then implement bounded dynamic
 collections, sequential loops, native approval, switch, declarative Query/Update and run-chain
-continuation (US02–US07) through accepted dependency-ordered slices. US01, bounded switch,
+continuation (User story 014-02–User story 014-07) through accepted dependency-ordered slices. User story 014-01, bounded switch,
 run-addressed Query/Update and root approval have public runtime evidence. Chain-addressed Query and
 Update have transaction and HTTP evidence, and public Query/Update after a stateful handoff pass the
 five-SDK conformance. Direct public continuation transfers the declared state snapshot atomically.
@@ -36,7 +36,7 @@ tasks stay open until their named tests pass.
 The design retains an acyclic immutable IR, adds durable scoped instance identities and reuses the
 pure reducer, PostgreSQL transaction boundary, leases, quotas and outbox.
 
-T014-004 publication fixtures use the public HTTP draft validation/publication paths under the
+Task 014-004 publication fixtures use the public HTTP draft validation/publication paths under the
 runtime database role. Preserve named-body provenance at the IR adapter and typed expression
 byte-limit causes in the domain; the HTTP adapter classifies these without matching message text.
 Check schema-first precedence, root graph compatibility, trace identity and absence of a published
@@ -46,7 +46,7 @@ During B0 inventory, keep chained child settlement separate from legacy child-ro
 Prove both cancellation policies and final notification with a database trigger that rejects any
 legacy-flag UPDATE of an already-linked child; retain existing ordered handoff races, legacy
 children, journal consistency and exact command audits. This does not accept the
-complete group transaction design. ADR-0037 separately accepts the existing early stable-parent
+complete group transaction design. Architecture decision 0037 separately accepts the existing early stable-parent
 identity guard under its immutable ancestry precondition; the remaining B0 inventory stays open.
 Align exact-path begin_current_path/begin_path with full-run optional chain-before-run entry.
 Prove both Wait/SkipLocked behaviors and same-transaction lock lifetime with PostgreSQL barriers;
@@ -103,19 +103,19 @@ These are design checks, not implementation approvals or successful runtime test
 
 | Principle | Before research | After design | Evidence / future gate |
 | --- | --- | --- | --- |
-| I — durable atomic transitions | Pass | Pass | `data-model.md` transaction table; T014-007, T014-040. |
-| II — pure domain / inward dependencies | Pass | Pass | Existing reducer and typed instance ids; T014-005, T014-043. |
-| III — at-least-once effects / honest compensation | Pass | Pass | FR-014-005; scope drain and FR-003-002 reverse topological compensation with independent collection iterations; T014-017, T014-021. |
-| IV — pinned versions / five SDKs | Pass | Pass | Contract compatibility section; T014-006, T014-039, T014-041. |
-| V — isolated code / tenant and secret boundary | Pass | Pass | Declarative-only Query/Update, tenant-scoped FKs, RBAC at decision; T014-008, T014-040. |
-| VI — OTel, audit, typed errors | Pass | Pass | Contract telemetry/error catalogue; T014-009 and each story's adapter task. |
-| VII — inbox/outbox and reconciliation | Pass | Pass | All scheduling/chain writes share transaction; T014-007, T014-040. |
-| VIII — failure evidence / verified contracts | Pass | Pass | Fault matrix and unchecked future tests; T014-004, T014-040–044. |
+| I — durable atomic transitions | Pass | Pass | `data-model.md` transaction table; Task 014-007, Task 014-040. |
+| II — pure domain / inward dependencies | Pass | Pass | Existing reducer and typed instance ids; Task 014-005, Task 014-043. |
+| III — at-least-once effects / honest compensation | Pass | Pass | Requirement 014-005; scope drain and Requirement 003-002 reverse topological compensation with independent collection iterations; Task 014-017, Task 014-021. |
+| IV — pinned versions / five SDKs | Pass | Pass | Contract compatibility section; Task 014-006, Task 014-039, Task 014-041. |
+| V — isolated code / tenant and secret boundary | Pass | Pass | Declarative-only Query/Update, tenant-scoped FKs, RBAC at decision; Task 014-008, Task 014-040. |
+| VI — OTel, audit, typed errors | Pass | Pass | Contract telemetry/error catalogue; Task 014-009 and each story's adapter task. |
+| VII — inbox/outbox and reconciliation | Pass | Pass | All scheduling/chain writes share transaction; Task 014-007, Task 014-040. |
+| VIII — failure evidence / verified contracts | Pass | Pass | Fault matrix and unchecked future tests; Task 014-004, Task 014-040–044. |
 
-**Governance gate**: T014-002 is accepted through
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and separate
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md), with additive-v1
-compatibility accepted by [ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md). They accept structured
+**Governance gate**: Task 014-002 is accepted through
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and separate
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md), with additive-v1
+compatibility accepted by [Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md). They accept structured
 identity, compensation dependencies, additive v1/worker 1.5, lock order, product defaults and role grants,
 and explicit declared-result disclosure. The [original proposal](adr-proposal-structured-primitives.md)
 links to those decisions. Canonical contracts/code and release evidence remain pending; accepting
@@ -173,8 +173,8 @@ Exact migration timestamps are allocated at implementation time to avoid collisi
 `research.md` records repository evidence and alternatives. Accepted decisions are nested acyclic
 bodies, immutable collection membership, index-ordered results, first-commit approval outcome,
 declarative atomic updates and same-version continuation with an additive completion kind.
-ADR-0032 supersedes the original separate-revision allocation with additive v1.
-ADR-0030/0031/0032 resolve value disclosure, iteration compensation, permission grants and bounded product
+Architecture decision 0032 supersedes the original separate-revision allocation with additive v1.
+Architecture decision 0030/0031/0032 resolve value disclosure, iteration compensation, permission grants and bounded product
 defaults. Effective CEL source is limited to 1024 bytes, list literals to 64, constructed lists to
 4096; no object literal is added. Bounded 10,000-item reference materialization, nested low-capacity
 admission and all benchmark/failure evidence remain release gates, not architectural results.
@@ -183,24 +183,24 @@ admission and all benchmark/failure evidence remain release gates, not architect
 
 - `data-model.md` defines identities, fields, lifecycle, resource limits and atomic boundaries.
 - `contracts/README.md` records the accepted IR/API/worker design and error/telemetry rules. Canonical
-  machine contracts remain T014-006 work and the design cannot be advertised as deployed.
+  machine contracts remain Task 014-006 work and the design cannot be advertised as deployed.
 - `contracts/conformance.md` maps the shared five-SDK cases and failure injection points.
 - `quickstart.md` separates checks runnable today from future target suites.
 
 ## Phase 2 — Dependency-ordered implementation
 
-1. **Current examples / US01**: tests and shared expected workflows; five language implementations;
+1. **Current examples / User story 014-01**: tests and shared expected workflows; five language implementations;
    documentation and real execution evidence. Uses only approved features 001/002/006/012.
 2. **Runtime foundation**: ADR/dependency acceptance; additive IR and worker compatibility; scoped
    identities with replay; additive data migrations; quota, audit and scheduler transaction support;
-   runtime-graph/telemetry projection of scoped instances and safe Studio degradation (T014-045).
-3. **US02 + US03**: bounded collection and sequential loop scopes; compensation/reconciliation and
+   runtime-graph/telemetry projection of scoped instances and safe Studio degradation (Task 014-045).
+3. **User story 014-02 + User story 014-03**: bounded collection and sequential loop scopes; compensation/reconciliation and
    limits. Both depend on the instance foundation, not on each other's public API.
-4. **US04**: approval policy, authorized command, request/expiry race and SDK operations.
-5. **US05**: switch routing can be implemented independently after additive contracts/reducer.
-6. **US06**: schema-checked business state, snapshot queries, atomic update receipts and auth;
-   released only after the accepted ADR-0031 policy passes its security and conformance gates.
-7. **US07**: chain links and atomic continuation after US06 state serialization; parent-child waiting,
+4. **User story 014-04**: approval policy, authorized command, request/expiry race and SDK operations.
+5. **User story 014-05**: switch routing can be implemented independently after additive contracts/reducer.
+6. **User story 014-06**: schema-checked business state, snapshot queries, atomic update receipts and auth;
+   released only after the accepted Architecture decision 0031 policy passes its security and conformance gates.
+7. **User story 014-07**: chain links and atomic continuation after User story 014-06 state serialization; parent-child waiting,
    old-run command behavior, chain retention and quota/accounting.
 8. **Release gates**: all-five golden/fault parity, upgrades with old active runs, architecture/contract
    checks, security tests, reproducible benchmarks and documentation. Ship a primitive only after its
@@ -227,7 +227,7 @@ Each iteration admission is a separate bounded scheduling transition; never crea
 fanout in one transaction. Allocate only available slots and charge run/tenant budget in the same
 transaction that creates tasks/outbox. Reconciliation recovers committed unsent work. A transaction
 failure must roll back quota counters and receipts along with tasks. All new PostgreSQL transactions
-use `BeginSafely::begin_safely` per ADR-0014.
+use `BeginSafely::begin_safely` per Architecture decision 0014.
 
 Optional top-level `limits` defaults to `maxInstances=100000`, `maxDepth=8`; tenant policy may lower them.
 Instance admission reserves the declared compensation/reconciliation identities of each forward
@@ -238,7 +238,7 @@ low-capacity admission before enabling nesting.
 
 Use chain-before-current-run locking for chain-capable runs and retain existing ownership/drain/session/activity
 fence ordering. Handoff inserts a successor without taking two existing run mutation locks. Its stable-parent
-identity KEY SHARE guard precedes head/link under ADR-0037's immutable ancestry precondition.
+identity KEY SHARE guard precedes head/link under Architecture decision 0037's immutable ancestry precondition.
 Parent and child transitions meet through a durable child-instance link: each mutates only its
 own chain/run then the link, which holds cancellation/final-outcome/settlement state. The child's handoff checks its link
 latch under lock; final notification is applied once under the parent's shard fence. Keep legacy
@@ -248,7 +248,7 @@ admission metadata and refuses that fence on reopened or already-mutated transac
 full/bounded mutations continue to require their own run's shard. Owner/generation/expiry remain
 locked and checked at current database time. Both paths use IR v1; select the protocol
 from immutable definition capabilities and explicit stored chain/identity data. `data-model.md`
-and ADR-0030 specify the order, with the compatibility refinement in ADR-0032.
+and Architecture decision 0030 specify the order, with the compatibility refinement in Architecture decision 0032.
 
 ## Rollout, compatibility and rollback
 
@@ -274,8 +274,8 @@ No automated conversion of active old runs or cross-version continuation is in t
 | Approval policy becomes stale | Snapshot policy identifiers; check current tenant/namespace authorization and eligibility per decision. |
 | Query/Update accidentally executes arbitrary code | Publication grammar/schema validation and capability-free bounded evaluator; negative tests. |
 | Continuation makes a child appear finished early | Child observer follows chain and emits final outcome once; duplicate/race integration tests. |
-| Examples pass via canned outputs without real execution | Shared canonical definitions plus actual engine terminal states/activity observations in US01 gate. |
-| Query/Update disclose payload values the API never returned before | ADR-0031 explicit disclosure, closed bounded result schemas, current permission on replay and access audit; release only after tests. |
+| Examples pass via canned outputs without real execution | Shared canonical definitions plus actual engine terminal states/activity observations in User story 014-01 gate. |
+| Query/Update disclose payload values the API never returned before | Architecture decision 0031 explicit disclosure, closed bounded result schemas, current permission on replay and access audit; release only after tests. |
 | New error codes break SDKs that parse `Error.code` exhaustively | No new code; new meaning in `details.reason` with remediation rows; WP-13 checks it. |
 | Children in bodies or child chains exhaust the 1,024-run tree | Budget documented in limits; WP-12 boundary cases; typed tree-limit failure. |
 
@@ -341,7 +341,7 @@ Collection entry/drain and loop helpers now use the shared transaction-typed pre
 independent native wait/own-run-free barriers. Complete B0/group ordering remains pending.
 
 
-B0 includes the existing009 production incident writer. ADR-0038 refines ADR-0022's explicit
+B0 includes the existing009 production incident writer. Architecture decision 0038 refines Architecture decision 0022's explicit
 serialization clause after a deterministic incident/report storage deadlock. Correct only
 chain→ownrun→binding→ownstep order; preserve attribution and after-commit ACK semantics.
 Require both native report-prefix counterexample and a real public leased script-chain barrier.
@@ -389,7 +389,7 @@ This is the existing017 writer dependency of014 B0, not a new capability or full
 The ordered barrier does not claim a reproduced three-party deadlock. Evidence:
 tasks/project-completion/evidence/managed-replay-prefix-20261018/.
 
-Rerun source admission correction: ADR-0039, exact tenant/source identity KEY SHARE after replay
+Rerun source admission correction: Architecture decision 0039, exact tenant/source identity KEY SHARE after replay
 and before admission. Evidence: tasks/project-completion/evidence/rerun-source-identity-20261018.
 Do not generalize this root-rerun writer exception to child ancestry or nested group eligibility.
 
@@ -491,7 +491,7 @@ positive signed-journal sequence relationships are checked; actual version/sourc
 proof remains the future adapter's responsibility. No schema, adapter or production caller exists.
 
 B1b.2a.1c.3 freezes a dormant immutable canonical snapshot, exact namespace/run FK, no expiry under
-D298, unconditional source deletion guards and original-run identity preservation including FK
+Decision 298, unconditional source deletion guards and original-run identity preservation including FK
 replication-role bypass. Source UPDATE closure remains a producer proof. A dedicated noncollapsing
 audit action and injective natural resource identity commit with first certification only. No hint
 or execution journal event is introduced. Guarded down takes runs before the certificate table and
@@ -528,7 +528,7 @@ producer-preservation evidence remains limited until the new tests pass. No new 
 schema, API, caller, grant or publication shape is introduced. Scoped Finish continues to refuse
 any parent/chain context, including a genuine child certificate.
 
-The reviewed contract is [leaf-child-source-preservation.md](../../../tasks/project-completion/leaf-child-source-preservation.md).
+The reviewed contract is leaf-child-source-preservation.md.
 The first baseline requires genuine public creation/closure, metadata-only exact certification,
 missing-closure/current-fence/qualified-identity controls, cold original-record replay and a genuine
 certificate that still cannot authorize Scoped Finish. The baseline passes both focused tests in
@@ -536,7 +536,7 @@ default and runtime-role modes; exact evidence is in ordinary-child-source-basel
 (PROPAGATE/DETACH/REQUEST_CANCEL), own-child cancellation/drain and terminal fanout are separate
 subsequent proofs. Nonjournaled parent flag changes do not imply a stale child Run revision.
 General nesting, current-member authority, C0/mixed writers, resource ceilings and release gates
-remain unaccepted. This is a bounded evidence refinement under ADR-0030/0031/0032.
+remain unaccepted. This is a bounded evidence refinement under Architecture decision 0030/0031/0032.
 
 
 The ordinary-child incoming parent flag family now has real PROPAGATE/DETACH/REQUEST_CANCEL
@@ -586,7 +586,7 @@ Q1 closed RunDataLimit vocabulary/domain/codec preparation and Q1a four new pure
 
 `9fd9405f` adds the guarded internal native drain writer. C1 owner/checkpoint gaps were corrected; fresh bounded C2 on e0928f4f found no required issue. Strict PostgreSQL library Clippy/fmt/architecture pass with1117 unchanged inputs; executed native behavior tests are zero. The old unconditional RuntimeNotIntegrated refusal has been replaced by checked audit/evidence plus locked source/budget/stop predicates; normal scheduler/report producers remain absent. Native positive/replay/corruption/fault/runtime acceptance and End correction remain pending. This intermediate source is not a deployable bridge.
 
-`46d3824f` corrects Q7b's unconditional report-outbox assumption to existing durable collection discovery. Report refusal creates no outgoing obligation or task release; its expected new outbox count is zero, with journal/projection/audit/receipt/telemetry atomic. The actual later drain retains its own outbox. Fresh bounded amendment review found no issue under Constitution I/VII and ADR-0002/0017. Cold normal-tick discovery without hints remains a required unexecuted gate. No public message, grant or shape, ADR divergence or canonical task closure follows.
+`46d3824f` corrects Q7b's unconditional report-outbox assumption to existing durable collection discovery. Report refusal creates no outgoing obligation or task release; its expected new outbox count is zero, with journal/projection/audit/receipt/telemetry atomic. The actual later drain retains its own outbox. Fresh bounded amendment review found no issue under Constitution I/VII and Architecture decision 0002/0017. Cold normal-tick discovery without hints remains a required unexecuted gate. No public message, grant or shape, ADR divergence or canonical task closure follows.
 
 
 ## Actual legacy-output compatibility acceptance — 2026-10-18
@@ -635,7 +635,7 @@ metadata. Test journal rollback, stale snapshots, real cancellation/fire lock or
 source-profile exclusion and five existing SDK sleep builders. See scoped-timer-runtime.md.
 No new migration, protocol minor or nested capacity activation is needed for this increment.
 
-### Explicit zero tenant iteration policy (O701)
+### Explicit zero tenant iteration policy (Owner question 701)
 
 [zero-iteration-policy.md](zero-iteration-policy.md) implements the decided admission-only
 meaning of zero. Keep default/absent versus explicit tenant policy distinct, reuse the current

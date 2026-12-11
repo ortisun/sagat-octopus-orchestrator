@@ -12,18 +12,18 @@ date: 2026-10-24
 Status: Accepted implementation reconciliation, 2026-10-17, within the user's authorization
 to complete all open project tasks. Runtime guarantees remain gated by executed tests.
 
-Partially superseded by [ADR-0040](ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) only for the final release-prerequisite
+Partially superseded by [Architecture decision 0040](ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) only for the final release-prerequisite
 sentence: implemented-subset checkpoints do not close the complete feature-014 guarantees.
 
-Refines ADR-0030/0032 scoped execution and ADR-0033 classified disclosure, and reconciles
-feature 017's managed database decision, renumbered ADR-0035. ADR-0034 remains available for
+Refines Architecture decision 0030/0032 scoped execution and Architecture decision 0033 classified disclosure, and reconciles
+feature 017's managed database decision, renumbered Architecture decision 0035. Architecture decision 0034 remains available for
 the separately owned feature 015 draft, following the owner's numbering decision.
 
 ## Context
 
 Features 014 and 017 were implemented from different baselines. Both allocated worker minor
 1.5 and SQLx migration versions 20261027000000 through 20261102000000, and 017 allocated an
-ADR-0033 already used by payload classification. Their protobuf fields are additive, but
+Architecture decision 0033 already used by payload classification. Their protobuf fields are additive, but
 014 replaced root-only step uniqueness with scoped instance identity. Keeping either whole
 side of their shared worker/store modules would lose security or durable execution behavior.
 
@@ -36,7 +36,7 @@ side of their shared worker/store modules would lose security or durable executi
 2. Preserve the bytes and version identities of every migration already merged into develop,
    including `20261122000000_steps_open_index` (PR #37). Allocate the unreleased 017 migrations
    after it: `20261122000100_openbao_secrets` and `20261123000000` through `20261128000000`
-   (feature 017 decisions D602 and D603). New classification and grant migrations use
+   (feature 017 Decision 602 and Decision 603). New classification and grant migrations use
    20261201000000 and 20261202000000 (a later one, 20261220000000, removes a subject's reveal grants when
    the role of its membership changes), and the 014 completion migrations keep 20261203000000
    through 20261213000000 (there is no 20261206000000 in this profile). The combined profile is
@@ -56,13 +56,13 @@ side of their shared worker/store modules would lose security or durable executi
    roles including the DatabaseRunner machine role. Only developer/operator/admin gain
    payload:read-internal. No role grants payload:reveal-pii; it requires the accepted current
    namespace grant. Admin's permission set excludes that reveal permission explicitly.
-6. Preserve separate accepted disclosure policies: structural inspection (ADR-0028), declared
-   Query/Update results (ADR-0031), classified carrier payloads (ADR-0033), and audited managed
-   database results (ADR-0035). The database node is outside classification's closed carrier
+6. Preserve separate accepted disclosure policies: structural inspection (Architecture decision 0028), declared
+   Query/Update results (Architecture decision 0031), classified carrier payloads (Architecture decision 0033), and audited managed
+   database results (Architecture decision 0035). The database node is outside classification's closed carrier
    set; annotations there are rejected, and no classifier protection is implied for its
    separately authorized result endpoint. Canary tests state the policy of each surface.
    Values explicitly mapped into another supported carrier, including the workflow result,
-   follow that receiving carrier under D283. This policy performs no taint tracking. A result
+   follow that receiving carrier under Decision 283. This policy performs no taint tracking. A result
    selector reads only the retained run result; it never substitutes a database step output.
    G21's `child.finished` journal payload is judged by the exact parent `child` node's
    output schema in its pinned definition and runtime scope. The child run's own input and
@@ -103,4 +103,4 @@ read in the same repeatable-read snapshot; mutation still checks the global run 
 partial indexes in 20261208000000 support the probes. This changes no SDK/wire semantics and
 adds no external-effect delivery guarantee. Full worker/provider/blob/control/finalizer wiring
 and the accepted large-workload evidence remain prerequisites for the complete feature-014
-guarantee. Implemented-subset release checkpoints follow [ADR-0040](ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md).
+guarantee. Implemented-subset release checkpoints follow [Architecture decision 0040](ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md).

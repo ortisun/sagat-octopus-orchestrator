@@ -9,12 +9,12 @@ date: 2026-11-24
 
 # Architecture decision 0145: At protocol 1.8, a hand-back the fleet cannot honour lapses
 
-**Status:** Accepted (2026-11-24, delegate, OD-2026-11-24-4; revised before its merge by round 16 of the design review, Decision 006-068)
-**Decided by:** agent, delegate (OD-2026-11-24-4), on the coordinator's disposition of Major 1 of the round-15 architecture
+**Status:** Accepted (2026-11-24, delegate, Owner decision 2026-11-24-4; revised before its merge by round 16 of the design review, Decision 006-068)
+**Decided by:** agent, delegate (Owner decision 2026-11-24-4), on the coordinator's disposition of Major 1 of the round-15 architecture
 review of the delivery acknowledgement design (`docs/specs/006-sdk-multilanguage/reviews/2026-11-21-delivery-ack/round-15/architecture.md`);
 the reasoning is Decision 006-067 of `docs/specs/006-sdk-multilanguage/research.md`, and Decision 006-068 for the round-16 revision
-(rules 2, 3, 4 and 5; delegate, OD-2026-11-24-4). Reported to the owner afterwards, as
-OD-2026-11-24-4 asks.
+(rules 2, 3, 4 and 5; delegate, Owner decision 2026-11-24-4). Reported to the owner afterwards, as
+Owner decision 2026-11-24-4 asks.
 **Refines / supersedes:** **supersedes Architecture decision 0099 decision 9** for one case only: a hand-back of a lease under the
 reserved code, still `LEASED` to it, that the server refuses for a reason of the fleet rather than of the lease (and, with it,
 the clauses of decisions 2 and 7 of Architecture decision 0099 that repeat "its hand-back is an ordinary failure" for a mark that
@@ -44,7 +44,7 @@ belong to the fleet: `delivery-acknowledgement-v1` not recorded, or the lease cl
 incarnation of the database server. The window in which this happens is not rare. From Task 006-057, which offers 1.8, to the
 operator's activation of `delivery-acknowledgement-v1`, and again after a rollback removes it, every stopping 1.8 host hands back
 what it holds; as an ordinary failure, a one-attempt `Activity` fails for good where the base sends it to a review. That is the
-regression D006-080 and D006-089 removed, brought back by the design that was to build on them.
+regression Decision 006-080 and Decision 006-089 removed, brought back by the design that was to build on them.
 
 Decision 006-064 made the hand-back of a lease whose reservation does not count an ordinary failure for a real reason: in a mixed
 fleet an engine of the floor build serves a capability without recording `lease_capability_generation`, so a withdrawal could hide
@@ -79,14 +79,14 @@ a capability that was served. That reason argues against a withdrawal, not for a
    take first (round 16).
 5. An engine of the floor build clamps the holder's minor to its own ceiling (Decision 006-059 (3)), so, as built, a 1.8 hand-back
    that reaches it is an ordinary failure. This decision makes a request of that build (round 16; request (10) of Decision
-   006-059, built by the follow-up of pull request #260 as Task 006-074, decision D006-099): in `hand_back_verdict`, a session whose stored
+   006-059, built by the follow-up of pull request #260 as Task 006-074, Decision 006-099): in `hand_back_verdict`, a session whose stored
    minor, before the clamp, is 8 or more while the clamped minor is below 8 MUST decide the lapse of rule 1 instead of an ordinary
    failure; the clamped minor alone still decides a withdrawal, so that build never withdraws a 1.8 hand-back.
 
 ## Considered options
 
 1. **The lapse (chosen).** The outcome of an unknown lease, ending in `expire_attempt`: an `Activity` goes to a review an operator
-   can retry, as the base does before the activation. Never less safe than the ordinary failure: it withdraws nothing, so D006-064's
+   can retry, as the base does before the activation. Never less safe than the ordinary failure: it withdraws nothing, so Decision 006-064's
    worry about hiding a capability served by an engine that did not record it does not arise, and the step's outcome is decided by
    the same path as any lease the host never reported. It changes no wire, no SDK and no column: the host already ends a hand-back
    quietly on `STALE_ATTEMPT` (`sdks/SPEC.md` §6.2), and the verdict function already has the variant (`HandBackVerdict::Lapse`).
@@ -119,7 +119,7 @@ the requirement every 1.8 hand-back that this build receives lapses by this deci
 
 ## Evidence
 
-`docs/specs/006-sdk-multilanguage/research.md` Decision 006-067, D006-080, D006-089, Decision 006-064 and Decision 006-045, and Gap
+`docs/specs/006-sdk-multilanguage/research.md` Decision 006-067, Decision 006-080, Decision 006-089, Decision 006-064 and Decision 006-045, and Gap
 006-033 and Gap 006-047; `docs/specs/006-sdk-multilanguage/stream-completion.md`, "The hand-back at 1.8" and "The withdrawals";
 `sdks/SPEC.md` §6.2; the base's verdict function `hand_back_verdict` (`crates/application/src/worker/withdrawal.rs`) and its use
 in `crates/application/src/worker.rs`; the round-15 and round-16 architecture reviews.

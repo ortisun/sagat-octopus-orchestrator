@@ -9,21 +9,21 @@ date: 2026-10-09
 
 # Architecture decision 0013: Scripts run in a container of their own, started by a runner the control plane never lets near its database
 
-Status: **Accepted** | Date: 2026-10-09 | Feature: 005 | Supersedes nothing; refines ADR-0006
+Status: **Accepted** | Date: 2026-10-09 | Feature: 005 | Supersedes nothing; refines Architecture decision 0006
 
-Superseded in part by [ADR-0052](ADR-0052-warm-script-containers-are-an-opt-in-exception-to-one-container-per-run.md) (its acknowledged `reused` warm mode only), 2026-11-24.
+Superseded in part by [Architecture decision 0052](ADR-0052-warm-script-containers-are-an-opt-in-exception-to-one-container-per-run.md) (its acknowledged `reused` warm mode only), 2026-11-24.
 
 The C# language/dependency restrictions below are superseded by
-[ADR-0021](ADR-0021-csharp-builds-use-a-curated-offline-toolchain.md), which introduces a curated
+[Architecture decision 0021](ADR-0021-csharp-builds-use-a-curated-offline-toolchain.md), which introduces a curated
 offline Roslyn toolchain and versioned binary bundles. All isolation boundaries still apply.
 
 The Go and Java refusal below is superseded by
-[ADR-0024](ADR-0024-go-and-java-use-native-v3-artifacts.md), which defines their native
+[Architecture decision 0024](ADR-0024-go-and-java-use-native-v3-artifacts.md), which defines their native
 artifact execution. This notice preserves the original decision text and its isolation boundaries.
 
 ## Context
 
-ADR-0006 decided that scripts are untrusted execution: compiled in build workers, run in isolated
+Architecture decision 0006 decided that scripts are untrusted execution: compiled in build workers, run in isolated
 containers or pools, under quota and an egress policy. Feature 005 has to make that real: an author
 writes TypeScript or Python in the platform, tries it, publishes it, a workflow pins it, and a hostile
 script — one that reaches for the cloud metadata service, the host, a secret it was not given, or
@@ -88,7 +88,7 @@ Three forces shape the design:
 * **The runner serves script steps by advertising what is ready.** A worker session advertises exact
   activity names (at most 256), and script activities are named by digest, so the runner asks the
   control plane which script activities have a step ready and registers a session for those. No change
-  to the worker protocol (G103 records the cost). The engine keeps one session per identity and name,
+  to the worker protocol (Gap 103 records the cost). The engine keeps one session per identity and name,
   so the runner keeps **one session per namespace** and registers it again, with the activities it
   already advertised and the new ones, when something new is ready.
 * **Test runs are the same machinery without production's rights.** A test run builds the draft and
@@ -124,11 +124,11 @@ Three forces shape the design:
 * Dependencies cannot be installed in v1: a lockfile that pins a package is refused with the reason,
   not ignored (G97). That keeps the supply chain closed instead of pretending to manage it.
 * Artifacts live in PostgreSQL (at most 2 MiB each). An object store is the answer if that is not
-  enough (G109). What an author can leave behind is bounded by counts (500 versions per script, 100
-  finished test runs kept, 100 different refusals audited), not yet by bytes (G117).
+  enough (Gap 109). What an author can leave behind is bounded by counts (500 versions per script, 100
+  finished test runs kept, 100 different refusals audited), not yet by bytes (Gap 117).
 * A supervisor never waits on a script or on the engine without a deadline: writes to the script are
   bounded by the run's wall clock, the channel by a number of lines, every engine call by 20 s and a
-  whole run by its wall clock plus 60 s (G119). A script that stops reading, or floods, ends its own
+  whole run by its wall clock plus 60 s (Gap 119). A script that stops reading, or floods, ends its own
   run.
 * C#, Go and Java are named by the workflow schema and refused with `LANGUAGE_NOT_BUILT` (G96).
 

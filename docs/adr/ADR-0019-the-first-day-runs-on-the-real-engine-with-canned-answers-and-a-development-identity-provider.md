@@ -9,7 +9,7 @@ date: 2026-10-11
 
 # Architecture decision 0019: The first day runs on the real engine with canned answers, a development identity provider is a separate thing that refuses to run anywhere else, and the documentation is checked by the tool it describes
 
-Status: **Accepted** | Date: 2026-10-11 | Feature: 012 | Builds on ADR-0004 (external effects are at least once, so the key is the provider's), ADR-0007 (the SDKs implement one worker protocol), ADR-0015 (SDKs meet the server by minor version and are held to one conformance suite), ADR-0016 (the Studio is a same-origin app over the REST API) and ADR-0018 (the command line is a client of the API)
+Status: **Accepted** | Date: 2026-10-11 | Feature: 012 | Builds on Architecture decision 0004 (external effects are at least once, so the key is the provider's), Architecture decision 0007 (the SDKs implement one worker protocol), Architecture decision 0015 (SDKs meet the server by minor version and are held to one conformance suite), Architecture decision 0016 (the Studio is a same-origin app over the REST API) and Architecture decision 0018 (the command line is a client of the API)
 
 ## Context
 
@@ -93,7 +93,7 @@ namespace for the tenant it makes; the control-plane image carries the Studio's 
   signs for anyone. It does not stop an operator who sets all three on purpose.
 - The examples cost five toolchains in CI (the `sdks` job already has them).
 - The generated pages are a map of the contract, not a copy of it; the OpenAPI file stays the reference.
-- Mock files cannot say "answer by what the input was" or keep state beyond a sequence (G221). A real worker, or
+- Mock files cannot say "answer by what the input was" or keep state beyond a sequence (Gap 221). A real worker, or
   an SDK example, is the way to a provider with memory, and the payment saga example is that.
 
 ## Alternatives not taken

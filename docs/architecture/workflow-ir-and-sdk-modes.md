@@ -30,7 +30,7 @@ constitution principle IV (version 5.0.0):
   applied with the run locked and no workflow task leased, only after the server finds that a replay of its own history
   against the target code matches); version markers in a later version let it branch for older histories.
 
-Design 044 (and its records ADR-0103 to ADR-0109) holds the mechanism. It starts with a determinism study per
+Design 044 (and its records Architecture decision 0103 to Architecture decision 0109) holds the mechanism. It starts with a determinism study per
 language, and the mode ships in an SDK only after that study and the shared replay conformance scenarios pass; an SDK
 without it says so in its capabilities. The declarative graph stays a first-class model beside it.
 

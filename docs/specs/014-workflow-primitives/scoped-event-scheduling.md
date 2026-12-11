@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # Scoped event collection scheduling checkpoint
 
-Refs: T014-014–017/040, FR-014-004/005/014/015/017. This bounded decision connects
+Refs: Task 014-014–017/040, Requirement 014-004/005/014/015/017. This bounded decision connects
 collection scheduling to accepted native start and deferred-routing commands. Timeout
 discovery, external receiver invocation, public-body activation and released-reader rollout
 are separate decisions. Existing public publication refusal stays enforced.

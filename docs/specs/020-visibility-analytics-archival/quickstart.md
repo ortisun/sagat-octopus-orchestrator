@@ -8,10 +8,10 @@ date: 2026-10-27
 # Quickstart — run visibility, analytics and archival (feature 020)
 
 **Not runnable yet.** This is the reproducible demonstration the Definition of Done requires once the
-feature is implemented (T020-056 turns it into `scripts/demo/visibility-analytics-archival.sh` and an e2e
+feature is implemented (Task 020-056 turns it into `scripts/demo/visibility-analytics-archival.sh` and an e2e
 test). Commands use the CLI and REST shapes of the draft contracts; the development stack is the existing
 compose profile (`infra/docker/compose.yaml`) plus a MinIO-class S3 server and a ClickHouse server added
-to the test profile (T020-003), and a `database-runner` with its `lake` profile for the object-storage
+to the test profile (Task 020-003), and a `database-runner` with its `lake` profile for the object-storage
 sink (research Decision 020-002). Environment: `SAGAT_API`, `SAGAT_TOKEN` (development identity provider),
 namespace `demo`.
 
@@ -96,7 +96,7 @@ any record (grep for the input canary `CANARY-020-VALUE` finds nothing). `GET
 
 ## 5. Happy path — retention, archive and history export
 
-Retention is available only after the principle-I amendment (T020-061) is ratified (ADR-0054 was
+Retention is available only after the principle-I amendment (Task 020-061) is ratified (Architecture decision 0054 was
 accepted on 2026-11-24) and `retention-v1` is activated; until then `retention set` is refused
 (`CAPABILITY_NOT_ACTIVE`) and this section is not part of the demo.
 

@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # Actual released-worker in-flight lease checkpoint
 
-Refs: T014-016/017/040/043, FR-014-014/015/017. No production behavior or public capability changes.
+Refs: Task 014-016/017/040/043, Requirement 014-014/015/017. No production behavior or public capability changes.
 
 A separate ignored coordinator extends the verified actual v0.2.0 source profile. The old
 public producer completes reserve, then leases charge through its real generated gRPC1.5

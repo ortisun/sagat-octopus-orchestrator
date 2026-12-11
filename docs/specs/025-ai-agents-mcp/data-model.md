@@ -16,7 +16,7 @@ Every table is tenant-keyed: the primary key starts with `tenant_id`, every fore
 with `tenant_id` (and `namespace_id` where the row is namespace-scoped), and every statement filters by
 the authenticated tenant. Migration versions are allocated at implementation time after the latest
 merged migration; down migrations refuse to drop rows that live runs or pins reference. Variable-size
-columns are added to `crates/infra-postgres/storage-classification.json` (ADR-0027 classes `content`,
+columns are added to `crates/infra-postgres/storage-classification.json` (Architecture decision 0027 classes `content`,
 `log`, `protected_system`); the runtime role `sagat_app` gets only the privileges listed in the
 grants table of section 8, every other privilege revoked explicitly. Every
 migration of this feature is written by one lane (the control-plane lane of tasks.md, "Build slices").
@@ -80,7 +80,7 @@ for it; "head" and "revision" are 021's head and revision rows.
 | `run_mcp_snapshot_pins` | PK `(tenant_id, run_id, node, resource_id)`; `namespace_id`, `snapshot_id` | copied from `version_agent_pins` in the admission transaction, beside 021's `run_resource_bindings` rows of the agent node's provider and MCP-server revisions (also copied from the version); immutable; keeps snapshots alive while the run exists |
 | `agent_steps` | PK `(tenant_id, run_id, node)`; `namespace_id`, `status`, `current_turn`, effective limits (`max_turns`, `max_tool_calls`, `max_parallel_tool_calls`, `max_repair_turns`, `max_input_tokens`, `max_output_tokens`, `max_cost_micros` nullable, `currency` nullable, `deadline`), counters (`turns_started`, `tool_calls_planned`, `input_tokens_settled/reserved`, `output_tokens_settled/reserved`, `cache_read_tokens`, `cache_write_tokens`, `cost_micros_settled/reserved` (reserved = sum of the step's `IN_FLIGHT` attempt reservations; settled includes charged-unknown reservations), `repair_turns_used`, `transcript_bytes`), `failure_code`, `version`, `created_at`, `finished_at` | FK to the owning `steps` row; CHECK settled + reserved ≤ limit for every budget; CHECK counters ≥ 0; CAS on `version`; a trigger keeps the reserved and settled counters equal to the sum of the step's `agent_call_attempts` rows; SELECT/INSERT/UPDATE; all columns protected (bounded numerics, enums) |
 | `agent_turns` | PK `(tenant_id, run_id, node, turn)`; `kind`, `derived_node` (`<node>~m<turn>`), `status`, settled usage columns of the committed attempt, `usage_known`, `stop_reason`, `model_substituted` (boolean: the model the provider reported differs from the pinned model id and its aliases; the reported value itself is transcript content, never a column), `request_sha256`, `response_ref` (payload digest or blob id), `committed_seq`, `created_at`, `settled_at` | FK to `agent_steps` and to the derived `steps` row; UNIQUE `(tenant_id, run_id, derived_node)`; settled once (trigger) |
-| `agent_call_attempts` | PK `(tenant_id, run_id, derived_node, attempt, generation)`; `namespace_id`, `node`, `turn`, `day` (database date at claim), `currency`, `reserved_input_tokens`, `reserved_output_tokens`, `reserved_cost_micros`, `state` (`IN_FLIGHT`, `SETTLED`, `RELEASED`, `CHARGED_UNKNOWN`), reported usage, `lease_writer` (the server backend whose usage lease was charged), `created_at`, `closed_at` | created by Task 025-007; inserted in the claim transaction that grants the lease (D1286); closed exactly once by completion (`SETTLED`), a provider error response (`RELEASED`) or a lost response, timeout or expiry (`CHARGED_UNKNOWN`); `IN_FLIGHT` rows also bound the request staging blob's lifetime |
+| `agent_call_attempts` | PK `(tenant_id, run_id, derived_node, attempt, generation)`; `namespace_id`, `node`, `turn`, `day` (database date at claim), `currency`, `reserved_input_tokens`, `reserved_output_tokens`, `reserved_cost_micros`, `state` (`IN_FLIGHT`, `SETTLED`, `RELEASED`, `CHARGED_UNKNOWN`), reported usage, `lease_writer` (the server backend whose usage lease was charged), `created_at`, `closed_at` | created by Task 025-007; inserted in the claim transaction that grants the lease (Decision 1286); closed exactly once by completion (`SETTLED`), a provider error response (`RELEASED`) or a lost response, timeout or expiry (`CHARGED_UNKNOWN`); `IN_FLIGHT` rows also bound the request staging blob's lifetime |
 | `agent_tool_calls` | PK `(tenant_id, run_id, node, turn, call_index)`; `tool_name` (a declared tool name of the node or the fixed marker `UNKNOWN_TOOL`, CHECK against the pattern; never the name an undeclared request carried), `kind` (nullable for `UNKNOWN_TOOL`), `input_ref`, `status`, `derived_node` (`<node>~t<turn>.<call>`), `approval_request_id`, `idempotency_key`, `result_ref`, `result_truncated`, `effect_outcome` (`NONE`, `APPLIED`, `NOT_APPLIED`, `UNKNOWN`), `child_run_id`, `completion_order`, `completed_seq` | FK to the turn; UNIQUE `(tenant_id, run_id, derived_node)`; UNIQUE `(tenant_id, run_id, node, completion_order)` for reverse-order compensation; `kind` is what maps the derived id to its managed kind (section 4); the provider's tool-use id is not stored here: the renderer reads it from the transcript |
 | `agent_transcript_entries` | PK `(tenant_id, run_id, node, entry_seq)`; `entry_kind` (`REQUEST_PREFIX`, `ASSISTANT`, `TOOL_RESULTS`, `REPAIR_FEEDBACK`), `turn`, `payload_ref`, `bytes`, `journal_seq` | immutable; bodies live in `payloads` (content, counted once per stored row) or as blob claim-checks; total bytes ≤ the transcript ceiling, enforced in the appending transaction |
 | credential pins (021's `step_resource_credentials`) | PK `(tenant_id, run_id, node, attempt, generation, secret_slot)`; `namespace_id`, resource and revision, logical secret name and version, `created_at` | metadata only, no credential bytes; SELECT/INSERT/DELETE, UPDATE rejected (017 `step_database_credentials` precedent). The slot is part of the key so an attempt that resolves several secrets (today a provider with more than one static slot; once Gap 025-001 closes, an access key pair or an Entra client id and secret) pins each, as migration `20270110000000_step_credential_roles` did for `step_database_credentials.secret_role` (Decision 035-139); 025 adds the slot to 021's table if 021 has not (Decision 025-014) |
@@ -134,7 +134,7 @@ maintenance pass, not by a trigger on the shared row (Decision 025-010).
 - `approval_requests`: `owner_kind text NOT NULL DEFAULT 'NODE'` (`NODE`, `AGENT_TOOL_CALL`); the
   owner-node pattern accepts the tool-call derived id only for `AGENT_TOOL_CALL`; route columns are
   nullable only for that kind; the outcome-consistency check is versioned per kind. Feature 014's
-  rows are unchanged (G1289).
+  rows are unchanged (Gap 1289).
 - `runs.origin` gains `AI_PROVIDER_PROBE`, `MCP_TOOL_REFRESH`, `AUTHORING_ASSISTANT` (private
   retained definitions, 017 pattern); all three are created by `start_private`
   (`crates/application/src/runs/ad_hoc.rs`) and so pass row 13 of the design 043 run-input gate.
@@ -144,13 +144,13 @@ maintenance pass, not by a trigger on the shared row (Decision 025-010).
   gains `AiAgentsV1` (kinds `CONTROL_PLANE` and `EXECUTION_ENGINE`) and `McpServerV1` (kind
   `CONTROL_PLANE`) (Decision 025-002).
 - The permission catalog gains six permissions (`Permission::ALL` grows from 55 to 61) and the built-in
-  roles gain `agent-runner`, the eighth (D1312, Owner decision 2026-11-26-121).
+  roles gain `agent-runner`, the eighth (Decision 1312, Owner decision 2026-11-26-121).
 - `workflow_versions` gains `agent_unattended_writes boolean NOT NULL DEFAULT false`, computed at
   publication and transitive: true when any agent `write` tool of the version is acknowledged
   `approval: "none"`, or when a child workflow it can start under a pinned version policy (a child node
   or a `child` tool, at any depth) has it; and `starts_active_children boolean`, true when a child
   node or `child` tool uses an active-version policy, whose flag is therefore read at save, call and
-  child admission instead (D1296, Decision 025-016). Exposures and feature 026 public links refuse
+  child admission instead (Decision 1296, Decision 025-016). Exposures and feature 026 public links refuse
   versions where it is true.
 - `workflow_versions` gains `effective_output_levels`, the effective level of each field of the
   workflow `outputSchema` (a bounded map from JSON pointer to level, at most 1,024 entries), computed
@@ -184,7 +184,7 @@ maintenance pass, not by a trigger on the shared row (Decision 025-010).
   `ResetRule::Rematerialize`; the reset transaction re-materializes a finished agent step by copying
   its `agent_steps`, `agent_turns`, `agent_tool_calls`, `agent_call_attempts` and
   `agent_transcript_entries` rows into the new run (same payload digests, bytes charged to the new
-  run, no usage-lease charge); a reset point inside an open loop is not offered (D1635).
+  run, no usage-lease charge); a reset point inside an open loop is not offered (Decision 1635).
 
 ## 6. Canonical transcript representation
 
@@ -203,14 +203,14 @@ business rules.
 ## 7. Retention
 
 - The rendered request of an attempt above the inline limit is a staging blob written by the server
-  for that attempt only: counted as an outstanding reservation of `tenant_content_bytes` (ADR-0027),
+  for that attempt only: counted as an outstanding reservation of `tenant_content_bytes` (Architecture decision 0027),
   readable only under the attempt's lease, and deleted when the attempt closes or by the existing
   upload-TTL cleanup; it is never a second retained copy of the transcript.
 - Transcripts (`agent_transcript_entries` and their payload rows), tool inputs and results, agent
   outputs and request staging blobs are content stores registered in 020's content-store registry
   (coordinator C8) and purged with the run's content under 020's retention and erasure rules; their
   bytes count toward `tenant_content_bytes`. Customer retention policy is 020's (G69); data sent to
-  providers or MCP servers is outside platform deletion (G1285). Agent-runner steps write no step logs
+  providers or MCP servers is outside platform deletion (Gap 1285). Agent-runner steps write no step logs
   (design 041; Decision 025-005).
 - Provider and MCP-server revisions referenced by `version_agent_pins` or `run_resource_bindings`,
   exposure revisions, and MCP snapshots referenced by `version_agent_pins` or `run_mcp_snapshot_pins`
@@ -245,7 +245,7 @@ revoked explicitly; the runtime-role sweep of Task 025-007 checks the list):
 
 The definer functions over `ai_usage_daily` and `ai_usage_leases` (reserve, settle, release, refill,
 the usage read, the idle-lease listing and the fold) follow Architecture decision 0097 decision 1 and
-ADR-0027's pattern: `SECURITY DEFINER` with a fixed `search_path = pg_catalog, pg_temp`, every name
+Architecture decision 0027's pattern: `SECURITY DEFINER` with a fixed `search_path = pg_catalog, pg_temp`, every name
 schema-qualified, a trusted owner, `REVOKE ALL … FROM PUBLIC` and `EXECUTE` granted to `sagat_app` on
 exactly those functions; the writer is `pg_backend_pid()` read inside the function, never an argument,
 so a caller cannot charge or drain another backend's lease; tenant and namespace come from the

@@ -9,7 +9,7 @@ date: 2026-10-11
 
 # Architecture decision 0017: Telemetry is derived from the journal, never produced on the write path; conditions that need a person are found by looking
 
-Status: **Accepted** | Date: 2026-10-11 | Feature: 008 | Builds on ADR-0002 (PostgreSQL is the authority; the outbox carries obligations), ADR-0008 (what is shown of a run is derived from the persisted history, not from ephemeral telemetry) and ADR-0012 (events and deliveries are rows); changes none of them
+Status: **Accepted** | Date: 2026-10-11 | Feature: 008 | Builds on Architecture decision 0002 (PostgreSQL is the authority; the outbox carries obligations), Architecture decision 0008 (what is shown of a run is derived from the persisted history, not from ephemeral telemetry) and Architecture decision 0012 (events and deliveries are rows); changes none of them
 
 ## Context
 
@@ -73,7 +73,7 @@ is.
 monitor (one at a time, by a lease) runs aggregate queries over the indexes the scheduler itself uses and
 gets counts and ages **per namespace**. They are reconciled against `operational_alerts`: a new condition
 begins to fire, one no longer seen resolves, and each change is written in the same transaction as the
-obligation to tell the namespace's webhook subscribers (the outbox pattern of ADR-0012), so an alert is
+obligation to tell the namespace's webhook subscribers (the outbox pattern of Architecture decision 0012), so an alert is
 announced exactly when it is recorded and once however many engines run. A look that fails resolves nothing.
 An alert carries counts, ages and names, never data of a run, and a runbook. Platform-level conditions (the
 telemetry projection is behind; the engine's scheduler stopped) are metrics with rules in the monitoring

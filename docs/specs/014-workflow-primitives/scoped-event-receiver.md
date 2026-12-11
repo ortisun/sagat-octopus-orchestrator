@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # Scoped event dispatcher checkpoint
 
-Refs: T014-014–017/040, FR-014-004/005/014/015/017.
+Refs: Task 014-014–017/040, Requirement 014-004/005/014/015/017.
 
 The existing dispatcher handles root waits with the legacy root path and scoped waits with
 begin_current_path. A scoped event needs no external evaluation or scheduler clock decision:

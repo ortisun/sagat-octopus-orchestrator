@@ -15,7 +15,7 @@ summary: "What feature 026 does, invocation and human-interaction surfaces: who 
 **Re-baseline (2026-11-24)**: read again against `develop` at `2c94064f` for release 0.3.0 (Owner decision
 2026-11-24-1). Twenty-four stale items were fixed in this text, the plan, the tasks, the data model and the contracts;
 each is listed with its evidence in [research.md](research.md#re-baseline-against-develop-2026-11-24), with the
-decisions D026-001 to D026-017. The three owner questions, Architecture decisions 0061 and 0068 and the open items of
+Decision 026-001 to Decision 026-017. The three owner questions, Architecture decisions 0061 and 0068 and the open items of
 the requirements checklist were decided under the delegation of Owner decision 2026-11-24-4. Requirements whose text
 changed carry "(revised 2026-11-24)".
 
@@ -28,7 +28,7 @@ Workflow Streams (a bounded, append-only, classified log of progress and partial
 by steps through the worker protocol, retained and delivered over SSE with a resume cursor, used by
 feature 025); approval through Slack, Teams and e-mail with signed decision links and an optional
 approval input form under the feature-014 approval semantics; and notification channels for run events
-and operational alerts over the ADR-0025 outbound pipeline.
+and operational alerts over the Architecture decision 0025 outbound pipeline.
 
 ## In plain words (added 2026-11-24)
 
@@ -60,12 +60,12 @@ decide an approval, or change how a workflow runs. Every surface can be switched
 Today a member with `run:start` starts a run through `startRun` (`202`); the Studio asks for raw JSON
 (`frontend/apps/studio/src/features/runs/StartRun.tsx`); clients poll `getRun` for the end
 (`waitForCompletion`, `sdks/SPEC.md` §3) and read the result through `discloseRunPayload`
-(`source: result`, feature 016). The only live view is the payload-free graph stream (ADR-0016).
-Native approvals exist (FR-014-007, FR-014-008) but nobody is told about them, the Studio has no
+(`source: result`, feature 016). The only live view is the payload-free graph stream (Architecture decision 0016).
+Native approvals exist (Requirement 014-007, Requirement 014-008) but nobody is told about them, the Studio has no
 decision screen and a decision carries only `APPROVE`/`REJECT` and a reason code. Outbound deliveries
-go to webhook and broker subscriptions for `run.finished` and operational alerts (ADR-0025). Every
+go to webhook and broker subscriptions for `run.finished` and operational alerts (Architecture decision 0025). Every
 caller is a tenant member with a role (`crates/domain/src/identity.rs`) or a signed webhook sender
-(ADR-0012, ADR-0026); there is no anonymous principal. Evidence: [research.md](research.md).
+(Architecture decision 0012, Architecture decision 0026); there is no anonymous principal. Evidence: [research.md](research.md).
 
 Since this text was drafted (re-baseline of 2026-11-24): every path that creates a run passes the run input gate of
 design 043 (Architecture decisions 0090 and 0092), which refuses an input outside the version's `inputSchema` with
@@ -80,21 +80,21 @@ This feature adds surfaces and changes no execution semantics: runs started from
 synchronous endpoint use the existing admission transaction; a channel decision is the feature-014
 decision; a stream event never changes run state. The hard-to-reverse choice, how anonymous and
 link-carried access is bounded, is proposed in
-[ADR-0061](../../adr/ADR-0061-link-bearers-hold-one-narrow-capability-and-never-decide.md).
+[Architecture decision 0061](../../adr/ADR-0061-link-bearers-hold-one-narrow-capability-and-never-decide.md).
 Workflow Streams, a second value-carrying store beside the journal with a value-carrying feed, are
-proposed in [ADR-0068](../../adr/ADR-0068-workflow-streams-are-a-fenced-classified-log-beside-the-journal.md).
+proposed in [Architecture decision 0068](../../adr/ADR-0068-workflow-streams-are-a-fenced-classified-log-beside-the-journal.md).
 Temporal's in-workflow stream buffer exists only because of code replay and does not apply.
 
 ## User Scenarios & Testing *(mandatory)*
 
-### US01 — Start a run from a generated form (Priority: P1)
+### User story 026-01 — Start a run from a generated form (Priority: P1)
 
 An operator opens a workflow in the Studio and starts it through a form built from the published
 version's input schema instead of typing JSON: typed fields, required markers, enumerations as
 choices, defaults, help text and the classification level of every field.
 
 **Why this priority**: It is the everyday way people start workflows and the base of the public link
-(US04) and of the approval form (US05).
+(User story 026-04) and of the approval form (User story 026-05).
 
 **Independent Test**: Publish a workflow whose `inputSchema` has a string, an integer with bounds, an
 enumeration, a nested object, an array of strings, a `pii` field and a `secret` field; open the form
@@ -123,7 +123,7 @@ input and no value in browser storage.
 5. **Given** a required field that feature 031 declares encoded client-side, **When** the form is
    requested, **Then** the model is `UNAVAILABLE` with the feature-031 reason `ENCODING_READ_BY_FORM`.
 
-### US02 — Call a workflow and wait for its result (Priority: P1)
+### User story 026-02 — Call a workflow and wait for its result (Priority: P1)
 
 An application calls one endpoint that starts a run and returns its classified result when the run
 ends within a bounded wait, or `202` with the run handle when it does not, and can then wait again
@@ -161,7 +161,7 @@ that no database connection is held by a waiting request.
    **When** `executeRun` is called, **Then** nothing is created and the call waits on the holder, whose
    outcome says `admission: EXISTING` (added 2026-11-24, Decision 026-009).
 
-### US03 — Follow progress and partial results through a Workflow Stream (Priority: P1)
+### User story 026-03 — Follow progress and partial results through a Workflow Stream (Priority: P1)
 
 A step reports its progress and partial results (rows processed, a percentage, text produced so far)
 on declared stream channels; the Studio and API clients follow them live and resume after a
@@ -198,7 +198,7 @@ expired is refused with `STALE_ATTEMPT`, and no event of an attempt arrives afte
    **Then** the append is refused with `QUOTA_EXCEEDED` (`STREAM_LIMIT`, naming the scope) and the step
    itself continues; a reserved `sagat.` channel of the same run is unaffected, and the reverse.
 
-### US04 — Share a public form link (Priority: P2)
+### User story 026-04 — Share a public form link (Priority: P2)
 
 An administrator publishes a form for people outside the tenant (a support request, a partner
 onboarding) as a link that expires, can be paused or revoked, is rate-limited and is embeddable in an
@@ -240,14 +240,14 @@ responses, logs or audit, and that the Studio origin answers the public paths `4
    submission arrives, **Then** it is refused with `429` before admission, and members can still start
    runs up to the namespace's other active-run capacity.
 
-### US05 — Decide an approval from Slack, Teams or e-mail (Priority: P2)
+### User story 026-05 — Decide an approval from Slack, Teams or e-mail (Priority: P2)
 
 When an approval opens, the people who can decide it are told on the channels the workflow declares,
 with a bounded, declared summary and a signed link to a decision page. They sign in, see the summary
 their role may see, optionally fill the approval form, and decide; the existing feature-014 rules
 decide whether the decision counts.
 
-**Why this priority**: Approvals that nobody hears about expire; this closes the loop of US04 of
+**Why this priority**: Approvals that nobody hears about expire; this closes the loop of User story 026-04 of
 feature 014 without changing its semantics.
 
 **Independent Test**: Open an approval with two notify targets (a local stand-in receiver for Slack
@@ -274,12 +274,12 @@ channel message is updated with the outcome only.
 5. **Given** a settled approval, **When** the settlement commits, **Then** an `approval.settled`
    delivery updates or follows up the channel message with the outcome and no actor or input.
 
-### US06 — Tell a team on Slack, Teams or e-mail when runs end and alerts fire (Priority: P2)
+### User story 026-06 — Tell a team on Slack, Teams or e-mail when runs end and alerts fire (Priority: P2)
 
 An administrator registers notification channels and subscribes them to finished runs of selected
 workflows and statuses, to approval requests, and to the namespace's operational alerts.
 
-**Why this priority**: Operators live in chat; ADR-0025 already gives a durable pipeline, so this is
+**Why this priority**: Operators live in chat; Architecture decision 0025 already gives a durable pipeline, so this is
 mostly new destinations and fixed templates.
 
 **Independent Test**: Register a Slack, a Teams and an e-mail channel against local receivers;
@@ -302,7 +302,7 @@ value in any message.
    raising it to `internal` without `payload:read-internal`, or to `pii` without the namespace reveal
    grant, is refused with `FORBIDDEN`.
 
-### US07 — Get the OpenAPI document of one workflow (Priority: P2)
+### User story 026-07 — Get the OpenAPI document of one workflow (Priority: P2)
 
 A developer downloads an OpenAPI 3.1 document for one published version, with the typed start,
 execute and outcome operations, its Query and Update operations and its stream channels, and
@@ -322,13 +322,13 @@ and one invalid against it (refused by the server with `VALIDATION_FAILED` at th
 2. **Given** a version without `inputSchema`, **When** the document is generated, **Then** the input
    is described as an open JSON object and the document says so in `x-sagat-untyped`.
 
-### US08 — Decide inside Slack with a linked identity (Priority: P3)
+### User story 026-08 — Decide inside Slack with a linked identity (Priority: P3)
 
 An approver who linked their Slack identity to their platform subject once, and confirmed the link in
 a signed-in session, approves or rejects from the Slack message buttons without opening a browser.
 The namespace's Slack app binding ties a Slack workspace to the tenant at registration.
 
-**Why this priority**: Convenience on top of US05, with the most new trust surface; it waits for US05.
+**Why this priority**: Convenience on top of User story 026-05, with the most new trust surface; it waits for User story 026-05.
 
 **Independent Test**: Register a Slack app binding (team id from `auth.test`), link and confirm a
 Slack user, click *Approve* (a signed interaction is admitted into the inbox and the decision is
@@ -367,7 +367,7 @@ confirmation (no active link).
 - A channel message cannot be edited (Teams Workflows webhook, e-mail): the settlement is a follow-up
   message.
 - A Slack delivery acknowledged by Slack whose acknowledgement was lost: the message is sent twice;
-  this is stated, not hidden (at-least-once, ADR-0025).
+  this is stated, not hidden (at-least-once, Architecture decision 0025).
 - A decision link forwarded to another eligible person: that person decides as themself after
   signing in; the link's intended recipient is shown, not enforced.
 - Data that left in a chat or e-mail message cannot be deleted by the platform (erasure boundary).
@@ -378,15 +378,15 @@ confirmation (no active link).
 
 ### Functional Requirements
 
-#### Generated start forms (US01)
+#### Generated start forms (User story 026-01)
 
-- **FR-026-001 — Form model**: The server MUST derive a form model from the `inputSchema` of one
+- **Requirement 026-001 — Form model**: The server MUST derive a form model from the `inputSchema` of one
   published version (`GET /v1/workflows/{workflowId}/versions/{versionNumber}/form`): an ordered list
   of fields with JSON pointer, type, required flag, constraints, choices, default, title, description,
   hints and the feature-016 effective classification level, plus a status `AVAILABLE` or
   `UNAVAILABLE` with closed reasons. One Rust implementation computes it; the browser renders it and
-  never infers schema semantics itself (ADR-0016). The model is deterministic for a version.
-- **FR-026-002 — Supported subset** (revised 2026-11-24, Decision 026-002): The model MUST render
+  never infers schema semantics itself (Architecture decision 0016). The model is deterministic for a version.
+- **Requirement 026-002 — Supported subset** (revised 2026-11-24, Decision 026-002): The model MUST render
   exactly the keywords of [contracts/form-model.md](contracts/form-model.md), which are a subset of the
   run-input subset of design 043 (`docs/specs/043-run-input-validation/contracts/input-schema-subset.md`); it
   never renders a keyword outside that subset. The walker reads the schema positions recorded by the 043
@@ -394,26 +394,26 @@ confirmation (no active link).
   not render makes its field `UNSUPPORTED` with its pointer; an unsupported required field, or a schema
   above the form ceilings, makes the model `UNAVAILABLE`; a schema the 043 pre-check refuses is
   `UNAVAILABLE` / `SCHEMA_UNUSABLE`; no `inputSchema` is `NO_SCHEMA`.
-- **FR-026-003 — Form hints** (revised 2026-11-24, Decision 026-001): The IR MUST accept optional,
+- **Requirement 026-003 — Form hints** (revised 2026-11-24, Decision 026-001): The IR MUST accept optional,
   closed form hints beside the schema, never inside it: `inputFormHints` at the root of the definition
-  and `hints` in an approval `form` (FR-026-033), each an object from a field's instance JSON pointer
+  and `hints` in an approval `form` (Requirement 026-033), each an object from a field's instance JSON pointer
   (names under `properties` only) to `{widget, order, placeholder}` with only `widget` (`text`,
   `textarea`, `select`, `radio`, `checkbox`, `password`, `date`), `order` (integer) and `placeholder`
   (≤ 120 characters). Publication and `validate` reject unknown keys, wrong types, a pointer that names no
   field of the schema and a widget incompatible with the field type (`FORM_HINT_INVALID`). Hints never
   change validation of the input and never change the schema's digest. A schema that still carries an
   `x-sagat-form` keyword is outside the 043 subset and is refused as 043 refuses it.
-- **FR-026-004 — Classification-aware rendering**: Each field MUST show its effective level by text
+- **Requirement 026-004 — Classification-aware rendering**: Each field MUST show its effective level by text
   and shape, not colour alone. A `secret` field MUST be write-only (password control, never prefilled,
   never echoed, autocomplete off). No field value is put in a URL, a browser store, a persisted query
   cache or telemetry; form state is cleared on submission, on navigation and on session change.
   Values are never prefilled from a URL.
-- **FR-026-005 — Submission** (revised 2026-11-24, Decision 026-017): A form MUST submit through the
+- **Requirement 026-005 — Submission** (revised 2026-11-24, Decision 026-017): A form MUST submit through the
   existing `startRun` admission with one idempotency key per opened form, kept across retries, so the run
   input gate of design 043 checks it as row 1 of that design's Technical Plan 1. The refusal's one
   `details.field` maps to its control, without echoing values; a `503` from a busy gate keeps the key
   and offers a retry.
-- **FR-026-006 — Encrypted fields**: A location that feature 031 declares encoded (its draft annotation
+- **Requirement 026-006 — Encrypted fields**: A location that feature 031 declares encoded (its draft annotation
   `x-sagat-encoding`) MUST be opaque to every surface of this feature, which registers its positions in
   feature 031's encoded-field registry (forms and public submissions as read positions and write paths,
   stream channel schemas and the approval form as carriers, approval summaries as expression positions)
@@ -423,14 +423,14 @@ confirmation (no active link).
   feature-031 check (`ENCODING_READ_BY_FORM`); a public link cannot expose or preset it (the same code);
   no form accepts, renders or presets it.
 
-#### Synchronous invocation (US02)
+#### Synchronous invocation (User story 026-02)
 
-- **FR-026-007 — Run and wait**: The platform MUST provide `POST /v1/runs/execute` (`executeRun`)
+- **Requirement 026-007 — Run and wait**: The platform MUST provide `POST /v1/runs/execute` (`executeRun`)
   that takes the `StartRunRequest` body plus `waitMs`, requires `Idempotency-Key`, admits the run with
   exactly the `startRun` transaction and authorization (`run:start`, plus `run:read` to receive the
   outcome), and waits at most the effective wait (min of request, namespace setting and deployment
   ceiling). It answers `200` with a `RunOutcome` when the run is terminal (or returned early,
-  FR-026-011) and `202` with `completion: PENDING`, the `Run` and a `Location` header otherwise.
+  Requirement 026-011) and `202` with `completion: PENDING`, the `Run` and a `Location` header otherwise.
   (Revised 2026-11-24, Decisions 026-009 and 026-017.) The input is checked by the run input gate of
   design 043 before any waiter is registered, with `startRun`'s refusals (`422 RUN_INPUT_INVALID`,
   `422 RUN_INPUT_SCHEMA_UNUSABLE`, a retryable `503` when the gate is busy). Every field of
@@ -438,10 +438,10 @@ confirmation (no active link).
   `USE_EXISTING`, nothing is created and the call waits on the holder (`admission: EXISTING`; otherwise
   `CREATED`); `startDelayMs` and `inputBlobRef` are accepted. Signal-with-Start and Update-with-Start
   gain no waiting variant: their run's outcome is `getRunOutcome`.
-- **FR-026-008 — Wait on an existing run**: The platform MUST provide
+- **Requirement 026-008 — Wait on an existing run**: The platform MUST provide
   `GET /v1/runs/{runId}/outcome?waitMs=` that answers `200` immediately for a terminal run and
-  otherwise waits like FR-026-007, answering `202` at the end of the wait. It requires `run:read`.
-- **FR-026-009 — Waiting is not holding**: A waiting request MUST NOT hold a database transaction,
+  otherwise waits like Requirement 026-007, answering `202` at the end of the wait. It requires `run:read`.
+- **Requirement 026-009 — Waiting is not holding**: A waiting request MUST NOT hold a database transaction,
   connection, row lock, lease or worker slot. Waiters register in a bounded in-process registry woken
   by the existing `run.finished` hint and by feature 022's `run.result_returned` hint, to which every
   control-plane replica subscribes without a queue group through a NATS subscriber that this feature
@@ -449,20 +449,20 @@ confirmation (no active link).
   bounded interval that reads both terminal status and a committed early result; a hint is never the
   record. Waiters are bounded per subject, tenant and process; a refusal happens before admission. On
   shutdown or at the end of the wait a waiter answers `202`. The wait deadline is infrastructure time.
-- **FR-026-010 — Outcome content**: A `RunOutcome` MUST carry the `Run`, `completion`
+- **Requirement 026-010 — Outcome content**: A `RunOutcome` MUST carry the `Run`, `completion`
   (`TERMINAL`, `EARLY_RETURN`, `PENDING`), the closed failure code of a failed run, and, for a run
   with a result, the result as the feature-016 classified projection for the caller's audience
   (`reveal: [pii]` opt-in, audited as `payload.pii_revealed` in the read transaction). It never
   carries step outputs or error payloads. Responses are `Cache-Control: private, no-store`.
-- **FR-026-011 — Early return**: When feature 022 is present, a run that committed its declared early
+- **Requirement 026-011 — Early return**: When feature 022 is present, a run that committed its declared early
   result MUST complete the wait with `completion: EARLY_RETURN` and that result projected under its
   declared schema; until then `EARLY_RETURN` is reserved and never produced. Feature 022 announces an
   early result with its `run.result_returned` hint (not `run.finished`); the batched poll covers a lost
   hint within one interval.
-- **FR-026-012 — Synchronous custom routes**: When feature 021 custom HTTP routes exist, a route MAY
+- **Requirement 026-012 — Synchronous custom routes**: When feature 021 custom HTTP routes exist, a route MAY
   declare a wait (`response.mode: wait`, `waitMs`) served by the same waiter. Its caller is a webhook
   identity, not a member: it receives a result only when the route declares
-  `resultDisclosure: public-fields-v1`, and then only the fields of FR-026-026; otherwise `202` with no
+  `resultDisclosure: public-fields-v1`, and then only the fields of Requirement 026-026; otherwise `202` with no
   run identifier. This requirement is a contract hook implemented with feature 021. (Revised 2026-11-24,
   Decision 026-010.) A route's request admits an event into the inbox as in mode `accept`; the run is
   created later by the engine's dispatcher. The waiter therefore waits on the event (keyed by tenant,
@@ -473,9 +473,9 @@ confirmation (no active link).
   capability `synchronous-routes-v1` of this feature is active (Decision 026-013), so a control plane
   of an older release never serves a wait route as an accepting one.
 
-#### Workflow Streams (US03)
+#### Workflow Streams (User story 026-03)
 
-- **FR-026-013 — Declaration**: The IR MUST accept an optional top-level `streams` map (channel name
+- **Requirement 026-013 — Declaration**: The IR MUST accept an optional top-level `streams` map (channel name
   → `{schema, display, description, budget}`) and an optional `emits` list on `activity`, `script` and
   managed nodes. A channel schema is a closed, bounded carrier classified per feature 016; `display` is
   `list` or `progress` (the latter requires a top-level number `fraction` in [0, 1]); `budget`
@@ -484,11 +484,11 @@ confirmation (no active link).
   author channels whose budgets sum above the author pool. Channel names starting with `sagat.` are
   reserved: their schema, classification and budget are fixed by the owning feature (for example
   `sagat.agent.tokens` of feature 025), declared by that feature's node declaration, and counted in a
-  separate reserved pool (FR-026-019). Declarations are pinned with the version (ADR-0068). A channel
+  separate reserved pool (Requirement 026-019). Declarations are pinned with the version (Architecture decision 0068). A channel
   schema MUST stay inside the run-input subset of design 043 (`STREAM_SCHEMA_OUTSIDE_SUBSET`, revised
   2026-11-24, Decision 026-003). A version written as code (design 044) declares its channels as data of
-  the version in the same shape (FR-026-051).
-- **FR-026-014 — Append**: A leased attempt MUST append batches through a new worker-protocol rpc,
+  the version in the same shape (Requirement 026-051).
+- **Requirement 026-014 — Append**: A leased attempt MUST append batches through a new worker-protocol rpc,
   `AppendStreamEvents` ([contracts/worker-protocol.md](contracts/worker-protocol.md)). The server
   checks the lease on the database clock, that the node declares each channel, the channel schema, the
   ceilings, and that no value given to the step as a secret appears (`SECRET_IN_OUTPUT`); accepted
@@ -498,15 +498,15 @@ confirmation (no active link).
   feature 041 set for step logs, under the hot-path budget of design 038). The lease is read without a
   lock after the append has locked its own attempt row; a batch with `final: true` closes the attempt's
   row, and every later append of that attempt is `STALE_ATTEMPT`.
-- **FR-026-015 — Stream log**: Events MUST be stored in a per-run append-only log separate from the
-  journal (ADR-0068), with a per-run monotonic offset allocated in the append transaction, the
+- **Requirement 026-015 — Stream log**: Events MUST be stored in a per-run append-only log separate from the
+  journal (Architecture decision 0068), with a per-run monotonic offset allocated in the append transaction, the
   channel, node, instance path, attempt, generation, publisher sequence, server time and the event
   data inline in the same row (never in the shared content-addressed `payloads` table), so that
   deleting the row deletes the value and releases its bytes. An append MUST NOT change the run
   version, the journal, the run state or anything a workflow expression can read. Deduplication is by
   `(run, node instance, attempt, generation, publisherSeq)`: a replayed batch returns its original
   offsets; the same key with different content is `CONFLICT` (`IDEMPOTENCY_KEY_REUSED`).
-- **FR-026-016 — Attempts and continuation**: Events of a superseded attempt MUST remain and carry
+- **Requirement 026-016 — Attempts and continuation**: Events of a superseded attempt MUST remain and carry
   their attempt; every read marks an event `superseded` when a later attempt of the same node instance
   exists. A live subscriber MUST be told: the feed sends an `attempts` snapshot (current attempt and
   settled state of every node instance that has events) when it opens or resumes, and a control event
@@ -517,7 +517,7 @@ confirmation (no active link).
   2026-11-24, Decision 026-006.) The feed sends `superseded` or `settled` for an attempt only after that
   attempt's stream row is closed, closing it itself when the committed state shows the step settled or
   superseded, so no event of an attempt is ever delivered after its `settled`.
-- **FR-026-017 — Delivery**: The platform MUST serve `GET /v1/runs/{runId}/stream-events` as
+- **Requirement 026-017 — Delivery**: The platform MUST serve `GET /v1/runs/{runId}/stream-events` as
   `text/event-stream` and as a bounded JSON page for the same query, filtered by channel. The SSE `id`
   and the resume cursor are `<epoch>.<offset>`, where `epoch` is the cell epoch of feature 032 (0 when
   032 is absent); a client resumes with `Last-Event-ID` or `after`, and a cursor whose epoch differs
@@ -526,11 +526,11 @@ confirmation (no active link).
   when the run is terminal and every event has been sent, `event: reconnect` at the lifetime ceiling,
   and a ping comment at the existing interval. Open streams are bounded per subject and tenant,
   rechecked for membership like the graph stream, and need `run:read`.
-- **FR-026-018 — Disclosure in streams**: Each event's `data` MUST be the feature-016 projection for
+- **Requirement 026-018 — Disclosure in streams**: Each event's `data` MUST be the feature-016 projection for
   the subscriber's audience; `reveal: [pii]` is allowed only with the namespace grant and audited
   when the connection opens and at each membership recheck. An event that does not validate is never
   stored, so a stored event always has a carrier.
-- **FR-026-019 — Bounds**: Event and batch sizes, per-attempt rate and three budgets MUST be enforced
+- **Requirement 026-019 — Bounds**: Event and batch sizes, per-attempt rate and three budgets MUST be enforced
   before storage: each channel's own budget; the author pool (every author channel of the run
   together); the reserved pool (every `sagat.` channel together); all under a per-run hard ceiling
   that bounds both pools (plan, Finite ceilings). A reserved channel never consumes the author pool,
@@ -539,12 +539,12 @@ confirmation (no active link).
   completions need (revised 2026-11-24, Decision 026-007; it was `tenant_content_bytes`). Exhaustion is `QUOTA_EXCEEDED`
   (`STREAM_LIMIT`, with the exhausted scope) or `RATE_LIMITED` (`STREAM_RATE`) to the publisher; it
   never fails the step by itself.
-- **FR-026-020 — Publishers**: The six SDK workers (revised 2026-11-24: the Rust SDK joined) MUST publish through FR-026-014; scripts publish
+- **Requirement 026-020 — Publishers**: The six SDK workers (revised 2026-11-24: the Rust SDK joined) MUST publish through Requirement 026-014; scripts publish
   through the reserved, capability-gated `stream.append` host call that feature 023 defines for every
   script language, which the supervisor turns into an append under the attempt's lease; managed
   executors (features 017/025) use the same rpc under their capability. No publisher other than a
   current lease holder can append.
-- **FR-026-021 — Retention and reset**: Stream events MUST be deleted, data included, a bounded time
+- **Requirement 026-021 — Retention and reset**: Stream events MUST be deleted, data included, a bounded time
   after the run is terminal (namespace setting within the deployment ceiling, never later than the
   run's retention), one run per transaction, releasing exactly the bytes they were charged; the purge
   instant is infrastructure time, counted from the moment the purge pass first sees the run terminal
@@ -554,38 +554,38 @@ confirmation (no active link).
   rows at once. A reset of feature 018 does not copy stream events: the new run starts its own log at
   offset 1 (the rule this feature declares in feature 018's reset-rule registry).
 
-#### Public form links (US04)
+#### Public form links (User story 026-04)
 
-- **FR-026-022 — Link resource**: A namespace administrator MUST be able to create, list, read,
+- **Requirement 026-022 — Link resource**: A namespace administrator MUST be able to create, list, read,
   edit, pause, resume, rotate and revoke public links (`/v1/namespaces/{namespaceId}/public-links`).
   A link pins one published version, lists the exposed input fields (pointers of a form that is
   `AVAILABLE` for them), holds optional server-side presets (classified, never shown to the
   submitter), a public title and description, an expiry (required, infrastructure time), an optional
   submission cap, a required cap on concurrently live runs, a `resultDisclosure` (`none` or
   `public-fields-v1`), up to eight embedding origins and a non-secret embed id. A field whose
-  effective level is `secret`, or that is encrypted (FR-026-006), can be neither exposed nor preset.
+  effective level is `secret`, or that is encrypted (Requirement 026-006), can be neither exposed nor preset.
   Edits create immutable revisions with optimistic concurrency and are audited. The namespace count
   quota `public_links` defaults to 0, so no link exists until an administrator raises it.
-- **FR-026-023 — Link token**: The token MUST be 256 random bits, shown once at creation or rotation
+- **Requirement 026-023 — Link token**: The token MUST be 256 random bits, shown once at creation or rotation
   and stored only as a SHA-256. The shareable URL is `https://<public-forms-origin>/f/<embedId>#t=<token>`:
   the embed id is non-secret and lets the server choose the page's headers; the token stays in the
   fragment, so it never reaches a server or proxy log or a `Referer`, and the page sends it in a
   header. Rotation invalidates the previous token at once and keeps the embed id.
-- **FR-026-024 — Public-link principal**: A submission MUST be served by a distinct principal kind
-  (ADR-0061) that carries tenant, namespace, link and link revision and holds exactly one capability:
+- **Requirement 026-024 — Public-link principal**: A submission MUST be served by a distinct principal kind
+  (Architecture decision 0061) that carries tenant, namespace, link and link revision and holds exactly one capability:
   submit the pinned version's form through this link. It is not a `Subject`, has no membership or
   role, cannot call any other operation, and is recorded as actor `system:public-link:<linkId>`.
   The run is admitted on behalf of the link owner: each submission rechecks under lock that the owner
   is still a member holding `run:start` in the namespace and, when feature 029 is enabled, that its
   evaluator still lets the owner see and start the pinned workflow (folder visibility), and fails
   closed otherwise.
-- **FR-026-025 — Submission admission**: Before any database work: token format and body size, then
+- **Requirement 026-025 — Submission admission**: Before any database work: token format and body size, then
   a per-process keyed rate guard (keyed on the connection's peer address, or on a forwarded address
   only from operator-configured trusted proxies, right-most untrusted hop). Then an unlocked lookup of
   the link by token hash (unusable links end here as the same `404`) and the debit of the durable
   per-link and per-namespace (`public_link_submissions_per_minute`) token buckets in their own short
-  committed decision, as ADR-0027 does for API rates (a refusal is `429`; a debit is not refunded when
-  the admission later fails). Then the existing admission transaction, in the slots of ADR-0050
+  committed decision, as Architecture decision 0027 does for API rates (a refusal is `429`; a debit is not refunded when
+  the admission later fails). Then the existing admission transaction, in the slots of Architecture decision 0050
   decision 7: slot 1 — the link row `FOR UPDATE` (state, expiry, submission cap, the exact live-run
   count of the link) and the read-only 029 access check when enabled; slot 2 — the submission receipt;
   slot 4a — the owner's membership `FOR SHARE`, the 029 access fences and the namespace row (the owner
@@ -607,7 +607,7 @@ confirmation (no active link).
   by `runs.public_link_id`, not by `runs.origin` (which is feature 017's private-run marker), and the live
   counts of the link and of the namespace pool are counters the database keeps with the runs, read
   under the quota locks of slot 6, as `active_runs` is.
-- **FR-026-026 — Receipt**: The submitter MUST receive `202` with a receipt token (a second
+- **Requirement 026-026 — Receipt**: The submitter MUST receive `202` with a receipt token (a second
   capability bound to one submission, 256 bits, derived as an HMAC of the link and submission-key hash
   so that a replay returns the same token without the server storing it; kept in page memory only) and
   no run, workflow, namespace or tenant identifier. The receipt endpoint returns a coarse status
@@ -616,25 +616,25 @@ confirmation (no active link).
   effective level is at least the highest level of everything that entered its transcript (feature
   025's model-output floor), whatever the author's annotation says. It never returns `internal`,
   `pii` or `secret` values, failure codes or step data.
-- **FR-026-027 — Public page and embedding**: The public page MUST be a separate minimal entry with
+- **Requirement 026-027 — Public page and embedding**: The public page MUST be a separate minimal entry with
   no Studio shell, no sign-in, no cookie and no third-party resource, served together with the
   `/v1/public/*` routes only on an operator-configured public-forms origin that MUST differ from the
-  Studio origin (it may share a host with the feature-027 apps origin; ADR-0062 of feature 027 holds
-  the combined refinement of ADR-0016 for these origins and their CSP); the Studio origin answers those
+  Studio origin (it may share a host with the feature-027 apps origin; Architecture decision 0062 of feature 027 holds
+  the combined refinement of Architecture decision 0016 for these origins and their CSP); the Studio origin answers those
   paths `404`, and the control plane refuses to start when the two origins are equal. The page's
   `frame-ancestors` header is computed from the link found by the embed id; an unknown embed id or an
   unusable link gets `'none'` and the same page. Every unusable link (unknown, expired, paused,
   revoked, exhausted, at capacity, owner unauthorized) answers the same `404` from the API. The page
   shows only the link's public title, description and exposed fields.
-- **FR-026-028 — Abuse, audit and privacy**: Every accepted submission MUST be audited
+- **Requirement 026-028 — Abuse, audit and privacy**: Every accepted submission MUST be audited
   (`public_link.submitted`, link, revision, run) in its transaction; refusals are audited with a
   closed reason and collapsed per link and reason for 300 seconds. No source address, user agent or
   submitted value is written to audit, logs, spans or metrics. A link refused for its owner raises the
   namespace alert `PUBLIC_LINK_OWNER_UNAUTHORIZED`.
 
-#### Approval through channels (US05)
+#### Approval through channels (User story 026-05)
 
-- **FR-026-029 — Declaration**: The `approval` node MUST accept optional `notify` (1–4 targets, each
+- **Requirement 026-029 — Declaration**: The `approval` node MUST accept optional `notify` (1–4 targets, each
   naming a notification channel of the namespace) and `summary` (1–16 fields `{key, label, value}` with
   a closed, classified result schema and `disclosure: declared-approval-summary-v1`). Publication
   computes the effective level of every location each `value` expression reads (an undeclared location
@@ -642,7 +642,7 @@ confirmation (no active link).
   below that level (`SUMMARY_LEVEL_BELOW_SOURCE`). The summary is evaluated with the existing bounded
   evaluator over the committed run snapshot when the approval opens; it receives no secret, capability
   or network access.
-- **FR-026-030 — Opening**: The approval opening transaction (FR-014-007) MUST also commit the
+- **Requirement 026-030 — Opening**: The approval opening transaction (Requirement 014-007) MUST also commit the
   evaluated summary as retained content, one outbound delivery of `approval.requested` per active
   target and one decision link per delivery. A target that is missing, paused or disabled MUST NOT
   prevent the approval from opening; it is audited as `notification.skipped` and visible as an alert.
@@ -650,18 +650,18 @@ confirmation (no active link).
   This applies to every approval owner kind, including feature 025's `AGENT_TOOL_CALL` (025 owns that
   amendment of the feature-014 approval rows). A draft test run (feature 022, origin `DRAFT_TEST`)
   sends no notification and creates no decision link.
-- **FR-026-031 — Decision links**: A decision link MUST be a signed opaque token (256 random bits and
+- **Requirement 026-031 — Decision links**: A decision link MUST be a signed opaque token (256 random bits and
   an HMAC-SHA-256 tag under a rotatable platform key, format in
   [contracts/channel-messages.md](contracts/channel-messages.md)) stored only as a hash, bound to
   tenant, namespace, approval and delivery, and carried in the URL fragment of
   `/studio/approvals/decide`. Its validity is infrastructure time (creation plus the lesser of the
   approval timeout and 30 days) and, separately, the approval still being `PENDING`; the approval's
   deadline is workflow time and is never compared with the link's validity (the time-class catalog of
-  feature 028, FR-028-003, ADR-0063 draft). When feature 029 is enabled, resolving a link also
+  feature 028, Requirement 028-003, Architecture decision 0063 draft). When feature 029 is enabled, resolving a link also
   requires that its evaluator lets the caller see the run's workflow.
   It identifies the approval and grants nothing: a decision always needs an authenticated principal
-  that passes FR-014-008 at commit (ADR-0061).
-- **FR-026-032 — Decision page**: The Studio MUST provide a decision page that resolves the link after
+  that passes Requirement 014-008 at commit (Architecture decision 0061).
+- **Requirement 026-032 — Decision page**: The Studio MUST provide a decision page that resolves the link after
   sign-in (the token is kept in `sessionStorage` only across the sign-in redirect and removed on return;
   never in local storage, a URL or a query), shows the approval status, deadline and the summary
   projected for the viewer's own audience (not the channel's), the optional form, and submits the
@@ -669,65 +669,65 @@ confirmation (no active link).
   derives the decision's attribution (`via`: the link's channel kind, or `API` without a valid link of
   that approval); a client cannot assert it. A settled or expired approval shows its status only.
   Ineligible callers see a refusal without policy details.
-- **FR-026-033 — Approval input form**: The `approval` node MUST accept an optional `form`
-  (`schema`: a closed, bounded carrier classified per feature 016 and rendered by FR-026-001..004;
+- **Requirement 026-033 — Approval input form**: The `approval` node MUST accept an optional `form`
+  (`schema`: a closed, bounded carrier classified per feature 016 and rendered by Requirement 026-001..004;
   `requiredFor`: `APPROVE`, `REJECT` or both). `ApprovalDecisionRequest` gains optional `input`,
   validated against the pinned schema; the decision, the input, the receipt, the route, the journal,
   the audit and the outbox commit together; the decision-key fingerprint includes the input when it is
   present and stays byte-identical to today's fingerprint when it is absent, so decision retries in
   flight across the upgrade replay instead of conflicting. The input is the approval step's output
   under `input`; the approval form schema becomes a feature-016 carrier (an additive extension of
-  FR-016-002). (Revised 2026-11-24, Decisions 026-001 and 026-003.) The form schema MUST stay inside the
+  Requirement 016-002). (Revised 2026-11-24, Decisions 026-001 and 026-003.) The form schema MUST stay inside the
   run-input subset of design 043 (`FORM_SCHEMA_OUTSIDE_SUBSET` at publication), its hints sit in
   `form.hints`, and the input is validated by the platform validator of design 043 with its work counter
   (`DECISION_INPUT_INVALID` with the one `field` and `rule` of the first violation). The page sends the
   decision-link token as `linkToken` so that the server derives `via`; the receipt returns `via`.
-- **FR-026-034 — Settlement**: The settlement transaction (decision, expiry or cancellation) MUST
+- **Requirement 026-034 — Settlement**: The settlement transaction (decision, expiry or cancellation) MUST
   insert one `approval.settled` delivery for each delivery of `approval.requested`, which edits the
   original message where the destination allows it and otherwise posts a follow-up; it carries the
   outcome and time only, never the actor, the reason code or the input. Settlement closes the
   decision links.
 
-#### Notification channels (US06)
+#### Notification channels (User story 026-06)
 
-- **FR-026-035 — Channel resource**: The platform MUST provide namespace notification channels
+- **Requirement 026-035 — Channel resource**: The platform MUST provide namespace notification channels
   (`/v1/namespaces/{namespaceId}/notification-channels`) as additional typed destinations of the
-  ADR-0025 outbound subscription aggregate: `SLACK` (a Slack app binding of the namespace, FR-026-042,
+  Architecture decision 0025 outbound subscription aggregate: `SLACK` (a Slack app binding of the namespace, Requirement 026-042,
   and a channel id), `TEAMS` (Workflows webhook URL secret), `EMAIL` (deployment SMTP relay, recipient
   list, optional relay credential secret). Settings are non-secret; credentials are secret bindings
-  (ADR-0035 authority); each channel has a namespace-unique name used by `notify`, a
-  `maxClassification` (default `public`) and the ADR-0025 status, rate, health and dead-letter view.
-- **FR-026-036 — Subscriptions**: A channel MUST subscribe to a closed set of event kinds:
+  (Architecture decision 0035 authority); each channel has a namespace-unique name used by `notify`, a
+  `maxClassification` (default `public`) and the Architecture decision 0025 status, rate, health and dead-letter view.
+- **Requirement 026-036 — Subscriptions**: A channel MUST subscribe to a closed set of event kinds:
   `run.finished` (optional filters: up to 32 workflow names and a set of terminal statuses),
   `ops.alert.fired`, `ops.alert.resolved`, `approval.requested`, `approval.settled`; other features
   add kinds additively (for example a schedule auto-pause of feature 018). Deliveries are
-  inserted in the transaction that commits the fact (ADR-0025 decision 2) and follow its rate, lease,
+  inserted in the transaction that commits the fact (Architecture decision 0025 decision 2) and follow its rate, lease,
   attempt fence, retry, `DEAD`, redrive and disable rules.
-- **FR-026-037 — Message content and placement**: Channel messages are fixed-shape, platform-defined
+- **Requirement 026-037 — Message content and placement**: Channel messages are fixed-shape, platform-defined
   deliveries to a tenant-configured destination: the engine sends them through the guarded egress
-  client holding only that channel's own credential (the placement rule of feature 021, ADR-0055 rule
+  client holding only that channel's own credential (the placement rule of feature 021, Architecture decision 0055 rule
   (b)); channels keep their own credentials like webhook subscriptions and never reuse feature-021
   resources. Messages MUST be rendered at send time from closed platform templates per event kind and
   destination with identifiers, names, statuses, counts, times and links built from the deployment's
   base URL only. Approval summary fields are included only when their effective level is at or below
   the channel's `maxClassification`; `secret` never. Values are escaped for the destination (Slack
   mrkdwn, Adaptive Card text, HTML) and bounded; no author-supplied link, image or markup is rendered.
-- **FR-026-038 — E-mail**: E-mail MUST use the deployment-configured SMTP relay with TLS required,
+- **Requirement 026-038 — E-mail**: E-mail MUST use the deployment-configured SMTP relay with TLS required,
   the egress guard, a deployment sender address, `text/plain` with a simple escaped HTML alternative,
   and recipient addresses classified `pii` (never logged, labelled or put in spans). No inbound reply
   is ever treated as a decision.
-- **FR-026-039 — Test, health and the `pii` egress rule**: *Send test message* MUST queue a delivery
+- **Requirement 026-039 — Test, health and the `pii` egress rule**: *Send test message* MUST queue a delivery
   through the pipeline; channel health shows the last attempt outcome, consecutive dead count and
   status. Setting `maxClassification` to `internal` requires `event:manage` and
   `payload:read-internal`. A `pii` value leaves through a channel only under the uniform rule proposed
-  by feature 020 (owner question O1081, refining ADR-0033): the channel's ceiling `pii` is set by an
+  by feature 020 (Owner question 1081, refining Architecture decision 0033): the channel's ceiling `pii` is set by an
   administrator holding the namespace `payload:reveal-pii` grant; that grant is rechecked at each
   delivery that would carry a `pii` field; its revocation pauses the channel; each such delivery is
   audited; `secret` never leaves. Each ceiling change is audited.
 
-#### Per-workflow OpenAPI (US07)
+#### Per-workflow OpenAPI (User story 026-07)
 
-- **FR-026-040 — Generated document**: The platform MUST serve
+- **Requirement 026-040 — Generated document**: The platform MUST serve
   `GET /v1/workflows/{workflowId}/versions/{versionNumber}/openapi` (`definition:read`): a
   deterministic OpenAPI 3.1 document that describes the real generic operations specialized for that
   version (`startRun` and `executeRun` with `workflowId` and `versionId` as `const` and `input` as the
@@ -740,13 +740,13 @@ confirmation (no active link).
   `updateWithStart` (feature 018), the business-identifier and chain Query and Update operations, and
   the input schema exactly as stored, inside the 043 subset; `format` is written as an annotation that
   the server never asserts, so a generated client may not refuse what the server accepts.
-- **FR-026-041 — Agreement with the server**: A request that validates against the generated
+- **Requirement 026-041 — Agreement with the server**: A request that validates against the generated
   document MUST pass the server's schema validation for that version and one that fails it MUST be
   refused at the same JSON pointer; this is a contract test, not an assumption.
 
-#### Decisions inside chat (US08)
+#### Decisions inside chat (User story 026-08)
 
-- **FR-026-042 — Slack app binding, identity links and in-chat decisions**: One Slack app model: a
+- **Requirement 026-042 — Slack app binding, identity links and in-chat decisions**: One Slack app model: a
   tenant-owned Slack app registered as a namespace *Slack app binding* (bot token and signing secret as
   secret bindings). At registration the platform calls Slack `auth.test` with the bot token and stores
   the returned team id (never client-supplied); a Slack channel marked interactive is unique by
@@ -761,41 +761,41 @@ confirmation (no active link).
   of workspace T" in the signed-in Studio session; code attempts are rate-limited per team. The verified
   request is admitted into the inbox with deduplication and applied by the dispatcher as the
   feature-014 decision of the linked subject (`via: SLACK`); an unlinked, pending, revoked or ineligible
-  identity gets the decision link, never a decision. Teams in-chat decisions are excluded (G1324).
+  identity gets the decision link, never a decision. Teams in-chat decisions are excluded (Gap 1324).
 
 #### Cross-cutting
 
-- **FR-026-043 — Authorization**: The catalog MUST gain `link:read` (admin, developer, operator) and
+- **Requirement 026-043 — Authorization**: The catalog MUST gain `link:read` (admin, developer, operator) and
   `link:manage` (admin); every other operation reuses existing permissions as the plan's matrix
   states. Every check fails closed and is repeated on receipt replay.
-- **FR-026-044 — Tenant boundary**: Every row, query, message, waiter key, stream subscription and
+- **Requirement 026-044 — Tenant boundary**: Every row, query, message, waiter key, stream subscription and
   audit MUST carry tenant and namespace; a foreign link, channel, approval, run or stream is an opaque
   `NOT_FOUND`; anonymous and link-carried calls derive tenant and namespace only from the stored
   link, never from the request.
-- **FR-026-045 — Observability and audit**: Every surface MUST emit the spans, fixed-label metrics
+- **Requirement 026-045 — Observability and audit**: Every surface MUST emit the spans, fixed-label metrics
   and audit actions listed in the plan, with no value, token, address or high-cardinality identifier
   in a label, and audit written in the transaction of the decision it records.
-- **FR-026-046 — Errors**: Errors MUST reuse the closed `Error.code` set and add only `details.reason`
+- **Requirement 026-046 — Errors**: Errors MUST reuse the closed `Error.code` set and add only `details.reason`
   refinements listed in [contracts/errors.md](contracts/errors.md), named by the shared convention
   (`<AREA>_INPUT_INVALID`, `<AREA>_DESTINATION_DENIED`) and using feature 031's codes for encoded
   fields; worker-protocol refusals reuse the existing `x-sagat-error` codes. A run input refusal is
   always design 043's (`RUN_INPUT_INVALID`, `RUN_INPUT_SCHEMA_UNUSABLE`, with `details.field` and
   `details.rule`), never a reason of this feature (revised 2026-11-24).
-- **FR-026-047 — Ceilings and quotas**: Every new resource MUST have the defaults and hard ceilings of
+- **Requirement 026-047 — Ceilings and quotas**: Every new resource MUST have the defaults and hard ceilings of
   the plan; effective = min(request, namespace, deployment); zero is not unlimited; admission fails
-  before work; new quota resources reuse ADR-0027 administration.
-- **FR-026-048 — Six SDKs** (revised 2026-11-24: the Rust SDK joined, Architecture decision 0070):
+  before work; new quota resources reuse Architecture decision 0027 administration.
+- **Requirement 026-048 — Six SDKs** (revised 2026-11-24: the Rust SDK joined, Architecture decision 0070):
   TypeScript, Go, Python, C#, Java and Rust MUST offer `execute`,
   `awaitOutcome`, `streamEvents` (resume by offset), `getStartForm`, `getWorkflowOpenApi`,
   `decideApproval` with `input`, worker stream publishing with flush, a final batch and a bounded
   buffer, and the builder fields `streams`, `emits`, `notify`, `summary`, `form` and `inputFormHints`,
   with byte-identical canonical documents, and pass shared conformance scenarios.
-- **FR-026-049 — Studio**: The Studio MUST add the start form, the run's *Streams* tab, the decision
+- **Requirement 026-049 — Studio**: The Studio MUST add the start form, the run's *Streams* tab, the decision
   page, public link management, notification channel management and the public page entry, using
-  design tokens only, WCAG AA, a table/list alternative and FR-007-010 unavailable states. (Revised
+  design tokens only, WCAG AA, a table/list alternative and Requirement 007-010 unavailable states. (Revised
   2026-11-24, Decision 026-015.) It is built on the components and tokens of the Astryx design system
   migration (pull request 267), after that migration merges.
-- **FR-026-050 — Compatibility and rollout**: OpenAPI, IR, worker protocol and AsyncAPI changes MUST
+- **Requirement 026-050 — Compatibility and rollout**: OpenAPI, IR, worker protocol and AsyncAPI changes MUST
   be additive; existing `startRun`, approval decisions, subscriptions and Studio keep working. A
   worker that does not negotiate the new protocol minor keeps receiving every task it serves today:
   publishing is optional for a node that declares `emits`, and such a worker simply never appends.
@@ -806,7 +806,7 @@ confirmation (no active link).
   `public-links-v1` and `synchronous-routes-v1`; publication or creation that needs one is refused until
   its requirement is activated. Migrations follow the rule of design 043: every CHECK is added `NOT VALID`
   and validated by a later migration.
-- **FR-026-051 — Workflows written as code** (added 2026-11-24, Owner decision 2026-11-24-3, Decision
+- **Requirement 026-051 — Workflows written as code** (added 2026-11-24, Owner decision 2026-11-24-3, Decision
   026-016): A version written as code (design 044) MUST be startable and awaitable through every surface
   of this feature exactly as a graph version: its `inputSchema`, `outputSchema`, Query and Update
   declarations and stream channel declarations are data of the published version, so forms, public
@@ -814,7 +814,7 @@ confirmation (no active link).
   activities append through `AppendStreamEvents` under their lease. Whether workflow code itself appends
   is design 044's decision; if it does, the append is a command of the workflow task whose publisher
   sequence comes from the replay position, so a replay stores nothing twice.
-- **FR-026-052 — One validator** (added 2026-11-24, Decision 026-003): Every value this feature
+- **Requirement 026-052 — One validator** (added 2026-11-24, Decision 026-003): Every value this feature
   validates against a declared schema (a run input through a form, a link or `executeRun`; link presets;
   approval form input; stream event data) MUST be validated by the platform validator of design 043 with
   its work counter, depth limit, closed refusal and shared permits, and every such schema MUST stay inside
@@ -822,37 +822,37 @@ confirmation (no active link).
 
 ### Amendment to feature 016
 
-This feature adds three carriers to the exact list of FR-016-002 (coordinator decision C6); the single
-amendment of FR-016-002 and of classification rules version 2 is opened by the first parity feature
-implemented, with the consolidated list kept in `SPECIFICATION-INDEX.md` (task T026-067):
+This feature adds three carriers to the exact list of Requirement 016-002 (coordinator decision C6); the single
+amendment of Requirement 016-002 and of classification rules version 2 is opened by the first parity feature
+implemented, with the consolidated list kept in `SPECIFICATION-INDEX.md` (Task 026-067):
 
 - the `schema` of each declared Workflow Streams channel (`streams.<channel>.schema`), including the
   fixed schemas of reserved `sagat.` channels supplied by their owning feature;
 - the `schema` of an approval `summary` (`declared-approval-summary-v1`);
 - the `schema` of an approval `form` (the decision input, the approval step's `output.input`).
 
-Each follows FR-016-003 to FR-016-005 unchanged (unmarked is `pii`, no loosening, pinned with the
-version). Query/Update schemas stay non-carriers (FR-016-004).
+Each follows Requirement 016-003 to Requirement 016-005 unchanged (unmarked is `pii`, no loosening, pinned with the
+version). Query/Update schemas stay non-carriers (Requirement 016-004).
 
 ### Non-functional requirements
 
-- **NFR-026-001 (security)**: Zero tested cross-tenant access across every new operation, zero token
+- **Non-functional requirement 026-001 (security)**: Zero tested cross-tenant access across every new operation, zero token
   or secret canary leakage, and every anonymous or link-carried path fails closed; the security battery
   is extended to the new operations, including the public ones.
-- **NFR-026-002 (privacy)**: No new surface stores or logs source addresses, form values outside the
+- **Non-functional requirement 026-002 (privacy)**: No new surface stores or logs source addresses, form values outside the
   run input, recipient addresses outside channel settings, or values above the audience's level; the
   erasure boundary of data sent to chat and e-mail is documented.
-- **NFR-026-003 (durability)**: Every admission, append, opening, decision and delivery is atomic with
+- **Non-functional requirement 026-003 (durability)**: Every admission, append, opening, decision and delivery is atomic with
   its audit and outbox; duplicates and lost responses never create a second run, event, decision or
   delivery; external sends stay at-least-once.
-- **NFR-026-004 (compatibility)**: Runs, clients, workers and Studio builds from before this feature
+- **Non-functional requirement 026-004 (compatibility)**: Runs, clients, workers and Studio builds from before this feature
   keep their behaviour; contracts only grow.
-- **NFR-026-005 (observability)**: Every accepted operation has correlated traces and bounded
+- **Non-functional requirement 026-005 (observability)**: Every accepted operation has correlated traces and bounded
   metrics; telemetry export failure never decides an admission or a decision.
-- **NFR-026-006 (performance)**: Waiter wake-up latency, stream publish-to-delivery latency, append
+- **Non-functional requirement 026-006 (performance)**: Waiter wake-up latency, stream publish-to-delivery latency, append
   throughput per run and the database cost of the batched poll are measured on a declared environment;
   the ceilings are design bounds to verify, not capacity promises.
-- **NFR-026-007 (accessibility)**: Forms, the decision page, the public page and the streams tab meet
+- **Non-functional requirement 026-007 (accessibility)**: Forms, the decision page, the public page and the streams tab meet
   WCAG 2.2 AA, are keyboard operable and announce validation and status changes.
 
 ### Key Entities
@@ -879,95 +879,95 @@ version). Query/Update schemas stay non-carriers (FR-016-004).
 
 All criteria below are future evidence; nothing is complete because this document exists.
 
-- **SC-026-001**: In a real browser, a form generated for each supported keyword starts exactly one run
+- **Success criterion 026-001**: In a real browser, a form generated for each supported keyword starts exactly one run
   per submission key, refuses each invalid value at its pointer, renders every level by text, and
-  leaves no input value in any browser store (FR-026-001..006).
-- **SC-026-002**: `executeRun` returns `200` for runs that end within the wait and `202` otherwise in
+  leaves no input value in any browser store (Requirement 026-001..006).
+- **Success criterion 026-002**: `executeRun` returns `200` for runs that end within the wait and `202` otherwise in
   100 % of 1,000 mixed calls, with zero duplicate runs across retries, a control-plane kill and a
-  lost NATS hint, and zero database connections held by waiting requests (FR-026-007..010).
-- **SC-026-003**: The six SDKs (revised 2026-11-24) produce identical normalized results for execute, outcome wait,
+  lost NATS hint, and zero database connections held by waiting requests (Requirement 026-007..010).
+- **Success criterion 026-003**: The six SDKs (revised 2026-11-24) produce identical normalized results for execute, outcome wait,
   stream publish/subscribe with resume, start form, OpenAPI retrieval and decisions with input
-  (FR-026-048).
-- **SC-026-004**: 10,000 appended events across two attempts, with injected lost responses, a lease
+  (Requirement 026-048).
+- **Success criterion 026-004**: 10,000 appended events across two attempts, with injected lost responses, a lease
   expiry and a completion race, yield gap-free unique offsets, zero duplicates and zero events after
   the lease ended, for SDK workers, a TypeScript and a Python script and a managed executor;
   exhausting an author channel, the author pool or the reserved pool refuses only that scope
-  (FR-026-013..016, 019, 020).
-- **SC-026-005**: A subscriber that disconnects at random points 50 times receives every event exactly
+  (Requirement 026-013..016, 019, 020).
+- **Success criterion 026-005**: A subscriber that disconnects at random points 50 times receives every event exactly
   once by offset, the `attempts` snapshot on every resume, a `superseded` event for each newer attempt
   and `end` after the last one; a cursor of another cell epoch gets `reset`; a reset run of feature 018
   starts with an empty log; after the retention period the run's events and head are gone and the
-  tenant's content bytes equal their value before the first append (FR-026-016, 017, 021).
-- **SC-026-006**: For every audience and level combination, streams, outcomes, receipts, summaries and
+  tenant's content bytes equal their value before the first append (Requirement 026-016, 017, 021).
+- **Success criterion 026-006**: For every audience and level combination, streams, outcomes, receipts, summaries and
   messages disclose exactly the fields of that audience, and `secret` and canary values never appear
-  (FR-026-010, 018, 026, 032, 037).
-- **SC-026-007**: Public links: unknown, expired, paused, revoked, exhausted, at-capacity and
+  (Requirement 026-010, 018, 026, 032, 037).
+- **Success criterion 026-007**: Public links: unknown, expired, paused, revoked, exhausted, at-capacity and
   owner-unauthorized links are indistinguishable to the caller; replays return the original receipt
   token; rate, live-run cap, public pool and quota limits refuse before any run is admitted; the page is
   framed only by its own link's origins and never served on the Studio origin; no source address
-  appears in audit, logs or spans (FR-026-022..028).
-- **SC-026-008**: A crash injected at every commit point of submission, append, approval opening,
+  appears in audit, logs or spans (Requirement 026-022..028).
+- **Success criterion 026-008**: A crash injected at every commit point of submission, append, approval opening,
   decision with input, settlement and delivery leaves either the whole effect or none of it, and a
-  retry completes it once (NFR-026-003).
-- **SC-026-009**: A decision and an expiry raced 50 times select one outcome every time; ineligible,
+  retry completes it once (Non-functional requirement 026-003).
+- **Success criterion 026-009**: A decision and an expiry raced 50 times select one outcome every time; ineligible,
   initiator and cross-tenant attempts through a decision link are refused and audited; a link is never
   sufficient to decide; every opened approval with targets has exactly one delivery per active target
-  and one `approval.settled` delivery per request delivery (FR-026-029..034).
-- **SC-026-010**: Notification deliveries to Slack, Teams and e-mail stand-ins are inserted with their
+  and one `approval.settled` delivery per request delivery (Requirement 026-029..034).
+- **Success criterion 026-010**: Notification deliveries to Slack, Teams and e-mail stand-ins are inserted with their
   fact, retried with a stable delivery id after a lost acknowledgement, become `DEAD` at the limit and
   are redrivable; messages contain no value above the channel's level; revoking the reveal grant of
   the administrator who set a `pii` ceiling pauses the channel before its next `pii` delivery; draft
-  test runs produce no notification (FR-026-030, 034..039).
-- **SC-026-011**: Generated OpenAPI documents lint as OpenAPI 3.1, are byte-identical for a version,
-  and agree with the server on 100 % of a generated valid/invalid request corpus (FR-026-040, 041).
-- **SC-026-012**: Every ceiling of the plan is exercised at its limit and one past it with the stated
-  typed refusal (FR-026-047).
-- **SC-026-013**: The security battery covers every new operation, including the anonymous ones, with
+  test runs produce no notification (Requirement 026-030, 034..039).
+- **Success criterion 026-011**: Generated OpenAPI documents lint as OpenAPI 3.1, are byte-identical for a version,
+  and agree with the server on 100 % of a generated valid/invalid request corpus (Requirement 026-040, 041).
+- **Success criterion 026-012**: Every ceiling of the plan is exercised at its limit and one past it with the stated
+  typed refusal (Requirement 026-047).
+- **Success criterion 026-013**: The security battery covers every new operation, including the anonymous ones, with
   zero cross-tenant disclosure, and the authorization matrix of the plan holds for every role
-  (NFR-026-001, FR-026-043, FR-026-044).
-- **SC-026-014**: Studio journeys for the start form, streams tab, decision page, public page, link
-  and channel management pass automated WCAG AA checks and keyboard-only operation (FR-026-049,
-  NFR-026-007).
-- **SC-026-015**: Slack in-chat decisions with confirmed identities are applied once per interaction
+  (Non-functional requirement 026-001, Requirement 026-043, Requirement 026-044).
+- **Success criterion 026-014**: Studio journeys for the start form, streams tab, decision page, public page, link
+  and channel management pass automated WCAG AA checks and keyboard-only operation (Requirement 026-049,
+  Non-functional requirement 026-007).
+- **Success criterion 026-015**: Slack in-chat decisions with confirmed identities are applied once per interaction
   and refused for unlinked, pending, revoked or ineligible identities, bad signatures, button values of
   another tenant, team or channel, a second tenant binding the same interactive channel, and a code
-  used from another workspace, twice, or without the subject's confirmation (FR-026-042).
-- **SC-026-016**: The benchmark report states environment, wake-up latency p50/p95/p99, stream
-  publish-to-delivery latency and append throughput, with failures disclosed (NFR-026-006).
-- **SC-026-017**: With features 021 and 022 absent, no response carries `EARLY_RETURN` and no route
+  used from another workspace, twice, or without the subject's confirmation (Requirement 026-042).
+- **Success criterion 026-016**: The benchmark report states environment, wake-up latency p50/p95/p99, stream
+  publish-to-delivery latency and append throughput, with failures disclosed (Non-functional requirement 026-006).
+- **Success criterion 026-017**: With features 021 and 022 absent, no response carries `EARLY_RETURN` and no route
   waits; when they are integrated, their waits use the same waiter, ceilings and disclosure rules,
-  proven by their own contract tests (FR-026-011, FR-026-012).
-- **SC-026-018**: Telemetry tests find every span, metric and audit action of the plan with closed
-  labels only, and every refusal uses a listed reason with no value in the message (FR-026-045,
-  FR-026-046, NFR-026-005).
-- **SC-026-019**: The previous release's fixture corpus, SDK clients, workers and Studio build pass
+  proven by their own contract tests (Requirement 026-011, Requirement 026-012).
+- **Success criterion 026-018**: Telemetry tests find every span, metric and audit action of the plan with closed
+  labels only, and every refusal uses a listed reason with no value in the message (Requirement 026-045,
+  Requirement 026-046, Non-functional requirement 026-005).
+- **Success criterion 026-019**: The previous release's fixture corpus, SDK clients, workers and Studio build pass
   unchanged against the new server, and each down migration refuses while its data exists
-  (FR-026-050, NFR-026-004).
-- **SC-026-020** (added 2026-11-24): A workflow written as code and its graph twin give the same normalized
+  (Requirement 026-050, Non-functional requirement 026-004).
+- **Success criterion 026-020** (added 2026-11-24): A workflow written as code and its graph twin give the same normalized
   results, in the six languages, for `execute`, the start form, the per-workflow OpenAPI document and an
-  activity's stream events (FR-026-051).
-- **SC-026-021** (added 2026-11-24): On every path that validates a value (form and link submissions,
+  activity's stream events (Requirement 026-051).
+- **Success criterion 026-021** (added 2026-11-24): On every path that validates a value (form and link submissions,
   `executeRun`, link presets, decision input, stream events), an input past the design-043 work budget is
   refused with `workLimit` and a schema outside the subset is refused at publication; a test that bypasses the
-  run input gate on any new creator fails; no such path calls the `jsonschema` crate (FR-026-052, FR-026-005,
-  FR-026-025).
+  run input gate on any new creator fails; no such path calls the `jsonschema` crate (Requirement 026-052, Requirement 026-005,
+  Requirement 026-025).
 
 ## Assumptions
 
 - Feature 014's approval semantics are authoritative and unchanged: one eligible decision, decision-time
   authorization, initiator exclusion, first commit wins, decision key deduplication, raw signals
   never decide. This feature adds ways to reach the decision operation and an optional input.
-- Feature 016 classification (`x-sagat-classification`, audiences of ADR-0033, reveal grants) is the
-  only disclosure rule for authenticated callers; ADR-0061 adds the anonymous audience.
+- Feature 016 classification (`x-sagat-classification`, audiences of Architecture decision 0033, reveal grants) is the
+  only disclosure rule for authenticated callers; Architecture decision 0061 adds the anonymous audience.
 - The run result (G21, `runs.result_digest`) and its disclosure through `source: result` exist.
 - E-mail goes through an SMTP relay the operator configures; deliverability (SPF, DKIM, DMARC) is the
   deployment's responsibility.
 - Recipients are channel-level lists (a Slack channel, a Teams channel, an e-mail list); routing a
-  notification to each eligible person individually needs a directory that does not exist (G1326).
+  notification to each eligible person individually needs a directory that does not exist (Gap 1326).
 - Microsoft retired Office 365 Connectors (incoming webhooks) in Teams in May 2026; Teams delivery uses
-  Workflows webhooks, which do not support interactive buttons (D1341).
+  Workflows webhooks, which do not support interactive buttons (Decision 1341).
 - One writable region per cell (the constitution amendment 5.0.0 in progress, feature 032; it was
-  "single region, ADR-0009" when drafted); public links and decision pages are served by the cell's
+  "single region, Architecture decision 0009" when drafted); public links and decision pages are served by the cell's
   control planes. The
   operator configures a public-forms origin distinct from the Studio origin before public links can be
   used (it may share a host with the feature-027 apps origin).
@@ -977,58 +977,58 @@ All criteria below are future evidence; nothing is complete because this documen
 - Run input validation (design 043) is built and approved; its subset, refusal shape and gate are
   authoritative for every input this feature admits.
 - Each tenant that wants Slack interactivity creates and registers its own Slack app; there is no
-  platform-distributed Slack app (G1335).
+  platform-distributed Slack app (Gap 1335).
 
 ## Dependencies
 
 - **Existing features**: 001 (identity, contracts), 002 (admission, journal), 004 (inbox, outbound
-  pipeline, ADR-0012/0025/0026), 007 (Studio, ADR-0016), 008 (telemetry, alerts, ADR-0017), 009
-  (permissions, quotas, egress, ADR-0027), 011 (immutable publication), 014 (approvals, Query/Update,
-  ADR-0030/0031/0032), 016 (classification, ADR-0033), 017 (secret authority, managed executors,
-  ADR-0035), 006 (SDK conformance, ADR-0007/0015).
-- **New features specified in parallel (drafts)**: 018 (reset-rule registry, FR-026-021; the merged
-  admission lock order of ADR-0050 decision 7, where the link row is slot 1), 020 (content-store registry; the
-  uniform `pii` egress rule of O1081, FR-026-039), 021 (custom HTTP routes: FR-026-012 hook; the
-  placement rule of ADR-0055 that channel messages follow; channels do not reuse its resources), 022
-  (early return and its `run.result_returned` hint: FR-026-009, 011; no notifications for draft test
-  runs), 023 (the `stream.append` script host call, FR-026-020), 025
+  pipeline, Architecture decision 0012/0025/0026), 007 (Studio, Architecture decision 0016), 008 (telemetry, alerts, Architecture decision 0017), 009
+  (permissions, quotas, egress, Architecture decision 0027), 011 (immutable publication), 014 (approvals, Query/Update,
+  Architecture decision 0030/0031/0032), 016 (classification, Architecture decision 0033), 017 (secret authority, managed executors,
+  Architecture decision 0035), 006 (SDK conformance, Architecture decision 0007/0015).
+- **New features specified in parallel (drafts)**: 018 (reset-rule registry, Requirement 026-021; the merged
+  admission lock order of Architecture decision 0050 decision 7, where the link row is slot 1), 020 (content-store registry; the
+  uniform `pii` egress rule of Owner question 1081, Requirement 026-039), 021 (custom HTTP routes: Requirement 026-012 hook; the
+  placement rule of Architecture decision 0055 that channel messages follow; channels do not reuse its resources), 022
+  (early return and its `run.result_returned` hint: Requirement 026-009, 011; no notifications for draft test
+  runs), 023 (the `stream.append` script host call, Requirement 026-020), 025
   (consumes Workflow Streams for token streaming through a reserved `sagat.` channel, and reuses the
   waiter for its MCP call wait; its model-output classification floor governs model-written values
   in receipts, summaries and streams; it aligns its `sagat.agent.tokens` budget to the reserved pool of
-  this plan), 027 (may share its apps origin's host with the public-forms origin), 028 (ADR-0063 draft:
-  link validity is infrastructure time), 031 (encoded-field registry and codes: FR-026-006), 032 (the
-  cell epoch in stream cursors, FR-026-017; decision-link and receipt keys in its key inventory), 029
-  (its evaluator rechecks links when enabled, FR-026-024, 031; groups could later be
+  this plan), 027 (may share its apps origin's host with the public-forms origin), 028 (Architecture decision 0063 draft:
+  link validity is infrastructure time), 031 (encoded-field registry and codes: Requirement 026-006), 032 (the
+  cell epoch in stream cursors, Requirement 026-017; decision-link and receipt keys in its key inventory), 029
+  (its evaluator rechecks links when enabled, Requirement 026-024, 031; groups could later be
   approval-notification recipients), 013 (federated login is not required). None is required for P1.
 - **Added on 2026-11-24**: design 043 (built: the run input gate, its subset and validator, which every
   new creator and every validated value uses; its Technical Plan 1 gains this feature's rows, Decision
-  026-017); design 044 (workflows written as code, FR-026-051); feature 041 (step logs: the minor 1.7 it
+  026-017); design 044 (workflows written as code, Requirement 026-051); feature 041 (step logs: the minor 1.7 it
   holds, its hot-path rule and storage-class pattern that the stream append follows); design 038 (the
   hot-path work budget); feature 033 (the `REDIS` destination kept when the destination CHECK widens);
   feature 018 as built (business identifiers, `USE_EXISTING`, Signal-with-Start and Update-with-Start,
   `system:schedule:<id>` as the actor precedent); Architecture decision 0082 (instance registry
   capabilities); design 040 (an OCSF mapping per audit action, Gap 1345); feature 007's Astryx migration
   (pull request 267) before the Studio tasks; feature 047 (OAuth resources): channel credentials stay
-  this feature's own (ADR-0055 rule 11b); whether a Slack or Teams credential later becomes a 047 OAuth
+  this feature's own (Architecture decision 0055 rule 11b); whether a Slack or Teams credential later becomes a 047 OAuth
   resource is stated in `plan.md` (Boundaries with other work).
 
 ## Out of Scope
 
-- Possession-only decisions (deciding by holding a link, without signing in) — O1320.
+- Possession-only decisions (deciding by holding a link, without signing in) — Owner question 1320.
 - Inbound e-mail replies as decisions; Slack modals and Teams adaptive-card forms for approval input.
-- Teams in-chat interactive decisions (needs a registered bot) — G1324.
-- CAPTCHA or third-party bot protection on public links — G1320.
-- Authenticated embedding of forms in third-party pages — G1321.
+- Teams in-chat interactive decisions (needs a registered bot) — Gap 1324.
+- CAPTCHA or third-party bot protection on public links — Gap 1320.
+- Authenticated embedding of forms in third-party pages — Gap 1321.
 - An ephemeral (non-durable) stream mode, a chain-level unified stream offset, per-person notification
   routing, digests and quiet hours, a low-code app builder (feature 027), and client code generation
   from the per-workflow OpenAPI inside the platform.
 
 ## Owner questions
 
-See [research.md](research.md#owner-questions): O1320 (possession-only decision links), O1321
-(public links default enablement), O1322 (`pii` in channel messages). All three were decided on
-2026-11-24 under the delegation (delegate (OD-2026-11-24-4)): no possession-only decision in 0.3.0;
+See [research.md](research.md#owner-questions): Owner question 1320 (possession-only decision links), Owner question 1321
+(public links default enablement), Owner question 1322 (`pii` in channel messages). All three were decided on
+2026-11-24 under the delegation (delegate (Owner decision 2026-11-24-4)): no possession-only decision in 0.3.0;
 public links off by default everywhere; `pii` in channel messages only under the uniform rule of Owner
 question 1081, which stays feature 020's to answer.
 
-See also the [requirements checklist](../../../specs/026-invocation-human-surfaces/checklists/requirements.md).
+See also the requirements checklist.

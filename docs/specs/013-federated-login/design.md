@@ -1828,7 +1828,7 @@ waits for pull request #267 (Astryx); milestone C waits for feature 029's migrat
 wait for features 027 and 026. Until feature 029 exists, the access fence step of redemption and SCIM and the
 revocation of custom grants do not exist; Task 013-17 adds them with 029.
 
-- [ ] T013-1 Server builder. Documents: `docs/architecture/security-and-sandbox.md` (the sign-in service, the issuers,
+- [ ] Task 013-1 Server builder. Documents: `docs/architecture/security-and-sandbox.md` (the sign-in service, the issuers,
   the SAML profile), `docs/runbooks/federated-login.md` (enabling, settings, the identity mount, the commands, provider
   guides, SCIM, break-glass, the alerts, rollback), `docs/reference/glossary.md` (connection, external identity, sign-in
   session), the refinement of Architecture decision 0062 decision 8, feature 015's roadmap row (Decision 013-019), and
@@ -1836,7 +1836,7 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   Verification: `python3 scripts/check-docs-index.py`, `python3 scripts/check-plain-words.py --base origin/develop`,
   `python3 scripts/check-design-docs.py`.
   Refs: Requirement 013-001, Requirement 013-014, Requirement 013-030
-- [ ] T013-2 Server builder. Contracts: the operations of Technical Plan 11 marked `x-planned: '013'` and listed in
+- [ ] Task 013-2 Server builder. Contracts: the operations of Technical Plan 11 marked `x-planned: '013'` and listed in
   `not_built` of the battery (each route task switches its operations to `x-implemented`), the SCIM fragment and its
   lint step, the `config.json` schema, the intended `x-access` classes; the clients builder regenerates `schema.d.ts`.
   Red tests: `the_operations_of_design_013_are_in_the_document_with_their_errors` (`contract_federated_login`, reading
@@ -1845,7 +1845,7 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   docs/specs/013-federated-login/contracts/scim.openapi.yaml`; `cargo test -p sagat-tests --test contract_federated_login`;
   `(cd frontend/apps/studio && npm run check:api)`.
   Refs: Requirement 013-005, Requirement 013-015, Requirement 013-020, Requirement 013-032
-- [ ] T013-3 Server builder, milestone A. `apps/dev-idp`: the development OIDC provider of Technical Plan 9, with its
+- [ ] Task 013-3 Server builder, milestone A. `apps/dev-idp`: the development OIDC provider of Technical Plan 9, with its
   `break` switch for `alg`, `nonce`, `acr` and the `claims` override (its names, its 2 KiB bound and its setting).
   Red tests (`cargo test -p sagat-dev-idp`): `the_dev_oidc_provider_issues_an_id_token_for_a_configured_person`,
   `each_break_value_breaks_its_claim`, `the_claims_override_refuses_other_names_and_is_off_without_its_setting`, `the_dev_oidc_key_differs_from_the_deployment_key`,
@@ -1853,7 +1853,7 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   checks that its filesystem holds no `dev-idp` binary; run by the CI job that builds the images).
   Verification: `cargo test -p sagat-dev-idp`.
   Refs: Requirement 013-033
-- [ ] T013-4 Server builder, milestone A. Domain: connections with staged sign-in revisions, their immutable identity
+- [ ] Task 013-4 Server builder, milestone A. Domain: connections with staged sign-in revisions, their immutable identity
   (issuer or entity identifier, subject rule, tenant restriction) and states, owning connection, provisioning and
   session policies, SCIM patch semantics, the OIDC claim rules, the identity egress policy with its development
   relaxation in `egress.rs`, `identity:manage` in `identity.rs` (`Subject::parse` unchanged).
@@ -1864,7 +1864,7 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   `the_development_relaxation_is_refused_outside_development`, one test per OIDC claim rule (`aud`, `azp`, `nonce`,
   `hd`, `tid`, `iss`, `exp`, algorithm).
   Refs: Requirement 013-001, Requirement 013-003, Requirement 013-007, Requirement 013-012, Requirement 013-024
-- [ ] T013-5 Server builder. Migration `<ts>_federated_login` (its timestamp after the latest migration on `develop` when the
+- [ ] Task 013-5 Server builder. Migration `<ts>_federated_login` (its timestamp after the latest migration on `develop` when the
   task starts, today `20270210000100_step_logs_validate`), with a `<ts+100>_federated_login_validate` that validates
   the extended registry checks, as `20270118000100_run_input_validation_validate` does, and
   stores: the tables of Technical Plan 3, `memberships.status`, `tenant_identity_settings` with its trigger, the
@@ -1888,8 +1888,8 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   `cargo test -p sagat-tests --test integration_platform_foundation runtime_privileges`, each also with
   `SAGAT_TEST_AS_RUNTIME_ROLE=1`; `python3 scripts/check-architecture.py`.
   Refs: Requirement 013-011, Requirement 013-016, Requirement 013-018, Requirement 013-032
-  Owner-gate: OD-2026-11-24-717
-- [ ] T013-6 Server builder. `crates/infra-egress`: `EgressClient` under the identity policy with no redirects;
+  Owner-gate: Owner decision 2026-11-24-717
+- [ ] Task 013-6 Server builder. `crates/infra-egress`: `EgressClient` under the identity policy with no redirects;
   `JwksCache` and `JwksFetcher` moved here with a constructor that takes no `AuthConfig`, and their users moved
   (`crates/api-http/src/auth/webhooks.rs`, `apps/control-plane/src/lib.rs`, `apps/execution-engine/src/lib.rs`,
   `tests/support/api.rs`, `tests/contract/platform-foundation/auth.rs`), the deployment verifier unchanged. `HttpJwksFetcher`
@@ -1905,14 +1905,14 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   Verification: `cargo test -p sagat-infra-egress`; `cargo test -p sagat-tests --test fault_platform_foundation --test
   contract_platform_foundation`.
   Refs: Requirement 013-024
-- [ ] T013-7 Server builder, milestone B. The SAML verifier of Architecture decision 0141 in
+- [ ] Task 013-7 Server builder, milestone B. The SAML verifier of Architecture decision 0141 in
   `crates/infra-federation` (`roxmltree`, `x509-cert` 0.2 for the certificates' key size and expiry), the architecture
   rule against `libxml` and `xmlsec`.
   Red tests (`security_federated_login`, `saml/`): the corpus (each case its reason, every structural rule of Technical
   Plan 5); `the_oracle_agrees_with_xmlsec_on_every_accepted_document`; the rule's negative fixture.
   Verification: `cargo test -p sagat-tests --test security_federated_login saml`; `python3 scripts/check-architecture.py`.
   Refs: Requirement 013-008
-- [ ] T013-8 Server builder. The OIDC client in `crates/infra-federation`, its key sets being `JwksCache` instances of
+- [ ] Task 013-8 Server builder. The OIDC client in `crates/infra-federation`, its key sets being `JwksCache` instances of
   `infra-egress` over the identity egress guard; `TokenSigner` and `IdentitySecrets` in `crates/infra-secrets`; the
   identity mount and `identity.hcl` (`sagat-identity`) in both bootstraps (`identity-mount/token` in development, the
   Kubernetes role in production), the chart's identity agent for the control plane (rendered with or without `openbao.enabled`) and `_openbao.tpl`
@@ -1966,8 +1966,8 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   `cargo test -p sagat-tests --test contract_observability_operations`; `cargo test -p sagat-tests --test
   contract_scalability_ha identity_chart` (`mod identity_chart;` added to `tests/contract/scalability-ha/main.rs`).
   Refs: Requirement 013-007, Requirement 013-025, Requirement 013-026
-  Owner-gate: OD-2026-11-24-717
-- [ ] T013-10 Server builder, milestone A, before Task 013-9. Verification and revocation: `IssuerVerifiers` and the
+  Owner-gate: Owner decision 2026-11-24-717
+- [ ] Task 013-10 Server builder, milestone A, before Task 013-9. Verification and revocation: `IssuerVerifiers` and the
   platform verifier (`at+jwt`, audience, `client_id`, 300 seconds, `federated:` refused from the deployment issuer,
   equal issuers refused at start-up); `VerifiedCaller` and the five `Core` implementations; the engine deployment-only
   and listing `identity-federation-v1` always; the per-request check of Requirement 013-019 over sessions the tests
@@ -1993,7 +1993,7 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   `cargo test -p sagat-application --test identity_service`; `cargo test -p sagat-tests --test fault_platform_foundation
   limits`.
   Refs: Requirement 013-016, Requirement 013-019, Requirement 013-032
-- [ ] T013-9 Server builder, milestone A, after Tasks 013-8 and 013-10. Sign-in: authorize with the attempt sealed
+- [ ] Task 013-9 Server builder, milestone A, after Tasks 013-8 and 013-10. Sign-in: authorize with the attempt sealed
   through the port `AttemptSealer`, the OIDC callback, redemption, the refresh grant (rotation, the grace, revocation on reuse), renewal,
   logout, the refresh grant over the port `RefreshTokenMac` (its adapter holding the `IdentityKeyRing<CliRefresh>`;
   a `cli` redemption takes the minter, the refresh grant the verifier and the minter, logout the verifier only), the link and test flow, just-in-time provisioning, sessions, origins and the start-up refusals, the blob
@@ -2040,7 +2040,7 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   the cross-tenant battery), `each_broken_id_token_claim_is_refused_through_the_callback` (table-driven).
   Verification: `cargo test -p sagat-tests --test integration_federated_login --test contract_federated_login --test fault_federated_login signin`.
   Refs: Requirement 013-002, Requirement 013-005, Requirement 013-006, Requirement 013-009, Requirement 013-012, Requirement 013-018, Requirement 013-026
-- [ ] T013-11 Server builder, milestone A, after Task 013-9. SCIM users at `<public origin>/scim/v2`, tokens, limits,
+- [ ] Task 013-11 Server builder, milestone A, after Task 013-9. SCIM users at `<public origin>/scim/v2`, tokens, limits,
   error format, the recorded Okta and Entra ID fixtures.
   Red tests (`integration_federated_login`): one per fixture; `a_deactivation_suspends_and_revokes_in_its_transaction`;
   `a_scim_deactivation_refuses_the_next_request_and_every_live_token`; `a_repeated_request_changes_nothing`;
@@ -2052,8 +2052,8 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   grants and secret access entries).
   Verification: `cargo test -p sagat-tests --test integration_federated_login scim`.
   Refs: Requirement 013-015, Requirement 013-016, Requirement 013-017
-  Owner-gate: OD-2026-11-24-717
-- [ ] T013-12 Server builder, milestone A, after Task 013-9. Administration routes: connections (staged sign-in
+  Owner-gate: Owner decision 2026-11-24-717
+- [ ] Task 013-12 Server builder, milestone A, after Task 013-9. Administration routes: connections (staged sign-in
   revisions, test and activation, credential rotation, the provisioning policy applied directly), members, identities,
   sessions.
   Red tests (`integration_federated_login`): one per route and role; `an_issuer_change_is_refused`;
@@ -2069,7 +2069,7 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   `a_deleted_owner_leaves_members_with_their_role`; `a_renewal_is_not_a_recent_sign_in`.
   Verification: `cargo test -p sagat-tests --test integration_federated_login admin`.
   Refs: Requirement 013-001, Requirement 013-003, Requirement 013-020
-- [ ] T013-13 Server builder, milestone A, after Task 013-12. The maintenance loop of Technical Plan 6
+- [ ] Task 013-13 Server builder, milestone A, after Task 013-12. The maintenance loop of Technical Plan 6
   (`crates/scheduler/src/identity.rs`, lease `identity-maintenance`), the connection fields and the gauges it updates, and the
   Prometheus rules of Technical Plan 11 with their runbook sections.
   Red tests (`integration_federated_login`): `the_purges_are_bounded`,
@@ -2078,7 +2078,7 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   path in `tests/support/lock_order.rs` (session rows in (tenant, id) order, as `revoke`'s).
   Verification: `cargo test -p sagat-tests --test integration_federated_login maintenance`.
   Refs: Requirement 013-001, Requirement 013-028
-- [ ] T013-14 Clients builder, milestone A, after pull request #267; its end-to-end parts after Tasks 013-9 and
+- [ ] Task 013-14 Clients builder, milestone A, after pull request #267; its end-to-end parts after Tasks 013-9 and
   013-10. Studio: sign-in by organization and the deployment choice, renewal with `credentials: 'same-origin'` and the
   passive-viewer rule, the tenant shown and checked, sign-out at the provider, no `error_description` printed; the
   identity screens of milestone A: OIDC connections with their guides, SCIM tokens, members and sessions.
@@ -2087,7 +2087,7 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   `a_passive_viewer_keeps_following_a_run`; `a_reload_renews_without_a_redirect`.
   Verification: `(cd frontend/apps/studio && npm run lint && npm run typecheck && npm test && npm run check:api)`.
   Refs: Requirement 013-018, Requirement 013-023, Requirement 013-027
-- [ ] T013-15 Clients builder, milestone A; its journey after Tasks 013-9 and 013-10. CLI: `sagat login --org <slug>`
+- [ ] Task 013-15 Clients builder, milestone A; its journey after Tasks 013-9 and 013-10. CLI: `sagat login --org <slug>`
   (discovery at `<server>/v1/auth/.well-known/openid-configuration`, the loopback listener, the browser opened with
   `webbrowser` 1 or the address printed), the key store (`keyring` 3, service `sagat`, account `<server origin>|<slug>`;
   without one, `$XDG_CONFIG_HOME/sagat/credentials.json` with mode `0600`), the source order, a refresh under
@@ -2101,13 +2101,13 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   (against a stub), `logout_deletes_the_entry_after_revoking`, `worker_dev_refuses_a_key_store_token`,
   `doctor_uses_the_key_store_token_for_the_control_plane`, `a_command_finds_its_organization`.
   Refs: Requirement 013-026
-- [ ] T013-16 Server builder, milestone A, after both lanes. Security and cross-cutting suites
+- [ ] Task 013-16 Server builder, milestone A, after both lanes. Security and cross-cutting suites
   (`security_federated_login`): cross-site request forgery, server-side request forgery, replay, the canary scan, the
   cross-tenant battery entries; the audit vocabulary test (every action of Requirement 013-028 with a closed reason
   and no value); the metric label test; one ceiling test per row of Requirement 013-031 that milestone A uses.
   Verification: `cargo test -p sagat-tests --test security_federated_login --test contract_security_multitenancy`.
   Refs: Requirement 013-028, Requirement 013-029, Requirement 013-031, Non-functional requirement 013-001
-- [ ] T013-17 Server builder with the clients builder's screen, milestone C, after feature 029's migration. SCIM groups
+- [ ] Task 013-17 Server builder with the clients builder's screen, milestone C, after feature 029's migration. SCIM groups
   on 029's `access_groups`, external groups, mapping rules and their recomputation job, and the other features' parts
   (Decision 013-019): the external-group columns on 029's tables (its unique name among local groups only), the access
   fence step of redemption and SCIM, the revocation of custom grants on a role change and a suspension,
@@ -2129,15 +2129,15 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   of external groups and members per group.
   Verification: `cargo test -p sagat-tests --test integration_federated_login groups`.
   Refs: Requirement 013-013, Requirement 013-014, Requirement 013-016
-  Owner-gate: OD-2026-11-24-717
-- [ ] T013-18 Server builder with the clients builder's browser spec, milestone A. Interoperability with Keycloak
+  Owner-gate: Owner decision 2026-11-24-717
+- [ ] Task 013-18 Server builder with the clients builder's browser spec, milestone A. Interoperability with Keycloak
   (OIDC), the journey of milestone A of Success criterion 013-001 in `e2e_federated_login` and
   `frontend/e2e/tests/federated-login.spec.ts`, and the benchmark of sign-in, renewal and SCIM latency on a declared
   environment, with the 99th-percentile latency of run admissions in the tenant while a recorded Okta or Entra ID
   initial sync is replayed.
   Verification: `cargo test -p sagat-tests --test e2e_federated_login --locked -- --ignored`, recorded with its result.
   Refs: Non-functional requirement 013-003
-- [ ] T013-19 Server builder with the clients builder's screens, milestone B, after Tasks 013-7 and 013-9. SAML: the
+- [ ] Task 013-19 Server builder with the clients builder's screens, milestone B, after Tasks 013-7 and 013-9. SAML: the
   pinned Keycloak with its realm export, digest, healthcheck and registration helper in `tests/support`, and the
   `xmlsec1` image; the SAML rules over parsed values in the domain; the assertion consumer service and the
   unsolicited-response page; SAML connections with their signing keys and the service provider's metadata; the
@@ -2149,7 +2149,7 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
   Verification: `cargo test -p sagat-tests --test integration_federated_login saml`;
   `cargo test -p sagat-tests --test e2e_federated_login --locked -- --ignored saml`.
   Refs: Requirement 013-004, Requirement 013-008, Requirement 013-033
-- [ ] T013-20 Server builder with the clients builder's screens, milestone D, after Tasks 013-12 and 013-14. The
+- [ ] Task 013-20 Server builder with the clients builder's screens, milestone D, after Tasks 013-12 and 013-14. The
   required authentication context (the per-request check's context predicate, refusal and its page), federated-only
   and its guard, break-glass, the Studio's context field and federated-only setting, the journey of milestone D.
   Red tests (`integration_federated_login`): the `acr` row of the table-driven callback test,
@@ -2168,40 +2168,40 @@ revocation of custom grants do not exist; Task 013-17 adds them with 029.
 
 #### Follow-up tasks
 
-- [ ] T013-21 Server builder, with Task 013-8 (OD-2026-11-26-904, OD-2026-11-26-905): the revocation's commit point is
+- [ ] Task 013-21 Server builder, with Task 013-8 (Owner decision 2026-11-26-904, Owner decision 2026-11-26-905): the revocation's commit point is
   a field of the stored ring document, carried forward unchanged by every command operation; a read-only command
   operation `revocation_point(&IdentityOpenBao) -> Result<Option<KeyId>, RingError>`, through `read_versioned` and
   allowlisted, gives `revoke --resume` the point; Task 013-8's commands include `--resume`.
   Red test: `a_revoke_resumes_after_an_intervening_rotation`.
   Verification: `cargo test -p sagat-tests --test integration_federated_login keys`; `python3 scripts/check-architecture.py`.
   Refs: Requirement 013-025, Requirement 013-026
-- [ ] T013-22 Server builder, with Task 013-8 (OD-2026-11-26-904, OD-2026-11-26-906): `RingPath` and `RingDocument`
+- [ ] Task 013-22 Server builder, with Task 013-8 (Owner decision 2026-11-26-904, Owner decision 2026-11-26-906): `RingPath` and `RingDocument`
   are defined privately in `identity_ring`; its child `transport` holds `read_versioned` and `write_cas` over them, so
   no accessor beyond the allowlist is needed; Task 013-8 also adds the `revoke` batch's path to
   `tests/support/lock_order.rs`.
   Verification: `python3 scripts/check-architecture.py`; `cargo test -p sagat-tests --test integration_federated_login keys`.
   Refs: Requirement 013-025
-- [ ] T013-23 Server builder, Tasks 013-8 and 013-9 (OD-2026-11-26-904, OD-2026-11-26-906): Task 013-8 runs
+- [ ] Task 013-23 Server builder, Tasks 013-8 and 013-9 (Owner decision 2026-11-26-904, Owner decision 2026-11-26-906): Task 013-8 runs
   `an_empty_cli_refresh_ring_refuses_only_cli_refresh`, `a_cli_refresh_key_rotation_keeps_a_session_refreshing_across_it`
   and `a_session_signed_in_after_a_revoke_keeps_refreshing` at the ring level, with sessions the tests insert and the
   ring's `mint` and `verify` across `rotate` and `revoke`; Task 013-9 adds their route-level versions over redemption
   and the refresh grant.
   Verification: the verifications of Tasks 013-8 and 013-9.
   Refs: Requirement 013-026
-- [ ] T013-24 Server builder, Tasks 013-8 to 013-20 (OD-2026-11-26-904, OD-2026-11-26-905): every filter a
+- [ ] Task 013-24 Server builder, Tasks 013-8 to 013-20 (Owner decision 2026-11-26-904, Owner decision 2026-11-26-905): every filter a
   Verification line uses is the name of a module in every target it is applied to (`keys.rs`, `signin.rs`,
   `verify.rs`, `scim.rs`, `admin.rs`, `maintenance.rs`, `groups.rs`, `saml.rs`, `context.rs`, `migration.rs`, with
   `signin` also in the contract and fault targets), and each verification reports a non-zero count of tests run.
   Verification: each task's verification shows its count.
   Refs: Requirement 013-029
-- [ ] T013-25 Server builder, with Tasks 013-11 and 013-13 (OD-2026-11-26-905, OD-2026-11-26-906): a suspension and a
+- [ ] Task 013-25 Server builder, with Tasks 013-11 and 013-13 (Owner decision 2026-11-26-905, Owner decision 2026-11-26-906): a suspension and a
   member removal revoke a subject's sessions through a subquery `ORDER BY tenant_id, id FOR UPDATE`, the order of
   `revoke`'s and the maintenance batches; a context floor is cleared in its own transaction after the last marking
   batch commits, taking the settings row and then the connection row `FOR UPDATE`, as a raise does; both paths in
   `tests/support/lock_order.rs`.
   Verification: `cargo test -p sagat-tests --test integration_federated_login maintenance`; the lock-order test.
   Refs: Requirement 013-016, Requirement 013-019
-- [ ] T013-26 Server builder, with Task 013-10 (OD-2026-11-26-906): the architecture rule that `VerifiedClaims` is
+- [ ] Task 013-26 Server builder, with Task 013-10 (Owner decision 2026-11-26-906): the architecture rule that `VerifiedClaims` is
   consumed only by `authenticate_bearer` and that `IdentityService::authenticate` is the only caller of
   `Membership::principal` outside the domain, with its negative fixture in `scripts/tests/`.
   Verification: `python3 -m unittest scripts.tests.test_check_architecture`; `python3 scripts/check-architecture.py`.

@@ -73,13 +73,13 @@ Provide a foundation of tenants, namespaces, HTTP/gRPC contracts and a reproduci
 
 ## Functional Requirements
 
-- **FR-001-001**: The system MUST implement Tenant, Workspace, Namespace, Membership and Role entities with uniqueness constraints and per-tenant isolation.
-- **FR-001-002**: The system MUST expose REST/OpenAPI v1 for health, auth context, workspace, namespace and definition lifecycle.
-- **FR-001-003**: The system MUST define versioned gRPC/protobuf for the worker protocol and message compatibility.
-- **FR-001-004**: The system MUST create idempotent PostgreSQL migrations and seed exclusively for development.
-- **FR-001-005**: The system MUST create a development Docker Compose with PostgreSQL, NATS and an S3-compatible object store (optional in the initial phase).
-- **FR-001-006**: The system MUST emit canonical errors with code, message, retryable, trace_id, request_id without sensitive data. REST uses camelCase `traceId` and `requestId`; the server generates a new request id for every request, including errors, independently of inbound trace or request headers. `X-Request-Id` matches the error body and the request log span.
-- **FR-001-007**: The system MUST implement OIDC/JWT authentication and base RBAC on all routes, with an audit trail.
+- **Requirement 001-001**: The system MUST implement Tenant, Workspace, Namespace, Membership and Role entities with uniqueness constraints and per-tenant isolation.
+- **Requirement 001-002**: The system MUST expose REST/OpenAPI v1 for health, auth context, workspace, namespace and definition lifecycle.
+- **Requirement 001-003**: The system MUST define versioned gRPC/protobuf for the worker protocol and message compatibility.
+- **Requirement 001-004**: The system MUST create idempotent PostgreSQL migrations and seed exclusively for development.
+- **Requirement 001-005**: The system MUST create a development Docker Compose with PostgreSQL, NATS and an S3-compatible object store (optional in the initial phase).
+- **Requirement 001-006**: The system MUST emit canonical errors with code, message, retryable, trace_id, request_id without sensitive data. REST uses camelCase `traceId` and `requestId`; the server generates a new request id for every request, including errors, independently of inbound trace or request headers. `X-Request-Id` matches the error body and the request log span.
+- **Requirement 001-007**: The system MUST implement OIDC/JWT authentication and base RBAC on all routes, with an audit trail.
 
 ## Edge Cases
 
@@ -98,10 +98,10 @@ Provide a foundation of tenants, namespaces, HTTP/gRPC contracts and a reproduci
 
 ## Success Criteria (measurable)
 
-- **SC-001-001:** Contract/API + tenant isolation suite and reproducible local environment with migrations executed twice.
-- **SC-001-002:** 100% of scenarios US01..US04 pass in a reproducible automated suite.
-- **SC-001-003:** no violation of the Constitution gates and no silent loss of persisted state.
-- **SC-001-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
+- **Success criterion 001-001:** Contract/API + tenant isolation suite and reproducible local environment with migrations executed twice.
+- **Success criterion 001-002:** 100% of scenarios User story 001-01..US04 pass in a reproducible automated suite.
+- **Success criterion 001-003:** no violation of the Constitution gates and no silent loss of persisted state.
+- **Success criterion 001-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
 
 ## Key Entities
 
@@ -138,10 +138,10 @@ The owner also authorized replacing the historical v0.4.0 tag with v0.1.0.
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. The canonical workflow schema gains additive bounded declarations and node kinds; worker 1.5 scoped
 identity, primitive HTTP operations and new error reasons preserve accepted root forms/runs,
 existing worker minors, Error.code and run-status enums. Publication checks enabled capabilities,
@@ -152,4 +152,4 @@ contracts, migration/replay, tenant/fault tests and applicable five-SDK evidence
 feature-014 release gates; existing feature behavior stays supported.
 ## Approved dependent delivery: database connections
 
-Feature [017](../017-database-connections/spec.md) and [ADR-0035](../../adr/ADR-0035-database-connections-and-managed-execution.md) were approved on 2026-10-16. Its [plan](../017-database-connections/design.md) defines the bounded extension to shared contracts, admission/leases, effects, SDKs, Studio, telemetry, secret-provider/security and immutable revisions. Existing transactional, tenant and general payload-inspection guarantees remain binding. Track implementation and new runtime evidence in feature 017; this dependency note does not mark its requirements complete.
+Feature [017](../017-database-connections/spec.md) and [Architecture decision 0035](../../adr/ADR-0035-database-connections-and-managed-execution.md) were approved on 2026-10-16. Its [plan](../017-database-connections/design.md) defines the bounded extension to shared contracts, admission/leases, effects, SDKs, Studio, telemetry, secret-provider/security and immutable revisions. Existing transactional, tenant and general payload-inspection guarantees remain binding. Track implementation and new runtime evidence in feature 017; this dependency note does not mark its requirements complete.

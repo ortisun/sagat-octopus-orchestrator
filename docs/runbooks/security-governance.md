@@ -258,7 +258,7 @@ script path (D59); feature 004 still owns future webhook signature, replay and i
 - **The key ring leaked.** Rotate the ring (section 3), then replace every secret value.
 - **A worker identity is compromised.** Remove its bindings in every namespace; its sessions are closed and the attempts it holds are reclaimed by the scheduler, and its late reports are refused as stale. Revoke the identity at the OIDC provider as well.
 - **A sandbox attempted forbidden egress.** Preserve the `script.violation` rows for its run, step, attempt and generation, then inspect the script artifact and namespace policy. The row contains a category only; use the execution diagnostics if the destination is needed for investigation, applying the deployment's data-retention rules.
-- **A tenant's data may have been reached by another tenant.** This is a critical finding by definition (spec SC-009-001). Preserve `audit_records` and the logs, and run the cross-tenant battery against the deployed version (`cargo test -p sagat-tests --test contract_rest_security_multitenancy`).
+- **A tenant's data may have been reached by another tenant.** This is a critical finding by definition (spec Success criterion 009-001). Preserve `audit_records` and the logs, and run the cross-tenant battery against the deployed version (`cargo test -p sagat-tests --test contract_rest_security_multitenancy`).
 - **A developer left.** Their published workflows stop resolving secrets at the next attempt (D46). Republish what is still needed as someone with access.
 
 ## 6. Observability
@@ -442,8 +442,8 @@ the deployment's recovery plan rather than deleting evidence to bypass these gua
 
 ### Production incident lock prefix (ADR-0038,2026-10-18)
 
-Refs:T014-040, FR-009-004/005/008, FR-014-014. Production attribution now takes applicable
-member chain→exact own run→binding EXCLUSIVE→own step→audit deduplication, refining ADR-0022's
+Refs:Task 014-040, Requirement 009-004/005/008, Requirement 014-014. Production attribution now takes applicable
+member chain→exact own run→binding EXCLUSIVE→own step→audit deduplication, refining Architecture decision 0022's
 reproduced opposite report/binding edge. Current tenant/namespace/fence/expiry/binding checks,
 redacted closed categories, deduplication and commit-before-ACK remain unchanged. No execution
 state/outbox or new capability is introduced; test-run attribution is unchanged. Native runtime

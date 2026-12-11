@@ -68,7 +68,7 @@ tests/contract/scalability-ha/                                   exact Helm role
 Published dependency implementations are reused rather than duplicated: Feature 005 supplies the
 production Docker sandbox used by the egress E2E/fault tests, and Feature 010 supplies the deployment
 chart extended by the Feature 009 NetworkPolicies. The chart proof applies policies, service accounts
-and controlled canaries; Feature 010 subsequently verified the full product/KEDA installation in a single-node kind/Cilium cluster (T010-038; `tests/performance/reports/kubernetes-validation.md`). Multi-node drain and zone failure remain unproven.
+and controlled canaries; Feature 010 subsequently verified the full product/KEDA installation in a single-node kind/Cilium cluster (Task 010-038; `tests/performance/reports/kubernetes-validation.md`). Multi-node drain and zone failure remain unproven.
 
 ## Implementation phases
 
@@ -106,8 +106,8 @@ Battery of cross-tenant, SSRF, sandbox escape, secret leak, webhook replay and q
 
 ## Durable quota completion
 
-Follow [ADR-0027](../../adr/ADR-0027-durable-content-rate-and-retention-quotas.md) and
-T009-037..T009-040. Implement the classified byte ledger and shared policy fences first, then
+Follow [Architecture decision 0027](../../adr/ADR-0027-durable-content-rate-and-retention-quotas.md) and
+Task 009-037..T009-040. Implement the classified byte ledger and shared policy fences first, then
 authoritative event rate/retention admission, every content/log persistence and purge path, and
 canonical namespace API admission. Each slice retains pending status until its real multi-replica,
 rollback, tenant-boundary and terminal-state tests pass. A partial inbox/script counter cannot be
@@ -116,11 +116,11 @@ advertised as complete retained-content accounting.
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
-supersedes the earlier separate-revision allocation. Add the accepted built-in approval/read/decision and run/query/update grants, current authorization on receipt replay, tenant-scoped instance/chain references and atomic quotas/audit. ADR-0031 permits only explicitly declared bounded business results; ordinary structural inspection retains ADR-0028 and no custom/per-operation roles are invented.
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+supersedes the earlier separate-revision allocation. Add the accepted built-in approval/read/decision and run/query/update grants, current authorization on receipt replay, tenant-scoped instance/chain references and atomic quotas/audit. Architecture decision 0031 permits only explicitly declared bounded business results; ordinary structural inspection retains Architecture decision 0028 and no custom/per-operation roles are invented.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical
 contracts, migration/replay, tenant/fault tests and applicable five-SDK evidence remain the
@@ -129,7 +129,7 @@ feature-014 release gates; existing feature behavior stays supported.
 
 ## Production incident serialization refinement (2026-10-18)
 
-ADR-0038 refines only ADR-0022's production lock prefix to applicable scoped member chain→
+Architecture decision 0038 refines only Architecture decision 0022's production lock prefix to applicable scoped member chain→
 exact own run→binding EXCLUSIVE→own step→audit deduplication, matching ordinary report entry.
 Both production attribution and actual report/heartbeat storage prefixes are exercised under
 real PostgreSQL runtime-role locks; the prior counterexample incremented PostgreSQL deadlocks

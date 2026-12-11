@@ -40,13 +40,13 @@ merges a pull request would prove again what the pull request proved):
   suites when `frontend/e2e` or `examples/` changes; the SDK suites when `sdks/<language>/conformance` changes; the lake
   suites (`integration`, `fault`, `e2e` and `performance` of `iceberg-writes`) when `runners/lake/` changes; the budget of the
   hot path (`integration_claim_transition_efficiency`, design 038) when a file of `crates/infra-postgres/` or of the worker,
-  execution and run modules of `crates/application` changes (constitution 4.4.0, OD-2026-11-12-4). The same change will
+  execution and run modules of `crates/application` changes (constitution 4.4.0, Owner decision 2026-11-12-4). The same change will
   also run design 052's throughput regression gate (constitution 5.1.0, Owner decision 2026-11-25-3): base and head
   alternated on the standard hosted runner, failing on a slowdown beyond the minimum detectable effect of its recorded
   pilot. The gate is not built yet (Task 052-11); until it is, nothing runs it. Design 052's chart checker
   (`scripts/check-chart-wake.py`) will run in the `documentation` job on every pull request (constitution 5.1.0); until
   it does, it runs in the `architecture` job and at every full run and release.
-  The step logs of design 041 (constitution 4.5.0, OD-2026-11-15-10; task T041-32): a file of the server's step-log code
+  The step logs of design 041 (constitution 4.5.0, Owner decision 2026-11-15-10; Task 041-32): a file of the server's step-log code
   (a `step_logs` module or directory of any crate, a `step_log*` migration, the gRPC limits and service, the execution
   and scripts routes, the scripts service, the maintenance store and the scheduler's passes) selects
   `integration_step_logs`, the budget and isolation suite `integration_claim_transition_efficiency` and the fitness tests
@@ -57,10 +57,10 @@ merges a pull request would prove again what the pull request proved):
   A contract file (`docs/specs/<feature>/contracts/`, Markdown included) selects the contract suites (`tests/contract/`) and
   the workspace packages whose Rust sources read it, and the packages that depend on those; the selector finds them from
   the string literals that are paths to the file, or to its directory joined with its name (constitution 4.6.0,
-  OD-2026-11-20-7). An integration, fault, e2e or performance suite that also reads a contract is not selected by it.
+  Owner decision 2026-11-20-7). An integration, fault, e2e or performance suite that also reads a contract is not selected by it.
   What is shared selects no suite: `tests/support`, `tests/fixtures`, any other `runners/` directory, a dependency of
   `tests/Cargo.toml` and `Cargo.lock` (which does select the unit tests of every package) are used by suites nobody
-  changed, and the release runs those (OD-2026-11-06-2). The log of the selector says
+  changed, and the release runs those (Owner decision 2026-11-06-2). The log of the selector says
   `select no suite: <file> is shared by the suites` so that nobody wonders why a suite did not run.
 
 Two cheap checks run on every pull request whatever it changes, in the job `documentation`: `scripts/check-docs-first.py`
@@ -97,7 +97,7 @@ job keeps formatting, `clippy` and the unit tests and no longer runs any suite.
 when a figure is longer than a shard, or when a release no longer fits in the shards allowed. Add a figure with a new
 suite, remove it with the suite, and refresh the table the same way when a suite's time changes noticeably.
 
-**Mutation testing** is not part of a pull request, of a merge or of the CI (OD-2026-11-06-2). It runs when a release is
+**Mutation testing** is not part of a pull request, of a merge or of the CI (Owner decision 2026-11-06-2). It runs when a release is
 closed, by whoever closes it, over the guards that the release added or changed: each is weakened once, in a throw-away
 copy of the tree, and a named test must fail. A survivor gets a test, or the code it guards is removed as unneeded, and an
 equivalent mutant is said to be one. The repository has no mutation tooling, and the scripts are written for the occasion;

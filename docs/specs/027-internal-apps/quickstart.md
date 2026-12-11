@@ -9,17 +9,17 @@ date: 2026-10-27
 
 **Nothing here runs today.** This is the reproducible demo the Definition of Done asks for, written
 before the implementation so the tasks can be checked against it. Each step names what must be
-observed; T027-061 turns it into an automated check and records the real result, including any step
+observed; Task 027-061 turns it into an automated check and records the real result, including any step
 that was skipped. Routes and bodies are the drafts in [contracts/](contracts/).
 
 ## Prerequisites
 
 - A build of this feature, the local stack (`infra/docker/compose.yaml`: PostgreSQL, NATS, control
   plane with the Studio, engine, `dev-idp`) and `sagat` from `apps/cli`.
-- For part D only: the Compose overlay of T027-042 (`SAGAT_APPS_ORIGIN`,
+- For part D only: the Compose overlay of Task 027-042 (`SAGAT_APPS_ORIGIN`,
   `SAGAT_APPS_EMBED_ALLOWLIST`, `SAGAT_APPS_SANDBOX_ORIGIN`, three distinct local origins besides the
   Studio's) and a further local origin acting as the portal.
-- Members of tenant `dev`, namespace `support` (provisioned by the test support, G290 of feature 016):
+- Members of tenant `dev`, namespace `support` (provisioned by the test support, Gap 290 of feature 016):
   `alice` (developer), `oscar` (operator), `vera` (viewer).
 
 ```sh
@@ -30,7 +30,7 @@ export OSCAR=$(sagat dev token --subject oscar --tenant dev)
 export VERA=$(sagat dev token --subject vera --tenant dev)
 ```
 
-The fixture workflow `refund` (T027-005, `tests/contract/internal-apps/fixtures/refund.workflow.json`)
+The fixture workflow `refund` (Task 027-005, `tests/contract/internal-apps/fixtures/refund.workflow.json`)
 declares state with the Query `summary` and the Update `approve` (`disclosure:
 declared-business-result-v1`); `refund-reconciliation` has a classified `outputSchema` with one field
 at each level. Publish both with `sagat publish` and start two `refund` runs that wait.
@@ -84,7 +84,7 @@ at each level. Publish both with `sagat publish` and start two `refund` runs tha
 7. **Promotion refused.** Promote version 1 into a namespace without `refund` → `422`
    (`MISSING_DEPENDENCY`) naming `refund`; nothing is published there.
 8. **Crash.** With the fault harness, kill the control plane after the publish statement and before
-   commit → no version; after commit → replay returns the version (T027-054).
+   commit → no version; after commit → replay returns the version (Task 027-054).
 
 ## C. GitOps
 
@@ -117,5 +117,5 @@ Write a manifest listing `workflows` and `apps` (`manifest-apps.schema.json`), r
 
 ## What this demo does not prove
 
-Throughput or latency (NFR-027-005 needs its own benchmark report), behaviour with a real enterprise
-issuer (G1364), or that a component cannot exfiltrate data it was given (G1361).
+Throughput or latency (Non-functional requirement 027-005 needs its own benchmark report), behaviour with a real enterprise
+issuer (Gap 1364), or that a component cannot exfiltrate data it was given (Gap 1361).

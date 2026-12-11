@@ -17,7 +17,7 @@ Later event-candidate and pure-command work, native scoped event delivery and re
 rollout retain separate gates; this checkpoint does not authorize release 0.3.
 
 Chain clients, including the Python blocking facade, have current all-five evidence for
-continuation authoring and seven chain runtime scenarios (T014-038). The exact scenario list,
+continuation authoring and seven chain runtime scenarios (Task 014-038). The exact scenario list,
 reviewed-golden hashes and35 independently compared runtime artifacts are recorded in
 `tasks/project-completion/evidence/chain-sdk-20261017.json`. Segment waits retain their exact-run
 behavior; explicit chain waits follow the final outcome. Shared release gates remain open.
@@ -125,7 +125,7 @@ third distinct value to prove that captured item bytes, not only identity paths,
 
 ## Reviewed version and capability matrix (T014-041)
 
-The original matrix was assembled on 2026-10-17 at commit `a49b228` plus the T014-041 tests.
+The original matrix was assembled on 2026-10-17 at commit `a49b228` plus the Task 014-041 tests.
 The publication cells below are reconciled with the retained public scenarios on 2026-10-18;
 the historical pre-014 reader probe and 44-case run remain explicitly dated. Every cell
 names the test behind it, or says **not tested**. A cell is never inferred from a neighbouring one.
@@ -141,7 +141,7 @@ Current SDKs offer `1.5` by default; negotiation down to an older server is cove
 (table 1).
 
 Test names are `file::name` in the `integration_workflow_primitives` target unless another target or
-a scenario is named. The new T014-041 tests live in
+a scenario is named. The new Task 014-041 tests live in
 `tests/integration/workflow-primitives/compatibility.rs` (`compatibility::`).
 
 ### 1. Worker protocol minor against the server
@@ -177,12 +177,12 @@ returns the same `Schema` error where production injects its codec (`DefinitionC
 | --- | --- | --- | --- | --- |
 | Only pre-014 nodes (activity, timer, waitEvent, condition, parallel, child, saga) | Publishes with the same canonical bytes and digest as the pre-014 build (`compatibility::documents_with_only_pre_primitive_nodes_validate_identically_in_every_reader`, `compatibility::pre_primitive_documents_keep_the_digest_the_pre_014_build_computed`) | Runs (`run-lifecycle`, `saga-compensation`, `signals-and-events`, scenarios pinned to `1.4`) | Runs (`protocol-negotiation`) | Accepted; the eight digests are identical to this build's |
 | Run started before the primitives | Not applicable | Finishes on the new engine (`compatibility::an_active_pre_014_run_survives_the_migrations_and_finishes_on_the_new_engine`) | not tested (the run is root-only; no `1.5` worker is part of the test) | Not applicable |
-| `forEach` collection | Restricted subset: an optional ordinary root source-activity prefix, then a collection chain ending at `end`, body of 1 to 8 activities then `return`; `collection-step-source` covers a committed activity result and `collection-blob-source` its owned blob. No `triggers` or `chainPolicy`. An activity after a collection remains refused with `UNSUPPORTED_NODE` (`compatibility::combinations_the_reader_does_not_enable_are_refused_with_a_typed_reason_and_store_nothing`: collection followed by activity, trigger, chain policy; `collections_http::publication_keeps_unproven_collection_bodies_closed` on the wire) | Iteration tasks withheld, the run waits and is not failed (`compatibility::old_worker_minors_negotiate_and_are_never_offered_scoped_work`) | Executes (`collection-runtime`, `collection-ordering`, `collection-compensation`) | Refused `SCHEMA`: `unknown node type 'forEach'`, `Additional properties are not allowed ('bodies' was unexpected)`. An already running run is left untouched by a reader that cannot parse it (`compatibility::a_reader_without_the_capability_leaves_an_active_structured_run_untouched_until_it_returns`); the poll answers `Internal` (G460) |
+| `forEach` collection | Restricted subset: an optional ordinary root source-activity prefix, then a collection chain ending at `end`, body of 1 to 8 activities then `return`; `collection-step-source` covers a committed activity result and `collection-blob-source` its owned blob. No `triggers` or `chainPolicy`. An activity after a collection remains refused with `UNSUPPORTED_NODE` (`compatibility::combinations_the_reader_does_not_enable_are_refused_with_a_typed_reason_and_store_nothing`: collection followed by activity, trigger, chain policy; `collections_http::publication_keeps_unproven_collection_bodies_closed` on the wire) | Iteration tasks withheld, the run waits and is not failed (`compatibility::old_worker_minors_negotiate_and_are_never_offered_scoped_work`) | Executes (`collection-runtime`, `collection-ordering`, `collection-compensation`) | Refused `SCHEMA`: `unknown node type 'forEach'`, `Additional properties are not allowed ('bodies' was unexpected)`. An already running run is left untouched by a reader that cannot parse it (`compatibility::a_reader_without_the_capability_leaves_an_active_structured_run_untouched_until_it_returns`); the poll answers `Internal` (Gap 460) |
 | `while` / `repeatUntil` loop | Restricted subset: a loop chain ending at `end`, same activity/return body rule; a configured error edge may drain failed scoped work and route to a root recovery activity (`loop-error-activity`). Broader shapes remain refused (`loops_http::publication_keeps_unproven_loop_bodies_closed`) | Same claim gate as collections; **not tested with a loop run** | Executes (`loop-runtime`, `loop-semantics`, `loop-compensation`) | Refused `SCHEMA`: `unknown node type 'while'` and `'repeatUntil'` |
-| `approval` node | Publishes alone. With `parallel`: refused (`compatibility::combinations_the_reader_does_not_enable_...`, kind `parallel`). With declared state: publishes since D295 (`approval_combinations::an_approval_with_declared_state_publishes_and_the_decision_routes_the_run`, scenario `approval-state`); in a collection or loop body: refused `UNSUPPORTED_NODE` with `details.dependency = SCOPED_COMPENSATION` | The approval node produces no worker task; a downstream activity under an old worker: **not tested** | **not tested** with a worker | Refused `SCHEMA`: `unknown node type 'approval'` |
+| `approval` node | Publishes alone. With `parallel`: refused (`compatibility::combinations_the_reader_does_not_enable_...`, kind `parallel`). With declared state: publishes since Decision 295 (`approval_combinations::an_approval_with_declared_state_publishes_and_the_decision_routes_the_run`, scenario `approval-state`); in a collection or loop body: refused `UNSUPPORTED_NODE` with `details.dependency = SCOPED_COMPENSATION` | The approval node produces no worker task; a downstream activity under an old worker: **not tested** | **not tested** with a worker | Refused `SCHEMA`: `unknown node type 'approval'` |
 | `forEach` with `operators` (design 042, 0.3.0) | Publishes only where `SAGAT_COLLECTION_OPERATORS_ENABLED` is on; the scheduler applies the chain once at entry. A chain that fails at entry ends the run `FAILED` with `COLLECTION_OPERATOR_BUDGET` (a running ceiling) or `EXPRESSION_ERROR` (a stage), a run failure code SDKs read as a string, as they do every other; no SDK enumerates it (`collection_operators` in `integration_workflow_primitives`) | Same claim gate as collections | Executes; the body sees `item` and `index` in the chain's output | Refused `SCHEMA` by v0.2.0: `Additional properties are not allowed ('operators' was unexpected)`; a chained blob scope fails that release's restore as invalid storage (`collection_operators_old_reader`) |
 | `switch` | Publishes (`switch-builders`) | Executes selected root tasks (`switch-builders` pins `1.4`) | **not tested** | Refused `SCHEMA`: `unknown node type 'switch'` |
-| Declared `state` with Query/Update | Publishes as a plain run or as a direct continuation that transfers the state; with `approval` it publishes (D295, `approval-state`) | State operations have no worker message: **not tested** with a worker (`state-operations` declares no worker) | **not tested** with a worker | Refused `SCHEMA`: `Additional properties are not allowed ('state' was unexpected)` |
+| Declared `state` with Query/Update | Publishes as a plain run or as a direct continuation that transfers the state; with `approval` it publishes (Decision 295, `approval-state`) | State operations have no worker message: **not tested** with a worker (`state-operations` declares no worker) | **not tested** with a worker | Refused `SCHEMA`: `Additional properties are not allowed ('state' was unexpected)` |
 | Chains (`chainPolicy` + `continueAsNew`) | Restricted shapes: activity entry followed by direct, conditional or event-wait continuation; public wait entry may continue input-only directly or through one condition choosing continuation/end (`chain-root-wait`). With `bodies` or `triggers` refused in `parse_published`; with `forEach` refused (`compatibility::...`, chain-policy case; `continuation::publication_rejects_unproven_continuation_combinations`, `continuation::publication_keeps_other_waiting_continuation_shapes_closed` in `sagat-infra-ir`) | **not tested** | Executes all chain scenarios (`chain-three-segments`, `chain-final-success`, `chain-query-handoff`, `chain-child`, ...) | Refused `SCHEMA`: `unknown node type 'continueAsNew'`, `'chainPolicy'` and `'state'` unexpected |
 
 Probe output of the pre-014 build (one line per document, trimmed): `approval--default-exclusion`,
@@ -201,7 +201,7 @@ issue paths. Nothing was stored by the probe.
 | Active pre-014 run, schema migrated forward | Run, pinned version and journal prefix unchanged; finishes on the new engine; consistent replay | `compatibility::an_active_pre_014_run_survives_the_migrations_and_finishes_on_the_new_engine` and `identity_storage::upgrading_populated_storage_keeps_root_rows_and_does_not_rewrite_the_journal` |
 | New schema, old worker minor polls while scoped work is ready | Old worker receives nothing and leaves no lease or attempt on the scoped rows | `compatibility::old_worker_minors_negotiate_and_are_never_offered_scoped_work`, `identity_storage::old_worker_candidate_query_does_not_offer_scoped_ready_steps` |
 | Publication of a combination the runtime has not enabled | Typed `UNSUPPORTED_NODE` (`Unsupported{kind}` or `UnsupportedDeclaration{field}`); no version row is written | `compatibility::combinations_the_reader_does_not_enable_are_refused_with_a_typed_reason_and_store_nothing` |
-| Rollback to a reader that cannot parse a pinned structured definition | Run row, steps and journal are byte-for-byte unchanged; nothing is leased; the poll fails `Internal` (G460); the capable reader resumes the same run | `compatibility::a_reader_without_the_capability_leaves_an_active_structured_run_untouched_until_it_returns` |
+| Rollback to a reader that cannot parse a pinned structured definition | Run row, steps and journal are byte-for-byte unchanged; nothing is leased; the poll fails `Internal` (Gap 460); the capable reader resumes the same run | `compatibility::a_reader_without_the_capability_leaves_an_active_structured_run_untouched_until_it_returns` |
 | Roll back with a `1.5` worker connected to an adapter that no longer negotiates it | Capped at `1.4`, scoped task withheld | `compatibility::a_root_only_adapter_caps_a_newer_offer_at_1_4_and_withholds_scoped_work` |
 
 ### 4. Historical 44-case five-SDK conformance results — 2026-10-17
@@ -225,7 +225,7 @@ agents' work: three scenarios failed.** `run-input-blobs` (Java deadline `create
 `secrets` (TypeScript and Go: event 3 was `step.completed` where the golden has `step.started`). Each
 passed when rerun alone minutes later (17 s, 42 s and 22 s, `SAGAT_SDK_REUSE=1 SAGAT_SDK_SCENARIO=<name>`),
 and the final full run above passed all of them. They look like observation races under load; the cause
-was not investigated (G467), and the failures are reported rather than hidden.
+was not investigated (Gap 467), and the failures are reported rather than hidden.
 
 | Scenario | TypeScript | Go | Python | C# | Java |
 |---|---|---|---|---|---|
@@ -300,7 +300,7 @@ Released SDK source commit `6ede1c7849c4ac5a209c08da8ad25294fbdd7795` passed the
 without blessing: one aggregate / five languages, 145.91 s. These are clients compiled from the
 actual tagged source and its own shared contracts. `scripts/test-released-sdk-compat.sh` archives
 those inputs and selects them through `SAGAT_SDK_SOURCE_ROOT`; current scenarios/goldens and server
-semantics are retained. This focused old-client proof does not close T014-041's complete current
+semantics are retained. This focused old-client proof does not close Task 014-041's complete current
 primitive/runtime matrix. Full source identity, commands, manifests, process upgrade and old Studio
 Chromium evidence are in [the compatibility report](../../tests/integration/payload-classification/compatibility-report.md).
 
@@ -326,7 +326,7 @@ native fixtures are not presented as a newly executed historical engine binary. 
 v0.1.0 archived-client result above remains its own previously retained evidence.
 
 Current aggregate evidence, exact commands, toolchains, source hashes and complete normalized
-artifacts: [sdk58-current-20261018](../../tasks/project-completion/evidence/sdk58-current-20261018/reproduce.md).
+artifacts: sdk58-current-20261018.
 Broader nested capacity, C0/source-producer preservation, resource ceilings and release gates stay
 separate. The table reports only each scenario's declared phase and the observed five SDK result.
 
@@ -391,7 +391,7 @@ separate. The table reports only each scenario's declared phase and the observed
 | `worker-transport-faults` | authoring/live protocol | pass | pass | pass | pass | pass |
 | `workflow-instance-limits` | authoring/live protocol | pass | pass | pass | pass | pass |
 
-At that 58-case checkpoint, bounded acceptance review kept T014-041 open: shared WP-13 expression/list boundaries and
+At that 58-case checkpoint, bounded acceptance review kept Task 014-041 open: shared WP-13 expression/list boundaries and
 unsupported object literals, plus WP-12 switch cases at 32/excess 33, still need five-SDK coverage.
 The successful current aggregate is retained without claiming those absent scenarios.
 
@@ -400,7 +400,7 @@ The successful current aggregate is retained without claiming those absent scena
 After the full aggregate, `switch-builders` was extended and rerun in all five SDKs: 32 cases
 publish/execute; 33 fail public builder validation. Focused aggregate passed in 28.14 s with
 unchanged complete runtime golden and reviewed canonical/error fixtures. Evidence:
-[switch case boundary](../../tasks/project-completion/evidence/sdk-switch-case-boundary-20261018/reproduce.md).
+switch case boundary.
 The previously recorded full aggregate remains its own earlier snapshot; WP-13 gaps stay open.
 
 ### Expression limits focused refresh
@@ -411,7 +411,7 @@ from public SDK query execution: exact 1,024 UTF-8 bytes, literals at 64/excess 
 lists at 4,096/excess 4,097 and unsupported object literals. Refused publication leaves no version;
 a refused query preserves Run/state revisions. The ordinary `state-operations` regression also
 passed in all five in 19.05 s with its unchanged complete golden. Registry preflight passed.
-Evidence: [expression limits](../../tasks/project-completion/evidence/sdk-expression-limits-20261018/reproduce.md).
+Evidence: expression limits.
 This is focused evidence for the 59th registered case, not a new full 59-case aggregate.
 
 ## Retained complete 59-case SDK aggregate — 2026-10-18
@@ -424,12 +424,12 @@ archived source or scenario/language filtering. The source base is bea961c2; a l
 schema contract changed none of those inputs. The earlier eight native compatibility tests retain
 identical executable inputs and a separately recorded conformance documentation delta.
 
-At that 59-case checkpoint, public-contract mapping left T014-041 open for active sibling drain after failure,
+At that 59-case checkpoint, public-contract mapping left Task 014-041 open for active sibling drain after failure,
 Query result-schema rejection with unchanged revisions, and successful upper bounds of 32 approval
 principals/queries/updates. These are separate from the open nested/C0/resource gates. Drafts for
 those public observations are outside the tested snapshot and cannot be counted as passing yet.
 
-Evidence: [complete SDK59 aggregate](../../tasks/project-completion/evidence/sdk59-current-20261018/reproduce.md).
+Evidence: complete SDK59 aggregate.
 
 ### Final three public observations: focused all-five refresh
 
@@ -437,12 +437,12 @@ Registry now contains 60 cases. Approval principal boundary passed in all five (
 authoring-only); expression declaration/schema observations passed in all five (20.38 s); new
 active sibling drain passed in all five (22.33 s). All ten complete live outputs equal reviewed
 goldens. No blessing or runner/server change. At that focused checkpoint, a complete current 60-case aggregate remained a
-separate integration gate; it is completed below. Evidence: [public contract gaps](../../tasks/project-completion/evidence/sdk-public-gaps-20261018/reproduce.md).
+separate integration gate; it is completed below. Evidence: public contract gaps.
 
 
 ## Complete current 60-case SDK acceptance — 2026-10-18
 
-T014-041 closes on the complete, unfiltered current five-SDK aggregate: 60 scenarios, 300
+Task 014-041 closes on the complete, unfiltered current five-SDK aggregate: 60 scenarios, 300
 language/scenario plays, 30 authoring-only, 5 publication-only and 265 live workflow/protocol.
 All 270 complete normalized outputs independently equal the reviewed golden; all 1,672 frozen
 inputs are unchanged. The aggregate passed in 1,067.94 s (harness 1,067.57 s), without blessing,
@@ -456,7 +456,7 @@ and final supported-public mapping review found no further missing observation a
 last focused fixtures; stale matrix wording was corrected. Actual tagged v0.1.0 lifecycle
 coverage remains separately scoped, with other historical features/versions untested.
 
-Evidence: [complete SDK60 aggregate](../../tasks/project-completion/evidence/sdk60-current-20261018/reproduce.md).
+Evidence: complete SDK60 aggregate.
 This evidence does not accept general nested runtime, C0, production ceilings or final release gates.
 
 | Scenario | Phase | TypeScript | Go | Python | C# | Java |

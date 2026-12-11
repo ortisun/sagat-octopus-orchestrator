@@ -58,7 +58,7 @@ tests/fault/
 tests/e2e/events-webhooks-messaging/
 ```
 
-**As built.** The structure above was a proposal. The inbox and the matcher are not a crate: the rules are in the domain, the services in the application and the SQL in the persistence adapter, as for every other feature; the broker clients are adapters in a crate of their own (decision D78, ADR-0012, gap G73).
+**As built.** The structure above was a proposal. The inbox and the matcher are not a crate: the rules are in the domain, the services in the application and the SQL in the persistence adapter, as for every other feature; the broker clients are adapters in a crate of their own (decision D78, Architecture decision 0012, gap G73).
 
 ```text
 crates/domain/src/{events,triggers,outbound,connectors}.rs   envelope, limits, verdicts, backoff, triggers, connector settings (no I/O)
@@ -75,7 +75,7 @@ apps/execution-engine/src/{lib,loops,settings}.rs   the three loops (dispatcher,
 tests/{integration,e2e,fault,contract,performance}/004-events-webhooks-messaging/
 ```
 
-Outbound broker producers extend the same subscription and delivery aggregate as webhooks (ADR-0025).
+Outbound broker producers extend the same subscription and delivery aggregate as webhooks (Architecture decision 0025).
 The physical `webhook_*` table names remain for migration compatibility, while a destination kind and
 typed settings select webhook, NATS, Kafka or SQS. The delivery transaction, lease/fence, rate limit,
 retry, dead-letter and redrive paths are shared; protocol clients remain in `infra-connectors`.
@@ -116,15 +116,15 @@ Signed webhooks, duplicates, retries, out-of-order and event/timeout race in int
 
 ## Webhook identity profile completion
 
-ADR-0026 adds deployment-approved OIDC verifiers and native mutual TLS client identity. Endpoint profiles are persisted and audited, and use the existing admission path. No endpoint-controlled discovery or forwarded certificate trust is introduced.
+Architecture decision 0026 adds deployment-approved OIDC verifiers and native mutual TLS client identity. Endpoint profiles are persisted and audited, and use the existing admission path. No endpoint-controlled discovery or forwarded certificate trust is introduced.
 
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. Inbox consumers, subscriptions, timers and outbox references may carry full scoped instance identity. Signals remain accepted only by a waiting step and consumed in the same transaction, with no buffering or implicit forwarding across continuation.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical

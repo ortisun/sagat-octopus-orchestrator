@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # Scoped event wait storage: start/timeout boundary
 
-Refs: T014-014–017/040, FR-014-004/005/014/015/017. This is a sequence of bounded native
+Refs: Task 014-014–017/040, Requirement 014-004/005/014/015/017. This is a sequence of bounded native
 increments, not public activation or a complete event receiver. Actual commands and results
 are recorded in [implementation-ledger.md](implementation-ledger.md).
 

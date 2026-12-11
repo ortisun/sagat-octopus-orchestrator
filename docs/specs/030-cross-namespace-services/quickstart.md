@@ -9,10 +9,10 @@ date: 2026-10-27
 
 This is the reproducible demo the Definition of Done asks for, written before the implementation.
 Nothing below runs today: the `sagat service*` commands, the routes and the `serviceCall` node are
-proposals of this feature (tasks T030-018, T030-054, T030-060). The parts that exist already are the
+proposals of this feature (Task 030-018, Task 030-054, Task 030-060). The parts that exist already are the
 local stack, `sagat dev token`, `sagat workflow validate|publish|run|inspect` and
 `sagat worker dev --mocks` ([docs/quickstarts/README.md](../../quickstarts/README.md)).
-T030-060 turns this page into a checked script and records its real output; until then no outcome
+Task 030-060 turns this page into a checked script and records its real output; until then no outcome
 below is evidence.
 
 > **Development only.** The local stack has development credentials and an identity provider that
@@ -82,7 +82,7 @@ Expected: the endpoint is `ACTIVE`, `GET /service-endpoints/payments` lists it w
 The file also declares an `inputSchema` whose `payment` property is the operation's input schema (same
 annotations): `input.payment` is a direct path, so publication compares each operation input field with
 its source and would refuse a source that counts as `pii` feeding an `internal` field
-(`INPUT_CLASSIFICATION_LOOSENED`, FR-030-021).
+(`INPUT_CLASSIFICATION_LOOSENED`, Requirement 030-021).
 
 ```sh
 export SAGAT_NAMESPACE=orders
@@ -98,7 +98,7 @@ sagat workflow run place-order \
 sagat service-operation list --direction outbound          # proposed
 ```
 
-Expected, to be confirmed by T030-060:
+Expected, to be confirmed by Task 030-060:
 
 - The caller run is `SUCCEEDED`; its journal shows `service_call.scheduled`, `service_call.started`
   and `service_call.finished` (outcome `SUCCEEDED`, a result digest, no value).
@@ -106,7 +106,7 @@ Expected, to be confirmed by T030-060:
   operation and whose journal ends with `service_operation.completed` (`resultDisclosed: true`).
 - `sagat workflow inspect <caller run> --values` shows `status`, shows `receiptId` and `cardLast4`
   to the admin (`internal`) and withholds `holder` unless `--reveal-pii` is used with a grant
-  (feature 016), once 016 accepts the `serviceCall` carrier (G1493); before that the result is
+  (feature 016), once 016 accepts the `serviceCall` carrier (Gap 1493); before that the result is
   structure-only.
 - One trace in the collector contains the caller run, the service-call span and the handler run,
   with reciprocal links. Audit records exist on both sides.

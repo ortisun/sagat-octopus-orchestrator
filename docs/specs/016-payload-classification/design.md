@@ -9,7 +9,7 @@ summary: "How feature 016 is built, per-field payload classification: the parts 
 
 # Design: Per-field payload classification
 
-Release 0.2.0 follows [ADR-0040](../../adr/ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) for the
+Release 0.2.0 follows [Architecture decision 0040](../../adr/ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) for the
 implemented-subset checkpoint. General nesting and the eight open feature-014 tasks remain
 pending; publication capabilities, authority checks and required technical gates are unchanged.
 
@@ -18,7 +18,7 @@ pending; publication capabilities, authority checks and required technical gates
 Add an author-declared classification (`public`, `internal`, `pii`, `secret`) to the JSON Schemas the
 workflow IR carries, check it at publication, pin its interpretation to the published version, and
 disclose values through one new audited operation whose audience follows the level. The structural
-inspection of ADR-0028, the declared operation results of ADR-0031 and every payload-free read stay as
+inspection of Architecture decision 0028, the declared operation results of Architecture decision 0031 and every payload-free read stay as
 they are. The work is dependency-ordered: domain types and permissions, schema walker and publication
 check, storage, the use case and endpoint, the grant resource, then the CLI, the Studio, the SDK
 setters, the canary and fault suites and the benchmark. Implementation and the integrated release
@@ -50,12 +50,12 @@ current browsers.
 **Performance Goals**: bound and then measure. Per response: payload at most 256 KiB, carrier at most
 64 KiB, at most 1,024 returned nodes, response at most 256 KiB, one cached validator per version and
 carrier. Report p50/p95/p99, cache hit ratio, allocations and response size on a stated environment
-(T016-053). No latency SLO is promised before the numbers exist.
+(Task 016-053). No latency SLO is promised before the numbers exist.
 
 **Constraints**: the domain imports no `serde_json`, Axum, SQLx or `jsonschema` (the walker is an
 adapter behind a port); the error set is closed (`details.reason` only); no value, key or schema
 fragment reaches a log, span, metric, audit record or error; `begin_safely` for every new transaction
-(ADR-0014); the API admission of ADR-0027 is charged once; existing published versions disclose nothing;
+(Architecture decision 0014); the API admission of Architecture decision 0027 is charged once; existing published versions disclose nothing;
 secrets and credentials are never classified into the journal by this feature.
 
 **Scale/Scope**: 8 user stories, 29 functional and 6 non-functional requirements, 10 success criteria,
@@ -68,19 +68,19 @@ These are design checks, not implementation approvals or test results.
 
 | Principle | Before research | After design | Evidence / future gate |
 |---|---|---|---|
-| I - durable atomic transitions | Pass | Pass | The feature participates in no state transition, scheduling, timer, subscription or outbox write. Its own writes (grant plus audit, reveal read plus audit) are single transactions. `data-model.md` section 4; T016-029, T016-035, T016-036. |
-| II - pure domain, inward dependencies | Pass | Pass | `Level`, `Audience` and the visibility function are pure domain; the walker and validator are adapter code in `crates/infra-schema` behind an application port; `scripts/check-architecture.py` stays green (`jsonschema` is not a domain dependency). No empty mapper: the HTTP body type is the one necessary wire boundary, as for inspection. T016-011, T016-054. |
+| I - durable atomic transitions | Pass | Pass | The feature participates in no state transition, scheduling, timer, subscription or outbox write. Its own writes (grant plus audit, reveal read plus audit) are single transactions. `data-model.md` section 4; Task 016-029, Task 016-035, Task 016-036. |
+| II - pure domain, inward dependencies | Pass | Pass | `Level`, `Audience` and the visibility function are pure domain; the walker and validator are adapter code in `crates/infra-schema` behind an application port; `scripts/check-architecture.py` stays green (`jsonschema` is not a domain dependency). No empty mapper: the HTTP body type is the one necessary wire boundary, as for inspection. Task 016-011, Task 016-054. |
 | III - at-least-once effects | Pass (not applicable) | Pass (not applicable) | No external effect. A retried reveal audits again by design (`data-model.md` section 5). |
-| IV - pinned, compatible | Pass | Pass | `classification_rules` pins the interpretation to the version; legacy is `0`; IR and OpenAPI changes are additive; five-SDK golden. T016-006, T016-008, T016-020, T016-042. |
-| V - isolation of code, tenant and secrets | Pass | Pass | Tenant-scoped joins and composite foreign keys; opaque `404`; `secret` never returned; no oracle for callers without structure permission; classification is not the secret store (D287). T016-025, T016-049, T016-051. |
-| VI - observability and audit | Pass | Pass | Span, closed-label metrics, five audit actions, typed errors with remediation, canary across logs, spans and metrics. T016-030, T016-049. |
-| VII - inbox/outbox | Pass | Pass | The feature neither writes the outbox nor consumes events, and does not change how events are admitted, deduplicated or dispatched. It restricts what the inbox and dead-letter reads return (US08, D302): a read-side change with no effect on the transaction that stores an event. T016-057 to T016-064. |
-| VIII - failure tested, contracts verified, honest | Pass | Pass | Crash before and after the audit commit, audit failure, duplicate reveal, grant revoked mid-flight, restart with an empty cache, concurrent publish; OpenAPI and IR schema compiled in CI; nothing ticked without evidence. T016-033, T016-050. |
+| IV - pinned, compatible | Pass | Pass | `classification_rules` pins the interpretation to the version; legacy is `0`; IR and OpenAPI changes are additive; five-SDK golden. Task 016-006, Task 016-008, Task 016-020, Task 016-042. |
+| V - isolation of code, tenant and secrets | Pass | Pass | Tenant-scoped joins and composite foreign keys; opaque `404`; `secret` never returned; no oracle for callers without structure permission; classification is not the secret store (Decision 287). Task 016-025, Task 016-049, Task 016-051. |
+| VI - observability and audit | Pass | Pass | Span, closed-label metrics, five audit actions, typed errors with remediation, canary across logs, spans and metrics. Task 016-030, Task 016-049. |
+| VII - inbox/outbox | Pass | Pass | The feature neither writes the outbox nor consumes events, and does not change how events are admitted, deduplicated or dispatched. It restricts what the inbox and dead-letter reads return (User story 016-08, Decision 302): a read-side change with no effect on the transaction that stores an event. Task 016-057 to Task 016-064. |
+| VIII - failure tested, contracts verified, honest | Pass | Pass | Crash before and after the audit commit, audit failure, duplicate reveal, grant revoked mid-flight, restart with an empty cache, concurrent publish; OpenAPI and IR schema compiled in CI; nothing ticked without evidence. Task 016-033, Task 016-050. |
 
-**Governance gate**: no new ADR (D290). ADR-0033 is the decision. The owner answered the four product
+**Governance gate**: no new ADR (Decision 290). Architecture decision 0033 is the decision. The owner answered the four product
 questions on 2026-10-17 (P1 grant list, P2 restrict event values now, P3 restrictive readings, P4 audited
-self-grant); the answers are an addendum to ADR-0033's Consequences and rows of `docs/project/owner-decisions.md`.
-A change of the audience table in ADR-0033 would need a new ADR before it is built.
+self-grant); the answers are an addendum to Architecture decision 0033's Consequences and rows of `docs/project/owner-decisions.md`.
+A change of the audience table in Architecture decision 0033 would need a new ADR before it is built.
 
 ## Project Structure
 
@@ -164,20 +164,20 @@ tracking, a membership surface) is listed at the end of `research.md`.
 
 1. **Foundations (blocks everything)**: contract schema and fixtures; domain `Level`, `Audience`,
    `Visibility`, permissions, audit actions; unit tests first.
-2. **US01 (publication)**: walker and publication check in `infra-schema`/`infra-ir`; migration and
+2. **User story 016-01 (publication)**: walker and publication check in `infra-schema`/`infra-ir`; migration and
    publish path pinning `classification_rules`; `validate`, diff findings; OpenAPI problem codes.
-3. **US02 + US04 core (disclosure of input and result)**: application use case, store, projector,
+3. **User story 016-02 + User story 016-04 core (disclosure of input and result)**: application use case, store, projector,
    endpoint, admission; the canary suite starts here and grows with each surface.
-4. **US03 (reveal)**: grant table and resource, reveal path, audit; CLI grants (P1 decided: per-namespace list).
-5. **US08 (event values)**: tests first, then the OpenAPI change, application, stores, routes; the
+4. **User story 016-03 (reveal)**: grant table and resource, reveal path, audit; CLI grants (P1 decided: per-namespace list).
+5. **User story 016-08 (event values)**: tests first, then the OpenAPI change, application, stores, routes; the
    repository's own readers of `data`, `body` and `headers` are updated with it. Depends on the grant
    table and the reveal path of step 4.
-6. **US05 (step outputs)**: node-level `outputSchema` in the IR, codec and journal selector; SDK
+6. **User story 016-05 (step outputs)**: node-level `outputSchema` in the IR, codec and journal selector; SDK
    setters and golden.
-7. **US06 (Studio)** and CLI `--values`.
-8. **US07 (report)**: Studio settings panel, CLI validate report.
+7. **User story 016-06 (Studio)** and CLI `--values`.
+8. **User story 016-07 (report)**: Studio settings panel, CLI validate report.
 9. **Release gates**: fault suite, canary across all boundaries, benchmark, runbook, documentation,
-   traceability, ADR-0033 follow-up note. `source: "result"` ships when the G21 change is merged.
+   traceability, Architecture decision 0033 follow-up note. `source: "result"` ships when the G21 change is merged.
 
 ## Rollout, compatibility and rollback
 
@@ -188,7 +188,7 @@ operation is additive and discloses nothing for a version without annotations. R
 application leaves the column and table in place (the migration's `down` removes them only on an
 explicit down-migration, after which versions revert to disclosing nothing). No stored run, journal
 event or payload is rewritten. Old Studios and clients keep working: they never call the new paths. The exception is the three event
-reads of US08, whose response changes for every client that read the values (G292); that change is
+reads of User story 016-08, whose response changes for every client that read the values (Gap 292); that change is
 announced in the release notes and has no switch.
 
 Immutable execution restoration uses the codec's `parse_stored` entry point, not publication
@@ -204,12 +204,12 @@ extensions, including annotations whose values are invalid under the new authori
 |---|---|
 | A walker bug discloses a `pii` or `secret` value | The domain visibility function is pure and exhaustively tested; the walker only ever raises levels (`max`); the canary suite covers every level in values and keys, under `allOf`/`oneOf`/`$ref`, undeclared, truncated; property tests assert monotonicity (no child below its parent) |
 | An evaluator and validator disagree about the shape | The validity gate runs first on the whole payload; any doubt (cycle, budget, unsupported) ends as structure only, never as a value |
-| `jsonschema` 0.58 reacts to the unknown keyword | T016-013 proves the validation result is identical with and without annotations; fallback: compile a stripped copy |
-| An annotated root makes every unannotated child public | `CLASSIFICATION_INHERITED_OPEN` warning, the report and the diff findings (G286) |
-| Restricting event values breaks clients that read `data`, `body` or `headers` (G292) | Owner decision D302; OpenAPI descriptions, API reference, runbook and release notes; the repository's own readers (contract and e2e suites) updated in T016-064; Studio, CLI and SDKs read none of them (checked) |
-| Cost of compiling and validating per response | Bounds, cache, one admission charge; measured (T016-053); a request cannot exceed 256 KiB of payload and 64 KiB of schema |
-| Reveal audit records grow without bound | They are bounded by the namespace API bucket (ADR-0027) and the number of holders; the audit retention of feature 009 applies |
-| A grant outlives a demotion or a removed member | The grant row cascades with the membership, a trigger removes the subject's grants when the role changes (D663), and the effective check also requires `payload:read-internal` at read time |
+| `jsonschema` 0.58 reacts to the unknown keyword | Task 016-013 proves the validation result is identical with and without annotations; fallback: compile a stripped copy |
+| An annotated root makes every unannotated child public | `CLASSIFICATION_INHERITED_OPEN` warning, the report and the diff findings (Gap 286) |
+| Restricting event values breaks clients that read `data`, `body` or `headers` (Gap 292) | Owner decision Decision 302; OpenAPI descriptions, API reference, runbook and release notes; the repository's own readers (contract and e2e suites) updated in Task 016-064; Studio, CLI and SDKs read none of them (checked) |
+| Cost of compiling and validating per response | Bounds, cache, one admission charge; measured (Task 016-053); a request cannot exceed 256 KiB of payload and 64 KiB of schema |
+| Reveal audit records grow without bound | They are bounded by the namespace API bucket (Architecture decision 0027) and the number of holders; the audit retention of feature 009 applies |
+| A grant outlives a demotion or a removed member | The grant row cascades with the membership, a trigger removes the subject's grants when the role changes (Decision 663), and the effective check also requires `payload:read-internal` at read time |
 | A published document is read differently by a later release | `classification_rules` pins the interpreter; version 1 is never reinterpreted |
 | Studio or CLI echo a revealed value into a store, log or clipboard history | No persistence, abort and clear on change, the CLI prints to stdout only, control characters neutralised; Studio storage assertions in the Chromium journey |
 | Dependency on unmerged branches (run result; 014) | Recorded in the spec; `source: "result"` is its own task gated on G21; nothing links to files absent from this branch |
@@ -218,7 +218,7 @@ extensions, including annotations whose values are invalid under the new authori
 
 | Item | Why it is needed | Simpler alternative rejected |
 |---|---|---|
-| A grant table outside the role-to-permission matrix | ADR-0033 requires `payload:reveal-pii` to be granted explicitly while the roles stay six; G39's pattern for narrower control is a list at the resource | Granting it by role (not explicit), a seventh role (breaks one role per membership), a tenant-wide flag (wider than needed); the owner chose the list on 2026-10-17 |
+| A grant table outside the role-to-permission matrix | Architecture decision 0033 requires `payload:reveal-pii` to be granted explicitly while the roles stay six; G39's pattern for narrower control is a list at the resource | Granting it by role (not explicit), a seventh role (breaks one role per membership), a tenant-wide flag (wider than needed); the owner chose the list on 2026-10-17 |
 | `workflow_versions.classification_rules` | Makes "immutable with the version" true of the interpretation, not only of the document | Storing nothing (a later release reinterprets old versions); a derived index per version (a second artifact to keep consistent) |
 | A second payload operation beside `payload-inspections` | Different audience, different response, different policy; the old one must not change | Changing the old response (breaks clients); a policy switch on one operation (two shapes under one id) |
 | A per-process validator cache | Compiling a 64 KiB schema per request dominates the cost | Compile per request (simple, expensive); a shared cache (needs invalidation the immutable version removes) |

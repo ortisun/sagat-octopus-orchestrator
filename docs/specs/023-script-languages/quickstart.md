@@ -30,7 +30,7 @@ real result recorded at the end of this file, failures and skips included.
   ```
 
   Production profiles reference these images by digest; `SAGAT_ENV=dev` is the only setting in which a
-  tag-only reference passes a new language's probe (D1214).
+  tag-only reference passes a new language's probe (Decision 1214).
 
 ## Automated evidence (planned targets)
 
@@ -108,7 +108,7 @@ SAGAT_PERF_REPORT=tests/performance/reports/script-languages.md \
    ```
 
    A test run receives exactly its input; a workflow step receives the step document
-   `{run, node, input, steps}` (005 D103), hence `.n // .input.n`.
+   `{run, node, input, steps}` (005 Decision 103), hence `.n // .input.n`.
 
    Expected: the test run succeeds with `{"double":42}` and inferred schemas; the version becomes `READY`;
    the artifact response has a CycloneDX `sbom` listing the toolset, and the version response has the
@@ -150,4 +150,4 @@ SAGAT_PERF_REPORT=tests/performance/reports/script-languages.md \
 ## Recorded results
 
 None yet. This section is filled with the real outcome of every command above, the environment
-(hardware, OS, engine, image digests) and every failure, when the feature is implemented (T023-059).
+(hardware, OS, engine, image digests) and every failure, when the feature is implemented (Task 023-059).

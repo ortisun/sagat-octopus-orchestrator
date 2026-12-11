@@ -23,17 +23,17 @@ has claimed; names below are provisional.
 
 | Record | Change | Compatibility |
 |---|---|---|
-| `database_connection_revisions.config` | Accepts the five new driver shapes beside `postgresql` and feature 035's lake kinds (validated by the domain `ConnectionConfig`), each with `egressCeiling`; existing PostgreSQL and lake JSON is unchanged | Old rows decode as before. A binary without these drivers cannot decode a new-driver row: `config_from` (`crates/infra-postgres/src/database.rs`) raises `corrupt("database driver")`, a `StoreError::Internal`, and the whole connection list fails. The drivers' registry capabilities therefore stay unrecorded until binary rollback is no longer planned (FR-024-038) |
+| `database_connection_revisions.config` | Accepts the five new driver shapes beside `postgresql` and feature 035's lake kinds (validated by the domain `ConnectionConfig`), each with `egressCeiling`; existing PostgreSQL and lake JSON is unchanged | Old rows decode as before. A binary without these drivers cannot decode a new-driver row: `config_from` (`crates/infra-postgres/src/database.rs`) raises `corrupt("database driver")`, a `StoreError::Internal`, and the whole connection list fails. The drivers' registry capabilities therefore stay unrecorded until binary rollback is no longer planned (Requirement 024-038) |
 | `worker_bindings.profile` | `worker_bindings_profile_valid` widens from `database`, `lake` to `database`, `lake`, `warehouse`, `data` (Decision 024-002) | Existing rows keep their value; an older engine ignores the column |
 | `step_database_credentials` | Unchanged: a new-driver attempt pins its one secret as `secret_role = 'primary'` | — |
 | `step_lease_blobs` (feature 035) | Unchanged in shape: the lease transaction of a data attempt writes one row per pinned part (Decision 024-007); its release with the run's retention (a day after the run ended) is what retention waits for before deleting a part | — |
 | Instance registry | `serving_instances_capabilities_closed`, `platform_requirements_capability_valid` and `platform_requirement_history_capability_valid` gain `database-engines-v1`, `database-warehouses-v1`, `data-pipelines-v1` (Decision 024-003); `Capability::ALL` follows | Additive; nothing is recorded by the migration |
 | `run_database_connections` | Unchanged | — |
-| `blobs.purpose` | Gains `DATA_SNAPSHOT_PART`, which requires the same exact fence columns as `STEP_OUTPUT` (run, step, attempt, generation). A guarded trigger allows `COMMITTED → DELETING` **only** for this purpose and only from the retention mark (ADR-0058, superseding ADR-0023 in part; enabled, Owner decision 2026-11-26-163). Run purge (020, ADR-0054) excludes this purpose even though the parts carry the producer run's fence. An `UPLOADED` part whose attempt ends without committing it (failure, lease expiry with a new generation, cancellation, refused completion) is claimed for deletion (`UPLOADED → DELETING`, retry due at once) in the transaction that ends the attempt, and an upload of that fence that finishes later is claimed when it finishes (FR-024-035) | Other purposes keep forward-only states and their 020-owned retention |
-| `payloads` content accounting (ADR-0027) | The content-delta trigger measures zero for a row whose digest `data_protected_outputs` lists and whose content is at most 4 KiB: the output document of a `dataTransform` step or a `dataPublish` node (FR-024-027) | Every other payload is measured as before; a listed digest is never refunded if an ordinary row with the same bytes was charged first |
-| `inbox_events` | Rows with `source = 'sagat.data'` carry the closed publication document; a CHECK bounds their `payload` to 1 KiB and the content-delta trigger skips them (ADR-0027 `protected_system` by a bounded closed schema, D1267); manifest entry updated | Other sources unchanged |
+| `blobs.purpose` | Gains `DATA_SNAPSHOT_PART`, which requires the same exact fence columns as `STEP_OUTPUT` (run, step, attempt, generation). A guarded trigger allows `COMMITTED → DELETING` **only** for this purpose and only from the retention mark (Architecture decision 0058, superseding Architecture decision 0023 in part; enabled, Owner decision 2026-11-26-163). Run purge (020, Architecture decision 0054) excludes this purpose even though the parts carry the producer run's fence. An `UPLOADED` part whose attempt ends without committing it (failure, lease expiry with a new generation, cancellation, refused completion) is claimed for deletion (`UPLOADED → DELETING`, retry due at once) in the transaction that ends the attempt, and an upload of that fence that finishes later is claimed when it finishes (Requirement 024-035) | Other purposes keep forward-only states and their 020-owned retention |
+| `payloads` content accounting (Architecture decision 0027) | The content-delta trigger measures zero for a row whose digest `data_protected_outputs` lists and whose content is at most 4 KiB: the output document of a `dataTransform` step or a `dataPublish` node (Requirement 024-027) | Every other payload is measured as before; a listed digest is never refunded if an ordinary row with the same bytes was charged first |
+| `inbox_events` | Rows with `source = 'sagat.data'` carry the closed publication document; a CHECK bounds their `payload` to 1 KiB and the content-delta trigger skips them (Architecture decision 0027 `protected_system` by a bounded closed schema, Decision 1267); manifest entry updated | Other sources unchanged |
 | Quota resources | Seven new resource names: `database_analytic_timeout_ms`, `database_bytes_billed`, `data_assets`, `data_snapshot_bytes`, `data_concurrency`, `tenant_data_concurrency`, `tenant_data_bytes` | Additive enum; no existing limit changes |
-| Content accounting (ADR-0027) | A new class `data` measures `DATA_SNAPSHOT_PART` bytes into `tenant_data_bytes`, charged once when the upload is reserved and measured (D1278); committing the snapshot does not charge again | `tenant_content_bytes` no longer sees these bytes; other blobs unchanged |
+| Content accounting (Architecture decision 0027) | A new class `data` measures `DATA_SNAPSHOT_PART` bytes into `tenant_data_bytes`, charged once when the upload is reserved and measured (Decision 1278); committing the snapshot does not charge again | `tenant_content_bytes` no longer sees these bytes; other blobs unchanged |
 | Alert kinds | `DATA_ASSET_STALE`, `DATA_SNAPSHOT_QUARANTINED` (subject: asset name) | Additive enum (AsyncAPI rule 3) |
 
 ## Entities and state
@@ -59,9 +59,9 @@ AUDITED ──passed over by a publication, or window elapsed, and no live-run p
 ```
 
 - A snapshot row is created only by a completion transaction whose parts the engine verified
-  (FR-024-023), in state `AUDITED`, `QUARANTINED` or `ABANDONED`. There is no `STAGING` row:
+  (Requirement 024-023), in state `AUDITED`, `QUARANTINED` or `ABANDONED`. There is no `STAGING` row:
   uploaded but uncommitted parts are ordinary `UPLOADED` blobs, claimed for deletion by the
-  transaction that ends their attempt (the ADR-0023 time to live is only a backstop).
+  transaction that ends their attempt (the Architecture decision 0023 time to live is only a backstop).
 - A snapshot pinned by a live run (its own staged snapshot, a `from` input, an output base, a
   `run_data_snapshot_refs` row) never moves to `ABANDONED`; after the run ends, retention applies the
   rule. The unpublished window counts from `created_at` whatever the state, so a snapshot that is
@@ -155,12 +155,12 @@ PK `(tenant_id, namespace_id, asset_id, pointer_version)`; `snapshot_id` (null o
 `TOMBSTONE`), `previous_snapshot_id` null; `origin` `RUN_AUTO|RUN_NODE|API_PUBLISH|API_ROLLBACK|TOMBSTONE`;
 `run_id`, `node_id` null (set for run origins; for `RUN_NODE` the `dataPublish` node, while the
 producer binding was checked against its `from` node); `actor`; `justification` text null (≤ 1,024
-bytes, no control characters, class `content` under ADR-0027 because it is tenant-authored text, so
+bytes, no control characters, class `content` under Architecture decision 0027 because it is tenant-authored text, so
 an API publication or rollback is refused `QUOTA_EXCEEDED` at a full content quota; required for
 API origins only; run origins and `TOMBSTONE` carry none, so they are never charged and a tombstone,
-a deletion, still works at a full quota as ADR-0027 requires); `published_at`. A
-`TOMBSTONE` record writes no inbox event. Immutable; excluded from run purge and owned by ADR-0058
-(G1254).
+a deletion, still works at a full quota as Architecture decision 0027 requires); `published_at`. A
+`TOMBSTONE` record writes no inbox event. Immutable; excluded from run purge and owned by Architecture decision 0058
+(Gap 1254).
 
 ### `data_publication_receipts`
 
@@ -181,12 +181,12 @@ PK `(tenant_id, run_id, node_id, asset_id)`; `namespace_id`; `revision` (FK to t
 `ASSET|STAGED|STEP`; for `ASSET`/`STAGED` the `asset_id` and `snapshot_id` (FK); for `STEP` the
 `source_node_id` and either the committed output `blob_id` (FK to `blobs`, purpose `STEP_OUTPUT`) and
 its `sha256`, or the inline output digest; `level` (`public|internal|pii`, never null): the level
-the input counts at for a `dataQuery` output (FR-024-016): the highest level of the pinned
+the input counts at for a `dataQuery` output (Requirement 024-016): the highest level of the pinned
 revision's columns for `ASSET`/`STAGED`; for `STEP` `pii` unless the source step's output is a 016
 carrier whose pinned schema declares a level for every field (then the highest), and `pii` for a
 017 database result, which only a `dataTransform` may pin (publication refuses it as a `dataQuery`
 input); `pinned_at`. A CHECK makes exactly one form present; a `STAGED` pin is
-accepted only for a snapshot in state `AUDITED` or `PUBLISHED` (D1277), and resolves the snapshot
+accepted only for a snapshot in state `AUDITED` or `PUBLISHED` (Decision 1277), and resolves the snapshot
 of the named node's successful completion. In a run created by an 018 reset, a rematerialized
 `STEP` pin may name the source run's committed output blob, admitted by the run's reset link and
 the restored blob id and digest (never a caller-chosen id). `step_data_output_bases`: PK `(tenant_id, run_id, node_id,
@@ -204,7 +204,7 @@ immutable document; the lineage query joins it with the active-version pointer. 
 
 PK `(tenant_id, namespace_id, asset_id, run_id, node_id)`; `observed_at`. Written in the completion
 transaction of a successful declared write by the external asset's producer on its connection
-(D1275). The latest 1,000 per asset are kept; older rows have no inbound reference and are deleted.
+(Decision 1275). The latest 1,000 per asset are kept; older rows have no inbound reference and are deleted.
 
 ### `run_data_snapshot_refs`
 
@@ -252,22 +252,22 @@ API publications and rollbacks are not run events; they are audited and recorded
 
 | Store | Purge and erasure rule |
 |---|---|
-| `blobs` rows of purpose `DATA_SNAPSHOT_PART` and their bytes | Excluded from 020's run purge (020 data model, purge step 5) although they carry the producer run's fence; owned by ADR-0058: deleted only by this feature's retention under the asset's declared policy (Owner decision 2026-11-26-163). Erasure of individual records inside a snapshot is G1250 |
-| `data_snapshots`, `data_snapshot_parts`, `data_snapshot_inputs`, `data_snapshot_audits`, `data_asset_publications` | Excluded from 020's run purge and owned by ADR-0058 (020 adds the matching excluded rows): purging a producer run must not remove the metadata behind a current pointer, a pin or a provenance edge. Only this feature's retention may prune metadata of `RETIRED` snapshots that nothing references, which is not designed yet (G1254) |
-| `inbox_events` rows of source `sagat.data` | ADR-0012 deduplication window, as other inbox rows |
+| `blobs` rows of purpose `DATA_SNAPSHOT_PART` and their bytes | Excluded from 020's run purge (020 data model, purge step 5) although they carry the producer run's fence; owned by Architecture decision 0058: deleted only by this feature's retention under the asset's declared policy (Owner decision 2026-11-26-163). Erasure of individual records inside a snapshot is Gap 1250 |
+| `data_snapshots`, `data_snapshot_parts`, `data_snapshot_inputs`, `data_snapshot_audits`, `data_asset_publications` | Excluded from 020's run purge and owned by Architecture decision 0058 (020 adds the matching excluded rows): purging a producer run must not remove the metadata behind a current pointer, a pin or a provenance edge. Only this feature's retention may prune metadata of `RETIRED` snapshots that nothing references, which is not designed yet (Gap 1254) |
+| `inbox_events` rows of source `sagat.data` | Architecture decision 0012 deduplication window, as other inbox rows |
 | `data_protected_outputs` rows | Fixed-size digests with no content; kept in this delivery. A payload row they name is purged with its run like any payload (020), and the listing only makes its measurement zero while it exists |
 
 ## Transactions on these records
 
 | Transaction | Writes together | Locks, in order |
 |---|---|---|
-| Asset declaration write | revision, head, audit, receipt | namespace data-catalog fence (ADR-0050 slot 4a) → membership → asset head `FOR NO KEY UPDATE` → usage |
+| Asset declaration write | revision, head, audit, receipt | namespace data-catalog fence (Architecture decision 0050 slot 4a) → membership → asset head `FOR NO KEY UPDATE` → usage |
 | Workflow publication | version, `definition_data_edges`, audit (existing publication transaction) | existing order; asset heads `FOR SHARE` ascending before inserting edges |
-| Run admission | run, `run_data_assets`, connection pins, journal, initial tasks, outbox, quotas, audit | the merged admission lock order of ADR-0050 (018): asset heads `FOR SHARE` ascending in slot 4b, after 017 connection and 021 resource/variable heads, before secrets, run rows, semaphores and usage (D1273) |
+| Run admission | run, `run_data_assets`, connection pins, journal, initial tasks, outbox, quotas, audit | the merged admission lock order of Architecture decision 0050 (018): asset heads `FOR SHARE` ascending in slot 4b, after 017 connection and 021 resource/variable heads, before secrets, run rows, semaphores and usage (Decision 1273) |
 | First managed lease | lease, `step_data_inputs`, `step_data_output_bases`, `step_lease_blobs` rows of the pinned parts, journal (pinned ids), outbox | run → existing claim guards (drain fence, session, binding with profile `data`, policy) → asset heads `FOR SHARE` ascending |
 | Later lease (retry) | lease, `step_lease_blobs` rows of the same pinned parts for the new attempt and generation, outbox | run → existing claim guards; no asset lock (the pins are fixed) |
 | `ResolveData` (every attempt) | audit `data.snapshot_read` (identical resolutions of one attempt/generation collapse, as 017 `secret.resolved`) | run → current runner/session/binding guards; no asset lock |
-| Data completion | snapshot(s), parts (blobs `UPLOADED → COMMITTED`, no second quota charge, D1278), provenance, audits, step, `data_protected_outputs` row and the step's output, journal, next tasks, outbox; with `publish: auto` also pointer CAS, publication record, abandonment of passed-over `AUDITED` snapshots that no live run pins, inbox event, webhook delivery rows, audit | run → existing managed completion guards (binding, session, membership) → asset heads ascending (`FOR NO KEY UPDATE` if publishing, else `FOR SHARE`), taken before any row that references them, with status and producer rechecked |
+| Data completion | snapshot(s), parts (blobs `UPLOADED → COMMITTED`, no second quota charge, Decision 1278), provenance, audits, step, `data_protected_outputs` row and the step's output, journal, next tasks, outbox; with `publish: auto` also pointer CAS, publication record, abandonment of passed-over `AUDITED` snapshots that no live run pins, inbox event, webhook delivery rows, audit | run → existing managed completion guards (binding, session, membership) → asset heads ascending (`FOR NO KEY UPDATE` if publishing, else `FOR SHARE`), taken before any row that references them, with status and producer rechecked |
 | Attempt end without a commit (`FailStep`, a refused completion, lease expiry that grants a new generation, cancellation) | the existing step transition, journal and outbox; the attempt's `UPLOADED` `DATA_SNAPSHOT_PART` blobs of that fence `→ DELETING` with an immediate retry time | run → existing guards → the blob rows of that fence; no asset lock |
 | `dataPublish` node | pointer CAS, publication record, `data_protected_outputs` row and the node's output, inbox event, delivery rows, journal, next tasks, outbox, audit | run → asset head `FOR NO KEY UPDATE` |
 | API publish / rollback | pointer CAS, publication record (justification charged to content quota; a full quota refuses the whole transaction with `QUOTA_EXCEEDED`), receipt, inbox event, delivery rows, audit | current membership guard → asset head `FOR NO KEY UPDATE`; no run lock |
@@ -278,14 +278,14 @@ API publications and rollbacks are not run events; they are audited and recorded
 | Retention confirm | blob tombstone confirmation, bytes released | blob row; no asset or run lock |
 
 No transaction performs object-store or provider I/O while holding these locks, and none takes a
-run or authority lock after an asset head lock (D1273).
+run or authority lock after an asset head lock (Decision 1273).
 
 ## Grants for `sagat_app`
 
 SELECT and INSERT on every new table (including `data_protected_outputs`, which is never updated or
 deleted); UPDATE on `data_assets` and `data_snapshots` only (guarded by
 the triggers above); DELETE only on `data_publication_receipts` and on observations beyond the
-kept window. Snapshot metadata is never deleted in this delivery, by run purge or otherwise (G1254). No
+kept window. Snapshot metadata is never deleted in this delivery, by run purge or otherwise (Gap 1254). No
 TRUNCATE, no trigger disable. Retention and the monitor use the same runtime role; the
 `runtime_privileges` sweep covers every new statement.
 
@@ -298,12 +298,12 @@ TRUNCATE, no trigger disable. Retention and the monitor use the same runtime rol
 | Any snapshot pinned by a non-terminal run (input, output base, own staged snapshot, or a `run_data_snapshot_refs` row of a reset run) | the run is live, and 24 hours after it ends; never moved to `ABANDONED` while the run is live | eligible again |
 | `AUDITED` unpublished | `retainUnpublishedDays` (default 7, hard 30) from `created_at` | `ABANDONED`, and `RETIRED` in the same pass |
 | `QUARANTINED`, `ABANDONED` | `retainUnpublishedDays` from `created_at` (not from the time it became abandoned) | `RETIRED` |
-| `RETIRED` metadata (rows, provenance, audits, publications) | always in this delivery; never removed by run purge | pruning of unreferenced `RETIRED` metadata by this feature's retention is G1254 |
-| Uncommitted part uploads | until the transaction that ends their attempt (failure, refused completion, lease expiry with a new generation, cancellation) | claimed for deletion there; the ADR-0023 upload time to live (24 h) remains a backstop only |
+| `RETIRED` metadata (rows, provenance, audits, publications) | always in this delivery; never removed by run purge | pruning of unreferenced `RETIRED` metadata by this feature's retention is Gap 1254 |
+| Uncommitted part uploads | until the transaction that ends their attempt (failure, refused completion, lease expiry with a new generation, cancellation) | claimed for deletion there; the Architecture decision 0023 upload time to live (24 h) remains a backstop only |
 
 Retention deletes the bytes of `RETIRED` snapshots under the retention the asset manager declared,
 audited, and releases their charge only after confirmed deletion (Owner decision 2026-11-26-163;
-ADR-0058 decision 7). Tombstoning an asset clears its pointer and makes every snapshot except
+Architecture decision 0058 decision 7). Tombstoning an asset clears its pointer and makes every snapshot except
 live-pinned ones eligible. Deleting data here does
 not reach copies that left the platform (query results read by a person, webhook deliveries,
-exports); this is stated in the runbook. Record-level erasure inside a snapshot is G1250.
+exports); this is stated in the runbook. Record-level erasure inside a snapshot is Gap 1250.

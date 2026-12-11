@@ -77,14 +77,14 @@ Receive and send events with dedupe, persistence and delivery controls, waking d
 
 ## Functional Requirements
 
-- **FR-004-001**: The system MUST implement manual/API, webhook, event, cron, message topic/queue and direct signal triggers.
-- **FR-004-002**: The system MUST create a single inbox per tenant/source/event_id with configurable deduplication TTL.
-- **FR-004-003**: The system MUST create event_type+correlation subscriptions with timeout and atomic competition between event and timer.
-- **FR-004-004**: The system MUST validate HMAC/timestamp/nonce on webhooks and support OIDC/mTLS according to the connector profile.
-- **FR-004-005**: The system MUST implement inbound/outbound adapters for NATS, Kafka and SQS with inbound ack/offset after inbox persistence and outbound acknowledgement only after a durable delivery was committed. Outbound delivery is at-least-once with a stable delivery id, bounded retry, dead-letter visibility and redrive.
-- **FR-004-006**: The system MUST offer outbound HTTP webhook with signing, retry jitter, TLS, rate limit, DLQ, redrive, endpoint status.
-- **FR-004-007**: The system MUST define versioned AsyncAPI for messages and a schema evolution policy.
-- **FR-004-008**: The system MUST impose backpressure, size limits, retention, safe filters and quotas per tenant/connector.
+- **Requirement 004-001**: The system MUST implement manual/API, webhook, event, cron, message topic/queue and direct signal triggers.
+- **Requirement 004-002**: The system MUST create a single inbox per tenant/source/event_id with configurable deduplication TTL.
+- **Requirement 004-003**: The system MUST create event_type+correlation subscriptions with timeout and atomic competition between event and timer.
+- **Requirement 004-004**: The system MUST validate HMAC/timestamp/nonce on webhooks and support OIDC/mTLS according to the connector profile.
+- **Requirement 004-005**: The system MUST implement inbound/outbound adapters for NATS, Kafka and SQS with inbound ack/offset after inbox persistence and outbound acknowledgement only after a durable delivery was committed. Outbound delivery is at-least-once with a stable delivery id, bounded retry, dead-letter visibility and redrive.
+- **Requirement 004-006**: The system MUST offer outbound HTTP webhook with signing, retry jitter, TLS, rate limit, DLQ, redrive, endpoint status.
+- **Requirement 004-007**: The system MUST define versioned AsyncAPI for messages and a schema evolution policy.
+- **Requirement 004-008**: The system MUST impose backpressure, size limits, retention, safe filters and quotas per tenant/connector.
 
 ## Edge Cases
 
@@ -105,10 +105,10 @@ Receive and send events with dedupe, persistence and delivery controls, waking d
 
 ## Success Criteria (measurable)
 
-- **SC-004-001:** Signed webhooks, duplicates, retries, out-of-order and event/timeout race in integration tests.
-- **SC-004-002:** 100% of scenarios US01..US04 pass in a reproducible automated suite.
-- **SC-004-003:** no violation of the Constitution gates and no silent loss of persisted state.
-- **SC-004-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
+- **Success criterion 004-001:** Signed webhooks, duplicates, retries, out-of-order and event/timeout race in integration tests.
+- **Success criterion 004-002:** 100% of scenarios User story 004-01..US04 pass in a reproducible automated suite.
+- **Success criterion 004-003:** no violation of the Constitution gates and no silent loss of persisted state.
+- **Success criterion 004-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
 
 ## Key Entities
 
@@ -138,15 +138,15 @@ Requirements `FR-004-###` and criteria `SC-004-###` must be mapped to tasks and 
 
 ## Webhook identity profile acceptance
 
-An OIDC endpoint pins a deployment-approved verifier and subject; an mTLS endpoint pins the verified leaf certificate fingerprint. Unknown profiles and missing/mismatching credentials fail closed. Timestamp, event-ID dedupe, body bounds, tenant ownership and audit remain mandatory for all profiles. See ADR-0026 and T004-037.
+An OIDC endpoint pins a deployment-approved verifier and subject; an mTLS endpoint pins the verified leaf certificate fingerprint. Unknown profiles and missing/mismatching credentials fail closed. Timestamp, event-ID dedupe, body bounds, tenant ownership and audit remain mandatory for all profiles. See Architecture decision 0026 and Task 004-037.
 
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. Inbox consumers, subscriptions, timers and outbox references may carry full scoped instance identity. Signals remain accepted only by a waiting step and consumed in the same transaction, with no buffering or implicit forwarding across continuation.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical

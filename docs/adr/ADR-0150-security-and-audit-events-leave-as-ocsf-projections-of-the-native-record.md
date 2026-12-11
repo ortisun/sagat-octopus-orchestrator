@@ -13,8 +13,8 @@ date: 2026-11-26
 **Decided by:** agent proposal with design 040, accepted by the agent preparing design 040 for build under the owner's
 delegation "Quero que os agents continuem por mim. Tomem a melhor decisão" (Owner decision 2026-11-24-4); recorded as
 Owner decision 2026-11-26-107. The owner may overrule it.
-**Refines / supersedes:** applies Principle VI (the audit record stays the authority), ADR-0020 (the export loop is
-placed by shard) and ADR-0082 (activation), and the `pii`-egress rule of Owner question 1081 (feature 020, Decision
+**Refines / supersedes:** applies Principle VI (the audit record stays the authority), Architecture decision 0020 (the export loop is
+placed by shard) and Architecture decision 0082 (activation), and the `pii`-egress rule of Owner question 1081 (feature 020, Decision
 1617) to a new destination; supersedes none.
 **Enforced by:** the clippy lint `wildcard_enum_match_arm` denied in `crates/application/src/audit_ocsf.rs` (Task 040-3);
 the validation of every action against the vendored schema (Task 040-5); the forced commit-order, crash, state-race and

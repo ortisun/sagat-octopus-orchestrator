@@ -12,13 +12,13 @@ date: 2026-10-18
 Status: **Accepted scoped clarification** | Date: 2026-10-18. The existing guard is retained;
 this decision introduces no new runtime capability.
 
-Refines ADR-0030§18–19. Refs: T014-014..017/040, FR-014-012–015. The owner explicitly chose to
+Refines Architecture decision 0030§18–19. Refs: Task 014-014..017/040, Requirement 014-012–015. The owner explicitly chose to
 divide the unresolved nested-capacity protocol into smaller implementable/verifiable decisions.
 This decision addresses only the existing child-handoff identity guard, not group eligibility.
 
 ## Context
 
-ADR-0030 prohibits taking the other existing run/chain row while mutating a child link. Taken
+Architecture decision 0030 prohibits taking the other existing run/chain row while mutating a child link. Taken
 literally as a prohibition on every PostgreSQL row-lock mode, that also prohibits the foreign-key
 identity protection needed when a successor references its existing parent/root. The existing
 handoff obtains its immediate parent's KEY SHARE guard early. It reads only the parent's identity;
@@ -81,7 +81,7 @@ initial/head/link mapping before using the guard. No migration is introduced by 
 - Omitting the early guard leaves the successor's parent foreign-key check after link acquisition;
   the ordered parent-cancellation race is the required negative control for that wait-for edge.
 - Moving parent business mutation into the handoff or locking the child run in its parent reopens
-  the two-aggregate mutation protocol that ADR-0030 rejects.
+  the two-aggregate mutation protocol that Architecture decision 0030 rejects.
 - Globally weakening run locks or imposing sorted run IDs broadens the change beyond this guard
   and the existing ancestry/creation protocol.
 
@@ -99,7 +99,7 @@ old writers or the 100k resource gate. The nested runtime remains closed.
    and restoration; the omitted-guard source is never a production candidate.
 3. Retain the existing depth-two root-FK/new-child and quota/payload barriers, and the new trigger
    guards excluding chained-child legacy flag writes. They prove distinct local edges only.
-4. Review this scoped exception independently, update ADR-0030 and dependent strict-lock wording,
+4. Review this scoped exception independently, update Architecture decision 0030 and dependent strict-lock wording,
    and keep all remaining B0/B/C tasks unchecked. Evidence directory:
    `tasks/project-completion/evidence/parent-fk-guard-20261018/`.
 
@@ -118,10 +118,10 @@ constraint. Positive assertions now check the initial segment, two successors an
 in the final-notification test (1/1, 3.05s), plus distinct immediate-parent/root ancestry across a
 depth-two handoff (1/1, 2.85s). These new assertions are positive coverage, not a claimed RED. The
 second review found no remaining concrete precondition, authority, ordering, wording or oracle
-defects. Neither reviewer ran tests. ADR-0030 and its dependents now reference this exception;
+defects. Neither reviewer ran tests. Architecture decision 0030 and its dependents now reference this exception;
 all other B0/B/C and canonical runtime tasks stay open.
 
 ## Related identity guards
 
-ADR-0039 separately covers the unrelated rerun source FK guard before creation admission.
+Architecture decision 0039 separately covers the unrelated rerun source FK guard before creation admission.
 Its current root-rerun writer precondition does not extend this child-handoff exception.

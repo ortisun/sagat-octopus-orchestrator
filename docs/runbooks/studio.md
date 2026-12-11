@@ -8,7 +8,7 @@ summary: "For the people who run the platform and for the people who use the Stu
 
 # Runbook: the Studio (feature 007)
 
-For the people who run the platform and for the people who use the Studio. Design: [ADR-0016](../adr/ADR-0016-the-studio-is-a-same-origin-app-over-the-rest-api-that-follows-runs-by-journal-sequence.md);
+For the people who run the platform and for the people who use the Studio. Design: [Architecture decision 0016](../adr/ADR-0016-the-studio-is-a-same-origin-app-over-the-rest-api-that-follows-runs-by-journal-sequence.md);
 decisions and gaps: [`docs/specs/007-workflow-studio/research.md`](../specs/007-workflow-studio/research.md); the contract: the operations
 marked `x-implemented: '007'` in `contracts/openapi.yaml`.
 
@@ -53,7 +53,7 @@ Once the build is complete, new page requests see it without restarting the cont
 If an existing tab cannot load a route, **Reload Studio** loads the current document. It explicitly
 warns that unsaved edits will be lost and authentication is required again; there is no automatic
 reload. If even a fresh page requests obsolete assets, compare its asset names with the served
-directory and verify that the control plane includes T007-050 (older binaries retained HTML in
+directory and verify that the control plane includes Task 007-050 (older binaries retained HTML in
 memory until restart). A browser-cache purge cannot correct that old server behavior.
 
 ## 3. Using it (short)
@@ -91,7 +91,7 @@ dropped if the tenant does not list it.
 | Concern | What to look at |
 |---|---|
 | Open streams | `run_streams_open` (gauge) and `run_streams_refused_total` (counter, a stream was refused because the subject, the tenant or the process is at its cap: 20 per subject, 200 per tenant, and `SAGAT_STREAMS_MAX` in all) and `run_streams_tick_errors_total` (a tick could not read the database: the stream tries again at the next one). A client that is refused polls instead (`GET /runs/{id}/graph/changes`), which costs the platform less than a stream per tab. |
-| Cost of a stream | A read of the run's row every half second while the run moves and every two seconds once it has been still for half a minute (each with up to a quarter more), and a read of its whole graph only when it moved, until the run ends, the token expires or 15 minutes pass (G143). Every 30 seconds it asks again whether the subject is still a member who may read. Raising the caps raises database load roughly in proportion. |
+| Cost of a stream | A read of the run's row every half second while the run moves and every two seconds once it has been still for half a minute (each with up to a quarter more), and a read of its whole graph only when it moved, until the run ends, the token expires or 15 minutes pass (Gap 143). Every 30 seconds it asks again whether the subject is still a member who may read. Raising the caps raises database load roughly in proportion. |
 | A client that stops reading | The server gives up on any connection whose client takes no byte of a pending write for 30 seconds (`SAGAT_WRITE_STALL_TIMEOUT_SECS`; `http_write_stalls_total` counts them and each is logged at `warn`). That frees the transfer or the stream of a client that has stopped reading **once the response has more to send than the kernel's buffers hold** (a file, a stream that has sent a lot); an event stream that only sends small keep-alive pings to a client that reads nothing is not reclaimed by it, and lasts until its token expires or 15 minutes pass (the per-subject and per-tenant caps bound it). The Studio's files are streamed, at most 64 at a time (a request waits two seconds for a place and is then answered `503` with `Retry-After: 1`) and none for longer than a minute. |
 | Streams and connections | An open stream holds its connection. `SAGAT_STREAMS_MAX` (open streams in the whole process; default the lesser of 2 000 and half of `SAGAT_MAX_CONNECTIONS`, and the server refuses to start with more than half) leaves the rest of the connections to the API, the health probe and the Studio's files. `SAGAT_STREAMS_PER_TENANT` (200) and `SAGAT_STREAMS_PER_SUBJECT` (20) bound them further. |
 | A stream that "never connects" | A proxy that buffers or times out `text/event-stream`; the Studio falls back to polling after three failures, so it works but is less prompt. |
@@ -100,7 +100,7 @@ dropped if the tenant does not list it.
 
 ## 5. Accessibility
 
-WCAG 2.2 AA is the target (D148, G146): every action has a keyboard route, status is never only a colour, dialogs are native, changes are announced, motion respects
+WCAG 2.2 AA is the target (Decision 148, Gap 146): every action has a keyboard route, status is never only a colour, dialogs are native, changes are announced, motion respects
 `prefers-reduced-motion`, and `forced-colors` is supported. It is checked by automated runs of axe-core over the main pages in the browser journeys and by a keyboard
 walkthrough in them; it has **not** been tested by people using a screen reader. Report a barrier as a defect.
 
@@ -114,18 +114,18 @@ automated screenshots do not complete visual acceptance.
 
 ## 6. What is not built
 
-Raw input, output or error values (the authorized structure-only inspection hides all values and keys: ADR-0028); *retry run as new* and *mark manual review* (the API refuses them: G145); human approval and
-for-each nodes can be drawn but not published (G147); manual positions of cards are kept in the browser only (G148); pushing changes from the engine instead of polling
-the database (G143); a screen-reader test by a person (G146).
+Raw input, output or error values (the authorized structure-only inspection hides all values and keys: Architecture decision 0028); *retry run as new* and *mark manual review* (the API refuses them: Gap 145); human approval and
+for-each nodes can be drawn but not published (Gap 147); manual positions of cards are kept in the browser only (Gap 148); pushing changes from the engine instead of polling
+the database (Gap 143); a screen-reader test by a person (Gap 146).
 
 ## 7. Checking it
 
 | What | How |
 |---|---|
 | Lint, types, unit tests, build, generated API types | in `frontend/`: `npm run lint`, `npm run typecheck`, `npm run typecheck --workspace @sagat/e2e`, `npm test`, `npm run build`, `npm run check:api` |
-| The journeys (US01..US04, SC-007-001, accessibility, security, sign-in) | `cargo test -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture`; needs Node, the frontend's dependencies (`npm ci` in `frontend/`), Chromium (`npx playwright install chromium` in `frontend/e2e/`) and Docker. `SAGAT_STUDIO_GREP="US04"` plays one; `SAGAT_STUDIO_REBUILD=0` reuses the build in `frontend/apps/studio/dist`. A failure leaves screenshots and traces in `frontend/e2e/test-results/`. |
+| The journeys (US01..US04, Success criterion 007-001, accessibility, security, sign-in) | `cargo test -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture`; needs Node, the frontend's dependencies (`npm ci` in `frontend/`), Chromium (`npx playwright install chromium` in `frontend/e2e/`) and Docker. `SAGAT_STUDIO_GREP="US04"` plays one; `SAGAT_STUDIO_REBUILD=0` reuses the build in `frontend/apps/studio/dist`. A failure leaves screenshots and traces in `frontend/e2e/test-results/`. |
 | The benchmark | `STUDIO_PERF=1 STUDIO_PERF_OUT=$PWD/frontend/e2e/perf-results/perf.json SAGAT_STUDIO_GREP=PERF cargo test -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture`, then `node frontend/e2e/scripts/perf-report.mjs frontend/e2e/perf-results/perf.json tests/performance/reports/workflow-studio.md`. The floors it asserts are in `frontend/e2e/tests/perf.spec.ts`; the report says what it does not measure. |
-| Dependency advisories | `npm audit --audit-level=moderate` in `frontend/` (CI runs it; two low advisories are accepted: G152) |
+| Dependency advisories | `npm audit --audit-level=moderate` in `frontend/` (CI runs it; two low advisories are accepted: Gap 152) |
 
 When Docker's sandbox runtime is unavailable, an explicitly partial development check is possible:
 

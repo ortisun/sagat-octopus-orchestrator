@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # Quickstart: client-side payload encryption (planned demo)
 
-Nothing below runs today: it is the demo the delivery must make reproducible (Definition of Done) and that T031-063
+Nothing below runs today: it is the demo the delivery must make reproducible (Definition of Done) and that Task 031-063
 records with real output. Every command names files that the tasks create; none of their results is claimed here.
 
 ## Prerequisites (development only)
@@ -33,7 +33,7 @@ codec server.
 
 ## Happy path
 
-1. Publish `examples/payment-encrypted/workflow.json` (created by T031-063): `inputSchema` marks `/card` `encrypted`
+1. Publish `examples/payment-encrypted/workflow.json` (created by Task 031-063): `inputSchema` marks `/card` `encrypted`
    (`pii`) and the `charge` activity's `outputSchema` marks `/token` `encrypted` (`secret`).
 
    ```sh
@@ -81,16 +81,16 @@ codec server.
    `ENCODING_READ_BY_EXPRESSION` at `/nodes/.../expression`. On a fresh database, before the activation, publish any
    document with `x-sagat-encoding` → `ENCODING_NOT_ACTIVATED`; after a version with encoding is published,
    `control-plane payload-encoding-deactivate --operator demo-operator` is refused and changes nothing (corrected
-   2026-11-24, Decision D031-005).
+   2026-11-24, Decision 031-005).
 10. **KMS blip before the handler.** Stop OpenBao after a codec worker has claimed a planned task and before it decodes
    (the `payload-encryption-faults` scenario holds the worker at that point with a barrier), then restart it → the lease
    is handed back with `TASK_NOT_STARTED`, `listRunAttempts` shows the attempt number unchanged, and the next lease
-   completes the step (protocol 1.8 or later, Decision D031-004).
+   completes the step (protocol 1.8 or later, Decision 031-004).
 11. **A decoded value in a step log.** A handler that logs the decoded card number → the stored step-log line shows
-   `[REDACTED]` in its place (FR-031-038).
+   `[REDACTED]` in its place (Requirement 031-038).
 
 ## What this demo does not prove
 
-Throughput or latency (see the benchmark of T031-062), protection against a malicious worker, a compromised codec
+Throughput or latency (see the benchmark of Task 031-062), protection against a malicious worker, a compromised codec
 server or a person the customer's identity provider admits, protection of metadata, replay within one namespace and
-location, or that blob bodies are ciphertext beyond their header (spec, threat model; G1520–G1523, G1540).
+location, or that blob bodies are ciphertext beyond their header (spec, threat model; Gap 1520–Gap 1523, Gap 1540).

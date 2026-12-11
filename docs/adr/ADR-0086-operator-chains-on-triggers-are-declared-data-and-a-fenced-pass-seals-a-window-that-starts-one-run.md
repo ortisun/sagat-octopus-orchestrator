@@ -9,16 +9,16 @@ date: 2026-11-13
 
 # Architecture decision 0086: Operator chains on triggers are declared data, their state is rows on the database clock, and a fenced pass seals a window that starts one run by its identity
 
-**Status:** Accepted (2026-11-13, OD-2026-11-13-17: the owner's "Aceito tudo"); revised the same day after review, before any code (see Revision); decision 4's admission grace and the fleet rule refined by [ADR-0153](ADR-0153-a-window-is-sealed-only-past-the-transaction-horizon-of-its-deadline.md) (2026-11-26)
-**Decided by:** owner, on the agent's proposal (OD-2026-11-13-17, accepting the text of commit df83eed9); the revision of 2026-11-13 is the agent's, answering the architecture, security and correctness reviews, and is put to the owner with the design (T042-44 before S2)
-**Refines / supersedes:** refines ADR-0012 (events pass through a durable inbox and a durable delivery table), ADR-0020 (sharded, fenced scheduler) and ADR-0032 (additive IR v1, one capability at a time); composes with ADR-0056 and ADR-0088 (one admission port; rate limits). Supersedes none.
-**Enforced by:** proposed checks of design 042, slices 2 to 4: the fault, race, restart and capacity tests T042-27 to T042-32, the zero-cost budget test T042-19, the HMAC test T042-53 and the composition test with feature 022, T042-3. None exists yet; slices 2 to 5 are in release 0.3.0 since Owner decision 2026-11-24-1; until they exist, this rule is review only.
+**Status:** Accepted (2026-11-13, Owner decision 2026-11-13-17: the owner's "Aceito tudo"); revised the same day after review, before any code (see Revision); decision 4's admission grace and the fleet rule refined by [Architecture decision 0153](ADR-0153-a-window-is-sealed-only-past-the-transaction-horizon-of-its-deadline.md) (2026-11-26)
+**Decided by:** owner, on the agent's proposal (Owner decision 2026-11-13-17, accepting the text of commit df83eed9); the revision of 2026-11-13 is the agent's, answering the architecture, security and correctness reviews, and is put to the owner with the design (Task 042-44 before S2)
+**Refines / supersedes:** refines Architecture decision 0012 (events pass through a durable inbox and a durable delivery table), Architecture decision 0020 (sharded, fenced scheduler) and Architecture decision 0032 (additive IR v1, one capability at a time); composes with Architecture decision 0056 and Architecture decision 0088 (one admission port; rate limits). Supersedes none.
+**Enforced by:** proposed checks of design 042, slices 2 to 4: the fault, race, restart and capacity tests Task 042-27 to Task 042-32, the zero-cost budget test Task 042-19, the HMAC test Task 042-53 and the composition test with feature 022, Task 042-3. None exists yet; slices 2 to 5 are in release 0.3.0 since Owner decision 2026-11-24-1; until they exist, this rule is review only.
 
 ## Context
 
 An admitted event starts one run per matching trigger (feature 004). A provider's burst is as many runs; deduplication
 is by event id only; nothing is ordered (G74). The owner asked for reactive-stream operators and decided they apply to
-triggers as well as collections, in a release after 0.3.0 (design 042, O042-001 and O042-002).
+triggers as well as collections, in a release after 0.3.0 (design 042, Owner question 042-001 and Owner question 042-002).
 
 The forces:
 
@@ -27,13 +27,13 @@ The forces:
   `received_at` is `clock_timestamp()` at insert, but the event becomes visible only when its transaction commits, later.
 - **Dispatch is at least once and unordered.** Two replicas may dispatch one admission; a slow dispatcher may still
   hold events received before a deadline; claiming an event does not increase its `attempts`.
-- **A start must be idempotent**, and feature 022 owns when a run may start (ADR-0056, ADR-0088), with its own lock
-  order (ADR-0088, decision 4).
+- **A start must be idempotent**, and feature 022 owns when a run may start (Architecture decision 0056, Architecture decision 0088), with its own lock
+  order (Architecture decision 0088, decision 4).
 - **Held values are personal data** (feature 016) and must be deletable; the `payloads` table is append-only.
 - **A key is often short** (an order number); a plain digest of it can be reversed by trying values.
 - **The dispatcher reads trigger rows without the IR.**
 
-Unknown: the rate one hot key sustains and the cost of the backlog check per tick (T042-33).
+Unknown: the rate one hot key sustains and the cost of the backlog check per tick (Task 042-33).
 
 ## Decision
 
@@ -52,7 +52,7 @@ Unknown: the rate one hot key sustains and the cost of the backlog check per tic
    row, then the key row when the chain has a keyed or windowed stage (a chain of only stateless stages takes none),
    applies the stages, and inserts the `event_deliveries` row with its final outcome; a conflict on that insert rolls
    the transaction back. A delivery row is never updated and is deleted with its inbox row.
-4. **Arrival time on the database clock, with a grace and a cap.** *(The grace of this decision is withdrawn and replaced by the transaction horizon of ADR-0153 decisions 1 and 3; the cap, `maxHoldMs`, and the backlog rule stay.)* An element's time is its `received_at`; `occurred_at`
+4. **Arrival time on the database clock, with a grace and a cap.** *(The grace of this decision is withdrawn and replaced by the transaction horizon of Architecture decision 0153 decisions 1 and 3; the cap, `maxHoldMs`, and the backlog rule stay.)* An element's time is its `received_at`; `occurred_at`
    MUST NOT drive a timer. A key MAY have several open windows; an element joins the one covering its `received_at`, and
    an elapsed deadline is never extended. A window with deadline `D` MUST NOT be sealed before `D + admissionGraceMs`
    (at least the admission statement timeout), nor, until `D + maxHoldMs`, while the tenant and namespace hold a
@@ -60,7 +60,7 @@ Unknown: the rate one hot key sustains and the cost of the backlog check per tic
    and `all` follow the order `(received_at, source, event_id)`. A late element joins an open window or opens one,
    flagged; it MUST NOT be dropped for being late.
 5. **A fenced pass seals.** Windows are sealed by a scheduler pass on the shards its replica holds, reading the shard
-   row as ADR-0020 prescribes and locking chain, key and window rows in that order. The first commit wins and the loser
+   row as Architecture decision 0020 prescribes and locking chain, key and window rows in that order. The first commit wins and the loser
    re-reads. A sealed window's membership MUST NOT change.
 6. **A sealed window starts one run by its identity.** The idempotency key is derived from the window's recorded identity
    (namespace, chain, key HMAC, the instant it opened, its sequence) with a fingerprint of its membership; the run
@@ -91,7 +91,7 @@ Unknown: the rate one hot key sustains and the cost of the backlog check per tic
 7. **Plain digests shown in the API** (the accepted first text) — reversible for short keys.
 8. **`QUOTA_EXCEEDED` with the dispatcher's retry at `maxKeys`** (the accepted first text) — keeps the event pending,
    which holds every window of the namespace behind the backlog rule.
-9. **Windows on `occurred_at` with a watermark** — deferred by the owner (O042-004).
+9. **Windows on `occurred_at` with a watermark** — deferred by the owner (Owner question 042-004).
 10. **A stream resource outside the workflow version** — a second, unpinned place where behaviour is defined.
 
 ## Consequences
@@ -102,8 +102,8 @@ Unknown: the rate one hot key sustains and the cost of the backlog check per tic
   admission grace after a deadline; a stuck dispatcher delays sealing by up to `maxHoldMs`.
 - Compatibility: triggers without a chain cost and behave as today. A mixed fleet is unsupported for chained triggers.
 - Rollback: switch publication off; stored definitions stay readable, the pass runs until open windows drain.
-- Feature 022: its D022-018 says a buffered window "stays sealed"; this ADR says `STARTED`; the 022 text is to be
-  aligned (design 042, G042-011).
+- Feature 022: its Decision 022-018 says a buffered window "stays sealed"; this ADR says `STARTED`; the 022 text is to be
+  aligned (design 042, Gap 042-011).
 
 ## Revision (2026-11-13, after review, before any code)
 
@@ -112,15 +112,15 @@ found that held values were meant for the append-only `payloads` table, digests 
 ceiling would hold events pending for a day and with them every window of the namespace, the backlog rule had no cap
 and was not scoped, a commit landing after a deadline could split a burst, `emit: last` depended on commit order, the
 delivery row was written twice, and window management sat under a configuration permission. Decisions 2, 3, 4, 7 and 9
-were rewritten and decision 10 added. The chosen option is unchanged. The refinements of O042-008 and O042-009 and the
-new numbers (`maxMarks`, the held-bytes quota, `maxHoldMs`, `admissionGraceMs`) are put to the owner before S2 (T042-44).
+were rewritten and decision 10 added. The chosen option is unchanged. The refinements of Owner question 042-008 and Owner question 042-009 and the
+new numbers (`maxMarks`, the held-bytes quota, `maxHoldMs`, `admissionGraceMs`) are put to the owner before S2 (Task 042-44).
 
 ## Evidence
 
-None yet. Design: `docs/specs/042-stream-operators/design.md` (FR-042-013 to FR-042-024, FR-042-029, FR-042-030, SC-042-001,
-SC-042-002, SC-042-006, SC-042-007, Technical Plan sections 4 to 8); registers: `docs/specs/042-stream-operators/research.md`
-(D042-003 to D042-009, D042-011, D042-014, D042-029 to D042-037; G042-002, G042-005 to G042-007, G042-011). Feature
-022: `docs/specs/022-flow-control-step-policies/spec.md` (US07, FR-022-041, FR-022-042), its D022-018, and ADR-0088.
+None yet. Design: `docs/specs/042-stream-operators/design.md` (Requirement 042-013 to Requirement 042-024, Requirement 042-029, Requirement 042-030, Success criterion 042-001,
+Success criterion 042-002, Success criterion 042-006, Success criterion 042-007, Technical Plan sections 4 to 8); registers: `docs/specs/042-stream-operators/research.md`
+(Decision 042-003 to Decision 042-009, Decision 042-011, Decision 042-014, Decision 042-029 to Decision 042-037; Gap 042-002, Gap 042-005 to Gap 042-007, Gap 042-011). Feature
+022: `docs/specs/022-flow-control-step-policies/spec.md` (US07, Requirement 022-041, Requirement 022-042), its Decision 022-018, and Architecture decision 0088.
 
 ## Revision of 2026-11-27 (design 042, architecture review of the third revision)
 
@@ -128,6 +128,6 @@ Recorded without changing the decisions above, under Owner decision 2026-11-24-4
 keyed stage, a window, `debounce` or `flatMap` is an `operator_windows` row (a chain without a window emits a window
 sealed at once with its one member), so the apply never creates a run and only the window start does; a chain of only
 `filter` and `map` keeps today's start. The start writes its `SEALED` window in the run's open transaction, after the
-run, as an ADR-0050 decision 7 slot 8a row, and takes no chain or key row; the apply's and the seal's operator rows are
+run, as an Architecture decision 0050 decision 7 slot 8a row, and takes no chain or key row; the apply's and the seal's operator rows are
 slot 3. The HMAC key is used only through one `SECURITY DEFINER` function, `operator_key_hmac`, over `pgcrypto`. Design
 042, Functional requirements 042-014 and 042-019, Technical Plan 4 to 6.

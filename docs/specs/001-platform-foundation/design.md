@@ -95,10 +95,10 @@ Contract/API + tenant isolation suite and reproducible local environment with mi
 
 ## Integrated completion
 
-T001-036 adds server-generated per-request correlation in the outer HTTP middleware,
+Task 001-036 adds server-generated per-request correlation in the outer HTTP middleware,
 OpenAPI and all live contract checks. The additive optional schema field allows older
 servers to remain representable; the current server always emits it on errors.
-T001-037 reuses tenant-scoped command deduplication for optional identity creation keys,
+Task 001-037 reuses tenant-scoped command deduplication for optional identity creation keys,
 committing the resource, audit and replay record atomically.
 
 ## HTTP listener shutdown completion
@@ -110,17 +110,17 @@ uses a handler that never completes and verifies the client socket actually clos
 
 ## Product version 0.1.0
 
-T001-041 aligns release metadata and generated lockfiles, records the owner-requested numbering
+Task 001-041 aligns release metadata and generated lockfiles, records the owner-requested numbering
 reset in release notes, preserves wire protocol 1.4, replaces the old v0.4.0 tag only after validation, and validates package
 metadata, generated API types and Helm rendering before main/develop integration.
 
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. The canonical workflow schema gains additive bounded declarations and node kinds; worker 1.5 scoped
 identity, primitive HTTP operations and new error reasons preserve accepted root forms/runs,
 existing worker minors, Error.code and run-status enums. Publication checks enabled capabilities,

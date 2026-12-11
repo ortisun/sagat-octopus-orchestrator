@@ -18,17 +18,17 @@ targets and files the tasks will create. Contracts: [contracts/](contracts/); mo
 - `infra/docker/compose.lake.yaml` (new): RustFS (S3), `apache/iceberg-rest-fixture:1.10.1`, Lakekeeper
   (REST with vended credentials), Hive standalone metastore 4.2.1, PostgreSQL (JDBC catalog and the
   PostgreSQL destination), moto (Glue), fake-gcs-server, Azurite (blob endpoint), ClickHouse 26.8,
-  NATS and Kafka from the existing files; loopback-only ports, healthchecks, pinned tags (D035-041).
+  NATS and Kafka from the existing files; loopback-only ports, healthchecks, pinned tags (Decision 035-041).
 
 ```sh
 docker compose -f infra/docker/compose.yaml -f infra/docker/compose.database.yaml \
   -f infra/docker/compose.lake.yaml up -d --wait
 ```
 
-## Scenario 1 — connection and probe (US01, SC-035-001)
+## Scenario 1 — connection and probe (User story 035-01, Success criterion 035-001)
 
 > **2026-11-10: step 1 cannot run as written.** `http://iceberg-rest:8181` is not the loopback, and the platform refuses a plain-`http` address that is not (`PLAIN_HTTP_OUTSIDE_LOOPBACK`, at save). A development runner reads the
-> catalog, the S3 endpoint and the token endpoint over `http` **on the loopback**, so the fixtures are reached on a loopback port (G035-095, O035-010 answered: option b).
+> catalog, the S3 endpoint and the token endpoint over `http` **on the loopback**, so the fixtures are reached on a loopback port (Gap 035-095, Owner question 035-010 answered: option b).
 
 1. Create a namespace secret and an Iceberg connection `lake` (REST catalog
    `http://iceberg-rest:8181`, storage `s3` at the RustFS endpoint, `warehouseLocations: ["s3://lake/"]`,
@@ -40,7 +40,7 @@ docker compose -f infra/docker/compose.yaml -f infra/docker/compose.database.yam
 
 Automated: `cargo test -p sagat-tests --test integration_iceberg_writes connections::`.
 
-## Scenario 2 — append, crash, no duplicate (US02, SC-035-002, SC-035-003)
+## Scenario 2 — append, crash, no duplicate (User story 035-02, Success criterion 035-002, Success criterion 035-003)
 
 1. Create `sales.orders` with the fixture's admin client (the platform never creates tables).
 2. Publish `examples/iceberg/orders-append.workflow.json`: a script step writes 10,000 records to a
@@ -54,7 +54,7 @@ Automated: `cargo test -p sagat-tests --test integration_iceberg_writes connecti
    run ends with one commit carrying the key, or `OUTCOME_UNKNOWN` when the test expires snapshots to
    make the lookup inconclusive.
 
-## Scenario 3 — overwrite and upsert (US04, US05, SC-035-002, SC-035-004)
+## Scenario 3 — overwrite and upsert (User story 035-04, User story 035-05, Success criterion 035-002, Success criterion 035-004)
 
 1. `examples/iceberg/daily-overwrite.workflow.json` overwrites partition `day = 2026-10-26` twice:
    only the second batch remains and other partitions are unchanged.
@@ -63,13 +63,13 @@ Automated: `cargo test -p sagat-tests --test integration_iceberg_writes connecti
 3. Concurrency: `cargo test -p sagat-tests --test fault_iceberg_writes concurrency::` runs 2–8 writers
    (platform runs and a direct PyIceberg writer) and compares the table with a serial replay.
 
-## Scenario 4 — the checkout demo (US07, US08, SC-035-013, SC-035-014)
+## Scenario 4 — the checkout demo (User story 035-07, User story 035-08, Success criterion 035-013, Success criterion 035-014)
 
 1. Publish `examples/iceberg/checkout.workflow.json`: *finish payment* declares synchronous
    destinations `lake` (Iceberg append), `finance` (PostgreSQL upsert by `payment_id`),
    `archive` (object storage, Parquet), `analytics` (ClickHouse) and `bus` (Kafka subscription with
    purpose `STEP_OUTPUT` and `egressCeiling: internal`); *send receipt* follows. The Iceberg, PostgreSQL,
-   object-storage and ClickHouse destinations are published by an admin (`database:write`, D035-066);
+   object-storage and ClickHouse destinations are published by an admin (`database:write`, Decision 035-066);
    the broker destination needs `event:manage`.
 2. Run it: the run graph shows five `finish payment~d.<name>` steps; *send receipt* starts after all
    five succeeded; each destination holds the payment once; Kafka holds one message with a stable id.
@@ -81,7 +81,7 @@ Automated: `cargo test -p sagat-tests --test integration_iceberg_writes connecti
 
 Automated: `cargo test -p sagat-tests --test e2e_step_destinations -- --ignored checkout`.
 
-## Scenario 5 — security and classification (SC-035-006, SC-035-007)
+## Scenario 5 — security and classification (Success criterion 035-006, Success criterion 035-007)
 
 - `cargo test -p sagat-tests --test integration_security_multitenancy` with the new battery entries:
   another tenant's connection, browse and destination are `404`; denials audited.
@@ -94,7 +94,7 @@ Automated: `cargo test -p sagat-tests --test e2e_step_destinations -- --ignored 
   `internal` fails `CLASSIFICATION_EGRESS_REFUSED`; credential canaries never appear in logs, spans,
   audit, receipts or API responses.
 
-## Scenario 6 — five SDKs and the Studio (SC-035-005)
+## Scenario 6 — five SDKs and the Studio (Success criterion 035-005)
 
 ```sh
 SAGAT_SDK_SCENARIO=iceberg-writes cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture

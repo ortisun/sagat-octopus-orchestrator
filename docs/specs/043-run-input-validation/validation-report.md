@@ -7,8 +7,8 @@ date: 2026-11-15
 
 # Validation report: run input validation (design 043)
 
-Dated runs of the checks that are regression checks rather than proofs (D043-060, D043-103): the oracle property test of
-the platform's validator against `jsonschema` 0.58.6, and the measurements of the work counter (G043-017, G043-030).
+Dated runs of the checks that are regression checks rather than proofs (Decision 043-060, Decision 043-103): the oracle property test of
+the platform's validator against `jsonschema` 0.58.6, and the measurements of the work counter (Gap 043-017, Gap 043-030).
 A new run is a new dated section; an old one is never edited.
 
 ## 2026-11-15, phase 1 after the review (`feature/043-validator`)
@@ -21,7 +21,7 @@ Machine: Apple M3 Max, 16 cores, macOS 26.3, rustc 1.100.0.
 768 generated cases, each a schema of the subset with two definitions and one to seven inputs, checked under `$schema`
 absent, draft-07 and 2020-12. The generators include the u64/f64 boundary pairs (`18446744073709551615` and
 `1.8446744073709552e19`, `9223372036854775809` and `9.223372036854776e18`, `±2^63`) and nodes that hold both `properties`
-and `additionalProperties` (D043-103).
+and `additionalProperties` (Decision 043-103).
 
 | Run | Verdicts compared | Skipped (`workLimit`, `maxDepth`, backstop) | Skip ratio | Disagreements |
 |---|---|---|---|---|
@@ -36,12 +36,12 @@ From `measure_k_and_the_cost_of_a_full_budget` (release, `--ignored`): the deare
 `multipleOf` on a huge float 8.7 ns, `required` 5.8 ns and `properties` 6.2 ns; a full budget of 1,000,000 units costs
 at most 7.5 ms. A pattern at the state cap (466 states, the most a pattern reaches before its 16 KiB program) costs
 0.0032 ns per (byte × state) in the raw automaton with the prefilter off, and 0.0144 at 225 states of classes. The
-details and the k per keyword are in G043-017 and G043-030 of `research.md`.
+details and the k per keyword are in Gap 043-017 and Gap 043-030 of `research.md`.
 
 ## 2026-11-16, phase 3 (`feature/043-creators`)
 
 Machine: Apple M3 Max, 16 cores, macOS 26.3, rustc 1.100.0, Docker Desktop. `RUST_TEST_THREADS=2`, a private
-`CARGO_TARGET_DIR`. Run on the tree that adds the phase 3 tests and D043-156 (head `67ac0b05`).
+`CARGO_TARGET_DIR`. Run on the tree that adds the phase 3 tests and Decision 043-156 (head `67ac0b05`).
 
 | Target | Owner | `SAGAT_TEST_AS_RUNTIME_ROLE=1` |
 |---|---|---|
@@ -101,7 +101,7 @@ before the server sees either. The test is not touched by design 043; rerun alon
 project passed 532 of 532 with `dotnet format --verify-no-changes` clean. It is recorded as a load-sensitive test of the
 C# SDK, not fixed here.
 
-The canary failure of the earlier run (`unexpected response from SSLRequest: 0x48`) is explained by D043-171: Docker
+The canary failure of the earlier run (`unexpected response from SSLRequest: 0x48`) is explained by Decision 043-171: Docker
 Desktop publishes a container's port on every address with `SO_REUSEADDR`, so it can share the number of a
 `127.0.0.1` listener a test already holds, and `127.0.0.1` then reaches the test's HTTP server, not PostgreSQL. The
 fixture now tells that answer apart and starts another container (`a_port_an_http_server_answers_is_told_apart_and_not_waited_on`).
@@ -109,7 +109,7 @@ fixture now tells that answer apart and starts another container (`a_port_an_htt
 Conformance in the six languages, every scenario, no bless (`SAGAT_RUST_SDK_TARGET_DIR` set): the first run stopped at
 `database-connections` because the root `CACHEDIR.TAG` of the private target directory was missing (the support code finds
 the target by it; restored); the second stopped at the same scenario on `unexpected response from SSLRequest: 0x48` from
-its target PostgreSQL, the D043-171 collision in another fixture, fixed by D043-176; the third, on the fixed tree, passed:
+its target PostgreSQL, the Decision 043-171 collision in another fixture, fixed by Decision 043-176; the third, on the fixed tree, passed:
 78 scenarios in six languages, 1 test passed in 1,752 s.
 
 ## 2026-11-16, the gates of the approval (`feature/043-creators`)
@@ -152,7 +152,7 @@ role in both), `a_buffered_action_released_and_started_is_counted_once`. The 23 
 The unit tests of `sagat-domain`, `sagat-application`, `sagat-infra-schema`, `sagat-infra-ir`, `sagat-infra-postgres`,
 `sagat-api-http`, `sagat-scheduler`, `sagat-control-plane`, `sagat-execution-engine` and `sagat-cli`: at `4b6eb1a6`,
 2,337 passed and 1 failed, `every_code_the_platform_returns_has_help_and_the_help_names_no_code_the_platform_does_not`
-(`apps/cli/tests/diagnostics.rs`: "codes with no help: [\"VALIDATOR_BUSY\"]"), a defect of D043-183, whose dry run gives
+(`apps/cli/tests/diagnostics.rs`: "codes with no help: [\"VALIDATOR_BUSY\"]"), a defect of Decision 043-183, whose dry run gives
 that diagnostic code; fixed in `f48d5729`; at `f48d5729`, 2,338 passed, 0 failed, among them
 `run_input::tests::a_refusing_recheck_is_counted`, `the_limits_and_the_charges_of_run_input_validation_v1_are_pinned`,
 `run_input::tests::a_precheck_whose_compile_panics_is_interrupted`,
@@ -169,17 +169,17 @@ and Rust passed; the Studio types match the OpenAPI, and the Studio tests passed
 --locked -- -D warnings`, the three python checks and their unit tests (`python3 -m unittest discover -s scripts/tests`:
 OK, 2 skipped) passed at `f48d5729`.
 
-**Seen failing first** (each red run in this session, before its fix): D043-177
-`a_precheck_waits_in_the_starts_pool_and_is_busy_after_its_wait` (`Ok(())` where `Err(Busy)` was expected); D043-179 the
-superseded inventory test (both old versions counted) and the `--all` CLI case (an unknown argument); D043-180
-`a_panic_of_the_validator_is_counted_interrupted_and_no_room_deadline` (three `deadline`); D043-183
+**Seen failing first** (each red run in this session, before its fix): Decision 043-177
+`a_precheck_waits_in_the_starts_pool_and_is_busy_after_its_wait` (`Ok(())` where `Err(Busy)` was expected); Decision 043-179 the
+superseded inventory test (both old versions counted) and the `--all` CLI case (an unknown argument); Decision 043-180
+`a_panic_of_the_validator_is_counted_interrupted_and_no_room_deadline` (three `deadline`); Decision 043-183
 `a_dry_run_whose_pre_check_found_no_permit_is_unavailable_not_a_problem` (`Ok` with a problem) and
-`a_promotion_whose_parse_finds_no_permit_is_unavailable_not_draft_has_changes` (`DraftHasChanges`); D043-184
-`a_buffered_action_released_and_started_is_counted_once` (three `accepted` for two starts); D043-185
-`a_version_a_live_schedule_pins_is_never_superseded` (the pinned version superseded); D043-186
-`a_precheck_whose_compile_panics_is_interrupted` (the panic unwound); D043-187
+`a_promotion_whose_parse_finds_no_permit_is_unavailable_not_draft_has_changes` (`DraftHasChanges`); Decision 043-184
+`a_buffered_action_released_and_started_is_counted_once` (three `accepted` for two starts); Decision 043-185
+`a_version_a_live_schedule_pins_is_never_superseded` (the pinned version superseded); Decision 043-186
+`a_precheck_whose_compile_panics_is_interrupted` (the panic unwound); Decision 043-187
 `the_inventory_runs_on_a_database_of_0_2_0_before_the_migration` (`relation "schedules" does not exist`, exit 2). Tests
 that guard an existing behaviour passed at once, as written: the pin test, the down-migration guard test, the sentinels
-of rows 2 and 13, the rewritten `a_refusing_recheck_is_counted` (its expected counts are those of D043-184), and
+of rows 2 and 13, the rewritten `a_refusing_recheck_is_counted` (its expected counts are those of Decision 043-184), and
 `a_version_the_validator_cannot_judge_makes_the_inventory_exit_2_and_is_listed`, which tests the exit status and the
-printed line built in D043-187.
+printed line built in Decision 043-187.

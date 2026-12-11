@@ -10,7 +10,7 @@ date: 2026-10-27
 Proposed, not implemented. Table and column names are design names; exact migration timestamps are
 allocated at implementation time. Every table carries `tenant_id`; every reference to a namespace,
 run, workflow version or other row of this feature is a composite foreign key that includes
-`tenant_id`, so no row can join two tenants (FR-030-025). Grants are to the runtime role `sagat_app`
+`tenant_id`, so no row can join two tenants (Requirement 030-025). Grants are to the runtime role `sagat_app`
 only; immutable tables have an `ALWAYS` trigger refusing `UPDATE` and the role has no `UPDATE` on them.
 
 ## Entities and ownership
@@ -60,7 +60,7 @@ A terminal record's state never changes. A `COMPLETED` or `START_REFUSED` that a
 record is `DISCARDED` (audited); a discarded `COMPLETED` writes its outcome code and effect class once
 into `late_outcome_code`, `late_effect`, `late_outcome_at` for lookup (evidence, not state). A `STARTED`
 is never discarded: for any record past `SCHEDULED` it is a no-op `APPLIED`, so a late, duplicate or
-redriven `STARTED` cannot alter a call that a `COMPLETED` already settled (D1511). The start deadline and a cancellation take the `START` row lock: when the
+redriven `STARTED` cannot alter a call that a `COMPLETED` already settled (Decision 1511). The start deadline and a cancellation take the `START` row lock: when the
 `START` is still `PENDING` they withdraw it, so no handler run can exist; when it is already `APPLIED`
 the handler run exists, the start deadline is void, the record moves to `STARTED` (the handler run id
 is derived), a cancellation then applies its policy as from `STARTED`, and the later `STARTED` message
@@ -69,7 +69,7 @@ follows the record: `WAITING` (kind `SERVICE_CALL`) while `SCHEDULED`, `STARTED`
 `LOOKING_UP`, then `SUCCEEDED` with output or `FAILED`/`CANCELLED` with the code of
 [contracts/errors.md](contracts/errors.md). Every terminal state records an `effect` (`none`, `failed`,
 `applied`, `partial`, `unknown`); an effect-possible failure is planned for compensation in a saga or
-puts the step in manual review (`step.needs_review`) outside one (D1512).
+puts the step in manual review (`step.needs_review`) outside one (Decision 1512).
 
 ### Handler record (`service_operation_executions.state`)
 
@@ -154,7 +154,7 @@ Count bounded by the endpoint ceiling (trigger).
 | Column | Type | Notes |
 |---|---|---|
 | `tenant_id`, `id` | uuid | PK; `id` is the derived operation id |
-| `caller_namespace_id`, `caller_run_id`, `caller_node`, `attempt` | uuid, uuid, text, smallint | FK `(tenant_id, caller_run_id)` → `runs`; unique `(tenant_id, caller_run_id, caller_node, attempt)` (root path only in the first increment; `attempt` 1..16, D1513) |
+| `caller_namespace_id`, `caller_run_id`, `caller_node`, `attempt` | uuid, uuid, text, smallint | FK `(tenant_id, caller_run_id)` → `runs`; unique `(tenant_id, caller_run_id, caller_node, attempt)` (root path only in the first increment; `attempt` 1..16, Decision 1513) |
 | `endpoint_id`, `endpoint_revision` | uuid, integer | endpoint revision current at scheduling (evidence only) |
 | `service_id`, `contract_revision`, `operation` | | from the pin |
 | `handler_namespace_id` | uuid | copied from the endpoint at scheduling |
@@ -214,7 +214,7 @@ alert; `(settled_at) WHERE state <> 'PENDING'` for the purge. Grants: `SELECT, I
 - `quota_rate_buckets.resource` gains `service_starts_per_second` with source kind `SERVICE_ENDPOINT`.
 - Payload rows are reused: the operation input digest becomes the handler run's `input_digest`; the
   handler run's `result_digest` is the `COMPLETED` message's `result_digest`. Content-addressed rows
-  are charged once per tenant (ADR-0027).
+  are charged once per tenant (Architecture decision 0027).
 - `crates/infra-postgres/storage-classification.json` gains every new variable-size column with its
   class (`content` for `service_revisions.document` and `service_endpoint_revisions.bindings`,
   `protected_system` for bounded names, codes and arrays, each with its bound and test).
@@ -235,7 +235,7 @@ callerNamespaceId, callerRunId, callerNode, endpointId}`; `service_operation.can
 `run.finished`, same transaction). No event carries a value; `service_call.finished` is a payload
 event for feature 016 only through its `resultDigest`, judged by the pinned operation output schema.
 
-## Reset rules (018 registry, C1, D1516)
+## Reset rules (018 registry, C1, Decision 1516)
 
 | Event type | Rule |
 |---|---|
@@ -244,7 +244,7 @@ event for feature 016 only through its `resultDigest`, judged by the pinned oper
 | `service_operation.cancel_requested`, `service_operation.completed` (handler run) | `EXCLUDE` |
 | `run.started` field `cause` (handler run) | `COPY` as provenance; the reset run has no `service_operation_executions` row and sends no `COMPLETED` |
 
-## Time classes (028 catalog, C13, D1518)
+## Time classes (028 catalog, C13, Decision 1518)
 
 Workflow time: `service_operations.deadline_at`, `start_deadline_at`, `lookup_deadline_at`,
 `created_at`, `started_at`, `finished_at`; message `deadline_at`, `start_deadline_at`;
@@ -253,9 +253,9 @@ Workflow time: `service_operations.deadline_at`, `start_deadline_at`, `lookup_de
 `published_at`, `added_at`. A predicate never compares the two classes: the deadline passes compare
 workflow-time columns with workflow time, the delivery and purge passes infrastructure-time columns
 with infrastructure time. Each column is listed in `crates/infra-postgres/time-classification.json`
-(proposed by 028) by T030-070.
+(proposed by 028) by Task 030-070.
 
-## Content store (020 registry, C8, D1518)
+## Content store (020 registry, C8, Decision 1518)
 
 | Store | Run provenance | Purge | Erasure |
 |---|---|---|---|

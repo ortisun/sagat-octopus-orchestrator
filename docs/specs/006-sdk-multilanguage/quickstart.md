@@ -53,7 +53,7 @@ section; what was **not** run is stated there too.
 
    Contract: `tests/contract/sdk-conformance/README.md`.
 
-4. **The user stories and the faults** (`spec.md` US01..US04; five languages each; the C# one through an ASP.NET Core
+4. **The user stories and the faults** (`spec.md` User story 006-01..US04; five languages each; the C# one through an ASP.NET Core
    service registered with `AddSagatOctopusOrchestrator`):
 
    ```text
@@ -88,35 +88,35 @@ Run on 2026-10-10 on the final code of the branch (all five SDKs, macOS arm64, D
 | Check | Result |
 |---|---|
 | Conformance suite, 15 scenarios × 5 languages (`sdk_conformance`) | passed three times in a row on the final code: 229.1 s (every runner rebuilt), 222.1 s, 222.3 s; the results equal the goldens and each other. The `secrets` scenario was added last (a finding of this closing: no scenario resolved a secret through the real server); the other 14 passed three times before it, in 207.6 s, 207.6 s and 208.8 s. A fourth pass, with the exact command of the `sdks` CI job, took 231.0 s |
-| `e2e_sdk_multilanguage` (US01..US04, with the ASP.NET Core service) | 6 passed (120.1 s, with the command the CI job runs, `-- --ignored`; 108.7 s before the 15th scenario) |
+| `e2e_sdk_multilanguage` (User story 006-01..US04, with the ASP.NET Core service) | 6 passed (120.1 s, with the command the CI job runs, `-- --ignored`; 108.7 s before the 15th scenario) |
 | `fault_sdk_multilanguage` (network, workers, tenant) | 9 passed (162.4 s, same command; 151.5 s before) |
 | `contract_grpc_sdk_multilanguage` (negotiation) | 7 passed |
 | TypeScript `npm test` (Node 26.8.1) | 96 passed |
 | Python `pytest` | 226 passed on 3.10.21, 3.11.15, 3.12.12, 3.13.9 and 3.14.7 (the pinned, hashed dev lock); `mypy --strict` (34 files) and `ruff check` passed on 3.14.7 |
-| Go `go test -race ./...`, `go vet`, `gofmt -l` | 165 top-level tests passed (0 failed) on 1.25.14; vet clean; gofmt prints nothing. `govulncheck` (run on 2026-10-08): 9 findings in the standard library and `x/net`, G135 |
+| Go `go test -race ./...`, `go vet`, `gofmt -l` | 165 top-level tests passed (0 failed) on 1.25.14; vet clean; gofmt prints nothing. `govulncheck` (run on 2026-10-08): 9 findings in the standard library and `x/net`, Gap 135 |
 | C# `dotnet test`, `dotnet format --verify-no-changes` | 410 passed on net10.0; format clean. The `net8.0` build of the SDK ran the conformance suite once, on an earlier revision |
 | Workspace gate | `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `scripts/check-architecture.py`, `cargo audit --deny warnings` clean; `cargo test --workspace --locked`: 87 test binaries, 1 341 passed, 0 failed, 23 ignored (the doc-test step hung once, rustdoc at 0 % CPU, as clippy-driver did earlier, and passed when run again); OpenAPI lint valid (the same 9 warnings as `develop`), AsyncAPI valid, `worker.proto` compiles |
-| Benchmark `perf_sdk_multilanguage` (release, `--ignored`), report `tests/performance/reports/sdk-multilanguage.md` | three complete runs of ~285 s; all hypotheses held in the last one after H1, H3 and H4 were restated (the report says how and why); finding G141 |
+| Benchmark `perf_sdk_multilanguage` (release, `--ignored`), report `tests/performance/reports/sdk-multilanguage.md` | three complete runs of ~285 s; all hypotheses held in the last one after H1, H3 and H4 were restated (the report says how and why); finding Gap 141 |
 | Java `./mvnw -q verify` | 202 tests run, 0 failures, 0 errors on JDK 23.0.2 (the `SEVERE` lines in its output are logged by tests that provoke a failure on purpose) |
 
 Reviews: two independent read-only security reviews and two correctness reviews, then a re-verification of each
 after the fixes (four rounds); every finding was read against the code and fixed failing-first (`fix(sdk)` commits,
-`research.md` G121–G141). The open ones are G134 (no local lease fencing), G141 (a heartbeat due as a step ends is answered `aborted`), G135 (Go advisories fixed only in a
-toolchain younger than two weeks) and G136 (Java has no `tls.serverName`; unpinned `protoc` binaries).
+`research.md` Gap 121–Gap 141). The open ones are Gap 134 (no local lease fencing), Gap 141 (a heartbeat due as a step ends is answered `aborted`), Gap 135 (Go advisories fixed only in a
+toolchain younger than two weeks) and Gap 136 (Java has no `tls.serverName`; unpinned `protoc` binaries).
 
 Not run: Linux, Windows or another architecture; the SDKs against a TLS-terminating proxy or a real cloud; the
 Python conformance suite on 3.10–3.13 with the final code (unit tests only); `net8.0` and Java 17/21 execution
 beyond what each README states; publishing to any registry; streaming of tasks (not built).
 
-Licence decision after this historical run: the owner selected MIT on 2026-10-11 (G122 resolved as a decision).
+Licence decision after this historical run: the owner selected MIT on 2026-10-11 (Gap 122 resolved as a decision).
 The root licence/package metadata and publication checks are current packaging work; registry publication remains
-unverified (G123).
+unverified (Gap 123).
 
 
 ## Protocol 1.4 completion evidence — 2026-10-12
 
 The historical counts above describe their original revision. Finite-credit `StreamTasks` is now
-implemented under ADR-0029. All 19 common scenarios pass in all five languages (95 executions),
+implemented under Architecture decision 0029. All 19 common scenarios pass in all five languages (95 executions),
 as do six SDK E2E and nine fault tests. Final SDK suites pass: TypeScript 110, Python 242 (plus
 Ruff/mypy), .NET 419, Java 215, and the complete Go race suite. The named real `stream_telemetry`
 contract proves bounded labels, stream gauge cleanup, trace propagation, and no payload/identity/token
@@ -124,7 +124,7 @@ canaries in captured metrics or TRACE logs. The companion held-cap contract prov
 completion and another tenant’s streamed work progress while further same-subject streams are refused.
 Two engine-runtime restart/reclaim tests pass; they are
 not OS-process crash evidence. The 30-row comparative report and final five-consumer package checks are recorded in
-T006-042; the report explicitly preserves clock and claim-attribution measurement limitations. Registry publication and genuine human acceptance remain external gates.
+Task 006-042; the report explicitly preserves clock and claim-attribution measurement limitations. Registry publication and genuine human acceptance remain external gates.
 
 
 ## C# credential test callback synchronization — 2026-10-27

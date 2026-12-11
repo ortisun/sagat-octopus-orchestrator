@@ -9,7 +9,7 @@ date: 2026-11-01
 
 Status: delivery-1 local validation is complete. The commands below are the reproduction recipe;
 the [validation report](validation-report.md) records the actual broad runs, diagnosed failures and
-successful correction retests. US04 and production release/adoption are not closed by these gates.
+successful correction retests. User story 037-04 and production release/adoption are not closed by these gates.
 
 ## Isolated execution
 
@@ -68,14 +68,14 @@ reading their diff and rerunning without the bless flag.
 
 Persist fixture identities, commands, named results and value-free event/audit excerpts under evidence/.
 Synthetic provider behavior is fault injection only. Delivery 1 can pass these demonstrations while
-US04/SC-037-004 remains open; do not report a qualified provider, feature 037 or the overall reset as
+User story 037-04/SC-037-004 remains open; do not report a qualified provider, feature 037 or the overall reset as
 finished. `CompleteStep` is a final-domain assertion by the handler, not provider proof; human success
 resolution retains actor/reason provenance and is not provider confirmation.
 
 ## Evidence custody during verification
 
 The run journal has no retention/partitioning control (G28), and the audit trail has no automatic
-retention or export (G182). Delivered-outbox cleanup is not evidence retention. Keep the isolated
+retention or export (Gap 182). Delivered-outbox cleanup is not evidence retention. Keep the isolated
 database until review completes, monitor its size, take and restore-test an approved backup/PITR,
 and use authorized API paging into an access-controlled external archive when evidence must outlive
 the database. Record who owns that archive and its policy; do not claim the platform supplies an

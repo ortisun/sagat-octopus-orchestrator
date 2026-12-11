@@ -9,7 +9,7 @@ summary: "How the platform is built."
 # Architecture
 
 How the platform is built. These pages describe the system as a whole; a single feature's design is in
-[`../designs/`](../designs/README.md) or its specification, and a single hard-to-reverse choice is in an
+`../designs/` or its specification, and a single hard-to-reverse choice is in an
 [architecture decision record](../adr/README.md). Start with the overview.
 
 | Page | What it explains |

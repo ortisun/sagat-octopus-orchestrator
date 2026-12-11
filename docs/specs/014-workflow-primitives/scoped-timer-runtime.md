@@ -8,7 +8,7 @@ date: 2026-10-26
 # Scoped collection timers — staged 0.3 increment
 
 Status: unreleased 0.3 implementation. The working public collection body accepts timers;
-focused native and five-SDK evidence does not close complete release acceptance. Refs: T014-014–017/040, FR-014-004/005/014/015/016/017.
+focused native and five-SDK evidence does not close complete release acceptance. Refs: Task 014-014–017/040, Requirement 014-004/005/014/015/016/017.
 
 ## First boundary: recorded lifecycle
 

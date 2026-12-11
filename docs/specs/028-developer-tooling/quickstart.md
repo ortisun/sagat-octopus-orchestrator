@@ -18,7 +18,7 @@ Docker, no provider credentials, no six toolchains), the demo report says so ins
 - `cargo build -p sagat-cli -p sagat-test-server --locked` (two binaries; the test server is never in the production
   image).
 
-## 1. Thirty days in seconds (US01, SC-028-001)
+## 1. Thirty days in seconds (User story 028-01, Success criterion 028-001)
 
 ```sh
 sagat test-server start --database-url "$SAGAT_TEST_DATABASE_URL" --json > /tmp/sagat-test.json
@@ -45,18 +45,18 @@ order equal those of the same workflow run with 2-second timers on real time.
 
 ### Failure scenarios
 
-- **Blocked advance** (SC-028-004): start a run of a workflow whose first step nobody serves and call
+- **Blocked advance** (Success criterion 028-004): start a run of a workflow whose first step nobody serves and call
   `env.advance('P1D')`: `CONFLICT TIME_ADVANCE_BLOCKED`, `blockedBy.readySteps = 1`, `env.now()` unchanged.
 - **Waiting for the outside**: a run waiting for a signal; `waitForCompletion(skipTime)` raises `RUN_WAITING_EXTERNAL`
   with `waitingFor = [SIGNAL]`; the clock is unchanged.
-- **Step vs jump** (SC-028-004): a daily cron; `sagat test-server advance --by P30D --mode STEP --json` starts 30 runs;
+- **Step vs jump** (Success criterion 028-004): a daily cron; `sagat test-server advance --by P30D --mode STEP --json` starts 30 runs;
   on a fresh server `--mode JUMP` starts 1.
-- **Never in production** (SC-028-002): `control-plane serve` with `SAGAT_ENV=prod` and the test database's URL exits 2
+- **Never in production** (Success criterion 028-002): `control-plane serve` with `SAGAT_ENV=prod` and the test database's URL exits 2
   with `TEST_DEPLOYMENT_DATABASE`; `python3 scripts/check-production-image.py` fails on a Dockerfile that names the
   test server; `curl -H "Authorization: Bearer $PROD_TOKEN" https://prod.example/v1/testing/clock`
   answers `404 ROUTE_NOT_FOUND`; a test-server token is `401` on production.
 
-## 2. Interceptors (US02, SC-028-005)
+## 2. Interceptors (User story 028-02, Success criterion 028-005)
 
 ```ts
 const gateway: ClientInterceptor = { interceptCall: (call, next) => { call.headers.add('X-Gateway-Tag', 'ci'); return next(call); } };
@@ -71,7 +71,7 @@ with the same `X-Gateway-Tag` under one key and returns one run. An interceptor 
 `Idempotency-Key` is refused with `PROTECTED_FIELD` before anything is sent. An interceptor that throws before sending yields `INTERCEPTOR_FAILED` and no request;
 one that throws after the answer yields `INTERCEPTOR_FAILED` with `AFTER_RESPONSE`.
 
-## 3. Replay before an upgrade (US03, SC-028-006 — needs feature 020's export)
+## 3. Replay before an upgrade (User story 028-03, Success criterion 028-006 — needs feature 020's export)
 
 ```sh
 sagat history replay ./histories/orders-2026-10-20.json --json   # against the new build's test server
@@ -82,14 +82,14 @@ Failure: change one `step.completed` into `step.failed` in a copy; the report ha
 sequence, `compatible: false`, exit 1. `sagat history answers` on a history whose outputs were not disclosed lists the
 activities it could not answer and writes no value.
 
-## 4. VS Code (US04, SC-028-007)
+## 4. VS Code (User story 028-04, Success criterion 028-007)
 
 Open `examples/time-skipping/workflow.json`; remove an edge target; on save the Problems view shows `GRAPH` at the node with the help
 line of `docs/quickstarts/errors.md`. "Sagat: Open graph preview" shows the graph and its table. "Sagat: Publish to dev
 and run" publishes and follows the run. In a namespace of environment `prod` the command refuses unless
 `sagat.allowNonDev` is set in user settings. Open the folder as untrusted: only validation and preview are available.
 
-## 5. Git sync (US05, SC-028-008/009)
+## 5. Git sync (User story 028-05, Success criterion 028-008/009)
 
 ```sh
 # a namespace secret holds the GitHub App private key (OpenBao), another the webhook secret
@@ -112,7 +112,7 @@ one pull request after restart; provider down during publish → the publication
 `DEAD` after 12 attempts, redrive succeeds; a webhook dropped → the head reconciliation imports within one interval; a
 request with another binding's signature → `401`.
 
-## 6. A curated template (US06, SC-028-010)
+## 6. A curated template (User story 028-06, Success criterion 028-010)
 
 ```sh
 sagat template list --kind WORKFLOW --json

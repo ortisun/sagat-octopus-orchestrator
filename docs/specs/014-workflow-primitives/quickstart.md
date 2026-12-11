@@ -217,7 +217,7 @@ opacity in all five SDKs. See
 idempotency and recovery checks. Approval combined with parallel execution is rejected until
 concurrent-run expiry semantics are verified. A declared state document combines with a native
 approval and, with the shapes listed below, with an approval inside a continuation chain (decision
-D295, next section). A declared state document combined with a collection or loop node is still
+Decision 295, next section). A declared state document combined with a collection or loop node is still
 rejected at publication, and so is an approval inside a collection or loop body.
 
 The PostgreSQL integration target verifies public collection publication/start, missing-policy
@@ -312,7 +312,7 @@ Complete standard formatting, Clippy, locked workspace, architecture, contract c
 smoke and dependency advisory gates before merge of engine changes. Rollback first disables new
 primitive publication/start; keep readers for in-flight runs using the new capabilities until they drain.
 
-## A loop that waits, is cancelled, or recovers (T014-019..021)
+## A loop that waits, is cancelled, or recovers (Task 014-019..021)
 
 A `while` or `repeatUntil` loop may wait between iterations with `delayMs`. While it waits the
 engine holds one durable timer and nothing else: no worker is leased, no task is ready, and the
@@ -379,7 +379,7 @@ SAGAT_SDK_SCENARIO=loop-semantics cargo test -p sagat-tests --test sdk_conforman
 the first body, stop the worker and wait 10 s. The timer is cancelled, the loop ends `FAILED` with
 `RUN_TIMED_OUT` and the run follows the edge to `failed` (`SUCCEEDED`). With `delayMs` larger than
 the remaining budget (for example `30000` against `timeoutMs` `6000`) no timer is created at all: the
-iteration waits and the loop times out at its deadline (D402). Without `onError` the run ends `FAILED`.
+iteration waits and the loop times out at its deadline (Decision 402). Without `onError` the run ends `FAILED`.
 
 **Failure path 2, cancel while it waits or while a body runs.**
 

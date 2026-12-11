@@ -51,7 +51,7 @@ Run row, then the child-run tree (feature 002), then the quota scope of the name
 Additive, with a tested `down` (checked by the rollback test of feature 001: no table, function or trigger is left behind). The runtime role `sagat_app` receives only what it needs: `SELECT, INSERT, UPDATE, DELETE` on `quota_limits`, `quota_ceilings`, `worker_bindings`, `egress_policies`, `secrets` and `secret_versions`, and `SELECT, INSERT, DELETE` on `secret_access`. Constraints that widen an earlier table (`quota_limits_resource_valid` gains `secrets`) are replaced, never edited, and restored by the `down`.
 
 
-## Durable quota accounting (ADR-0027)
+## Durable quota accounting (Architecture decision 0027)
 
 | Entity | Durable representation | Invariant |
 |---|---|---|
@@ -79,7 +79,7 @@ The coordinated upgrade, legacy trace preflight and guarded rollback are documen
 
 ## Production incident serialization refinement (2026-10-18)
 
-ADR-0038 refines only ADR-0022's production lock prefix to applicable scoped member chain→
+Architecture decision 0038 refines only Architecture decision 0022's production lock prefix to applicable scoped member chain→
 exact own run→binding EXCLUSIVE→own step→audit deduplication, matching ordinary report entry.
 Both production attribution and actual report/heartbeat storage prefixes are exercised under
 real PostgreSQL runtime-role locks; the prior counterexample incremented PostgreSQL deadlocks

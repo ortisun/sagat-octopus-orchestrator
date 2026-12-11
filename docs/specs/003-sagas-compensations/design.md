@@ -56,7 +56,7 @@ tests/fault/
 tests/e2e/sagas-compensations/
 ```
 
-**As built.** The structure above was a proposal. The coordinator is not a crate: it is a function of the run state, so it lives where the state is reduced (decision D59–D60, ADR-0010, gap G51).
+**As built.** The structure above was a proposal. The coordinator is not a crate: it is a function of the run state, so it lives where the state is reduced (decision D59–D60, Architecture decision 0010, gap G51).
 
 ```text
 crates/domain/src/saga.rs                      policies, outcomes, the plan of a definition
@@ -108,10 +108,10 @@ E2E reserve→submit fails→release; ambiguous provider requires reconciliation
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. Scoped derived compensation/reconciliation keeps existing lease/fence/retry/manual-review machinery. Compensation remains reverse topological within an iteration, independent across collection iterations and reverse iteration order for sequential loops; admission reserves derived identities so forward exhaustion cannot prevent drain.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical

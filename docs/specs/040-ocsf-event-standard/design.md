@@ -26,7 +26,7 @@ audit table itself through a cursor that is safe against commit order, so writin
 
 The owner asked for it on 2026-11-13 ("Adicione mais uma especificacao de ter o https://schema.ocsf.io/ como padrao",
 Owner decision 2026-11-13-6) and put it in release 0.3.0 on 2026-11-24 (Owner decision 2026-11-24-1). The seven open
-questions of the first draft (O040-001 to O040-007) are decided here under the owner's delegation (Owner decision
+questions of the first draft (Owner question 040-001 to Owner question 040-007) are decided here under the owner's delegation (Owner decision
 2026-11-24-4), each with its reasoning under Owner decisions needed, and the rule is
 [Architecture decision 0150](../../adr/ADR-0150-security-and-audit-events-leave-as-ocsf-projections-of-the-native-record.md).
 This revision answers the first security and correctness reviews of 2026-11-26
@@ -264,13 +264,13 @@ continuem por mim. Tomem a melhor decisão"), each recorded as a delegate row (O
 
 | Question | Decision | Why this and not the others |
 |---|---|---|
-| O040-001 Scope | The whole audit trail, with violations and denials as Detection Findings (Requirement 040-007), in 0.3.0. Operational alerts stay out | The audit trail is what a SIEM needs; the three detection actions are the platform's own security controls firing, which a SIEM must see as findings. Alerts are operations: in a SIEM they would be noise with a security label |
-| O040-002 Delivery | Both: read on request (`GET /audit/ocsf`) and push to sinks | A read alone makes every customer write a poller and a cursor, which is the parser problem again; push is what SIEMs are built to take |
-| O040-003 Who configures a sink | Tenant administrators for their tenant (API, `audit:sink:manage`); the operator for every tenant (deployment configuration only) | A tenant owns its trail; the operator already holds the database and needs the cross-tenant probes no tenant may see. A cross-tenant stream configurable through the API would be a new way out of the tenant boundary |
-| O040-004 Version and profiles | OCSF 1.10.0, the stable version that `https://schema.ocsf.io/api/version` reported on 2026-11-26; the profile `trace` on events that carry a trace id and `security_control` on findings; no `cloud`, `host` or `container` profile | 1.10.0 is current; the 1.9.0 of the first draft is older and deprecates User Access Management (3005). A profile adds attributes the platform must then fill or explain; the platform has trace ids and controls, not hosts or cloud accounts |
-| O040-005 Extension | No registered extension in 0.3.0; platform facts in `unmapped` with closed keys | Registering an extension takes an identifier from the OCSF project and a review cycle outside this repository; receivers keep `unmapped`. A follow-up can register one without changing a mapping |
-| O040-006 The native shape | Stays the default and is never removed; OCSF is a second operation, `GET /audit/ocsf` | A separate operation has a typed OpenAPI schema and generated SDK methods; content negotiation on one path would give one operation two response schemas |
-| O040-007 Logs | Only durable records become OCSF; log lines stay OpenTelemetry logs | A log line is lossy by design (ADR-0084); a SIEM fed with lossy security lines would believe a gap is a quiet period |
+| Owner question 040-001 Scope | The whole audit trail, with violations and denials as Detection Findings (Requirement 040-007), in 0.3.0. Operational alerts stay out | The audit trail is what a SIEM needs; the three detection actions are the platform's own security controls firing, which a SIEM must see as findings. Alerts are operations: in a SIEM they would be noise with a security label |
+| Owner question 040-002 Delivery | Both: read on request (`GET /audit/ocsf`) and push to sinks | A read alone makes every customer write a poller and a cursor, which is the parser problem again; push is what SIEMs are built to take |
+| Owner question 040-003 Who configures a sink | Tenant administrators for their tenant (API, `audit:sink:manage`); the operator for every tenant (deployment configuration only) | A tenant owns its trail; the operator already holds the database and needs the cross-tenant probes no tenant may see. A cross-tenant stream configurable through the API would be a new way out of the tenant boundary |
+| Owner question 040-004 Version and profiles | OCSF 1.10.0, the stable version that `https://schema.ocsf.io/api/version` reported on 2026-11-26; the profile `trace` on events that carry a trace id and `security_control` on findings; no `cloud`, `host` or `container` profile | 1.10.0 is current; the 1.9.0 of the first draft is older and deprecates User Access Management (3005). A profile adds attributes the platform must then fill or explain; the platform has trace ids and controls, not hosts or cloud accounts |
+| Owner question 040-005 Extension | No registered extension in 0.3.0; platform facts in `unmapped` with closed keys | Registering an extension takes an identifier from the OCSF project and a review cycle outside this repository; receivers keep `unmapped`. A follow-up can register one without changing a mapping |
+| Owner question 040-006 The native shape | Stays the default and is never removed; OCSF is a second operation, `GET /audit/ocsf` | A separate operation has a typed OpenAPI schema and generated SDK methods; content negotiation on one path would give one operation two response schemas |
+| Owner question 040-007 Logs | Only durable records become OCSF; log lines stay OpenTelemetry logs | A log line is lossy by design (Architecture decision 0084); a SIEM fed with lossy security lines would believe a gap is a quiet period |
 
 Architecture decision 0150 is accepted with this design (delegate, Owner decision 2026-11-26-107).
 
@@ -437,7 +437,7 @@ written after the last delivery and before the dump arrive, and a record written
 step, `rebase` refuses.
 
 **Who serves which sink, and what makes a commit correct.** A tenant sink is served by the replica that holds the shard
-of its tenant (`Shard::of` keyed by the tenant: ADR-0020 keys run work by run, and tenant keying is acceptable here
+of its tenant (`Shard::of` keyed by the tenant: Architecture decision 0020 keys run work by run, and tenant keying is acceptable here
 because a tenant has at most 4 sinks); the operator sink by the replica that holds shard 0. The shard only chooses the
 replica; the correctness of a commit comes from the claim token and the compare-and-set of section 5, not from the
 fence, because a pass that lost its shard still holds a claim that only expiry can take from it.
@@ -675,7 +675,7 @@ the migrator cannot run outside a transaction. A binary older than 0.3.0 inserts
 default (its six insert statements name their columns, so the column grant does not break it), and a newer action
 string read by an older binary projects as unknown (Requirement 040-001). The export loop is always present in a 0.3.0
 engine. `POST /audit/sinks` answers `422 AUDIT_EXPORT_NOT_ACTIVATED` until the operator records the requirement
-`audit-export-v1` in the instance registry (ADR-0082), which the registry refuses while a live engine or control plane
+`audit-export-v1` in the instance registry (Architecture decision 0082), which the registry refuses while a live engine or control plane
 does not list the capability.
 
 ## Risks and Mitigations
@@ -750,38 +750,38 @@ Three slices, each a pull request, in this order.
 - **Slice 3, the surfaces and the documents:** the Studio and the documents. Tasks 040-18 and 040-19. The follow-up
   tasks wait for feature 032 (Task 040-21) and for design 015's Task 015-11 (Task 040-22).
 
-- [ ] T040-1 Decide Owner questions 040-001 to 040-007 and write the design out; record the delegate rows.
+- [ ] Task 040-1 Decide Owner questions 040-001 to 040-007 and write the design out; record the delegate rows.
   Refs: Requirement 040-002, Requirement 040-009, Requirement 040-011
-- [ ] T040-2 Vendor the JSON Schema the OCSF 1.10.0 server exports for each class used with the declared profiles under
+- [ ] Task 040-2 Vendor the JSON Schema the OCSF 1.10.0 server exports for each class used with the declared profiles under
   `crates/application/ocsf/1.10.0/` with a `SHA256SUMS` file and a test that the files match it.
   Refs: Requirement 040-004
-- [ ] T040-3 Write a declarative macro that generates `AuditAction`, its doc comments, `as_str`, `ALL` and `parse` (with a
+- [ ] Task 040-3 Write a declarative macro that generates `AuditAction`, its doc comments, `as_str`, `ALL` and `parse` (with a
   round-trip test), add the seven new actions through it, grow `Permission::ALL` by `AuditSinkManage`, and give
   `audit.sink_delivered` a 60-second repeat window in `collapses_repeats`; add the mapping of every action (the appendix) with no wildcard arm and the unknown mapping in
   `crates/application/src/audit_ocsf.rs`.
   Refs: Requirement 040-001, Requirement 040-007
-- [ ] T040-4 Add the projection with the disclosure rules (scrubbed reason; reason left out below `pii`; caps and the
+- [ ] Task 040-4 Add the projection with the disclosure rules (scrubbed reason; reason left out below `pii`; caps and the
   truncation marker; required objects from structured fields only; `unmapped` as Requirement 040-006 fixes it; the region
   epoch)
   and unit tests per class.
   Refs: Requirement 040-003, Requirement 040-005, Requirement 040-006
-- [ ] T040-5 Serialize `OcsfEvent` and validate (with `jsonschema` as a dev-dependency of `sagat-application`) the events
+- [ ] Task 040-5 Serialize `OcsfEvent` and validate (with `jsonschema` as a dev-dependency of `sagat-application`) the events
   of every action (the fixture variants of Success criterion
   040-001) against the vendored schema, with the `at_least_one` constraints checked in code; a hand mutation that drops
   one required object fails it.
   Refs: Requirement 040-003, Success criterion 040-001, Success criterion 040-005
-- [ ] T040-6 Add `infra/docker/ocsf-server/Dockerfile`, pinned to a released `ocsf-server` tag and to the `ocsf-schema`
+- [ ] Task 040-6 Add `infra/docker/ocsf-server/Dockerfile`, pinned to a released `ocsf-server` tag and to the `ocsf-schema`
   tag `v1.10.0` by digest, and a test target `contract_ocsf_event_standard` (declared in `tests/Cargo.toml`, run by the
   contract suites) that starts it as a Testcontainers fixture and validates one sample per class with its validation
   API; Task 040-2's files are exported from this same image.
   Refs: Success criterion 040-002
-- [ ] T040-7 Add `GET /audit/ocsf` with the OpenAPI operation and schema, the same permission, filters, withheld actions
+- [ ] Task 040-7 Add `GET /audit/ocsf` with the OpenAPI operation and schema, the same permission, filters, withheld actions
   and self-audit as `GET /audit`, the contract baseline, and a test that a page issues one query.
   Refs: Requirement 040-002, Non-functional requirement 040-002
-- [ ] T040-8 Generate `docs/reference/ocsf-mapping.md` from the table, blessed as `contract_developer_experience` blesses
+- [ ] Task 040-8 Generate `docs/reference/ocsf-mapping.md` from the table, blessed as `contract_developer_experience` blesses
   the reference (`SAGAT_DOCS_BLESS=1`), and a test that fails when it is behind.
   Refs: Requirement 040-012, Success criterion 040-005
-- [ ] T040-9 Write the migrations of section 4 (the column and its grant, then three no-transaction files for the two
+- [ ] Task 040-9 Write the migrations of section 4 (the column and its grant, then three no-transaction files for the two
   indexes and their check) and the tables: `audit_records.tx_id` (nullable, then the default, no rewrite, `lock_timeout`
   set) with the column grant that leaves it out; the two partial indexes built concurrently outside a transaction with
   the `indisvalid` check (verify the migrator's `-- no-transaction` support first; otherwise the owner's command of
@@ -789,61 +789,61 @@ Three slices, each a pull request, in this order.
   `crates/infra-postgres/storage-classification.json` (the sealed columns as `secret`), and a down migration that refuses
   while a sink exists.
   Refs: Requirement 040-008, Requirement 040-009, Non-functional requirement 040-001
-- [ ] T040-10 Add `Permission::AuditSinkManage` (admin) and `ResourceType::AuditSink`, and the sink resource to the REST
+- [ ] Task 040-10 Add `Permission::AuditSinkManage` (admin) and `ResourceType::AuditSink`, and the sink resource to the REST
   API (create with `startFrom`, change, pause, resume, rotate, test, delete, refused records) with the egress check, the
   sealed credentials and their associated data, the signing key returned once with `no-store`, the `pii` and authority
   checks, the four slots, the `404` of another tenant's sink, and the audit actions.
   Refs: Requirement 040-008, Requirement 040-010, Requirement 040-013
-- [ ] T040-11 The export store: `look`, `claim`, `renew`, `read_batch` (the cursor query below `xmin` with the withheld
+- [ ] Task 040-11 The export store: `look`, `claim`, `renew`, `read_batch` (the cursor query below `xmin` with the withheld
   actions), `commit_cursor` with its compare-and-set and the `pii` recheck, `record_refused`, `pause`, and
   `holds_reveal_grant_in_every_namespace`, with tests of each guard.
   Refs: Requirement 040-009, Requirement 040-010
-- [ ] T040-23 The export loop: the batch and byte bounds, the direction `AuditExport` in `signing.rs` with the covered
+- [ ] Task 040-23 The export loop: the batch and byte bounds, the direction `AuditExport` in `signing.rs` with the covered
   fields of section 5, two signing keys during a rotation, a delivery id per attempt, a commit after each accepted
   request, the three failure classes with halving and refused records, the states of section 5, the in-memory idle
   back-off; Task 040-20 merged first.
   Refs: Requirement 040-009, Requirement 040-013
-- [ ] T040-24 The operator sink: `OperatorExportStore` (the configuration row with its fingerprint, revision, `start_at`
+- [ ] Task 040-24 The operator sink: `OperatorExportStore` (the configuration row with its fingerprint, revision, `start_at`
   and discovery cursor; `adopt_config`; `discover`), the per-tenant rows of `audit_operator_export` with their
   refused-window columns, the streams over `AuditExportStore`, and the port `AuditExportSender` with its egress policy
   from the allowed hosts; a refusal on an operator stream goes to logs and metrics only, never to a tenant's trail; a
   test raises the revision to rotate a credential with `start: now` configured and sees no backlog skipped.
   Refs: Requirement 040-011
-- [ ] T040-12 Read the operator sink's configuration (destination, credential, signing key, allowed hosts, revision,
+- [ ] Task 040-12 Read the operator sink's configuration (destination, credential, signing key, allowed hosts, revision,
   `start`; the KV path under design 015's `transit` is Task 040-22), with its evidence in logs and metrics, and document
   it.
   Refs: Requirement 040-011
-- [ ] T040-27 The restore guard, before Task 040-13: the `SECURITY DEFINER` function that returns `system_identifier`,
+- [ ] Task 040-27 The restore guard, before Task 040-13: the `SECURITY DEFINER` function that returns `system_identifier`,
   the check of `cursor_cluster` in the pass for sinks, operator streams and the discovery cursor, and
   `control-plane audit-export rebase` with its refusal under `max(tx_id) >= pg_snapshot_xmax(pg_current_snapshot())`.
   Refs: Requirement 040-009
-- [ ] T040-13 Fault and race tests: the forced commit order and the crash hook of Success criterion 040-003; the state
+- [ ] Task 040-13 Fault and race tests: the forced commit order and the crash hook of Success criterion 040-003; the state
   races, the claim held past its expiry and the `401` case of Success criterion 040-006; the restore of Success
   criterion 040-007.
   Refs: Success criterion 040-003, Success criterion 040-006, Success criterion 040-007, Requirement 040-009
-- [ ] T040-14 Budget: an audited transaction issues the same statements as before the migration; write-ahead log bytes
+- [ ] Task 040-14 Budget: an audited transaction issues the same statements as before the migration; write-ahead log bytes
   and insert latency of 10,000 audit inserts before and after; transaction ids consumed by idle sinks; all reported.
   Refs: Non-functional requirement 040-001, Success criterion 040-007
-- [ ] T040-15 Cross-tenant and privilege tests for the read, the sink resource and the pass, also as the runtime role,
+- [ ] Task 040-15 Cross-tenant and privilege tests for the read, the sink resource and the pass, also as the runtime role,
   including the probe of Success criterion 040-004 and an insert that names `tx_id` refused by the column grant.
   Refs: Success criterion 040-004
-- [ ] T040-16 Metrics, spans, the three alert rules with their rule tests, the CI step changed to run every rule test,
+- [ ] Task 040-16 Metrics, spans, the three alert rules with their rule tests, the CI step changed to run every rule test,
   and the capability `audit-export-v1` (kinds `EXECUTION_ENGINE` and `CONTROL_PLANE`) added to the closed checks of the
   registry's tables and to `Capability` in `crates/application/src/instances.rs`, with the `422` before activation.
   Refs: Requirement 040-009, Non-functional requirement 040-004
-- [ ] T040-17 Measure Non-functional requirement 040-003 (tenant and operator sinks) on a stated environment and write
+- [ ] Task 040-17 Measure Non-functional requirement 040-003 (tenant and operator sinks) on a stated environment and write
   the dated report in `docs/specs/040-ocsf-event-standard/validation-report.md`.
   Refs: Non-functional requirement 040-003
-- [ ] T040-18 Studio: the sinks page (list, create, test, pause, resume, rotate, refused records, state and backlog).
+- [ ] Task 040-18 Studio: the sinks page (list, create, test, pause, resume, rotate, refused records, state and backlog).
   Refs: Requirement 040-008
-- [ ] T040-19 Write the runbook, the quickstart of CUJ 1 with the failure scenario of CUJ 2, and update
+- [ ] Task 040-19 Write the runbook, the quickstart of CUJ 1 with the failure scenario of CUJ 2, and update
   `docs/project/traceability.md`, the roadmap row and the release notes.
   Refs: Requirement 040-012
-- [ ] T040-20 Write the wire contract `docs/specs/040-ocsf-event-standard/contracts/audit-export.asyncapi.yaml` (every header,
+- [ ] Task 040-20 Write the wire contract `docs/specs/040-ocsf-event-standard/contracts/audit-export.asyncapi.yaml` (every header,
   the signed string, the body, the status codes and what each means, deduplication by `metadata.uid`) with known
   signature vectors, its baseline and a compatibility test that the slice-2 code reads.
   Refs: Requirement 040-009
-- [ ] T040-25 The sink contract in OpenAPI, before Task 040-10: the `/audit/sinks*` operations and schemas, the fields
+- [ ] Task 040-25 The sink contract in OpenAPI, before Task 040-10: the `/audit/sinks*` operations and schemas, the fields
   `PATCH` may change (URL, credential, home namespace, ceiling, format, gzip), the `startFrom` body, the answers (host,
   path fingerprint, state, last delivered record, oldest undelivered age), the refused-records page, and the error codes
   `AUDIT_SINK_LIMIT` (`409`), `EGRESS_NOT_ALLOWED` (`422`), `PII_CEILING_NOT_PERMITTED` (`403`),
@@ -852,7 +852,7 @@ Three slices, each a pull request, in this order.
   `rebase`'s guard and for `/resume` of a `CURSOR_INVALID` sink; `PATCH` stays allowed), with the contract baseline.
   Refs: Requirement 040-008
 
-- [ ] T040-26 Extend `control-plane reseal-secrets` to the sealed columns of `audit_sinks` (each with its key id),
+- [ ] Task 040-26 Extend `control-plane reseal-secrets` to the sealed columns of `audit_sinks` (each with its key id),
   updating a column only `WHERE` its key id, its sealed value and the sink's revision are still those read, so that a
   concurrent `PATCH` or rotation is never overwritten; a test rotates the key ring, re-seals, removes the old key and
   still delivers, and a test races a re-seal with a `PATCH` of the URL and keeps the new URL.
@@ -860,22 +860,22 @@ Three slices, each a pull request, in this order.
 
 #### Follow-up tasks
 
-- [ ] T040-21 The tombstone after a failover that lost work, from feature 032's region epoch and failover report, with
+- [ ] Task 040-21 The tombstone after a failover that lost work, from feature 032's region epoch and failover report, with
   the OCSF Base Event (class 0) schema vendored, and a test on feature 032's failover drill. Depends on feature 032.
   Refs: Requirement 040-009
-- [ ] T040-22 Move the sink's sealed columns and the operator sink's credentials to design 015's `transit` authority with
+- [ ] Task 040-22 Move the sink's sealed columns and the operator sink's credentials to design 015's `transit` authority with
   its re-seal, after Task 015-11.
   Refs: Requirement 040-008, Requirement 040-011
 
 
-- [ ] T040-28 Store and compare the operator sink's configured `start` as written (`now` or a time, a start kind beside
+- [ ] Task 040-28 Store and compare the operator sink's configured `start` as written (`now` or a time, a start kind beside
   `start_at`), resolve `now` only on the first adoption of a changed value, and give `adopt_config` that type; say which
   cursors applying `start` moves; the test of Task 040-24 covers it (Owner decisions 2026-11-26-108 and -109).
   Refs: Requirement 040-011
-- [ ] T040-29 Add an operator refused-record table keyed by `(tenant_id, record_id)`, unreadable by tenants, written in
+- [ ] Task 040-29 Add an operator refused-record table keyed by `(tenant_id, record_id)`, unreadable by tenants, written in
   the transaction of the cursor move, and `control-plane audit-export refused` to list it (Owner decision 2026-11-26-167).
   Refs: Requirement 040-009, Requirement 040-011
-- [ ] T040-30 Align the text the confirmation reads flagged as Nits before the build starts: section 4's count of
+- [ ] Task 040-30 Align the text the confirmation reads flagged as Nits before the build starts: section 4's count of
   migration files, "contract suites" in Success criterion 040-002, the refused-window columns in the storage comment of
   `audit_operator_export`, Task 040-11's method names with the `AuditExportStore` port (and a method that resets
   `failures` and returns a `STALLED` sink to `ACTIVE`), signatures for `AuditSinkStore`, the adopted configuration

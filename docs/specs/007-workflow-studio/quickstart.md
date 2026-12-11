@@ -37,12 +37,12 @@ below; a baseline pass is not evidence that a later restyle passed. What was **n
      && npm test && npm run build && npm run check:api && npm audit --audit-level=moderate
    ```
 
-3. **The journeys in a real browser** (`spec.md` US01..US04, SC-007-001, accessibility, security, sign-in), against the real
+3. **The journeys in a real browser** (`spec.md` User story 007-01..US04, Success criterion 007-001, accessibility, security, sign-in), against the real
    platform the harness starts, with workers of the TypeScript SDK:
 
    ```text
    cargo test -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
-   SAGAT_STUDIO_GREP="US04" …            # one journey      SAGAT_STUDIO_REBUILD=0 …   # reuse the build
+   SAGAT_STUDIO_GREP="User story 007-04" …            # one journey      SAGAT_STUDIO_REBUILD=0 …   # reuse the build
    ```
 
    If the sandbox container runtime is unavailable, an explicit partial development run is possible:
@@ -51,10 +51,10 @@ below; a baseline pass is not evidence that a later restyle passed. What was **n
    SAGAT_STUDIO_NO_SANDBOX=1 cargo test -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
    ```
 
-   This starts the real API, engine and browser, but no sandbox runner; it prints `PARTIAL STUDIO RUN` and excludes US02.
+   This starts the real API, engine and browser, but no sandbox runner; it prints `PARTIAL STUDIO RUN` and excludes User story 007-02.
    PostgreSQL remains required. Set `SAGAT_TEST_DATABASE_URL` to an existing administrative test connection if Docker cannot
-   start PostgreSQL either. Default/CI execution still requires real containers and includes US02. Never report this partial
-   command as proof of the full US01..US04 suite or sandbox execution.
+   start PostgreSQL either. Default/CI execution still requires real containers and includes User story 007-02. Never report this partial
+   command as proof of the full User story 007-01..US04 suite or sandbox execution.
 
 4. **The benchmark** (a 1 000-node canvas and a run of 9 991 nodes, three cold rounds):
 
@@ -84,16 +84,16 @@ Run on macOS 26 (arm64), Docker Desktop, Node 26.8.1, Chromium 153, on the commi
 | `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `python3 scripts/check-architecture.py`, `cargo audit --deny warnings` | clean (19 crates, no cycle) |
 | `cargo test --workspace --locked --no-fail-fast` | 1 426 passed, 0 failed, 24 ignored (the ignored ones need five toolchains or a browser and run in their own jobs) |
 | of them, for this feature | `e2e_workflow_studio` 25, `fault_workflow_studio` 5, `contract_rest_workflow_studio` 1, `definition_service` 39, `infra-ir` diff 18, `api-http` studio 11, the server's faults of 001 37 (the guard against a client that stops reading), `control-plane` config 29, the chaos test of the domain with the invariant that every changed step is reported |
-| frontend: `npm run lint`, `typecheck` (app and journeys), `npm test`, `npm run build`, `npm run check:api`, `npm audit --audit-level=moderate` | clean; the original run had 849 tests in 62 files. The two low DOMPurify advisories recorded then are now fixed by the 3.4.16 override (G152); the current Studio gate passes 1,105 tests and `npm audit --audit-level=low` reports zero vulnerabilities. |
+| frontend: `npm run lint`, `typecheck` (app and journeys), `npm test`, `npm run build`, `npm run check:api`, `npm audit --audit-level=moderate` | clean; the original run had 849 tests in 62 files. The two low DOMPurify advisories recorded then are now fixed by the 3.4.16 override (Gap 152); the current Studio gate passes 1,105 tests and `npm audit --audit-level=low` reports zero vulnerabilities. |
 | the journeys, `cargo test -p sagat-tests --test e2e_workflow_studio -- --ignored journeys` | 16 passed, three consecutive runs (35.5, 34.8 and 35.3 s of Playwright); the 2 benchmark journeys are skipped unless `STUDIO_PERF=1` |
 | the benchmark (`tests/performance/reports/workflow-studio.md`) | six hypotheses, all held; one machine, one browser |
-| the reviews | two rounds of an independent security and an independent correctness review (read-only agents); round one found 3 major and 3 minor findings of security and 2 major and 5 minor of correctness, round two 2 major and 3 minor of security and 4 minor of correctness; each confirmed finding was reproduced by a test that failed first (or by a measurement: 6.8 s and 48 s of CPU for two hostile documents, 231 MB for an answer, 120 scans of a table for one quiet stream) and fixed; what was not fixed is a gap with a number (G151–G159) |
+| the reviews | two rounds of an independent security and an independent correctness review (read-only agents); round one found 3 major and 3 minor findings of security and 2 major and 5 minor of correctness, round two 2 major and 3 minor of security and 4 minor of correctness; each confirmed finding was reproduced by a test that failed first (or by a measurement: 6.8 s and 48 s of CPU for two hostile documents, 231 MB for an answer, 120 scans of a table for one quiet stream) and fixed; what was not fixed is a gap with a number (Gap 151–Gap 159) |
 
-What was **not** run, or not proven: the `studio` job of CI on GitHub (its commands were run locally); a sign-in against a real identity provider (a stand-in played by the journeys: G149); a screen reader used by a person (G146); a browser other than Chromium; the benchmark on another machine; the visual direction (`design/README.md`, FR-007-009/010, T007-039..045), which came after these results and is open.
+What was **not** run, or not proven: the `studio` job of CI on GitHub (its commands were run locally); a sign-in against a real identity provider (a stand-in played by the journeys: Gap 149); a screen reader used by a person (Gap 146); a browser other than Chromium; the benchmark on another machine; the visual direction (`design/README.md`, Requirement 007-009/010, Task 007-039..045), which came after these results and is open.
 
 ### What the reviews found and what was done
 
-Round one, security: quadratic work on a hostile draft in the diff of triggers and in the naming of unknown script artifacts (fixed: sets and one pass); the Studio's file server read whole files into memory with none of the API's protections (fixed: streamed under a cap, a deadline, and a write-stall guard in the server loop for every response); every tick of a stream read the whole graph (fixed: the run's row, the graph only when it moved), no cap in the whole process, and a stream that kept its subject's role for fifteen minutes (fixed: re-asked every 30 s); a diff of unbounded size (fixed: caps and a count of what is left out); tests that could pass without the protection they name (fixed). Round one, correctness: a delta that missed the steps an event creates without naming (fixed at the source: `RunEvent::changed_nodes`, with the invariant in the chaos test); a rename that left `steps.<id>` reads behind (fixed); a decision repeated after a lost answer that carried a new version and so a new key (fixed: pinned); a retry of a step that may have happened without the id typed back (fixed); pause and cancel disabled on an assumption (fixed, G154); stale validation (fixed: "Check again" and on return to the window); the classifier's coverage (said, G155).
+Round one, security: quadratic work on a hostile draft in the diff of triggers and in the naming of unknown script artifacts (fixed: sets and one pass); the Studio's file server read whole files into memory with none of the API's protections (fixed: streamed under a cap, a deadline, and a write-stall guard in the server loop for every response); every tick of a stream read the whole graph (fixed: the run's row, the graph only when it moved), no cap in the whole process, and a stream that kept its subject's role for fifteen minutes (fixed: re-asked every 30 s); a diff of unbounded size (fixed: caps and a count of what is left out); tests that could pass without the protection they name (fixed). Round one, correctness: a delta that missed the steps an event creates without naming (fixed at the source: `RunEvent::changed_nodes`, with the invariant in the chaos test); a rename that left `steps.<id>` reads behind (fixed); a decision repeated after a lost answer that carried a new version and so a new key (fixed: pinned); a retry of a step that may have happened without the id typed back (fixed); pause and cancel disabled on an assumption (fixed, Gap 154); stale validation (fixed: "Check again" and on return to the window); the classifier's coverage (said, Gap 155).
 
 Round two, security: the paths of a diff of a deeply nested document (fixed: a stack of borrowed names, rendered only for what is listed); streams that could take every connection (fixed: configurable, at most half of them); a cut stream said "the run is over" (fixed: it says "come back"); a file server that opened a pipe before looking at it, and a test of a slow client that could pass without the cut (fixed). Round two, correctness: a rename to a word of the language wrote an expression that does not parse (fixed); coming back to a window asked twice (fixed); the list of steps an event changes existed twice (fixed: one list); an undecodable journal entry silently missed (fixed: the whole graph is sent).
 
@@ -107,15 +107,15 @@ semantics are unchanged. The implementation and accessibility deviations are in 
 | Check | Latest observed result |
 |---|---|
 | Studio Vitest | **1 033 passed in 64 files**. Four workers bound jsdom contention; test deadlines and assertions were not weakened. |
-| Frontend lint, typecheck, production build, generated API types, `npm audit --audit-level=moderate` | Passed locally; the accepted low-severity Monaco dependency advisories remain G152. Final post-Monaco-fix checks passed. |
+| Frontend lint, typecheck, production build, generated API types, `npm audit --audit-level=moderate` | Passed locally; the accepted low-severity Monaco dependency advisories remain Gap 152. Final post-Monaco-fix checks passed. |
 | Rust format, workspace/all-targets clippy, architecture check | Passed locally after the harness partial-mode change. This row does not claim a new complete workspace test or GitHub CI run. |
-| Expanded Chromium journeys in partial mode | **18 passed, 0 failed, 2 skipped** after the dark Monaco contrast correction. All executed journeys passed, including light/dark/forced-colour accessibility, 320px reflow and system-font fallback. The two skips are opt-in benchmarks, passed separately. **US02 was excluded**, not passed, because Docker's sandbox runtime was unavailable. |
+| Expanded Chromium journeys in partial mode | **18 passed, 0 failed, 2 skipped** after the dark Monaco contrast correction. All executed journeys passed, including light/dark/forced-colour accessibility, 320px reflow and system-font fallback. The two skips are opt-in benchmarks, passed separately. **User story 007-02 was excluded**, not passed, because Docker's sandbox runtime was unavailable. |
 | Restyled benchmark | **Both browser benchmarks passed**, three cold rounds each; H1–H6 held with unchanged floors. Median first-card time: 687 ms for 1 000 editor nodes, 1 470 ms for 9 991 run nodes; 245 run cards and at most 29 table rows mounted; peak recorded heap 307 MB. Report regenerated at `tests/performance/reports/workflow-studio.md`. |
 | Font fallback | Passed: blocked font files, asserted Geist did not load and checked 320px reflow. Capture: [`runs-system-fonts-1470x812.png`](design/review/runs-system-fonts-1470x812.png). |
 | Owner acceptance | **Approved by Marcelo on 2026-10-11**: "Aprovo a proposta visual", covering Runs, light theme, editor, Scripts and sign-in after opening the local Studio and receiving the reference/captures. |
 
 The browser suite checks axe in light, dark and forced colours, including the Script editor/plain-text alternative, and selected
-pages at 320px. Status locators in US03, US04 and SC-007-001 are scoped to the named **Run detail** region because the new master
+pages at 320px. Status locators in User story 007-03, User story 007-04 and Success criterion 007-001 are scoped to the named **Run detail** region because the new master
 list contains the same words. The expected states, deadlines, graph-update and audited-operation assertions retain their
 original intent. The benchmark's run-table selector scopes `.rn-scroll` to `.rn-run` so that the new master list cannot be measured in its place.
 Scenario sizes and performance thresholds are unchanged.
@@ -126,7 +126,7 @@ token resolution, edge styling, master navigation and unknown duration. The sele
 
 Ten named captures from the passing suite are preserved in [`design/review/`](design/README.md#owner-review-captures--2026-10-11).
 The initial expanded run had 16 passes and one dark Monaco contrast failure; the correction is covered by the final passing
-suite and 1 033 local unit tests. The real-sandbox CI result below closes T007-044 together with owner approval. Human screen-reader testing remains outside this evidence.
+suite and 1 033 local unit tests. The real-sandbox CI result below closes Task 007-044 together with owner approval. Human screen-reader testing remains outside this evidence.
 
 
 The final visual inspection also found that the initial wide header pushed the graph below the first screen and that React
@@ -144,7 +144,7 @@ automated CI evidence for this branch is recorded separately.
 
 ## Real-sandbox CI evidence
 
-The [Studio job](https://github.com/ortisun/sagat-octopus-orchestrator/actions/runs/38156597169/job/114520746513) passed on commit `ace4060` (2026-10-11): **1 034 unit tests in 64 files**, lint, typecheck, generated API types and build; **19 browser journeys passed**, including US02 executing a script in the real sandbox. The two skipped cases are the opt-in benchmarks, which passed separately locally. This closes the sandbox validation gap of the partial local run and T007-044. Other jobs in that workflow were still running when this record was written.
+The [Studio job](https://github.com/ortisun/sagat-octopus-orchestrator/actions/runs/38156597169/job/114520746513) passed on commit `ace4060` (2026-10-11): **1 034 unit tests in 64 files**, lint, typecheck, generated API types and build; **19 browser journeys passed**, including User story 007-02 executing a script in the real sandbox. The two skipped cases are the opt-in benchmarks, which passed separately locally. This closes the sandbox validation gap of the partial local run and Task 007-044. Other jobs in that workflow were still running when this record was written.
 
 The feature-012 native onboarding harness also passed against this final feature-007 frontend via `SAGAT_STUDIO_DIST`, using the real CLI, TypeScript SDK, engine and development identity provider.
 
@@ -155,10 +155,10 @@ validation through the bundled Monaco service. “Use a plain text box” keeps 
 including an unfinished edit. Invalid JSON is not written to the workflow; the last valid schema
 remains until the text is corrected or cleared. Server-side validation remains authoritative.
 
-Validation on 2026-10-12: 31 focused component tests and all three Chromium US01 journeys passed,
+Validation on 2026-10-12: 31 focused component tests and all three Chromium User story 007-01 journeys passed,
 including schema completions, an invalid-type diagnostic and preservation when switching editor
 modes. Typecheck, lint and production build passed. This focused browser run used the explicit
-no-sandbox harness mode; it does not revalidate the separate US02 inline-script runner journey.
+no-sandbox harness mode; it does not revalidate the separate User story 007-02 inline-script runner journey.
 
 ### Authorized structural payload inspection
 
@@ -191,7 +191,7 @@ oversized input, depth/node/child/response caps, UTF-8, and stale query/session 
 keys, strings, numbers, booleans and schema annotations are asserted absent from HTTP responses and
 the DOM. Customer classification and raw-value disclosure remain pending under G42/G39.
 
-### Visual defect correction — 2026-10-12 (T007-049)
+### Visual defect correction — 2026-10-12 (Task 007-049)
 
 Independent agent reviews used GPT-6 Astra for UX direction and GPT-5.6 Sol for frontend fixes,
 geometry tests and code review. The root agent integrated the fixes and ran the final checks.
@@ -207,7 +207,7 @@ Final local results:
   `npm run check:api` and `git diff --check`: passed.
 - Production build: passed.
 - Real Chromium with real PostgreSQL, API and engine: **23 passed, zero failed, two skipped** in
-  49.8 seconds. Skips are the opt-in performance benchmarks. **US02 was excluded explicitly**;
+  49.8 seconds. Skips are the opt-in performance benchmarks. **User story 007-02 was excluded explicitly**;
   this run does not revalidate sandbox script execution.
 
 Reproduce from the repository root after `cd frontend && npm run build`:
@@ -225,20 +225,20 @@ Scripts tables, keyboard menus/disclosures and selected controls in forced colou
 journeys retain their security/runtime assertions and explicitly open Run details or Fit View when
 they need those presentations. Earlier iterations exposed a forward-vs-compensation root bug,
 attribution-link contrast and an absolutely positioned table label that escaped the scroller;
-all were corrected before the passing run. An intermediate run also missed the US04 fixture's
-manual-review state; both US04 journeys passed in the final clean platform run without backend changes.
+all were corrected before the passing run. An intermediate run also missed the User story 007-04 fixture's
+manual-review state; both User story 007-04 journeys passed in the final clean platform run without backend changes.
 
 Eight [review captures](design/README.md#visual-corrections-2026-10-12-t007-049) preserve before/after,
 editable/read-only, dark/light/forced colours and mobile evidence. These are agent-reviewed images;
 no new human acceptance, screen-reader study, non-Chromium result or performance benchmark is claimed.
 
-## Asset replacement recovery — 2026-10-12 (T007-050)
+## Asset replacement recovery — 2026-10-12 (Task 007-050)
 
 The reported CSS preload failure was reproduced at `127.0.0.1:18080`: the server returned an HTML
 entry for `index.CmpvQGsS.js` while disk already held the newer build, and the old
 `workflows.CjFtM_i_.css` returned 404. `Site.index` retained startup HTML even though asset requests
 read current files. This was a server snapshot error, not an incorrectly cached HTML response
-(`Cache-Control` was already `no-store`). The earlier T007-049 browser harness started a fresh
+(`Cache-Control` was already `no-store`). The earlier Task 007-049 browser harness started a fresh
 server and did not cover replacement while it remained running.
 
 The HTTP adapter now reads bounded, confined HTML on each request (root, deep link and explicit
@@ -260,7 +260,7 @@ Validation:
 - Frontend: **1 051 tests in 68 files passed**; lint, app/E2E typechecks and production build passed.
   The final focused route-error tests also passed after correcting their TypeScript route shape.
 - The real PostgreSQL/API/engine/Chromium command below passed **24 journeys, zero failures**;
-  **two optional performance benchmarks skipped and US02 excluded**. The new journey injects a
+  **two optional performance benchmarks skipped and User story 007-02 excluded**. The new journey injects a
   stylesheet 404, checks recovery focus/320px reflow/axe WCAG AA and no exception text, then restores
   the asset, reloads, signs in again and opens Workflows without browser errors.
 - The control-plane binary built successfully. Its local replacement was first checked on separate
@@ -275,10 +275,10 @@ cargo test -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --noc
 ```
 
 This fixes the serving/UI contracts in the [runbook](../../runbooks/studio.md); REST schemas,
-tenant checks, operation audit and OTel contracts are unchanged. Browser telemetry remains G159.
+tenant checks, operation audit and OTel contracts are unchanged. Browser telemetry remains Gap 159.
 No sandbox, performance, full-workspace Rust or non-Chromium validation is claimed for this fix.
 
-### Create a namespace in Studio (T007-052, 2026-10-12)
+### Create a namespace in Studio (Task 007-052, 2026-10-12)
 
 Sign in with `namespace:create` (the local dev administrator has it). Open **Namespaces** in the sidebar menu, then click **New namespace**, choose a workspace, enter a unique slug and choose Development,
 Staging or Production. Submit **Create namespace**: the new namespace becomes selected. A duplicate
@@ -292,7 +292,7 @@ along with lint, TypeScript checking/production build and the real Chromium/API 
 375px dialog). Full-suite run: 1,059 passed and six failed in concurrent graph-layout work
 (`tokens`, `RunDetailPage`, `operations`); these are not reported as passing namespace validation.
 
-## Graph text and inspector correction — 2026-10-12 (T007-051)
+## Graph text and inspector correction — 2026-10-12 (Task 007-051)
 
 The owner's Temporal/Windmill direction is recorded in the [design mapping and captures](design/README.md#graph-reading-and-selection-2026-10-12-t007-051).
 Cards now separate identity, type, state, badges and ports; selection exposes complete details.
@@ -308,7 +308,7 @@ Validation of the shared working tree:
 - **1 066 Vitest tests in 70 files passed**; ESLint, application/E2E TypeScript, production build
   and generated OpenAPI consistency passed. This includes the concurrent namespace increment.
 - Real PostgreSQL/API/engine/Chromium suite: **27 passed, zero failed**, two opt-in performance
-  tests skipped in the journey run. US02 was explicitly excluded with `SAGAT_STUDIO_NO_SANDBOX=1`.
+  tests skipped in the journey run. User story 007-02 was explicitly excluded with `SAGAT_STUDIO_NO_SANDBOX=1`.
 - `graph-text-layout.spec.ts` measures DOM Range glyph bounds and collisions for triggers,
   Activity/Timer/Condition/Parallel, initial entrypoint framing, LR/TB, light/dark/forced colours,
   and blocked Geist fonts. The 320px inspector accepts twelve visible duration digits without
@@ -335,8 +335,8 @@ CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_DEV_DEBUG=0 \
 cargo test -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
 ```
 
-Reproduce the integrated run using the T007-050 command above. The wire/API, transaction,
-tenant/RBAC, audit and OTel contracts are unchanged; browser telemetry remains G159.
+Reproduce the integrated run using the Task 007-050 command above. The wire/API, transaction,
+tenant/RBAC, audit and OTel contracts are unchanged; browser telemetry remains Gap 159.
 No sandbox execution, non-Chromium testing or new human acceptance is claimed here.
 
 Owner navigation correction: namespace management now has its own **Namespaces** menu and
@@ -346,14 +346,14 @@ Validation after this correction: all 1,066 Vitest tests passed (70 files), lint
 production build and the real Chromium/API namespace journey passed. This newer full-suite run
 supersedes the six concurrent graph-layout failures recorded above.
 
-Owner navigation correction (T007-058): the sidebar is a hierarchy. On a first visit it offers only **Namespaces** and the selector
+Owner navigation correction (Task 007-058): the sidebar is a hierarchy. On a first visit it offers only **Namespaces** and the selector
 (*Choose a namespace*); choosing a namespace, in the selector or with **Use namespace**, opens Workflows, Runs, Operations, Scripts
 and Integrations under it. Nothing is chosen for you, even with a single namespace; a page of a namespace opened without one says
 *Choose a namespace*. 1,145 Vitest tests passed (78 files), lint, typecheck, build and `check:api` too, and the built Studio was driven in Chromium
 at 1470, 390 and 320 px. The Playwright journeys were not run (they need the Rust platform); `signIn` in `frontend/e2e/support/studio.ts`
 now chooses the first namespace, and `smoke.spec.ts` carries the hierarchy journey.
 
-### Configure a broker through Integrations (T007-053)
+### Configure a broker through Integrations (Task 007-053)
 
 Open **Integrations** for the selected namespace. An administrator can expand **Network access**
 and explicitly allow the broker hosts/networks and ports, preserving any rules other integrations
@@ -386,10 +386,10 @@ Kafka synthetic credential save/edit, NATS save, new login/persistence, no crede
 browser persistence and a 375px dialog. Test connectors remain paused; no connectivity to a user's
 broker or production credential was claimed or exercised.
 
-Final T007-053 gates: 1,077 frontend tests in 71 files, lint, app/E2E typechecks, production build,
+Final Task 007-053 gates: 1,077 frontend tests in 71 files, lint, app/E2E typechecks, production build,
 generated OpenAPI consistency and the real Chromium/API journey passed against the rebuilt Studio.
 
-### Open a run trace in the deployment's tracing tool (T007-055)
+### Open a run trace in the deployment's tracing tool (Task 007-055)
 
 Set an absolute URL template when starting the control plane, for example:
 
@@ -417,8 +417,8 @@ external request, and the no-config copy fallback. Browser log:
 
 ## Completion follow-up — namespaces and signals (2026-10-12)
 
-T007-054: `src/api/endpoints.test.ts` passed 3/3 including 201 namespaces, a later-page failure
-and abort propagation. T007-056: `src/features/runs/SendSignal.test.tsx` passed 8/8 including
+Task 007-054: `src/api/endpoints.test.ts` passed 3/3 including 201 namespaces, a later-page failure
+and abort propagation. Task 007-056: `src/features/runs/SendSignal.test.tsx` passed 8/8 including
 permission/terminal state, explicit confirmation, UTF-8 byte bound, stable retry keys and stale
 responses. `frontend/e2e/tests/signals.spec.ts` passed 1/1 against the running real local API and
 engine: publish a waitEvent workflow, start WAITING, signal through Studio, observe SUCCEEDED
@@ -446,7 +446,7 @@ Cargo target:
 - `npm audit --audit-level=moderate`: **0 vulnerabilities**.
 - `SAGAT_STUDIO_REBUILD=0 SAGAT_STUDIO_NO_SANDBOX=1 cargo test -p sagat-tests --test
   e2e_workflow_studio --locked -- --ignored journeys --nocapture`: **35 Chromium scenarios
-  passed; zero failed; two opt-in performance skips** (101.20 s including harness). US02's
+  passed; zero failed; two opt-in performance skips** (101.20 s including harness). User story 007-02's
   script sandbox is explicitly excluded by this local mode; Linux CI must prove it.
 
 The initial browser run had two failures (33 passed, 2 failed, 2 skips): the taller graph put
@@ -458,7 +458,7 @@ reviews closed with no remaining C1/C2 findings. The new Start run journey valid
 input, then verifies the real API's retained run, actor, workflow, navigation and successful
 completion. No new human visual or screen-reader acceptance is claimed.
 
-Owner-order follow-up: preserved the later 2026-10-16 G163 decision (**Scripts immediately
+Owner-order follow-up: preserved the later 2026-10-16 Gap 163 decision (**Scripts immediately
 follows Workflows**) within the new namespace hierarchy. The updated Shell regression failed
 2/10 before restoration, then passed 10/10. Production build passed. The two exact Chromium
 shell/menu scenarios passed (2/2, 9.66 s including harness), using the already-built real-platform
@@ -474,5 +474,5 @@ retains the nonhex `acme|correlation` checks, and creates/selects its own valid 
 No production authorization changes. The font failure was reproduced locally; focused Chromium
 passed 3/3 and isolated foreign access passed 1/1. Root then reran the full real-platform browser
 suite: **35 passed, zero failed, two opt-in performance skips**, 96.98 s including harness, with
-local US02 explicitly excluded. E2E types passed; fresh review found no C1/C2 issue. This final
+local User story 007-02 explicitly excluded. E2E types passed; fresh review found no C1/C2 issue. This final
 rerun used the already-built journey binary because Rust application/test sources were unchanged.

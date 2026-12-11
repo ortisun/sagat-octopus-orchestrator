@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # B1d.1 — bounded read-only discovery of vacant child-root groups
 
-Refs: T014-014..017/040/042, ADR-0037, capacity-eligibility.md D703–D705. This is the first
+Refs: Task 014-014..017/040/042, Architecture decision 0037, capacity-eligibility.md Decision 703–Decision 705. This is the first
 small discovery component, not Vacate/Acquire, a scheduler caller or nested publication.
 The separate branch reuses the verified 014/033/034 baseline so PR56 can finish CI unchanged.
 
@@ -34,7 +34,7 @@ capacity counters. Use the existing runtime SELECT grants. No tenant policy chec
 already admitted members, including policy zero. Emit the scheduler action span with closed kind
 and bounded scanned/selected counts, without payloads or credentials. Missing/contradictory binding
 metadata fails closed with a typed storage error. Current actor/head/run/group authority must be
-revalidated under ADR-0037 order before any future write; this component grants none of it.
+revalidated under Architecture decision 0037 order before any future write; this component grants none of it.
 
 Required native tests: runtime role; HELD/RETIRED/FINISHED exclusion; exact current head; shard and
 tenant isolation; keyset pages with an empty filtered page and store reconstruction with a retained cursor; held group

@@ -73,13 +73,13 @@ Scale scheduler, workers and millions of waits without state loss, and quantify 
 
 ## Functional Requirements
 
-- **FR-010-001**: The system MUST implement partition ownership with lease and fencing for the scheduler per namespace/shard.
-- **FR-010-002**: The system MUST offer quotas per tenant/queue, weighted round robin fairness or a measurable policy.
-- **FR-010-003**: The system MUST instrument and optimize journal queries, timer wheel/buckets, outbox and projections.
-- **FR-010-004**: The system MUST support worker pools by language/capabilities and autoscaling by queue lag.
-- **FR-010-005**: The system MUST run chaos/fault tests for DB/NATS/worker/shard failover with reports.
-- **FR-010-006**: The system MUST build a load harness, p50/p95/p99 reports and a hardware profile for 10k/100k/1M waits and 100/1000/5000 step transitions/s.
-- **FR-010-007**: The system MUST define backup, PITR, restore drills, RPO/RTO and a DR plan for single-region HA.
+- **Requirement 010-001**: The system MUST implement partition ownership with lease and fencing for the scheduler per namespace/shard.
+- **Requirement 010-002**: The system MUST offer quotas per tenant/queue, weighted round robin fairness or a measurable policy.
+- **Requirement 010-003**: The system MUST instrument and optimize journal queries, timer wheel/buckets, outbox and projections.
+- **Requirement 010-004**: The system MUST support worker pools by language/capabilities and autoscaling by queue lag.
+- **Requirement 010-005**: The system MUST run chaos/fault tests for DB/NATS/worker/shard failover with reports.
+- **Requirement 010-006**: The system MUST build a load harness, p50/p95/p99 reports and a hardware profile for 10k/100k/1M waits and 100/1000/5000 step transitions/s.
+- **Requirement 010-007**: The system MUST define backup, PITR, restore drills, RPO/RTO and a DR plan for single-region HA.
 
 ## Edge Cases
 
@@ -101,10 +101,10 @@ Scale scheduler, workers and millions of waits without state loss, and quantify 
 
 ## Success Criteria (measurable)
 
-- **SC-010-001:** Performance reports with hardware/configuration, zero confirmed Run loss in fault injection and validated DR restore.
-- **SC-010-002:** 100% of the US01..US04 scenarios pass in a reproducible automated suite.
-- **SC-010-003:** no violation of the Constitution's gates and no silent loss of persisted state.
-- **SC-010-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
+- **Success criterion 010-001:** Performance reports with hardware/configuration, zero confirmed Run loss in fault injection and validated DR restore.
+- **Success criterion 010-002:** 100% of the User story 010-01..US04 scenarios pass in a reproducible automated suite.
+- **Success criterion 010-003:** no violation of the Constitution's gates and no silent loss of persisted state.
+- **Success criterion 010-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
 
 ## Key Entities
 
@@ -137,8 +137,8 @@ Requirements `FR-010-###` and criteria `SC-010-###` must be mapped to tasks and 
 NFR-010-DUR and NFR-010-OBS require critical background tasks to be supervised: an
 unexpected exit or panic must make probes unhealthy, stop sibling tasks and produce a
 nonzero process exit. Requested shutdown has a bounded drain and preserves transactional
-rollback and lease-expiry recovery (T010-037). Full application/KEDA cluster validation
-remains a separate acceptance step (T010-038).
+rollback and lease-expiry recovery (Task 010-037). Full application/KEDA cluster validation
+remains a separate acceptance step (Task 010-038).
 
 Activity admission acquires policy fences in tenant, namespace, activity order. Claims share the
 tenant and namespace fences; edits exclusively fence the level they change. A run claiming several
@@ -147,15 +147,15 @@ Claims also share the activity's own fence, which a change of its override takes
 are counted, one claim at a time, only for a limit between 1 and the maximum; with no limit set an
 activity's claims are not counted and do not wait for each other.
 A completed limit change governs subsequent admissions; transactions already admitted may finish
-before the change commits. Existing leases are not revoked by a lower limit (T010-040).
+before the change commits. Existing leases are not revoked by a lower limit (Task 010-040).
 
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. New scheduler transitions use existing run-shard ownership/fencing and fair bounded admission. Parent child-chain completion is applied under the parent shard fence. Nested low-capacity admission, cross-run quotas and materialization/storage costs require real tests and measurement before release.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical

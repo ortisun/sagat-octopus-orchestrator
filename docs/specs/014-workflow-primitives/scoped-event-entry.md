@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # Scoped event entry admission checkpoint
 
-Refs: T014-014–017/040, FR-014-004/005/014/015/017.
+Refs: Task 014-014–017/040, Requirement 014-004/005/014/015/017.
 
 Admit a collection body whose pinned entry is WaitEvent using the existing Scheduler dispatch
 kind. Its membership has no activity/outbox identity; its physical step starts PENDING with no

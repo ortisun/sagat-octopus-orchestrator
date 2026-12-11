@@ -10,7 +10,7 @@ summary: "What feature 037 does, explicit compensation failure and uncertain eff
 
 # Explicit compensation failure and uncertain effects
 
-**Status**: delivery 1 (US01–US03) approved on 2026-11-01; implementation locally validated. US04 remains open.
+**Status**: delivery 1 (User story 037-01–User story 037-03) approved on 2026-11-01; implementation locally validated. User story 037-04 remains open.
 explicit terminal compensation failure, and qualified exceptions for uncertain effects.
 
 ## Business context
@@ -137,25 +137,25 @@ adapter does not qualify a real provider.
 
 ### Functional Requirements
 
-- **FR-037-001**: Compensation failure MUST default to authorized, audited human review in explicit
+- **Requirement 037-001**: Compensation failure MUST default to authorized, audited human review in explicit
   sagas, collections and loops.
-- **FR-037-002**: An explicit saga's immutable published version MAY select `fail`; this MUST NOT
+- **Requirement 037-002**: An explicit saga's immutable published version MAY select `fail`; this MUST NOT
   be inferred from cancellation, deadline or an absent field. No new scope-level policy is added.
-- **FR-037-003**: Under `fail`, terminal `COMPENSATION_FAILED` and retained step/history evidence
+- **Requirement 037-003**: Under `fail`, terminal `COMPENSATION_FAILED` and retained step/history evidence
   MUST distinguish unresolved effects from success; no active post-terminal review queue is promised.
   `fail` applies only to known permanent failure after its retry policy or known non-retryable
-  failure. Unknown, accepted or pending compensation outcomes MUST follow FR-037-016 first and
+  failure. Unknown, accepted or pending compensation outcomes MUST follow Requirement 037-016 first and
   MUST NOT automatically terminalize as failure when an attempt budget expires.
-- **FR-037-004**: Cancellation/deadline MUST preserve an existing compensation review and MUST NOT
+- **Requirement 037-004**: Cancellation/deadline MUST preserve an existing compensation review and MUST NOT
   change the failure policy because of event ordering. A terminal run MUST NOT silently reopen.
-- **FR-037-005**: Independent compensations MUST remain eligible after a different compensation
+- **Requirement 037-005**: Independent compensations MUST remain eligible after a different compensation
   fails; dependencies MUST prevent out-of-order compensation. Terminal failure MUST wait until all
   eligible planned independent compensations settle and blocked dependents are terminally suppressed.
   Terminal runs MUST have no active, runnable or review-waiting compensation; no post-terminal
   compensation scheduling is authorized.
-- **FR-037-006**: An unknown external-effect outcome MUST default to consultation/review in original
+- **Requirement 037-006**: An unknown external-effect outcome MUST default to consultation/review in original
   and compensation work, including shutdown/drain paths; `highRisk` MUST NOT authorize an exception.
-  *Clarification (2026-11-20, D006-007 of `docs/specs/006-sdk-multilanguage/research.md`, delegate OD-2026-11-20-6):* a lease
+  *Clarification (2026-11-20, Decision 006-007 of `docs/specs/006-sdk-multilanguage/research.md`, delegate Owner decision 2026-11-20-6):* a lease
   the server withdrew because it never handed it to the transport, or that a host handed back with `TASK_NOT_STARTED` while
   the step was still `LEASED` (for a lease claimed by a session at protocol 1.8 or later, which reserves the code, within the cap of
   four withdrawals per attempt, not yet `RUNNING` and with no capability served: the server review of pull request #260 and
@@ -174,65 +174,65 @@ adapter does not qualify a real provider.
   restore, does not count, and such a lease keeps today's meaning, its hand-back an ordinary failure. A lease that has run (a
   heartbeat made it `RUNNING`) or to which a capability was served is an attempt: when it lapses its outcome is unknown, as before,
   and a hand-back of it is an ordinary retryable failure.
-- **FR-037-007**: An unresolved lookup or manual decision about an unknown effect MUST survive
+- **Requirement 037-007**: An unresolved lookup or manual decision about an unknown effect MUST survive
   cancellation/deadline unless an explicitly authorized resolution or qualified action settles it.
-- **FR-037-008**: A negative lookup MUST authorize subsequent work only when the integration's
+- **Requirement 037-008**: A negative lookup MUST authorize subsequent work only when the integration's
   result establishes the necessary finality; absence at a moment in time is insufficient.
-- **FR-037-009**: Repeating an original effect with unknown outcome MUST require consultation that
+- **Requirement 037-009**: Repeating an original effect with unknown outcome MUST require consultation that
   safely settles its outcome or an explicit authorized human resolution; this feature grants no
   automatic original-effect retry exception.
-- **FR-037-010**: Defensive compensation MUST require an explicit qualified choice pinned by the
+- **Requirement 037-010**: Defensive compensation MUST require an explicit qualified choice pinned by the
   workflow version and stable original-effect identity; declaring `compensateWith` alone is insufficient.
-- **FR-037-011**: A qualifying contract MUST cover repeated compensation, an applied original effect,
+- **Requirement 037-011**: A qualifying contract MUST cover repeated compensation, an applied original effect,
   an effect that never occurred, and late completion of both original and compensation operations.
-- **FR-037-012**: Qualification MUST include authoritative provider capability evidence, pinned
+- **Requirement 037-012**: Qualification MUST include authoritative provider capability evidence, pinned
   provider/capability version, adapter tests and an accountable authorized approver. Author assertions
   or simulated tests alone MUST NOT establish a third-party guarantee.
-- **FR-037-013**: Qualification use MUST validate presence, integrity, pinned identity, scope and
+- **Requirement 037-013**: Qualification use MUST validate presence, integrity, pinned identity, scope and
   current authorization. The platform MUST NOT claim it establishes the truth of provider guarantees.
-- **FR-037-014**: Missing/invalid/unauthorized qualification MUST refuse the exception and preserve
+- **Requirement 037-014**: Missing/invalid/unauthorized qualification MUST refuse the exception and preserve
   the effect for consultation/review. No automatic fallback to blind repeat or compensation is allowed.
-- **FR-037-015**: Automatic/handler compensation success MUST correspond to authoritative final
+- **Requirement 037-015**: Automatic/handler compensation success MUST correspond to authoritative final
   business outcome under the integration contract; accepted/pending is unresolved and MUST NOT
   automatically yield `COMPENSATED`. Existing authorized, audited manual success resolution remains
   permitted and MAY yield `COMPENSATED`, with human provenance retained. It MUST NOT be presented
   as provider confirmation or financial settlement, or qualify an adapter for future exceptions.
-- **FR-037-016**: Unknown compensation outcomes MUST be consulted/reviewed, except a qualified
+- **Requirement 037-016**: Unknown compensation outcomes MUST be consulted/reviewed, except a qualified
   repeat demonstrably safe under the provider guarantee and the same stable compensation identity.
-- **FR-037-017**: SDK-owned handlers and reusable plugins MUST satisfy the same qualification rules;
+- **Requirement 037-017**: SDK-owned handlers and reusable plugins MUST satisfy the same qualification rules;
   deployment, language or plugin origin MUST NOT confer qualification.
-- **FR-037-018**: Competing lookup, exception and operator decisions MUST have one durable winning
+- **Requirement 037-018**: Competing lookup, exception and operator decisions MUST have one durable winning
   transition; duplicate/stale reports MUST NOT change the accepted outcome or repeat a decided action.
-- **FR-037-019**: Operator views MUST expose the retained terminal/step outcome and resolution
+- **Requirement 037-019**: Operator views MUST expose the retained terminal/step outcome and resolution
   evidence, including the existing human actor/justification when manually resolved, without claiming
   financial settlement or provider confirmation from workflow termination alone. No new terminal
   status or redesign of manual-resolution presentation is required by this feature.
-- **FR-037-020**: Operational guidance for `fail` MUST identify how to locate retained terminal/step
+- **Requirement 037-020**: Operational guidance for `fail` MUST identify how to locate retained terminal/step
   evidence, assign follow-up to the integration operator and identify the applicable configured
   retention. It MUST state that the operator determines retention adequacy or external responsibility
   transfer for their use case; the platform promises neither an active post-terminal queue nor
   regulatory sufficiency. This is a documentation obligation, not a new automatic activation gate
   or a new category of “critical integration” in the product.
-- **FR-037-021**: An external effect means an observable change outside the workflow's durable state.
+- **Requirement 037-021**: An external effect means an observable change outside the workflow's durable state.
   Purity MUST NOT be inferred from missing effect metadata or `highRisk: false`. Where an external
   outcome cannot be ruled out, the unknown-effect default applies. Pure computation remains outside
   the provider-reconciliation requirement; classification/enforcement evidence belongs in the plan.
 
 ### Non-functional Requirements
 
-- **NFR-037-001**: State, next work, journal, notification intent and required audit MUST obey the
+- **Non-functional requirement 037-001**: State, next work, journal, notification intent and required audit MUST obey the
   existing atomic boundaries; a failed required commit MUST NOT authorize an external exception.
-- **NFR-037-002**: Tenant isolation, least privilege, exact effect authority and secret-free audit
+- **Non-functional requirement 037-002**: Tenant isolation, least privilege, exact effect authority and secret-free audit
   MUST remain intact, including qualification and manual resolution.
-- **NFR-037-003**: Decisions, unresolved outcomes and refusals MUST be diagnosable through typed
+- **Non-functional requirement 037-003**: Decisions, unresolved outcomes and refusals MUST be diagnosable through typed
   errors, bounded metrics, traces and authorized audit/history; no sensitive payloads or high-cardinality labels.
-- **NFR-037-004**: Restart and replay MUST preserve effect identity, accepted decisions, qualification
+- **Non-functional requirement 037-004**: Restart and replay MUST preserve effect identity, accepted decisions, qualification
   references and unresolved state. No exactly-once external execution guarantee is introduced.
-- **NFR-037-005**: Recovery MUST respect admission/resource limits without using forward exhaustion
+- **Non-functional requirement 037-005**: Recovery MUST respect admission/resource limits without using forward exhaustion
   to erase a previously admitted compensation obligation. No unsupported throughput/SLO is promised.
-- **NFR-037-006**: Definitions and in-flight identities remain immutable. Committed journals keep
+- **Non-functional requirement 037-006**: Definitions and in-flight identities remain immutable. Committed journals keep
   their meaning on replay, so an in-place upgrade from v0.2 continues in-flight runs (owner decision
-  2026-11-01, D1810). Rollback MUST NOT replay an external effect or reinterpret a live version
+  2026-11-01, Decision 1810). Rollback MUST NOT replay an external effect or reinterpret a live version
   silently.
 
 ### Key Entities
@@ -248,21 +248,21 @@ adapter does not qualify a real provider.
 
 ### Measurable Outcomes
 
-- **SC-037-001**: All cancellation/deadline-before/after-failure cases in explicit, collection and
+- **Success criterion 037-001**: All cancellation/deadline-before/after-failure cases in explicit, collection and
   loop workflows preserve the same human-review obligation; restart reproduces each decision.
-- **SC-037-002**: Every explicit `fail` acceptance case ends with truthful terminal/step evidence;
+- **Success criterion 037-002**: Every explicit `fail` acceptance case ends with truthful terminal/step evidence;
   no failed/dependent-unperformed compensation is presented as successfully undone, and no
   compensation remains active/runnable/waiting when the run becomes terminal.
-- **SC-037-003**: Every tested unknown external outcome lacking qualification is held for
+- **Success criterion 037-003**: Every tested unknown external outcome lacking qualification is held for
   consultation/review, including absent/false risk labels and a cancellation during uncertainty.
-- **SC-037-004**: Every qualified adapter passes duplicate, absent-effect, applied-effect,
+- **Success criterion 037-004**: Every qualified adapter passes duplicate, absent-effect, applied-effect,
   late-completion, timeout-after-acceptance and finality scenarios for the pinned capability;
   unsupported cases prevent qualification. Real providers additionally require authoritative evidence.
-- **SC-037-005**: Every race/duplicate/restart acceptance case yields one accepted decision with
+- **Success criterion 037-005**: Every race/duplicate/restart acceptance case yields one accepted decision with
   consistent retained evidence; cross-tenant and unauthorized exception attempts disclose no effect data.
-- **SC-037-006**: Across the supported clients, operators can distinguish unresolved, failed,
+- **Success criterion 037-006**: Across the supported clients, operators can distinguish unresolved, failed,
   partial and compensated outcomes from retained evidence in the happy/failure demonstrations.
-- **SC-037-007**: Each requirement has named automated acceptance evidence and its contract/doc
+- **Success criterion 037-007**: Each requirement has named automated acceptance evidence and its contract/doc
   trace before delivery is marked complete; existing characterization tests alone close no new criterion.
 
 ## Assumptions
@@ -271,13 +271,13 @@ adapter does not qualify a real provider.
 - Installed Spec Kit 1.1.2 templates shaped this specification; the isolated implementation checkout points to 037. The original develop checkout remains untouched.
 - Feature 003/014 behavior is the baseline. Six SDKs share semantics; no new infrastructure is assumed.
 - No provider is qualified by this specification. If qualification cannot be demonstrated, consultation/review remains available.
-- *Superseded 2026-11-01 (D1810):* in-place upgrade from v0.2 is kept. Committed journals keep their meaning on replay; delivery 1 has no schema change and no wire change.
+- *Superseded 2026-11-01 (Decision 1810):* in-place upgrade from v0.2 is kept. Committed journals keep their meaning on replay; delivery 1 has no schema change and no wire change.
 
 ## Dependencies, risks and migration boundaries
 
-The Constitution III amendment and proposed ADR-0076 must be reviewed together with the dependent
-003/014 and SDK/runbook text before implementation is considered conforming. Current ADR-0004,
-ADR-0005, ADR-0010 and ADR-0030 remain historical constraints until explicit adoption records the
+The Constitution III amendment and proposed Architecture decision 0076 must be reviewed together with the dependent
+003/014 and SDK/runbook text before implementation is considered conforming. Current Architecture decision 0004,
+Architecture decision 0005, Architecture decision 0010 and Architecture decision 0030 remain historical constraints until explicit adoption records the
 refinement. They must not be silently rewritten as if this behavior had always been approved.
 
 Long-lived review retains state and operational responsibility; qualification can become stale;
@@ -285,7 +285,7 @@ the platform cannot prove a provider contract from source code. The plan must de
 binding/revocation and effect classification, contract/SDK impacts, resource/retention impact and a
 safe fresh-install cutover. These are design dependencies, not invented existing capabilities.
 
-Out of scope: new scope policy fields (O380), redesign of `abort_no_compensation`, a new terminal
+Out of scope: new scope policy fields (Owner question 380), redesign of `abort_no_compensation`, a new terminal
 status solely for manual provenance, a provider certification service, financial release approval,
 deploying integrations, exactly-once effects and changing published workflow versions in place.
 
@@ -293,12 +293,12 @@ deploying integrations, exactly-once effects and changing published workflow ver
 
 | Requirements | User scenarios | Success criteria |
 |---|---|---|
-| FR-037-001,004,007 | US01-1..4, US03-4 | SC-037-001,003,005 |
-| FR-037-002,003,005,019,020 | US02-1..5 | SC-037-002,006 |
-| FR-037-006,008,009,021 | US03-1..4 | SC-037-003 |
-| FR-037-010..014,017 | US04-1,2,4 | SC-037-004,005 |
-| FR-037-015,016 | US01-4, US03-3, US04-2,3 | SC-037-003,004 |
-| FR-037-018; NFR-037-001..006 | US01-3, US04-2..4; edge cases | SC-037-005,007 |
+| Requirement 037-001,004,007 | US01-1..4, US03-4 | Success criterion 037-001,003,005 |
+| Requirement 037-002,003,005,019,020 | US02-1..5 | Success criterion 037-002,006 |
+| Requirement 037-006,008,009,021 | US03-1..4 | Success criterion 037-003 |
+| Requirement 037-010..014,017 | US04-1,2,4 | Success criterion 037-004,005 |
+| Requirement 037-015,016 | US01-4, US03-3, US04-2,3 | Success criterion 037-003,004 |
+| Requirement 037-018; Non-functional requirement 037-001..006 | US01-3, US04-2..4; edge cases | Success criterion 037-005,007 |
 
 Named tests and final contracts belong in the subsequent plan/tasks/analysis; no implementation
 tasks are marked complete here. See [research and approval record](research.md).

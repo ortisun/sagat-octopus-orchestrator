@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # Released v0.2.0 active-data compatibility checkpoint
 
-Refs: T014-016/017/040/043, FR-014-014/015/017. Use the actual v0.2.0 tag commit
+Refs: Task 014-016/017/040/043, Requirement 014-014/015/017. Use the actual v0.2.0 tag commit
 bfda342073db71e84f30bdc79ccf3fbc97a7153c. The earlier unpublished6c44a0e4 fixture is a different
 profile and must not be relabeled as released evidence. No migration checksum or missing-version
 check is disabled.

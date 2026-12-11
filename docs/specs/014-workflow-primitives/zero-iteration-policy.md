@@ -5,9 +5,9 @@ area: specs
 date: 2026-10-27
 ---
 
-# Explicit zero iteration policy — bounded O701 delivery
+# Explicit zero iteration policy — bounded Owner question 701 delivery
 
-Refs: O701, D703–D705, T014-014–017/040, FR-014-005/015.
+Refs: Owner question 701, Decision 703–Decision 705, Task 014-014–017/040, Requirement 014-005/015.
 
 A tenant may explicitly set iteration_concurrency=0 through the existing authorized quota
 operation. This records a tenant policy (distinct from an absent/default policy), preserves

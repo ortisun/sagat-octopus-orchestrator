@@ -7,7 +7,7 @@ date: 2026-10-14
 
 # Data model: accepted durable primitive design
 
-**Status**: Architecture accepted by ADR-0030/0031/0032. No tables, events, SDK methods or runtime
+**Status**: Architecture accepted by Architecture decision 0030/0031/0032. No tables, events, SDK methods or runtime
 guarantees are implemented by this document. Fields/constraints below are the implementation design;
 release requires the named runtime evidence.
 
@@ -26,7 +26,7 @@ inside `RunState`. “Primitives” names product capabilities, not a new generi
 | BodyDefinition | Local nodes, entrypoint, explicit return boundary, optional nested scope | Wire shape is `{entrypoint,nodes}` with exactly one `{id,type: "return",result}` node and no return successor. Body has one entry and one logical return; no edge enters from or exits to another body; workflow `end` and `continueAsNew` are forbidden inside bodies. Local node count contributes to the existing 10,000 definition-node ceiling. |
 | Workflow/node limits | Node limits maxItems, maxConcurrency, maxIterations, timeoutMs; top-level optional `limits` with maxInstances/maxDepth | `maxItems` and `maxIterations` are integers in 1..10000; `maxConcurrency` is 1..256; `maxInstances` is 1..100000; `maxDepth` is 1..8; `timeoutMs` is 1..31622400000. Required applicable node limits cannot be omitted. Top-level `limits` defaults omitted maxInstances/maxDepth to 100000/8; tenant policy may lower them. |
 | SwitchCase | Stable case id, predicate expression, target node | 1..32 ordered cases; case ids unique within switch; mandatory default; effective 1024-byte evaluator source limit applies (the domain wrapper's 2048-byte bound does not expand it). |
-| StateDefinition | schema, initial expression, Query/Update declarations with explicit disclosure policy | At most 32 queries and 32 updates; names use existing 1..128 activity-name rules; state and operation result values are at most 256 KiB each. Result schemas are closed/bounded; each operation declares `disclosure: declared-business-result-v1` (ADR-0031). |
+| StateDefinition | schema, initial expression, Query/Update declarations with explicit disclosure policy | At most 32 queries and 32 updates; names use existing 1..128 activity-name rules; state and operation result values are at most 256 KiB each. Result schemas are closed/bounded; each operation declares `disclosure: declared-business-result-v1` (Architecture decision 0031). |
 | ApprovalPolicy | subject ids and built-in role names, excludeInitiator, timeout | Between 1 and 32 total subjects/roles; subjects are members of the run's tenant/namespace; roles are only `admin`, `developer` or `operator` (never `viewer`, `worker`, `runner`). Custom roles and identity-provider groups do not exist (G39, feature 013), so a narrower approver set lists subjects. `excludeInitiator` defaults true. No dynamic arbitrary role-expression callback. |
 | ChainPolicy | maxSegments, timeoutMs | `maxSegments` is 1..10000, including the initial run; `timeoutMs` is 1..31622400000; both required on definitions containing continuation. |
 
@@ -125,12 +125,12 @@ create a permanent parent-waits-for-child/child-waits-for-slot cycle. No measure
 guarantee follows merely from these design ceilings.
 
 **EffectRecord**: existing effect identity extended by full instance identity and committed
-completion sequence. Compensation keeps the existing rule (FR-003-002, ADR-0005,
+completion sequence. Compensation keeps the existing rule (Requirement 003-002, Architecture decision 0005,
 `saga::reverse_dependencies`): reverse topological order that respects branch independence, not
 reverse completion order. Applied to scopes: within one iteration, the body's reverse topological
 order; between iterations of a collection, no order, because iterations are independent branches
 (they may compensate concurrently within `maxConcurrency`); between iterations of a sequential loop,
-reverse iteration order, because iteration `k+1` depends on the carry of `k`. ADR-0030 accepts this refinement of ADR-0005. Unknown effects reconcile before retry. A parent scope cannot
+reverse iteration order, because iteration `k+1` depends on the carry of `k`. Architecture decision 0030 accepts this refinement of Architecture decision 0005. Unknown effects reconcile before retry. A parent scope cannot
 claim drain complete while a child instance still has an unknown effect or unresolved compensation.
 Failed compensation retains MANUAL_REVIEW/PARTIAL semantics; a loop failure cannot overwrite it with
 a simpler FAILED outcome.
@@ -172,7 +172,7 @@ waits on a state predicate. Both are pending decisions, not implied features. `e
 is the Update's optimistic-concurrency token. It conflicts only with another Update, unlike the run
 version, which every activity completion and timer moves.
 
-**Value disclosure**: ADR-0028 continues to govern structural inspection. ADR-0031 separately
+**Value disclosure**: Architecture decision 0028 continues to govern structural inspection. Architecture decision 0031 separately
 accepts `declared-business-result-v1` for explicitly declared Query/Update results and receipt replay.
 Each operation has a closed bounded result schema and explicit disclosure declaration; namespace
 run:query/run:update grants authorize all declared operation names, not a per-name ACL. Ordinary
@@ -294,7 +294,7 @@ content.
 For chain-capable runs, lock order is chain, its current run, then applicable ownership/admission fences and ordered
 subordinate resources. Preserve the existing run → shared drain fence → session row → sorted
 activity quota order; creation takes the tree-admission advisory lock before its subordinate
-resources. Handoff inserts a new successor without taking two existing run mutation locks. ADR-0037 permits
+resources. Handoff inserts a new successor without taking two existing run mutation locks. Architecture decision 0037 permits
 only its early stable-parent identity KEY SHARE under immutable initial/head/link ancestry. Direct-run mutations
 for a chain member use the same chain-before-run order.
 
@@ -303,12 +303,12 @@ advisory lock. It still excludes parent mutation/duplicate reservation but admit
 `KEY SHARE` checks on stable run identities. Creation and evaluated handoff retain new input
 and initial-state payload rows after namespace/tenant active-run admission; payload uniqueness
 can block on an uncommitted equal digest. The two focused admission barriers cover these edges.
-The [source inventory](../../../tasks/project-completion/capacity-lock-inventory.md) separately records
-the accepted narrow ADR-0037 guard exception and remaining prefix gaps; this is not a complete
+The source inventory separately records
+the accepted narrow Architecture decision 0037 guard exception and remaining prefix gaps; this is not a complete
 lock-DAG acceptance or permission to activate nested groups.
 
 Parent transitions lock their own chain/run then child-instance links; child handoff/finalization
-locks its own chain/run then its link. Neither takes the other chain/run mutation lock. ADR-0037 permits the child handoff's early
+locks its own chain/run then its link. Neither takes the other chain/run mutation lock. Architecture decision 0037 permits the child handoff's early
 parent KEY SHARE solely for stable identity protection, without mutable-parent authority. Link cancellation/final
 outcome state is authoritative across rollover, preventing cancellation loss or premature parent
 completion. Legacy parent-first child creation and child-row UPDATE paths retain their behavior
@@ -318,7 +318,7 @@ them. A scheduler parent notification checks the parent's shard fence.
 Current parent cancellation/settlement mutates a matching chain link without updating the child
 run's `parent_settled`/`parent_cancel` flags. The same transaction falls back to legacy flags only
 when no link exists, with tenant/child/own-parent predicates. Initial child creation/link insertion
-is excluded by the parent's existing lock. ADR-0037 accepts only the existing early parent identity
+is excluded by the parent's existing lock. Architecture decision 0037 accepts only the existing early parent identity
 guard, with immutable ancestry and no lock upgrade or mutable parent-state decisions. The
 remaining lock graph and group transaction design stay open; nested capacity is not enabled.
 
@@ -445,7 +445,7 @@ bounded review/evidence rather than the rejected whole-protocol drafts.
 
 ## Capacity after a policy reduction — 2026-10-26
 
-Owner decision O701: a reduction of `iteration_concurrency` (including to 0) does not pause admitted
+Owner question 701: a reduction of `iteration_concurrency` (including to 0) does not pause admitted
 work. The only tenant-level capacity gate for nested execution is the existing fresh-admission check
 (`retained < limit`, as `active_iterations` today); a nested descendant joins its ancestor's capacity
 group and charges no tenant unit, so it cannot be starved by a suspended ancestor. No table, column or
@@ -462,7 +462,7 @@ the B0 source inventory; this narrow chain correction is not a complete lock-gra
 
 ### Collection/loop authority expiry during lock wait (2026-10-18)
 
-Refs:T014-040, FR-014-014/015. The collection and loop adapters retain their scheduler SHARE
+Refs:Task 014-040, Requirement 014-014/015. The collection and loop adapters retain their scheduler SHARE
 guard in the owning transaction and validate expiry using a database clock sampled after
 acquiring it. Wrong-shard and generation-conversion errors keep their existing precedence.
 A rejected entry changes no projection, payload, quota, timer, journal, outbox or audit. A supplied
@@ -476,7 +476,7 @@ Evidence: tasks/project-completion/evidence/scope-post-wait-fence-20261018/.
 
 ### Approval scheduler authority after lock waits (2026-10-18)
 
-Refs:T014-040, FR-014-008/014. Open/expire retain a scheduler SHARE guard in their owning
+Refs:Task 014-040, Requirement 014-008/014. Open/expire retain a scheduler SHARE guard in their owning
 transaction and validate authority against a database clock sampled after acquiring it. An
 expired authority returns the existing typed fence error before request/timer/projection, journal,
 outbox, audit or telemetry queue effects. Oversized-generation storage errors keep precedence;
@@ -490,7 +490,7 @@ Evidence: tasks/project-completion/evidence/approval-post-wait-fence-20261018/.
 
 ### Approval member-chain writer guard (2026-10-18)
 
-Refs:T014-040, FR-014-008/014. Approval open/expire/decide acquire a tenant/namespace-scoped
+Refs:Task 014-040, Requirement 014-008/014. Approval open/expire/decide acquire a tenant/namespace-scoped
 applicable membership chain before the exact own run, retaining both guards through commit.
 The shared transaction helper is the existing declared Run Update guard; it never forwards or
 grants head authority. Initial membership commits with new-run creation and later identity is
@@ -503,7 +503,7 @@ Evidence: tasks/project-completion/evidence/approval-chain-prefix-20261018/.
 
 ### Collection/loop member-chain serialization (2026-10-18)
 
-Refs:T014-040, FR-014-004/006/014. Collection entry/drain and loop writer helpers retain an
+Refs:Task 014-040, Requirement 014-004/006/014. Collection entry/drain and loop writer helpers retain an
 applicable scoped membership chain before own-run UPDATE in their owning transaction. Existing
 CAS, fences, quota/deadline/drain rules, typed errors, audit/outbox and telemetry mapping stay
 unchanged. Native app-role barriers prove chain wait precedes own-run acquisition; fresh/replay

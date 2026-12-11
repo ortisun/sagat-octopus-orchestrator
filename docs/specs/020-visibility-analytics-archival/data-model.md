@@ -10,9 +10,9 @@ date: 2026-10-27
 Draft. Every table is tenant-keyed, every foreign key carries the tenant, every query filters tenant and
 namespace. Grants are for the runtime role `sagat_app`; "definer" means a `SECURITY DEFINER` function
 with `search_path = pg_catalog, pg_temp`, every name qualified, `EXECUTE` revoked from `PUBLIC` and
-granted to `sagat_app` only (the ADR-0020/ADR-0027 pattern). *2026-11-26: constitution 5.1.0 makes the retention
-functions an exception: `purge_run_content` and the verified state are the retention role's, not `sagat_app`'s (T020-070).* Variable-size columns are added to
-`crates/infra-postgres/storage-classification.json` in the same migration (ADR-0027). Migrations are
+granted to `sagat_app` only (the Architecture decision 0020/ADR-0027 pattern). *2026-11-26: constitution 5.1.0 makes the retention
+functions an exception: `purge_run_content` and the verified state are the retention role's, not `sagat_app`'s (Task 020-070).* Variable-size columns are added to
+`crates/infra-postgres/storage-classification.json` in the same migration (Architecture decision 0027). Migrations are
 additive; each `down` refuses while rows of the new feature exist rather than deleting customer data.
 
 ## 1. Search attributes
@@ -58,7 +58,7 @@ likewise for `value_int`, `value_double`, `value_bool`, `value_datetime`; GIN on
 Grants: SELECT, INSERT, UPDATE, DELETE (rows of a run are replaced by an upsert). Classification:
 `value_keyword`, `value_text`, `value_tsv` are `content` (charged to `tenant_content_bytes`).
 
-Invariant (FR-020-006): for every run, the rows equal the fold, in sequence order, of its
+Invariant (Requirement 020-006): for every run, the rows equal the fold, in sequence order, of its
 `search_attributes.upserted` events (each references a canonical JSON payload `{name: value|null}`).
 `search_attributes.rejected` events carry `{name, reason}` in `detail` with a closed reason
 (`TYPE_MISMATCH`, `TOO_LARGE`, `TOO_MANY_ELEMENTS`, `RETIRED`, `ENCRYPTED`, `EXPRESSION_ERROR`,
@@ -142,7 +142,7 @@ derives the same snapshot even if the run moved since the plan. A snapshot is em
 batch when the range changes its status or attributes, or when it is the run's first batch for the sink.
 
 Excluded runs: a run whose origin is 022's `DRAFT_TEST`, or that belongs to a `test_tree`, is skipped at
-discovery and never appears in any record, archive or `RunSelector` page (D1619).
+discovery and never appears in any record, archive or `RunSelector` page (Decision 1619).
 
 Restored history (018 reset): `journal_event` records of events 018 marks as restored carry
 `restoredFrom {runId, seq}`, and restored attempts are not re-emitted as `step_attempt` records (they
@@ -158,17 +158,17 @@ xid8 NOT NULL DEFAULT '1'`. Their `BEFORE INSERT OR UPDATE` triggers (`analytics
 `pg_current_xact_id()`) and `(tenant_id, namespace_id, moved_xid)` indexes are installed only by
 `control-plane analytics enable --envelopes`; until then a revision asking for `inbound_event` or
 `delivery` is refused (`ENVELOPES_NOT_ENABLED`). Rows of `webhook_deliveries` with
-`kind = 'analytics.batch'` are measured as `content` by the storage manifest (D1105); every other kind
+`kind = 'analytics.batch'` are measured as `content` by the storage manifest (Decision 1105); every other kind
 keeps its protected closed schema.
 
-## 4. Canonical record levels (D1100)
+## 4. Canonical record levels (Decision 1100)
 
 | Record field | Level |
 |---|---|
 | ids (tenant, namespace, run, workflow, version, parent, root, chain, subscription, delivery), node, instance path, attempt, generation, status, codes, event type, source, timestamps, durations, counts, trace id | `internal` |
 | `run_snapshot.correlationId`, `run_snapshot.startedBy`, `run_snapshot.businessId` (018), `journal_event.actor` (for `user:` actors), `inbound_event.subject`, `inbound_event.correlationKey` | `pii` |
 | search attribute values | registry level, and only when the run's pinned version declared `export` for the attribute; otherwise the name with `withheld` reason `NOT_DECLARED` |
-| declared record fields | effective level from the record schema and its sources (D1091) |
+| declared record fields | effective level from the record schema and its sources (Decision 1091) |
 
 A sink with `max_level = INTERNAL` receives `pii` fields as absent with a `withheld` entry naming the
 field; no sink receives `secret`.
@@ -182,7 +182,7 @@ field; no sink receives `secret`.
 CONNECTION`), `connection_id` and `connection_revision` (an `object_storage` connection of feature 035,
 pinned; set only for `CONNECTION`), `destination_prefix` (≤ 256 bytes, no `..`), `sink_hold_days`
 (1..30), `revision`, `updated_by`, `updated_at`. Effective days = min(namespace, tenant default,
-operator ceiling) (quota resource `run_retention_days`, ADR-0027 resolution). Grants: SELECT, INSERT,
+operator ceiling) (quota resource `run_retention_days`, Architecture decision 0027 resolution). Grants: SELECT, INSERT,
 UPDATE.
 
 ### `runs` additions
@@ -194,7 +194,7 @@ tombstone payload (canonical `{"$purged":true}`, one row per tenant, inserted by
 an older engine reads a stub as a run without history. A stub keeps every other column;
 `correlation_id` and 018's `business_id` are set to null at purge (018's guard `runs_business_id_guard`,
 `20270103000000_business_ids`, is replaced by this migration so that it consults the purge
-authorization, G1103); `started_by` is replaced by `system:erased` only on erasure. A chain stays found by
+authorization, Gap 1103); `started_by` is replaced by `system:erased` only on erasure. A chain stays found by
 `chain_segments` (`runs` has no chain column).
 
 ## 6. Archival jobs
@@ -219,11 +219,11 @@ profile takes an `ARCHIVE` lease on the job row; it writes the object create-onl
 acknowledges with its size and SHA-256; `EXPORTED → VERIFIED` happens in that acknowledgement only when
 both equal the values the engine computed while streaming the document, else `BLOCKED(ARCHIVE_INTEGRITY)`.
 An archive holds the run's step-log lines (feature 041) that still exist only when `archive_values =
-UP_TO_PII`, otherwise each stream's metadata without text (FR-020-046).
+UP_TO_PII`, otherwise each stream's metadata without text (Requirement 020-046).
 
 ### Purge privilege
 
-*2026-11-26: this section predates constitution 5.1.0, principle I, and changes under T020-070: the function is the
+*2026-11-26: this section predates constitution 5.1.0, principle I, and changes under Task 020-070: the function is the
 retention role's, it checks the archive's coverage of the journal under the lock, audits with its first transaction
 too, and writes the archive's size and SHA-256 on the stub.*
 
@@ -231,18 +231,18 @@ too, and writes the archive's size and SHA-256 on the stub.*
 on `runs`, `steps`, `payloads` or `run_events`. Purge uses the definer function
 `purge_run_content(tenant, run, job_token)` which (1) locks the job and requires `VERIFIED` (or
 `archive = NONE`) with a matching token and a policy revision that is an audited change by a human
-principal, (2) on the first chunk locks the run row `FOR UPDATE` (conflicting with the ADR-0039 guard's
+principal, (2) on the first chunk locks the run row `FOR UPDATE` (conflicting with the Architecture decision 0039 guard's
 key-share lock, so a concurrent rerun either commits first or then sees the purge) and rechecks
 eligibility under the run-tree lock order, (3) records `(pg_current_xact_id(), tenant, run)` in the
 private table `retention_purge_authorizations` (no runtime grant), which the append-only trigger
 functions consult before allowing a `DELETE` of that run's rows, (4) deletes run-owned rows in bounded
 chunks, (5) deletes candidate payloads and run-purpose blobs (`STEP_OUTPUT`, `RUN_INPUT` → `DELETING`)
-that nothing still references, never `DATA_SNAPSHOT_PART` blobs (feature 024, ADR-0058), (6) on erasure
+that nothing still references, never `DATA_SNAPSHOT_PART` blobs (feature 024, Architecture decision 0058), (6) on erasure
 calls the registered invalidation hooks (022 `step_cache_entries` by `source_run_id`), (7) updates the
 stub, the note (`tombstone_at`) and the job, and writes `run.purged` audit. No session setting or caller
-argument can authorize a deletion. Content counters are released by the existing ADR-0027 triggers.
+argument can authorize a deletion. Content counters are released by the existing Architecture decision 0027 triggers.
 
-**Content-store registry (D1616, coordinator C8).** `crates/infra-postgres/run-content-references.json`
+**Content-store registry (Decision 1616, coordinator C8).** `crates/infra-postgres/run-content-references.json`
 records, for every place that holds run content, how purge and erasure treat it. The entries other drafts
 own are registered by those drafts in their data models with a pointer here; 020 owns the file and its
 test.
@@ -251,20 +251,20 @@ test.
 |---|---|---|---|
 | Journal, steps, timers, subscriptions, attribute rows (002/014/020) | FK | deleted | deleted |
 | `payloads` rows (002) | FK from every referencing column | deleted when unreferenced | same |
-| `blobs` `STEP_OUTPUT`, `RUN_INPUT` (ADR-0023) | catalog scope / FK | to `DELETING` when unreferenced | same |
-| `blobs` `DATA_SNAPSHOT_PART` (024) | snapshot catalog | **excluded** (ADR-0058 owns retention) | excluded |
-| 024 snapshot metadata: `data_snapshots`, `data_snapshot_parts`, `data_snapshot_inputs`, `data_snapshot_audits`, `data_asset_publications` | producer run fence / provenance | **excluded** from run purge (ADR-0058 owns their retention, even when the producing run is purged) | excluded (record-level erasure inside a snapshot is 024's G1250) |
-| 024 run-scoped data links: `run_data_assets`, `step_data_inputs`, `step_data_output_bases`, `run_data_snapshot_refs` | FK run | **excluded**: left in place on the stub (runs are never deleted); ADR-0058 decides what they mean for snapshot retention | excluded |
+| `blobs` `STEP_OUTPUT`, `RUN_INPUT` (Architecture decision 0023) | catalog scope / FK | to `DELETING` when unreferenced | same |
+| `blobs` `DATA_SNAPSHOT_PART` (024) | snapshot catalog | **excluded** (Architecture decision 0058 owns retention) | excluded |
+| 024 snapshot metadata: `data_snapshots`, `data_snapshot_parts`, `data_snapshot_inputs`, `data_snapshot_audits`, `data_asset_publications` | producer run fence / provenance | **excluded** from run purge (Architecture decision 0058 owns their retention, even when the producing run is purged) | excluded (record-level erasure inside a snapshot is 024's Gap 1250) |
+| 024 run-scoped data links: `run_data_assets`, `step_data_inputs`, `step_data_output_bases`, `run_data_snapshot_refs` | FK run | **excluded**: left in place on the stub (runs are never deleted); Architecture decision 0058 decides what they mean for snapshot retention | excluded |
 | 018 retained Update arguments | `run_events.payload_digest` of `state.updated` | with the journal | with the journal |
 | 018 `schedule_revisions.input_digest`, `batch_jobs.payload_digest` | FK to `payloads` | keep the payload (reference) | keep (not run content) |
 | 019 `step_checkpoints` | FK run | deleted | deleted |
 | 022 `step_cache_entries` | `source_run_id` (no FK) | kept to their own TTL (022) | deleted by `source_run_id` |
 | 022 `step_cache_hit_provenance` | `consumer_run_id` FK, `source_run_id` | deleted with the consumer run | finds every consumer of an erased source; their copied payload is reported |
 | 022 `test_run_pins.payload_digest` | FK to `payloads` | keep the payload (reference) | reported if it pins the erased run |
-| 025 transcripts (`agent_transcript_entries`, tool inputs/results) and request staging blobs | FK run / attempt | purged with the run's content | same; data sent to providers stays outside (025 G1285) |
+| 025 transcripts (`agent_transcript_entries`, tool inputs/results) and request staging blobs | FK run / attempt | purged with the run's content | same; data sent to providers stays outside (025 Gap 1285) |
 | 026 `run_stream_events` | FK run | deleted (or earlier by `stream_retention_seconds`) | deleted |
 | 030 `service_operation_messages`, `service_operations` digests | FK to caller run and `payloads` | settled messages by 030's own retention; digests keep payloads | deleted for the erased run; handler run handled as its own run |
-| 041 `step_log_streams`, `step_log_lines` (added 2026-11-24) | `run_id` column, **no FK** (G041-004) | deleted in the run's purge, whatever their own expiry | deleted |
+| 041 `step_log_streams`, `step_log_lines` (added 2026-11-24) | `run_id` column, **no FK** (Gap 041-004) | deleted in the run's purge, whatever their own expiry | deleted |
 | 035 `step_lease_blobs` (added 2026-11-24) | FK to `blobs` (restricts deletion) | a pinned blob is not a candidate while the pin exists (found by the catalog) | same |
 | 018 `run_resets`, pending resets (added 2026-11-24) | FK run | kept with the stub (a reset of a purged source is refused `RUN_PURGED`) | same |
 
@@ -273,7 +273,7 @@ test.
 and 022 `test_run_pins.payload_digest` are covered when those features exist) plus a checked registry
 `crates/infra-postgres/run-content-references.json` of non-FK copies with run provenance and their erasure
 hook. A migration test fails when a referencing column or a content column with run provenance is in
-neither (the pattern of `storage-classification.json`). Each referencing column needs an index (G1099).
+neither (the pattern of `storage-classification.json`). Each referencing column needs an index (Gap 1099).
 
 ## 7. Retention of the feature's own records
 
@@ -285,4 +285,4 @@ neither (the pattern of `storage-classification.json`). Each referencing column 
 | batches, batch runs (ledger) | 30 days default, 90 max (`analytics_ledger_days`) |
 | `analytics_sink_runs` | terminal and fully applied: removed after the ledger window |
 | archival jobs | `PURGED` rows kept 90 days, then removed |
-| run stubs | indefinitely in v1 (G1089, O1082) |
+| run stubs | indefinitely in v1 (Gap 1089, Owner question 1082) |

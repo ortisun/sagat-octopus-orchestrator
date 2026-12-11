@@ -827,7 +827,7 @@ lost its heartbeat: the outcome is unknown, so the platform is asking `findExpor
 | 037 (compensation safety) | built | unchanged; its refusal to retry an unsettled step stands |
 | 041 (step logs, protocol 1.7) | approved, being built | 1.9 follows 1.7 |
 | 044 (workflow as code) | being designed | the options of an activity call map to these fields |
-| ADR-0029 decision 6 | accepted | a handler-sourced lease is not renewed continuously by the host; refined by Architecture decision 0110 |
+| Architecture decision 0029 decision 6 | accepted | a handler-sourced lease is not renewed continuously by the host; refined by Architecture decision 0110 |
 
 ### 15. Details the tasks build
 
@@ -972,7 +972,7 @@ changes every caller of a signature it changes, so the workspace builds after ea
 | 8 | edges | 045-13 | `sdks/<language>` hosts (six) | slice 6, the 1.7 and 1.8 host work in each SDK, and slice 4 |
 | 9 | either | 045-15, 045-17 | `docs/`, `tests/performance/` | slices 5 and 8 |
 
-- [ ] T045-1 Write the contracts and documents first: the IR fields and their reasons on `activity`, `script`, `bodyActivity`,
+- [ ] Task 045-1 Write the contracts and documents first: the IR fields and their reasons on `activity`, `script`, `bodyActivity`,
   `bodyScript`, `retry` and `bodyRetry` (`workflow.schema.json`); `docs/specs/045-activity-timeouts/contracts/errors.md` (the reasons and
   the two codes) and `journal-events.md` (the event fields and the new transitions); protocol 1.9 (`worker.proto`,
   `worker.baseline.json` re-pinned after reading its diff); `openapi.yaml` (`RuntimeNode`, `RuntimeGraph.serverTime`, the reasons);
@@ -982,38 +982,38 @@ changes every caller of a signature it changes, so the workspace builds after ea
   and the rows of `docs/contributing/architecture-checks.md` for the checks of Task 045-20. The contract suites fail on the new
   baselines until slices 2 and 3.
   Refs: Requirement 045-001, Requirement 045-002, Requirement 045-014, Non-functional requirement 045-004
-  Owner-gate: OD-2026-11-26-560
-- [ ] T045-2 Domain types (their tests read the shared refusal fixture): `StepTimeouts` on `Node`, `RetryRules` with `for_code` and `CodeRule`, the effective policies built through
+  Owner-gate: Owner decision 2026-11-26-560
+- [ ] Task 045-2 Domain types (their tests read the shared refusal fixture): `StepTimeouts` on `Node`, `RetryRules` with `for_code` and `CodeRule`, the effective policies built through
   `RetryPolicy::new` with the overlay rule, `activity_timeouts_level`, and their validation (bounds, contradictions, the close floor
   plus 1,000 ms, reserved and duplicated codes, invalid overrides). Unit tests first, one per refusal and per boundary value (10,000
   and 9,999; 31,622,400,000 and one more; 18,000 and 17,999; 86,400,000 and one more; the close floor plus 1,000 ms and one less; 32 and
   33 codes; 16 and 17 entries; empty lists; 64 and 65 codes in all).
   Refs: Requirement 045-001, Requirement 045-002
-- [ ] T045-3 The retry decision function of Technical Plan 6, called by `end_attempt` and `fail_scoped_attempt`, with the worker's
+- [ ] Task 045-3 The retry decision function of Technical Plan 6, called by `end_attempt` and `fail_scoped_attempt`, with the worker's
   delay, the close cutoff, and `retryRule`, `lastAttemptCode` and `delaySource` on the events. A unit test per row for a root step, a
   scoped instance and a path instance, first; the existing retry tests unchanged.
   Refs: Requirement 045-007, Requirement 045-008
-- [ ] T045-4 Events and state: the fields of Technical Plan 12, computed by the domain from `db_now` and truncated to microseconds,
+- [ ] Task 045-4 Events and state: the fields of Technical Plan 12, computed by the domain from `db_now` and truncated to microseconds,
   written only for a version of level 1 or 2; `StepState`'s new fields and `restore`; the clearing rules; the lease predicate with host
   features and `ExecutionError::NotClaimable`; the two timeouts that end a step with no live attempt, guarded by the generation;
   `step.failed` from `READY` and `RETRY_WAIT` in both reducers; the pause and the resume; replay equals projection with and without the
   fields (a corpus of journals written before this design), and the new run of a reset with fresh deadlines.
   Refs: Requirement 045-003, Requirement 045-004, Requirement 045-005, Requirement 045-013, Requirement 045-021
-- [ ] T045-5 The publication gate, after Task 045-6: `infra-ir` parses the fields and maps the domain's refusals to pointers; the
+- [ ] Task 045-5 The publication gate, after Task 045-6: `infra-ir` parses the fields and maps the domain's refusals to pointers; the
   application's publication (`publish_through` and `prepare` in `crates/application/src/definitions.rs`) computes the version's level
   and passes the capabilities it needs to the store's `publish`, which calls `platform_requirement_hold` inside its own transaction
   just before its commit, through the shared store helper that sets the `lock_timeout`, and writes the level with the version (no
   separate port method holds anything); a version of level 0 is read without the fields. An IR fixture per reason, a stored document of level 0 that
   carries the keys, and a republication of the same bytes refused `DOCUMENT_NEEDS_REPUBLISH`.
   Refs: Requirement 045-001, Requirement 045-002, Requirement 045-017
-- [ ] T045-6 The two migrations of Technical Plan 2 (the columns, the checks and their validation, the indexes with their validity
+- [ ] Task 045-6 The two migrations of Technical Plan 2 (the columns, the checks and their validation, the indexes with their validity
   check, the capabilities in the three closed lists, the hold function with its grant and its compare-or-create rule, the replay-floor rule, the down
   migration's refusals (it never drops the shared hold function), the storage classification) and the event codec of the new fields; the capability variants in
   `crates/application/src/instances.rs`, with its test that keeps the schema and `docs/specs/018-schedules-bulk-operations/data-model.md`
   equal. `integration_platform_foundation` (migrations as the runtime role, the privilege audit, the registry's privilege test updated)
   first.
   Refs: Requirement 045-003, Requirement 045-004, Requirement 045-013, Requirement 045-017, Non-functional requirement 045-003
-- [ ] T045-7 The step statements of Technical Plan 2 write the event's deadlines and `min_protocol_minor`; the row-shape predicates and
+- [ ] Task 045-7 The step statements of Technical Plan 2 write the event's deadlines and `min_protocol_minor`; the row-shape predicates and
   the loaders include the columns; the candidate query's forward branches and `RUN_FOR_CLAIM` carry the conditions; the claim applies
   the lease predicate where it builds its list; the five places that set the time-to-live take the node's; the pause and resume
   statements; the deadline scans of the store. The budget lines of `integration_claim_transition_efficiency` must pass unchanged (seen
@@ -1021,71 +1021,71 @@ changes every caller of a signature it changes, so the workspace builds after ea
   passes; a store test per column. The withdrawal's start deadline is built by whichever of this design and pull request #260 lands
   second.
   Refs: Requirement 045-003, Requirement 045-004, Requirement 045-005, Requirement 045-006, Requirement 045-021, Non-functional requirement 045-001
-  Owner-gate: OD-2026-11-26-560
-- [ ] T045-8 The `step_deadlines` pass in `crates/scheduler` (`MaintenanceStore::due_step_deadlines`, `Condition::StepDeadlinePassed`,
+  Owner-gate: Owner decision 2026-11-26-560
+- [ ] Task 045-8 The `step_deadlines` pass in `crates/scheduler` (`MaintenanceStore::due_step_deadlines`, `Condition::StepDeadlinePassed`,
   its report field, its registration in the tick and its lag gauge, root and path transactions, the metrics and the no-op counter);
   the retries pass ends a `RETRY_WAIT` step past its cutoff; the lost-lease pass records the deadline cause (`LostLease.deadline`,
   `Expiry::AttemptTimeout {deadline}`). The `fault_activity_timeouts` suite (its `[[test]]` entry in `tests/Cargo.toml`, its entry
   in `scripts/integration-suite-durations.toml`, its `main.rs`) with the crash, duplicate and pause tests, first.
   Refs: Requirement 045-004, Requirement 045-009, Requirement 045-018
-- [ ] T045-9 `crates/application`: `fail()` records a worker's `SCHEDULE_TO_START_TIMEOUT` or `SCHEDULE_TO_CLOSE_TIMEOUT` as
+- [ ] Task 045-9 `crates/application`: `fail()` records a worker's `SCHEDULE_TO_START_TIMEOUT` or `SCHEDULE_TO_CLOSE_TIMEOUT` as
   `WORKER_ERROR` at the parse; the delay joins the report's fingerprint when present (a separator byte and its decimal digits) and
   reaches the path report; the operator's retry of a known failure writes a start deadline and clears the close deadline. Tests per
   rule first.
   Refs: Requirement 045-008, Requirement 045-019, Requirement 045-020
-- [ ] T045-10 The close cutoff at feature 022's gates: the waiter's deadline as the earlier of the queue deadline and the cutoff, with
+- [ ] Task 045-10 The close cutoff at feature 022's gates: the waiter's deadline as the earlier of the queue deadline and the cutoff, with
   the `deadline_cause` column on 022's two waiter tables; the dequeue events and `step.failed` in 022's one timeout routine; the
   eligibility rule; the return of a granted step's slot and permit in 022's lock order; the start deadline on the grant events; the
   races of Technical Plan 7; the runtime role's grants on 022's tables checked and every statement scoped by `tenant_id`. Built by
   whichever of 022's gate and this design lands second (this task owns the work in feature 022's crates).
   Refs: Requirement 045-011
-  Owner-gate: OD-2026-11-26-560
-- [ ] T045-11 `crates/api-http` and the fleet requirements: `RuntimeNode`'s deadlines and cause and `RuntimeGraph.serverTime`, the
+  Owner-gate: Owner decision 2026-11-26-560
+- [ ] Task 045-11 `crates/api-http` and the fleet requirements: `RuntimeNode`'s deadlines and cause and `RuntimeGraph.serverTime`, the
   publication reasons in the problem body (contract test first, `contract_rest_durable_execution`); the capability
   `activity-timeouts-v1` in both process kinds and the floor for a rollback (registry tests first, in `apps/control-plane/src/registry.rs`
   and `apps/execution-engine/src/settings.rs`, design 043's capability work as the template).
   Refs: Requirement 045-014, Requirement 045-017
-- [ ] T045-12 The six SDK builders, validation, the shared overlay fixture and the exception-to-code map, with the harness's new controls
+- [ ] Task 045-12 The six SDK builders, validation, the shared overlay fixture and the exception-to-code map, with the harness's new controls
   and behaviours and the conformance scenarios `activity-timeouts` (at each SDK's minor below 1.9) and the code cases of `retry-by-code`;
   each SDK's checks of `sdks/AGENTS.md`.
   Refs: Requirement 045-015
-- [ ] T045-13 The six SDK hosts at 1.9: the interval and first interval of Technical Plan 5, the handler source with coalescing,
+- [ ] Task 045-13 The six SDK hosts at 1.9: the interval and first interval of Technical Plan 5, the handler source with coalescing,
   `nextRetryDelay`; the conformance scenario `heartbeat-from-handler`, `activity-timeouts` at 1.9 with a lease received 6 s after
   its claim and a flagged lease acknowledged at 12 s, and the delay cases of `retry-by-code` (the behaviour `fails` extended with
   `nextRetryDelayMs`, 1.9 only).
   Refs: Requirement 045-006, Requirement 045-016
-  Owner-gate: OD-2026-11-26-560
-- [ ] T045-14 The Studio: the inspector's fields, validation (read from the shared refusal fixture) and two warnings, the map of timeout codes to sentences, the deadlines on a
+  Owner-gate: Owner decision 2026-11-26-560
+- [ ] Task 045-14 The Studio: the inspector's fields, validation (read from the shared refusal fixture) and two warnings, the map of timeout codes to sentences, the deadlines on a
   run's step against the view's server time; component tests first, then the journeys.
   Refs: Requirement 045-014
-- [ ] T045-15 Documents for people: a guide page on timeouts and retries with the Temporal comparison, the unknown-outcome rule and the
+- [ ] Task 045-15 Documents for people: a guide page on timeouts and retries with the Temporal comparison, the unknown-outcome rule and the
   difference from feature 019's `asyncCompletion.heartbeatTimeoutMs`; the runbook `docs/runbooks/step-timeouts.md` (the lag alert, the
   no-op and skip counters, the index build, the two requirements and the floor for a rollback); `docs/reference/sdk-compatibility.md`; the
   release notes; `contract_developer_experience` regenerated only after reading its diff.
   Refs: Requirement 045-014, Requirement 045-018
-- [ ] T045-16 The races of Technical Plan 7, each with the tests its row names, Requirement 045-012's test that a compensation and a
+- [ ] Task 045-16 The races of Technical Plan 7, each with the tests its row names, Requirement 045-012's test that a compensation and a
   reconciliation are unaffected, and the crash, duplicate, restart and lost-hint cases, in `fault_activity_timeouts` and
   `integration_activity_timeouts` (its `[[test]]` entry, `main.rs` and duration entry; the claim barrier sets the deadline
   column relative to `db_now` with a margin, never by sleeping); every suite also with `SAGAT_TEST_AS_RUNTIME_ROLE=1`. The
   withdrawal cases are built by whichever of this design and pull requests #260 and #264 lands second.
   Refs: Requirement 045-010, Requirement 045-012, Requirement 045-021
-  Owner-gate: OD-2026-11-26-560
-- [ ] T045-17 Measure Non-functional requirement 045-002 (1,000 deadlines in one second, and a one-tenant flood of 100,000), the beat rate
+  Owner-gate: Owner decision 2026-11-26-560
+- [ ] Task 045-17 Measure Non-functional requirement 045-002 (1,000 deadlines in one second, and a one-tenant flood of 100,000), the beat rate
   at the minimum heartbeat timeout, the pause of a run with 10,000 path rows, a paused flood, and the index build, in a new
   suite `perf_activity_timeouts` (`tests/performance/activity-timeouts/`, its `[[test]]` entry); record them with their
   environment in `tests/performance/reports/`.
   Refs: Non-functional requirement 045-001, Non-functional requirement 045-002, Success criterion 045-005
-- [ ] T045-18 Released 0.2 and mixed-fleet scenarios, and the inventory of stored level-0 root nodes that carry the keys, a mode of
+- [ ] Task 045-18 Released 0.2 and mixed-fleet scenarios, and the inventory of stored level-0 root nodes that carry the keys, a mode of
   design 043's inventory module (`apps/control-plane/src/inventory.rs`, its scope and exit codes; its runbook says to edit them): runs from 0.2 finish unchanged, a 0.2 host is served at its minor and never leased
   a step of a level-2 version, a stored level-0 document with the keys runs as today, the requirement gates, the floor for a rollback,
   rollback before the requirements.
   Refs: Requirement 045-017, Non-functional requirement 045-004
-- [ ] T045-19 Protocol 1.9 on the server (`crates/api-grpc`, `crates/application`): negotiation offered only with 1.8, the lease fields,
+- [ ] Task 045-19 Protocol 1.9 on the server (`crates/api-grpc`, `crates/application`): negotiation offered only with 1.8, the lease fields,
   `next_retry_delay_ms` validated, refused below 1.9 and passed to the domain, and the capability `activity-timeouts-protocol-v1` listed
   only by a build that offers it. Contract test of the descriptor first (`contract_grpc_durable_execution`).
   Refs: Requirement 045-006, Requirement 045-008, Requirement 045-016, Requirement 045-017, Non-functional requirement 045-004
-  Owner-gate: OD-2026-11-26-560
-- [ ] T045-20 The fitness checks: a parity test of claim eligibility (the candidate query's hint against the domain's predicate over the
+  Owner-gate: Owner decision 2026-11-26-560
+- [ ] Task 045-20 The fitness checks: a parity test of claim eligibility (the candidate query's hint against the domain's predicate over the
   same rows, at a fixed clock); a rule in `scripts/check-architecture.py`, with fixtures that pass and fail, that no interval or
   clock arithmetic is assigned to `start_deadline_at`, `close_deadline_at`, `close_cutoff_at` or `attempt_deadline_at` outside a named
   allowlist: the resume statement (the start window from the resume's time) and the level-0 attempt deadline's statement until the
@@ -1095,11 +1095,11 @@ changes every caller of a signature it changes, so the workspace builds after ea
 
 #### Follow-up tasks
 
-- [ ] T045-21 Before Task 045-6, align this design's publication hold and rollback floor with Architecture decision 0112, accepted
+- [ ] Task 045-21 Before Task 045-6, align this design's publication hold and rollback floor with Architecture decision 0112, accepted
   with design 054 after this design's approval: the hold's body is design 054's (Technical Plan 15 of 054: the requirement epoch
   `FOR SHARE`, the row read without a lock), the floor is a row of `platform_requirement_floors` with a `SECURITY DEFINER` function
   on `workflow_versions.activity_timeouts_level` instead of a rule of Architecture decision 0098's trigger, the drift guard follows
-  ADR-0112 decision 3, and Task 054-18 lands first; the refusal `ACTIVITY_TIMEOUTS_NOT_ACTIVE` becomes the one reason `CAPABILITY_NOT_ACTIVE` with the
+  Architecture decision 0112 decision 3, and Task 054-18 lands first; the refusal `ACTIVITY_TIMEOUTS_NOT_ACTIVE` becomes the one reason `CAPABILITY_NOT_ACTIVE` with the
   capability named (Gap 054-010); revise Technical Plan 13 and Tasks 045-5 and 045-6 in a re-approved revision.
   Settle with evidence, not opinion, whether the epoch `FOR SHARE` lets publications starve the operator (this design's second
   security review, Major 2; Owner decision 2026-11-26-564). A held-lock test, written first and seen failing or passing before any
@@ -1125,7 +1125,7 @@ changes every caller of a signature it changes, so the workspace builds after ea
   Red tests: `integration_platform_foundation::requirement_hold::an_activation_commits_under_a_continuous_stream_of_holds` and
   `...::a_removal_commits_under_a_continuous_stream_of_holds`.
   Refs: Requirement 045-017
-  Owner-gate: OD-2026-11-26-564
+  Owner-gate: Owner decision 2026-11-26-564
 
 ### Verification Plan
 

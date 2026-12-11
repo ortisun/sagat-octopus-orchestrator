@@ -540,18 +540,45 @@ _DOUBLED = re.compile(
 )
 
 
-def sweep(text: str, feature: str | None, stats: Counter) -> str:
+# Code and tests cite the anchors of the runbooks, so their headings keep their words.
+KEEP_HEADINGS = re.compile(r"^docs/(runbooks|quickstarts|reference)/")
+
+
+def anchors(text: str) -> list[str]:
+    """The anchor of each heading outside fenced code, in order, as GitHub writes them."""
+    seen: Counter = Counter()
+    found = []
+    for line in _FENCE.sub("", text).split("\n"):
+        heading = re.match(r"#{1,6}\s+(.+?)\s*#*$", line)
+        if not heading:
+            continue
+        words = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", heading.group(1))
+        slug = re.sub(r"[^\w\- ]", "", re.sub(r"[*`]", "", words).lower()).replace(" ", "-")
+        found.append(slug if not seen[slug] else f"{slug}-{seen[slug]}")
+        seen[slug] += 1
+    return found
+
+
+# "question Owner question 12" says the kind twice.
+_SAID_TWICE = re.compile(
+    r"\b(?:(?:[Oo]wner )?[Qq]uestions? (?=Owner question \d)|(?:[Oo]wner )?[Dd]ecisions? (?=Owner decision \d)"
+    r"|(?:[Uu]ser )?[Ss]tor(?:y|ies) (?=User story \d))"
+)
+
+
+def sweep(text: str, feature: str | None, stats: Counter, headings: bool = False) -> str:
     rules = identifier_rules(feature)
 
     def prose(part: str) -> str:
         for pattern, new in rules:
             part, count = pattern.subn(new, part)
             stats["identifiers written in words"] += count
+        part = _SAID_TWICE.sub("", part)
         return _DOUBLED.sub(lambda m: m.group(1) + " " if m.group(0).split(" ")[0].lower().rstrip("s")[:4]
                             == m.group(1).lower()[:4] or m.group(0).startswith("ADR") else m.group(0), part)
 
     def line(one: str) -> str:
-        if one.startswith("#"):
+        if one.startswith("#") and not headings:
             return one
         out, last = [], 0
         for skip in _NOT_PROSE.finditer(one):
@@ -571,17 +598,41 @@ def sweep(text: str, feature: str | None, stats: Counter) -> str:
 
 def step_identifiers(dry: bool) -> None:
     stats: Counter = Counter()
+    moved: dict[str, dict[str, str]] = {}
     for path in pages():
         if PROTECTED.match(path):
             continue
         feature = re.match(r"docs/specs/(\d{3})-", path)
         file = ROOT / path
         before = file.read_text(encoding="utf-8")
-        after = sweep(before, feature.group(1) if feature else None, stats)
+        after = sweep(before, feature.group(1) if feature else None, stats, not KEEP_HEADINGS.match(path))
         if after != before:
             stats["pages edited"] += 1
+            old, new = anchors(before), anchors(after)
+            if len(old) == len(new):
+                moved[path] = {a: b for a, b in zip(old, new) if a != b}
             if not dry:
                 file.write_text(after, encoding="utf-8")
+    # A heading that changed its words changed its anchor: the links to it follow.
+    for path in pages() if not dry else []:
+        file = ROOT / path
+        folder = os.path.dirname(path)
+
+        def follow(match: re.Match) -> str:
+            target, _, anchor = match.group(2).partition("#")
+            if not anchor or re.match(r"[a-z][a-z0-9+.-]*:", target):
+                return match.group(0)
+            where = os.path.normpath(os.path.join(folder, target)) if target else path
+            new = moved.get(where, {}).get(anchor)
+            if not new:
+                return match.group(0)
+            stats["links to renamed headings mended"] += 1
+            return f"{match.group(1)}{target}#{new}{match.group(3)}"
+
+        before = file.read_text(encoding="utf-8")
+        after = outside_fences(before, lambda part: _INLINE_LINK.sub(follow, part))
+        if after != before:
+            file.write_text(after, encoding="utf-8")
     for name, count in sorted(stats.items()):
         print(f"{count:>7} {name}")
 

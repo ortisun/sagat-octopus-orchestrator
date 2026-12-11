@@ -21,11 +21,11 @@ The restricted public loop shape uses an activity followed by a return in its bo
 `onError` edge may lead to an `end` or to recovery activities that end at an `end`. Event waits
 inside collection bodies are open (see "Public collection event waits"). Nested collections, triggers and broader
 structured combinations remain closed: feature 014 ships unnested collections, and general nesting with the capacity
-program it needs is feature 039 (OD-2026-11-12-6).
+program it needs is feature 039 (Owner decision 2026-11-12-6).
 The public continuation subset accepts an activity followed by `continueAsNew`, including exact
 declared-state transfer, or an activity and condition that select the same continuation or `end`.
 An approval combines with declared state and with a continuation chain (an entry activity, then an
-approval that rolls the chain over or ends it; decision D295). An approval cannot combine with parallel
+approval that rolls the chain over or ends it; Decision 295). An approval cannot combine with parallel
 execution, and an approval inside a collection or loop body is refused at publication with
 `details.dependency: SCOPED_COMPENSATION` until scoped compensation can settle it.
 
@@ -198,7 +198,7 @@ run fails with `CHAIN_LIMIT` and the chain records `FINAL` once. Direct declared
 available. The shared `chain-commands` scenario uses `activity -> waitEvent -> continueAsNew`:
 wait for `wait.started` before signalling, retain one command key for exact replay, inspect the
 new head after delivery, and send subsequent commands with that run ID. A direct `waitEvent`
-entrypoint, body-local continuation, triggers and broader graphs remain disabled (G372 in
+entrypoint, body-local continuation, triggers and broader graphs remain disabled (Gap 372 in
 `research.md`). Exact-run commands remain bound to their segment and do not forward silently; a
 cancel, pause or resume aimed at a continued segment is `409 CONFLICT`, as for any ended run.
 
@@ -216,7 +216,7 @@ never for a segment, and is told once. Cancelling the parent latches the child c
 current head; the latch also stops a hand-off that had not committed. The successors of a child chain
 are runs of the parent's tree and spend its 1,024-run budget: a full tree ends the chain with
 `CHAIN_LIMIT` (the same durable code as the segment limit). The `chain-child` scenario runs this in all
-five SDKs. Nothing the chain owns is ever deleted (D298): the segment count of a chain and the run
+five SDKs. Nothing the chain owns is ever deleted (Decision 298): the segment count of a chain and the run
 count of a tree only grow, and the runtime role has no `DELETE` on them.
 
 ## A loop that waits, is cancelled, or recovers
@@ -278,7 +278,7 @@ for a root saga (`RETRY_COMPENSATION`, `RETRY_STEP`, `SKIP_COMPENSATION`, `RESOL
 the root step of the same name, which does not exist or does not wait for a person, and is refused. `SKIP_COMPENSATION`
 ends the scope `PARTIAL`; a retry uses the same idempotency key as the failed attempt. An operator
 decision is the only way out: a cancellation or a deadline that arrives while a scoped compensation waits
-for a person leaves it waiting (unlike a root saga, see D386), and a restart does not forget it.
+for a person leaves it waiting (unlike a root saga, see Decision 386), and a restart does not forget it.
 
 An effect with an unknown outcome inside an iteration (`LEASE_EXPIRED`, `ATTEMPT_TIMEOUT`,
 `OUTCOME_UNKNOWN`) is looked up by `<node>~r` of that iteration before anything repeats it; an iteration
@@ -290,7 +290,7 @@ them by hand. Their idempotency keys are stable (`compensation:{id}:{run}` from 
 forward node), so a retried compensation reaches the provider with the key of the first one.
 
 Not covered: a run deadline that expires over a collection or loop that is still open stays unsupported
-(O382), and branches, timers and nested scopes inside a compensating body are not published (D388).
+(Owner question 382), and branches, timers and nested scopes inside a compensating body are not published (Decision 388).
 
 ## An approval beside state or inside a chain
 
@@ -301,7 +301,7 @@ What to look at when a run waits for a person and also has declared state or a c
   sequence, because the decision and the Update both take the run's row lock. A stale `expectedStateRevision`
   is `CONFLICT`/`REVISION_CONFLICT` and leaves the request `PENDING`. When the run has ended the state is
   still readable and no longer mutable (`RUN_NOT_MUTABLE`). A node expression that names `state` does not read
-  it (it evaluates to null, G442); read state through a declared Query.
+  it (it evaluates to null, Gap 442); read state through a declared Query.
 - **Chain.** `GET /v1/namespaces/{ns}/chains/{chain}` gives the head; list the requests of the head run with
   `GET /v1/runs/{head}/approvals`. Each segment has a request of its own and a decision belongs to the segment
   that opened it. The boundary after an approval is reached only when the request is settled, so the hand-off
@@ -320,7 +320,7 @@ Telemetry is the declared set only: `workflow.approval.decide` (from the journal
 trace, with the closed `approved`/`rejected`/`expired` outcome), `workflow_primitive_transitions_total{kind="approval"}`,
 `workflow_approval_wait_seconds{outcome}` and, for a refused decision,
 `workflow_primitive_rejections_total{kind="approval",code}`. The earlier `workflow_approval_http_*` counters
-were removed (D446).
+were removed (Decision 446).
 
 ## Local collection decisions (0.3 increment)
 
@@ -361,10 +361,10 @@ reversible until the owner confirms them.
 
 | Limit | Value | Source |
 |---|---|---|
-| `maxItems` of one collection | Validation accepts 1 to 10,000. Published 1,000 in 0.3.0 | OD-2026-11-04-5, OD-2026-11-13-1 (owner) |
-| `maxIterations` of one loop | Validation accepts 1 to 10,000. Published 1,000 in 0.3.0 | OD-2026-11-04-5, OD-2026-11-13-1 (owner) |
+| `maxItems` of one collection | Validation accepts 1 to 10,000. Published 1,000 in 0.3.0 | Owner decision 2026-11-04-5, Owner decision 2026-11-13-1 (owner) |
+| `maxIterations` of one loop | Validation accepts 1 to 10,000. Published 1,000 in 0.3.0 | Owner decision 2026-11-04-5, Owner decision 2026-11-13-1 (owner) |
 | `maxConcurrency` of one collection | 1 to 256, and bounded by the tenant's `iteration_concurrency` quota | `crates/domain/src/workflow.rs` |
-| Pending waits (approvals, timers, event waits) | 20,000 per scheduler replica at the default 500 ms interval | OD-2026-11-04-6 (delegate) |
+| Pending waits (approvals, timers, event waits) | 20,000 per scheduler replica at the default 500 ms interval | Owner decision 2026-11-04-6 (delegate) |
 
 The pending-waits ceiling is watched by `scheduler_waits_per_replica` (the monitor's count of waiting timers, event waits
 and approvals over the live scheduler replicas) and `scheduler_tick_seconds` (how long each tick takes), with the alerts
@@ -378,19 +378,19 @@ A `forEach` may declare `operators`: one to eight stages (`filter`, `map`, `flat
 `window`) that shape the list `items` yields before any iteration runs. The scheduler applies the chain once, at scope
 entry, by one call of the evaluator in a blocking task, and the entry transaction records its output as the
 collection's membership. Once that entry commits nothing evaluates the chain again: not a retry, a restart, a takeover
-by another replica or a read (FR-042-009, ADR-0087). The body sees `item` and `index` as before; `index` is the
+by another replica or a read (Requirement 042-009, Architecture decision 0087). The body sees `item` and `index` as before; `index` is the
 element's position in the chain's *output*, so after a `filter` or a `skip` the indices are 0 to n-1 with no gap.
 
 **Before turning it on.** Publication is gated by `SAGAT_COLLECTION_OPERATORS_ENABLED` on the control plane (off by
 default). Turn it on only when every scheduler (execution-engine) and control-plane replica runs 0.3.0 (the fleet rule,
-D042-028): a replica of an earlier release refuses a chained definition with a schema error and a chained blob scope with
+Decision 042-028): a replica of an earlier release refuses a chained definition with a schema error and a chained blob scope with
 an invalid-storage error, and leaves the run alone; it never misreads either
 (`collection_operators_old_reader` in `integration_workflow_primitives`). Turning the switch off again stops new
 publications only: stored chained versions stay readable, and their runs still apply their chain.
 
 **Ceilings and codes.** Each ceiling is checked while a stage produces, at the first crossing, and before
 `enter_collection`, so the store never answers a chained entry with an untyped refusal. A chain that fails at entry
-fails the run; the collection's `onError` is not taken (G042-008), and nothing is truncated.
+fails the run; the collection's `onError` is not taken (Gap 042-008), and nothing is truncated.
 
 | Ceiling | Value | Run code | `scheduler_collection_source_failures_total{reason}` |
 |---|---|---|---|
@@ -441,7 +441,7 @@ committed, the elements `kept` and `dropped` (`filter`, `skip`, `take`, `distinc
 it did not: `fence` (the shard lease moved), `revision` (the run changed, a cancellation for example),
 `source_unavailable` (the blob store could not be read) or `storage_quota`. An entry that waited for storage quota rests
 before it is evaluated again: one pass interval (`SAGAT_SCHEDULER_INTERVAL_MS`) the first time, doubling up to 30
-seconds, held per replica as a hint (G042-012); a replica that restarts forgets the rest and evaluates once more, with
+seconds, held per replica as a hint (Gap 042-012); a replica that restarts forgets the rest and evaluates once more, with
 the same result. A steady rise of `reason="fence"` with `scheduler_fenced_total` is a lease problem, not a chain one.
 `scheduler_tick_seconds` includes the chain's evaluation: the worst case measured is in
 `docs/specs/042-stream-operators/validation-report.md`.
@@ -449,7 +449,7 @@ the same result. A steady rise of `reason="fence"` with `scheduler_fenced_total`
 | Symptom | Likely cause | Check |
 |---|---|---|
 | `FAILED`/`COLLECTION_OPERATOR_BUDGET` before the collection started | A chain crossed a ceiling of the table above | The `reason` of `scheduler_collection_source_failures_total`; shape the list with fewer elements, or earlier with a `take` or a `filter` |
-| `FAILED`/`COLLECTION_OPERATOR_BUDGET` with `reason="wall_time"` on one replica only | A starved replica (G042-009): the 1-second budget depends on the machine | `scheduler_tick_seconds` and the replica's CPU; a defect to explain, not to retry |
+| `FAILED`/`COLLECTION_OPERATOR_BUDGET` with `reason="wall_time"` on one replica only | A starved replica (Gap 042-009): the 1-second budget depends on the machine | `scheduler_tick_seconds` and the replica's CPU; a defect to explain, not to retry |
 | A chained collection does not start and `collection_chain_reentries_total{reason="storage_quota"}` rises | The tenant's content quota is full and the run could not be stopped yet | `scheduler_quota_stops_total`; free or raise the quota |
 | Publication refused with `COLLECTION_OPERATORS_DISABLED` | The switch is off on the control plane that answered | The deployment's `SAGAT_COLLECTION_OPERATORS_ENABLED`, and the fleet rule above |
 
@@ -565,7 +565,7 @@ SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --locked -p sagat-tests \
 The depth-two case includes aborted admission and a real scheduler retry; the quota/payload case
 commits a new root alongside continuation. Their focused results do not establish the complete
 child-link lock graph or nested collection capacity; see the
-[working lock inventory](../../tasks/project-completion/capacity-lock-inventory.md).
+working lock inventory.
 
 A chained child's parent updates its link for cancellation/final notification; it does not update
 the first segment's legacy `parent_settled`/`parent_cancel` flags. Only children without a matching
@@ -600,7 +600,7 @@ publication with the application runtime role. See the exact failures and bounde
 
 ### Stable parent identity guard
 
-ADR-0037 retains the early handoff parent KEY SHARE guard under immutable initial/head/link
+Architecture decision 0037 retains the early handoff parent KEY SHARE guard under immutable initial/head/link
 ancestry. Do not remove it or upgrade it to parent mutation authority. A reparenting or ancestry
 migration must re-establish that mapping before using the guard. The focused ordered race is:
 
@@ -649,7 +649,7 @@ expired-authority commits and the final passing controls. Other primitive fences
 
 ### Collection/loop authority expiry during lock wait (2026-10-18)
 
-Refs:T014-040, FR-014-014/015. The collection and loop adapters retain their scheduler SHARE
+Refs:Task 014-040, Requirement 014-014/015. The collection and loop adapters retain their scheduler SHARE
 guard in the owning transaction and validate expiry using a database clock sampled after
 acquiring it. Wrong-shard and generation-conversion errors keep their existing precedence.
 A rejected entry changes no projection, payload, quota, timer, journal, outbox or audit. A supplied
@@ -663,7 +663,7 @@ Evidence: tasks/project-completion/evidence/scope-post-wait-fence-20261018/.
 
 ### Approval scheduler authority after lock waits (2026-10-18)
 
-Refs:T014-040, FR-014-008/014. Open/expire retain a scheduler SHARE guard in their owning
+Refs:Task 014-040, Requirement 014-008/014. Open/expire retain a scheduler SHARE guard in their owning
 transaction and validate authority against a database clock sampled after acquiring it. An
 expired authority returns the existing typed fence error before request/timer/projection, journal,
 outbox, audit or telemetry queue effects. Oversized-generation storage errors keep precedence;
@@ -677,7 +677,7 @@ Evidence: tasks/project-completion/evidence/approval-post-wait-fence-20261018/.
 
 ### Approval member-chain writer guard (2026-10-18)
 
-Refs:T014-040, FR-014-008/014. Approval open/expire/decide acquire a tenant/namespace-scoped
+Refs:Task 014-040, Requirement 014-008/014. Approval open/expire/decide acquire a tenant/namespace-scoped
 applicable membership chain before the exact own run, retaining both guards through commit.
 The shared transaction helper is the existing declared Run Update guard; it never forwards or
 grants head authority. Initial membership commits with new-run creation and later identity is
@@ -690,7 +690,7 @@ Evidence: tasks/project-completion/evidence/approval-chain-prefix-20261018/.
 
 ### Collection/loop member-chain serialization (2026-10-18)
 
-Refs:T014-040, FR-014-004/006/014. Collection entry/drain and loop writer helpers retain an
+Refs:Task 014-040, Requirement 014-004/006/014. Collection entry/drain and loop writer helpers retain an
 applicable scoped membership chain before own-run UPDATE in their owning transaction. Existing
 CAS, fences, quota/deadline/drain rules, typed errors, audit/outbox and telemetry mapping stay
 unchanged. Native app-role barriers prove chain wait precedes own-run acquisition; fresh/replay
@@ -702,8 +702,8 @@ Evidence: tasks/project-completion/evidence/scope-chain-prefix-20261018/.
 
 ### Production incident lock prefix (ADR-0038,2026-10-18)
 
-Refs:T014-040, FR-009-004/005/008, FR-014-014. Production attribution now takes applicable
-member chain→exact own run→binding EXCLUSIVE→own step→audit deduplication, refining ADR-0022's
+Refs:Task 014-040, Requirement 009-004/005/008, Requirement 014-014. Production attribution now takes applicable
+member chain→exact own run→binding EXCLUSIVE→own step→audit deduplication, refining Architecture decision 0022's
 reproduced opposite report/binding edge. Current tenant/namespace/fence/expiry/binding checks,
 redacted closed categories, deduplication and commit-before-ACK remain unchanged. No execution
 state/outbox or new capability is introduced; test-run attribution is unchanged. Native runtime

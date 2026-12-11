@@ -91,19 +91,19 @@ change; activations are rate-limited, so growth is bounded by operator actions).
 refuses when `pg_last_wal_replay_lsn()` is NULL (a promoted server restarted before activation) — the
 operator then uses the unplanned kind with an attestation.
 
-### Column additions (ADR-0020 extension)
+### Column additions (Architecture decision 0020 extension)
 
 | Table | Column | Use |
 |---|---|---|
 | `scheduler_shards` | `region_epoch bigint NOT NULL DEFAULT 0` | set on take; the fence predicate adds `AND region_epoch = $current`; activation sets every row to `generation + 1`, `expires_at = 'epoch'`, `owner = NULL`, `region_epoch = N+1` |
 | `engine_leases` | `region_epoch bigint NOT NULL DEFAULT 0` | singleton take/renew require `region_epoch = $current`; activation deletes rows with `region_epoch < N+1` |
-| `run_events` | `region_epoch bigint NOT NULL`, added `DEFAULT 0` (metadata-only for existing rows), then `SET DEFAULT sagat_region_epoch()` | the epoch the event was committed under; key component for followers, span ids, 020 records and 026 cursors (D1594) |
+| `run_events` | `region_epoch bigint NOT NULL`, added `DEFAULT 0` (metadata-only for existing rows), then `SET DEFAULT sagat_region_epoch()` | the epoch the event was committed under; key component for followers, span ids, 020 records and 026 cursors (Decision 1594) |
 
 `scheduler_members` and `connector_leases` get no column: activation deletes all their rows (members
 re-announce within a keeper round; connectors re-acquire their streams). In single-region mode `$current`
 is 0 and the predicates are always true.
 
-### Functions and triggers (database enforcement, D1593)
+### Functions and triggers (database enforcement, Decision 1593)
 
 ```sql
 -- The epoch of this database's authority; 0 for a single-region cell. Non-volatile, so it is allowed as
@@ -118,7 +118,7 @@ CREATE FUNCTION sagat_region_epoch() RETURNS bigint LANGUAGE sql STABLE
 clock_timestamp()` (a take, a renewal or an announcement), it raises `insufficient_privilege` unless
 `current_setting('sagat.region', true)` equals `active_region`, `state = 'ACTIVE'` and, for the two tables
 with the column, `NEW.region_epoch = epoch`. A release or an expiry passes. Without an authority row it
-returns `NEW` at once. Fixed `search_path`, qualified names, `EXECUTE` revoked from `PUBLIC` (the D255
+returns `NEW` at once. Fixed `search_path`, qualified names, `EXECUTE` revoked from `PUBLIC` (the Decision 255
 lesson of feature 010).
 
 `region-init` also runs `ALTER ROLE sagat_app SET default_transaction_read_only = on` (owner role; kept
@@ -128,11 +128,11 @@ in `pg_db_role_setting`, physically replicated). Region-aware processes connect 
 and releases still write) and rebuild the pool on every role or epoch change. The
 down migration and a future "leave regions" procedure reset the role setting.
 
-### `region_beacons` — durability lease of each process (`sync_quorum` cells, D1590)
+### `region_beacons` — durability lease of each process (`sync_quorum` cells, Decision 1590)
 
 | Column | Type / constraint |
 |---|---|
-| `process` | `text PRIMARY KEY` (replica name with its random start suffix, as ADR-0020's owner) |
+| `process` | `text PRIMARY KEY` (replica name with its random start suffix, as Architecture decision 0020's owner) |
 | `region` | `text NOT NULL` (grammar CHECK) |
 | `at` | `timestamptz NOT NULL` — database clock of the last beacon |
 
@@ -142,7 +142,7 @@ from the start of that transaction for `SAGAT_DURABILITY_LEASE_MS`. Rows of proc
 deleted by the monitor. At most 1,024 rows (a CHECK through a count trigger is not needed: the insert path
 refuses above the ceiling). Runtime role: `SELECT, INSERT, UPDATE, DELETE`.
 
-### `cell_key_fingerprints` — key inventory (C11, D1595)
+### `cell_key_fingerprints` — key inventory (C11, Decision 1595)
 
 | Column | Type / constraint |
 |---|---|
@@ -191,10 +191,10 @@ subscription uses the new kind.
 
 | Record | What happens at activation |
 |---|---|
-| `worker_sessions`, `steps` leases | unchanged (D1569); a lease or session the authority lacks is refused by existing checks |
+| `worker_sessions`, `steps` leases | unchanged (Decision 1569); a lease or session the authority lacks is refused by existing checks |
 | `inbox_events`, `connector_offsets` | unchanged; dedupe and positions continue from the cut |
 | `event_outbox`, `webhook_deliveries`, outbound deliveries | undelivered rows are republished by the new region with their ids |
-| `telemetry_pending` | the projector resumes from its cursor; span ids are computed (ADR-0017) |
+| `telemetry_pending` | the projector resumes from its cursor; span ids are computed (Architecture decision 0017) |
 | `blobs` | catalog rows present; objects may lag in the bucket (grace from `region_authority.activated_at`) |
 | `command_dedupe` (API idempotency keys) and the other receipt tables | replicated up to the cut; a retried request after the cut is new |
 
@@ -217,7 +217,7 @@ them.
 | `region_beacons.process`, `.region`; `cell_key_fingerprints.key_name`, `.key_id`, `.fingerprint`, `.recorded_region` | `protected_system` | closed set, grammar and length CHECKs |
 
 None of these columns holds payload, secret or tenant-authored free text except `allowed_regions`, which
-is a closed grammar; ADR-0033 classification of payload fields is unaffected.
+is a closed grammar; Architecture decision 0033 classification of payload fields is unaffected.
 
 ## Migration rules
 
@@ -227,7 +227,7 @@ is a closed grammar; ADR-0033 classification of payload fields is unaffected.
   cannot erase the audit of a region change; on an unconfigured cell it drops everything it added.
 - Up/down/up tested in `tests/integration/platform-foundation/migrations.rs` style; the runtime-role
   privilege test proves `sagat_app` cannot write `region_authority` or `region_history`.
-- Contract test (D1587): no migration declares `UNLOGGED`, `CREATE SEQUENCE`, `serial`/`bigserial` or an
+- Contract test (Decision 1587): no migration declares `UNLOGGED`, `CREATE SEQUENCE`, `serial`/`bigserial` or an
   identity column.
 - `run_events` is large: the column is added with a constant default first (no rewrite), then the
   default is changed to the function (metadata only); the append-only triggers are unaffected.

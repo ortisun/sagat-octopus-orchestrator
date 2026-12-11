@@ -5,9 +5,9 @@ area: specs
 date: 2026-10-30
 ---
 
-# Bounded ChildRoot holder discovery for O705
+# Bounded ChildRoot holder discovery for Owner question 705
 
-Owner answer O705 selects a scheduler-tick sweeper with a separate transaction per native
+Owner answer Owner question 705 selects a scheduler-tick sweeper with a separate transaction per native
 operation. This increment prepares its read-only input. Branch `feature/014-capacity-sweeper`
 was cut from `develop@888074e6` in the owned `sagat-octopus-capacity-sweeper` worktree while
 PR66 validates worker lease possession independently. Dependency headffe54ab4 was integrated
@@ -28,13 +28,13 @@ metadata retain the existing typed errors. Closed span kind/counts identify the 
 
 No readiness, quiescence, scheduler authority or permission follows from a candidate. Terminal,
 paused or nonrunnable heads remain observations for later revalidation. Neither this query nor
-PR66 implements G715, native-command unknown-COMMIT recovery, group creation/join, quota/backfill
+PR66 implements Gap 715, native-command unknown-COMMIT recovery, group creation/join, quota/backfill
 or a production sweeper caller. No canonical task closes here. The production activation fence
 from PR66 remains required when the branches integrate. No wider publication is enabled.
 
 ## Ordered work and evidence
 
-- [x] Check branch/worktree ownership and retain the O705 boundary.
+- [x] Check branch/worktree ownership and retain the Owner question 705 boundary.
 - [x] Observe native failing holder/pagination/lock/window tests against an explicit RED stub.
   CI40996294090/job123870096210 on5fc6748f: pure selector0/1/0 (`current head owns selection`),
   all nine PostgreSQL cases0/9/0 in17.35s, missing observations/cursors/window errors/spans.

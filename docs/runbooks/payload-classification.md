@@ -9,10 +9,10 @@ summary: "Feature 016 is under integration."
 # Payload classification and audited disclosure
 
 Feature 016 is under integration. The implementation and focused evidence are recorded in
-[tasks/project-completion/integration-notes.md](../../tasks/project-completion/integration-notes.md).
+tasks/project-completion/integration-notes.md.
 The complete canary, upgrade, browser and release gates remain open; this page is not a release
-approval. [ADR-0033](../adr/ADR-0033-payload-values-are-classified-per-field.md) defines the policy;
-[ADR-0036](../adr/ADR-0036-integrated-scoped-managed-and-classified-execution.md) records the
+approval. [Architecture decision 0033](../adr/ADR-0033-payload-values-are-classified-per-field.md) defines the policy;
+[Architecture decision 0036](../adr/ADR-0036-integrated-scoped-managed-and-classified-execution.md) records the
 approved interaction with scoped execution and managed PostgreSQL operations.
 
 ## Author a schema
@@ -107,7 +107,7 @@ directs the user to those interfaces.
 A carrier is also refused (`SCHEMA_UNUSABLE` for inspectors, `NOT_DISCLOSABLE` for others) when it
 holds more than 32 `pattern` keywords and `patternProperties` keys, or when one read would cost
 more than the walk budget (4,000,000 steps, five seconds): for example thousands of `allOf` branches
-repeated over a long array. Publication does not yet warn about either (G642); keep carriers small.
+repeated over a long array. Publication does not yet warn about either (Gap 642); keep carriers small.
 The compiled validator of a version is built before the read transaction opens and cached per
 process; a version whose carrier cannot be compiled is remembered, so it costs one attempt.
 

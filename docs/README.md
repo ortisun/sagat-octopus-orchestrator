@@ -50,8 +50,8 @@ work through the worker API, not by writing to the database.
 | An operator | to install, configure, upgrade or recover the platform | the [runbooks](runbooks/README.md), the [release notes](releases/README.md), the [CLI reference](reference/cli.md), [observability and service levels](architecture/observability-slo.md) |
 | A workflow author | to write and run a first workflow | the [quickstarts](quickstarts/README.md), the [workflow document reference](reference/workflow-document.md), the [guides](guides/README.md), the [glossary](reference/glossary.md) |
 | An SDK user | to serve activities from your own code | the [SDK contract](architecture/sdk-contract.md), the [SDK compatibility table](reference/sdk-compatibility.md), the [SDK runbook](runbooks/sdks.md), the shared semantics in [`sdks/SPEC.md`](../sdks/SPEC.md) |
-| A contributor | to change the platform | [`AGENTS.md`](../AGENTS.md), the [engineering guide](engineering/README.md), the [design docs](designs/README.md), the [architecture decision records](adr/README.md), the [test strategy](contributing/testing.md), the [traceability table](project/traceability.md) |
-| The owner | to see decisions, scope and releases | the [owner decisions](project/owner-decisions.md), the [roadmap](project/roadmap.md), the [parity assessment](verification/2026-11-11-parity-with-temporal-and-windmill.md), the [constitution](architecture/principles.md) and its [amendment records](governance/README.md) |
+| A contributor | to change the platform | [`AGENTS.md`](../AGENTS.md), the engineering guide, the design docs, the [architecture decision records](adr/README.md), the [test strategy](contributing/testing.md), the [traceability table](project/traceability.md) |
+| The owner | to see decisions, scope and releases | the [owner decisions](project/owner-decisions.md), the [roadmap](project/roadmap.md), the [parity assessment](verification/2026-11-11-parity-with-temporal-and-windmill.md), the [constitution](architecture/principles.md) and its amendment records |
 
 ## How the documents relate
 
@@ -71,11 +71,11 @@ flowchart TB
 ```
 
 - The **constitution** holds the principles. It changes only by a versioned amendment with a record in
-  [`governance/`](governance/README.md).
+  `governance/`.
 - An **architecture decision record** in [`adr/`](adr/README.md) says how a principle is met when the choice is hard to
   reverse.
-- A **design doc** in [`designs/`](designs/README.md) describes one feature: what it does, its plan and its tasks. Older
-  features keep the same content in [`../specs/`](../specs/README.md) (`spec.md`, `plan.md`, `tasks.md`) until they are
+- A **design doc** in `designs/` describes one feature: what it does, its plan and its tasks. Older
+  features keep the same content in `../specs/` (`spec.md`, `plan.md`, `tasks.md`) until they are
   converted. Each feature's decisions, gaps and open questions live in its `docs/specs/<feature>/research.md`.
 - The **contracts** under `../docs/specs/<feature>/contracts/` are what the code and the tests are held to.
 - **Runbooks**, **guides** and the **reference** describe what was built, for the people who run and use it.
@@ -114,15 +114,15 @@ Sources: [durable execution semantics](architecture/execution-semantics.md), the
 |---|---|
 | [`adr/`](adr/README.md) | Architecture decision records: one structural decision per file, numbered, with the options that lost |
 | [`architecture/`](architecture/README.md) | How the system is built: the overview, execution semantics, sagas, storage, security, the worker protocol, the SDK contract |
-| [`designs/`](designs/README.md) | Design docs: one feature per file, with its plan, its tasks and the record of its review |
-| [`engineering/`](engineering/README.md) | How this repository is built by people and agents: the design workflow, the architecture checks, agent configuration |
-| [`governance/`](governance/README.md) | The record of every constitution amendment (Sync Impact Reports) and the plans that change the repository's rules |
+| `designs/` | Design docs: one feature per file, with its plan, its tasks and the record of its review |
+| `engineering/` | How this repository is built by people and agents: the design workflow, the architecture checks, agent configuration |
+| `governance/` | The record of every constitution amendment (Sync Impact Reports) and the plans that change the repository's rules |
 | [`guides/`](guides/README.md) | Task-oriented guides for one capability, such as connecting an Apache Iceberg catalog |
 | [`quickstarts/`](quickstarts/README.md) | From nothing to a running workflow, in minutes |
 | [`reference/`](reference/README.md) | The REST API, the `sagat` command and the workflow document, generated from the code |
 | [`releases/`](releases/README.md) | Release notes, and the changes waiting for the next release |
 | [`runbooks/`](runbooks/README.md) | How to operate each part of the platform: settings, alerts, failures, recovery |
-| [`validation/`](validation/README.md) | The protocol for human acceptance and its results template |
+| `validation/` | The protocol for human acceptance and its results template |
 
 ## The files at the top of this folder
 
@@ -141,8 +141,8 @@ Sources: [durable execution semantics](architecture/execution-semantics.md), the
 
 ## The features
 
-Each feature has a number. A newer feature is described by a design doc in [`designs/`](designs/README.md); an older one
-by its specification in [`../specs/`](../specs/README.md). "Tasks ticked" counts the ticked boxes of its task list on
+Each feature has a number. A newer feature is described by a design doc in `designs/`; an older one
+by its specification in `../specs/`. "Tasks ticked" counts the ticked boxes of its task list on
 the `develop` branch: `tasks.md` for a specification, the design doc itself for a design. A ticked task names the
 evidence that closes it. "Its record says" quotes the status the feature's own document gives; where two documents
 disagree, see [Where the documents disagree](#where-the-documents-disagree).

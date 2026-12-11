@@ -9,15 +9,15 @@ summary: "How feature 017 is built, implementation plan — 017 database connect
 
 # Implementation plan — 017 database connections
 
-Status: Implemented and locally verified on 2026-10-17. Product scope and ADR-0035 approved by the user on 2026-10-16. See [verification.md](verification.md) for executed gates, reruns and limits.
+Status: Implemented and locally verified on 2026-10-17. Product scope and Architecture decision 0035 approved by the user on 2026-10-16. See [verification.md](verification.md) for executed gates, reruns and limits.
 
-Release 0.2.0 follows [ADR-0040](../../adr/ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) for the
+Release 0.2.0 follows [Architecture decision 0040](../../adr/ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md) for the
 implemented-subset checkpoint. General nesting and the eight open feature-014 tasks remain
 pending; publication capabilities, authority checks and required technical gates are unchanged.
 
 ## Architecture and dependency decisions
 
-The delivery extends features 001, 002, 003, 006, 007, 008, 009 and 011 in the bounded ways described in ADR-0035. It does not depend on merging the separate 013 proposal. Keep existing engine transitions and admission transactions; extend their validation and persisted bindings. Never run customer SQL in an API or scheduler process.
+The delivery extends features 001, 002, 003, 006, 007, 008, 009 and 011 in the bounded ways described in Architecture decision 0035. It does not depend on merging the separate 013 proposal. Keep existing engine transitions and admission transactions; extend their validation and persisted bindings. Never run customer SQL in an API or scheduler process.
 
 1. Add domain connection configuration, typed database operations and result cells. Canonical IR uses `type: database`, `connectionRef: {name, revision?}`, `operation: query|execute`, `statement`, typed `parameters` (literal or expression), and bounded `limits`. Convert to a reserved managed activity with typed operation metadata on the node, following the existing script specialization. Reject a caller-authored ordinary activity using the reserved name. Gate managed leasing and capability resolution independently of wildcard worker bindings.
 2. Keep logical secret names and ACLs. Add an explicit stored-value enum: local sealed envelope or OpenBao version reference; never disguise a remote reference as ciphertext. Add an async provider port alongside the synchronous local cipher. New managed writes use OpenBao; legacy values remain local until explicit migration. Adapt every existing consumer to async resolution before enabling new provider-backed secrets in management routes. No fallback after remote cutover.
@@ -66,7 +66,7 @@ Effective values are the minimum of request, namespace and deployment limits. Ze
 
 ## Delivery sequence and verification
 
-### Ad hoc and probe admission (T017-014/016)
+### Ad hoc and probe admission (Task 017-014/016)
 
 Retain one private immutable workflow/version per tenant, namespace, actor and canonical IR digest.
 Repeated identical submissions by the same actor reuse that definition, including at the workflow
@@ -103,7 +103,7 @@ See `tasks.md`. Each checkpoint records actual commands and outcomes in `verific
 
 Required release evidence: current tenant/ACL checks; crash before/after provider write and activation; concurrent rotation; provider outage with no fallback; legacy migration fence; connection revision pinning; ordinary-worker denial; query/write/cancellation/unknown outcome; result disclosure and canary checks; real browser save/probe/ad hoc flow; shared TypeScript/Go/Python/C#/Java conformance; bounded telemetry; production network/TLS profile and restore drill. Do not label pending tests successful.
 
-## Studio managed execution controls (T017-021/022)
+## Studio managed execution controls (Task 017-021/022)
 
 - Register the authored `database` node in the shared visual editor. Use the same
   connection reference, typed parameter JSON and finite limits contract as the SDKs.
@@ -124,7 +124,7 @@ Required release evidence: current tenant/ACL checks; crash before/after provide
   change, paginate rows/columns and bound cell previews. Preserve numeric JSON tokens
   using pinned lossless-json; reject unsafe authoring numbers before conversion.
 
-## Database policy governance (T017-008/009/010)
+## Database policy governance (Task 017-008/009/010)
 
 Use feature 009's existing operator quota grants and tenant/namespace quota settings for the
 nine operation limits, live catalog entries, namespace/tenant database leases and pending provider
@@ -149,7 +149,7 @@ count does not block edits, pause/delete, receipt replay or activation of a rese
 Lease capacity is checked only for new claims, not again against the already occupied slot during
 credential resolution. Tightened output bounds preserve unknown-write/manual-review handling.
 
-## Provider retirement and bounded cleanup (T017-005/024)
+## Provider retirement and bounded cleanup (Task 017-005/024)
 
 An operator cleanup command/CronJob uses the runtime database role and a separate OpenBao token.
 Keep current and four preceding logical versions, all live/manual-review attempt pins and a
@@ -174,7 +174,7 @@ provider; do not claim their count is bounded. Back up/restore them with OpenBao
 metadata while old workloads/requests could still resume. This refines retention, without changing
 logical provider authority or the immutable operation paths. Source: OpenBao KV v2 API semantics.
 
-## Existing consumer provider I/O (T017-006)
+## Existing consumer provider I/O (Task 017-006)
 
 Keep provider I/O outside ordinary worker run transactions, using a relevant metadata snapshot
 and final current authority/lease/cancellation/version recheck before audit/disclosure or output
@@ -192,7 +192,7 @@ the matching unexpired lease and unchanged secret versions before and after prov
 acknowledgement grants no new secret, blob or database capability. Complete and arbitrary failure
 reports retain the live cancellation fence, including cancellation during a blocked provider read.
 
-## Deployment and recovery profiles (T017-023/024)
+## Deployment and recovery profiles (Task 017-023/024)
 
 - Add the managed runner as its own Docker build target: nonroot, read-only root filesystem,
   dropped capabilities, finite memory/CPU/PID budgets and no platform/provider credentials.
@@ -252,7 +252,7 @@ The ordered barrier does not claim a reproduced three-party deadlock. Evidence:
 tasks/project-completion/evidence/managed-replay-prefix-20261018/.
 
 Rerun admission takes source identity KEY SHARE after existing receipt replay but before retained
-definition/catalog/active/payload admission (ADR-0039). Keep cleanup U SKIP LOCKED unchanged.
+definition/catalog/active/payload admission (Architecture decision 0039). Keep cleanup U SKIP LOCKED unchanged.
 Current reruns are unrelated roots and children have no rerun source; this is a writer invariant.
 Focused actual deadlock RED, corrected barrier, cancel/rollback and credential retention evidence:
 tasks/project-completion/evidence/rerun-source-identity-20261018.

@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # Public collection event waits — v0.3 checkpoint
 
-Refs: T014-014–017/040/043/044, FR-014-004/005/014/015/017. Existing accepted feature-014 scope;
+Refs: Task 014-014–017/040/043/044, Requirement 014-004/005/014/015/017. Existing accepted feature-014 scope;
 the eight canonical tasks remain open for nesting/capacity and final resource/release acceptance.
 
 The public collection body guard accepts `waitEvent` among its one-to-eight executable nodes,

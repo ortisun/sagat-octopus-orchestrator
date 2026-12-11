@@ -12,9 +12,9 @@ model: `scripts`, `script_versions`, `script_artifacts`, `script_build_jobs`, `s
 `script_executions`. Every table carries `tenant_id` and composite foreign keys, so the database refuses
 a reference across tenants. This feature adds one constraint change and three tables in a single additive
 migration `crates/infra-postgres/migrations/<next>_script_languages.{up,down}.sql`; the
-version number is allocated at implementation because parallel features share the sequence (G1213).
+version number is allocated at implementation because parallel features share the sequence (Gap 1213).
 
-Updated 2026-11-24: two migrations, reserved (confirmed 2026-11-26, OD-2026-11-24-310) as `20270323000000_script_languages` (everything below, and
+Updated 2026-11-24: two migrations, reserved (confirmed 2026-11-26, Owner decision 2026-11-24-310) as `20270323000000_script_languages` (everything below, and
 the registry capability CHECK widened `NOT VALID`) and `20270323000100_script_languages_validate` (validates
 that CHECK), following `20270118000000` and `20270118000100` of design 043 (research Gap 1213, Decision 1234).
 
@@ -24,11 +24,11 @@ that CHECK), following `20270118000000` and `20270118000100` of design 043 (rese
 |---|---|---|
 | `scripts` | `scripts_language_valid` becomes `CHECK (language IN ('typescript','python','csharp','go','java','bash','powershell','php','rust','python-data'))` | Dropped and re-added in one transaction; existing rows satisfy both; `python-data` rows can exist only once feature 024 enables it |
 | `script_versions`, `script_test_runs`, `script_executions` | none | `language` is copied from the script by the store; the domain `FromStr` is the guard, as today |
-| `script_artifacts` | none | Stays content-addressed and insert-once; provenance is per build, in `script_build_provenance` (D1227) |
+| `script_artifacts` | none | Stays content-addressed and insert-once; provenance is per build, in `script_build_provenance` (Decision 1227) |
 
 ## New table `script_build_provenance`
 
-One signed statement per build (D1227, architecture review S2). The artifact row is shared by every
+One signed statement per build (Decision 1227, architecture review S2). The artifact row is shared by every
 build that produces the same digest; the statement is not.
 
 | Column | Type | Constraint |
@@ -44,18 +44,18 @@ Primary key `(tenant_id, build_key)`. Inserted in the build-completion transacti
 NOTHING` (a repeated completion of the same build adds nothing); an `ALWAYS` trigger refuses update and
 delete. A version reaches its statement through its own `build_key`; a version finished from the
 build-key cache therefore shows the statement of the build it reused, which is accurate. Builds made
-before this feature have no row (G1217).
+before this feature have no row (Gap 1217).
 
 ## New table `script_runtime_policies`
 
 Updated 2026-11-24 (research Decision 1627): the namespace script policy document, its table and its
-endpoint are design 046's (Task T046-2). This section is kept as the requirement on the **language
+endpoint are design 046's (Task 046-2). This section is kept as the requirement on the **language
 section** of that document: its shape, bounds, revision and refusals below. If design 046's table carries
 the whole document, this feature adds no table of its own for the policy; the columns below then describe
 what that table must offer the language section.
 
 One current, revisioned policy document per namespace. A missing row means the deployment default
-(every built language enabled, the whole catalog allowed; O1201).
+(every built language enabled, the whole catalog allowed; Owner question 1201).
 
 | Column | Type | Constraint |
 |---|---|---|
@@ -94,7 +94,7 @@ admission points keep `FOR SHARE`.
 
 ## New table `script_runner_presence`
 
-Advisory evidence of what a runner of the tenant advertised recently (D1219). Never read by admission.
+Advisory evidence of what a runner of the tenant advertised recently (Decision 1219). Never read by admission.
 
 | Column | Type | Constraint |
 |---|---|---|
@@ -116,7 +116,7 @@ older than 24 hours. The database clock decides freshness: served means `seen_at
 - `sagat_app`: `SELECT, INSERT` on `script_build_provenance`; `SELECT, INSERT, UPDATE` on `script_runtime_policies` (no `DELETE`: the row is current
   state, a reset is an update); `SELECT, INSERT, UPDATE, DELETE` on `script_runner_presence`.
 - `crates/infra-postgres/storage-classification.json` gains: `script_runtime_policies.document` and
-  `updated_by` as `content` (tenant-authored configuration, ADR-0027); `script_build_provenance.envelope`
+  `updated_by` as `content` (tenant-authored configuration, Architecture decision 0027); `script_build_provenance.envelope`
   as `content` (like the SBOM), `build_key`, `artifact_digest` and `key_id` as `protected_system`; `script_runner_presence.languages`, `native_target`, `toolchains` and
   `runner_subject` as `protected_system` with their CHECK bounds as evidence. The manifest test against
   `pg_catalog` fails if any of them is missing.
@@ -134,7 +134,7 @@ older than 24 hours. The database clock decides freshness: served means `seen_at
   the version's build key and SBOM are the record.
 - **Provenance statement**: the DSSE envelope stored in `script_build_provenance`
   ([provenance.md](contracts/provenance.md)).
-- **Image-catalog runtime** (`python-data`, D1229): a runtime image whose catalog digest an artifact
+- **Image-catalog runtime** (`python-data`, Decision 1229): a runtime image whose catalog digest an artifact
   binds in `runtimeCatalog`; the catalog file and image belong to feature 024.
 
 ## Artifact bundles
@@ -155,7 +155,7 @@ PHP (v4, new; [schema](contracts/artifact-bundle-v4.schema.json)):
  "inputSchema":null,"language":"php","lockDigest":"sha256:…","outputSchema":null,"policy":"v1;…","runtimeCatalog":null,"v":4}
 ```
 
-`runtimeCatalog` is `null` for `php`. `python-data` (reserved, D1229) uses the same v4 shape with entry
+`runtimeCatalog` is `null` for `php`. `python-data` (reserved, Decision 1229) uses the same v4 shape with entry
 `main.py` and a non-null `runtimeCatalog` (`sha256:…` of the runtime image's catalog). Keys sorted, no
 whitespace, `digest = sha256(bytes)`, signed as in 005 (`tenant ‖ digest ‖ language`).
 
@@ -171,9 +171,9 @@ lockfile, toolchain, canonical policy and schemas, scoped to the tenant. Example
 
 ## Data this feature does not store
 
-The reserved host calls of FR-023-028 add no table, column or record here. A checkpoint's details are
+The reserved host calls of Requirement 023-028 add no table, column or record here. A checkpoint's details are
 held only in the runner's memory until the next heartbeat carries them, and are stored by feature 019
-(`step_checkpoints` in its draft); stream events are stored by feature 026 in its own log (ADR-0068).
+(`step_checkpoints` in its draft); stream events are stored by feature 026 in its own log (Architecture decision 0068).
 Retention and erasure of both are registered by their owners in 020's content-store registry (C8).
 Neither payload enters `script_executions`, the script log, audit or telemetry; only closed-label counts
 do (plan.md, Observability).
@@ -191,7 +191,7 @@ A policy has revisions `1, 2, …`; each update replaces the document. Presence 
 - An artifact's SBOM package set equals its version's lockfile package set; otherwise it was not signed.
 - A provenance row names exactly its build's artifact digest as subject and verifies with its `key_id`.
 - A `python-data` artifact never runs on a runtime whose catalog digest differs from its `runtimeCatalog`.
-- A script step whose artifact language is disabled in its namespace is never leased (D1226), except
+- A script step whose artifact language is disabled in its namespace is never leased (Decision 1226), except
   once by a lease transaction that read the policy before the disabling update committed; that attempt
   finishes (Decision 1235, Gap 1226).
 - A policy never names a language the platform does not build or a package outside the catalog.
@@ -215,9 +215,9 @@ there, and validate them in the second migration; the down migration of the firs
 row exists; otherwise drops the tables and restores the five-language constraint. Forward and refused
 rollback are tested with data present.
 
-Rollback is therefore binary-only (D1230). Every build after the upgrade writes a provenance row, so in
+Rollback is therefore binary-only (Decision 1230). Every build after the upgrade writes a provenance row, so in
 practice the schema is not rolled back: 0.2.0 binaries run against the migrated schema (they ignore the
 new tables) only while no new-language script exists; once one exists, a 0.2.0 control plane fails any
 script listing that contains it, because `language_of` in `crates/infra-postgres/src/scripts.rs` maps an
-unknown language to an internal store error (G1220). T023-063 records the observed behaviour of both
+unknown language to an internal store error (Gap 1220). Task 023-063 records the observed behaviour of both
 cases.

@@ -9,12 +9,12 @@ date: 2026-10-27
 
 Corrected 2026-11-24 ([research](research.md#corrections-and-decisions-of-2026-11-24)): detached timeouts are unknown
 outcomes, push requests never written are withdrawn, warm containers have two modes, insights count gated steps, and
-the columns of protocol 1.8 (`lease_capability_generation` and the marks of ADR-0099) are written by that design, not
+the columns of protocol 1.8 (`lease_capability_generation` and the marks of Architecture decision 0099) are written by that design, not
 by this one.
 
 Every table is tenant-keyed: the primary key starts with `tenant_id`, every foreign key is composite with the
 tenant (and the namespace where the parent has one), and every query filters by both. Migration timestamps are
-allocated at implementation (D1074; the newest migration on `develop` is `20270119000000_batch_purge` at 2026-11-24);
+allocated at implementation (Decision 1074; the newest migration on `develop` is `20270119000000_batch_purge` at 2026-11-24);
 slugs below. Grants are to the runtime role `sagat_app` in the same file. The
 runtime role takes no row locks; fences are transaction-scoped advisory locks (`pg_advisory_xact_lock[_shared]`)
 or existing `SECURITY DEFINER` functions. Storage classes refer to `crates/infra-postgres/storage-classification.json`
@@ -40,7 +40,7 @@ or existing `SECURITY DEFINER` functions. Storage classes refer to `crates/infra
 - Retiring an `INACTIVE` version is allowed only when `first_routed_at` is null (nothing can be pinned to it); such a
   version is deleted rather than kept as a tombstone, and its build id may register again.
 - `DRAINING`/`DRAINED` versions may become `RAMPING` or `CURRENT` again (a rollback); `RETIRED` is final and its
-  tombstone is never purged while the deployment exists (D1079).
+  tombstone is never purged while the deployment exists (Decision 1079).
 - `DRAINING` versus `DRAINED` is a sampled display state; retirement recomputes pins and leases exactly.
 - Every deployment has one `UNVERSIONED` pseudo-version row (`build_id = ''`), which starts `CURRENT` and counts as
   routed.
@@ -58,7 +58,7 @@ RUNNING [detached] ──timeout/max duration──► reconciliation or review 
 RUNNING [push] ──lease lapses──► reconciliation or review (LEASE_EXPIRED, an unknown outcome)
 ```
 
-Corrected 2026-11-24 (D019-004, D019-008): the draft sent a detached timeout to `RETRY_WAIT`, which feature 037 forbids for
+Corrected 2026-11-24 (Decision 019-004, Decision 019-008): the draft sent a detached timeout to `RETRY_WAIT`, which feature 037 forbids for
 an unknown outcome. Detach is refused on a provisional lease of protocol 1.8, so the `session` holder of the first
 transition above is always an acknowledged or unflagged lease.
 
@@ -90,7 +90,7 @@ Classification: `name` `protected_system` (bounded identifier). Grants: SELECT, 
 
 `(tenant_id, namespace_id, pattern)` PK, `deployment_id` FK. One row per pattern (≤256 per deployment). The PK makes
 identical patterns unique per namespace; prefix overlap (`payments.*` versus `payments.refund`) and overlap with push
-endpoint activities are checked by the application under the exclusive namespace dispatch-catalog fence (D1075),
+endpoint activities are checked by the application under the exclusive namespace dispatch-catalog fence (Decision 1075),
 which every claim takes shared. Grants: SELECT, INSERT, DELETE.
 
 ### `worker_deployment_versions`
@@ -134,9 +134,9 @@ Retention: deleted with the run. Grants: SELECT, INSERT, UPDATE.
 | `recorded_at` | timestamptz | coalescing reference |
 
 PK `(tenant_id, run_id, step_id)`; an upsert replaces the row only when `(attempt, holder_epoch, sequence)` is
-lexicographically greater than the stored triple (D1076), so a later attempt always wins and stale or out-of-order
+lexicographically greater than the stored triple (Decision 1076), so a later attempt always wins and stale or out-of-order
 beats are ignored. Classification: `details` **`content`** (charged to
-`tenant_content_bytes` by the ADR-0027 byte-accounting trigger, delta on overwrite). Retention: purged with the run's
+`tenant_content_bytes` by the Architecture decision 0027 byte-accounting trigger, delta on overwrite). Retention: purged with the run's
 payloads. Grants: SELECT, INSERT, UPDATE, DELETE.
 
 ### `step_ended_leases`
@@ -144,8 +144,8 @@ payloads. Grants: SELECT, INSERT, UPDATE, DELETE.
 `(tenant_id, run_id, step_id, attempt, generation)` PK; `lease_token_hash` bytea (32 bytes, the SHA-256 already
 stored for the lease), `ended_at`, `ended_by` (closed enum: `report`, `external_report`, `expiry`, `timeout`,
 `cancel`, `reclaim`). Inserted in the transaction that ends a lease that was ever detached or push-held and whose envelope was sent (the only
-leases a task token can name; a push lease withdrawn before its request was written is not retained, D019-008), so a later use of that token is answered `STALE_ATTEMPT` only after its secret
-matches, and every mismatch is `NOT_FOUND` (D1057). At most one row per ended attempt (≤ the step's `maxAttempts`).
+leases a task token can name; a push lease withdrawn before its request was written is not retained, Decision 019-008), so a later use of that token is answered `STALE_ATTEMPT` only after its secret
+matches, and every mismatch is `NOT_FOUND` (Decision 1057). At most one row per ended attempt (≤ the step's `maxAttempts`).
 Retention: deleted with the run. Grants: SELECT, INSERT, DELETE.
 
 ### `push_endpoints` and `push_endpoint_revisions`
@@ -159,7 +159,7 @@ revision)` PK, `kind` (`https`, `aws-lambda`), `target` (HTTPS URL ≤2,048 byte
 qualifier and region), `activities` text[] (≤256, exact names, none in a deployment, no reserved prefix),
 `auth_mode` (`signature-only`, `aws-sigv4`, `google-oidc`), `auth_secret` (logical secret name, never a value),
 `bound_by` (the principal whose `secret:use` bound the secret; the engine rechecks the secret's access list against it
-at each invocation, ADR-0025 precedent), `region` (`aws-lambda` only, `^[a-z]{2}(-[a-z]+)+-\d$`, equal to the ARN's
+at each invocation, Architecture decision 0025 precedent), `region` (`aws-lambda` only, `^[a-z]{2}(-[a-z]+)+-\d$`, equal to the ARN's
 region), `mode` (`sync`, `async`), `request_timeout_ms`, `max_concurrency`, `max_envelope_bytes`, `created_by`,
 `request_id` (idempotent create/update receipt), `created_at`. The Google audience is not stored: it is derived from
 the target's canonical origin. At most 1,000 revisions per endpoint; revisions are never pruned (the trigger refuses
@@ -171,7 +171,7 @@ dispatch-catalog fence).
 ### `script_warm_policies`
 
 `(tenant_id, namespace_id, artifact_digest, secret_set_digest)` PK; `revision`, `enabled`, `mode` (`prepared`, the
-default, or `reused`; added 2026-11-24, D019-009), `min_warm`, `max_warm`, `max_uses` (`reused` only; a CHECK keeps it
+default, or `reused`; added 2026-11-24, Decision 019-009), `min_warm`, `max_warm`, `max_uses` (`reused` only; a CHECK keeps it
 null for `prepared`), `max_idle_ms`, `max_lifetime_ms`, `residue_acknowledged_by`, `residue_acknowledged_at`,
 `acknowledgement_text_version` (the version of the risk statement accepted; required by a CHECK when `mode = 'reused'`),
 `updated_by`, `updated_at`. FK to the
@@ -185,7 +185,7 @@ policy's mode when the slot was granted), `limits_digest` (SHA-256 of the resour
 with; a run with other limits runs cold), `runner_subject`, `acquired_at`, `expires_at` (database clock, TTL ≤300 s,
 renewed by the runner), `served_runs` (a `prepared` slot is released after its one run). Inserted under the namespace and
 tenant warm advisory locks after counting live slots against `script_warm_containers`,
-`tenant_script_warm_containers` and the policy's `max_warm` (exact across runners, D1066). A runner serves a run in a
+`tenant_script_warm_containers` and the policy's `max_warm` (exact across runners, Decision 1066). A runner serves a run in a
 warm container only while that container's slot lease is live. Renewal returns `secret_version_digest`, the
 digest of the current versions of the declared secret set, which every warm-eligible lease also carries; the runner
 evicts a reused container on a mismatch before starting a process; a prepared container holds no secret before its
@@ -200,7 +200,7 @@ run, so the digest only matters for the run it serves. Grants: SELECT, INSERT, U
 
 `(tenant_id, namespace_id, subject_kind, subject)` PK; `subject_kind` in (`activity`, `version`, `endpoint`,
 `pool`); `subject` text ≤160 (activity name, version id, endpoint id, advertised pool label); `ready`, `gated` (steps waiting
-at a gate of feature 022, never counted in `ready`; added 2026-11-24, D019-006),
+at a gate of feature 022, never counted in `ready`; added 2026-11-24, Decision 019-006),
 `oldest_ready_seconds`, `leased`, `detached`, `pollers`, `last_poll_seconds`, `last_heartbeat_seconds`,
 `pinned_open_runs`, `flags` (closed set: `UNVERSIONED_IDLE`, `NO_POLLERS`, `PUSH_INELIGIBLE_BACKLOG`),
 `sampled_at`. At most 500 rows per namespace (monitor truncates by backlog). Written only by the leased monitor;
@@ -226,26 +226,26 @@ the runtime role writes it with a `DELETE` + `INSERT` per namespace per round. C
   advisory lock (exact `task_tokens` quota).
 - Expression index `steps_ready_priority_idx ON steps (tenant_id, namespace_id, activity, (coalesce(priority, 3)),
   ready_at) WHERE status = 'READY'`, built `CONCURRENTLY` in its own migration; claim queries use the same
-  expression verbatim. No stored generated column (it would rewrite `steps` under an exclusive lock, D1078).
+  expression verbatim. No stored generated column (it would rewrite `steps` under an exclusive lock, Decision 1078).
 - Partial index `steps_push_leases_idx ON steps (tenant_id, namespace_id, push_endpoint_id) WHERE lease_holder_kind =
   'push' AND status IN ('LEASED', 'RUNNING')`, built concurrently; the push claim counts active push leases through it
   under the tenant → namespace → endpoint push fences (bounded by the ceilings: at most 1,024 rows per tenant).
 
 Classification: `runs.fairness_key` is **`content`** (retained content, charged and purged with the run's payloads),
-with the ADR-0033 level recorded in `fairness_key_level`: an `{expr}` key takes the level of the input field it reads
+with the Architecture decision 0033 level recorded in `fairness_key_level`: an `{expr}` key takes the level of the input field it reads
 (`pii` when undeclared, which publication refuses), literal and start-option keys are `internal`. The raw key is
 shown only to `payload:read-internal` holders; everyone else, logs, the journal and insights see the digest, an
-HMAC-SHA-256 under a per-tenant key derived from the deployment's digest key (G1049, G1057).
+HMAC-SHA-256 under a per-tenant key derived from the deployment's digest key (Gap 1049, Gap 1057).
 
 ## Journal events (additive)
 
 `run.started` gains optional `dispatch {priority, fairness_key_digest, fairness_weight, versioning_behavior}` (the raw
-key stays on the run row, G1049); `run.deployment_pinned {deployment, build_id, source}`; `run.deployment_repinned
+key stays on the run row, Gap 1049); `run.deployment_pinned {deployment, build_id, source}`; `run.deployment_repinned
 {deployment, from, to, actor, reason}`; `step.leased` gains optional `dispatch_mode`, `deployment_build_id`,
 `push_endpoint`, `checkpoint {attempt, digest, size}`; `step.detached {attempt, generation, expires_at, max_until}`;
 ending events (`step.failed`, lease expiry, timeout) gain optional `checkpoint {digest, size}`. Detail keys are
 snake_case. Old readers ignore unknown fields; replay of old journals yields null dispatch attributes and no pins.
-A push request never written appends ADR-0098's existing `step.lease_withdrawn` (cause `NOT_SENT`); this feature adds
+A push request never written appends Architecture decision 0098's existing `step.lease_withdrawn` (cause `NOT_SENT`); this feature adds
 no event type for it. A detached timeout is an ending event with `failure_code = DETACHED_TIMEOUT`, which the reducer
 treats as an unknown outcome (added 2026-11-24). The
 reset rule of each event type (018's registry, coordinator decision C1) is listed in
@@ -256,14 +256,14 @@ and `run.deployment_repinned` are `REMATERIALIZE`, the others `COPY`.
 
 `step_checkpoints.details` and `runs.fairness_key` are tenant content. They are registered as content stores in
 020's content-store registry (coordinator decision C8): purged with the run's content under 020's retention and
-erasure rules, charged to `tenant_content_bytes` (ADR-0027), never exported by 020 sinks or archives except as
+erasure rules, charged to `tenant_content_bytes` (Architecture decision 0027), never exported by 020 sinks or archives except as
 structure.
 
 ## Time classes (028)
 
 Every new time column takes a class of 028's time-class catalog (`docs/specs/028-developer-tooling/data-model.md` §1,
 manifest `crates/infra-postgres/time-classification.json`, coordinator decision C13): `steps.detached_deadline` (the
-maximum detached duration, bounded by the attempt's deadline and the run deadline, D019-007) is `workflow_due`; detached-lease expiry
+maximum detached duration, bounded by the attempt's deadline and the run deadline, Decision 019-007) is `workflow_due`; detached-lease expiry
 (and therefore task-token validity, which ends with the lease), `step_checkpoints.recorded_at`,
 `script_warm_slots.expires_at`, `push_endpoints.breaker_open_until`, `worker_session_activity.*`,
 `namespace_dispatch_insights.sampled_at`, version timestamps and `step_ended_leases.ended_at` are `infrastructure`;
@@ -280,7 +280,7 @@ ceilings in [plan.md](design.md#finite-ceilings).
 
 Pins, checkpoints, ended-lease hashes and detached-attempt columns live and die with their run. Version rows that
 were ever routed, including their `RETIRED` tombstones, are kept until the deployment is deleted and never purged
-before (D1079); a version that was never routed is deleted (not tombstoned) when it is retired, so a credential that
+before (Decision 1079); a version that was never routed is deleted (not tombstoned) when it is retired, so a credential that
 registers many build ids cannot exhaust the bound, and version creation is rate-limited per deployment. At 1,000
 records a deployment refuses new versions with `QUOTA_EXCEEDED`. Warm slot leases are deleted when they expire or are
 released. Endpoint revisions are never pruned (at most 1,000 per endpoint) and go with the endpoint's namespace. Warm policies are deleted explicitly or with their namespace. Insights rows are

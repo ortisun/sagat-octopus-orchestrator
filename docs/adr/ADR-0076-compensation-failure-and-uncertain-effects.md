@@ -11,7 +11,7 @@ date: 2026-11-01
 
 **Status:** ACCEPTED 2026-11-01 for decisions 1–3, 5 and 7 (delivery 1). Decisions 4 and 6 (qualification) stay proposed until US04.
 **Decided by:** The product owner: S1-B/S2-B direction, then implementation and adoption authorized on 2026-11-01 (`docs/project/owner-decisions.md`, items 1 and 3).
-**Refines / supersedes:** Refines ADR-0004, ADR-0005, ADR-0010 and ADR-0030; no complete supersession
+**Refines / supersedes:** Refines Architecture decision 0004, Architecture decision 0005, Architecture decision 0010 and Architecture decision 0030; no complete supersession
 **Enforced by:** `crates/domain/tests/execution_properties.rs` (only succeeded originals enter a plan; no terminal run with an open compensation); `crates/domain/tests/sagas.rs` and `scoped_compensation.rs` (unknown-effect retry refused, `RECONCILIATION_NOT_FINAL`, stop/deadline keep review); `crates/domain/tests/legacy_replay.rs` (committed v0.1/v0.2 journals keep their meaning); `contract_rest_sagas_compensations` (409 `OUTCOME_UNRESOLVED` for every role); `integration_sagas_compensations` `stopping::*` and `review::*`; the six-SDK `compensation-safety` scenario; `crates/domain/tests/outcome_unknown_parity.rs` (domain, SQL and Studio code lists agree).
 
 ## Context
@@ -29,8 +29,8 @@ The owner approved the product direction, not runtime correctness or a financial
 ## Decision
 
 1. Compensation failure MUST default to authorized, audited human review. Cancellation/deadline
-   MUST preserve review across explicit sagas and scopes; O381 is answered accordingly. No new
-   scope policy fields are introduced; O380 remains deferred.
+   MUST preserve review across explicit sagas and scopes; Owner question 381 is answered accordingly. No new
+   scope policy fields are introduced; Owner question 380 remains deferred.
 2. Explicit published `fail` MAY end an explicit saga with `COMPENSATION_FAILED`. The platform
    retains terminal/step/history evidence, not a promised active post-terminal review queue.
    This terminal policy is for known permanent/non-retryable failure; it MUST NOT terminalize an
@@ -58,7 +58,7 @@ The owner approved the product direction, not runtime correctness or a financial
    Delivery 1 changes no wire shape (the behavior is documented in the canonical OpenAPI and workflow
    schema). Qualification contract, effect classification, publication/use authorization and
    revocation design remain required before US04 is implemented; this decision invents no gate.
-8. Committed history keeps its meaning (ADR-0030 §15). Journals written by v0.1/v0.2 replay
+8. Committed history keeps its meaning (Architecture decision 0030 §15). Journals written by v0.1/v0.2 replay
    unchanged, including the shapes the new rules no longer produce. The new rules are enforced
    where decisions are made (commands and planners), so an in-place upgrade from v0.2 continues
    in-flight runs. Rolling back to v0.2 is safe only before the first new decision is journaled.

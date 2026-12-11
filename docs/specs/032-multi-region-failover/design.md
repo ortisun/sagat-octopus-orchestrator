@@ -12,10 +12,10 @@ summary: "How feature 032 is built, multi-region replication and active-passive 
 Status: approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision 2026-11-24-1), not
 started. Until 2026-11-24 this line read "Proposed — not started".
 
-[ADR-0067](../../adr/ADR-0067-a-cell-has-one-writable-region-and-fails-over-by-a-fenced-epoch.md) (accepted
-2026-11-24). The gate "Implementation MUST NOT start before the owner answers O1560" is lifted: the owner answered it
+[Architecture decision 0067](../../adr/ADR-0067-a-cell-has-one-writable-region-and-fails-over-by-a-fenced-epoch.md) (accepted
+2026-11-24). The gate "Implementation MUST NOT start before the owner answers Owner question 1560" is lifted: the owner answered it
 (Owner decision 2026-11-24-2, constitution 5.0.0). Implementation starts after the constitution 5.0.0 amendment is
-merged, because the amendment is what admits it (Task T032-001).
+merged, because the amendment is what admits it (Task 032-001).
 
 ## Readiness against `develop` (2026-11-24)
 
@@ -26,14 +26,14 @@ line below disagree, this section is right.
 **Corrections.**
 
 1. **Governance.** The amendment is MAJOR (5.0.0), decided now, with the wording "one writable region per cell with
-   fenced failover (032)"; D1592's sequencing (the amendment after the evidence) and the "1.0.0 to 1.1.0" text are
-   overtaken. The drill report and the commit-latency benchmark (Task T032-063) are the release gate of this feature.
+   fenced failover (032)"; Decision 1592's sequencing (the amendment after the evidence) and the "1.0.0 to 1.1.0" text are
+   overtaken. The drill report and the commit-latency benchmark (Task 032-063) are the release gate of this feature.
    The constitution is 4.7.0 until the amendment merges; the transitional clause lets this spec, plan and tasks stand in
    for a design doc; tasks that depend on an owner decision now carry `Owner-gate:` lines.
 2. **Sequences.** "No sequence or identity column exists" is no longer true: `platform_requirement_history.id` is an
-   identity column (migration `20270113000000_instance_registry`). Decision D032-001: an identity column is allowed when its
+   identity column (migration `20270113000000_instance_registry`). Decision 032-001: an identity column is allowed when its
    values are never exported, never used as a cursor and never compared across an activation (an operator's history
-   ordered by time); the contract test of Task T032-009 lists such columns by name with that reason and fails on any
+   ordered by time); the contract test of Task 032-009 lists such columns by name with that reason and fails on any
    other.
 3. **Six SDKs.** The Rust SDK exists (feature 034): every "five SDKs" and every list of five languages means six,
    Rust included.
@@ -42,35 +42,35 @@ line below disagree, this section is right.
 5. **The instance registry (Architecture decision 0082) must be reconciled.** A passive process today fails to
    register on a read-only standby and answers the registry's `BINARY_CAPABILITY_MISSING` instead of `REGION_PASSIVE`;
    registry rows of the former region's processes replicate and look live for 30 s; the registry's census is the way to
-   know that every process is region-aware. Decision D032-002: the region check runs before the registry's serving gate
+   know that every process is region-aware. Decision 032-002: the region check runs before the registry's serving gate
    and `/v1/region` is exempt from both; a passive process skips the registry heartbeat; activation removes the serving
    rows of earlier epochs in its transaction; region-awareness is a registry capability `region-v1`, and `region-init`
    refuses while the census shows a live process without it (this replaces "replace every process before region-init"
-   by a check). New Tasks T032-065 to T032-067.
+   by a check). New Task 032-065 to Task 032-067.
 6. **More loops to gate by role.** The engine also runs the instance heartbeat, housekeeping, trigger schedules, the
-   schedule pass, the batch pass, the reset pass and the blob cleanup (`apps/execution-engine/src/lib.rs`). FR-032-005's
+   schedule pass, the batch pass, the reset pass and the blob cleanup (`apps/execution-engine/src/lib.rs`). Requirement 032-005's
    rule covers every loop that writes; schedules and batches are shard-scoped and so fenced by the epoch with the shards.
    The `secret-cleanup` CronJob opens the database as the runtime role and must carry `sagat.region`; the sandbox and
-   database runners do not open the platform's database and need no region identity. New Task T032-068.
+   database runners do not open the platform's database and need no region identity. New Task 032-068.
 7. **More replay paths.** About 25 store modules answer from a receipt or a duplicate (among them `business_ids.rs`,
    `batch.rs`, `execution/resets.rs`, the `capacity_*` modules, `scoped_leaf_finish.rs`, `approval_progress.rs`,
    `trigger_schedules.rs`, `declared_operations.rs`, `database_results.rs`, `managed_secrets.rs`,
    `execution/scoped_events.rs`). Design 048 does not add a write per replay (Architecture decision 0130 supersedes
-   ADR-0067's decision 6(b) and (d) in part): it never lets a commit's wait be cancelled (Requirement 048-012), and after
+   Architecture decision 0067's decision 6(b) and (d) in part): it never lets a commit's wait be cancelled (Requirement 048-012), and after
    a change of server identity, an unknown commit outcome or a read-only refusal a process serves nothing until its
-   registry confirmation, a waited write, has reached a standby (Requirement 048-013, Task T048-10). Task T032-058 builds
-   the cross-region quorum and ADR-0067's durability lease on that confirmation (the registry row's confirmed identity,
+   registry confirmation, a waited write, has reached a standby (Requirement 048-013, Task 048-10). Task 032-058 builds
+   the cross-region quorum and Architecture decision 0067's durability lease on that confirmation (the registry row's confirmed identity,
    renewed on a schedule), which replaces the `region_beacons` of `data-model.md`; a transaction must write a row for its
-   commit to wait, so D1590's `pg_current_xact_id()` alone would not wait. This feature uses design 048's reason
+   commit to wait, so Decision 1590's `pg_current_xact_id()` alone would not wait. This feature uses design 048's reason
    `DATABASE_UNCONFIRMED` (for its `DURABILITY_UNCONFIRMED`), its `SAGAT_DB_COMMIT_DEADLINE_MS` (for
-   `SAGAT_COMMIT_DEADLINE_MS`) and its commit (Task T048-7, for T032-024's guard); T032-009's contract test allows the
+   `SAGAT_COMMIT_DEADLINE_MS`) and its commit (Task 048-7, for Task 032-024's guard); Task 032-009's contract test allows the
    unlogged `server_incarnation` by name, which holds no state of record.
 8. **In-region high availability is now design 048's reference topology.** The HA manager (CloudNativePG or Patroni)
-   owns `synchronous_standby_names`; this feature MUST NOT set it by hand (D1591's manual setting is replaced). Gap
-   G1585: CloudNativePG replica clusters and Patroni standby clusters stream asynchronously, so `sync_quorum` across
+   owns `synchronous_standby_names`; this feature MUST NOT set it by hand (Decision 1591's manual setting is replaced). Gap
+   Gap 1585: CloudNativePG replica clusters and Patroni standby clusters stream asynchronously, so `sync_quorum` across
    regions needs one HA cluster stretched across the regions (Patroni with an etcd of three regions, or CloudNativePG on
-   a Kubernetes cluster that spans them); Task T032-003's harness decides which reference it uses and records the gap's
-   answer. Design 048 relies on the HA manager's failover quorum for in-region promotion (its Requirement 048-001); FR-032-010's verification of the highest synchronous flush position stays this feature's.
+   a Kubernetes cluster that spans them); Task 032-003's harness decides which reference it uses and records the gap's
+   answer. Design 048 relies on the HA manager's failover quorum for in-region promotion (its Requirement 048-001); Requirement 032-010's verification of the highest synchronous flush position stays this feature's.
 9. **Rolling upgrades follow design 053** (split from design 048 on 2026-11-25). This feature's migration is expand-only (inert lease triggers, a down that
    refuses once a cell is initialized); the epoch-aware behaviour waits for the `region-v1` capability (item 5).
 10. **Journal partitioning (design 049) and the epoch column.** `run_events.region_epoch` is added on the partitioned
@@ -78,24 +78,24 @@ line below disagree, this section is right.
     and `infra/dr/journal_digest.sql` read across partitions; the bucket-maintenance function of 049 runs only in the
     active region. Recorded in both task lists.
 11. **Other code facts.** Span ids are computed in `crates/telemetry/src/span.rs` (`event_span_id`), not in the
-    application; the admin listener is plain HTTP, so the peer probe over verified TLS (D1598) is new work; the
+    application; the admin listener is plain HTTP, so the peer probe over verified TLS (Decision 1598) is new work; the
     notification transport may be NATS or Redis Streams (Architecture decision 0069), so "each region uses its own NATS"
     means its own selected transport; the operator CLI may use flags (`schedule-trigger-handover` does); the time
-    classification file of feature 028 does not exist yet, so Task T032-006 records its entries in this feature's
+    classification file of feature 028 does not exist yet, so Task 032-006 records its entries in this feature's
     research until it does.
 12. **Cursors that carry an epoch.** Step logs (design 041, approved) page by `(stored_xid, sequence)`; after a lossy
     activation transaction ids can be reused, so the step-log cursor carries the epoch too (Architecture decision 0067,
-    decision 9). New Task T032-069. Feature 026's cursor `<epoch>.<offset>` uses "epoch" for its own stream generation;
-    Decision D032-003: 032's region epoch is a separate component, and feature 026's build adds it (gap G1586 until then).
+    decision 9). New Task 032-069. Feature 026's cursor `<epoch>.<offset>` uses "epoch" for its own stream generation;
+    Decision 032-003: 032's region epoch is a separate component, and feature 026's build adds it (Gap 1586 until then).
 13. **Hot-path budget.** Changes under `crates/infra-postgres/` select `integration_claim_transition_efficiency`; the
     epoch default on every journal row and the epoch predicate in the fence are recorded in that budget in the change
-    that adds them (Task T032-054).
+    that adds them (Task 032-054).
 
-**Decisions taken on 2026-11-24.** O1560 answered by the owner (Owner decision 2026-11-24-2); ADR-0067 accepted
-(delegate, Owner decision 2026-11-24-4, Owner decision 2026-11-24-507); O1561 and O1562 as recommended (delegate, Owner
+**Decisions taken on 2026-11-24.** Owner question 1560 answered by the owner (Owner decision 2026-11-24-2); Architecture decision 0067 accepted
+(delegate, Owner decision 2026-11-24-4, Owner decision 2026-11-24-507); Owner question 1561 and Owner question 1562 as recommended (delegate, Owner
 decision 2026-11-20-6, Owner decisions 2026-11-24-508 and 2026-11-24-509); the five unticked items of
 `checklists/requirements.md` accepted as they stand (delegate, Owner decision 2026-11-24-4, Owner decision
-2026-11-24-510); D032-001 to D032-003 and gaps G1585 and G1586 in `research.md`.
+2026-11-24-510); Decision 032-001 to Decision 032-003 and Gap 1585 and Gap 1586 in `research.md`.
 
 **Dependencies, built or not.** Built: 001 to 012 (010 included), 016, 017 (OpenBao), 034 (Rust SDK). Mostly built: 014,
 018 (with the registry), 033, 037. Not built: 019, 020, 021, 022, 025, 026, 028, 029, 030, 031, 036; the keys and cursors
@@ -104,29 +104,29 @@ New and needed first: design 048 (in-region topology and the waited replay).
 
 **Build slices**, in order (each mergeable alone, single-region behaviour unchanged until a cell is initialized):
 
-1. Foundation and observe-only: T032-002 to T032-017, with T032-065 to T032-068. Needs design 048's topology and the
+1. Foundation and observe-only: Task 032-002 to Task 032-017, with Task 032-065 to Task 032-068. Needs design 048's topology and the
    constitution 5.0.0 merge.
-2. Planned switchover and the fence: T032-018 to T032-022 and T032-059.
-3. Unplanned failover and durability: T032-023 to T032-029, T032-058 (on design 048's Task T048-7) and T032-062. The
-   riskiest slice; it proves G1578.
-4. Work after a failover, server side: T032-030 to T032-033, T032-035 to T032-037, T032-061 and T032-069; then the
-   clients: T032-034 (Studio), T032-038 and T032-039 (six SDKs).
-5. Placement: T032-040 to T032-044, in parallel after slice 1.
-6. The drill and the benchmark: T032-045 to T032-047 and T032-063 (the release gate).
-7. Reconciliation: T032-048 and T032-049.
-8. Polish: T032-050 to T032-057.
+2. Planned switchover and the fence: Task 032-018 to Task 032-022 and Task 032-059.
+3. Unplanned failover and durability: Task 032-023 to Task 032-029, Task 032-058 (on design 048's Task 048-7) and Task 032-062. The
+   riskiest slice; it proves Gap 1578.
+4. Work after a failover, server side: Task 032-030 to Task 032-033, Task 032-035 to Task 032-037, Task 032-061 and Task 032-069; then the
+   clients: Task 032-034 (Studio), Task 032-038 and Task 032-039 (six SDKs).
+5. Placement: Task 032-040 to Task 032-044, in parallel after slice 1.
+6. The drill and the benchmark: Task 032-045 to Task 032-047 and Task 032-063 (the release gate).
+7. Reconciliation: Task 032-048 and Task 032-049.
+8. Polish: Task 032-050 to Task 032-057.
 
-T032-060 (tombstones downstream) and T032-064 (change data capture) stay parked behind features 020 and 021.
+Task 032-060 (tombstones downstream) and Task 032-064 (change data capture) stay parked behind features 020 and 021.
 
 *Note (2026-11-26):* constitution 5.0.0 is merged (`81e87775`); the Delivery Constraints row of the Constitution
-Check below reads against its "Regions" bullet, whose evidence gate is Task T032-063.
+Check below reads against its "Regions" bullet, whose evidence gate is Task 032-063.
 
 
 ## Summary
 
 A cell keeps one writable PostgreSQL primary in its active region and physical replicas in one or two
 standby regions. A region epoch, recorded in the cell's database and advanced only by an operator's
-activation, says which region may act; the ADR-0020 fence and the singleton leases carry it, and
+activation, says which region may act; the Architecture decision 0020 fence and the singleton leases carry it, and
 activation invalidates everything granted under the previous epoch in one transaction. Processes in a
 standby region run in a passive role that refuses work with a typed reason. The platform never elects,
 forwards or merges: the operator (or the HA manager) promotes, the platform verifies, records, fences,
@@ -145,7 +145,7 @@ activation. RPO and RTO are measured by a region drill and stay benchmark criter
 **Language/Version**: Rust stable pinned by `rust-toolchain.toml`; TypeScript (Studio); the five SDKs.
 
 **Primary Dependencies**: existing only — Tokio, Axum, tonic, SQLx, reqwest (in `infra-egress`),
-`object_store` (in `infra-blobstore`). No new crate, no consensus library (D1562, D1584).
+`object_store` (in `infra-blobstore`). No new crate, no consensus library (Decision 1562, Decision 1584).
 
 **Storage**: PostgreSQL with physical streaming replication across regions (operator-provided);
 S3-compatible buckets per region with provider replication; NATS JetStream per region.
@@ -162,7 +162,7 @@ development and the drill.
 
 **Performance Goals**: none promised. Benchmark criteria: commit/start latency p50/p95/p99 and
 transitions per second for `sync_quorum` and `async` at injected round-trip times of 2, 20 and 80 ms;
-RTO components; RPO per scenario (SC-032-011).
+RTO components; RPO per scenario (Success criterion 032-011).
 
 **Constraints**: one writable authority per cell; no forwarding; activation is an operator action;
 additive contracts; single-region deployments unchanged.
@@ -176,15 +176,15 @@ These are design checks, not implementation approvals or test results.
 
 | Principle | Before research | After design | Evidence / future gate |
 |---|---|---|---|
-| I — durable atomic transitions, fencing | Pass | Pass | Activation is one transaction (FR-032-007); epoch in the existing fence (FR-032-006); no acknowledgment after a cancelled replication wait or through a replay or read path (FR-032-009); epoch enforced by the database (FR-032-006); T032-020, T032-021, T032-023, T032-024, T032-058, T032-059 |
-| II — pure domain, inward dependencies | Pass | Pass | Pure role and transition rules in `crates/domain/src/region.rs`; clients only in `infra-*`; no new crate; T032-005, T032-054 |
-| III — at-least-once effects, honest compensation | Pass | Pass | No exactly-once claim; lost work and phantom effects stated (G1562); unknown outcomes reconciled; T032-030, T032-032 |
-| IV — pinned versions, five SDKs, additive contracts | Pass | Pass | Runs keep their versions; OpenAPI/AsyncAPI/proto additive; five-SDK scenarios; T032-038, T032-039, T032-050 |
-| V — isolation, tenant boundary, secrets | Pass | Pass | Region data has no tenant data; placement tenant-scoped; commands print no payload/secret; peer probe on verified TLS only; T032-040, T032-048, T032-053 |
-| VI — OTel, audit, typed errors | Pass | Pass | History row in the same transaction; tenant fan-out; fixed-label metrics; reasons over existing codes; T032-015, T032-016, T032-035 |
-| VII — inbox/outbox, redeliverable events | Pass | Pass | Dedupe across epochs; republish with stable ids; reconciler re-hints in the new region; T032-030, T032-031 |
-| VIII — failure tests, honest benchmarks | Pass | Pass | Region loss mid-commit, partition, duplicates, timeout/signal race, lost broker, failed compensation, restart; drill report with environment; T032-023..032, T032-045..047 |
-| Delivery Constraints — single region with HA (5.0.0: Regions) | **Justified (amendment required)**; Pass since 5.0.0 | **Justified (amendment required, after evidence)**; Pass since 5.0.0, production gated on the same evidence | the owner may accept the direction (O1560); ADR-0067 `Accepted`, ADR-0009's "Superseded in part" line and the constitution amendment of D1583 wait for the drill report and the commit-latency benchmark (D1592, T032-063); active-active stays out of scope. 2026-11-24: amended in 5.0.0 (Owner decision 2026-11-24-2); the row now reads **Pass** against the "Regions" bullet, whose production gate is the same evidence |
+| I — durable atomic transitions, fencing | Pass | Pass | Activation is one transaction (Requirement 032-007); epoch in the existing fence (Requirement 032-006); no acknowledgment after a cancelled replication wait or through a replay or read path (Requirement 032-009); epoch enforced by the database (Requirement 032-006); Task 032-020, Task 032-021, Task 032-023, Task 032-024, Task 032-058, Task 032-059 |
+| II — pure domain, inward dependencies | Pass | Pass | Pure role and transition rules in `crates/domain/src/region.rs`; clients only in `infra-*`; no new crate; Task 032-005, Task 032-054 |
+| III — at-least-once effects, honest compensation | Pass | Pass | No exactly-once claim; lost work and phantom effects stated (Gap 1562); unknown outcomes reconciled; Task 032-030, Task 032-032 |
+| IV — pinned versions, five SDKs, additive contracts | Pass | Pass | Runs keep their versions; OpenAPI/AsyncAPI/proto additive; five-SDK scenarios; Task 032-038, Task 032-039, Task 032-050 |
+| V — isolation, tenant boundary, secrets | Pass | Pass | Region data has no tenant data; placement tenant-scoped; commands print no payload/secret; peer probe on verified TLS only; Task 032-040, Task 032-048, Task 032-053 |
+| VI — OTel, audit, typed errors | Pass | Pass | History row in the same transaction; tenant fan-out; fixed-label metrics; reasons over existing codes; Task 032-015, Task 032-016, Task 032-035 |
+| VII — inbox/outbox, redeliverable events | Pass | Pass | Dedupe across epochs; republish with stable ids; reconciler re-hints in the new region; Task 032-030, Task 032-031 |
+| VIII — failure tests, honest benchmarks | Pass | Pass | Region loss mid-commit, partition, duplicates, timeout/signal race, lost broker, failed compensation, restart; drill report with environment; Task 032-023..032, Task 032-045..047 |
+| Delivery Constraints — single region with HA (5.0.0: Regions) | **Justified (amendment required)**; Pass since 5.0.0 | **Justified (amendment required, after evidence)**; Pass since 5.0.0, production gated on the same evidence | the owner may accept the direction (Owner question 1560); Architecture decision 0067 `Accepted`, Architecture decision 0009's "Superseded in part" line and the constitution amendment of Decision 1583 wait for the drill report and the commit-latency benchmark (Decision 1592, Task 032-063); active-active stays out of scope. 2026-11-24: amended in 5.0.0 (Owner decision 2026-11-24-2); the row now reads **Pass** against the "Regions" bullet, whose production gate is the same evidence |
 
 ## Project Structure
 
@@ -288,7 +288,7 @@ preflight → epoch N+1 → endpoints flipped → `region-divergence-report` if 
 ### In-region failover inside a multi-region cell
 
 Feature 010's procedure stays (promote the in-region synchronous standby; epoch unchanged, the active
-region does not change). It keeps RPO 0 only if the quorum always includes the in-region standby (D1591)
+region does not change). It keeps RPO 0 only if the quorum always includes the in-region standby (Decision 1591)
 or if the promoted standby first reaches the highest flush LSN reported by any synchronous standby; the
 replication monitor reports which holds (`region_inregion_rpo_guaranteed`).
 
@@ -327,7 +327,7 @@ when no engine of the new region holds anything (they are passive), so it meets 
 | `allowedRegions` at namespace creation | `namespace:create` | validated against the cell |
 | Studio region panel | `ops:read` | read-only |
 | Divergence report, re-ingest | platform operator | owner role on the current authority, a read-only role on the former primary |
-| Peer probe answer | none: it reads `GET /region` on the peer's admin listener (internal network, like `/metrics`) | verified TLS to operator-configured URLs; answers cell, region, role, epoch only (D1598) |
+| Peer probe answer | none: it reads `GET /region` on the peer's admin listener (internal network, like `/metrics`) | verified TLS to operator-configured URLs; answers cell, region, role, epoch only (Decision 1598) |
 
 ## Finite ceilings
 
@@ -362,28 +362,28 @@ bytes, `events_per_second`) apply to re-ingest.
 
 | Failure | Expected outcome | Proven by |
 |---|---|---|
-| Active region lost after COMMIT sent, before acknowledgment (`sync_quorum`) | commit durable in the standby or absent; the client's keyed retry gets the original result or creates it once | T032-023 |
-| Partition during synchronous wait, statement timeout or cancel fires | no acknowledgment; `UNAVAILABLE` unknown outcome; local-only commit discarded by rewind | T032-023, T032-024 |
-| Former primary restarts while commits wait | locally committed, absent in the new authority; the barrier never completes there, so it serves nothing; reported by divergence report | T032-023, T032-058, T032-048 |
-| Keyed replay, inbox duplicate, worker `already_applied`, status read in the former region after a cancelled wait | replay/duplicate answers wait for their own quorum-waited commit (never sent during the partition); reads stop with `DURABILITY_UNCONFIRMED` when the lease lapses; negative controls acknowledge and fail | T032-023, T032-058 |
-| Epoch-unaware binary in the standby region after promotion | no lease (trigger), no write (role default read-only) | T032-059 |
-| In-region failover inside a two-region cell | zero acknowledged loss under D1591's rule; reported not guaranteed otherwise | T032-062 |
-| Key fingerprint differs in the target region | blocking keys refuse activation; others warn and are recorded | T032-061 |
-| Lost journal tail re-used by new events | sink receives `run_tombstone` before the run's first new-epoch record; follower whose sequence replicated is not reset | T032-033, T032-060 |
-| Async loss window | counted against the ledger; listed by divergence report | T032-028, T032-048 |
-| Crash in the middle of `region-activate` | nothing changed (one transaction); retry with the same expected epoch | T032-020 |
-| Activation run twice | second refused `EPOCH_CONFLICT` | T032-020 |
-| Replica with a pre-activation lease snapshot | fenced by epoch and generation; negative control fails without the check | T032-021 |
-| Worker reports a lease the authority lacks | `STALE_ATTEMPT`; step re-run with the same idempotency key | T032-030 |
-| Duplicate webhook / connector re-read / outbox republish | inbox `DUPLICATE`; same delivery ids; no second run | T032-030 |
-| Timeout and signal racing across a failover | the authority's first commit wins; the other is an audited no-op | T032-030 |
-| Lost broker delivery (former region's NATS gone) | reconciler re-hints ready work in the new region | T032-031 |
-| Compensation in flight at the loss; compensation that keeps failing | retried in the new region with the same key; manual review persists | T032-032 |
-| Engine restart during fan-out; control plane restart during drain | fan-out resumes idempotently; drain state is durable | T032-056 |
-| Missing replicated blob | retryable within grace, `BLOB_LOST` after; digest never bypassed | T032-036 |
-| OpenBao snapshot older than the database | credential resolution fails closed, typed | T032-037 |
-| Peer reports a higher epoch | `SUPERSEDED` within one interval; never re-activates | T032-027 |
-| Quota/ceiling exhaustion (fan-out batch, report rows, re-ingest, residency entries) | refused before work, typed | T032-055 |
+| Active region lost after COMMIT sent, before acknowledgment (`sync_quorum`) | commit durable in the standby or absent; the client's keyed retry gets the original result or creates it once | Task 032-023 |
+| Partition during synchronous wait, statement timeout or cancel fires | no acknowledgment; `UNAVAILABLE` unknown outcome; local-only commit discarded by rewind | Task 032-023, Task 032-024 |
+| Former primary restarts while commits wait | locally committed, absent in the new authority; the barrier never completes there, so it serves nothing; reported by divergence report | Task 032-023, Task 032-058, Task 032-048 |
+| Keyed replay, inbox duplicate, worker `already_applied`, status read in the former region after a cancelled wait | replay/duplicate answers wait for their own quorum-waited commit (never sent during the partition); reads stop with `DURABILITY_UNCONFIRMED` when the lease lapses; negative controls acknowledge and fail | Task 032-023, Task 032-058 |
+| Epoch-unaware binary in the standby region after promotion | no lease (trigger), no write (role default read-only) | Task 032-059 |
+| In-region failover inside a two-region cell | zero acknowledged loss under Decision 1591's rule; reported not guaranteed otherwise | Task 032-062 |
+| Key fingerprint differs in the target region | blocking keys refuse activation; others warn and are recorded | Task 032-061 |
+| Lost journal tail re-used by new events | sink receives `run_tombstone` before the run's first new-epoch record; follower whose sequence replicated is not reset | Task 032-033, Task 032-060 |
+| Async loss window | counted against the ledger; listed by divergence report | Task 032-028, Task 032-048 |
+| Crash in the middle of `region-activate` | nothing changed (one transaction); retry with the same expected epoch | Task 032-020 |
+| Activation run twice | second refused `EPOCH_CONFLICT` | Task 032-020 |
+| Replica with a pre-activation lease snapshot | fenced by epoch and generation; negative control fails without the check | Task 032-021 |
+| Worker reports a lease the authority lacks | `STALE_ATTEMPT`; step re-run with the same idempotency key | Task 032-030 |
+| Duplicate webhook / connector re-read / outbox republish | inbox `DUPLICATE`; same delivery ids; no second run | Task 032-030 |
+| Timeout and signal racing across a failover | the authority's first commit wins; the other is an audited no-op | Task 032-030 |
+| Lost broker delivery (former region's NATS gone) | reconciler re-hints ready work in the new region | Task 032-031 |
+| Compensation in flight at the loss; compensation that keeps failing | retried in the new region with the same key; manual review persists | Task 032-032 |
+| Engine restart during fan-out; control plane restart during drain | fan-out resumes idempotently; drain state is durable | Task 032-056 |
+| Missing replicated blob | retryable within grace, `BLOB_LOST` after; digest never bypassed | Task 032-036 |
+| OpenBao snapshot older than the database | credential resolution fails closed, typed | Task 032-037 |
+| Peer reports a higher epoch | `SUPERSEDED` within one interval; never re-activates | Task 032-027 |
+| Quota/ceiling exhaustion (fan-out batch, report rows, re-ingest, residency entries) | refused before work, typed | Task 032-055 |
 
 ## Observability
 
@@ -417,14 +417,14 @@ bytes, `events_per_second`) apply to re-ingest.
 - Migration `<ts>_region_authority` (timestamp assigned at implementation, after every migration present
   then) is additive: authority, history, placements, fan-out pair, beacons and key fingerprints;
   `region_epoch` on `scheduler_shards` and `engine_leases` (default 0) and on `run_events` (default 0, then
-  default `sagat_region_epoch()`); the lease triggers of D1593 (inert while no authority row exists);
+  default `sagat_region_epoch()`); the lease triggers of Decision 1593 (inert while no authority row exists);
   grants; append-only triggers; storage-classification and 028 time-classification entries. The down
   migration refuses while `region_history` has rows (its audit must not be dropped by a rollback); a
   rollback of the code is a rollback of the binaries.
 - With no authority row every new path is inert (role `UNCONFIGURED`), so engines of the previous version
-  and this one run together on a single-region cell exactly as ADR-0020 D243 allows.
+  and this one run together on a single-region cell exactly as Architecture decision 0020 Decision 243 allows.
 - `region-init` sets `ALTER ROLE sagat_app SET default_transaction_read_only = on` in its transaction;
-  from then on only processes that identify their region and epoch can write or take leases (D1593). No
+  from then on only processes that identify their region and epoch can write or take leases (Decision 1593). No
   operator flag. The chart also refuses to render region values with an image older than this feature.
 - OpenAPI grows (new paths, an optional field, a header, a parameter, reasons); AsyncAPI grows (one
   message, one enum value); `worker.proto` grows (trailer values, optional response fields) at the next
@@ -434,9 +434,9 @@ bytes, `events_per_second`) apply to re-ingest.
 
 | Decision | Cost | Simpler alternative rejected because |
 |---|---|---|
-| Amend the single-region Delivery Constraint | governance change | keeping one region leaves G250/G251 open and makes regional loss a restore-from-backup event |
+| Amend the single-region Delivery Constraint | governance change | keeping one region leaves Gap 250/G251 open and makes regional loss a restore-from-backup event |
 | Epoch in the fence plus activation invalidation | one column read in an existing row read | generation bump alone works but hides provenance and leaves replicated memberships to expire slowly |
-| Commit guard for `sync_quorum` | a client-side deadline and a statement-timeout exemption on COMMIT | relying on the server statement timeout acknowledges local-only commits (D1566) |
+| Commit guard for `sync_quorum` | a client-side deadline and a statement-timeout exemption on COMMIT | relying on the server statement timeout acknowledges local-only commits (Decision 1566) |
 | Peer probe | an internal HTTP client and a loop | operator fencing alone leaves a healed former region acting until someone notices |
 | Tenant home cell | no cross-cell tenant | namespace-level cells need a cross-cell directory, i.e. a second authority |
 | Durability lease and quorum-waited replays | one small commit per process per refresh; a commit per replay | guarding only COMMIT lets replays, duplicates and reads acknowledge local-only work (review Blocking 1) |
@@ -446,15 +446,15 @@ bytes, `events_per_second`) apply to re-ingest.
 ## Delivery sequence
 
 1. Foundation: domain rules, migration, ports/adapters, role watcher, configuration, schema contract test.
-2. US01: passive/draining behaviour, `/v1/region`, `region-init|status`, monitor, alerts, chart.
-3. US02: drain/undrain, planned activation transaction, epoch fence, switchover e2e, runbook.
-4. US03: commit guard, unplanned activation with preflight and attestation, peer probe, degradation,
+2. User story 032-01: passive/draining behaviour, `/v1/region`, `region-init|status`, monitor, alerts, chart.
+3. User story 032-02: drain/undrain, planned activation transaction, epoch fence, switchover e2e, runbook.
+4. User story 032-03: commit guard, unplanned activation with preflight and attestation, peer probe, degradation,
    partition and region-loss-mid-commit faults, rejoin.
-5. US04: duplicates, lost broker, compensation, follower reset (server, Studio, SDKs), fan-out and notice,
+5. User story 032-04: duplicates, lost broker, compensation, follower reset (server, Studio, SDKs), fan-out and notice,
    blob grace and verifier, five-SDK conformance.
-6. US05: placement view, residency, topology validation, routing manifest, Studio.
-7. US06: region drill, benchmark, report.
-8. US07: divergence report, re-ingest.
+6. User story 032-05: placement view, residency, topology validation, routing manifest, Studio.
+7. User story 032-06: region drill, benchmark, report.
+8. User story 032-07: divergence report, re-ingest.
 9. Polish: canonical contract merge, docs, reviews, runtime-role sweep, gates.
 
 ## Verification plan
@@ -465,4 +465,4 @@ region, filesystem blob stores with a controllable replicator, a TCP proxy for R
 (`tests/support/wan.rs`). Docker may be unavailable on a developer machine; the harness uses the
 PostgreSQL server binaries named by `PGBIN`, as `infra/dr/drill.sh` does. The drill and benchmark run on a
 stated environment and report every failure; a criterion that fails stays failed in the report.
-Independent read-only security and correctness reviews before declaring the feature done (T032-052).
+Independent read-only security and correctness reviews before declaring the feature done (Task 032-052).

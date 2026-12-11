@@ -51,5 +51,5 @@ candidates. Stop guards apply to root and path-local execution. Full replay and 
 must agree; no event may carry a policy result that the reducer treats differently.
 
 No qualification entity is implemented in delivery 1. Eventual immutable qualification content and
-current scoped authority require the US04 evidence gate in [plan](design.md). Do not persist a fake
+current scoped authority require the User story 037-04 evidence gate in [plan](design.md). Do not persist a fake
 approved row or accept an undeclared qualification/purity property as an escape hatch.

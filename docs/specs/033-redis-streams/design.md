@@ -27,8 +27,8 @@ Redis library async/TLS features are pinned through Cargo.lock; image pinned in 
 
 Constitution: PG transactions/inbox/outbox remain authoritative; no domain Redis/JSON/framework
 imports; at-least-once effects; existing gRPC/wire semantics; namespace policy/secrets/audit;
-closed errors/OTel metrics; actual crash/duplicate/outage evidence. ADR-0069 extends transport choice
-and ADR-0025 destinations, while retaining the established defaults and transaction boundaries.
+closed errors/OTel metrics; actual crash/duplicate/outage evidence. Architecture decision 0069 extends transport choice
+and Architecture decision 0025 destinations, while retaining the established defaults and transaction boundaries.
 
 Implementation sequence: specification/contracts → failing adapter/config/domain tests → first
 real internal Redis path → callback domain/API/storage path → real guarded publisher/recovery →

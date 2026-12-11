@@ -46,7 +46,7 @@ unknown prefixes/whole queries, module shadowing/import aliases, ordinary wrappe
 
 ## Verification checkpoint, 2026-10-27
 
-Refs: T014-043, FR-014-015/017. The initial migrated-catalog gate passed32/fail1
+Refs: Task 014-043, Requirement 014-015/017. The initial migrated-catalog gate passed32/fail1
 (14.15s harness/14.16s command), reporting17 unresolved parent/qualified predicate sites.
 No grant or ALLOWED exception was added. New lexer regressions genuinely passed10/fail2
 (0.00s/29.67s) for omitted qualified nesting and an unknown nested call. The initial correction

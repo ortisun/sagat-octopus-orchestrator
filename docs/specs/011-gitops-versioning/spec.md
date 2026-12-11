@@ -73,13 +73,13 @@ Maintain Git pipelines, auditing, immutable versions and safe deployment of work
 
 ## Functional Requirements
 
-- **FR-011-001**: The system MUST implement WorkflowDraft, ImmutableWorkflowVersion, immutable ScriptVersion and dependency digests.
-- **FR-011-002**: The system MUST create a declarative Git-friendly manifest and a CLI for validate, diff, export, publish, promote and rollback.
-- **FR-011-003**: The system MUST apply optimistic concurrency control on drafts and approval policies for prod publish.
-- **FR-011-004**: The system MUST allow versioned routing by namespace and event trigger with compatibility rules.
-- **FR-011-005**: The system MUST record an audit trail of authorship, review, approval, publisher, digest and reason.
+- **Requirement 011-001**: The system MUST implement WorkflowDraft, ImmutableWorkflowVersion, immutable ScriptVersion and dependency digests.
+- **Requirement 011-002**: The system MUST create a declarative Git-friendly manifest and a CLI for validate, diff, export, publish, promote and rollback.
+- **Requirement 011-003**: The system MUST apply optimistic concurrency control on drafts and approval policies for prod publish.
+- **Requirement 011-004**: The system MUST allow versioned routing by namespace and event trigger with compatibility rules.
+- **Requirement 011-005**: The system MUST record an audit trail of authorship, review, approval, publisher, digest and reason.
   Repeating a committed publication request with its original idempotency key MUST return the committed version, even after the draft changes. Recovery MUST retain tenant and permission checks and MUST NOT move the active pointer, publish the new draft, or append a second publication audit entry. A different key does not republish a final request.
-- **FR-011-006**: The system MUST block removal of artifacts used by active Runs until a safe retention policy is in place.
+- **Requirement 011-006**: The system MUST block removal of artifacts used by active Runs until a safe retention policy is in place.
 
 ## Edge Cases
 
@@ -99,10 +99,10 @@ Maintain Git pipelines, auditing, immutable versions and safe deployment of work
 
 ## Success Criteria (measurable)
 
-- **SC-011-001:** V2→V3 with a suspended V2 run resumes correctly; rollback only affects new runs.
-- **SC-011-002:** 100% of scenarios US01..US04 pass in a reproducible automated suite.
-- **SC-011-003:** no violation of the Constitution gates and no silent loss of persisted state.
-- **SC-011-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
+- **Success criterion 011-001:** V2→V3 with a suspended V2 run resumes correctly; rollback only affects new runs.
+- **Success criterion 011-002:** 100% of scenarios User story 011-01..US04 pass in a reproducible automated suite.
+- **Success criterion 011-003:** no violation of the Constitution gates and no silent loss of persisted state.
+- **Success criterion 011-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
 
 ## Key Entities
 
@@ -133,10 +133,10 @@ Requirements `FR-011-###` and criteria `SC-011-###` must be mapped to tasks and 
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. Published definitions using new capabilities and operation disclosure policies are immutable and each run pins its immutable workflow version and capability requirements. Continuation keeps the same version; rollback disables new starts but retains compatible readers/workers for live runs using those capabilities. Existing root-workflow and publication approval semantics remain unchanged.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical
@@ -144,4 +144,4 @@ contracts, migration/replay, tenant/fault tests and applicable five-SDK evidence
 feature-014 release gates; existing feature behavior stays supported.
 ## Approved dependent delivery: database connections
 
-Feature [017](../017-database-connections/spec.md) and [ADR-0035](../../adr/ADR-0035-database-connections-and-managed-execution.md) were approved on 2026-10-16. Its [plan](../017-database-connections/design.md) defines the bounded extension to shared contracts, admission/leases, effects, SDKs, Studio, telemetry, secret-provider/security and immutable revisions. Existing transactional, tenant and general payload-inspection guarantees remain binding. Track implementation and new runtime evidence in feature 017; this dependency note does not mark its requirements complete.
+Feature [017](../017-database-connections/spec.md) and [Architecture decision 0035](../../adr/ADR-0035-database-connections-and-managed-execution.md) were approved on 2026-10-16. Its [plan](../017-database-connections/design.md) defines the bounded extension to shared contracts, admission/leases, effects, SDKs, Studio, telemetry, secret-provider/security and immutable revisions. Existing transactional, tenant and general payload-inspection guarantees remain binding. Track implementation and new runtime evidence in feature 017; this dependency note does not mark its requirements complete.

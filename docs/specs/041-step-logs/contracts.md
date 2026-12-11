@@ -7,10 +7,10 @@ date: 2026-11-15
 
 # Contracts of feature 041 (step logs)
 
-What T041-3 copies into `contracts/worker.proto` (and its six SDK copies) and into
+What Task 041-3 copies into `contracts/worker.proto` (and its six SDK copies) and into
 `contracts/openapi.yaml`. It is part of the design
 [docs/specs/041-step-logs/design.md](design.md) (section 1 and section 5 say why; this file says
-what). After T041-3 merges, the contract files are the authority and this file is not edited again except to record a
+what). After Task 041-3 merges, the contract files are the authority and this file is not edited again except to record a
 change that a later task makes to them.
 
 Conventions read in the code: enums start with `PREFIX_UNSPECIFIED = 0` (`worker.proto`, for example
@@ -23,9 +23,9 @@ no `Error.code` value.
 
 ## 1. gRPC, protocol minor 1.7
 
-Revised on 2026-11-19 (D041-090, OD-2026-11-19-1, design section 2a): an attempt's last records ride on its report as a
+Revised on 2026-11-19 (Decision 041-090, Owner decision 2026-11-19-1, design section 2a): an attempt's last records ride on its report as a
 `StepLogCarry`; `AppendStepLogs` carries the records of a running attempt and no final mark, so its fields 11 and 12 are
-reserved. Minor 1.7 is not released, so the change is made in place; T041-3 copies this text.
+reserved. Minor 1.7 is not released, so the change is made in place; Task 041-3 copies this text.
 
 Added to `service WorkerService`:
 
@@ -168,13 +168,13 @@ counts only, so that a printed `CompleteStepRequest` or `FailStepRequest` shows 
 
 ## 2. REST
 
-Four operations, each tagged `x-planned: '041'` by T041-3 and switched to `x-implemented: '041'` by the task that serves
-it (T041-11 for the first two, T041-12, T041-30). Path parameter `RunId` as every run route.
+Four operations, each tagged `x-planned: '041'` by Task 041-3 and switched to `x-implemented: '041'` by the task that serves
+it (Task 041-11 for the first two, Task 041-12, Task 041-30). Path parameter `RunId` as every run route.
 
 ### `GET /runs/{runId}/logs` (`listRunLogs`, tag Runs)
 
-Needs `run:read`, `run:logs:read` and the namespace's PII reveal grant, in every namespace (design FR-041-013,
-OD-2026-11-16-8).
+Needs `run:read`, `run:logs:read` and the namespace's PII reveal grant, in every namespace (design Requirement 041-013,
+Owner decision 2026-11-16-8).
 Parameters: `Cursor`, `Limit`, and
 
 | Name | Schema | Meaning |
@@ -248,7 +248,7 @@ StepLogStream:
 
 Items of `source = worker` are the workers' attempt logs; the marker streams of script attempts are not listed there.
 `ended` means the attempt's carry recorded its final mark; `ended_without_final` means the attempt's lease is gone and no final mark was
-stored (design FR-041-017); `open` otherwise. For `source = script` the item is a row of `script_executions` of the run, read under the same rule as FR-041-022;
+stored (design Requirement 041-017); `open` otherwise. For `source = script` the item is a row of `script_executions` of the run, read under the same rule as Requirement 041-022;
 its `state` comes from the execution: `expired` once the execution's expiry has passed, `ended` before, whether or not
 its marker was written or deleted.
 
@@ -270,9 +270,9 @@ A `: ping` comment every 15 seconds otherwise. The caps are those of `streamRunC
 
 Needs `run:logs:delete` (admin). Optional `stream` (uuid, of this run). Response `204` with no body, so the answer says
 nothing about how many streams the run has. Every delete is audited as `run.logs_deleted` with the number of streams it
-changed, 0 when they were already deleted (ADR-0085 decision 9).
+changed, 0 when they were already deleted (Architecture decision 0085 decision 9).
 
-### `getScriptExecution` and `listScriptExecutions` (FR-041-022)
+### `getScriptExecution` and `listScriptExecutions` (Requirement 041-022)
 
 `ScriptExecution` gains an optional `logWithheld: boolean`. For a caller who may not read the run's step logs, `log` is
 `""`, `logTruncated` is `false` and `logWithheld` is `true`; `ScriptExecutionSummary.logTruncated` is `false` for the
@@ -281,20 +281,20 @@ change stated in both descriptions and the release notes.
 
 ### `recordScriptExecution` (the script runner's report)
 
-Unchanged. The script marker is keyed on the execution the report creates (design section 7, D041-060), so the runner
+Unchanged. The script marker is keyed on the execution the report creates (design section 7, Decision 041-060), so the runner
 sends nothing new.
 
 ### `Quota.resource` and `QuotaResourceName`
 
-Gain `tenant_step_log_bytes` (ADR-0027 Amendment of 2026-11-15), `step_log_attempt_records`, `step_log_attempt_bytes` and
+Gain `tenant_step_log_bytes` (Architecture decision 0027 Amendment of 2026-11-15), `step_log_attempt_records`, `step_log_attempt_bytes` and
 `step_log_retention_days` (definitions in `data-model.md`). The `Quota` description's rule that lowering a limit does
 not erase retained content holds for them as for every resource: a stream keeps the retention it was created with.
 The `used` description gains one absence: `tenant_step_log_bytes` has no `used` unless the caller holds `run:logs:read`
-(D041-066) and the PII reveal grant in every namespace of the tenant (D041-133, "Hide it without the grant",
-OD-2026-11-20-19, which closes gap G041-018). Without both, the item keeps its resource, limit, source and ceiling and
+(Decision 041-066) and the PII reveal grant in every namespace of the tenant (Decision 041-133, "Hide it without the grant",
+Owner decision 2026-11-20-19, which closes Gap 041-018). Without both, the item keeps its resource, limit, source and ceiling and
 gains `usageWithheld: true`, so the caller sees that the quota exists, not its live usage (fail-closed: one namespace
 without the grant withholds it). The grant and the usage are read in one snapshot, so a view whose read runs after a
-revoke commits never shows `used` (D041-141). `usageWithheld` is absent for every other resource and when `used` is
+revoke commits never shows `used` (Decision 041-141). `usageWithheld` is absent for every other resource and when `used` is
 shown.
 
 ### Error table
@@ -310,7 +310,7 @@ shown.
 | Tail caps | 429 | `RATE_LIMITED` | `STREAMS_GLOBAL`, `STREAMS_PER_SUBJECT`, `STREAMS_PER_TENANT` |
 | Database unavailable | 503 | `UNAVAILABLE` | none |
 
-This feature adds no `details.reason` either: the read switch of the 2026-11-15 text is gone (D041-069).
+This feature adds no `details.reason` either: the read switch of the 2026-11-15 text is gone (Decision 041-069).
 
 ## 3. Ends of a read
 
@@ -320,7 +320,7 @@ read sees the run finished and the cursor has no `end`, the read ends its transa
 puts it in the cursor it returns. A read whose cursor has `end` answers `complete: true` (the tail sends `event: end`)
 when the run is finished, `pg_snapshot_xmin(pg_current_snapshot()) > end` in the reading statement, and the request's scan
 ended because no row below the horizon was left in the index range it reads (neither the page limit nor the 5,000-row
-bound stopped it), whether or not any row matched; an `end` in a cursor of a run that is not finished is ignored. This is D1958 of feature 018
+bound stopped it), whether or not any row matched; an `end` in a cursor of a run that is not finished is ignored. This is Decision 1958 of feature 018
 (`crates/infra-postgres/src/batch.rs:453-459, 654-656`), applied to the run's terminal transition (design section 5).
 
 The Studio's `followLogs()` falls back to polling `listRunLogs` from `nextCursor` and stops when `complete` is true.
@@ -351,15 +351,15 @@ its carry is lost with it, and the stream, if any, shows "ended without its fina
 but its output or failure code held a declared secret, or its output did not fit, the carry is recorded as a final mark
 with no line (`ended`). A carry that found a step-log lock taken is skipped (`contended`) and leaves no final mark.
 
-## Changes recorded after T041-3
+## Changes recorded after Task 041-3
 
-- 2026-11-20 (the approval run of the revision, decisions D041-129 and D041-133): the stream item's `ceiling` loses
+- 2026-11-20 (the approval run of the revision, Decision 041-129 and Decision 041-133): the stream item's `ceiling` loses
   `tenant_quota_busy`, and the busy loss is reported in a field of its own, `notStoredReason` (`service_busy`); the
   `Quota` item gains `usageWithheld`, and `used` of `tenant_step_log_bytes` needs the PII reveal grant in every
   namespace of the tenant besides `run:logs:read`. Both the planned `openapi.yaml` and the Studio's `schema.d.ts` carry
   it (edited by hand; `npm run api` was not run: no `node_modules` in `frontend/apps/studio`).
 
-- 2026-11-19 (T041-3, security and correctness reviews of the build): `deleteRunLogs` declares `400` and `422` as
+- 2026-11-19 (Task 041-3, security and correctness reviews of the build): `deleteRunLogs` declares `400` and `422` as
   `listRunLogs` does, and its `stream` says that another stream is `404`; the descriptions of `ScriptExecution.log`,
-  `logWithheld` and `ScriptExecutionSummary.logTruncated` say they are planned by T041-29 and not served yet.
+  `logWithheld` and `ScriptExecutionSummary.logTruncated` say they are planned by Task 041-29 and not served yet.
 

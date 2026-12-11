@@ -8,13 +8,13 @@ date: 2026-10-12
 # Worker task streaming completion contract
 
 Status: **Implemented and verified; five-SDK integration, comparative measurement and clean-consumer packages recorded** (2026-10-12).
-Traces: NFR-006-PERF, NFR-006-SEC/DUR/OBS/COMP, FR-006-001/003/005/006,
-FR-001-003/007, FR-002-003/004/008. Decision:
-[ADR-0029](../../adr/ADR-0029-worker-task-streams-spend-finite-receive-credit.md).
+Traces: NFR-006-PERF, NFR-006-SEC/DUR/OBS/COMP, Requirement 006-001/003/005/006,
+Requirement 001-003/007, Requirement 002-003/004/008. Decision:
+[Architecture decision 0029](../../adr/ADR-0029-worker-task-streams-spend-finite-receive-credit.md).
 
 Feature 001 owns the canonical protobuf/authentication boundary and feature 002 owns durable claim
 admission. Both are approved dependencies for this feature-006 completion. This document defines
-the shared behavior before five SDK implementations are assigned; it does not itself close G125.
+the shared behavior before five SDK implementations are assigned; it does not itself close Gap 125.
 
 ## Wire contract
 
@@ -25,7 +25,7 @@ Add to the existing service, without removing or renumbering anything:
 rpc StreamTasks(PollTasksRequest) returns (stream PollTasksResponse);
 ```
 
-- Registration offers/accepts protocol `1.4` using ADR-0015's existing minor negotiation. The server
+- Registration offers/accepts protocol `1.4` using Architecture decision 0015's existing minor negotiation. The server
   keeps serving every old accepted minor. A streaming call using a session negotiated below 1.4 is
   refused with the existing `UNSUPPORTED_PROTOCOL` classification before a lease is granted.
 - The request carries the same worker/session identity and bearer metadata as a poll. The new method
@@ -137,7 +137,7 @@ buffer, no lease is acknowledged by a transport read, and external effects remai
   Defend against a server emitting more than the remaining credit or local capacity: accept only
   bounded valid work, cancel the receive, record a closed diagnostic and, from protocol 1.8, hand the
   excess leases back with `TASK_NOT_STARTED` (`sdks/SPEC.md` §6.2; at most eight hand-backs on their way at once); below
-  1.8 they lapse (D006-080).
+  1.8 they lapse (Decision 006-080).
   Never grow an unbounded queue of handlers or concatenate all frames.
 - Normal filled EOF may reopen immediately if capacity remains. Underfilled termination obeys the
   positive retry hint with existing jitter and the host's bounded wait rules; task completion can
@@ -225,7 +225,7 @@ server and SDKs, not five isolated unit-test results.
 
 ## Leases that never reach a host
 
-Decisions D006-001 to D006-018, D006-030 to D006-039 and D006-080 to D006-093 of [`research.md`](research.md); ADR-0098. A committed lease that no host received used to be
+Decision 006-001 to Decision 006-018, Decision 006-030 to Decision 006-039 and Decision 006-080 to Decision 006-093 of [`research.md`](research.md); Architecture decision 0098. A committed lease that no host received used to be
 left to lapse; since feature 037 a lapse of an `Activity` opens a review for work that never ran. The rules:
 
 1. **The server withdraws what it knows it did not send.** A lease is *handed to the transport* when `TaskBody::poll_next`
@@ -235,31 +235,31 @@ left to lapse; since feature 037 a lapse of an `Activity` opens a review for wor
    sent into a closed queue, and of a unary poll whose handler is dropped before it returns.
 2. **The producer is told to stop, never aborted in a claim.** The run transaction it is in finishes (it is bounded by the
    store's timeouts); if that transaction wrote nothing but its leases and its consumer is gone when it reaches its commit,
-   it is rolled back instead, and nothing is leased (D006-092); the claim leases no further run once its consumer is gone; nothing more is
+   it is rolled back instead, and nothing is leased (Decision 006-092); the claim leases no further run once its consumer is gone; nothing more is
    queued; what it holds goes to the withdrawal. The producer and the unary claim run on the tracker a graceful shutdown
-   waits for (D006-035, D006-036).
+   waits for (Decision 006-035, Decision 006-036).
 3. **A withdrawal is fenced.** One transaction per run, under the run lock; it acts only on a step that is still `LEASED` with
    the generation and lease-token hash the server issued. It appends `step.lease_withdrawn` (`node`, `attempt`, `generation`,
    `cause`: `NOT_SENT` or `NOT_STARTED`), clears the lease, returns the step to `READY` and sets its attempt back by one, so
    the next lease reuses that attempt number with the next generation. A fence that does not hold changes nothing and is
    counted (`worker_leases_undelivered_total{cause, outcome="fence_missed"}`). One attempt is withdrawn at most four times
-   (D006-031); the fifth is counted `capped`. At most a quarter of the engine's pool withdraws at once (D006-038).
+   (Decision 006-031); the fifth is counted `capped`. At most a quarter of the engine's pool withdraws at once (Decision 006-038).
 4. **Only when every live process honours it.** The engine withdraws only while the requirement `lease-withdrawal-v1` is
-   recorded for control planes and engines (instance-capability registry, ADR-0082; `control-plane capability-activate
+   recorded for control planes and engines (instance-capability registry, Architecture decision 0082; `control-plane capability-activate
    lease-withdrawal-v1`). Until then the lease lapses as before and `worker_leases_undelivered_total{cause, outcome="lapsed"}`
    counts it. The requirement cannot be removed once a journal holds the event; `SAGAT_LEASE_WITHDRAWAL=off` stops an engine
-   writing new withdrawals (D006-032).
-5. **A host of 1.8 or later hands back what it drops** (`sdks/SPEC.md` §6.2; below 1.8 the lease lapses, D006-080): `FailStep` with `TASK_NOT_STARTED`, retryable, before any
+   writing new withdrawals (Decision 006-032).
+5. **A host of 1.8 or later hands back what it drops** (`sdks/SPEC.md` §6.2; below 1.8 the lease lapses, Decision 006-080): `FailStep` with `TASK_NOT_STARTED`, retryable, before any
    handler of the task runs; a handler that raises the code has it rewritten by its SDK. The server withdraws it (cause
    `NOT_STARTED`) only when the session that holds the lease negotiated 1.8 or later, the requirement is recorded, the step
-   is still `LEASED` and the cap is not reached (D006-030). On a fleet that does not withdraw (the requirement not recorded,
-   the switch off) it records nothing and answers `STALE_ATTEMPT`, and the lease lapses (D006-089); otherwise it is an
+   is still `LEASED` and the cap is not reached (Decision 006-030). On a fleet that does not withdraw (the requirement not recorded,
+   the switch off) it records nothing and answers `STALE_ATTEMPT`, and the lease lapses (Decision 006-089); otherwise it is an
    ordinary failure with the host's `retryable` flag, never an unknown outcome.
    At 1.8 ("Delivery acknowledgement (protocol 1.8)" below) the reservation is read from the lease, not from the session; it is
    honoured only while `delivery-acknowledgement-v1` is recorded, for a lease claimed after that recording on the current database
    server; and a lease that has not run (still `LEASED`, no capability served) is withdrawn on its hand-back whether or not it was
    acknowledged, also after its expiry. A 1.8 hand-back refused for a reason of the fleet records nothing and answers
-   `STALE_ATTEMPT`, as D006-089 does, so the lease lapses (Decision 006-067, Architecture decision 0145).
+   `STALE_ATTEMPT`, as Decision 006-089 does, so the lease lapses (Decision 006-067, Architecture decision 0145).
 6. **What is not covered.** A frame lost on the wire after it was handed to the transport, and a lost unary answer, still
    lapse (Gap 006-001) when unflagged; for a lease flagged at 1.8 delivery acknowledgement closes it (next section). A process that stops between a claim and its withdrawal leaves
    the lease to lapse (Gap 006-002); a flagged lease is provisional and is withdrawn at its own earlier deadline instead.
@@ -357,12 +357,12 @@ messages (19 to 22, and 6).
 ### The hand-back at 1.8
 
 Architecture decision 0098, as amended by its build reviews (its decisions 5, 7 and 8; Decision 006-030 to Decision 006-039 and
-D006-080 to D006-093 on its branch; restated in round 15), holds the server's rule as built: below 1.8 a host hands nothing back
-and a dropped lease lapses (D006-080); a `TASK_NOT_STARTED` withdraws the lease (cause `NOT_STARTED`, no attempt consumed, no
+Decision 006-080 to Decision 006-093 on its branch; restated in round 15), holds the server's rule as built: below 1.8 a host hands nothing back
+and a dropped lease lapses (Decision 006-080); a `TASK_NOT_STARTED` withdraws the lease (cause `NOT_STARTED`, no attempt consumed, no
 review) only from a session that reserves the code, while `lease-withdrawal-v1` is recorded and the engine's switch is on, the
 step is `LEASED` to this unexpired lease with the issued fence, and the attempt's withdrawals are under four; from such a session
 on a fleet that does not withdraw (the requirement not recorded, the switch off) it records nothing and answers `STALE_ATTEMPT`,
-so the lease lapses (D006-089); otherwise (the step no longer `LEASED` to the lease, the cap reached, a session below 1.8) it is an
+so the lease lapses (Decision 006-089); otherwise (the step no longer `LEASED` to the lease, the cap reached, a session below 1.8) it is an
 ordinary failure, the attempt spent, the flag the host sent honoured, never a review. This design adds:
 
 - **The reservation is read from the lease.** The claim writes `lease_hand_back_generation` when the claiming session was accepted
@@ -595,7 +595,7 @@ session upsert sets it from the registration, so one that does not decline clear
   not marked, the flag is false, and `worker_lease_marks_skipped_total{reason}` counts it with the first reason that holds, in this
   order: `not_activated`, `requirement_missing`, `switch_off`, `declined`, `flagged_before`, `short_deadline`. Like
   `worker_lease_marks_total`, it is incremented only after the claim's transaction commits, so a run's transaction rolled back
-  because its consumer went before the commit (D006-092) moves neither counter (round 15).
+  because its consumer went before the commit (Decision 006-092) moves neither counter (round 15).
 - No statement assigns a column of the marks from a value it read earlier. The allowed forms are: the claim's, in SQL conditioned
   on a new lease (the stored `generation` differs from the one written), never on a bound flag alone; the engine's other statements
   keep them (`ELSE` the column) or clear them with the lease; the acknowledgement sets `lease_acknowledged_at = clock_timestamp()`
@@ -714,7 +714,7 @@ Task 006-055 itemises.
 **Test seams** (round 15). Every seam this design adds for its tests is either behind the `test-support` feature of
 `sagat-application`, which `test_support_errors` of `scripts/check-architecture.py` keeps out of every dependency but
 `[dev-dependencies]`, or a probe whose builder method joins the list that `test_probe_errors` refuses to see called in a production
-source (D006-093): the adapter's hook that reads `synchronous_commit` back, the per-connection counter's hook for the conformance
+source (Decision 006-093): the adapter's hook that reads `synchronous_commit` back, the per-connection counter's hook for the conformance
 assertion, the raised compiled minor of the tests (as `hand_back_ceiling` is raised), and any barrier in `AcknowledgementTx`.
 Task 006-049 adds a negative case of each check.
 
@@ -998,7 +998,7 @@ within 200 ms; with a 30 s time-to-live the attempts after a 15 s promotion are 
   `false`), which leave its sums by cause and outcome unchanged; `worker_leases_expired_total{mark}` uses the same `mark` values,
   since the journal does not record that a lapsed lease had been acknowledged (Gap 006-046); `worker_lease_marks_total`, incremented
   after the claim that marked commits, the denominator of the ratios below; `worker_lease_marks_skipped_total{reason}`, incremented
-  after the claim's commit too, so a claim rolled back for a consumer gone before its commit (D006-092) moves neither.
+  after the claim's commit too, so a claim rolled back for a consumer gone before its commit (Decision 006-092) moves neither.
 - **One meaning of `outcome`** (round 15). The `outcome` of `worker_leases_undelivered_total` says why a withdrawal was or was not
   written, never what followed. `lapsed`: none was written because something the fleet or the session must provide is missing (a
   requirement not recorded, the lease claimed before the current recording of `delivery-acknowledgement-v1` or on another server

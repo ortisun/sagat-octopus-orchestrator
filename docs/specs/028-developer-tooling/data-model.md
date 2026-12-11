@@ -67,7 +67,7 @@ epoch 0, offset 0 ──advance(step stop | target | jump)──▶ epoch n+1, o
 |---|---|---|---|
 | `git_repository_bindings` | `(tenant_id, id)` | `namespace_id`, `head_revision`, `state` (`ACTIVE`, `PAUSED`, `DELETED`), `pause_reason` (closed code), `consecutive_dead`, `last_imported_commit`, `last_reconciled_at`, `last_probe_at`, `last_probe_outcome` (closed), `review_required` (boolean or null: what the latest probe read from the provider), `created_by`, `created_at`, `updated_at` | `UNIQUE (tenant_id, namespace_id) WHERE state <> 'DELETED'` (one per namespace); FK `(tenant_id, namespace_id)`; deferred FK from `(tenant_id, id, head_revision)` to a committed revision |
 | `git_binding_revisions` | `(tenant_id, binding_id, revision)` | `settings jsonb` (closed schema: provider, apiBaseUrl, repository, branch, manifestDir, auth `{kind, appId?, installationId?, privateKeySecret?, tokenSecret?}`, webhookSecret, outboundPolicy, inboundPolicy, reconcileIntervalSeconds — secret **names** only), `actor`, `request_id`, `created_at` | immutable (`ENABLE ALWAYS` trigger); `UNIQUE (tenant_id, actor, request_id)` receipt; settings size `CHECK` ≤ 8 KiB |
-| `git_sync_documents` | `(tenant_id, binding_id, workflow_id)` | `path`, `status` (closed set of FR-028-036), `base_digest bytea` (32), `base_commit text`, `last_export_id`, `last_import_id`, `draft_revision_written`, `updated_at` | FK workflow `(tenant_id, workflow_id)` |
+| `git_sync_documents` | `(tenant_id, binding_id, workflow_id)` | `path`, `status` (closed set of Requirement 028-036), `base_digest bytea` (32), `base_commit text`, `last_export_id`, `last_import_id`, `draft_revision_written`, `updated_at` | FK workflow `(tenant_id, workflow_id)` |
 | `git_sync_exports` | `(tenant_id, id)` | `binding_id`, `binding_revision`, `kind` (`WORKFLOW`, `RESYNC`), `workflow_id` (null for `RESYNC`), `activation_id`, `state` (`PENDING`, `LEASED`, `RECORDED`, `SUPERSEDED`, `DEAD`), `attempt`, `lease_token_hash`, `lease_expires_at`, `next_attempt_at`, `rendered_digest`, `branch`, `commit_sha`, `change_request` (number), `error_code` (closed), `created_at`, `finished_at` | `UNIQUE (tenant_id, binding_id, activation_id)`; partial index `(tenant_id, binding_id, workflow_id) WHERE state IN ('PENDING','LEASED')`; claim index `(next_attempt_at) WHERE state = 'PENDING'`; FK to `workflow_activations` |
 | `git_sync_imports` | `(tenant_id, id)` | `binding_id`, `binding_revision`, `trigger` (`WEBHOOK`, `RECONCILE`, `MANUAL`), `head_commit`, `state` (`PENDING`, `LEASED`, `APPLIED`, `PARTIAL`, `DEAD`), lease/attempt columns as above, `error_code`, `created_at`, `finished_at` | `UNIQUE (tenant_id, binding_id) WHERE state IN ('PENDING','LEASED')` (coalescing) |
 | `git_sync_import_entries` | `(tenant_id, import_id, name)` | `workflow_id`, `outcome` (`SKIPPED`, `CREATED`, `REPLACED`, `CONFLICT`, `REMOVED_IN_REPOSITORY`, `INVALID`, `IN_SYNC`), `draft_revision`, `conflict_id`, `findings_count` | ≤ 500 per import |
@@ -94,7 +94,7 @@ active and from base, e.g. a closed unmerged request or a `KEEP_DRAFT`) · `REMO
 
 Draft provenance of an import also records `review_verified` (boolean, from the binding's latest probe) and is shown
 on any publication request for that draft revision; the publication of a draft whose last saver is `system:git-sync`
-counts one extra required approval (research D1432).
+counts one extra required approval (research Decision 1432).
 
 ### Grants
 
@@ -126,7 +126,7 @@ write them); `SELECT, INSERT` on `template_imports`.
 
 ## 5. Storage classification and retention
 
-- Content (ADR-0027, charged to the tenant): `git_binding_revisions.settings`, `git_sync_conflicts.repository_document`,
+- Content (Architecture decision 0027, charged to the tenant): `git_binding_revisions.settings`, `git_sync_conflicts.repository_document`,
   `draft_provenance.path` and `commit_author`, imported drafts (existing draft columns).
 - Protected system with checked bounds: closed state/code columns, digests, commit identifiers, receipt envelopes,
   catalog tables, the test clock tables.

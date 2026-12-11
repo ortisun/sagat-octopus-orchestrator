@@ -14,7 +14,7 @@ own (`plan.md`: "do not make the SDK persist its own journal"). Everything below
 platform already owns (REST `/v1`, `worker.proto` 1.x — reference schema in `docs/specs/001-platform-foundation/`) or an
 **in-process value** of an SDK, whose lifetime is a call or a worker host. The behaviour of all of it is
 [`sdks/SPEC.md`](../../../sdks/SPEC.md); the five SDKs and the conformance suite
-(`tests/contract/sdk-conformance/`) are held to it by [ADR-0015](../../adr/ADR-0015-sdks-meet-the-server-by-minor-version-and-are-held-to-one-conformance-suite.md).
+(`tests/contract/sdk-conformance/`) are held to it by [Architecture decision 0015](../../adr/ADR-0015-sdks-meet-the-server-by-minor-version-and-are-held-to-one-conformance-suite.md).
 
 ## Entities
 

@@ -65,7 +65,7 @@ engine and the development identity provider), a tenant with four members whose 
 `developer`, `operator` and `admin` (on this branch only the first administrator can be created by
 `provision-tenant` or `seed-dev`; the integration suites insert the others through
 `tests/support`, and a manual run inserts rows into `memberships` as the database owner, in a
-development database only; see G290; use subject `developer-canary` for the grant commands below), a namespace `payments`, `SAGAT_SERVER` and `SAGAT_NAMESPACE=payments` exported as in that guide, and a token for each member
+development database only; see Gap 290; use subject `developer-canary` for the grant commands below), a namespace `payments`, `SAGAT_SERVER` and `SAGAT_NAMESPACE=payments` exported as in that guide, and a token for each member
 (`sagat dev token --subject <SUBJECT>`). The
 `worker dev` helper of feature 012 serves the activities of the test workflow with canned answers. Use
 the canary strings of `tests/contract/payload-classification/fixtures/canary.json`; never real data.
@@ -75,7 +75,7 @@ The reference workflow, `orders-classified`, has this `inputSchema` (the documen
 an `internal` `ledgerRef` and a `pii` `receiptEmail`, and a `charge` activity whose `outputSchema`
 marks `authCode` as `secret` and `amount` as `internal`.
 
-## US01 - classify at authoring time, pinned
+## User story 016-01 - classify at authoring time, pinned
 
 Use a development namespace where `orders-classified` has not been published; the version-1/2
 recipe below assumes its first publication.
@@ -106,7 +106,7 @@ and disclose the old run: customer is still pii. Suites:
 `contracts/README.md` section 1.4 is refused with its code and pointer and a legacy version discloses
 nothing.
 
-## US02 - public and internal values by role
+## User story 016-02 - public and internal values by role
 
 ```sh
 curl -s -X POST "$SAGAT_SERVER/runs/$RUN/payload-disclosures" \
@@ -121,7 +121,7 @@ the developer prints the same values with control characters neutralised. `sourc
 `cargo test --locked -p sagat-tests --test integration_payload_classification disclosure`, `cargo test --locked -p sagat-tests --test e2e_payload_classification cli`.
 Pass when the audience matrix table test has no failing cell.
 
-## US03 - reveal personal data
+## User story 016-03 - reveal personal data
 
 ```sh
 sagat namespace reveal-grants grant developer-canary --namespace "$SAGAT_NAMESPACE"      # as admin
@@ -138,7 +138,7 @@ revocation the call is `403` again. Suites: `cargo test --locked -p sagat-tests 
 `cargo test --locked -p sagat-tests --test fault_payload_classification`. Pass when an injected audit failure returns no
 value and two reveals leave two records.
 
-## US04 - nothing forbidden crosses
+## User story 016-04 - nothing forbidden crosses
 
 Run the canary suites: `cargo test --locked -p sagat-tests --test integration_payload_classification canary` and
 `cargo test --locked -p sagat-tests --test e2e_payload_classification canary`, then the browser journey
@@ -148,7 +148,7 @@ is found in any captured response, error, log, span, metric label, audit record,
 output, DOM node, storage entry or network payload, for every role, with and without a grant, including
 a payload that violates its schema and a version published before the feature.
 
-## US05 - step outputs and the SDK builders
+## User story 016-05 - step outputs and the SDK builders
 
 Disclose the `step.completed` sequence of `charge` (`{"source":"journal","sequence":N}`) as each role:
 `amount` is `internal`, `authCode` never appears. Suites: `cargo test --locked -p sagat-tests --test integration_payload_classification step_outputs`; `SAGAT_SDK_SCENARIO=classification cargo test -p sagat-tests --test sdk_conformance -- --ignored`
@@ -156,7 +156,7 @@ Disclose the `step.completed` sequence of `charge` (`{"source":"journal","sequen
 builder tests of each SDK as listed in `docs/runbooks/sdks.md`. Pass when the five canonical documents are
 byte-identical.
 
-## US06 - the Studio
+## User story 016-06 - the Studio
 
 Open the run in the Studio as a developer and as a granted developer. Check: levels are marked by text,
 the reveal action appears only for the granted user and asks for confirmation, navigating away clears
@@ -164,14 +164,14 @@ the values, and the browser storage and network log hold no value the server wit
 `npm run test --prefix frontend --workspace @sagat/studio -- PayloadDisclosure` and the Chromium journey above. Accessibility is
 checked with tools and a keyboard walkthrough, not claimed from assistive-technology use.
 
-## US07 - the report
+## User story 016-07 - the report
 
 `sagat workflow validate` on a `public` root with unannotated children prints one
 `CLASSIFICATION_INHERITED_OPEN` warning per child; the Studio settings panel shows the same list; a
 version diff shows `CLASSIFICATION_RELAXED`. Suites: `cargo test --locked -p sagat-tests --test contract_payload_classification validate`,
 `npm run test --prefix frontend --workspace @sagat/studio -- WorkflowSettings`.
 
-## US08 - event values need the reveal grant
+## User story 016-08 - event values need the reveal grant
 
 Publish an event that carries a canary (`POST $SAGAT_SERVER/events` as in `docs/runbooks/events.md`) and set
 aside a dead letter on a connector (the integration suite inserts one; on a stack, send a message with no
@@ -189,7 +189,7 @@ and `dataStructure`, and no `data` and no canary. The second is `403` with `deta
 PII_REVEAL_NOT_GRANTED` until an administrator grants the developer (`sagat namespace reveal-grants grant`),
 then returns `data` and leaves one `payload.pii_revealed` record for the event. The list carries no `body`
 or `headers`; the single letter with `reveal=pii` and the grant carries both. A client that read `data` as
-`event:read` before now gets the structure answer: this is the documented break (G292). Suites:
+`event:read` before now gets the structure answer: this is the documented break (Gap 292). Suites:
 `cargo test -p sagat-tests --test contract_rest_events_webhooks_messaging`,
 `cargo test --locked -p sagat-tests --test integration_payload_classification events`, `cargo test --locked -p sagat-tests --test e2e_events_webhooks_messaging`. Pass when no
 canary reaches a caller without the grant and the audit count matches the reveals.
@@ -209,13 +209,13 @@ is not process-crash evidence. A failed infrastructure prerequisite must be repo
 With the absolute coordinated `CARGO_TARGET_DIR` exported, run
 `scripts/test-payload-classification-surfaces.sh`. It builds the immutable integrated server from
 before feature 016 and the current server, migrates the same populated fixture and compares the
-actual body bytes of all ten FR-016-016 surfaces, including declared Query/Update and a completed
+actual body bytes of all ten Requirement 016-016 surfaces, including declared Query/Update and a completed
 SSE stream. It retains a binary/source manifest and before/after bodies; it never blesses or
 normalizes a response. The complete script passed on 2026-10-17; exact artifact and command evidence
 is in `tests/integration/payload-classification/compatibility-report.md`.
 
 ## What this guide does not prove
 
-It does not prove field classification of events (their data is `pii` as a whole, G282, G291), erasure, retention, taint tracking, or the
+It does not prove field classification of events (their data is `pii` as a whole, Gap 282, Gap 291), erasure, retention, taint tracking, or the
 production values of the bounds. The numbers of the benchmark are measurements on one environment, not
 capacity claims.

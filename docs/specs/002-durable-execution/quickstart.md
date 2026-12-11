@@ -19,7 +19,7 @@ Everything below was run against this repository. The pieces that are **not** bu
 1. **The four user stories and the worker protocol**, against real PostgreSQL, a fake OIDC provider and real sockets:
 
    ```sh
-   cargo test -p sagat-tests --test e2e_durable_execution           # US01..US04 and the running engine process
+   cargo test -p sagat-tests --test e2e_durable_execution           # User story 002-01..US04 and the running engine process
    cargo test -p sagat-tests --test contract_grpc_durable_execution # the worker protocol over the wire
    cargo test -p sagat-tests --test contract_rest_durable_execution # definitions, runs, operations, signals vs. the OpenAPI
    cargo test -p sagat-tests --test integration_durable_execution   # store, scheduler, outbox, NATS, faults, children
@@ -46,7 +46,7 @@ Everything below was run against this repository. The pieces that are **not** bu
 
 5. **Operating it:** `docs/runbooks/execution-engine.md`.
 
-## Security review (T002-035)
+## Security review (Task 002-035)
 
 The review of the engine (abuse by a tenant, a worker or a run; isolation; secrets) found fifteen things. Each is fixed or recorded as a gap, and each fix has a test that fails without it: the guards were weakened one at a time (the mutation checks below) and the named test failed every time.
 
@@ -78,4 +78,4 @@ Mutation checks (a guard weakened, the suite must fail): 20 of 20 mutants killed
 
 ## Not built (so nobody assumes it)
 
-a blob store for payloads over 256 KiB (G19); `foreach` and `humanApproval` (G20); partitioning and retention of the journal (G28); and sharding/fairness of the worker claim path plus a per-tenant database-pool bulkhead (G32 and feature-010 G246). The result of a run or child (G21) was built on 2026-10-16 (`end.outputExpr`). Sagas, inbound events/webhooks, script nodes, SDKs, a development worker, OTLP span export, bounded-concurrency scheduler passes and disjoint scheduler candidates have since been supplied by features 003–006, 008, 010 and 012.
+a blob store for payloads over 256 KiB (G19); `foreach` and `humanApproval` (G20); partitioning and retention of the journal (G28); and sharding/fairness of the worker claim path plus a per-tenant database-pool bulkhead (G32 and feature-010 Gap 246). The result of a run or child (G21) was built on 2026-10-16 (`end.outputExpr`). Sagas, inbound events/webhooks, script nodes, SDKs, a development worker, OTLP span export, bounded-concurrency scheduler passes and disjoint scheduler candidates have since been supplied by features 003–006, 008, 010 and 012.

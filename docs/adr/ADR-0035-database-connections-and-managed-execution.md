@@ -28,24 +28,24 @@ A connection selects an external effect destination. Retargeting it during retri
 7. **Provider provisioning is a recoverable external operation.** Persist intent/key/scope/audit in PostgreSQL, perform the provider write outside its transaction, verify the version/operation result and then activate metadata. Use provider version/CAS evidence and a deterministic operation identity. Never enqueue plaintext for a background retry. Before the provider receives a new value, a process crash can require the user to resubmit it; after receipt, reconciliation must detect that write without inventing a new version. Exact safe content-match evidence and retention are plan gates.
 8. **Credential migration has explicit ownership and cutover.** Selected legacy credentials are copied/verified under the existing authorized migration path; fence rotation/revocation, preserve logical references and mark one authoritative provider. Cutover does not enable an automatic local fallback. Broader OpenBao signing-key/platform migration stays with the separate platform-wide proposal.
 9. **Ad hoc work is ordinary durable execution with an immutable origin snapshot.** A one-step execution uses an internally retained definition/version and the same run-admission transaction as a workflow. The UI removes manual publication steps, not the persisted version identity. Retries replay the same request identity, refresh observes the same run, and cancellation requests stop work without promising external rollback.
-10. **Result visibility is a new, bounded disclosure decision.** Provide a database-execution result endpoint/action gated by an explicit result-read permission, scope and audit. It exposes only the retained bounded result of that authorized database execution, with no-store responses and no bulk export. This does not widen ADR-0028's structural inspection or create a generic run-payload reader. Exact grants, retention, output classification and access to results of SDK-authored workflows must be accepted before the endpoint is enabled.
+10. **Result visibility is a new, bounded disclosure decision.** Provide a database-execution result endpoint/action gated by an explicit result-read permission, scope and audit. It exposes only the retained bounded result of that authorized database execution, with no-store responses and no bulk export. This does not widen Architecture decision 0028's structural inspection or create a generic run-payload reader. Exact grants, retention, output classification and access to results of SDK-authored workflows must be accepted before the endpoint is enabled.
 11. **External effects retain at-least-once semantics.** PostgreSQL target commit and Sagat completion are separate commits. Unknown outcomes require lookup/idempotency evidence or manual review. Retrying a write is allowed only under its declared proven effect contract. No target schema or receipt table is installed implicitly. Compensation runs separately and can fail.
 
 ## Affected decisions and dependencies
 
-The managed-result retention boundary refines ADR-0023's streaming path: PostgreSQL results have
+The managed-result retention boundary refines Architecture decision 0023's streaming path: PostgreSQL results have
 an approved 4 MiB hard maximum and are collected under the existing transfer permit/deadline for
 canonical JSON and retained-credential scanning **before** any object reservation. General blobs
 remain streamed. Completion independently verifies and rescans stored bytes. This bounded scan does
 not evaluate workflow expressions over blobs or add a generic payload reader. Pending PUTs after a
-timeout retain ADR-0023's durable cleanup/tombstone semantics. The native 4 MiB slow-reader fixture verifies permit recovery under an absolute deadline;
+timeout retain Architecture decision 0023's durable cleanup/tombstone semantics. The native 4 MiB slow-reader fixture verifies permit recovery under an absolute deadline;
 its measured RSS and phase latency evidence are recorded in the
 [resource report](../../tests/performance/reports/database-connections.md). These measurements
 do not establish a production capacity/SLO promise.
 
-- Preserve ADR-0001 domain/adapter boundaries, ADR-0002 transactions, ADR-0004 external effects, ADR-0006 isolated execution and ADR-0007 five-language parity.
+- Preserve Architecture decision 0001 domain/adapter boundaries, Architecture decision 0002 transactions, Architecture decision 0004 external effects, Architecture decision 0006 isolated execution and Architecture decision 0007 five-language parity.
 - Extend 001 contracts, 002 task/admission capabilities, 003 external-outcome integration, 006 builders/conformance, 007 connections/secrets/ad hoc/result UI, 008 instrumentation, 009 secret-provider/network/RBAC/quotas and 011 revision/promotion semantics in the approved implementation delivery.
-- ADR-0028 remains the default for general run inspection. Decision 10 requires a distinct accepted disclosure policy and corresponding dependent-document updates before implementation.
+- Architecture decision 0028 remains the default for general run inspection. Decision 10 requires a distinct accepted disclosure policy and corresponding dependent-document updates before implementation.
 - The unmerged `feature/013-otel-openbao` draft owns wider secret/key migration. Reconcile its identifiers and provider contracts; this decision does not accept that whole draft; the [reconciliation note](../specs/017-database-connections/research.md#reconciliation-with-the-separate-013-draft) identifies the interfaces it must reuse.
 
 ## Alternatives considered

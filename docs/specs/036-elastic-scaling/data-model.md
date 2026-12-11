@@ -17,10 +17,10 @@ Logical model first (the domain types, which have no storage in them), then the 
 |---|---|---|
 | `SignalName` | `[a-z][a-z0-9_.]{0,62}` | unique; built-ins are reserved; `source.<name>` is the signal of a source |
 | `Unit` | `messages`, `seconds`, `count`, `ratio`, `percent`, `cores`, `bytes`, `replicas` | a policy's target value is in the signal's unit |
-| `Scope` | `OPERATOR`, `NAMESPACE` | operator-only signals are invisible to tenants (FR-036-005) |
+| `Scope` | `OPERATOR`, `NAMESPACE` | operator-only signals are invisible to tenants (Requirement 036-005) |
 | `Origin` | `BUILTIN`, `METRIC`, `RESOURCE`, `SOURCE`, `CUSTOM` | |
 | `SignalDef` | name, unit, scope, origin, freshness, valid range, exported | freshness 5 s to 1 h; range finite, `min ≤ max` |
-| `SampleState` | `AVAILABLE`, `STALE`, `UNAVAILABLE` | a failed measurement is `UNAVAILABLE`, never value 0 (FR-036-006) |
+| `SampleState` | `AVAILABLE`, `STALE`, `UNAVAILABLE` | a failed measurement is `UNAVAILABLE`, never value 0 (Requirement 036-006) |
 | `Sample` | signal, value `Option<f64>`, state, reason class, coverage `Option<f64>` in (0, 1], sampled_at | value present only when `AVAILABLE` or `STALE`; a value outside the valid range makes the sample `UNAVAILABLE` |
 
 State transitions of a signal: `AVAILABLE → STALE` when its age passes the freshness; any state `→ UNAVAILABLE` on a failed or invalid measurement; `UNAVAILABLE` or `STALE → AVAILABLE` on a valid sample. No other path.
@@ -36,8 +36,8 @@ State transitions of a signal: `AVAILABLE → STALE` when its age passes the fre
 | `SignalBinding` | signal, interpretation, target value `> 0` finite, tolerance (utilisation only, default 0.10) | a policy has 1 to 8 bindings |
 | `Step` | `max_change ≥ 1`, `every_seconds ≥ 0` | one per direction |
 | `Policy` | name, target, bindings, `min`, `max`, `scale_out: {step, stabilization_seconds}`, `scale_in: {step, stabilization_seconds}`, `cooldown_seconds`, `combine` (`MAX`), `cost_ceiling`, `mode` | `unit floor ≤ min ≤ max ≤ cost_ceiling`; `min ≤ budget_replicas`; windows 0 to 3600 s; a policy that wants lag from connectors that cannot drain binds `ingest.lag.backlog_all` (the default signal `ingest.lag.backlog` already leaves them out) |
-| `Mode` | `OBSERVE`, `RECOMMEND`, `ENFORCE` | a new policy starts `OBSERVE` (FR-036-017) |
-| `Owner` | `CONFIG`, `API` | fixed for the life of a policy name (FR-036-020) |
+| `Mode` | `OBSERVE`, `RECOMMEND`, `ENFORCE` | a new policy starts `OBSERVE` (Requirement 036-017) |
+| `Owner` | `CONFIG`, `API` | fixed for the life of a policy name (Requirement 036-020) |
 | `Override` | policy, kind (`HOLD`, `MIN`, `MAX`, `FREEZE`), value, expires_at, author, reason | expiry required, at most 24 h; at most one active per (policy, kind) |
 
 Counts: at most 64 signals, 32 policies, 32 sources (they bound the metric label values, `D1723`).
@@ -53,7 +53,7 @@ Counts: at most 64 signals, 32 policies, 32 sources (they bound the metric label
 | `Authority` | `ADVISORY` (recommend), `AUTHORITATIVE` (enforce), none (observe) |
 | `Reason` | `OK`, `NO_SIGNAL`, `STABILIZING`, `COOLDOWN`, `FROZEN`, `OVERRIDDEN`, `AT_CEILING`, `DRAIN_EXCLUDED`, `PARTIAL_COVERAGE` |
 
-`evaluate(policy_version, samples, state, context, now) → Decision` is total and deterministic (FR-036-026).
+`evaluate(policy_version, samples, state, context, now) → Decision` is total and deterministic (Requirement 036-026).
 
 ### Connector lag and assignment
 
@@ -82,8 +82,8 @@ Names are prefixed `scaling_` or already belong to connectors. All times are `ti
 | `scaling_custom_samples` | `name PK`, `value double precision`, `sampled_at`, `expires_at`, `publisher` | value finite and inside the signal's range (checked on write) |
 | `scaling_signal_state` | `name PK`, `value double precision null`, `state`, `reason`, `coverage null`, `sampled_at`, `last_ok_at null` | what the exporter and the API read; ≤ 64 + built-ins rows; `reason` carries the failure class (`timeout`, `refused`, `invalid`, `unavailable`, `credential_unavailable`) and `last_ok_at` is the health of a source |
 | `scaling_overrides` | `id uuid PK`, `policy_name`, `kind`, `value int null`, `expires_at`, `author`, `reason`, `created_at`, `revoked_at null` | partial unique index on active `(policy_name, kind)`; `expires_at − created_at ≤ 24 h` |
-| `scaling_controls` | `key PK` (`global`), `frozen bool`, `reason`, `author`, `updated_at` | the global switch (FR-036-047) |
-| `scaling_desired` | `unit`, `kind`, `parameter`, `value`, `authority`, `decision_id`, `updated_at`, `changed_at` | PK `(unit, kind, parameter, authority)`; two rows per target at most (advisory, authoritative); `changed_at` moves only when `value` changes and is what the unit change window (FR-036-045) reads |
+| `scaling_controls` | `key PK` (`global`), `frozen bool`, `reason`, `author`, `updated_at` | the global switch (Requirement 036-047) |
+| `scaling_desired` | `unit`, `kind`, `parameter`, `value`, `authority`, `decision_id`, `updated_at`, `changed_at` | PK `(unit, kind, parameter, authority)`; two rows per target at most (advisory, authoritative); `changed_at` moves only when `value` changes and is what the unit change window (Requirement 036-045) reads |
 | `scaling_decisions` | `id uuid PK` (v7), `policy_name`, `policy_version`, `evaluated_at`, `last_seen_at`, `repeat_count`, `evaluator`, `inputs jsonb`, `raw`, `limits jsonb`, `final`, `outcome`, `authority null`, `reason` | append-only except `last_seen_at`/`repeat_count` on coalescing and the retention purge; index `(policy_name, evaluated_at DESC)` and `(evaluated_at)` |
 | `platform_audit` | `id uuid PK`, `actor` (the token subject; `configuration:<digest>`; `scaling-evaluator`), `token_id null`, `action`, `resource_type`, `resource_id`, `reason`, `change_digest`, `trace_id null`, `created_at` | append-only; written in the operator listener's transaction (`D1714`) |
 

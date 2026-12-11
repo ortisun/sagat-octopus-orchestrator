@@ -73,14 +73,14 @@ Allow definition, triggers, activities and Sagas in five languages with common e
 
 ## Functional Requirements
 
-- **FR-006-001**: The system MUST maintain the canonical workers schema in Protobuf and REST, with versions and error codes.
-- **FR-006-002**: The system MUST publish TypeScript, Go, Python, C#/.NET and Java SDK clients with Start/Get/List/Cancel/Signal/PublishEvent.
-- **FR-006-003**: The system MUST provide typed WorkerHost and Activity registration in each SDK with lease heartbeat and cancellation.
-- **FR-006-004**: The system MUST expose the primitives Step.Run, Sleep, WaitForEvent, InvokeChild, Parallel, Saga.Compensate and Reconcile in idiomatic forms.
-- **FR-006-005**: The system MUST propagate W3C traceparent, correlationId, idempotency key and deadline; implement retries only when safe.
-- **FR-006-006**: The system MUST implement a single conformance suite with fixtures and fault injection for the five languages.
-- **FR-006-007**: The system MUST ensure C# integrates with Microsoft.Extensions.DependencyInjection, IHostedService, CancellationToken, ILogger and ActivitySource.
-- **FR-006-008**: The system MUST publish packages with SemVer versioning, runtime version matrix and minimal examples.
+- **Requirement 006-001**: The system MUST maintain the canonical workers schema in Protobuf and REST, with versions and error codes.
+- **Requirement 006-002**: The system MUST publish TypeScript, Go, Python, C#/.NET and Java SDK clients with Start/Get/List/Cancel/Signal/PublishEvent.
+- **Requirement 006-003**: The system MUST provide typed WorkerHost and Activity registration in each SDK with lease heartbeat and cancellation.
+- **Requirement 006-004**: The system MUST expose the primitives Step.Run, Sleep, WaitForEvent, InvokeChild, Parallel, Saga.Compensate and Reconcile in idiomatic forms.
+- **Requirement 006-005**: The system MUST propagate W3C traceparent, correlationId, idempotency key and deadline; implement retries only when safe.
+- **Requirement 006-006**: The system MUST implement a single conformance suite with fixtures and fault injection for the five languages.
+- **Requirement 006-007**: The system MUST ensure C# integrates with Microsoft.Extensions.DependencyInjection, IHostedService, CancellationToken, ILogger and ActivitySource.
+- **Requirement 006-008**: The system MUST publish packages with SemVer versioning, runtime version matrix and minimal examples.
 
 ## Edge Cases
 
@@ -102,10 +102,10 @@ Allow definition, triggers, activities and Sagas in five languages with common e
 
 ## Success Criteria (measurable)
 
-- **SC-006-001:** Same golden flows and failure cases executed in TS, Go, Python, C# and Java with normalized results.
-- **SC-006-002:** 100% of scenarios US01..US04 pass in a reproducible automated suite.
-- **SC-006-003:** no violation of the Constitution's gates and no silent loss of persisted state.
-- **SC-006-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
+- **Success criterion 006-001:** Same golden flows and failure cases executed in TS, Go, Python, C# and Java with normalized results.
+- **Success criterion 006-002:** 100% of scenarios User story 006-01..US04 pass in a reproducible automated suite.
+- **Success criterion 006-003:** no violation of the Constitution's gates and no silent loss of persisted state.
+- **Success criterion 006-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
 
 ## Key Entities
 
@@ -136,7 +136,7 @@ Requirements `FR-006-###` and criteria `SC-006-###` must be mapped to tasks and 
 ## Task streaming completion (2026-10-12)
 
 The finite-credit protocol 1.4 implementation follows
-[`stream-completion.md`](stream-completion.md) and ADR-0029. Closing NFR-006-PERF also requires
+[`stream-completion.md`](stream-completion.md) and Architecture decision 0029. Closing NFR-006-PERF also requires
 the final comparative benchmark and shared integration gate. The accepted design requires
 successive bounded delivery, fresh claim authorization, exact shared session admission, safe
 partial-delivery recovery and all-five public WorkerHost parity. Polling remains supported for
@@ -147,10 +147,10 @@ This acceptance text records intended behavior, not implementation or validation
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. Worker minor 1.5 adds scoped task identity while every accepted 1.0–1.4 form remains served. Unary/stream claims share eligibility and fencing. All five SDKs add additive v1 declarative builders and explicit operation/chain clients only against reviewed shared conformance; package versions and worker minor remain independent.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical
@@ -158,13 +158,13 @@ contracts, migration/replay, tenant/fault tests and applicable five-SDK evidence
 feature-014 release gates; existing feature behavior stays supported.
 ## Approved dependent delivery: database connections
 
-Feature [017](../017-database-connections/spec.md) and [ADR-0035](../../adr/ADR-0035-database-connections-and-managed-execution.md) were approved on 2026-10-16. Its [plan](../017-database-connections/design.md) defines the bounded extension to shared contracts, admission/leases, effects, SDKs, Studio, telemetry, secret-provider/security and immutable revisions. Existing transactional, tenant and general payload-inspection guarantees remain binding. Track implementation and new runtime evidence in feature 017; this dependency note does not mark its requirements complete.
+Feature [017](../017-database-connections/spec.md) and [Architecture decision 0035](../../adr/ADR-0035-database-connections-and-managed-execution.md) were approved on 2026-10-16. Its [plan](../017-database-connections/design.md) defines the bounded extension to shared contracts, admission/leases, effects, SDKs, Studio, telemetry, secret-provider/security and immutable revisions. Existing transactional, tenant and general payload-inspection guarantees remain binding. Track implementation and new runtime evidence in feature 017; this dependency note does not mark its requirements complete.
 
 
 ## Approved dependent delivery: Rust SDK (2026-10-27)
 
 The owner requested an official Rust SDK during the active 0.3 delivery. Feature
-[034](../034-rust-sdk/spec.md) and [ADR-0070](../../adr/ADR-0070-rust-sdk-shares-the-canonical-sdk-contract.md)
+[034](../034-rust-sdk/spec.md) and [Architecture decision 0070](../../adr/ADR-0070-rust-sdk-shares-the-canonical-sdk-contract.md)
 extend the same SDK semantic contract, canonical protocol, errors, conformance and package gates to
 Rust. Existing five-language evidence stays intact. This authorizes the dependency; the new SDK's
 actual acceptance is tracked by T034 tasks and is not supplied by this note.

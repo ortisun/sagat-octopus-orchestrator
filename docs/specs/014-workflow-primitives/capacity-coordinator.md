@@ -31,34 +31,34 @@ Both retain complete rollback/accounting snapshots, absence of receipts/scan mar
 lookback recovery for both waits exactly once. The held source is explicitly unlocked. Both
 native GREEN tests and the corrected complete integrated gates remain pending.
 
-Refs: T014-014–017/040/042–044, FR-014-004/005/014/015, G715/G717/G719/G721.
+Refs: Task 014-014–017/040/042–044, Requirement 014-004/005/014/015, Gap 715/G717/G719/G721.
 Base: `develop@888074e6`, after native Acquire PR65. Own branch/worktree:
 `feature/014-capacity-coordinator` / `sagat-octopus-capacity-coordinator`.
 
 ## Owner scope
 
-O705: scheduler-tick sweeper, a separate transaction per native operation.
-O706: possession gates only granting worker leases. Internal scheduler progress and
+Owner question 705: scheduler-tick sweeper, a separate transaction per native operation.
+Owner question 706: possession gates only granting worker leases. Internal scheduler progress and
 existing-lease reports/heartbeats remain governed by their current semantics.
 These explicit answers are recorded in `docs/project/owner-decisions.md`; they are not execution evidence.
 
 ## Ordered increments
 
-- [x] Record the actual O705/O706 answers and identify cross-session ownership.
+- [x] Record the actual Owner question 705/O706 answers and identify cross-session ownership.
 - [x] Inventory current capacity readers/writers and claim/discovery gates; define an ADR
-  for the group lock position and caller boundaries before adding a production caller (G721).
-  ADR-0075 was proposed here and was accepted on 2026-11-04 for the worker-lease guard only
-  (OD-2026-11-04-3); G721 still needs its own lock-graph ADR (OD-2026-11-04-4). Root/scoped
+  for the group lock position and caller boundaries before adding a production caller (Gap 721).
+  Architecture decision 0075 was proposed here and was accepted on 2026-11-04 for the worker-lease guard only
+  (Owner decision 2026-11-04-3); Gap 721 still needs its own lock-graph ADR (Owner decision 2026-11-04-4). Root/scoped
   `WorkerService` are the two `LeaseGrant` producers.
   The activation/source inventory fitness check passes, with five negative/positive tests.
-  This text scan is not a general Rust call-graph proof and does not close runtime G721.
+  This text scan is not a general Rust call-graph proof and does not close runtime Gap 721.
 - [x] Add the pure worker-possession prerequisite, independently of runnable-work eligibility.
   `capacity_worker_possession`: RED 0 passed / 6 failed (wrongly accepted facts); after the
   implementation, `cargo test -p sagat-domain --locked --quiet`: 614 passed / 0 failed /
   0 ignored across 46 target summaries. Private build directory; no PostgreSQL claim yet.
 - [ ] Guard all worker-lease grants under the existing chain/run and group protocol;
   prove both claim/transfer orders, continuation, expiry, tenant and nonmember compatibility.
-- [ ] Establish a shared worker eligibility predicate and differential evidence (G715).
+- [ ] Establish a shared worker eligibility predicate and differential evidence (Gap 715).
   Candidate selection currently includes sampled refusal rows and treats activity quotas as
   a hint; its result must not be misrepresented as an exact lease eligibility verdict.
 - [ ] Add fenced, bounded ChildRoot sweep discovery and independent native-command progress,
@@ -80,7 +80,7 @@ active membership globally. The claim boundary must not silently choose an arbit
 Resolve exact membership/ambiguity and unsupported scoped paths explicitly before activation;
 do not infer that owner approval supplied a missing database invariant.
 
-No new tenant capacity counter or pausing after policy reduction (D704/D705). No receipt replay
+No new tenant capacity counter or pausing after policy reduction (Decision 704/D705). No receipt replay
 as present authority, external exactly-once promise, fabricated eligibility or premature nesting
 activation. Canonical tasks stay unchecked until their complete original acceptance is met.
 Heavy builds/real PostgreSQL validation use CI per owner preference; local checks remain light

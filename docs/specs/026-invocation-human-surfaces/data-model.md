@@ -17,16 +17,16 @@ purge instant stamped by the purge pass; the `NOT VALID` rule for CHECKs.
 
 Every table is tenant-keyed with composite foreign keys to the tenant's own rows
 (`(tenant_id, …) REFERENCES … (tenant_id, …)`), every variable-size column is entered in
-`crates/infra-postgres/storage-classification.json` (ADR-0027) and every statement is executable by the
+`crates/infra-postgres/storage-classification.json` (Architecture decision 0027) and every statement is executable by the
 least-privilege runtime role `sagat_app` (checked by `SAGAT_TEST_AS_RUNTIME_ROLE=1`). Migrations are
-additive; a down migration refuses while rows it would discard exist (the ADR-0025 pattern). Revised
+additive; a down migration refuses while rows it would discard exist (the Architecture decision 0025 pattern). Revised
 2026-11-24: migration timestamps are allocated at merge after the newest on `develop`
 (`20270119000000_batch_purge` on 2026-11-24); every CHECK added or widened (`destination_kind` gains
 `SLACK`, `TEAMS`, `EMAIL` and keeps `REDIS` of feature 033; `kinds` gains the approval kinds) is added
 `NOT VALID` and validated by a later migration, the rule design 043 set and
 `a_constraint_added_not_valid_is_validated_by_a_later_migration` enforces; no table on the append or
 admission path has a foreign key to `runs` or `steps` except `runs.public_link_id` itself. Instants
-are classified as in the ADR-0063 draft of feature 028: token validity, retention and rate windows are
+are classified as in the Architecture decision 0063 draft of feature 028: token validity, retention and rate windows are
 infrastructure time; run history is workflow time; no predicate compares the two. Names below are
 proposals for the migration review.
 
@@ -41,9 +41,9 @@ proposals for the migration review.
   design; the client retries with its idempotency key.
 - **Link and receipt status** — `EXPIRED`, `EXHAUSTED` and `AT_CAPACITY` are computed under the link
   row lock; the receipt's coarse status is computed from the run.
-- **Receipt token** — recomputed as an HMAC (research D1358); only its hash is stored.
+- **Receipt token** — recomputed as an HMAC (research Decision 1358); only its hash is stored.
 - **Stream control events** — `attempts`, `superseded`, `settled` are computed from committed attempt
-  state at read time (FR-026-016); nothing is stored for them.
+  state at read time (Requirement 026-016); nothing is stored for them.
 
 ## Public links
 
@@ -57,7 +57,7 @@ proposals for the migration review.
 | `embed_id` | text | 22-character base64url of 128 random bits, **globally unique**, non-secret, in the page path; selects the page headers; never rotated |
 | `title`, `description` | text | ≤ 120 / ≤ 1,000 UTF-8 bytes, **content** (shown publicly) |
 | `workflow_id`, `version_id` | uuid | FK to the tenant's published version; the pinned version |
-| `owner_subject` | text | accountable owner (ADR-0061); protected, bounded like actors |
+| `owner_subject` | text | accountable owner (Architecture decision 0061); protected, bounded like actors |
 | `status` | text | `ACTIVE`, `PAUSED`, `REVOKED` |
 | `token_hash` | bytea | SHA-256 of the current token, **globally unique** (the lookup key of an anonymous request; the row supplies tenant and namespace) |
 | `token_version` | integer | increments on rotation |
@@ -94,7 +94,7 @@ Immutable: an `ALWAYS` trigger refuses `UPDATE` and `DELETE` (pattern of
 | `receipt_token_hash`, `receipt_key_version` | SHA-256 of the derived receipt token (globally unique) and the key version used |
 | `created_at`, `purge_after` | infrastructure time; receipt retention (default 30 days, never beyond the run) |
 
-No source address, user agent or value column exists (ADR-0061). Values live only in the run input.
+No source address, user agent or value column exists (Architecture decision 0061). Values live only in the run input.
 
 ### Runs started through a link
 
@@ -115,7 +115,7 @@ entry per active run.
   exactly the shape of `run_active_counts_track()`. A run that ends simply stops being counted.
 - Per link: the sum of its slots, read under the link row lock (slot 1). Per namespace
   (`public_link_active_runs`): the sum over the namespace's links, read under the feature-009 quota
-  advisory lock of `active_runs` taken with the active-run admission of slot 6 of ADR-0050 decision 7, in
+  advisory lock of `active_runs` taken with the active-run admission of slot 6 of Architecture decision 0050 decision 7, in
   the existing namespace-then-tenant order.
 
 ### Transitions
@@ -123,11 +123,11 @@ entry per active run.
 `ACTIVE ⇄ PAUSED` (`link:manage`), `ACTIVE|PAUSED → REVOKED` (terminal), rotation keeps the status and
 the embed id and replaces `token_hash`. Each transition writes the link row, a revision, an audit record
 and, for creation, the `public_links` quota count in one transaction. A submission locks the link row
-`FOR UPDATE` (counter, state, expiry, live-run count) in slot 1 of ADR-0050 decision 7, before the
+`FOR UPDATE` (counter, state, expiry, live-run count) in slot 1 of Architecture decision 0050 decision 7, before the
 receipt (slot 2) and the owner's membership and namespace row (slot 4a), so a concurrent edit either
 commits first and is seen, or waits.
 
-## Workflow Streams (ADR-0068)
+## Workflow Streams (Architecture decision 0068)
 
 ### `run_stream_heads`
 
@@ -168,12 +168,12 @@ lock; deleted with the head.
 | `node_id`, `instance_path` | the step instance (the existing canonical scoped identity encoding of feature 014; root = empty) |
 | `attempt`, `generation` | of the publishing lease |
 | `publisher_seq` | bigint ≥ 0, chosen by the publisher per attempt |
-| `data` | jsonb, canonical, ≤ 64 KiB, inline: charged by the ADR-0027 triggers on insert and released on delete, to the storage class **`workflow_stream`** and the tenant quota `tenant_stream_bytes` (revised 2026-11-24, Decision 026-007; it was `content` under `tenant_content_bytes`) |
+| `data` | jsonb, canonical, ≤ 64 KiB, inline: charged by the Architecture decision 0027 triggers on insert and released on delete, to the storage class **`workflow_stream`** and the tenant quota `tenant_stream_bytes` (revised 2026-11-24, Decision 026-007; it was `content` under `tenant_content_bytes`) |
 | `data_sha256` | bytea, for replay comparison without reading `data` |
 | `published_at` | infrastructure time at append |
 
 Unique `(tenant_id, run_id, node_id, instance_path, attempt, generation, publisher_seq)` is the
-deduplication key (FR-026-015). Index `(tenant_id, run_id, channel, stream_offset)` serves channel
+deduplication key (Requirement 026-015). Index `(tenant_id, run_id, channel, stream_offset)` serves channel
 filtering. Immutable except for the purge: an `ALWAYS` trigger refuses `UPDATE`; `DELETE` is allowed
 only to the purge function, which also deletes the head and the channel usage rows.
 
@@ -186,7 +186,7 @@ session and expiry against the database clock sampled after that read; check the
 `run_stream_heads` `FOR UPDATE`; for each event, look up the deduplication key (replay returns the stored
 offset; a different `data_sha256` is a conflict), else check the channel budget, its pool and the per-run
 ceiling, insert the event, update the channel usage and pool counters and advance the head; with `final`,
-close the attempt row; commit. The deferred ADR-0027 accounting charges `workflow_stream` at commit and
+close the attempt row; commit. The deferred Architecture decision 0027 accounting charges `workflow_stream` at commit and
 never takes the tenant usage row before it. Neither the run row nor the step row is locked; completion
 and failure do not touch the stream tables. An append that read the lease before a completion committed
 either commits before the feed closes the attempt (and its events precede `settled`) or is refused after.
@@ -236,7 +236,7 @@ never waits on a delivery row.
 
 ## Notification channels
 
-Physical rows stay in the historical outbound tables (ADR-0025 decision 8):
+Physical rows stay in the historical outbound tables (Architecture decision 0025 decision 8):
 
 - `webhook_subscriptions.destination_kind` gains `SLACK`, `TEAMS`, `EMAIL`; `destination_settings`
   holds the typed non-secret settings (e-mail recipient list ≤ 50, classified **content**, never
@@ -246,7 +246,7 @@ Physical rows stay in the historical outbound tables (ADR-0025 decision 8):
   `secret` refused by CHECK); `classification_set_by` text null (the administrator whose reveal grant
   backs a `pii` ceiling; rechecked at each delivery carrying a `pii` field, and the channel is paused
   with `disabled_reason = PII_GRANT_REVOKED` when it no longer holds, the uniform egress rule of
-  feature 020's O1081); `run_filter` jsonb null (≤ 32 workflow names and a subset of terminal
+  feature 020's Owner question 1081); `run_filter` jsonb null (≤ 32 workflow names and a subset of terminal
   statuses, closed schema); for `SLACK`: `slack_app_binding_id` uuid (FK, tenant-scoped),
   `slack_team_id` text (copied from the binding, never from the request), `slack_channel_id` text,
   `interactive` boolean.
@@ -257,12 +257,12 @@ Physical rows stay in the historical outbound tables (ADR-0025 decision 8):
   `approval.requested`, `approval.settled`.
 - `webhook_deliveries.provider_ref` text null (≤ 128 bytes, protected: the Slack `ts`), written in the
   attempt transaction that recorded the acknowledgement. The delivery `payload` stays the closed
-  identifier envelope (ADR-0027 protected class); rendered message text is never stored.
+  identifier envelope (Architecture decision 0027 protected class); rendered message text is never stored.
 
 ### `slack_app_bindings`
 
 PK `(tenant_id, binding_id)`; `namespace_id`; `name` (unique per namespace); `bot_token_secret` and
-`signing_secret_secret` (secret names, ADR-0035 authority); `team_id` text (from `auth.test` at
+`signing_secret_secret` (secret names, Architecture decision 0035 authority); `team_id` text (from `auth.test` at
 registration and on each re-verification); `status` (`ACTIVE`, `PAUSED`, `INVALID` when `auth.test`
 fails or returns another team); `verified_at`; `created_by`, `created_at`. The binding id is in the
 interaction URL. Management writes the row, its audit and the quota count in one transaction after the
@@ -308,10 +308,10 @@ interaction URL. Management writes the row, its audit and the quota count in one
 
 | Resource | Scope / kind | Default | Notes |
 |---|---|---:|---|
-| `public_links` | namespace count | 0 | zero refuses creation (enables the feature, D1336) |
+| `public_links` | namespace count | 0 | zero refuses creation (enables the feature, Decision 1336) |
 | `public_link_active_runs` | namespace count (sub-pool of `active_runs`) | 20 | sum of `public_link_active_counts` of the namespace (revised 2026-11-24) |
 | `tenant_stream_bytes` | tenant storage quota of the class `workflow_stream` | the operator's default, as `tenant_step_log_bytes` | added 2026-11-24, Decision 026-007 |
-| `public_link_submissions_per_minute` | namespace durable token bucket | 60 | ADR-0027 rate pattern |
+| `public_link_submissions_per_minute` | namespace durable token bucket | 60 | Architecture decision 0027 rate pattern |
 | `notification_channels` | namespace count | 20 | chat/e-mail destinations only |
 | `slack_app_bindings` | namespace count | 2 | |
 | `run_wait_ms` | namespace policy | 30,000 | clamp of `waitMs` |
@@ -322,7 +322,7 @@ administration.
 
 ## Storage classification additions
 
-`workflow_stream` (a class of its own, added 2026-11-24 with an ADR-0027 amendment, as feature 041 added
+`workflow_stream` (a class of its own, added 2026-11-24 with an Architecture decision 0027 amendment, as feature 041 added
 `step_log`): `run_stream_events.data`.
 `content`: `public_links.title`, `.description`, `.allowed_origins`, `.presets`;
 `public_link_revisions` snapshot; `chat_identity_links.team_id`,
@@ -352,4 +352,4 @@ as `sagat_app`.
 | Decision links | closed + 7 days |
 | Summary and decision input payloads | with the run (run content) |
 | Chat link codes | consumption or expiry (10 minutes), then purged |
-| Messages already sent to chat or e-mail | outside the platform (G1330) |
+| Messages already sent to chat or e-mail | outside the platform (Gap 1330) |

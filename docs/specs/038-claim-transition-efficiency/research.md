@@ -9,7 +9,7 @@ date: 2026-11-12
 
 Measurements and what they attribute. Append-only: a later measurement is a new dated section.
 
-## 2026-11-12 — What changed between October and now (T038-2, first half)
+## 2026-11-12 — What changed between October and now (Task 038-2, first half)
 
 **Method.** The transitions scenario of `tests/performance/scalability-ha/main.rs`
 (`step_transitions_per_second`, `SAGAT_PERF_TRANSITION_RUNS=1000`: nine configurations, 27,000 leases and
@@ -67,18 +67,18 @@ is in the code, not in the machine or its load.
    `runs`; the clock after each lock; the activity fence and limit; the membership and binding checks
    twice in a completion. This matches the completion's median, 3 ms where it was 1 ms.
 4. **The drop of a stale candidate works.** Runs loaded per lease fell from 7.5 (pull request 203 alone)
-   to 1.06, below SC-038-001's 1.5.
+   to 1.06, below Success criterion 038-001's 1.5.
 5. **Probes per lease rose, from 33.5 to 58.** The scenario is a closed loop with more demand than
    supply: workers poll as fast as they can, a poll walks up to 64 candidates, and a probe is now cheap,
-   so they spin faster. SC-038-001's bound on probes (4 per lease) is not met and cannot be without
-   changing which candidates a poll tries (T038-8) or how far it walks.
+   so they spin faster. Success criterion 038-001's bound on probes (4 per lease) is not met and cannot be without
+   changing which candidates a poll tries (Task 038-8) or how far it walks.
 
 **What follows for the order of work.** By measured weight: the probes (two thirds of all round trips),
-then the statements of a command. T038-8 and a bound on how far a poll walks address the first; T038-9
+then the statements of a command. Task 038-8 and a bound on how far a poll walks address the first; Task 038-9
 and folding the projection loads address the second. Neither the membership row nor the session row
 shows as a wait any more (`Lock:transactionid` 1% with eight replicas on the stack), so the follow-up
 design the first draft expected for them has no measurement behind it now.
 
-**Not done.** The second half of T038-2, naming the contended rows with eight replicas, is moot while
+**Not done.** The second half of Task 038-2, naming the contended rows with eight replicas, is moot while
 the wait is at 1%. The estimate of 14 statements per command in October was not confirmed by running the
 budget test at that commit: its test support differs.

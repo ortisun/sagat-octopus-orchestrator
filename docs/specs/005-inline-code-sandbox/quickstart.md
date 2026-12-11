@@ -101,11 +101,11 @@ pass the same builder, v3 validator, startup probe and sealed-memory runtime bef
 | `e2e_inline_code_sandbox` | 28 passed, including real NuGet test/publish/workflow and stable Go/Java refusal |
 | `fault_inline_code_sandbox` | 12 passed, including C# test-run lease loss/takeover |
 | `contract_rest_inline_code_sandbox` | 1 passed (25 operations) |
-| `cargo test --workspace` | 95 test binaries, 1328 passed, 0 failed, 6 ignored (the benchmarks) with `a_dispatcher_cut_off_at_any_await…` of feature 004 skipped, because it hung in most runs on `develop` too (6 of 8). Its cause was an sqlx 0.9.0 bug that leaves a connection in a transaction when a `begin` is cut off (ADR-0014); after the fix (`bugfix/dispatcher-cancel-hang`) the run with nothing skipped is 95 binaries, 1331 passed, 0 failed, 6 ignored |
+| `cargo test --workspace` | 95 test binaries, 1328 passed, 0 failed, 6 ignored (the benchmarks) with `a_dispatcher_cut_off_at_any_await…` of feature 004 skipped, because it hung in most runs on `develop` too (6 of 8). Its cause was an sqlx 0.9.0 bug that leaves a connection in a transaction when a `begin` is cut off (Architecture decision 0014); after the fix (`bugfix/dispatcher-cancel-hang`) the run with nothing skipped is 95 binaries, 1331 passed, 0 failed, 6 ignored |
 
-### The reviews (T005-035)
+### The reviews (Task 005-035)
 
-Two independent read-only reviews (security, correctness) of the whole feature produced 35 findings. Each was read against the code before anything changed; the table in `research.md` (D116) says what was done about each and which test shows it. Three kinds of evidence were used and are named as such there: a test that failed on the old code (the supervisor that wedged when a script stopped reading; the old runner that got one task for two ready scripts; five guards of the registry switched off to see five tests fail), a test written with the fix, and a fix with no test of its own (G120).
+Two independent read-only reviews (security, correctness) of the whole feature produced 35 findings. Each was read against the code before anything changed; the table in `research.md` (Decision 116) says what was done about each and which test shows it. Three kinds of evidence were used and are named as such there: a test that failed on the old code (the supervisor that wedged when a script stopped reading; the old runner that got one task for two ready scripts; five guards of the registry switched off to see five tests fail), a test written with the fix, and a fix with no test of its own (Gap 120).
 
 ## By hand
 
@@ -139,7 +139,7 @@ Two independent read-only reviews (security, correctness) of the whole feature p
    `SAGAT_RUNNER_GO_REQUIRED`; probe failure then removes Go from that runner's capabilities. One
    Go-enabled runner pool must use one target until worker claims carry a target.
 
-4. Write, try and publish (US01, US02):
+4. Write, try and publish (User story 005-01, User story 005-02):
 
    ```sh
    # write
@@ -166,11 +166,11 @@ Two independent read-only reviews (security, correctness) of the whole feature p
 
    Publishing refuses a digest that no ready version of the tenant built (`UNKNOWN_SCRIPT`). The runner is handed the step as the activity `script.sha256-<hex>`; `GET /v1/namespaces/$NS/script-executions?digest=…` shows what ran.
 
-6. Hold a hostile script (US04): publish `export default async (_i, octopus) => octopus.fetch('http://169.254.169.254/latest/meta-data/')` and run it: the step fails `SCRIPT_DENIED`, the execution lists `fetch http://169.254.169.254` under `denied`, and `script.violation` is on the audit trail once.
+6. Hold a hostile script (User story 005-04): publish `export default async (_i, octopus) => octopus.fetch('http://169.254.169.254/latest/meta-data/')` and run it: the step fails `SCRIPT_DENIED`, the execution lists `fetch http://169.254.169.254` under `denied`, and `script.violation` is on the audit trail once.
 
 ## Gates
 
-- TS, Python, C#, Go and Java go from their dedicated builders to isolated execution with the limits, network and secrets held. C# uses an isolated Roslyn build container, a separate runtime container and an offline exact NuGet catalog (`integration_inline_code_sandbox_containers::csharp`, US03). Go uses a signed native v3 artifact and a four-seal memfd loader; Java uses validated Java 17 class files and a parent-first trusted host (ADR-0024, US05/US06).
+- TS, Python, C#, Go and Java go from their dedicated builders to isolated execution with the limits, network and secrets held. C# uses an isolated Roslyn build container, a separate runtime container and an offline exact NuGet catalog (`integration_inline_code_sandbox_containers::csharp`, User story 005-03). Go uses a signed native v3 artifact and a four-seal memfd loader; Java uses validated Java 17 class files and a parent-first trusted host (Architecture decision 0024, User story 005-05/US06).
 - A production script has no direct network. When its signed policy permits namespace egress, the runner reloads the stored namespace policy before every mediated fetch and refuses the fetch if the policy read or durable category-only incident acknowledgement fails. `e2e_security_multitenancy::us03` and `fault_security_multitenancy::egress` cover allowed/denied calls, revocation during one run, duplicates, timeout, runner loss and tenant scope.
 - Reproducible, annotated errors: every failure has a stable `SCRIPT_*` code, the envelope's `traceId`, and a reason that never repeats the script's words or a secret.
 - No confirmed transition lost: a build and a test run are leased and fenced; a script step is the engine's own lease; a late report from a runner that lost its lease is refused.

@@ -734,7 +734,7 @@ and final supported-public mapping review found no further missing observation a
 last focused fixtures; stale matrix wording was corrected. Actual tagged v0.1.0 lifecycle
 coverage remains separately scoped, with other historical features/versions untested.
 
-Evidence: [complete SDK60 aggregate](../../../tasks/project-completion/evidence/sdk60-current-20261018/reproduce.md).
+Evidence: complete SDK60 aggregate.
 This evidence does not accept general nested runtime, C0, production ceilings or final release gates.
 
 

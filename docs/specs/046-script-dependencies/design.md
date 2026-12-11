@@ -295,7 +295,7 @@ None blocks the design. Three defaults wait on measurements (Gaps 046-003 to 046
 None is open. Architecture decisions 0120 and 0121 are accepted with the approval of this design, under Owner decision
 2026-11-24-4 (Owner decision 2026-11-24-312), on the approval rule of Owner decision 2026-11-25-2 (pull request 284). Every other choice,
 including the read-only mount that relaxes Architecture decision 0013 (Decision 046-009, a partial supersession), is
-recorded in research.md as Decisions 046-001 to 046-078 with the register's literal marker "delegate (OD-2026-11-24-4)".
+recorded in research.md as Decisions 046-001 to 046-078 with the register's literal marker "delegate (Owner decision 2026-11-24-4)".
 
 ## Critical User Journeys (CUJs)
 
@@ -950,11 +950,11 @@ Builder A owns `crates/domain`, `crates/application`, `crates/infra-packages`, `
 | Phase D | Task 046-18 | Task 046-20 |
 | Phase E | Task 046-24 | Tasks 046-19, 046-22 (the rest), 046-23 |
 
-- [ ] T046-1 Transcribe `contracts/rest-api.md` into the OpenAPI (`docs/specs/046-script-dependencies/contracts/openapi.yaml`)
+- [ ] Task 046-1 Transcribe `contracts/rest-api.md` into the OpenAPI (`docs/specs/046-script-dependencies/contracts/openapi.yaml`)
   and land the runbook draft, the row of Gap 97 in `docs/architecture/security-and-sandbox.md`, and the cross-references
   in features 005 and 023. Test: `contract_script_dependencies` lints the OpenAPI.
   Refs: Requirement 046-019
-- [ ] T046-2 Domain types; permissions; the capability `script-dependencies-v1` in the three capability constraints
+- [ ] Task 046-2 Domain types; permissions; the capability `script-dependencies-v1` in the three capability constraints
   (`serving_instances_capabilities_known`, `platform_requirements_capability_known`,
   `platform_requirement_history_capability_known`, restating the full set with `run-input-validation-v1`); the migrations
   of data-model.md with grants and storage classification; `script_runtime_policies` and the policy and package-rule
@@ -963,12 +963,12 @@ Builder A owns `crates/domain`, `crates/application`, `crates/infra-packages`, `
   Tests: `verdict_order_*`, `without_the_capability_a_manifest_is_refused`, the privilege audit of
   `integration_platform_foundation`.
   Refs: Requirement 046-001, Requirement 046-020, Requirement 046-011
-- [ ] T046-3 npm lock validator in `crates/infra-packages/src/npm.rs`. Tests: `lock_rules_npm_*`, the bounds.
+- [ ] Task 046-3 npm lock validator in `crates/infra-packages/src/npm.rs`. Tests: `lock_rules_npm_*`, the bounds.
   Refs: Requirement 046-002, Requirement 046-007, Non-functional requirement 046-004
-- [ ] T046-4 PEP 751 validator in `crates/infra-packages/src/pypi.rs`, after the probe chose the lock path. Tests:
+- [ ] Task 046-4 PEP 751 validator in `crates/infra-packages/src/pypi.rs`, after the probe chose the lock path. Tests:
   `lock_rules_pypi_*`, the bounds.
   Refs: Requirement 046-002, Requirement 046-005, Requirement 046-007, Non-functional requirement 046-004
-- [ ] T046-5 Advisories: staged import, the older and shrinking refusals, the hold above 50 artifacts, the switch
+- [ ] Task 046-5 Advisories: staged import, the older and shrinking refusals, the hold above 50 artifacts, the switch
   transaction with malware blocks, matching, severity, the release route and its trigger. Files:
   `crates/infra-packages/src/advisories.rs`, `crates/application/src/scripts/packages.rs`, migrations. Tests:
   `matcher_agrees_with_the_version_order_*`, `an_older_snapshot_is_refused`, `a_large_import_is_held`,
@@ -979,7 +979,7 @@ Builder A owns `crates/domain`, `crates/application`, `crates/infra-packages`, `
   open with its `FOR SHARE` while the import starts),
   `a_held_import_refuses_matching_finishes`.
   Refs: Requirement 046-008, Requirement 046-009
-- [ ] T046-6 Gateway skeleton and npm side: listeners, tokens, abbreviated documents filtered by the cut, tarballs, the
+- [ ] Task 046-6 Gateway skeleton and npm side: listeners, tokens, abbreviated documents filtered by the cut, tarballs, the
   public store, the streaming GET send, the healthcheck subcommand. Files: `apps/package-gateway/`,
   `crates/infra-egress/src/lib.rs`, `apps/package-gateway/src/store.rs`. Tests against recorded responses
   (`apps/package-gateway/tests/fixtures/npm/`, refreshed by `scripts/record-registry-fixtures.sh`):
@@ -989,14 +989,14 @@ Builder A owns `crates/domain`, `crates/application`, `crates/infra-packages`, `
   `validates_names_before_upstream`,
   `egress_is_get_only`.
   Refs: Requirement 046-004, Requirement 046-018
-- [ ] T046-7 Gateway PyPI side: the JSON simple API, core-metadata files, wheel-only and tag filtering, files by hash, the
+- [ ] Task 046-7 Gateway PyPI side: the JSON simple API, core-metadata files, wheel-only and tag filtering, files by hash, the
   metadata endpoint, the advisory archive route. Tests: recorded PyPI fixtures; `never_serves_a_source_distribution`.
   Refs: Requirement 046-005, Requirement 046-007
-- [ ] T046-8 Runner side of private packages: rewriting reserved names to the private routes. Test:
+- [ ] Task 046-8 Runner side of private packages: rewriting reserved names to the private routes. Test:
   `a_reserved_name_never_reaches_the_public_registry` (runner part: index, metadata, file and scoped requests, a scoped
   tarball whose file name carries no scope among them, with the gateway receiving none).
   Refs: Requirement 046-017
-- [ ] T046-9 Control-plane side of private packages: reservations and their revision, uploads into the tenant's payload
+- [ ] Task 046-9 Control-plane side of private packages: reservations and their revision, uploads into the tenant's payload
   store, the private index and file routes, re-evaluation on reservation and deletion, audit (`sagat package push` is
   Task 046-19's). Tests: `an_identical_upload_is_accepted_again`, `a_different_file_for_an_uploaded_version_is_a_conflict`,
   `a_reservation_blocks_a_lock_that_took_the_name_from_public`, `another_tenants_private_file_is_not_found`,
@@ -1004,7 +1004,7 @@ Builder A owns `crates/domain`, `crates/application`, `crates/infra-packages`, `
   `a_held_upload_is_refused_in_an_author_lock_and_on_the_file_route`,
   `the_hold_is_the_grant_namespaces_with_two_namespaces_of_different_holds`.
   Refs: Requirement 046-017
-- [ ] T046-10 Publication flow: `content_digest` with the manifest, `:resolve-again`, dependency jobs and their
+- [ ] Task 046-10 Publication flow: `content_digest` with the manifest, `:resolve-again`, dependency jobs and their
   transitions, the build key version 2 at claim, the author-lock path, `Expected` and `BuildAssignment`. Files:
   `crates/application/src/scripts.rs`, `crates/application/src/scripts/packages.rs`, `crates/application/src/sandbox.rs`,
   `crates/infra-postgres/src/{scripts,quotas}.rs`. Tests: `framework_only_versions_keep_their_build_key`,
@@ -1017,24 +1017,24 @@ Builder A owns `crates/domain`, `crates/application`, `crates/infra-packages`, `
   `a_target_added_later_gets_records_without_republishing`, `a_refused_install_stops_the_build_job_and_the_quota`,
   `a_duplicate_completion_changes_nothing`, `an_undeclared_import_fails_at_import_time_and_changes_nothing`.
   Refs: Requirement 046-002, Requirement 046-003, Requirement 046-008
-- [ ] T046-11 Vulnerabilities, licences, waivers (routes and the hourly pass), findings and blocks listings,
+- [ ] Task 046-11 Vulnerabilities, licences, waivers (routes and the hourly pass), findings and blocks listings,
   re-evaluation jobs and pass. Tests: `policy_change_reaches_the_lease`, `waiver_expiry_reaches_the_lease`,
   `reevaluation_resumes_after_a_crash`, `reevaluation_never_removes_a_malware_block`,
   `a_page_never_removes_a_fresher_reservation_block`, `a_waiver_cannot_cover_malware`,
   `a_waiver_longer_than_90_days_is_refused`, `block_new_at_lease_blocks_one_namespace`.
   Refs: Requirement 046-010, Requirement 046-011
-- [ ] T046-12 Resolver images and shims; the `fetch` forwarding with its grammar and budgets; the probe that fixes the
+- [ ] Task 046-12 Resolver images and shims; the `fetch` forwarding with its grammar and budgets; the probe that fixes the
   command lines, measures locks, chooses the Python lock path and records the mount options, on both targets. Files:
   `runners/resolver-python/`, `runners/resolver-node/`, `crates/infra-sandbox/src/protocol.rs`,
   `apps/sandbox-runner/src/host.rs`. Tests: `probe_resolves_the_acceptance_packages`,
   `a_resolve_container_reaches_only_the_forwarded_routes`, `a_forwarding_failure_fails_the_job_retryable`.
   Refs: Requirement 046-004, Requirement 046-005, Requirement 046-006
-- [ ] T046-13 The layer tool and the install job: unpack (with the identity checks), verify, seal and mark. Files: `runners/layer-tool/`,
+- [ ] Task 046-13 The layer tool and the install job: unpack (with the identity checks), verify, seal and mark. Files: `runners/layer-tool/`,
   `crates/infra-sandbox/src/{docker,lake}.rs`, `apps/sandbox-runner/src/lib.rs`. Tests: `unpacker_refuses_*`,
   `the_digest_is_recomputed_by_a_fresh_container`, `a_relabelled_file_is_refused`, `a_pycache_in_the_tree_is_refused`,
   `a_postinstall_never_runs_and_is_reported`, `layer_digest_is_identical_on_two_hosts`.
   Refs: Requirement 046-006, Requirement 046-012, Non-functional requirement 046-002
-- [ ] T046-14 Runner routes in the control plane: claims with capability and target, materializations, the runnable
+- [ ] Task 046-14 Runner routes in the control plane: claims with capability and target, materializations, the runnable
   check, test-run dependencies, target-aware pending activities. Files: `crates/api-http/src/routes/runner.rs`,
   `crates/application/src/scripts/packages.rs`. Tests: `an_old_runner_claim_gets_no_dependency_work`,
   `a_runner_of_another_target_is_not_offered_the_step`, `a_test_run_with_packages_runs_and_is_refused_for_malware`,
@@ -1043,54 +1043,54 @@ Builder A owns `crates/domain`, `crates/application`, `crates/infra-packages`, `
   `another_tenants_attempt_answers_the_unknown_404`, `a_test_run_lock_digest_must_match`,
   `only_the_creating_runner_may_fail_a_materialization`.
   Refs: Requirement 046-016, Requirement 046-020
-- [ ] T046-15 Bundle version 5, layer records, the finishing steps on both build paths, the SBOM, the provenance (the
+- [ ] Task 046-15 Bundle version 5, layer records, the finishing steps on both build paths, the SBOM, the provenance (the
   module feature 023 reuses). Files: `crates/infra-schema/src/bundle.rs`, `crates/infra-packages/src/{sbom,provenance}.rs`,
   `crates/application/src/scripts.rs`. Tests: `a_snapshot_imported_during_a_build_is_seen_before_signing`,
   `a_cached_build_is_evaluated_and_finished_like_a_new_one`, `sbom_package_set_equals_the_lock`,
   `provenance_verifies_and_marks_reported_fields`, `a_tampered_layer_record_is_refused`,
   `a_waiver_expiring_during_a_build_is_seen_at_finish`, `a_target_added_later_gets_records_without_republishing`.
   Refs: Requirement 046-008, Requirement 046-009, Requirement 046-013, Requirement 046-015
-- [ ] T046-16 Materialization and the run: runtime images, volumes per tenant, digest and runner, the hold, the restart
+- [ ] Task 046-16 Materialization and the run: runtime images, volumes per tenant, digest and runner, the hold, the restart
   check, the runnable check before start, the mount, the shims, the caches, image retention. Files:
   `runners/python-glibc/`, `runners/node-glibc/`, `crates/infra-sandbox/src/docker.rs`,
   `apps/sandbox-runner/src/{lib,config}.rs`. Tests: `two_tenants_with_one_lock_get_two_volumes`,
   `an_unmarked_volume_is_never_mounted`, `two_materializations_of_one_layer_run_once` (a barrier),
   `a_script_cannot_write_the_layer`, `a_malware_import_during_materialization_stops_the_start`, `native_extension_imports_*`.
   Refs: Requirement 046-009, Requirement 046-013, Requirement 046-014
-- [ ] T046-17 The typed admission on both lease paths, `reject_input`, `Failure::Denied` with its reason, the block pass
+- [ ] Task 046-17 The typed admission on both lease paths, `reject_input`, `Failure::Denied` with its reason, the block pass
   for ready steps through `fail_ready_step`; design 038's budget test with a script-step shape. Tests:
   `a_malware_import_blocks_the_next_lease`, `a_lease_racing_the_block_pass_is_left_to_admission` (a barrier between the
   run lock and the step lock), `a_step_ready_after_the_block_pass_fails_at_materialization`,
   `a_blocked_child_script_step_fails_at_lease`, `a_blocked_step_with_no_materialized_runner_fails`,
   `an_attempt_already_started_finishes`, `activation_requires_the_block_check`.
   Refs: Requirement 046-009, Requirement 046-020
-- [ ] T046-18 Store collection with marks, pins and the grace period; the fetch budget. Tests:
+- [ ] Task 046-18 Store collection with marks, pins and the grace period; the fetch budget. Tests:
   `a_pinned_file_is_never_collected`, `a_reference_gained_after_the_mark_keeps_the_file`,
   `a_collected_file_is_fetched_again_by_name`, `the_fetch_budget_counts_forwarded_bytes`,
   `a_failed_resolve_is_charged_its_forwarded_bytes`, `an_over_budget_tenant_is_not_given_a_resolve`,
   `concurrent_claims_cannot_overshoot_the_budget` (a barrier), `a_claim_before_midnight_settles_on_its_own_day`.
   Refs: Requirement 046-018
-- [ ] T046-19 Studio panel and CLI (`sagat script packages`, `sagat package push`). Files:
+- [ ] Task 046-19 Studio panel and CLI (`sagat script packages`, `sagat package push`). Files:
   `frontend/apps/studio/src/features/scripts/`, `apps/cli`. Tests: the Studio journey test, the CLI contract tests.
   Refs: Requirement 046-021
-- [ ] T046-20 Offline mode and signed store bundles with their pins; compose service, Dockerfile target, Helm values and
+- [ ] Task 046-20 Offline mode and signed store bundles with their pins; compose service, Dockerfile target, Helm values and
   network policy; the compose smoke test. Tests: `offline_build_from_an_imported_bundle`, `an_unsigned_bundle_is_refused`,
   `only_the_gateway_leaves_the_cluster`, `scripts/smoke-compose.sh` with the gateway.
   Refs: Requirement 046-018, Success criterion 046-003
-- [ ] T046-21 The gateway's and runner's metrics of telemetry.md. Test: `metric_labels_are_closed` (gateway and runner).
+- [ ] Task 046-21 The gateway's and runner's metrics of telemetry.md. Test: `metric_labels_are_closed` (gateway and runner).
   Refs: Non-functional requirement 046-005
-- [ ] T046-22 The hostile battery and the fault tests on both targets in the native-runner continuous-integration job
+- [ ] Task 046-22 The hostile battery and the fault tests on both targets in the native-runner continuous-integration job
   (`integration_script_dependencies_containers`): the Phase A part with Task 046-16, the rest in Phase E.
   Refs: Requirement 046-004, Requirement 046-012, Requirement 046-014, Non-functional requirement 046-001, Success criterion 046-002
-- [ ] T046-23 Benchmark report (`tests/performance/reports/script-dependencies.md`) with environment and failures.
+- [ ] Task 046-23 Benchmark report (`tests/performance/reports/script-dependencies.md`) with environment and failures.
   Refs: Non-functional requirement 046-003, Success criterion 046-004
-- [ ] T046-24 Runbook, reference pages, quickstart, release notes; Gap 97 of feature 005 closed for TypeScript and Python
+- [ ] Task 046-24 Runbook, reference pages, quickstart, release notes; Gap 97 of feature 005 closed for TypeScript and Python
   with the evidence; the acceptance run of the pinned packages.
   Refs: Requirement 046-021, Success criterion 046-001
-- [ ] T046-25 The control plane's metrics and audit records of telemetry.md. Test: `metric_labels_are_closed` (control
+- [ ] Task 046-25 The control plane's metrics and audit records of telemetry.md. Test: `metric_labels_are_closed` (control
   plane).
   Refs: Requirement 046-019, Non-functional requirement 046-005
-- [ ] T046-26 The fitness functions of Technical Plan 13 in `scripts/check-architecture.py`, each with a negative test in
+- [ ] Task 046-26 The fitness functions of Technical Plan 13 in `scripts/check-architecture.py`, each with a negative test in
   its test module: no network mode other than `none` in `crates/infra-sandbox`'s container configurations; exactly one
   added read-only mount on a run container; only `apps/package-gateway` names the public store's settings; the
   transitive dependency allow-list of `apps/package-gateway`; and the rows in
@@ -1101,35 +1101,35 @@ Builder A owns `crates/domain`, `crates/application`, `crates/infra-packages`, `
 
 #### Follow-up tasks
 
-- [ ] T046-27 Restate Technical Plan 6's page rule: a re-evaluation page never removes a block whose reason is malware,
-  whatever its source, as the data model's trigger and ADR-0121 decision 6 already say; before Task 046-11.
+- [ ] Task 046-27 Restate Technical Plan 6's page rule: a re-evaluation page never removes a block whose reason is malware,
+  whatever its source, as the data model's trigger and Architecture decision 0121 decision 6 already say; before Task 046-11.
   Refs: Requirement 046-010
-- [ ] T046-28 Restate Technical Plan 7 as the data model's lock order now reads: the barrier and the switch wait with a
+- [ ] Task 046-28 Restate Technical Plan 7 as the data model's lock order now reads: the barrier and the switch wait with a
   2 s `lock_timeout` (not 30 s), retried, with the alert at 10 minutes; a decision cancelled while queued takes the
   retryable path (`503 SCRIPT_POLICY_BUSY` for a publication); the switch joins matched pairs to `artifact_digest` under
   the lock; Task 046-5's held-writer test holds the advisory snapshot lock shared, not a row lock, and a new test
   `a_writer_held_open_does_not_fail_queued_publications_with_500` is added; before Task 046-5.
   Refs: Requirement 046-009
-- [ ] T046-29 The test-run path: `script_test_runs` gains the lock, its digest and the report; the test-run runnable
+- [ ] Task 046-29 The test-run path: `script_test_runs` gains the lock, its digest and the report; the test-run runnable
   check evaluates the stored lock against the current snapshot's malicious records and the namespace's blocks by
   package; a builder-B task for the runner side (the extended claim, resolve and install of a test run,
   `/dependencies`, the runnable call) with its tests; before Tasks 046-14 and 046-16.
   Refs: Requirement 046-016
-- [ ] T046-30 Give an npm document over the 64 MiB cap its own answer (`422 PACKAGE_DOCUMENT_TOO_LARGE`), mapped by the
+- [ ] Task 046-30 Give an npm document over the 64 MiB cap its own answer (`422 PACKAGE_DOCUMENT_TOO_LARGE`), mapped by the
   runner to `RESOLUTION_FAILED`, so it is not taken for a retryable `502`; in Technical Plans 3 and 4,
   `package-gateway.md`, `runner-protocol.md` and `errors.md`; before Task 046-6.
   Refs: Requirement 046-004
-- [ ] T046-31 Give the block pass, the advisory refresh pass, the re-evaluation pass and the layer-wait check each a
+- [ ] Task 046-31 Give the block pass, the advisory refresh pass, the re-evaluation pass and the layer-wait check each a
   cadence, a lease, an owning task and a test; define a registered target as one of `SAGAT_SCRIPT_DEPENDENCY_TARGETS`
   and the 10 minutes as from the step becoming ready; add the route that lists the pinned image digests at a runner's
   registration to `runner-protocol.md`; before Tasks 046-11 and 046-17.
   Refs: Requirement 046-009, Requirement 046-020
-- [ ] T046-32 Add the operator and read surfaces to the contracts and to tasks with tests: the forced import parameter,
+- [ ] Task 046-32 Add the operator and read surfaces to the contracts and to tasks with tests: the forced import parameter,
   the start of the backfill pass, the removal of an offline-bundle pin, the `control-plane advisories import` and
   `control-plane packages pin --bundle` commands (builder A), and `GET .../versions/{n}/packages` and `.../sbom`; before
   Tasks 046-5, 046-15 and 046-20.
   Refs: Requirement 046-008, Requirement 046-018, Requirement 046-019
-- [ ] T046-33 Task and contract bookkeeping: Tasks 046-1 and 046-26 in the schedule table and `scripts/` and `docs/`
+- [ ] Task 046-33 Task and contract bookkeeping: Tasks 046-1 and 046-26 in the schedule table and `scripts/` and `docs/`
   given an owner; `crates/infra-blobstore` removed from builder B's crates; the Helm render test in one task; each test
   named in exactly one task, the acceptance tests of Requirements 046-001 and 046-005 and the error-contract tests
   included; Task 046-14 after Task 046-17's `fail_ready_step`; the fetch budget and pins in the phase that ships resolve

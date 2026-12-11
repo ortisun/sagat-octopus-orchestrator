@@ -75,14 +75,14 @@ published 010 Helm chart rather than creating a second runner or deployment cont
 
 ## Functional Requirements
 
-- **FR-009-001**: The system MUST enforce tenant_id and namespace on all entities and queries, and granular RBAC on all APIs.
-- **FR-009-002**: The system MUST define policies for resources, secrets, scripts, connector scopes, publish and manual operations.
-- **FR-009-003**: The system MUST use federated OIDC/JWT identity, short-lived service tokens and rotatable secrets.
-- **FR-009-004**: The system MUST emit an immutable, redacted audit trail for access to sensitive resources.
-- **FR-009-005**: The system MUST run scripts with cgroups, namespaces, seccomp and egress proxies in isolated pools.
-- **FR-009-006**: The system MUST implement quotas for API/event rate, concurrent runs, workers, builds, storage, logs and retention.
-- **FR-009-007**: The system MUST cover dependency supply chain, artifact verification and policy changes with cache invalidation.
-- **FR-009-008**: The system MUST implement controls for webhook SSRF/replay and egress destinations.
+- **Requirement 009-001**: The system MUST enforce tenant_id and namespace on all entities and queries, and granular RBAC on all APIs.
+- **Requirement 009-002**: The system MUST define policies for resources, secrets, scripts, connector scopes, publish and manual operations.
+- **Requirement 009-003**: The system MUST use federated OIDC/JWT identity, short-lived service tokens and rotatable secrets.
+- **Requirement 009-004**: The system MUST emit an immutable, redacted audit trail for access to sensitive resources.
+- **Requirement 009-005**: The system MUST run scripts with cgroups, namespaces, seccomp and egress proxies in isolated pools.
+- **Requirement 009-006**: The system MUST implement quotas for API/event rate, concurrent runs, workers, builds, storage, logs and retention.
+- **Requirement 009-007**: The system MUST cover dependency supply chain, artifact verification and policy changes with cache invalidation.
+- **Requirement 009-008**: The system MUST implement controls for webhook SSRF/replay and egress destinations.
 
 ## Edge Cases
 
@@ -103,10 +103,10 @@ published 010 Helm chart rather than creating a second runner or deployment cont
 
 ## Success Criteria (measurable)
 
-- **SC-009-001:** Battery of cross-tenant, SSRF, sandbox escape, secret leak, webhook replay and quota racing; fail the release if any critical finding exists.
-- **SC-009-002:** 100% of the US01..US04 scenarios pass in a reproducible automated suite.
-- **SC-009-003:** no violation of the Constitution's gates and no silent loss of persisted state.
-- **SC-009-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
+- **Success criterion 009-001:** Battery of cross-tenant, SSRF, sandbox escape, secret leak, webhook replay and quota racing; fail the release if any critical finding exists.
+- **Success criterion 009-002:** 100% of the User story 009-01..US04 scenarios pass in a reproducible automated suite.
+- **Success criterion 009-003:** no violation of the Constitution's gates and no silent loss of persisted state.
+- **Success criterion 009-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
 
 ## Key Entities
 
@@ -136,7 +136,7 @@ Requirements `FR-009-###` and criteria `SC-009-###` must be mapped to tasks and 
 
 ## Remaining durable quota contract
 
-ADR-0027 defines completion of FR-009-006: exact tenant retained-content and log-byte accounting,
+Architecture decision 0027 defines completion of Requirement 009-006: exact tenant retained-content and log-byte accounting,
 durable namespace API/event rate admission, and operator ceilings on new event/script retention
 choices. `tenant_content_bytes` counts classified logical tenant content and external object
 reservations; it does not claim physical disk, index, WAL, replica or backup accounting. Every
@@ -150,23 +150,23 @@ tiers and regulatory retention classification remain the open product questions 
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
-supersedes the earlier separate-revision allocation. Add the accepted built-in approval/read/decision and run/query/update grants, current authorization on receipt replay, tenant-scoped instance/chain references and atomic quotas/audit. ADR-0031 permits only explicitly declared bounded business results; ordinary structural inspection retains ADR-0028 and no custom/per-operation roles are invented.
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+supersedes the earlier separate-revision allocation. Add the accepted built-in approval/read/decision and run/query/update grants, current authorization on receipt replay, tenant-scoped instance/chain references and atomic quotas/audit. Architecture decision 0031 permits only explicitly declared bounded business results; ordinary structural inspection retains Architecture decision 0028 and no custom/per-operation roles are invented.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical
 contracts, migration/replay, tenant/fault tests and applicable five-SDK evidence remain the
 feature-014 release gates; existing feature behavior stays supported.
 ## Approved dependent delivery: database connections
 
-Feature [017](../017-database-connections/spec.md) and [ADR-0035](../../adr/ADR-0035-database-connections-and-managed-execution.md) were approved on 2026-10-16. Its [plan](../017-database-connections/design.md) defines the bounded extension to shared contracts, admission/leases, effects, SDKs, Studio, telemetry, secret-provider/security and immutable revisions. Existing transactional, tenant and general payload-inspection guarantees remain binding. Track implementation and new runtime evidence in feature 017; this dependency note does not mark its requirements complete.
+Feature [017](../017-database-connections/spec.md) and [Architecture decision 0035](../../adr/ADR-0035-database-connections-and-managed-execution.md) were approved on 2026-10-16. Its [plan](../017-database-connections/design.md) defines the bounded extension to shared contracts, admission/leases, effects, SDKs, Studio, telemetry, secret-provider/security and immutable revisions. Existing transactional, tenant and general payload-inspection guarantees remain binding. Track implementation and new runtime evidence in feature 017; this dependency note does not mark its requirements complete.
 
 
 ## Production incident serialization refinement (2026-10-18)
 
-ADR-0038 refines only ADR-0022's production lock prefix to applicable scoped member chain→
+Architecture decision 0038 refines only Architecture decision 0022's production lock prefix to applicable scoped member chain→
 exact own run→binding EXCLUSIVE→own step→audit deduplication, matching ordinary report entry.
 Both production attribution and actual report/heartbeat storage prefixes are exercised under
 real PostgreSQL runtime-role locks; the prior counterexample incremented PostgreSQL deadlocks

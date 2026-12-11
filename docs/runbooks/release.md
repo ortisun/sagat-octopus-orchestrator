@@ -8,8 +8,8 @@ summary: "The owner decided on 2026-10-16 that GitHub Releases is the only distr
 
 # Runbook: cutting a release (GitHub Releases)
 
-The owner decided on 2026-10-16 that GitHub Releases is the only distribution channel (G123, G203,
-G216): no npm, PyPI, NuGet or Maven publication for now. Go is consumed from the module path in this
+The owner decided on 2026-10-16 that GitHub Releases is the only distribution channel (Gap 123, Gap 203,
+Gap 216): no npm, PyPI, NuGet or Maven publication for now. Go is consumed from the module path in this
 repository (`sdks/go`), tagged `sdks/go/v<version>` as described in [sdk-packaging.md](sdk-packaging.md).
 
 ## What a release contains
@@ -56,5 +56,5 @@ gh attestation verify sagat-<version>-aarch64-apple-darwin.tar.gz --repo ortisun
 - Package registries (npm, PyPI, NuGet, Maven Central) and the Go proxy beyond the module tag: not
   part of the decision.
 - Windows and macOS x86_64 binaries of `sagat`: not built.
-- Hosted documentation (G216): still open.
+- Hosted documentation (Gap 216): still open.
 - Long-term retention of the artifacts beyond what GitHub keeps for a release.

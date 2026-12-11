@@ -27,7 +27,7 @@ Offer intuitive authoring and operation of complex processes with a faithful dep
 - **Project Type:** modular Rust monorepo + React frontend + multi-language SDKs.
 - **Performance Goals:** 1k-node DAG usable in the reference browser; virtualized lists for 10k+; FPS targets per UX benchmark.
 - **Constraints:** single-region HA; state loss after ACK forbidden; side effects at-least-once; security-by-default.
-- **Visual direction:** [`design/README.md`](design/README.md) (FR-007-009, D154–D159): tokens in `frontend/apps/studio/src/styles/base.css`, English labels, the accessibility floor above the prototype, no element without a data source.
+- **Visual direction:** [`design/README.md`](design/README.md) (Requirement 007-009, Decision 154–Decision 159): tokens in `frontend/apps/studio/src/styles/base.css`, English labels, the accessibility floor above the prototype, no element without a data source.
 - **Scale/Scope:** scale horizontally without keeping live processes for waits.
 
 ## Constitution Check
@@ -93,7 +93,7 @@ E2E create→validate→publish→trigger→fail→compensate→inspect journal/
 
 ## Visual defect correction (2026-10-12)
 
-T007-051 applies the owner's explicit Temporal/Windmill UX references to graph information
+Task 007-051 applies the owner's explicit Temporal/Windmill UX references to graph information
 hierarchy: readable identity/type/status on cards, configuration and execution detail through the
 existing selected inspector. Replace cramped card budgets with fixed variant dimensions and
 non-shrinking text rows, an independent port rail and moderate corner radii. Bound preview content
@@ -101,16 +101,16 @@ deliberately; do not conceal ordinary identifiers or primary states with hover-o
 Scope the amount/unit layout to the duration field, since its row class is also reused by other
 controls. Test glyph rectangles and overlap, not merely presence/page overflow; run the graph
 benchmarks because the larger dimensions change visible density. No runtime, API, tenant, audit
-or OTel semantics change; G159 remains the existing browser telemetry gap.
+or OTel semantics change; Gap 159 remains the existing browser telemetry gap.
 
-Asset replacement recovery (T007-050): serve the current bounded `index.html` on each page request,
+Asset replacement recovery (Task 007-050): serve the current bounded `index.html` on each page request,
 including deep links and `/studio/index.html`, instead of retaining its old asset hashes for the
 process lifetime. Preserve CSP, `no-store`, path confinement, asset transfer limits and missing-file
 404s. An unavailable page returns a retryable 503, never the obsolete page. Eagerly include a route
 error boundary with a user-triggered reload and a warning about unsaved edits and signing in again;
 do not automatically reload or expose exception details. Test rebuilds without restarting the HTTP
 server and a failed lazy CSS request followed by recovery in Chromium. No API, tenant, operation
-audit or OTel contract changes; browser telemetry remains G159.
+audit or OTel contract changes; browser telemetry remains Gap 159.
 
 Preserve the approved tokens and English labels. Separate readable initial graph framing from the
 explicit fit-all command, keeping fixed-size nodes, virtualisation and the user's camera after
@@ -119,7 +119,7 @@ controls legible. Compact the run header, retain all technical facts in a native
 size the run canvas to the remaining viewport. Verify with the existing real-platform browser
 harness plus geometry assertions and review captures. No API, tenant, audit, typed-error or OTel
 semantics change; existing protected operations remain the data source (browser telemetry remains
-the documented G159 gap).
+the documented Gap 159 gap).
 
 ## Workflow schema editor completion (2026-10-12)
 
@@ -129,11 +129,11 @@ object or absent; incomplete JSON remains local and the last valid schema stays 
 Plain-text mode preserves that local text and exposes parse errors through accessible descriptions.
 No remote schema requests or changes to workflow validation semantics are introduced.
 
-## Authorized structural payload inspection (T007-048)
+## Authorized structural payload inspection (Task 007-048)
 
-Implement [ADR-0028](../../adr/ADR-0028-authorized-structural-payload-inspection.md) as an
+Implement [Architecture decision 0028](../../adr/ADR-0028-authorized-structural-payload-inspection.md) as an
 additive audited read, using feature 002's immutable inline payload/journal references, feature
-009's permission/audit boundaries, ADR-0023's external catalog provenance and ADR-0027's canonical
+009's permission/audit boundaries, Architecture decision 0023's external catalog provenance and Architecture decision 0027's canonical
 namespace API admission. This dependency approval does not authorize changes to execution
 transactions, blob capabilities, retention or customer value-disclosure policy.
 
@@ -149,11 +149,11 @@ catalog metadata with an explicit notice; it is not downloaded for this operatio
 Build the cross-tenant, canary-in-key/value, audit-failure, historical-selector and resource-bound
 tests first; then the PostgreSQL/use-case/REST path and accessible Studio view. Keep graph/SSE
 responses unchanged. Check generated OpenAPI types, late-response cancellation and a real browser
-journey. At implementation delivery update `data-model.md`, `research.md` G144, the design table,
-traceability and quickstart with the actual tests. T007-048 is not complete at design acceptance;
+journey. At implementation delivery update `data-model.md`, `research.md` Gap 144, the design table,
+traceability and quickstart with the actual tests. Task 007-048 is not complete at design acceptance;
 customer classification and raw-value disclosure remain explicitly pending afterward.
 
-## Namespace creation (T007-052)
+## Namespace creation (Task 007-052)
 
 Use the already approved feature 001 identity dependency: GET /workspaces and POST
 /workspaces/{workspaceId}/namespaces, generated wire types, existing tenant/RBAC admission,
@@ -161,16 +161,16 @@ transactional audit and HTTP telemetry. Add a dedicated Namespaces route with a 
 current namespace until creation succeeds, then update the namespace cache and selection together.
 Reuse accessible dialog/field/error components. No server semantics or new permissions are introduced.
 
-Owner correction (T007-052): **Namespaces** is a dedicated navigation menu and `/namespaces`
+Owner correction (Task 007-052): **Namespaces** is a dedicated navigation menu and `/namespaces`
 page, listing namespaces and hosting **New namespace**. The sidebar selector remains for
 switching context; creation is not a sidebar button. Reuse identity contracts and permissions.
 
-Owner correction (T007-058): the menu follows the hierarchy. **Namespaces** is the tenant's own entry; the selector
+Owner correction (Task 007-058): the menu follows the hierarchy. **Namespaces** is the tenant's own entry; the selector
 comes next and, under it, only while a namespace is chosen, its destinations: Workflows, Runs, Operations, Scripts and Integrations.
 The Studio does not choose a namespace for the person; a remembered choice the tenant no longer lists is forgotten. A page of a
 namespace reached without one says *Choose a namespace*. No wire, permission or execution change.
 
-## Integrations management (T007-053)
+## Integrations management (Task 007-053)
 
 Approved dependencies are feature 004 connector APIs and feature 009 namespace secrets. Reuse
 `event:read`, `event:manage` and `secret:manage`, tenant admission, encrypted storage, audit and
@@ -190,7 +190,7 @@ and never grants access merely because a user submitted a connector. This is the
 contract, not a new network/authentication model. Test preservation of current rules and port/TLS
 choices, plus actual policy admission in the browser/API journey.
 
-## Runtime trace links (T007-055)
+## Runtime trace links (Task 007-055)
 
 Extend the existing public, no-store `/studio/config.json` document with optional `traceUrl`.
 Parse `SAGAT_STUDIO_TRACE_URL` at control-plane startup and validate it again at the static-serving
@@ -201,9 +201,9 @@ performs no remote fetch. This changes no run, tenant, audit, transaction, typed
 
 ## Namespace completeness and signals
 
-T007-054 aggregates the existing paginated namespace contract before returning its shared cached
+Task 007-054 aggregates the existing paginated namespace contract before returning its shared cached
 result; the menu and selector consume the same full list. Abort and later-page failure reject the
-whole request. T007-056 uses the feature 002 signal API directly, generated response types and
+whole request. Task 007-056 uses the feature 002 signal API directly, generated response types and
 same-origin client. Its ephemeral confirmation form is scoped to the current run/session/namespace;
 identical retries retain their idempotency key, and unmounted forms suppress late responses.
 The acceptance and test matrix are in [`signal-completion.md`](signal-completion.md).
@@ -211,11 +211,11 @@ The acceptance and test matrix are in [`signal-completion.md`](signal-completion
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
-supersedes the earlier separate-revision allocation. The journal-derived graph may project scoped instances/routes/chain links and unknown revisions must degrade safely. This dependency does not authorize full new-node visual authoring or a raw-value viewer; structural payload inspection retains ADR-0028.
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+supersedes the earlier separate-revision allocation. The journal-derived graph may project scoped instances/routes/chain links and unknown revisions must degrade safely. This dependency does not authorize full new-node visual authoring or a raw-value viewer; structural payload inspection retains Architecture decision 0028.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical
 contracts, migration/replay, tenant/fault tests and applicable five-SDK evidence remain the

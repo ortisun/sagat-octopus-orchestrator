@@ -9,9 +9,9 @@ date: 2026-10-12
 
 # Architecture decision 0027: Durable content, log, rate and retention quotas
 
-**Status:** Accepted; engineering baseline implemented and verified. On 2026-10-16 the owner ratified the values below as the single default tier (G42); payload classification is decided separately in ADR-0033. Its Amendment of 2026-11-15 is partly superseded by [ADR-0095](ADR-0095-the-last-step-log-records-of-an-attempt-ride-on-its-report.md) and [ADR-0097](ADR-0097-the-step-log-quota-is-charged-to-exact-per-tenant-leases-never-to-the-usage-row-at-commit.md) (accepted 2026-11-20, OD-2026-11-20-15) and amended by the Amendment of the Amendment of 2026-11-20 (OD-2026-11-20-16).
+**Status:** Accepted; engineering baseline implemented and verified. On 2026-10-16 the owner ratified the values below as the single default tier (G42); payload classification is decided separately in Architecture decision 0033. Its Amendment of 2026-11-15 is partly superseded by [Architecture decision 0095](ADR-0095-the-last-step-log-records-of-an-attempt-ride-on-its-report.md) and [Architecture decision 0097](ADR-0097-the-step-log-quota-is-charged-to-exact-per-tenant-leases-never-to-the-usage-row-at-commit.md) (accepted 2026-11-20, Owner decision 2026-11-20-15) and amended by the Amendment of the Amendment of 2026-11-20 (Owner decision 2026-11-20-16).
 
-**Traces:** FR-009-006, NFR-009-PERF, FR-004-008; G37, G80, G117. G42 remains a product decision about tier values and customer/regulatory retention classification.
+**Traces:** Requirement 009-006, NFR-009-PERF, Requirement 004-008; G37, G80, Gap 117. G42 remains a product decision about tier values and customer/regulatory retention classification.
 
 ## Context
 
@@ -77,7 +77,7 @@ The automatic reducer boundary is the scheduler's `apply_if`: timers, wait deadl
 
 This is a finite admission policy, not a universal forced-stop rule. Synchronous API start, signal, resume and review operations may return typed `QUOTA_EXCEEDED` with their entire mutation and idempotency record rolled back. A worker poll is also new-lease admission until its transaction commits and any task is exposed: if the oversized-input preflight failure would allocate charged data through `on_error`, a quota refusal rolls back every tentative claim in that transaction, leaves the existing `READY` work durable and returns backpressure. No attempt/token is exposed and no external completion is lost; terminalizing this preflight rejection may wait for capacity. Event/cron starts and event wake-ups remain retryable durable admissions: no delivery acknowledgement or source advancement may claim a rejected transaction succeeded, and the inbox/schedule retains the pending work. These admission paths do not promise progress while capacity remains exhausted. Do not take an aggregate usage lock before expression materialization: later blob/entity locks would invert the entity → policy → usage order. Exact accounting remains at final persistence/commit, with the bounded recovery paths above.
 
-Blob upload reserves its bounded allowed bytes before any backend PUT. Successful finalization replaces reservation with measured size; committing the descriptor does not charge again. Finalized garbage releases only after confirmed deletion. An upload with an unknown PUT outcome retains its reservation/tombstone until backend reconciliation proves it safe to release; a late PUT cannot restore unaccounted retained bytes. This refines ADR-0023 cleanup accounting rather than weakening it.
+Blob upload reserves its bounded allowed bytes before any backend PUT. Successful finalization replaces reservation with measured size; committing the descriptor does not charge again. Finalized garbage releases only after confirmed deletion. An upload with an unknown PUT outcome retains its reservation/tombstone until backend reconciliation proves it safe to release; a late PUT cannot restore unaccounted retained bytes. This refines Architecture decision 0023 cleanup accounting rather than weakening it.
 
 A provider-acknowledged PUT records its measurement even when size/hash preconditions reject the upload or garbage collection already marked it `DELETING`; it never revives a deleting object. Cleanup carries an immutable deletion-attempt token from claim through provider response to catalogue finalization. An older DELETE response cannot borrow a newer claim's timestamp to release a late upload. Release requires a matching acknowledged deletion attempt that began after the PUT was finalized; unresolved PUT outcomes keep their reservation.
 
@@ -107,12 +107,12 @@ The forward admission also inspects its immutable compensation and reconciliatio
 
 An execution report resolves its tenant, namespace, run, node, attempt and digest against that durable lease before reading the pinned retention. The first stored report assigns its expiry using that pinned duration; replay preserves the first record and expiry, regardless of a later policy decrease. Existing immutable lease events without the field are explicitly grandfathered under the prior retention-selection semantics, and existing execution rows are unchanged. New writers must always stamp the field; enforcement rollout must not claim that older writers enforce the new admission rule. An execution report with no workflow-attempt tuple is a separate record admission subject to current policy; a partial tuple is invalid. Tests must include lowering the ceiling to zero between lease and report, a subsequent forward lease being withheld, old lease compatibility, and completion/compensation at the lowered ceiling.
 
-## Amendment (2026-11-15), accepted 2026-11-15 (OD-2026-11-15-16)
+## Amendment (2026-11-15), accepted 2026-11-15 (Owner decision 2026-11-15-16)
 
-Amendment accepted 2026-11-15, OD-2026-11-15-16. The owner chose to keep it as a section of this ADR ("Emenda no
-ADR-0027"), an exception to rule 2 of `docs/adr/README.md`, which would have put it in a new ADR. The owner decided what it
-builds on 2026-11-15: step logs get a quota of their own ("Quota separada", OD-2026-11-15-5) and every stored step-log
-row is charged 128 bytes ("Cobrar 128 bytes/linha", OD-2026-11-15-6). It serves design 041 (step logs) and ADR-0084;
+Amendment accepted 2026-11-15, Owner decision 2026-11-15-16. The owner chose to keep it as a section of this ADR ("Emenda no
+Architecture decision 0027"), an exception to rule 2 of `docs/adr/README.md`, which would have put it in a new ADR. The owner decided what it
+builds on 2026-11-15: step logs get a quota of their own ("Quota separada", Owner decision 2026-11-15-5) and every stored step-log
+row is charged 128 bytes ("Cobrar 128 bytes/linha", Owner decision 2026-11-15-6). It serves design 041 (step logs) and Architecture decision 0084;
 nothing above this section changes for the resources it already covers.
 
 1. **A resource.** `tenant_step_log_bytes`: tenant aggregate; the retained bytes of step-log rows (design 041); kind
@@ -120,7 +120,7 @@ nothing above this section changes for the resources it already covers.
    `tenant_log_bytes`, until the owner sets another). A write over it stores no step-log line and is counted where the
    reader of the run sees it (on the attempt's stream for worker lines; on a metric for a skipped script-output marker);
    it never truncates text to fit (the prefix rule of "Logs cannot obstruct terminal state"
-   is for terminal reports, and a step log is lossy by ADR-0084). It never blocks a terminal state: no terminal report
+   is for terminal reports, and a step log is lossy by Architecture decision 0084). It never blocks a terminal state: no terminal report
    writes a step-log row except the script-output marker, which is skipped when it does not fit.
 2. **A class.** `step_log`, beside `content`, `log` and `protected_system`: the text columns of `step_log_lines` and its
    per-row charge. `tenant_log_bytes` keeps the build, test and execution logs and the other diagnostic text it covers
@@ -144,50 +144,50 @@ nothing above this section changes for the resources it already covers.
    variable-size column so that the manifest test compares it; `step_log_lines.level` carries 128. A row is charged its
    text plus 128, so every row costs at least 128 bytes. `sagat_quota_measure` gains the branch and the manifest test
    learns the kind and the class.
-5. **Retention.** Unchanged: a step-log stream keeps the retention it was created with (ADR-0084 decision 8).
+5. **Retention.** Unchanged: a step-log stream keeps the retention it was created with (Architecture decision 0084 decision 8).
 
-Considered options. (1) A separate resource and class, as above: chosen by the owner (OD-2026-11-15-5). (2) Step logs
+Considered options. (1) A separate resource and class, as above: chosen by the owner (Owner decision 2026-11-15-5). (2) Step logs
 inside `tenant_log_bytes`, stopping at 90% of it: not chosen; approximate under concurrency, and the other log writers
 lose part of their allowance. (3) Sharing `tenant_log_bytes` as it is: not chosen; steps that log a lot leave script,
 dispatch and connector errors stored empty for the retention period. For the row charge, (1) a fixed 128 bytes per row:
-chosen (OD-2026-11-15-6); (2) no charge with a written bound: not chosen, a quota bypass is release-blocking
-(constitution V); (3) one row per batch: not chosen for 0.3.0 (O041-004).
+chosen (Owner decision 2026-11-15-6); (2) no charge with a written bound: not chosen, a quota bypass is release-blocking
+(constitution V); (3) one row per batch: not chosen for 0.3.0 (Owner question 041-004).
 
 Consequences. A tenant's default allowance for retained diagnostic text grows from 1 GiB to 2 GiB (1 GiB of
 `tenant_log_bytes` and 1 GiB of `tenant_step_log_bytes`); every classified write's finalizer has one more branch and its
 loop one more condition; a step-log row costs at least 128 bytes of the tenant quota, so it holds fewer short lines (the
 attempt and run byte ceilings of design 041 measure the text only). This section amends in place an ADR that is accepted
-and implemented, as the owner asked (OD-2026-11-15-16, an exception to `docs/adr/README.md` rule 2).
+and implemented, as the owner asked (Owner decision 2026-11-15-16, an exception to `docs/adr/README.md` rule 2).
 
-Built by design 041: T041-4 (the resource), T041-5 (the column, the delta, the class, the kind, the routing, the finalizer
-branch, the control flag, the two functions, the typed refusal, the manifest and its test), T041-6 (the ingest's early
-check), T041-13 (the step-log fence and lock in `take_log_prefix` for the script-output marker). Enforced by the manifest test with the new kind and
+Built by design 041: Task 041-4 (the resource), Task 041-5 (the column, the delta, the class, the kind, the routing, the finalizer
+branch, the control flag, the two functions, the typed refusal, the manifest and its test), Task 041-6 (the ingest's early
+check), Task 041-13 (the step-log fence and lock in `take_log_prefix` for the script-output marker). Enforced by the manifest test with the new kind and
 class, a finalizer test of the new branch, and the runtime-role bypass tests of this ADR extended to the new column.
 
-Note (2026-11-16, OD-2026-11-16-7): design 041 writes the script-output marker in a transaction of its own, right after
+Note (2026-11-16, Owner decision 2026-11-16-7): design 041 writes the script-output marker in a transaction of its own, right after
 the script report commits, through the unlocked `sagat_quota_step_log_allowance` and the finalizer like any step-log
 row; a marker refused at the limit is skipped and counted. So `sagat_quota_lock_step_log_usage` of item 3 is not built,
 `take_log_prefix` keeps its present form, and item 1's "the script-output marker, which is skipped when it does not fit"
 holds without a lock.
 
-Note (2026-11-19, OD-2026-11-19-1): [ADR-0095](ADR-0095-the-last-step-log-records-of-an-attempt-ride-on-its-report.md),
+Note (2026-11-19, Owner decision 2026-11-19-1): [Architecture decision 0095](ADR-0095-the-last-step-log-records-of-an-attempt-ride-on-its-report.md),
 Proposed, would let a report store its attempt's last step-log rows in its own transaction; item 1's rule that a step-log
 charge never blocks a terminal state would then hold by one re-run of the report without those rows. Item 1 is unchanged
 until that ADR is accepted.
 
-Note (2026-11-20, OD-2026-11-20-15): the owner accepted ADR-0095 and ADR-0097 ("Accept both"). Item 1's clause "no
-terminal report writes a step-log row except the script-output marker" is superseded by ADR-0095: a report may store its
+Note (2026-11-20, Owner decision 2026-11-20-15): the owner accepted Architecture decision 0095 and Architecture decision 0097 ("Accept both"). Item 1's clause "no
+terminal report writes a step-log row except the script-output marker" is superseded by Architecture decision 0095: a report may store its
 attempt's last step-log rows in its own transaction, and item 1's rule that a step-log charge never blocks a terminal
-state holds by ADR-0095 decision 5 (a carry that fails its report is dropped by one re-run of the report without it).
+state holds by Architecture decision 0095 decision 5 (a carry that fails its report is dropped by one re-run of the report without it).
 For the class `step_log`, the charge half of item 3 (a charge to `quota_transaction_deltas.step_log_delta` and the
-finalizer at commit) and the rule that the usage counters never go below zero are superseded by ADR-0097: the folded
+finalizer at commit) and the rule that the usage counters never go below zero are superseded by Architecture decision 0097: the folded
 usage may go below zero while the usage (the folded usage plus what the leases hold) never does.
 
-### Amendment of the Amendment (2026-11-20), accepted 2026-11-20 (OD-2026-11-20-16)
+### Amendment of the Amendment (2026-11-20), accepted 2026-11-20 (Owner decision 2026-11-20-16)
 
-Amendment accepted 2026-11-20, OD-2026-11-20-16 ("Amend ADR-0027", design 041's question O041-040, option (a)). The owner
-chose its direction on 2026-11-20 ("Cortar custo, depois limite absoluto", OD-2026-11-20-1, design 041's O041-039 (a)) and
-kept it as a section of this ADR, an exception to rule 2 of `docs/adr/README.md`, as OD-2026-11-15-16 granted for the
+Amendment accepted 2026-11-20, Owner decision 2026-11-20-16 ("Amend Architecture decision 0027", design 041's Owner question 041-040, option (a)). The owner
+chose its direction on 2026-11-20 ("Cortar custo, depois limite absoluto", Owner decision 2026-11-20-1, design 041's Owner question 041-039 (a)) and
+kept it as a section of this ADR, an exception to rule 2 of `docs/adr/README.md`, as Owner decision 2026-11-15-16 granted for the
 first Amendment. It replaces item 3's sentence "`sagat_quota_row_delta` routes the class `step_log` to the new delta"
 and item 4's per-row reading of the 128-byte charge as follows; items 1, 2 and 5 and the rest of items 3 and 4 are
 unchanged except as the Note above says.
@@ -198,37 +198,37 @@ unchanged except as the Note above says.
   quota trigger functions and enabled `ALWAYS`, sums for each tenant what `sagat_quota_measure` measures for each row's
   `message`, `exception` and `fields` (`octet_length_utf8`) and `level` (`fixed_octets`, 128), the same measurement the
   per-row release applies, and charges that sum once per tenant to the inserting writer's own step-log quota lease, as
-  [ADR-0097](ADR-0097-the-step-log-quota-is-charged-to-exact-per-tenant-leases-never-to-the-usage-row-at-commit.md)
+  [Architecture decision 0097](ADR-0097-the-step-log-quota-is-charged-to-exact-per-tenant-leases-never-to-the-usage-row-at-commit.md)
   states it (decisions 1 to 4: the lease of the tenant and the server backend, refilled from the usage row only when it
   is short). The charge is measured by the database from the rows stored, never passed by a caller, so no writer can
   under-charge or skip it. No step-log delta is written to `quota_transaction_deltas` on insert.
 - **No deferred flush on insert.** The deferred flush that a step-log delta would have queued at commit is replaced by
-  ADR-0097: an insert of step-log rows queues no flush and does not take the tenant's `tenant_retained_usage` row at
+  Architecture decision 0097: an insert of step-log rows queues no flush and does not take the tenant's `tenant_retained_usage` row at
   commit; the usage row is locked for the class `step_log` only by a refill (the top-up after a report included, which
-  replaced the ensure before it: OD-2026-11-20-18), a release, an idle reclaim or a limit change (ADR-0097).
+  replaced the ensure before it: Owner decision 2026-11-20-18), a release, an idle reclaim or a limit change (Architecture decision 0097).
 - **Release stays per row.** The purge's `DELETE` keeps the per-row `AFTER DELETE` delta and flush triggers, so what is
   released equals what is deleted; the purge is off the hot path. The finalizer's step-log branch, reached then only by a
-  release, lowers the folded usage under the usage row without taking any lease (ADR-0097 decision 5).
+  release, lowers the folded usage under the usage row without taking any lease (Architecture decision 0097 decision 5).
 - **Enforced by** the manifest test, taught that the class `step_log` is measured by this shape; a test that an insert of
   ten lines charges the writer's lease their text plus 1,280 bytes and queues no flush, and that their purge releases the
   same; a property test that the charge of any inserted lines equals the release of their delete; and the runtime-role
-  bypass tests of this ADR extended to the statement trigger and the lease table (design 041, tasks T041-5 and T041-36).
+  bypass tests of this ADR extended to the statement trigger and the lease table (design 041, Task 041-5 and Task 041-36).
 
 Why: design 041's carry stores an attempt's last lines in the report transaction, under the run lock; the first carry
-spike (T041-35, `docs/specs/041-step-logs/validation-report.md`, 2026-11-20) measured the per-row trigger and per-row deferred
-call as part of a carry that added +40.6% and +23.7% to the completion p99, and the second diagnosis (D041-106) measured
+spike (Task 041-35, `docs/specs/041-step-logs/validation-report.md`, 2026-11-20) measured the per-row trigger and per-row deferred
+call as part of a carry that added +40.6% and +23.7% to the completion p99, and the second diagnosis (Decision 041-106) measured
 the queue on the usage row at commit. Consequence: the step-log class is the one class measured per statement and
-charged to leases; the generator does not write its triggers (the migration of design 041's task T041-5 does).
+charged to leases; the generator does not write its triggers (the migration of design 041's Task 041-5 does).
 
-Considered options (O041-040): (a) this text, a section of ADR-0027: chosen by the owner (OD-2026-11-20-16); (b) the same
-moved into ADR-0097: not chosen, the measurement belongs with the resource and class it amends; (c) accept with changes:
+Considered options (Owner question 041-040): (a) this text, a section of Architecture decision 0027: chosen by the owner (Owner decision 2026-11-20-16); (b) the same
+moved into Architecture decision 0097: not chosen, the measurement belongs with the resource and class it amends; (c) accept with changes:
 not chosen.
 
-## Amendment (2026-11-26): the `workflow_stream` class, accepted 2026-11-26 (delegate, OD-2026-11-24-4)
+## Amendment (2026-11-26): the `workflow_stream` class, accepted 2026-11-26 (delegate, Owner decision 2026-11-24-4)
 
 Amendment accepted 2026-11-26 under Owner decision 2026-11-24-4, at the coordinating session's request, as a section of
-this ADR like the two before it (the exception to rule 2 of `docs/adr/README.md` that OD-2026-11-15-16 first granted). It
-serves feature 026's Workflow Streams (its Decision 026-007, Task 026-071) and ADR-0068 decision 4; nothing above changes
+this ADR like the two before it (the exception to rule 2 of `docs/adr/README.md` that Owner decision 2026-11-15-16 first granted). It
+serves feature 026's Workflow Streams (its Decision 026-007, Task 026-071) and Architecture decision 0068 decision 4; nothing above changes
 for the resources it already covers.
 
 1. **A resource.** `tenant_stream_bytes`: tenant aggregate; the retained bytes of Workflow Stream events
@@ -243,7 +243,7 @@ for the resources it already covers.
    for what each row costs.
 3. **Accounting, as the step-log class after the Amendment of the Amendment.** A statement-level `AFTER INSERT` trigger
    over the transition table sums the measurement per tenant and charges it once per statement to the inserting writer's
-   own stream lease, under ADR-0097's lease rules (decisions 1 to 5) applied to the resource `tenant_stream_bytes`; no
+   own stream lease, under Architecture decision 0097's lease rules (decisions 1 to 5) applied to the resource `tenant_stream_bytes`; no
    delta is queued on insert and the tenant usage row is not taken at commit. The purge's `DELETE` releases per row with
    the per-row delta and flush triggers. `quota_transaction_deltas` gains `stream_delta` and the finalizer a branch for
    it, reached only by a release; `sagat_quota_row_delta` routes the class `workflow_stream` to it; a transaction that
@@ -263,8 +263,8 @@ same run would compete for one allowance with different readers and retention.
 
 ## Implementation slices and ownership contract
 
-1. **Shared policy and manifest:** domain resource names/units/ranges; application ports and typed rate result; migration, durable usage/rate state, exhaustive classification manifest and backfill tests; existing quota REST/CLI/OpenAPI views. Own `domain/quota.rs`, `application/quotas.rs`, `infra-postgres/quotas.rs`, new `infra-postgres/content_usage.rs` and migration. Preserve T010-040 activity lock hierarchy and broker resource arms.
-2. **Event rate and retention:** `application/events.rs`, `infra-postgres/events.rs::admit_within`, connector ingestion/checkpoint paths, script author/publication/test/execution retention checks. Coordinate with the ADR-0026 endpoint snapshot lock owner. Start with a real two-store last-token race, duplicate non-charge and connector no-ack regression.
+1. **Shared policy and manifest:** domain resource names/units/ranges; application ports and typed rate result; migration, durable usage/rate state, exhaustive classification manifest and backfill tests; existing quota REST/CLI/OpenAPI views. Own `domain/quota.rs`, `application/quotas.rs`, `infra-postgres/quotas.rs`, new `infra-postgres/content_usage.rs` and migration. Preserve Task 010-040 activity lock hierarchy and broker resource arms.
+2. **Event rate and retention:** `application/events.rs`, `infra-postgres/events.rs::admit_within`, connector ingestion/checkpoint paths, script author/publication/test/execution retention checks. Coordinate with the Architecture decision 0026 endpoint snapshot lock owner. Start with a real two-store last-token race, duplicate non-charge and connector no-ack regression.
 3. **Content and logs:** wire every manifest content/log owner, including `definitions.rs`, `versioning.rs`, `scripts.rs`, `execution.rs`, `signals.rs`, `events.rs`, `connectors.rs`, `secrets.rs`, `blobs.rs` and `maintenance.rs`; quota-safe asynchronous terminal results/reservations; all purge decrements. Do not enable the content resource after implementing only inbox/scripts.
 4. **API admission:** add one shared application admission port and an exhaustive use-case/route inventory; wire authenticated canonical namespace entry points once per request. Contract tests cover an ID route and a named namespace route that target the same bucket across two server instances.
 
@@ -281,7 +281,7 @@ Public metrics use closed resource/outcome labels (`quota_exceeded_total`, rate 
 - Retention ceiling, minimum replay window, policy lowering and preservation of already stored expiry/pending inbox records.
 - A bounded hot-tenant/multiple-tenant benchmark for the new usage/rate locks. Publish measured behavior rather than carrying forward the old quota benchmark as proof.
 
-T009-037..T009-040 complete these slices and FR-009-006's engineering baseline. Evidence includes
+Task 009-037..T009-040 complete these slices and Requirement 009-006's engineering baseline. Evidence includes
 the exhaustive manifest and migration guards; enabled-by-default durable-execution, security,
 script and event suites; two-server HTTP admission tests; and the 2,000-operation quota benchmark
 recorded in `docs/specs/009-security-multitenancy/plan.md` and `tests/performance/reports/durable-quotas.md`.
@@ -346,4 +346,4 @@ Bucket implementation uses microtokens: one request costs 1,000,000 units; capac
 
 Core tables are `tenant_retained_usage` (one tenant row with nonnegative retained/reserved/log counters) and `quota_rate_buckets` (tenant, namespace, closed resource/source kind, source UUID or nil, microtokens, database update time). A source UUID never comes from an arbitrary request string: only a stored endpoint/connector identity can select it. Add durable blob reservation size to the catalog rather than deriving old reservations from a changed process configuration. Administrative policy writes share the new resource fences. Migration rollback refuses while byte reservations or non-default new policies would be silently discarded; document the exact migration policy and prove it.
 
-The first test matrix is deliberately small but consequential: (1) resource ranges and units; (2) exact manifest/backfill on all current tables; (3) last-byte race with rollback and concurrent ceiling decrease; (4) last-token race across two store instances plus database-time refill and restart; (5) zero/full log quota with multibyte UTF-8 prefix and release; (6) retention ceiling plus `2 * skew + 60 seconds`. Integration owners then add the per-slice terminal/replay/connector/API tests listed above. The shared core alone did not close T009-039 or FR-009-006; the integrated consumer, terminal-state, API-admission and benchmark evidence recorded by T009-039/T009-040 completes that baseline.
+The first test matrix is deliberately small but consequential: (1) resource ranges and units; (2) exact manifest/backfill on all current tables; (3) last-byte race with rollback and concurrent ceiling decrease; (4) last-token race across two store instances plus database-time refill and restart; (5) zero/full log quota with multibyte UTF-8 prefix and release; (6) retention ceiling plus `2 * skew + 60 seconds`. Integration owners then add the per-slice terminal/replay/connector/API tests listed above. The shared core alone did not close Task 009-039 or Requirement 009-006; the integrated consumer, terminal-state, API-admission and benchmark evidence recorded by Task 009-039/T009-040 completes that baseline.

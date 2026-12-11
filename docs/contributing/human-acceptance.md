@@ -9,14 +9,14 @@ summary: "This protocol collects the human evidence still required by SC-008-001
 # Human acceptance protocol
 
 This protocol collects the human evidence still required by
-[SC-008-001](../specs/008-observability-operations/spec.md) and
-[SC-012-001](../specs/012-developer-experience/spec.md). Automated tests and machine benchmarks
+[Success criterion 008-001](../specs/008-observability-operations/spec.md) and
+[Success criterion 012-001](../specs/012-developer-experience/spec.md). Automated tests and machine benchmarks
 remain supporting evidence; they do not replace these sessions. Copy
 [`human-acceptance-results.template.md`](templates/human-acceptance-results.md) for every participant
 and preserve every completed, aborted and invalid session.
 
 No human session has been run merely because this protocol exists. Do not update either criterion to
-done until completed records have been reviewed. The owner set the threshold of SC-008-001 to
+done until completed records have been reviewed. The owner set the threshold of Success criterion 008-001 to
 `N = 10` on 2026-10-16: a session passes with **at most 9** counted interactions. Record the raw
 interaction count as well as the verdict.
 
@@ -38,7 +38,7 @@ interaction count as well as the verdict.
 - Record observed facts and the participant's words. Do not infer a successful diagnosis from the page
   they happened to open, and do not turn a partial run into a pass.
 
-## Evaluation A: diagnose a failed run (SC-008-001)
+## Evaluation A: diagnose a failed run (Success criterion 008-001)
 
 ### Participant profile
 
@@ -133,7 +133,7 @@ not rescue an incorrect diagnosis. Keep the diagnosis outcome separate from the 
 - `interactions: <raw count>`
 - `SC-008-001 threshold: N = 10 (pass: at most 9 interactions)`
 
-## Evaluation B: first TypeScript and C# runs (SC-012-001)
+## Evaluation B: first TypeScript and C# runs (Success criterion 012-001)
 
 ### Participant profile
 
@@ -202,7 +202,7 @@ The observer watches without steering and records:
 - whether the participant used a source not allowed by the handout; and
 - any token or sensitive value exposure, described by category only and removed from artifacts.
 
-SC-012-001's human portion is successful only when one eligible participant completes both distinct
+Success criterion 012-001's human portion is successful only when one eligible participant completes both distinct
 runs unaided from the allowed documentation and both end `SUCCEEDED`. Record the automated invalid
 workflow suite separately as existing supporting evidence; do not ask the participant to rerun it.
 Evaluate the time independently:

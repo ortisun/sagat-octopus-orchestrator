@@ -112,10 +112,10 @@ SemVer. Root integration owns shared fixtures and reviews; SDK writers own only 
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. Worker minor 1.5 adds scoped task identity while every accepted 1.0–1.4 form remains served. Unary/stream claims share eligibility and fencing. All five SDKs add additive v1 declarative builders and explicit operation/chain clients only against reviewed shared conformance; package versions and worker minor remain independent.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical
@@ -126,7 +126,7 @@ feature-014 release gates; existing feature behavior stays supported.
 ## Approved dependent delivery: Rust SDK (2026-10-27)
 
 The owner requested an official Rust SDK during the active 0.3 delivery. Feature
-[034](../034-rust-sdk/spec.md) and [ADR-0070](../../adr/ADR-0070-rust-sdk-shares-the-canonical-sdk-contract.md)
+[034](../034-rust-sdk/spec.md) and [Architecture decision 0070](../../adr/ADR-0070-rust-sdk-shares-the-canonical-sdk-contract.md)
 extend the same SDK semantic contract, canonical protocol, errors, conformance and package gates to
 Rust. Existing five-language evidence stays intact. This authorizes the dependency; the new SDK's
 actual acceptance is tracked by T034 tasks and is not supplied by this note.

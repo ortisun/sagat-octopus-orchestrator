@@ -9,9 +9,9 @@ date: 2026-10-14
 
 # Architecture decision 0030: Structured instances share the reducer and continuation creates an explicit chain
 
-Status: **Accepted architecture with version decision superseded by ADR-0032; implementation and release evidence pending** | Date: 2026-10-14 | Feature: 014 | Refines ADR-0003, ADR-0005, ADR-0010 and ADR-0015
+Status: **Accepted architecture with version decision superseded by Architecture decision 0032; implementation and release evidence pending** | Date: 2026-10-14 | Feature: 014 | Refines Architecture decision 0003, Architecture decision 0005, Architecture decision 0010 and Architecture decision 0015
 
-**Partial supersession:** [ADR-0032](ADR-0032-additive-workflow-ir.md) replaces the separate v2 IR
+**Partial supersession:** [Architecture decision 0032](ADR-0032-additive-workflow-ir.md) replaces the separate v2 IR
 allocation and all version-based rollout/dispatch wording below with additive v1 capabilities.
 The historical text is retained; identity, limits, compensation, transaction and chain decisions
 remain accepted. Worker protocol minor 1.5 remains independent of the workflow IR.
@@ -30,9 +30,9 @@ The worker task reference is currently `run/node/generation`. None of those iden
 silently reinterpreted for a running v1 workflow.
 
 The repository also has operational constraints a new primitive must preserve: cancellation-safe
-transaction start (ADR-0014), run-shard scheduler fencing (ADR-0020), exact worker-session admission
-and finite task-stream credit (ADR-0029), durable byte/retention quotas (ADR-0027), and the
-structure-only payload policy (ADR-0028). ADR-0031 separately decides value disclosure for declared
+transaction start (Architecture decision 0014), run-shard scheduler fencing (Architecture decision 0020), exact worker-session admission
+and finite task-stream credit (Architecture decision 0029), durable byte/retention quotas (Architecture decision 0027), and the
+structure-only payload policy (Architecture decision 0028). Architecture decision 0031 separately decides value disclosure for declared
 state operations; accepting this ADR does not authorize a general payload viewer.
 
 ## Decision
@@ -40,7 +40,7 @@ state operations; accepting this ADR does not authorize a general payload viewer
 ### Version and identity
 
 1. **Superseded workflow IR allocation:** This decision originally allocated
-   `sagat-octopus-orchestrator.io/v2`. ADR-0032 instead keeps the only workflow IR at v1 and adds
+   `sagat-octopus-orchestrator.io/v2`. Architecture decision 0032 instead keeps the only workflow IR at v1 and adds
    capabilities in place. Worker protocol **1.5** remains a separate additive negotiation. Keep
    v1 validation, event meaning, root identities and every accepted worker minor form. Unsupported
    or disabled capabilities fail before publication/run creation with the existing error envelope,
@@ -61,7 +61,7 @@ state operations; accepting this ADR does not authorize a general payload viewer
    names remain local definition names, not an encoding of the path.
 4. Existing root step UUIDs, child IDs and effect keys remain byte-for-byte stable. Scoped IDs use
    a domain-separated, length-delimited encoding of the typed identity. Compensation and
-   reconciliation retain the forward instance path and derived-node origin (ADR-0010). Worker 1.5
+   reconciliation retain the forward instance path and derived-node origin (Architecture decision 0010). Worker 1.5
    adds explicit scoped identity and checks it against the durable step identity. Scoped tasks
    never reach an older worker, through polling or streaming. Secret/blob capabilities and report
    deduplication receive the same identity; changing only task delivery is insufficient.
@@ -94,7 +94,7 @@ state operations; accepting this ADR does not authorize a general payload viewer
 10. Query/Update interpret the existing bounded expression subset, with no callback, I/O or
     arbitrary SDK code. Only Updates change declared state; no state assignment node or
     state-predicate wait is added. A successful Update advances state revision once and schedules
-    no work. ADR-0031 governs the result disclosure and grants `run:query`/`run:update`.
+    no work. Architecture decision 0031 governs the result disclosure and grants `run:query`/`run:update`.
 11. The effective expression source ceiling is **1024 bytes** (`infra-expr/src/limits.rs`), although
     the existing domain string wrapper accepts 2048. Preserve the evaluator's 256-token and
     depth-16 caps, 64-element list literals, 4096-element constructed-list/concatenation cap and
@@ -160,14 +160,14 @@ state operations; accepting this ADR does not authorize a general payload viewer
 18. For runs using continuation chains, lock chain before its current run; preserve applicable scheduler/drain/session/activity
     admission ordering. Take the tree-admission advisory lock for creation before ordered
     subordinate resources. Handoff inserts its successor and does not take two existing run mutation locks.
-    ADR-0037 permits only the stable immediate-parent identity KEY SHARE guard, before head/link,
+    Architecture decision 0037 permits only the stable immediate-parent identity KEY SHARE guard, before head/link,
     under its immutable initial/head/link ancestry precondition.
     Direct-run mutations of a chain member follow the same chain-before-run order. Never impose
     arbitrary sorted run IDs on the old parent-first creation path.
 19. Persist a parent child-instance link with original parent instance, child chain, cancellation
     latch, final outcome and settlement marker. Parent transitions lock parent chain/run then link;
     child handoff/finalization lock child chain/run then link. Neither obtains the other existing
-    chain/run mutation lock; the child handoff retains only ADR-0037's parent identity guard. Parent cancellation writes the link latch; every handoff checks it under lock,
+    chain/run mutation lock; the child handoff retains only Architecture decision 0037's parent identity guard. Parent cancellation writes the link latch; every handoff checks it under lock,
     and cancellation reconciliation follows the current child segment. Final chain outcome is
     applied once to the original parent instance under the parent's scheduler fence. Intermediate
     continued segments do not emit child completion. Keep legacy v1 parent/child behavior until
@@ -185,7 +185,7 @@ The accepted product scope is all six runtime capabilities, delivered in tested 
 and old-root replay; bounded collections; loops; approval/switch; declared operations; continuation.
 The first vertical collection slice has an activity and body return at two indices with concurrency
 one, then expands to the required 17-item/concurrency-three case and full failure/parity evidence.
-Design acceptance closes T014-002 only. Canonical contracts, code, migrations and all runtime tasks
+Design acceptance closes Task 014-002 only. Canonical contracts, code, migrations and all runtime tasks
 remain pending until their named evidence exists.
 
 ## Alternatives and consequences
@@ -195,7 +195,7 @@ into `NodeId` hides independent identity and collides at module boundaries. A se
 or compensation service duplicates durable ownership. Completion-order compensation violates
 dependency semantics. Sorted cross-run locking conflicts with existing parent-first writers;
 durable child links avoid requiring parent and child transactions to acquire each other's run
-mutation lock. ADR-0037 distinguishes the narrow stable parent identity guard from that authority.
+mutation lock. Architecture decision 0037 distinguishes the narrow stable parent identity guard from that authority.
 
 The cost is wider identity, additive tables/indexes, more events, explicit descendant admission and
 chain-link retention. The conservative derived-instance reserve can reject forward work before
@@ -215,12 +215,12 @@ Disable new publications/starts to roll back capability, but retain compatible r
 until affected runs drain. Changing scope identity, compensation dependencies, lock order, evaluator caps,
 value policy or in-flight compatibility requires a new decision with the constitution's evidence.
 
-ADR-0039 additionally advances the unrelated rerun source identity KEY SHARE guard before
+Architecture decision 0039 additionally advances the unrelated rerun source identity KEY SHARE guard before
 creation admission. This grants no source business-state authority and relies on its documented
 current rerun-root/child-writer separation. It does not change the child-link protocol above.
 
 ## Proposed refinement — 2026-11-01
 
-[ADR-0076](ADR-0076-compensation-failure-and-uncertain-effects.md) records owner-approved direction for compensation review, truthful terminal
+[Architecture decision 0076](ADR-0076-compensation-failure-and-uncertain-effects.md) records owner-approved direction for compensation review, truthful terminal
 failure and qualified uncertain-effect recovery. It was accepted on 2026-11-01 for delivery 1 (qualification stays proposed);
 this record is not fully superseded and its historical rationale remains unchanged.

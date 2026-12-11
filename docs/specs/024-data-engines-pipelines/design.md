@@ -27,9 +27,9 @@ feature 035's egress ceiling. Engine-local computation (DuckDB SQL, Polars) runs
 nodes `dataTransform` and `dataQuery`, claimed by a new data runner (`apps/data-runner`, role
 `data-runner`) that asks a data-mode sandbox runner for a per-attempt container through Architecture
 decision 0079's attempt API, over immutable Parquet snapshots of declared data assets; DuckDB is not
-a 017 driver (D1279); the engine verifies outputs itself, audits run in a second fresh attempt, and
+a 017 driver (Decision 1279); the engine verifies outputs itself, audits run in a second fresh attempt, and
 publication is a compare-and-set of a pointer row committed with the step, a `dataPublish` engine
-node or an API call (ADR-0058). Lineage, freshness, alerts and a publication event complete the
+node or an API call (Architecture decision 0058). Lineage, freshness, alerts and a publication event complete the
 layer. Activation is by instance-registry capabilities.
 
 ## Technical Context
@@ -37,22 +37,22 @@ layer. Activation is by instance-registry capabilities.
 **Language/Version**: Rust (pinned `rust-toolchain.toml`), TypeScript (Studio), the six SDK
 languages (TypeScript, Go, Python, C#, Java, Rust); Python inside the data runtime image only.
 **Primary Dependencies**: existing Tokio/Axum/tonic/SQLx stack; driver candidates `mysql_async` and
-`tiberius` with rustls (D1252); warehouses over a guarded HTTPS client; `parquet` metadata reader in
+`tiberius` with rustls (Decision 1252); warehouses over a guarded HTTPS client; `parquet` metadata reader in
 a new adapter crate; feature 035's attempt API, staging and relay modules (`crates/infra-lake`) and
 container engine (`crates/infra-sandbox/src/lake/engine.rs`, generalized); DuckDB only inside the
 pinned data runtime image; Polars and PyArrow only from a `python-data` script version's own lock
 and design 046's signed layer (Decision 024-008; Owner decision 2026-11-26-162).
-**Storage**: PostgreSQL (authority: catalog, pointer, pins, publications); the platform's ADR-0023
+**Storage**: PostgreSQL (authority: catalog, pointer, pins, publications); the platform's Architecture decision 0023
 blob backend under the namespace for snapshot parts (Owner decision 2026-11-26-160); OpenBao KV v2
 for credentials (feature 017's custody, which design 015 keeps).
 **Testing**: `cargo test -p sagat-tests` targets with Testcontainers (MySQL 8.4, MariaDB 11, SQL
 Server 2022, PostgreSQL, OpenBao), fake BigQuery/Snowflake HTTP servers, sandbox containers;
 six-SDK conformance; Playwright for the Studio; the budget target
 `integration_claim_transition_efficiency`.
-**Target Platform**: Linux containers; SQL Server test image is x86-64 only (D1245).
+**Target Platform**: Linux containers; SQL Server test image is x86-64 only (Decision 1245).
 **Project Type**: modular monolith + isolated executors + Studio + six SDKs.
-**Performance Goals**: none promised; NFR-024-005 measurements on a declared environment.
-**Constraints**: ADR-0023 mediated bytes (G1247), finite ceilings below, root-only data nodes.
+**Performance Goals**: none promised; Non-functional requirement 024-005 measurements on a declared environment.
+**Constraints**: Architecture decision 0023 mediated bytes (Gap 1247), finite ceilings below, root-only data nodes.
 **Scale/Scope**: 42 requirements, 8 user stories; delivery in a foundation slice and two lanes (see
 [tasks](plan.md#build-slices)).
 
@@ -62,27 +62,27 @@ Design checks, not approval of an implementation or a test result.
 
 | Principle | Before research | After design | Evidence / future gate |
 | --- | --- | --- | --- |
-| I — durable atomic transitions | Pass | Pass | Pointer CAS, pins, snapshot rows, journal, next tasks and outbox commit in the completion/node/API transactions of the data model; the data lease and completion have budget shapes of their own and ordinary budgets do not grow (design 038); T024-034, T024-060, T024-074. |
-| II — pure domain, inward dependencies | Pass | Pass | Drivers, assets, contracts, freshness and publication rules in `crates/domain`; drivers and Parquet only in `infra-*`; the existing package rules of `scripts/check-architecture.py` extended (T024-005). |
-| III — at-least-once effects, honest compensation | Pass | Pass | Remote writes keep one attempt, lookup within the attempt or manual review (FR-024-010), each driver's recovery rule named in Architecture decision 0071 decision 7's vocabulary; pointer moves are internal state; rollback is explicit. T024-024, T024-061. |
-| IV — pinned versions, six SDKs, graph and procedural models | Pass | Pass | Revisions pinned at admission, snapshots at first lease; additive IR/OpenAPI/proto/AsyncAPI at the next free protocol minor; six-SDK conformance (TypeScript, Go, Python, C#, Java, Rust) T024-064; data nodes are graph-model only and a procedural workflow reaches them through a child graph workflow (Decision 024-010, Gap 024-003). |
-| V — isolated code, tenant and secret boundary | Pass | Pass | Untrusted DuckDB/Polars code runs only in per-attempt containers that a data-mode sandbox runner starts at the data runner's request (Architecture decisions 0058 and 0079); the data runner holds no engine access, and neither it nor the containers receive any secret or credential (they read only pinned blobs through lease-authorized reads), so no disclosure set applies to them. The five remote drivers are managed database capabilities whose selected credential is disclosed only to the lease-owning `database-runner` with `database:execute`: Principle V's **second** declared set, unchanged, with the profile binding of Architecture decision 0071 keeping the private and warehouse deployments apart. No constitution amendment is needed. The data profile's mounts refine ADR-0013 as the lake profile did (Complexity Tracking); codecs refuse secret-directed endpoints. T024-028, T024-039, T024-062, T024-071, T024-073. |
-| VI — OTel, audit, typed errors | Pass | Pass | Closed labels, audit actions and codes below; step failure codes are `worker`-origin entries of the SDK error catalog (Decision 024-015); T024-012, T024-063. |
-| VII — inbox/outbox, reconciliation | Pass | Pass | Publication event written to the inbox and delivery rows in the causing transaction; triggers deduplicate by inbox key. T024-046. |
-| VIII — failure tests, verified contracts | Pass | Pass | Failure matrix below; rule-9 tasks T024-060..062; fake-server and real-service evidence separated (D1272). |
+| I — durable atomic transitions | Pass | Pass | Pointer CAS, pins, snapshot rows, journal, next tasks and outbox commit in the completion/node/API transactions of the data model; the data lease and completion have budget shapes of their own and ordinary budgets do not grow (design 038); Task 024-034, Task 024-060, Task 024-074. |
+| II — pure domain, inward dependencies | Pass | Pass | Drivers, assets, contracts, freshness and publication rules in `crates/domain`; drivers and Parquet only in `infra-*`; the existing package rules of `scripts/check-architecture.py` extended (Task 024-005). |
+| III — at-least-once effects, honest compensation | Pass | Pass | Remote writes keep one attempt, lookup within the attempt or manual review (Requirement 024-010), each driver's recovery rule named in Architecture decision 0071 decision 7's vocabulary; pointer moves are internal state; rollback is explicit. Task 024-024, Task 024-061. |
+| IV — pinned versions, six SDKs, graph and procedural models | Pass | Pass | Revisions pinned at admission, snapshots at first lease; additive IR/OpenAPI/proto/AsyncAPI at the next free protocol minor; six-SDK conformance (TypeScript, Go, Python, C#, Java, Rust) Task 024-064; data nodes are graph-model only and a procedural workflow reaches them through a child graph workflow (Decision 024-010, Gap 024-003). |
+| V — isolated code, tenant and secret boundary | Pass | Pass | Untrusted DuckDB/Polars code runs only in per-attempt containers that a data-mode sandbox runner starts at the data runner's request (Architecture decisions 0058 and 0079); the data runner holds no engine access, and neither it nor the containers receive any secret or credential (they read only pinned blobs through lease-authorized reads), so no disclosure set applies to them. The five remote drivers are managed database capabilities whose selected credential is disclosed only to the lease-owning `database-runner` with `database:execute`: Principle V's **second** declared set, unchanged, with the profile binding of Architecture decision 0071 keeping the private and warehouse deployments apart. No constitution amendment is needed. The data profile's mounts refine Architecture decision 0013 as the lake profile did (Complexity Tracking); codecs refuse secret-directed endpoints. Task 024-028, Task 024-039, Task 024-062, Task 024-071, Task 024-073. |
+| VI — OTel, audit, typed errors | Pass | Pass | Closed labels, audit actions and codes below; step failure codes are `worker`-origin entries of the SDK error catalog (Decision 024-015); Task 024-012, Task 024-063. |
+| VII — inbox/outbox, reconciliation | Pass | Pass | Publication event written to the inbox and delivery rows in the causing transaction; triggers deduplicate by inbox key. Task 024-046. |
+| VIII — failure tests, verified contracts | Pass | Pass | Failure matrix below; rule-9 Task 024-060..062; fake-server and real-service evidence separated (Decision 1272). |
 
-**Governance gate**: ADR-0058 is accepted (Owner decision 2026-11-26-164) and Owner questions 1240 to
-1243 are decided (Owner decisions 2026-11-26-160 to 2026-11-26-163), so T024-010 creates the
+**Governance gate**: Architecture decision 0058 is accepted (Owner decision 2026-11-26-164) and Owner questions 1240 to
+1243 are decided (Owner decisions 2026-11-26-160 to 2026-11-26-163), so Task 024-010 creates the
 `DATA_SNAPSHOT_PART` purpose, the guarded `COMMITTED → DELETING` trigger (enabled) and the `data`
-quota class, and retention deletes bytes under the declared retention (T024-038). What still gates
+quota class, and retention deletes bytes under the declared retention (Task 024-038). What still gates
 work: the real-service suite on owner-provided accounts before `database-warehouses-v1` is recorded
-(T024-027, Owner decision 2026-11-26-161); design 046 built and Gap 024-002 designed (T024-076)
-before T024-051; Architecture decision 0079's acceptance and its Kubernetes half before the data
+(Task 024-027, Owner decision 2026-11-26-161); design 046 built and Gap 024-002 designed (Task 024-076)
+before Task 024-051; Architecture decision 0079's acceptance and its Kubernetes half before the data
 deployment ships on Kubernetes (Gap 024-001; Compose is not blocked); feature 020's run purge built
-before T024-077 proves that the purge leaves snapshot parts and metadata alone (owner row
-OD-2026-11-27-240, requested). Constitution Governance also
-requires benchmark data and operational cost for the ADR-0023/0027 refinements before ADR-0058 is
-accepted as implemented (T024-066).
+before Task 024-077 proves that the purge leaves snapshot parts and metadata alone (owner row
+Owner decision 2026-11-27-240, requested). Constitution Governance also
+requires benchmark data and operational cost for the Architecture decision 0023/0027 refinements before Architecture decision 0058 is
+accepted as implemented (Task 024-066).
 
 ## Project Structure
 
@@ -138,7 +138,7 @@ docs/specs/024-data-engines-pipelines/
 
 1. **Drivers in the domain, adapters behind features.** `ConnectionConfig` gains four variants for
    the five drivers (`Mysql` shared by `mysql` and `mariadb` with a `SqlDriver` field, `SqlServer`, `BigQuery`,
-   `Snowflake`) beside `Postgres` and feature 035's boxed `Iceberg` (no DuckDB variant, D1279); every
+   `Snowflake`) beside `Postgres` and feature 035's boxed `Iceberg` (no DuckDB variant, Decision 1279); every
    variant validates its closed settings and carries `egress_ceiling`; `driver()` answers each id;
    `sql_secret()`, `sql_limits()` and `secret_slots()` treat every SQL variant as `Postgres` is
    treated. `DatabaseOperation` gains the driver it was published for so a connection revision of
@@ -146,12 +146,12 @@ docs/specs/024-data-engines-pipelines/
    `sagat.database.<driver>` and the profile (`Database` or `Warehouse`); the runner dispatches by
    variant to the adapter compiled in; an adapter not compiled or not enabled makes the runner omit
    that activity from registration, and the server hands a step only to a runner that offers its
-   activity (D035-150).
+   activity (Decision 035-150).
 2. **Credential codecs per driver.** `DatabaseCredentialsCodec` gains a driver argument and an enum
    of credential kinds. Each codec rejects unknown fields, zeroizes buffers and lists its
-   secret-bearing fields for the output scanner (FR-024-013). The BigQuery codec never reads an
+   secret-bearing fields for the output scanner (Requirement 024-013). The BigQuery codec never reads an
    endpoint from the key; the Snowflake codec computes the public-key fingerprint itself.
-3. **Network.** Two deployments of the same runner binary (D1243), each bound to its
+3. **Network.** Two deployments of the same runner binary (Decision 1243), each bound to its
    `BindingProfile` (`database`, and the new `warehouse`; `worker_bindings_profile_valid` widened):
    the private profile (MySQL, MariaDB, SQL Server, PostgreSQL) keeps the 017 policy and has no public
    egress; the warehouse profile (BigQuery, Snowflake) has its own NetworkPolicy allowing DNS, the engine and TCP 443 to
@@ -164,7 +164,7 @@ docs/specs/024-data-engines-pipelines/
    = the original host; no redirects, no environment proxies, bounded response sizes.
 4. **Statement handling.** Publication validates single-statement shape per dialect with sqlparser
    (`MySqlDialect`, `MsSqlDialect`, `BigQueryDialect`, `SnowflakeDialect`, `DuckDbDialect`); the
-   adapter repeats it. Query mode is enforced at the engine (D1249) and the parser is never the
+   adapter repeats it. Query mode is enforced at the engine (Decision 1249) and the parser is never the
    boundary. Placeholders are engine-native (`?`, `@P1`, `?`/`@name`, `?`, `$1`).
 5. **Warehouse protocol.** BigQuery: OAuth2 JWT-bearer token from the service-account key at the
    fixed token endpoint, `jobs.insert`/`jobs.query` with job ID = keyed hash of (tenant, run, node,
@@ -209,7 +209,7 @@ docs/specs/024-data-engines-pipelines/
    `DATA_RUNTIME_UNAVAILABLE` with no snapshot committed, never a quarantine. On start-up the data
    runner ends, through `DELETE`, every attempt whose directory it finds in its work volume before it
    offers the activities, so an attempt orphaned by its crash does not hold a slot until its label
-   deadline. Step sources (D1274) are staged the same way: a committed Parquet step-output blob
+   deadline. Step sources (Decision 1274) are staged the same way: a committed Parquet step-output blob
    as one part, an inline or blob 017 database result as a typed JSON table. See
    [data runtime](contracts/data-runtime.md).
 7. **Output acceptance.** The runner uploads parts with `WriteBlob` purpose `DATA_SNAPSHOT_PART`.
@@ -218,7 +218,7 @@ docs/specs/024-data-engines-pipelines/
    `object_store` range requests in `crates/infra-blobstore`, so a footer is read without streaming
    the whole part), verifies schema/row counts/encryption flag against the pinned contract
    with `crates/infra-data` in `apps/execution-engine` (bounded decoder limits, a blocking task under
-   `catch_unwind`, a fuzz target; G1256) under the normative encoding table of the
+   `catch_unwind`, a fuzz target; Gap 1256) under the normative encoding table of the
    [data runtime contract](contracts/data-runtime.md#contract-types-and-parquet-encodings), then
    opens the completion transaction, rechecks the fence and the blob rows, and commits (data model).
    A mismatch, limit hit or decoder panic is `DATA_CONTRACT_VIOLATION`. An object-store error while
@@ -248,9 +248,9 @@ docs/specs/024-data-engines-pipelines/
     an asset. `DATA_SNAPSHOT_QUARANTINED` is seen while an unretired quarantined snapshot newer than
     the current one exists (or any, before the first publication).
 11. **Retention.** A loop on `engine_leases` processes one asset per transaction in UUID order, bounded
-    batches and wall time; mark phase commits before deletes; confirm phase follows ADR-0023. Byte
+    batches and wall time; mark phase commits before deletes; confirm phase follows Architecture decision 0023. Byte
     deletion follows the retention the asset manager declared (Owner decision 2026-11-26-163) and
-    waits until no `step_lease_blobs` row names the part; run purge (020, ADR-0054) never touches
+    waits until no `step_lease_blobs` row names the part; run purge (020, Architecture decision 0054) never touches
     `DATA_SNAPSHOT_PART` blobs.
 12. **`dataQuery`.** A data node with inputs, one `SELECT`, typed parameters and limits, claimed as
     `sagat.data.query` by the data runner (`data:execute`); it pins inputs at first lease, runs one
@@ -282,11 +282,11 @@ docs/specs/024-data-engines-pipelines/
 ## Transaction boundaries
 
 The complete list is in [data-model.md](data-model.md#transactions-on-these-records), with the
-journal events this feature adds and their 018 reset rules (C1). Run admission follows the merged admission lock order of ADR-0050 (018): asset heads sit in slot 4b (catalog heads
+journal events this feature adds and their 018 reset rules (C1). Run admission follows the merged admission lock order of Architecture decision 0050 (018): asset heads sit in slot 4b (catalog heads
 and pins: 019 fences → 017 connection heads → 021 resource and variable heads → **024 asset heads** →
 025 → 030), and a writer of the asset catalog takes the 024 data-catalog fence in slot 4a, after
 authority, receipt and run-creating aggregates, before secrets, run rows, semaphores and usage
-(D1273). The two critical ones:
+(Decision 1273). The two critical ones:
 
 ```text
 -- Data completion (CompleteStep with data outputs), after footer verification outside locks
@@ -335,7 +335,7 @@ BEGIN;
 COMMIT;
 ```
 
-Provider and object-store I/O never runs inside these transactions (ADR-0014 begin rule; 017
+Provider and object-store I/O never runs inside these transactions (Architecture decision 0014 begin rule; 017
 two-phase capability pattern). Every new adapter transaction starts with `begin_safely`.
 
 ## Authorization matrix
@@ -366,7 +366,7 @@ the existing bounded deduplication. Four permissions are added to the 55 of `dev
 
 ## Finite ceilings
 
-Values are provisional engineering bounds pending NFR-024-005 measurements; a ceiling is published
+Values are provisional engineering bounds pending Non-functional requirement 024-005 measurements; a ceiling is published
 lower if a measured run does not support it.
 
 | Resource | Default | Hard ceiling | Enforced by |
@@ -403,7 +403,7 @@ lower if a measured run does not support it.
 | Retained published snapshots per asset | 5 | 50 | retention |
 | Unpublished / quarantined retention | 7 days | 30 days | retention |
 | Terminal-run pin grace | 24 h | 24 h | retention |
-| `tenant_data_bytes` | 10 GiB | 2^50 bytes | ADR-0027 accounting, class `data` |
+| `tenant_data_bytes` | 10 GiB | 2^50 bytes | Architecture decision 0027 accounting, class `data` |
 | Lineage response | 200 nodes, depth 4 | 500 nodes, 2,000 edges, depth 8 | API |
 | Freshness `maxLagSeconds` | — | 60 s .. 31,536,000 s | domain |
 | Publication justification (charged `content`, plain text without control characters) | — | 1,024 bytes | API and a column CHECK; content quota |
@@ -439,7 +439,7 @@ retained snapshots; it refuses new growth.
 | An 018 reset point after a data node | Per the registry rules: pins and snapshot references rematerialized (a step-source pin names the source run's output, admitted through the reset link), publications and observations copied, never re-executed | Reset refused (`SNAPSHOT_RETIRED`) when a referenced snapshot is retired; a reset after a step-source pin and between a manual transform and `dataPublish` resolve the source run's records (integration with 018) |
 | A declaration revision changes the producer of an external asset while its producer's write completes | Asset head lock serializes | First commit wins: the observation is recorded before the revision, or not at all after it (race test, Task 024-054) |
 | Binary rollback to 0.2.0 after a new-driver connection exists | 0.2.0 store raises an internal error on the whole connection list | Prevented operationally: new drivers stay disabled until rollback is no longer planned; schema downgrade refuses (integration on a 0.2.0 binary) |
-| `tenant_data_bytes` exhausted during part upload | Reservation refused; attempt fails `STORAGE_QUOTA_EXCEEDED` (ADR-0027 path) | The failure transaction claims the earlier parts for deletion; pointer unchanged (integration) |
+| `tenant_data_bytes` exhausted during part upload | Reservation refused; attempt fails `STORAGE_QUOTA_EXCEEDED` (Architecture decision 0027 path) | The failure transaction claims the earlier parts for deletion; pointer unchanged (integration) |
 | Quarantined snapshot routed by `onError` to a `from` input | Input refused | `DATA_INPUT_QUARANTINED`; nothing derived from it published (integration) |
 | The data runner stages a blob other than the committed part for the audit (fault injection) | Engine refuses: the staged digests differ from the parts | `DATA_CONTRACT_VIOLATION`; nothing committed (fault) |
 | Warehouse write, ambiguous response, lease held | Lookup decides | Known outcome reported; else `OUTCOME_UNKNOWN` (fake-server fault) |
@@ -488,7 +488,7 @@ decision.
 - **Contracts**: OpenAPI `/v1` additive (connection config becomes a `oneOf` by `driver`; the driver
   list grows; new asset routes; seven quota resources; two alert kinds; one webhook event kind).
   Clients must tolerate unknown `driver` values (enum growth); a contract test reads a list holding
-  a MySQL connection with the previous generated Studio client. IR additive in `v1` (ADR-0032):
+  a MySQL connection with the previous generated Studio client. IR additive in `v1` (Architecture decision 0032):
   three node kinds (`dataTransform`, `dataQuery`, `dataPublish`) and one optional `assets` property on
   `database` and `icebergWrite`, gated by the registry capability `data-pipelines-v1`; the 016 carrier
   set gains the `dataQuery` output. AsyncAPI grows (new message `DataAssetPublished`, alert kind
@@ -496,7 +496,7 @@ decision.
   register in `sdks/SPEC.md` section 9 when the contract merges (1.7 is feature 041's; Decision
   024-014), new RPC and optional fields only, `ResolvedDatabase` fields from 16 on,
   `WriteBlobHeader.purpose = 11` and `CompleteStepRequest.data_result = 14` (13 is feature 041's
-  `step_logs`), each checked against the canonical file by a contract test (T024-008). The connection
+  `step_logs`), each checked against the canonical file by a contract test (Task 024-008). The connection
   `config` union and `DatabaseDriverList` already exist (feature 035); they grow.
 - **Database**: additive migrations, written once in the foundation slice after the latest migration
   of `develop` (`20270210000100` on 2026-11-26); downgrade refuses while assets, snapshots or
@@ -544,7 +544,7 @@ contracts, migrations, permissions, capabilities) by one builder, then two lanes
   retention mark/confirm), duplicate completion and duplicate event, timeout vs decision race,
   lost broker hint, failed compensation write, engine/runner restart, quota exhaustion.
 - **E2E**: Studio flows per driver and for assets; quickstart demo.
-- **Performance**: NFR-024-005 report under `tests/performance/reports/data-engines-pipelines.md`
+- **Performance**: Non-functional requirement 024-005 report under `tests/performance/reports/data-engines-pipelines.md`
   with environment, failures and measured values only.
 
 ## Complexity Tracking
@@ -555,16 +555,16 @@ contracts, migrations, permissions, capabilities) by one builder, then two lanes
 | Two attempts per transform (transform, audit) | Asset-owner audits must not be influenced by producer code | One container lets the transform tamper with its own audit |
 | Engine-side Parquet footer verification | The contract must not rest on the sandbox's word | Trusting the report makes the contract advisory |
 | New quota class `data` | Pipelines must not exhaust run payload capacity | Sharing `tenant_content_bytes` lets one large snapshot block run admission |
-| Three new node kinds | Transform, query and publish are distinct durable steps (publication can wait on approval; a query writes nothing) | One node with an implicit publish cannot express audit-then-approve-then-publish; DuckDB as a 017 driver would change ADR-0036 decision 1 and the 017 result view |
-| Data-profile mounts beyond ADR-0013 (the read-only attempt directory, sized `noexec` tmpfs `/out`, `/spill`, and for Polars the signed read-only layer) | Inputs and outputs of up to GiBs cannot travel on standard input and one stdout line; Polars needs its locked packages | ADR-0013's stdin/stdout-only profile cannot carry datasets; an unbounded writable disk is what ADR-0013 rejected, so the mounts are sized tmpfs charged to memory and `noexec`; the lake profile (Architecture decision 0071) is the precedent for a mounted attempt directory |
-| A deployment of the database runner bound to a third profile, `warehouse`: same app, separate process, binding and NetworkPolicy | Principle V (isolation of tenant-authored effects): warehouse attempts send tenant SQL to public endpoints and must not share a pod, credentials in memory or network routes with attempts that reach private customer databases; feature 035's profile binding is the precedent | One deployment with both would let a compromised warehouse attempt reach private networks (ADR-0055 option 4); a new app would duplicate the managed protocol with no extra isolation |
+| Three new node kinds | Transform, query and publish are distinct durable steps (publication can wait on approval; a query writes nothing) | One node with an implicit publish cannot express audit-then-approve-then-publish; DuckDB as a 017 driver would change Architecture decision 0036 decision 1 and the 017 result view |
+| Data-profile mounts beyond Architecture decision 0013 (the read-only attempt directory, sized `noexec` tmpfs `/out`, `/spill`, and for Polars the signed read-only layer) | Inputs and outputs of up to GiBs cannot travel on standard input and one stdout line; Polars needs its locked packages | Architecture decision 0013's stdin/stdout-only profile cannot carry datasets; an unbounded writable disk is what Architecture decision 0013 rejected, so the mounts are sized tmpfs charged to memory and `noexec`; the lake profile (Architecture decision 0071) is the precedent for a mounted attempt directory |
+| A deployment of the database runner bound to a third profile, `warehouse`: same app, separate process, binding and NetworkPolicy | Principle V (isolation of tenant-authored effects): warehouse attempts send tenant SQL to public endpoints and must not share a pod, credentials in memory or network routes with attempts that reach private customer databases; feature 035's profile binding is the precedent | One deployment with both would let a compromised warehouse attempt reach private networks (Architecture decision 0055 option 4); a new app would duplicate the managed protocol with no extra isolation |
 
 ## Risks
 
-- Mediated bytes may make large snapshots slow (G1247): ceilings start low and are measured.
+- Mediated bytes may make large snapshots slow (Gap 1247): ceilings start low and are measured.
 - Driver crates may log SQL or allocate unbounded frames (017 found both in `tokio-postgres`):
-  inspected before adoption; findings can block a driver (D1252).
-- Warehouse behaviour without emulators (G1241): the real-service gate is mandatory, and the
+  inspected before adoption; findings can block a driver (Decision 1252).
+- Warehouse behaviour without emulators (Gap 1241): the real-service gate is mandatory, and the
   accounts are the owner's to provide (Owner decision 2026-11-26-161).
 - Polars depends on design 046 being built and on Gap 024-002 (the layer under the attempt split);
   User story 024-07 waits for both, and DuckDB does not.

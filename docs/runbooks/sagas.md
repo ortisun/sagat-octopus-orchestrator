@@ -102,7 +102,7 @@ is granted. Then settle the waiting steps by hand.
 
 ## 7. Installation, rollback and retained evidence
 
-Feature 037 delivery 1 upgrades **in place** from v0.2 (owner decision 2026-11-01, D1810). It adds no
+Feature 037 delivery 1 upgrades **in place** from v0.2 (owner decision 2026-11-01, Decision 1810). It adds no
 migration and no wire change. Journals written by v0.1/v0.2 replay with their original meaning,
 including a negative lookup that retried, an operator retry of an unknown outcome and a defensive
 compensation plan. In-flight runs continue, and only new decisions follow the new rules
@@ -117,7 +117,7 @@ reviewed reconciliation. Reverting code cannot undo a provider effect; replaying
 original request is not a rollback procedure.
 
 The platform currently has no retention/partitioning control for the run journal (G28) and no
-automatic retention or export for the audit trail (G182). Delivered outbox messages and some
+automatic retention or export for the audit trail (Gap 182). Delivered outbox messages and some
 ephemeral coordination records have their own cleanup, but that does not protect saga evidence.
 Operators must size and monitor PostgreSQL, take and restore-test approved backups/PITR, and—when
 policy requires external custody—page authorized records into an access-controlled archive and
@@ -136,7 +136,7 @@ US04 remains open and there is no qualification registry or exception path. Synt
 contract tests exercise engine behavior only. Historical design rationale remains in
 [`specs/003`](../specs/003-sagas-compensations/spec.md),
 [`specs/014`](../specs/014-workflow-primitives/spec.md), and
-[ADR-0076](../adr/ADR-0076-compensation-failure-and-uncertain-effects.md), which remains **PROPOSED**.
+[Architecture decision 0076](../adr/ADR-0076-compensation-failure-and-uncertain-effects.md), which remains **PROPOSED**.
 The feature-037 delivery is implementation in verification: consult its
 [validation report](../specs/037-compensation-safety/validation-report.md) before claiming any gate
 passed or using this runbook as evidence of provider safety.

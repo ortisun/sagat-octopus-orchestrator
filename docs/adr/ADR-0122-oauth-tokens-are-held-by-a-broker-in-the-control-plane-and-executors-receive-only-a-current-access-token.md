@@ -9,9 +9,9 @@ date: 2026-11-26
 
 # Architecture decision 0122: OAuth tokens are held by a broker in the control plane, with values in a vault of their own, and executors receive only a current access token
 
-**Status:** Accepted (2026-11-26, delegate (OD-2026-11-24-4), Owner decision 2026-11-24-320); its condition, constitution 5.1.0 with the third declared set of design 047's Technical Plan 12 (Owner decision 2026-11-25-3), was met by 5.1.0 (#286, merged 2026-11-26 at `610c0c09`; Owner decision 2026-11-24-335); proposed 2026-11-24
+**Status:** Accepted (2026-11-26, delegate (Owner decision 2026-11-24-4), Owner decision 2026-11-24-320); its condition, constitution 5.1.0 with the third declared set of design 047's Technical Plan 12 (Owner decision 2026-11-25-3), was met by 5.1.0 (#286, merged 2026-11-26 at `610c0c09`; Owner decision 2026-11-24-335); proposed 2026-11-24
 **Decided by:** agent proposal (design 047, 2026-11-24, revised after review rounds 1 and 2), revised after the re-reads of 2026-11-26; accepted on 2026-11-26 under Owner decision 2026-11-24-4 with the approval of design 047 at `6a57e37d` (Owner decision 2026-11-24-320), on the condition that Principle V carries the declared set of design 047's Technical Plan 12 before any delivery is built
-**Refines / supersedes:** refines ADR-0055 (feature 021's `oauth` scheme names a credential of this design; clause 11(e) is widened to admit RFC 7009 revocation, OIDC userinfo calls and the delivery method `ResolveDeclaredResources`), ADR-0035, ADR-0074 (deployment registrations and offers wait for it) and ADR-0082 (the capability `oauth-broker-v1`); supersedes none
+**Refines / supersedes:** refines Architecture decision 0055 (feature 021's `oauth` scheme names a credential of this design; clause 11(e) is widened to admit RFC 7009 revocation, OIDC userinfo calls and the delivery method `ResolveDeclaredResources`), Architecture decision 0035, Architecture decision 0074 (deployment registrations and offers wait for it) and Architecture decision 0082 (the capability `oauth-broker-v1`); supersedes none
 **Enforced by:** planned tests and checks of design 047 (Verification Plan): `two_control_planes_refresh_once`, `a_holder_paused_past_its_lease_activates_nothing`, `a_disconnect_between_answer_and_store_revokes_the_new_token`, `a_pending_revision_is_adopted_after_a_crash`, `no_transaction_is_open_during_a_token_request` (a barrier in the OAuth test server and `pg_stat_activity`), `canaries_never_leave_the_broker`, `ordinary_token_is_refused_on_the_oauth_mount`, the callback refusal tests, `a_credential_cannot_be_bound_to_a_foreign_host`, `one_tenant_cannot_starve_a_shared_registration`; and two rules of `scripts/check-architecture.py` with negative tests: the `"grant_type"` string literal only in `crates/infra-oauth` (one recorded exemption), the `OAuthVault` port only in the broker, its implementation and the composition root. Until they exist: review only.
 
 ## Context
@@ -59,7 +59,7 @@ The forces:
    registration, one redirect URI per registration, and the RFC 9207 `iss` check, required when the provider sends it; the
    callback's check and mark are one statement; a reconnect that changes the account is refused.
 7. **Registrations are per tenant**, or owned by the platform operator for a published hub provider, authorization code
-   only, and offered to tenants that opt in, after ADR-0074 is accepted.
+   only, and offered to tenants that opt in, after Architecture decision 0074 is accepted.
 8. **The delivery of a declared resource is a declared set of Principle V** whose wording design 047 proposes; this
    decision is not accepted before that wording is in the constitution.
 
@@ -85,7 +85,7 @@ The forces:
 - The control plane makes outbound calls to token endpoints; their latency is on a delivery's path only when the token is
   due.
 - A credential state machine with a fence, a grant epoch and pending revisions; crash and race tests are required.
-- Rollback once declarations exist requires removing the recorded requirement first (ADR-0082); old control planes then
+- Rollback once declarations exist requires removing the recorded requirement first (Architecture decision 0082); old control planes then
   answer `UNIMPLEMENTED`, which executors treat as retryable.
 - Compatibility: additive tables, endpoints, a gRPC method under a new protocol minor and an IR field.
 

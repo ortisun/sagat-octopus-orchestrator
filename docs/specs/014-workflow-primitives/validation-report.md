@@ -63,7 +63,7 @@ Another agent wrote the specification and its first consistency review. The
 and accepted ADRs (11 findings, corrected in the documents). Five tasks are complete; all 40 future
 implementation/release tasks remain open.
 
-## Post-validation changes to US01 (2026-10-14)
+## Post-validation changes to User story 014-01 (2026-10-14)
 
 After the validation, the E2E harness gained assertions and the documentation was corrected:
 
@@ -71,7 +71,7 @@ After the validation, the E2E harness gained assertions and the documentation wa
   is evaluated before `notify` is leased.
 - `reminder-notification-failure` now also asserts that no `step.completed` exists for `notify` and
   that `run.finished` carries the `FAILED` outcome.
-- The harness header traces FR-014-001/002 and T014-010; a language subset prints that it is not
+- The harness header traces Requirement 014-001/002 and Task 014-010; a language subset prints that it is not
   five-language evidence.
 - The TypeScript and Python READMEs export the settings before publishing and use the tested
   `reminder` failure case; the Go README says the identity is bound to activities; the boundary
@@ -98,7 +98,7 @@ and example-only change; existing crash/fault suites remain required for future 
 
 ## Additive v1 foundation increment (2026-10-14)
 
-ADR-0032 supersedes the proposed separate workflow IR revision. The canonical workflow schema
+Architecture decision 0032 supersedes the proposed separate workflow IR revision. The canonical workflow schema
 now describes new v1 forms while the codec rejects every new declaration and node kind until its
 execution support is complete. Existing accepted documents and the example digest remain valid.
 Worker identity fields are additive; the server still advertises protocol 1.4 and refuses scoped
@@ -1276,7 +1276,7 @@ Rust formatting, focused Clippy with denied warnings and `git diff --check` pass
 
 ## Declared-operation telemetry, published hints and terminal deliveries (2026-10-16)
 
-**Declared Query/Update telemetry (T014-009).** The endpoints recorded an ad hoc
+**Declared Query/Update telemetry (Task 014-009).** The endpoints recorded an ad hoc
 `workflow_declared_operations_total` counter and no primitive span, although `contracts/README.md`
 §6 names `workflow.query`/`workflow.update` spans, `workflow_operation_duration_seconds{kind,outcome}`
 and `workflow_primitive_rejections_total{kind,code}`. The handlers in
@@ -1303,7 +1303,7 @@ nothing. `finalize_chain` had the same omission (no production caller yet) and w
 paths use the documented RunFinished hint plus the fan-out in the same transaction, keeping the
 command's outbox id so replay stays idempotent.
 
-**Published hints against the contract (T014-006, AsyncAPI part).** The outbox published 15
+**Published hints against the contract (Task 014-006, AsyncAPI part).** The outbox published 15
 event types that `events.asyncapi.yaml` did not document. The document (0.2.0 → 0.3.0, additive)
 now has a channel and message for each, `TaskReady.instancePath` is documented as optional, and
 `loop.timer.scheduled` gained the `tenantId`/`namespaceId` every other hint carries. The baseline
@@ -1312,7 +1312,7 @@ was regenerated and compared with the previous one: no property, type or enum va
 informational note). `tests/integration/workflow-primitives/hint_contract.rs` validates every
 `event_outbox` row of 11 scenarios (loops, collections, approvals, chains, declared updates)
 against its documented message and rejects undocumented properties; it first caught a test-seeded
-conflict row, which is now excluded explicitly. The worker 1.5 proto and OpenAPI parts of T014-006
+conflict row, which is now excluded explicitly. The worker 1.5 proto and OpenAPI parts of Task 014-006
 are unchanged, so the task stays open.
 
 | Command (`DOCKER_HOST` = Colima, real PostgreSQL) | Result |
@@ -1336,26 +1336,26 @@ run's trace id; `initialize_chain_in_transaction` now copies it from the run row
 Production negotiates worker protocol 1.5 (`with_scoped_worker_protocol` in the engine); earlier
 sections that say 1.4 describe their own checkpoints. `worker.baseline.json` now holds the 1.5
 fields (additions only). The reason table of `contracts/README.md` §5 gained the four reasons the
-code already used (D292) and a contract test ties it to the OpenAPI and to the remediation rows.
+code already used (Decision 292) and a contract test ties it to the OpenAPI and to the remediation rows.
 New tests: a cut-off primitive transaction commits whole or not at all and leaves no transaction
 open (`approval_progress::a_decision_cut_off_at_any_await_commits_whole_or_not_at_all`, 400 rounds
 on a one-connection pool, some cut off), duplicate loop-iteration admission, loop bounds at
-publication, and approval principal and key bounds over HTTP and at publication. Decisions D291–D301
+publication, and approval principal and key bounds over HTTP and at publication. Decision 291–Decision 301
 are in `research.md`.
 
 ## Loop error edge, limits, byte ceilings, projection and the runtime role (2026-10-17)
 
-- **Loop `onError` (D294)**: for a loop that declares `onError` the failure drains on the loop scope
+- **Loop `onError` (Decision 294)**: for a loop that declares `onError` the failure drains on the loop scope
   alone (no `run.stop_requested`), the scope ends `FAILED`, and the run continues at the edge in the
   same transactions; a loop without the edge, and every run-level cancel, behave as before.
   Discovery was missing for failed bodies, expired deadlines and draining loops and the planner
   cancelled a draining owner: both fixed. Tests: domain `primitive_loops.rs` (6 new), integration
   `loop_progress.rs` (12 error-edge cases incl. the previously untested iteration-limit route),
   `loops_http.rs` (3), `fault/loops.rs` (5; 4 failed against the old store).
-- **Top-level `limits` (D297) and byte ceilings (T014-008)**: `research.md` D310–D316; evidence in
+- **Top-level `limits` (Decision 297) and byte ceilings (Task 014-008)**: `research.md` Decision 310–Decision 316; evidence in
   `tasks.md`.
-- **Projection (T014-045)**: approval edges and decision, unsupported journal entries, owner edges.
-- **A defect no test could see (G294)**: approval decisions and declared Query/Update locked a
+- **Projection (Task 014-045)**: approval edges and decision, unsupported journal entries, owner edges.
+- **A defect no test could see (Gap 294)**: approval decisions and declared Query/Update locked a
   `memberships` row, which the least-privilege runtime role cannot do, so both answered 500 in
   production. The suites connect as the database owner. Fixed (plain read) with two tests that
   connect as `sagat_app` and failed first; an audit of every store statement is in progress.
@@ -1412,7 +1412,7 @@ backfilling the activity kind with a usable index. It ran the actual integration
 built by the preceding focused Cargo command. All 60 migration files in the published v0.1.0 tag
 were compared bytewise and remain unchanged. The full old-process upgrade must still be repeated
 with a newly built current binary containing the corrected migration checksum. This does not close
-T014-041 or T014-043 and does not bridge an already-applied unreleased checksum.
+Task 014-041 or Task 014-043 and does not bridge an already-applied unreleased checksum.
 
 
 ### Bounded path mutation foundation integration
@@ -1500,7 +1500,7 @@ fixtures. No golden was blessed in this step; each one blessed earlier was read 
 `SAGAT_TEST_AS_RUNTIME_ROLE=1` is not applied to `integration_scalability_ha`: those tests probe
 owner-only operations on purpose and fail under the sweep (12 failures that are the point of the tests).
 
-### Fault matrix (T014-040)
+### Fault matrix (Task 014-040)
 
 `fault_workflow_primitives` has 87 tests; each row names the tests and the evidence is the suite result
 above. Races use held locks and `pg_stat_activity`, barriers or in-transaction hooks, never sleeps.
@@ -1525,8 +1525,8 @@ read the rows the claim is about
 `audit_records`) rather than only the API response.
 
 Failures seen on the way, and what they were: `scope_compensation::a_scheduler_replica_that_takes_over_…`
-failed about half of its runs because the dead scheduler's membership was still unexpired (G407, fixed:
-8 of 8 afterwards); three SDK scenarios failed once under host load 30–47 and passed alone (G467, not
+failed about half of its runs because the dead scheduler's membership was still unexpired (Gap 407, fixed:
+8 of 8 afterwards); three SDK scenarios failed once under host load 30–47 and passed alone (Gap 467, not
 investigated); four tests of the scale branch failed on the first run of the merged tree (a charge count
 that differed from `RunState`'s, two fixtures, one plan test) and were fixed in `fix(scale): …`.
 Skipped: the 10,000-item end-to-end run is `#[ignore]` (7,926 s before the scale fix; 1,405 s after, see the
@@ -1536,7 +1536,7 @@ performance report).
 
 Production ceilings for `maxItems` and `maxIterations` of 10,000: after the scale fix a 10,000-item
 collection takes 23 minutes in a debug build and the 10,000-iteration loop did not finish in 30 minutes,
-because the worker `complete` and `poll` still restore the whole run (G520). Approvals inside bodies,
+because the worker `complete` and `poll` still restore the whole run (Gap 520). Approvals inside bodies,
 a run deadline over an open collection or loop, nested scopes, branches and timers in bodies stay closed.
 OTLP export of approval spans is not exercised end to end. See `research.md` for G/O numbers.
 
@@ -1545,7 +1545,7 @@ OTLP export of approval spans is not exercised end to end. See `research.md` for
 Run 39057216527 on head `7d7868ff`: all 12 checks passed (`rust`, `sdks`, `studio`, `contracts`, architecture,
 `cargo audit`, Compose smoke, native Go and Java on both architectures, observability files, package smoke,
 scale and recovery). The first run on the same pull request failed three jobs and a second round exposed
-more; each failure was a real gap in the branch and was fixed in a commit of its own (see the T014-043
+more; each failure was a real gap in the branch and was fixed in a commit of its own (see the Task 014-043
 evidence). A `cargo test --workspace` I ran on the laptop afterwards reported 33 failures in suites that
 need containers and toolchains this shell did not point at (`fault_developer_experience`,
 `e2e_developer_experience`, `e2e_inline_code_sandbox`, ...) while the machine was under heavy load; the
@@ -1664,7 +1664,7 @@ body/control/nesting, the complete compatibility matrix and 10k/100k resource ga
 
 ## 2026-10-17 — Current scoped secret and blob capabilities
 
-Refs: T014-016–017, T014-040–041, FR-014-014–017, NFR-014-001–002.
+Refs: Task 014-016–017, Task 014-040–041, Requirement 014-014–017, Non-functional requirement 014-001–002.
 
 Scoped secret delivery now opens current exact-path transactions in both authority phases. Root
 and scoped delivery share the same handoff algorithm through an internal transaction-lifecycle
@@ -1696,7 +1696,7 @@ Affected regressions passed on disposable repository fixtures: complete gRPC70/7
 real PostgreSQL/OpenBao aggregate3/3,45.24s. Strict workspace/all-target Clippy passed2m57s;
 their logs use the same prefix. The full all-five scenario matrix is separate and still pending.
 
-### Chain-client acceptance closure (T014-038)
+### Chain-client acceptance closure (Task 014-038)
 
 The current acceptance audit found missing Python synchronous `update_chain`,
 `wait_for_chain_completion`, `rerun_as_new`; the three aliases now share the existing async
@@ -1705,8 +1705,8 @@ Python264/264 passing results, strict mypy and Ruff. Eight selected current scen
 in all five SDKs without bless: one continuation-authoring scenario and seven chain runtime
 scenarios. All35 normalized runtime artifacts were independently parsed against exact reviewed
 goldens, including final-chain versus exact-segment waits and parent cancellation. The retained
-manifest is `tasks/project-completion/evidence/chain-sdk-20261017.json`. T014-038 is closed;
-T014-041 and the other shared release gates remain open. The concurrent full56-scenario command
+manifest is `tasks/project-completion/evidence/chain-sdk-20261017.json`. Task 014-038 is closed;
+Task 014-041 and the other shared release gates remain open. The concurrent full56-scenario command
 has an original blob-heartbeat failure; its corrected all-five case passed separately, so this
 task-specific evidence is not an assertion of a wholly green aggregate command.
 
@@ -1754,9 +1754,9 @@ checkboxes remain open. The ongoing flat 10k benchmark executes frozen commit `0
 increment; its source and environment remain explicit in its own manifest.
 
 
-## 2026-10-17 — Public root activity sources for collections (G420)
+## 2026-10-17 — Public root activity sources for collections (Gap 420)
 
-Refs: T014-004, T014-016–017, FR-014-003–005,016–017.
+Refs: Task 014-004, Task 014-016–017, Requirement 014-003–005,016–017.
 
 Publication now accepts a plain root activity prefix followed by the existing root collection
 chain. The root producer may return an inline array or commit its output blob; the existing
@@ -1800,7 +1800,7 @@ fixture (`...-workflow-regression.log`), before the final same-node test-data en
 production code stayed unchanged and the four affected cases then passed as recorded above.
 Strict workspace/all-target Clippy passed (1m10s, `...-clippy.log`); formatting/diff checks passed.
 
-The G420 public source gap is closed for this plain prefix. Broader source policies/graphs,
+The Gap 420 public source gap is closed for this plain prefix. Broader source policies/graphs,
 nesting and descendant admission under low quotas, remaining resource/compatibility and release
 criteria stay open. No task checkbox is advanced on the strength of this focused subset alone.
 
@@ -1822,7 +1822,7 @@ Two consecutive probe points cover both transition families. Corrected tests pas
 with RED/GREEN logs at `/tmp/sagat-completion-perf-profile-smoke/`. An initial duplicate-out-dir
 compiler error is preserved separately and is not counted as a behavioral RED. The old benchmark
 completed before its executable path was rebuilt; its digest was checked unchanged at completion.
-These safeguards improve measurement validity and do not close T014-042 or production ceilings.
+These safeguards improve measurement validity and do not close Task 014-042 or production ceilings.
 
 
 ## 2026-10-17 — Scoped forward BlobOutput completion
@@ -1871,17 +1871,17 @@ A superseded validation attempt produced58 passing/12 failing gRPC tests with57P
 shutdown errors while older validation processes were being interrupted. That result is retained,
 not accepted. The uninterrupted final run above passed all70; no product-causality claim is made
 from the interrupted fixture. Test-only compile/SQL mistakes are retained separately from actual
-behavioral RED. [Exact evidence and source hashes](../../../tasks/project-completion/evidence/scoped-blob-20261017/manifest.json)
+behavioral RED. Exact evidence and source hashes
 retain failures, native/runtime results and all ten current normalized SDK documents.
 
 Broader body planning/nesting, descendant capacity,100k nested measurements and complete release
-gates remain open. This focused increment does not close T014-014..017 or T014-040..044.
+gates remain open. This focused increment does not close Task 014-014..017 or Task 014-040..044.
 
 
 Final static gates for this increment: `cargo fmt --all -- --check` and `git diff --check` passed;
 `cargo clippy --locked --workspace --all-targets -- -D warnings` passed in1m30s;
 `python3 scripts/check-architecture.py` passed for24 crates with respected layers/no cycles.
-These are recorded with the same focused source hashes, not claimed as the complete T014-043
+These are recorded with the same focused source hashes, not claimed as the complete Task 014-043
 release gate (Compose, full locked workspace execution and advisories still require their named gates).
 
 
@@ -1901,14 +1901,14 @@ A/C, non-holder finality preserving the child epoch, yielding before child compl
 member facts refusing join and stale/foreign operations leaving the header unchanged.
 `cargo test --locked -p sagat-domain --lib execution::capacity::tests::` passed2/2 for overflow
 without partial mutation. Locked domain/all-target Clippy with warnings denied passed10.63s;
-formatting and the24-crate architecture check passed. [Exact evidence](../../../tasks/project-completion/evidence/capacity-a1-20261018/manifest.json)
+formatting and the24-crate architecture check passed. Exact evidence
 contains the missing-API failure, results and source hashes.
 
 The model keeps a constant-size header plus one selected member fact, not a historical registry
 scan. No PostgreSQL store, scheduler/worker gate, new quota projection or public nesting is
 implemented by A1. Authority, quiescence, exact fact freshness, atomic header/member persistence,
 compatible restore and actual low-quota/100k behavior remain unproved B/C dependencies; canonical
-T014-014..017 and the broader release tasks remain unchecked.
+Task 014-014..017 and the broader release tasks remain unchecked.
 
 
 ## 2026-10-18 — Child admission/continuation lock regressions
@@ -1936,7 +1936,7 @@ new root and successor with independent journal checks. Runtime-role regression 
 PostgreSQL/OpenBao3/30.03s, durable execution178/95.89s, and workflow integration369/178.62s.
 The separately long10k reference-source case remains ignored, not passed. Locked workspace/all-target
 Clippy passed1m57s; format/diff checks and24-crate architecture checks passed.
-[Exact commands, failures and source hashes](../../../tasks/project-completion/evidence/child-root-fk-20261018/manifest.json)
+Exact commands, failures and source hashes
 are retained. This does not close the full workspace/Compose/advisory release gate. The working lock inventory remains incomplete, including
 its recorded parent-guard/legacy child-link questions. A1 does not authorize runtime nesting;
 B0 and all previously open canonical tasks remain unchecked.
@@ -1956,11 +1956,11 @@ in11.83s. Complete builder/runtime documents were independently compared and ins
 writing the two new goldens, without blessing. Native primitive contracts passed47/47 in0.45s;
 registry preflight passed1/1 with58 scenarios. This is focused evidence, not an all58 matrix result.
 Exact commands/hashes/results are in tasks/project-completion/evidence/sdk-instance-limits-20261018/manifest.json.
-T014-004 still needs its public HTTP malformed-scope/object-literal evidence; canonical broader
-runtime, nesting and release tasks remain open. G425's old SDK-authoring limitation is resolved.
+Task 014-004 still needs its public HTTP malformed-scope/object-literal evidence; canonical broader
+runtime, nesting and release tasks remain open. Gap 425's old SDK-authoring limitation is resolved.
 
 
-## 2026-10-18 — Public publication diagnostics and T014-004 fixtures
+## 2026-10-18 — Public publication diagnostics and Task 014-004 fixtures
 
 Public HTTP rejection coverage passes 10/10 under the real PostgreSQL application role. Each
 case validates the saved draft, attempts publication, checks 422/VALIDATION_FAILED/retryable=false,
@@ -1983,9 +1983,9 @@ the corrected behavioral failures.
 
 The four native packages passed 971 tests before the final adapter precheck; after that precheck,
 all 169 infra-ir tests passed again. The47 primitive contracts passed. These counts overlap and
-are not summed as unique tests. T014-004 closes its fixture scope together with the existing
+are not summed as unique tests. Task 014-004 closes its fixture scope together with the existing
 all-five instance-limit evidence and the fresh10,000-reference materialization test.
-Nested runtime/capacity and T014-040–044 remain open. This is not the full all 58 SDK matrix or
+Nested runtime/capacity and Task 014-040–044 remain open. This is not the full all 58 SDK matrix or
 the workspace/Compose/advisory release gate. Exact commands, source hashes, failures and final
 gate results: `tasks/project-completion/evidence/publication-scope-20261018/manifest.json`.
 
@@ -1999,7 +1999,7 @@ architecture checks passed. These are local gates; shared release tasks remain u
 
 ## 2026-10-18 — Separate chained-child settlement from legacy flags
 
-Refs: T014-014..017/040, FR-014-012–015, ADR-0030§18–19. The B0 inventory found that both
+Refs: Task 014-014..017/040, Requirement 014-012–015, Architecture decision 0030§18–19. The B0 inventory found that both
 parent cancellation variants and final notification updated the first child segment's legacy
 flags before the authoritative chain link. Three real PostgreSQL trigger guards reject those
 flag updates after chain initialization. All 3 failed before correction (two cancellation errors;
@@ -2034,9 +2034,9 @@ all58-matrix claim. Strict locked workspace/all-target Clippy passed in1m45s; fo
 child-link-only-20261018/manifest.json. The remaining B0/ADR and release tasks stay unchecked.
 
 
-## 2026-10-18 — Stable parent identity guard (ADR-0037)
+## 2026-10-18 — Stable parent identity guard (Architecture decision 0037)
 
-The existing handoff keeps chain→parent KEY SHARE→own head→incoming link. ADR-0037 permits
+The existing handoff keeps chain→parent KEY SHARE→own head→incoming link. Architecture decision 0037 permits
 this narrow identity protection under immutable initial/head/link ancestry; it grants no parent
 business-state or mutation authority. Parent commands still require explicit own-run FOR UPDATE.
 No executable production change, migration, SDK/API change or nested activation is introduced.
@@ -2086,7 +2086,7 @@ Exact source/results: tasks/project-completion/evidence/path-chain-prefix-202610
 
 ## Direct run Update chain prefix — 2026-10-18
 
-Refs:T014-040/044, FR-014-014, ADR-0030§18. PgDeclaredOperationStore::apply_update now
+Refs:Task 014-040/044, Requirement 014-014, Architecture decision 0030§18. PgDeclaredOperationStore::apply_update now
 locks a run's tenant/namespace-scoped membership chain before its exact run. A Run address
 never resolves to a newer head. Chain-addressed behavior, request hashes, current state CAS,
 receipt replay, audit and outbox boundaries remain unchanged. No migration or wire change.
@@ -2115,7 +2115,7 @@ under tasks/project-completion/. Broader workspace/release/nesting gates remain 
 
 ## Chain scheduler expiry after row-lock wait — 2026-10-18
 
-Refs:T014-040, FR-014-014/015. The chain port's expiry WHERE predicate could accept an authority
+Refs:Task 014-040, Requirement 014-014/015. The chain port's expiry WHERE predicate could accept an authority
 that expired while waiting for an unchanged scheduler_shards tuple. Three real PostgreSQL
 barriers now cover legacy handoff, evaluated continuation and finalization. Each observes the
 actual runtime-role wait while the lease is live, keeps the tuple unchanged until DB-clock
@@ -2150,7 +2150,7 @@ tasks/project-completion/evidence/chain-post-wait-fence-20261018/manifest.json.
 
 ## Collection and loop scheduler expiry after row-lock wait — 2026-10-18
 
-Refs:T014-040, FR-014-014/015. Both private scheduler checks now use the owning transaction's
+Refs:Task 014-040, Requirement 014-014/015. Both private scheduler checks now use the owning transaction's
 locked_scheduler_time helper after preserving wrong-shard rejection and oversized-generation
 Storage(Internal). All seven collection and six loop callers own their transaction. No new lock
 prefix, deadline clock, capability, migration or nested execution eligibility is introduced.
@@ -2181,7 +2181,7 @@ No canonical task closes from this adapter correction.
 
 ## Approval scheduler expiry after row-lock wait — 2026-10-18
 
-Refs:T014-040, FR-014-008/014. Approval open/expire now use the existing transaction-typed
+Refs:Task 014-040, Requirement 014-008/014. Approval open/expire now use the existing transaction-typed
 lock-then-clock scheduler check. Own-shard rejection and stored_i64 generation conversion
 retain their existing error precedence; user decide authorization and all business clocks stay
 unchanged. The shared scope snapshot now includes telemetry_pending and all three approval
@@ -2214,7 +2214,7 @@ checkbox closes; complete B0, nested runtime and integrated release gates remain
 
 ## Approval chain-before-run writer prefix — 2026-10-18
 
-Refs:T014-040/044, FR-014-008/014, ADR-0030§18. Approval's common writer helper now takes its
+Refs:Task 014-040/044, Requirement 014-008/014, Architecture decision 0030§18. Approval's common writer helper now takes its
 applicable tenant/namespace/run member chain UPDATE guard before exact own-run UPDATE. It covers
 open/expire/decide, including ended-outcome receipt reads, without forwarding the request or
 granting head/finality authority. The unchanged direct Run Update membership SQL moves to a
@@ -2247,7 +2247,7 @@ checkbox closes; remaining collection/loop prefixes and B0/group ordering stay p
 
 ## Collection/loop member-chain writer prefixes — 2026-10-18
 
-Refs:T014-040/044, FR-014-004/006/014, ADR-0030§18. Collection lock_run/lock_drain_run and
+Refs:Task 014-040/044, Requirement 014-004/006/014, Architecture decision 0030§18. Collection lock_run/lock_drain_run and
 loop lock_run now require their owning Transaction and acquire the existing scoped member-chain
 guard before own-run UPDATE. All seven collection and six loop callers already own begin_safely
 transactions. Their run validation, errors, revision, scheduler fence, business clocks, quotas
@@ -2283,7 +2283,7 @@ worker-session source/test gaps, plus the remaining implicit/resource graph.
 
 ## Production incident/report lock order — 2026-10-18
 
-Refs:T014-040/044, FR-009-004/005/008, FR-014-014. ADR-0038 explicitly refines ADR-0022's
+Refs:Task 014-040/044, Requirement 009-004/005/008, Requirement 014-014. Architecture decision 0038 explicitly refines Architecture decision 0022's
 production binding-before-run clause. Attribution now uses applicable member chain UPDATE→
 exact own run UPDATE/namespace validation→existing binding EXCLUSIVE→own step UPDATE→audit
 deduplication. It never forwards, changes execution state, acquires a second run or emits outbox.
@@ -2318,7 +2318,7 @@ worker-session post-wait source/test gaps remain open; no canonical checkbox clo
 
 ## Worker session renewal freshness — 2026-10-18
 
-Refs:T014-040/044, FR-009-001/003, FR-014-014. WorkerStore.use_session locks only the matching
+Refs:Task 014-040/044, Requirement 009-001/003, Requirement 014-014. WorkerStore.use_session locks only the matching
 tenant/id/token row, then samples database clock and renews in the same transaction if live.
 Missing/expired sessions retain the existing unauthenticated mapping. No session expired during
 an unchanged-row wait may extend its TTL or claim work. Existing TTL, caller-subject check and
@@ -2340,7 +2340,7 @@ limits: tasks/project-completion/evidence/session-renewal-postwait-20261018/mani
 
 ## Full/exact-path claim-room session freshness — 2026-10-18
 
-Refs:T014-040/044, FR-009-001/003, FR-014-014. Both claim-time ports now share a private
+Refs:Task 014-040/044, Requirement 009-001/003, Requirement 014-014. Both claim-time ports now share a private
 transaction-typed matching tenant/namespace/id/token/subject session guard. Sample DB clock
 after row acquisition; expired/missing yields0, otherwise preserve active LEASED/RUNNING count,
 conversion and saturation. Keep row guard on owning execution TX through count/lease commit;
@@ -2364,7 +2364,7 @@ Exact source/commands/limits: tasks/project-completion/evidence/session-room-pos
 
 ## Managed owner session freshness after SHARE wait — 2026-10-18
 
-Refs:T014-040/044, FR-017-012/019, FR-014-014. Existing database_owner now retains matching
+Refs:Task 014-040/044, Requirement 017-012/019, Requirement 014-014. Existing database_owner now retains matching
 session SHARE then samples DB clock; missing/expired supplies no owner authority. Keep exact
 tenant/namespace/ownrun/rootnode/subject/minor>=6 filters and binding→session→namespaceSecrets
 quota→current dedicated membership order. No TTL/wire/provider/role change or new run lock.
@@ -2391,7 +2391,7 @@ tasks/project-completion/evidence/database-session-postwait-20261018/manifest.js
 
 ## Managed report receipt binding order — 2026-10-18
 
-Refs:T014-040/044, FR-017-019, FR-014-014. Existing managed report replay now retains binding S
+Refs:Task 014-040/044, Requirement 017-019, Requirement 014-014. Existing managed report replay now retains binding S
 before namespace Secrets quota X and dedicated membership S. Permission, durable attempt owner,
 fingerprint and current binding/role remain required, including after session removal. Live/
 missing-receipt and ordinary paths retain their semantics. No new provider I/O, execution/pin/
@@ -2414,7 +2414,7 @@ Exact source/commands/limits: tasks/project-completion/evidence/managed-replay-p
 
 ## Rerun source identity admission — 2026-10-18
 
-Refs:T014-040/044, FR-014-012–015, T017-012/024. ADR-0039 advances exact tenant/source KEY SHARE
+Refs:Task 014-040/044, Requirement 014-012–015, Task 017-012/024. Architecture decision 0039 advances exact tenant/source KEY SHARE
 after existing receipt replay and before retained definition, managed catalog, active-run and
 payload admission. Identity only; missing reference stays MissingReference/NotFound. Cleanup
 FOR UPDATE SKIP LOCKED is unchanged. Current reruns create unrelated roots and child writers
@@ -2444,7 +2444,7 @@ passes2.87s, formatting4.11s, architecture24crates and diff check pass.
 
 ## Pure capacity header restoration — 2026-10-18
 
-Refs:T014-014/017/040. Checked CapacityGroup::restore preserves identities/revision/epoch/count/
+Refs:Task 014-014/017/040. Checked CapacityGroup::restore preserves identities/revision/epoch/count/
 possession, validates nonzero/bounded counters and exact Active holder consistency, and rejects
 malformed snapshots with InconsistentSnapshot. Maximum counters restore without reset; mutation
 overflow is inert. No registry hydration or new infrastructure/domain dependency.
@@ -2462,7 +2462,7 @@ tasks/project-completion/evidence/capacity-header-restore-20261018/manifest.json
 
 ## Dormant capacity Finish vocabulary — 2026-10-18
 
-Refs:T014-014/017/040. Truthful engine audit capacity.member.finished / capacity_group, without
+Refs:Task 014-014/017/040. Truthful engine audit capacity.member.finished / capacity_group, without
 generic repeat collapse; native receipt dedup proof remains pending. Canonical closed AsyncAPI
 hint contains reference identities/result revision/epoch/retired/optional nullable trace only.
 Only new baseline message added manually; all prior parsed shapes and SDK goldens unchanged.
@@ -2478,7 +2478,7 @@ Evidence: tasks/project-completion/evidence/capacity-finish-vocabulary-20261018/
 
 ## Dormant capacity Finish schema — 2026-10-18
 
-Refs:T014-014/017/040. Three dormant metadata tables, protected bounded classification, deferred
+Refs:Task 014-014/017/040. Three dormant metadata tables, protected bounded classification, deferred
 active-holder FK, immutable member/group tombstones, append-only Finish journal and narrow
 sagat_app column privileges. Actual PostgreSQL runtime-role schema tests9/9 (18.13s), exhaustive
 variable-column classification1/1 (1.79s), strict locked workspace/all-target Clippy54.85s,
@@ -2494,7 +2494,7 @@ Evidence: tasks/project-completion/evidence/capacity-finish-schema-20261018/mani
 
 ## Dormant native ChildRoot Finish — 2026-10-18
 
-Refs:T014-014/017/040. Exact internal application/PG port, no production caller or group creator.
+Refs:Task 014-014/017/040. Exact internal application/PG port, no production caller or group creator.
 Direct exact own chain → commanded current head → one G NOWAIT → current postwait scheduler
 fence; physical child lineage comes from own parent identity plus immutable link, never parent
 business state. Own committed FINAL/no successor and matching terminal outcome authorize A1
@@ -2519,7 +2519,7 @@ SDK/resource/release gates. Evidence: capacity-native-finish-20261018/manifest.j
 
 ## Native capacity transaction barriers — 2026-10-18
 
-Refs:T014-014/017/040. B2e.1 test-only proof: G Busy consumes TX and releases own chain/run before
+Refs:Task 014-014/017/040. B2e.1 test-only proof: G Busy consumes TX and releases own chain/run before
 the external G holder releases; two same-command chain waiters hold no earlier Run lock and yield
 one apply plus identical replay. First application and replay wait on an unchanged shard while
 DB time is live, then reject after actual DB expiry; renewed current authority succeeds. Audit/
@@ -2538,7 +2538,7 @@ tasks/project-completion/evidence/capacity-finish-barriers-20261018/manifest.jso
 
 ## Native capacity unresolved COMMIT recovery — 2026-10-18
 
-Refs:T014-014/017/040. B2e.2 test-only local wire relay loses the reply while the real PG server
+Refs:Task 014-014/017/040. B2e.2 test-only local wire relay loses the reply while the real PG server
 still executes native COMMIT behind a labelled deferred receipt advisory gate. Actual query/lock
 observations prove dispatch and retained own chain/run/G/shard. Native caller returns Unknown
 with the original key while the server remains unresolved. A distinct current FINAL member gets
@@ -2561,7 +2561,7 @@ tasks/project-completion/evidence/capacity-finish-commit-loss-20261018/manifest.
 
 ## Native capacity authority race and namespace boundaries — 2026-10-18
 
-Refs:T014-014/017/040. B2e.3 test-only proof uses an actual evaluated chain handoff queued ahead of
+Refs:Task 014-014/017/040. B2e.3 test-only proof uses an actual evaluated chain handoff queued ahead of
 native Finish behind an unchanged chain lock. PostgreSQL blocker observations prove ordering and
 own Run remains free before the chain guard. After handoff commits, Finish rejects the old head
 without capacity effects; only current successor FINAL from real worker completion may settle.
@@ -2582,7 +2582,7 @@ tasks/project-completion/evidence/capacity-finish-races-20261018/manifest.json.
 
 ## Dormant native capacity observations — 2026-10-18
 
-Refs:T014-014/017/040. Local B2f adds a closed workflow.capacity.finish span under existing caller
+Refs:Task 014-014/017/040. Local B2f adds a closed workflow.capacity.finish span under existing caller
 trace, six safe reference identities plus finite returned outcome, attempts/duration labeled only
 by outcome, and an unlabeled transition counter after acknowledged first commit only. Confirmed
 abort, Busy/refusal, replay and unknown acknowledgement do not increment transitions. A committed
@@ -2610,32 +2610,32 @@ tasks/project-completion/evidence/capacity-finish-observations-20261018/manifest
 
 ## Integrated dependency advisory checkpoint — 2026-10-18
 
-Refs:T014-043. cargo-audit0.22.2 (same pinned CI tool) executes cargo audit --deny warnings:
+Refs:Task 014-043. cargo-audit0.22.2 (same pinned CI tool) executes cargo audit --deny warnings:
 exit0 in2.29s,627locked dependencies,1338advisories from RustSec database commit
 999ec89d5d3f10f20be14750ec8c2d8b44e0ac9b. Existing .cargo/audit.toml policy is unchanged: RSA
 RUSTSEC-2023-0071 and four rustls RUSTSEC-2026-0346..0349 exceptions remain explicitly documented
 there and in foundation research. This result is passing under that policy, not absence of all
-known advisories. No dependency/lock/policy change. Other T014-043 gates and the task remain open.
+known advisories. No dependency/lock/policy change. Other Task 014-043 gates and the task remain open.
 Exact lock/config/CI hashes, tool output and commands:
 tasks/project-completion/evidence/dependency-advisories-20261018/manifest.json.
 
 
 ## Integrated canonical contract checkpoint — 2026-10-18
 
-Refs:T014-043. Redocly1.34.21 validates canonical OpenAPI without warnings after adding existing
+Refs:Task 014-043. Redocly1.34.21 validates canonical OpenAPI without warnings after adding existing
 MIT-license metadata and six tag descriptions; initial seven warnings retained. paths/components
 are byte-identical. protoc36.2 compiles worker.proto; AsyncAPI CLI3.6.0 reports0errors/0warnings/
 1latest-versioninfo; AJV validates the payment-saga example with the documented custom-keyword
 strict=false option. Rust primitive contracts47/47 (1.00s), before metadata-only addition; includes
 canonical protobuf compilation, identity/schema/public IR contracts, not SDK client execution.
 HostNode26.11.1 differs from CI22/Linux; no exact environment parity. Npx transitive dependencies
-remain unpinned as in CI. T014-043 and broader release/runtime/SDK/resource gates stay open.
+remain unpinned as in CI. Task 014-043 and broader release/runtime/SDK/resource gates stay open.
 Evidence: tasks/project-completion/evidence/canonical-contracts-20261018/manifest.json.
 
 
 ## Pure successful collection shape — 2026-10-18
 
-Refs:T014-014/017/040. B1b.2a.1b introduces only a version1 pure definition classifier for a root
+Refs:Task 014-014/017/040. B1b.2a.1b introduces only a version1 pure definition classifier for a root
 collection owner and ordered selected ordinary activity body1..8→return. Frozen surrounding root/
 body checks fail closed; encoded scripts, declared companions/effects, body controls/error edges,
 nested/wrong owners and postcollection activities reject. Local IDs remain qualified by root
@@ -2652,7 +2652,7 @@ open. Evidence: tasks/project-completion/evidence/collection-success-shape-20261
 
 ## Leaf certification application boundary — 2026-10-18
 
-Refs:T014-014/017/040. B1b.2a.1c.2 adds only the fixed V1 application port and shared typed
+Refs:Task 014-014/017/040. B1b.2a.1c.2 adds only the fixed V1 application port and shared typed
 identity/command/result/record/errors. Tests cover exact depth1 qualified identity, revision
 bounds, distinct checkpoint/aggregate digests, ordered source references, overflow and wrong
 return-path refusal. Constructing or structurally validating a record proves no database source,
@@ -2669,8 +2669,8 @@ tasks/project-completion/evidence/leaf-certification-api-20261018/manifest.json.
 
 ## Dormant leaf certification storage — 2026-10-18
 
-Refs:T014-014/017/040. Migration20261211000000 adds one immutable scalar metadata table, an exact
-namespace/original-run FK, source DELETE/TRUNCATE retention under D298 and original-run key
+Refs:Task 014-014/017/040. Migration20261211000000 adds one immutable scalar metadata table, an exact
+namespace/original-run FK, source DELETE/TRUNCATE retention under Decision 298 and original-run key
 immutability, including privileged replication-role bypass. All six variable-length columns have
 concrete bounded protected-system classification. Runtime has SELECT only; no source INSERT
 adapter/caller. Copied fields and retained projections do not establish source UPDATE closure.
@@ -2688,7 +2688,7 @@ Implementation review cycle2 found existing Boundary::obstruct DELETE/reseed inc
 retention. Direct execution of the already built test binary reproduced23001 (1.95s, binary/source
 hashes retained). The fixture now reuses its row; both chain tests pass35.42s/2.21s. Final cycle3
 found none. Native Finish25/25 (64.03s), classification1/1 (25.51s), startup append-only privilege
-test1/1 with12grant probes (42.32s), runtime SQL/trigger privilege audit1/1 (4.48s), D298 maintenance
+test1/1 with12grant probes (42.32s), runtime SQL/trigger privilege audit1/1 (4.48s), Decision 298 maintenance
 retention1/1 (2.65s), postfixture strict workspace/all-targetClippy8.35s, fmt4.08s and architecture
 24crates0.31s pass. Native/D298/classification results precede the isolated chain-fixture-only fix;
 their production sources are unchanged. No full-workspace test run, SDK/Bao/S3/100k/restart or
@@ -2697,7 +2697,7 @@ tasks/project-completion/evidence/leaf-certification-schema-20261018/manifest.js
 
 ## Leaf certification audit vocabulary — 2026-10-18
 
-Refs:T014-014/017/040. Dedicated LeafCollectionSuccessCertified/LeafCollectionSuccess tags map to
+Refs:Task 014-014/017/040. Dedicated LeafCollectionSuccessCertified/LeafCollectionSuccess tags map to
 collection.leaf_success_certified/leaf_collection_success. The action has no generic repeat collapse,
 window or distinct cap; a future canonical first-record transaction supplies exactly its own audit,
 without generic dedupe suppression/advisory lock. No actual source/audit writer, hint or execution
@@ -2709,7 +2709,7 @@ tasks/project-completion/evidence/leaf-certification-audit-20261018/manifest.jso
 
 ## Dormant leaf native source writer and bounded barriers — 2026-10-18
 
-Refs:T014-014/017/040. Local B1b.2a.1d adds the dormant exact PostgreSQL certifier. Current chain/
+Refs:Task 014-014/017/040. Local B1b.2a.1d adds the dormant exact PostgreSQL certifier. Current chain/
 originalRun and fresh post-lock scheduler authority precede canonical replay; replay precedes
 creation CAS, immutable pin/profile and bounded selected-source proof. Canonical fact+noncollapsing
 audit commit together, without changing source, Run, journal, usage or outbox. Storage errors expose
@@ -2760,7 +2760,7 @@ in the same manifest. No production caller or released INSERT follows from these
 
 ## Later effectful saga planning preserves the selected leaf — 2026-10-18
 
-Refs:T014-014/017/040, local B1b.2a.1d.3b.5. A real public two-collection definition keeps `lines`
+Refs:Task 014-014/017/040, local B1b.2a.1d.3b.5. A real public two-collection definition keeps `lines`
 ordinary and declares compensateWith/reconcileWith/highRisk on completed work in `later`. Permanent
 failure or cancellation with a READY successor reaches the actual drained preplanning boundary.
 Deferred COMMIT gates observe the real saga planning transaction and first certification in both
@@ -2781,7 +2781,7 @@ active-lease cancellation, other producers/chain/C0 and released caller/INSERT r
 
 ## All-five current SDK58 aggregate and native compatibility — 2026-10-18
 
-Refs:T014-041, FR-014-016, NFR-014-004, SC-014-002/005. Registry preflight 1/1 passed 23.14 s and the
+Refs:Task 014-041, Requirement 014-016, Non-functional requirement 014-004, Success criterion 014-002/005. Registry preflight 1/1 passed 23.14 s and the
 complete current-client 58-scenario aggregate passed 1/1 in 1055.10 s (harness 1054.80 s), with TypeScript,
 Go, Python, C# and Java, five preparation scripts and no reuse selection/bless/scenario/language/
 archived-source filters. Actual runtime database role is sagat_app. All 1238 tracked tested inputs
@@ -2802,13 +2802,13 @@ phase/version/capability results are appended to docs/reference/sdk-compatibilit
 resource/release acceptance remains open.
 Evidence:`tasks/project-completion/evidence/sdk58-current-20261018/manifest.json`.
 
-Bounded acceptance review keeps T014-041 open: shared WP-13 expression/list boundaries and
+Bounded acceptance review keeps Task 014-041 open: shared WP-13 expression/list boundaries and
 unsupported object literals, plus WP-12 switch cases at 32/excess 33, still need five-SDK coverage.
 The successful current aggregate is retained without claiming those absent scenarios.
 
 ## Current flat ordinary-leaf producer preservation inventory — 2026-10-18
 
-Refs:T014-014/017/040; local B1b.2a.1d.3b only. The current source inventory maps each distinct
+Refs:Task 014-014/017/040; local B1b.2a.1d.3b only. The current source inventory maps each distinct
 reachable mutation family to exact lifecycle/path predicates and previously executed native
 barriers for stale selected reports, actual closure, accepted later work/cancel, ambient binding
 and later saga planning/compensation. Heartbeat/expiry/retry/rehint/review/reconciliation command
@@ -2824,17 +2824,17 @@ release INSERT/production caller and parent source-writer/runtime gates remain o
 
 ## Shared switch case-count boundary — 2026-10-18
 
-Refs:T014-041, WP-07/12, FR-014-009/015. Exact32-case canonical publication/execution and33-case
+Refs:Task 014-041, WP-07/12, Requirement 014-009/015. Exact32-case canonical publication/execution and33-case
 public-builder refusal passed in all five SDKs, focused aggregate1/1 in28.14s (harness27.32s).
 All five complete normalized outputs equal the unchanged reviewed runtime golden; only authored
 scenario/canonical/error expectations change. Fresh focused review found no issue. No blessing,
 reuse/language/source filter, server semantic change or optional workspace gate rerun. This closes
-the concrete shared case-count gap, not T014-041 or broader limit/nested/resource acceptance.
+the concrete shared case-count gap, not Task 014-041 or broader limit/nested/resource acceptance.
 Evidence:`tasks/project-completion/evidence/sdk-switch-case-boundary-20261018/manifest.json`.
 
 ## Shared expression limits and server publication refusals — 2026-10-18
 
-Refs:T014-041, WP-13, FR-014-016. New reviewed shared `expression-limits` canonical/runtime goldens
+Refs:Task 014-041, WP-13, Requirement 014-016. New reviewed shared `expression-limits` canonical/runtime goldens
 were authored before execution. Actual RED failed at the missing server publication-refusal phase
 in 27.66 s: the server correctly returned 422/EXPRESSION for 1,025 bytes while the old harness
 required publication success. First implementation compile failed because Uuid lacks Serialize;
@@ -2859,7 +2859,7 @@ format check passed in 4.31 s; 24-crate architecture check passed in 0.46 s.
 
 ## Conditional scoped Finish schema contract — 2026-10-18
 
-Refs:T014-014..017/040; local B1b.2b.2 only. The bounded storage contract proposes complete
+Refs:Task 014-014..017/040; local B1b.2b.2 only. The bounded storage contract proposes complete
 ChildRoot/ScopedPath tuples, original Run FK and exact scoped member receipt binding, unchanged
 group-wide receipt uniqueness and permanent tombstones. Original-column-only receipt INSERT
 preserves the ChildRoot writer while new scoped discriminator/identity columns remain ungranted.
@@ -2880,16 +2880,16 @@ archived source or scenario/language filtering. The source base is bea961c2; a l
 schema contract changed none of those inputs. The earlier eight native compatibility tests retain
 identical executable inputs and a separately recorded conformance documentation delta.
 
-The final public-contract mapping still leaves T014-041 open for active sibling drain after failure,
+The final public-contract mapping still leaves Task 014-041 open for active sibling drain after failure,
 Query result-schema rejection with unchanged revisions, and successful upper bounds of 32 approval
 principals/queries/updates. These are separate from the open nested/C0/resource gates. Drafts for
 those public observations are outside the tested snapshot and cannot be counted as passing yet.
 
-Refs:T014-041. Evidence:`tasks/project-completion/evidence/sdk59-current-20261018/manifest.json`.
+Refs:Task 014-041. Evidence:`tasks/project-completion/evidence/sdk59-current-20261018/manifest.json`.
 
 ## Shared active drain, result-schema error and upper declarations — 2026-10-18
 
-Refs:T014-041, WP04/08/12. Registry60 preflight1/1 passed1.38s; all-five approval-builders passed
+Refs:Task 014-041, WP04/08/12. Registry60 preflight1/1 passed1.38s; all-five approval-builders passed
 16.11s (authoring-only), expression-limits passed20.38s, collection-fail-fast-drain passed22.33s.
 All ten complete live outputs equal pre-authored goldens; all1,244frozen inputs stayed unchanged.
 Actual concurrent failure drains the other active worker, stops at two of three admissions and
@@ -2902,7 +2902,7 @@ open. Evidence:`tasks/project-completion/evidence/sdk-public-gaps-20261018/manif
 
 ## Dormant scoped Finish schema execution — 2026-10-18
 
-Refs:T014-014..017/040; local B1b.2b.3. The initial five schema probes were RED with42703 before
+Refs:Task 014-014..017/040; local B1b.2b.3. The initial five schema probes were RED with42703 before
 migration; the first implementation snapshot passed5/5. Final complete capacity Finish regression
 passed30/30 in75.28s (harness39.41s), including the strengthened flat-Run, tenant/group/namespace,
 complete nullable variants, grammar/index endpoints, group-wide keys, ACTIVE identity, FINISHED
@@ -2927,7 +2927,7 @@ claimed for this type-only annotation delta; its complete30/30 result is retaine
 
 ## Fixed scoped Finish application contract — 2026-10-18
 
-Refs:T014-014..017/040; local B1b.2b.5. The reviewed additive interface reuses the exact existing
+Refs:Task 014-014..017/040; local B1b.2b.5. The reviewed additive interface reuses the exact existing
 LeafCollectionPathIdentity, validates ordinary owner/depth/index and positive SQL-range counters,
 and specifies a distinct length-prefixed SHA-256 domain. Results explicitly name original_run_id;
 ChildRoot head semantics remain separate. Future owning order is current authority, validated
@@ -2939,7 +2939,7 @@ evidence/scoped-finish-port-decision-20261018.
 
 ## Conditional scoped Finish downgrade execution — 2026-10-18
 
-Refs:T014-014..017/040; local B1b.2b.4. Three actual PostgreSQL tests pass37.62s (harness3.45s):
+Refs:Task 014-014..017/040; local B1b.2b.4. Three actual PostgreSQL tests pass37.62s (harness3.45s):
 explicit sagat_app native ChildRoot apply/down-replay/up-replay with preserved legacy rows/grants;
 separate ACTIVE and FINISHED+receipt retained variants refusing55000; and uncommitted original-Run
 thenG writer observed blocking runs AccessExclusiveLock before inspection, whose later commit is
@@ -2952,7 +2952,7 @@ Evidence:tasks/project-completion/evidence/scoped-finish-downgrade-20261018/mani
 
 ## Canonical ordinary-leaf metadata reader contract — 2026-10-18
 
-Local B1b.2b.7 only, refs:T014-014..017/040. The reviewed crate-private extraction accepts the
+Local B1b.2b.7 only, refs:Task 014-014..017/040. The reviewed crate-private extraction accepts the
 genuine shared path identity and actual locked Run pin/revision, preserving the exact existing
 metadata-only query, finite timestamp guard, typed decoder and authority-before-replay ordering.
 It proves stored metadata/key/pin relationships only and supplies no locks, new source proof,
@@ -2971,12 +2971,12 @@ inputs remained identical. The exact same source/configuration then passed that 
 all five SDKs in25.53s (harness24.66s), with prepared-runner reuse only. No underlying cause was
 established and no speculative product fix, write retry or golden change was added. Failed full
 and passing focused logs are retained separately at
-tasks/project-completion/evidence/sdk60-first-failure-20261018/manifest.json. T014-041 remains
+tasks/project-completion/evidence/sdk60-first-failure-20261018/manifest.json. Task 014-041 remains
 open pending a complete current60 pass; component successes are not combined into one.
 
 ## Scoped Finish audit/hint vocabulary contract — 2026-10-18
 
-Local B1b.2b.9 only, refs:T014-014..017/040. The reviewed vocabulary reuses the genuine capacity
+Local B1b.2b.9 only, refs:Task 014-014..017/040. The reviewed vocabulary reuses the genuine capacity
 membership audit action/resource with a scoped reason and proposes a distinct closed
 capacity.scoped_member.finished reference message. It contains originalRun/owner/index metadata,
 never invented chain/head values, and preserves the ChildRoot message/baseline. Existing closed
@@ -2989,7 +2989,7 @@ evidence/scoped-finish-vocabulary-decision-20261018.
 
 ## Complete current 60-case SDK acceptance — 2026-10-18
 
-T014-041 closes on the complete, unfiltered current five-SDK aggregate: 60 scenarios, 300
+Task 014-041 closes on the complete, unfiltered current five-SDK aggregate: 60 scenarios, 300
 language/scenario plays, 30 authoring-only, 5 publication-only and 265 live workflow/protocol.
 All 270 complete normalized outputs independently equal the reviewed golden; all 1,672 frozen
 inputs are unchanged. The aggregate passed in 1,067.94 s (harness 1,067.57 s), without blessing,
@@ -3003,13 +3003,13 @@ and final supported-public mapping review found no further missing observation a
 last focused fixtures; stale matrix wording was corrected. Actual tagged v0.1.0 lifecycle
 coverage remains separately scoped, with other historical features/versions untested.
 
-Evidence: [complete SDK60 aggregate](../../../tasks/project-completion/evidence/sdk60-current-20261018/reproduce.md).
+Evidence: complete SDK60 aggregate.
 This evidence does not accept general nested runtime, C0, production ceilings or final release gates.
 
 
 ## Scoped Finish application port and flat-context prerequisite — 2026-10-18
 
-Local B1b.2b.6/.11 only, refs:T014-014..017/040. The additive public port shares the genuine
+Local B1b.2b.6/.11 only, refs:Task 014-014..017/040. The additive public port shares the genuine
 LeafCollectionPathIdentity, names original_run_id in its separate receipt result, validates
 ordinary depth1 owner/index and signed counters, and uses the independent fixed152-byte SHA256
 vector. Six public integration tests passed in5.42s after natural E0432 RED before module export.
@@ -3030,7 +3030,7 @@ contracts: scoped-leaf-finish-application-contract.md and scoped-leaf-finish-fla
 
 ## Shared canonical leaf metadata reader — 2026-10-18
 
-Local B1b.2b.8, refs:T014-014..017/040. The crate-private reader now accepts genuine shared
+Local B1b.2b.8, refs:Task 014-014..017/040. The crate-private reader now accepts genuine shared
 identity and actual locked Run pin/revision; exact query/binds/strict finite timestamp and
 metadata/error/replay behavior are unchanged. Two owner-only corruption/exact-key controls
 passed before refactoring (72.48s including compilation;2.98s harness). After extraction,
@@ -3046,7 +3046,7 @@ Evidence: tasks/project-completion/evidence/canonical-leaf-reader-20261018/manif
 
 ## Scoped Finish canonical hint vocabulary — 2026-10-18
 
-Local B1b.2b.10, refs:T014-014..017/040. Canonical AsyncAPI adds only the distinct scoped
+Local B1b.2b.10, refs:Task 014-014..017/040. Canonical AsyncAPI adds only the distinct scoped
 channel/operation/closed message and one hand-authored baseline entry; all20 old entries are
 unchanged. The audit enum/string is unchanged; its comment now covers scoped membership. Two
 new tests were naturally RED on absent channel, then all3 hint tests pass in49.97s including
@@ -3063,7 +3063,7 @@ Evidence: tasks/project-completion/evidence/scoped-finish-hint-20261018/manifest
 
 ## Dormant flat scoped native Finish contract — 2026-10-18
 
-Local B1b.2b.12, refs:T014-014..017/040. One fresh bounded Astra review found no issue in
+Local B1b.2b.12, refs:Task 014-014..017/040. One fresh bounded Astra review found no issue in
 the next owning transaction contract. Namespace-qualified binding discovery precedes the
 existing applicable chain/Run/G NOWAIT/current scheduler guards; flat context and validated
 canonical metadata precede operation receipt, creation CAS and A1 mutation. Closed source/
@@ -3078,7 +3078,7 @@ evidence/scoped-finish-native-decision-20261018/manifest.json.
 
 ## First dormant native scoped Finish — 2026-10-18
 
-Local B1b.2b.13, refs:T014-014..017/040. Four runtime-role PostgreSQL tests pass in49.22s
+Local B1b.2b.13, refs:Task 014-014..017/040. Four runtime-role PostgreSQL tests pass in49.22s
 (6.47s harness) after natural E0432 pre-export RED. The store consumes genuine native leaf
 metadata under own chain/Run/G/current-fence/flat-context ordering and commits only selected
 capacity contribution plus one receipt/audit/scoped hint. Actual two-index certification and
@@ -3101,7 +3101,7 @@ Evidence: tasks/project-completion/evidence/scoped-finish-native-first-20261018/
 
 ## Scoped Finish source-before-receipt and metadata-only controls — 2026-10-18
 
-Local B1b.2b.14a, refs:T014-014..017/040. Three actual runtime-role PostgreSQL tests pass in
+Local B1b.2b.14a, refs:Task 014-014..017/040. Three actual runtime-role PostgreSQL tests pass in
 39.89s (4.88s harness). Genuine applied receipts do not bypass a corrupted/missing canonical
 certificate; stale authority still precedes source absence. Labelled owner faults restore
 ALWAYS guards, compare snapshots before repair and finally recover the exact genuine row.
@@ -3119,7 +3119,7 @@ Evidence: tasks/project-completion/evidence/scoped-finish-source-controls-202610
 
 ## Scoped Finish binding and receipt controls — 2026-10-18
 
-Local B1b.2b.14b/.14c, refs:T014-014..017/040. The complete current scoped family passes12/12
+Local B1b.2b.14b/.14c, refs:Task 014-014..017/040. The complete current scoped family passes12/12
 in54.22s (19.48s harness):4first-native,3source,3qualification and2receipt controls. Native
 qualification proves opaque tenant/namespace/group/member absence versus observable binding
 mismatch, cross-namespace holder preservation without a holder certificate, and group-wide
@@ -3218,7 +3218,7 @@ A genuine publicly started parent creates an ordinary unchained child through th
 
 Actual focused child baseline: 2/2 default (40.1s wall) and 2/2 runtime-role (6.58s wall), the same two tests in separate invocations. Strict integration Clippy 39.21s, formatting 4.49s and architecture 0.41s/24 crates passed. All 1104 frozen executable/contract inputs match.
 
-This closes local B1b.2c.1a only. It characterizes existing source acceptance, not new child support or complete parent-writer preservation. Cold reconstruction is not an OS restart. Parent CANCEL races, child cancellation/drain/later compensation and terminal fanout remain separately pending. All parent/chain Scoped Finish refusals remain. Broader B1/B2/C0, production source/scoped INSERT grants/callers, nested runtime, resource ceilings and canonical T014-014/015/016/017/040/042/043/044 remain open. Earlier compilation is compilation only. Initial runtime0/2 failed at public workflow creation422; shortened test fixture prefixes fixed the public Slug63 mismatch. The retained preformat run passed2/2 in each mode and Clippy/architecture, but formatting rejected one edition2024 trailing comma. Final results above are from the corrected final source, not a combined aggregate.
+This closes local B1b.2c.1a only. It characterizes existing source acceptance, not new child support or complete parent-writer preservation. Cold reconstruction is not an OS restart. Parent CANCEL races, child cancellation/drain/later compensation and terminal fanout remain separately pending. All parent/chain Scoped Finish refusals remain. Broader B1/B2/C0, production source/scoped INSERT grants/callers, nested runtime, resource ceilings and canonical Task 014-014/015/016/017/040/042/043/044 remain open. Earlier compilation is compilation only. Initial runtime0/2 failed at public workflow creation422; shortened test fixture prefixes fixed the public Slug63 mismatch. The retained preformat run passed2/2 in each mode and Clippy/architecture, but formatting rejected one edition2024 trailing comma. Final results above are from the corrected final source, not a combined aggregate.
 Evidence: tasks/project-completion/evidence/ordinary-child-source-baseline-20261018/manifest.json.
 
 
@@ -3228,7 +3228,7 @@ Real public parent CANCEL competes with first native certification of a genuine 
 
 Actual focused child suite:4/4 default in53.65s wall/16.71s harness and4/4 runtime-role in17.43s wall/16.78s harness. These are the same four named tests in separate invocations:two existing baseline controls and two new tests executing six policy/order fixtures plus one actual COMMIT fixture. Seven asserted three-PID observations are retained per mode. Strict integration Clippy11.27s, fmt4.33s and architecture0.36s/24 crates passed. All1105 frozen executable/contract inputs match.
 
-Local B1b.2c.1b closes only this incoming legacy flag writer family. No production code, grant, caller, profile, schema or capability changed. Later remains LEASED and unfinished; no own-child cancellation/drain, detached later progress or terminal fanout is claimed. The parent flag writers do not advance child revision/journal/updated_at. B1b.2c.1c/.1d/.1e and the master .1 remain open, as do broader B1/B2/C0, production activation, nesting/resource acceptance and canonical T014-014/015/016/017/040/042/043/044. Initial default invocation passed the two baseline tests and failed both new tests at the shared uppercase dedupe expectation; the six-cell loop then stopped in its first cell. Initial Clippy failed two test-only lints. All original records/source pins are retained separately, and no partial run is combined with the final suite.
+Local B1b.2c.1b closes only this incoming legacy flag writer family. No production code, grant, caller, profile, schema or capability changed. Later remains LEASED and unfinished; no own-child cancellation/drain, detached later progress or terminal fanout is claimed. The parent flag writers do not advance child revision/journal/updated_at. B1b.2c.1c/.1d/.1e and the master .1 remain open, as do broader B1/B2/C0, production activation, nesting/resource acceptance and canonical Task 014-014/015/016/017/040/042/043/044. Initial default invocation passed the two baseline tests and failed both new tests at the shared uppercase dedupe expectation; the six-cell loop then stopped in its first cell. Initial Clippy failed two test-only lints. All original records/source pins are retained separately, and no partial run is combined with the final suite.
 Evidence: tasks/project-completion/evidence/ordinary-child-parent-flags-20261018/manifest.json.
 
 
@@ -3239,7 +3239,7 @@ After genuine ordinary-child source certification, real public DETACH parent CAN
 Actual focused DETACH later-progress test:1/1 default in38.62s wall/1.94s harness and1/1 runtime-role in2.53s wall/1.91s harness. These are separate invocations of the same named test, not two distinct cases. Strict integration Clippy11.21s, fmt4.27s and architecture0.35s/24 crates passed. All1106 frozen executable/contract inputs match.
 Fresh bounded Astra review:None.
 
-Local B1b.2c.1e only. No scheduler tick, child termination, terminal result propagation, fanout, own-child cancellation/drain/compensation, race matrix, production code/schema/profile/grant/caller or capacity activation is claimed. B1b.2c.1c/.1d/.1d.0 and master .1 remain open. The separately identified collection End/owner-result retention defect requires genuine RED and a reviewed correction; this test stops before that path. Broader B1/B2/C0, nesting/resource acceptance and canonical T014-014/015/016/017/040/042/043/044 stay open. Prior four-test child-suite results at2cdd5aaf remain separate at1105 inputs; this one-test proof at1106 inputs is not a new five-test aggregate.
+Local B1b.2c.1e only. No scheduler tick, child termination, terminal result propagation, fanout, own-child cancellation/drain/compensation, race matrix, production code/schema/profile/grant/caller or capacity activation is claimed. B1b.2c.1c/.1d/.1d.0 and master .1 remain open. The separately identified collection End/owner-result retention defect requires genuine RED and a reviewed correction; this test stops before that path. Broader B1/B2/C0, nesting/resource acceptance and canonical Task 014-014/015/016/017/040/042/043/044 stay open. Prior four-test child-suite results at2cdd5aaf remain separate at1105 inputs; this one-test proof at1106 inputs is not a new five-test aggregate.
 Evidence: tasks/project-completion/evidence/ordinary-child-detached-progress-20261018/manifest.json.
 
 ## .1c acceptance checkpoint (2026-10-18)
@@ -3274,7 +3274,7 @@ Q1 closed RunDataLimit vocabulary/domain/codec preparation and Q1a four new pure
 
 `9fd9405f` adds the guarded internal native drain writer. C1 owner/checkpoint gaps were corrected; fresh bounded C2 on e0928f4f found no required issue. Strict PostgreSQL library Clippy/fmt/architecture pass with1117 unchanged inputs; executed native behavior tests are zero. The old unconditional RuntimeNotIntegrated refusal has been replaced by checked audit/evidence plus locked source/budget/stop predicates; normal scheduler/report producers remain absent. Native positive/replay/corruption/fault/runtime acceptance and End correction remain pending. This intermediate source is not a deployable bridge.
 
-`46d3824f` corrects Q7b's unconditional report-outbox assumption to existing durable collection discovery. Report refusal creates no outgoing obligation or task release; its expected new outbox count is zero, with journal/projection/audit/receipt/telemetry atomic. The actual later drain retains its own outbox. Fresh bounded amendment review found no issue under Constitution I/VII and ADR-0002/0017. Cold normal-tick discovery without hints remains a required unexecuted gate. No public message, grant or shape, ADR divergence or canonical task closure follows.
+`46d3824f` corrects Q7b's unconditional report-outbox assumption to existing durable collection discovery. Report refusal creates no outgoing obligation or task release; its expected new outbox count is zero, with journal/projection/audit/receipt/telemetry atomic. The actual later drain retains its own outbox. Fresh bounded amendment review found no issue under Constitution I/VII and Architecture decision 0002/0017. Cold normal-tick discovery without hints remains a required unexecuted gate. No public message, grant or shape, ADR divergence or canonical task closure follows.
 
 
 ## Actual legacy-output compatibility acceptance — 2026-10-18
@@ -3298,14 +3298,14 @@ Evidence: `tasks/project-completion/evidence/legacy-output-view-20261018/reprodu
 `scoped-output-refusal-red-20261018/reproduce.md`.
 ## Collection result correction checkpoint — 2026-10-18
 
-The focused [composition evidence](../../../tasks/project-completion/evidence/collection-result-composition-20261018/reproduce.md)
+The focused composition evidence
 adds owner/End/Run result retention, actual scalar child-to-parent fanout, pinned classified HTTP
 result disclosure, post-persist Finish rollback/retry and fresh-store source-bound bodyless replay.
 Default/runtime selections pass, as do strict Clippy, formatting and architecture on 1,121 pinned
 native inputs. Public Flow producers use sagat_app in both invocations. No production source or
 scoped Finish INSERT grant/caller is introduced.
 
-The [separate old/current gate](../../../tasks/project-completion/evidence/collection-discovery-integration-20261018/reproduce.md)
+The separate old/current gate
 passes both current store roles with unchanged old production: an effective-over-limit OPEN
 collection is discovered with a live RUNNING worker, records its audited drain/stop, respects
 the real worker lease and finishes without rewriting closed source. This is not old in-flight
@@ -3313,7 +3313,7 @@ report acceptance, mixed-writer rollout, OS restart or uncertain COMMIT. The loc
 and all eight canonical open feature014 tasks remain open for their remaining required gates.
 ## Report atomicity and terminal End replay — 2026-10-18
 
-Source `6ed26a12` has [focused real evidence](../../../tasks/project-completion/evidence/collection-report-replay-20261018/reproduce.md)
+Source `6ed26a12` has focused real evidence
 for report receipt fault/rollback/same-key retry, failed-expression/pre-evaluation exact native
 replays, contradictory retained End bytes, prior-owner child context and the legal End result
 crossing the remaining Run-byte budget. Scope success and owner output remain durable while the
@@ -3413,7 +3413,7 @@ Current dependency advisory observation: exact CI `cargo audit --deny warnings` 
 on25a197df with existing policy, cargo-audit0.22.2,627 dependencies/1338 advisories.
 No new exception or dependency change. See
 `tasks/project-completion/evidence/current-dependency-advisories-20261018/README.md`.
-This is not complete T014-043 acceptance.
+This is not complete Task 014-043 acceptance.
 
 
 ### Immutable-old ordinary drain-before-report — 2026-10-18
@@ -3469,7 +3469,7 @@ One real Rust invocation passes classification18/18, platform30/30 and primitive
 zero ignored/failures,78.73s including compilation.1125 native input hashes match before/after.
 Local Node26 differs from CI22 and npx resolution remains as configured; no tooling update is
 claimed. Evidence: `tasks/project-completion/evidence/current-canonical-contracts-20261018/README.md`.
-This is partial T014-043 evidence only; workspace/Compose/final integration and activation gates
+This is partial Task 014-043 evidence only; workspace/Compose/final integration and activation gates
 remain separate and canonical checkboxes are unchanged.
 
 
@@ -3880,14 +3880,14 @@ remainopen; productionactivation staysclosed/noexternalprovidereffectorundoguara
 
 ## Capacity eligibility after a policy reduction (B1c) — 2026-10-26
 
-Decision only; no production code. The owner answered O701: a reduction does not pause admitted work
+Decision only; no production code. The owner answered Owner question 701: a reduction does not pause admitted work
 (`docs/project/owner-decisions.md`). A pause-based pure model built first (`d917a54f`) was therefore withdrawn
 and removed; it is history, not a delivered capability. Decision record and open obligations:
-[capacity-eligibility.md](capacity-eligibility.md). Canonical tasks T014-014..017, 040, 042-044 stay
+[capacity-eligibility.md](capacity-eligibility.md). Canonical Task 014-014..017, 040, 042-044 stay
 unchecked. Evidence of the withdrawn model, for the record: red first (13 failed against a stub, then 3
 more after review), 17 green, eight named mutations killed, domain suite 561 passed; two read-only
 reviews found no code defect, and the architecture review exposed the conflict with the released
-reduction contract that led to O701. Gates re-run on the tree after removal are listed in the commit
+reduction contract that led to Owner question 701. Gates re-run on the tree after removal are listed in the commit
 that removes it.
 
 ## 0.3 scoped timers and explicit zero-policy progress — 2026-10-27
@@ -3900,7 +3900,7 @@ fault92passed; the following integration phase was deliberately stopped because 
 build replaced the executable before Cargo launched it. An immutable-checkout replacement
 is running; no full native pass is claimed for that mixed-source invocation.
 
-O701: domain and public API zero refusals reproduced before change. Additive migration
+Owner question 701: domain and public API zero refusals reproduced before change. Additive migration
 20261222000000 widens the existing policy CHECK; retained zero blocks downgrade under the
 policy-table lock. Five focused native tests pass, including absent-row INSERT/source/clear,
 accepted timer progress at zero, fresh-admission refusal/resumption and both actual writer/
@@ -4319,7 +4319,7 @@ verification is required; no canonical task closes.
 
 ## Saga/certification fixture lifetime checkpoint — 2026-10-30
 
-PR #68 CI at `2497115b` failed the saga/certification ordering proof; the panic discarded the actual planner result. A new real-Run-lock regression independently demonstrated the fixture's ten-second SQL budget expiring before its allowed observations completed. The isolated RED returned PostgreSQL statement timeout; explicit pool configuration and fresh scheduler authority made both saga tests pass (2/2, 13.94 s), retaining the original concurrency, compensation, CAS and replay assertions. This does not establish the discarded historical error. Commands, failure evidence, limits and follow-up gates: [EGM CI follow-up](../../../tasks/reviews/2026-10-30-egm-ci-follow-up.md). Full new-head CI is required; no canonical task closes.
+PR #68 CI at `2497115b` failed the saga/certification ordering proof; the panic discarded the actual planner result. A new real-Run-lock regression independently demonstrated the fixture's ten-second SQL budget expiring before its allowed observations completed. The isolated RED returned PostgreSQL statement timeout; explicit pool configuration and fresh scheduler authority made both saga tests pass (2/2, 13.94 s), retaining the original concurrency, compensation, CAS and replay assertions. This does not establish the discarded historical error. Commands, failure evidence, limits and follow-up gates: EGM CI follow-up. Full new-head CI is required; no canonical task closes.
 
 ## Fault-oracle inventory — 2026-11-01 (corrects the 2026-10-18 statement above)
 
@@ -4389,11 +4389,11 @@ Tests without a replay comparison:
 - `operations/redaction.rs::a_resolved_secret_and_secret_shaped_text_never_leave_the_operation_boundary`
 
 These still read the rows their claim is about. Whether each one also needs a replay comparison is
-decided case by case under T014-040; none is added or credited by this inventory alone.
+decided case by case under Task 014-040; none is added or credited by this inventory alone.
 
-## Release-gate matrix on root collections — 2026-11-12/13 (T014-040)
+## Release-gate matrix on root collections — 2026-11-12/13 (Task 014-040)
 
-Scope: what feature 014 ships after OD-2026-11-12-6, meaning root (unnested) collections, loops, approval, switch, declared
+Scope: what feature 014 ships after Owner decision 2026-11-12-6, meaning root (unnested) collections, loops, approval, switch, declared
 operations and the restricted continuation. Nesting and its capacity program moved to feature 039, so no nested case is
 claimed here.
 
@@ -4411,7 +4411,7 @@ PostgreSQL 16. Started 2026-11-13T01:54:48Z, finished 02:13:17Z.
 | `cargo test -p sagat-tests --test contract_workflow_primitives --locked` | 49 passed | 0.6 s |
 | `cargo test -p sagat-tests --test e2e_workflow_primitives --locked` | 1 passed | 1 s |
 | `cargo audit --file sdks/rust/Cargo.lock --deny warnings` | passed | |
-| `cargo audit --deny warnings` (root) | **failed**: RUSTSEC-2026-0459 (`libsqlite3-sys`, never built) and RUSTSEC-2026-0486 (`rustix` 1.1.5). Both are also on `develop`; fixed by the dependency pull request #217 (gap G707 of feature 001) | |
+| `cargo audit --deny warnings` (root) | **failed**: RUSTSEC-2026-0459 (`libsqlite3-sys`, never built) and RUSTSEC-2026-0486 (`rustix` 1.1.5). Both are also on `develop`; fixed by the dependency pull request #217 (Gap 707 of feature 001) | |
 
 The 92 fault tests, by file: approvals 13, approval combinations 8, chains 23, collection sources 5, collections 2, loops 16,
 declared operations 14, scope compensation 8, switch 3. Between them they cover the categories the task names:
@@ -4434,7 +4434,7 @@ a replay and 38 assert persisted state directly; no replay check was added or cr
 The 22 ignored integration tests are the 10,000-item end-to-end case (run separately, below), two private subprocess
 probes started by their parent tests, and 19 released-source upgrade profiles that need the immutable v0.2 builds of
 `scripts/test-legacy-*`/`release_upgrade*`. Those profiles run in the CI job "released v0.2 upgrade compatibility" of a
-release run (OD-2026-11-04-8) and are not claimed here.
+release run (Owner decision 2026-11-04-8) and are not claimed here.
 
 The ignored 10,000-item case was stale. It built a `Worker` principal without granting the role, and registration has since
 started checking the grant in the store, so it failed at `register: NotBound` before any workload ran. The test now grants
@@ -4446,8 +4446,8 @@ cargo test -p sagat-tests --test integration_workflow_primitives --locked -- --i
 
 Result: passed in 744 s. 10,000 completions and 20,002 collection transitions in 704 s (14.2 items/s), aggregated in
 order, peak active 256 (the `maxConcurrency`), peak RSS 132 MiB. This is a debug build on the shared laptop with an
-owner-role connection, so it is a diagnostic and not the T014-042 acceptance method. For comparison, the full-length run
-of 2026-10-17, before G461 was fixed, took 6,815 s.
+owner-role connection, so it is a diagnostic and not the Task 014-042 acceptance method. For comparison, the full-length run
+of 2026-10-17, before Gap 461 was fixed, took 6,815 s.
 
-Not covered by this run, and left to the release-candidate dispatch on `develop` (OD-2026-11-04-8): the Compose smoke
-test and the rest of the stack (T014-043), plus the T014-042 acceptance measurement, which needs a separate database host.
+Not covered by this run, and left to the release-candidate dispatch on `develop` (Owner decision 2026-11-04-8): the Compose smoke
+test and the rest of the stack (Task 014-043), plus the Task 014-042 acceptance measurement, which needs a separate database host.

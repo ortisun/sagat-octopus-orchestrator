@@ -22,7 +22,7 @@ When a timeout and a signal race, the first commit wins and the other is a no-op
 
 Journal rows are deleted on two audited paths only, and only after a verified archive:
 
-- **Per-run purge** (feature 020, ADR-0054). A run is eligible only under its namespace's explicit
+- **Per-run purge** (feature 020, Architecture decision 0054). A run is eligible only under its namespace's explicit
   retention policy (without a policy every run is kept), once it is past that policy's retention,
   terminal with its whole tree terminal and, for a chain, the chain final, with its effects settled
   (no unresolved unknown outcome or review, and a run that ended `PARTIAL` or `COMPENSATION_FAILED`
@@ -69,7 +69,7 @@ only exceptions to the first and third sentences of this principle.
 
 *Rationale:* a transition lost after the commit, or applied twice, cannot be repaired afterwards;
 history is removed only by a deliberate, audited act once nothing can depend on it any more.
-Sources: ADR-0002, ADR-0054, design 049, `docs/architecture/execution-semantics.md`, AGENTS.md
+Sources: Architecture decision 0002, Architecture decision 0054, design 049, `docs/architecture/execution-semantics.md`, AGENTS.md
 rule 3.
 
 ### II. Modular Domain, Ports and Adapters
@@ -84,7 +84,7 @@ without independent semantics: modules share types and map only at a boundary th
 *Enforced by:* `scripts/check-architecture.py` (CI job `architecture`), which reads
 `cargo metadata` and fails on a forbidden or non-allowlisted domain dependency, a forbidden
 layer edge or a cycle. *Not enforced by tooling:* the rule against empty mappers (review).
-Sources: ADR-0001, AGENTS.md rules 5 and 6.
+Sources: Architecture decision 0001, AGENTS.md rules 5 and 6.
 
 ### III. External Effects Are At-Least-Once; Sagas Compensate, They Do Not Roll Back
 
@@ -119,7 +119,7 @@ all eligible independent planned compensations to settle and blocked dependents 
 suppressed; a terminal run MUST have no active, runnable or review-waiting compensation.
 
 *Rationale:* a provider that does not deduplicate can still do an effect twice, and the product
-must say so rather than hide it. Sources: ADR-0004, ADR-0005, ADR-0010, ADR-0076, feature 037, AGENTS.md rule 4.
+must say so rather than hide it. Sources: Architecture decision 0004, Architecture decision 0005, Architecture decision 0010, Architecture decision 0076, feature 037, AGENTS.md rule 4.
 
 ### IV. Compatibility Is Versioned and Pinned
 
@@ -202,7 +202,7 @@ journal; imperative code that cannot be converted to the IR is not promised a ro
 
 *Rationale:* a durable run outlives the release that started it, whichever model wrote it, and two
 models stay one product only if they share the journal, the fence and the conformance suite.
-Sources: ADR-0003, ADR-0007, design 044 and its records ADR-0103 to ADR-0109,
+Sources: Architecture decision 0003, Architecture decision 0007, design 044 and its records Architecture decision 0103 to Architecture decision 0109,
 `docs/architecture/overview.md` (invariant 1), `docs/architecture/workflow-ir-and-sdk-modes.md`,
 Owner decision 2026-11-24-3, AGENTS.md rule 8.
 
@@ -255,7 +255,7 @@ payload fields. Authentication and authorization fail closed.
 
 *Release-blocking if violated:* cross-tenant read or write, sandbox escape, unauthorized script
 execution, secret exposure, quota bypass, incorrect webhook signature, replay of a financial
-request. Sources: ADR-0006, `docs/architecture/security-and-sandbox.md`, AGENTS.md rule 7.
+request. Sources: Architecture decision 0006, `docs/architecture/security-and-sandbox.md`, AGENTS.md rule 7.
 
 ### VI. Observability and Audit Are Part of the Feature
 
@@ -267,7 +267,7 @@ graph shown to users is a projection of the persisted journal, never of ephemera
 its lag is displayed.
 
 *Rationale:* an operator must be able to explain a run after the fact from evidence that was
-written in the same transaction as the decision. Sources: ADR-0008,
+written in the same transaction as the decision. Sources: Architecture decision 0008,
 `docs/architecture/observability-slo.md`, AGENTS.md rule 10.
 
 ### VII. Events Are Redeliverable; Inbox and Outbox Are the Contract
@@ -275,13 +275,13 @@ written in the same transaction as the decision. Sources: ADR-0008,
 Every message can arrive twice, late or out of order. Outgoing messages are written to the outbox
 in the transaction that caused them; incoming messages are deduplicated through the inbox before
 they act. The selected internal notification transport carries hints/references, never the only
-record of a task. NATS JetStream and the Redis Streams alternative in ADR-0069 remain subordinate
+record of a task. NATS JetStream and the Redis Streams alternative in Architecture decision 0069 remain subordinate
 to PostgreSQL; transport acceptance does not grant a worker lease or prove an external effect.
 A reconciliation loop re-emits the outbox and finds ready tasks that were never delivered. A
 consumer MUST tolerate duplicates, and backpressure and a dead-letter path are part of the design
 of every integration (Kafka, NATS, SQS, webhooks).
 
-*Rationale:* broker delivery is a hint; the database is the record. Sources: ADR-0002,
+*Rationale:* broker delivery is a hint; the database is the record. Sources: Architecture decision 0002,
 `docs/architecture/overview.md` (invariants 4 and 5), `docs/architecture/storage-and-events.md`.
 
 ### VIII. Failure Is Tested and Contracts Are Verified, Honestly
@@ -300,7 +300,7 @@ Sources: `docs/contributing/testing.md`, AGENTS.md rules 9, 11 and 12.
 
 - **Technology baseline (V1):** Rust (Tokio, Axum, tonic, SQLx) with a pinned stable toolchain;
   PostgreSQL as authority; NATS JetStream notifications with the configurable Redis Streams
-  alternative governed by ADR-0069; two authoring models on one engine, the graph-native
+  alternative governed by Architecture decision 0069; two authoring models on one engine, the graph-native
   declarative IR and the procedural code-first model of Principle IV; one writable region per
   cell, with high availability inside the region. NATS remains supported. This does not approve
   arbitrary transports, changes to delivery authority or removal of the broker from a production
@@ -310,7 +310,7 @@ Sources: `docs/contributing/testing.md`, AGENTS.md rules 9, 11 and 12.
   transaction, raises a region epoch that the database itself enforces on leases, fences and
   writes, so that nothing granted before the activation can act on the new authority after it; an
   unplanned activation first needs the operator's written attestation that the former primary is
-  fenced (feature 032, ADR-0067). Cells share no data and no transaction spans two cells; different
+  fenced (feature 032, Architecture decision 0067). Cells share no data and no transaction spans two cells; different
   cells may have their writable region in different regions. Cross-region failover is offered for
   production only after its region drill passes (no acknowledged work lost in the synchronous
   quorum mode, and the loss of the asynchronous mode counted and reported as specified) and its
@@ -330,7 +330,7 @@ Sources: `docs/contributing/testing.md`, AGENTS.md rules 9, 11 and 12.
   declared workflow operations, whose sessions carry only the intersection of their viewer's
   current authority and the operations the pinned app version declares, and whose author code runs
   only in an isolated frame that holds no credential and receives no value its author could not
-  read (feature 027, ADR-0062; a delegated execution mode would need its own ADR and an
+  read (feature 027, Architecture decision 0062; a delegated execution mode would need its own ADR and an
   amendment); a curated integration and template hub (features 021, 028 and design 047) whose only
   sources are the index signed in the release and indexes the operator configures with keys the
   operator pins, where every item and everything it pulls in is pinned by digest in its signed
@@ -350,7 +350,7 @@ Sources: `docs/contributing/testing.md`, AGENTS.md rules 9, 11 and 12.
   verify on a stated environment (hardware, configuration, workload), not commitments. A benchmark
   report states the environment and the failures, not only the throughput.
 - **Security-by-default:** seed data, development credentials and any development token issuer are
-  for the development environment only and MUST NOT ship in the production image (FR-001-004;
+  for the development environment only and MUST NOT ship in the production image (Requirement 001-004;
   gaps G10 and G12 of feature 001).
 
 ## Development Workflow and Quality Gates
@@ -490,4 +490,4 @@ feature not yet converted, the Check and the table live in its `plan.md`.
 
 **Version**: 5.1.0 | **Ratified**: 2026-10-11 | **Last Amended**: 2026-11-26
 
-Amendment scope and preserved obligations: [5.1.0 Sync Impact Report](../governance/constitution-5.1.0-sync-impact.md). Previous amendments: [5.0.0 Sync Impact Report](../governance/constitution-5.0.0-sync-impact.md), [4.7.0 Sync Impact Report](../governance/constitution-4.7.0-sync-impact.md), [4.6.0 Sync Impact Report](../governance/constitution-4.6.0-sync-impact.md), [4.5.0 Sync Impact Report](../governance/constitution-4.5.0-sync-impact.md), [4.4.0 Sync Impact Report](../governance/constitution-4.4.0-sync-impact.md), [4.3.0 Sync Impact Report](../governance/constitution-4.3.0-sync-impact.md), [4.2.0 Sync Impact Report](../governance/constitution-4.2.0-sync-impact.md), [4.1.0 Sync Impact Report](../governance/constitution-4.1.0-sync-impact.md), [4.0.0 Sync Impact Report](../governance/constitution-4.0.0-sync-impact.md), [3.0.0 Sync Impact Report](../governance/constitution-3.0.0-sync-impact.md) and, for 2.0.0 (Principle III), the [compensation safety Sync Impact Report](../governance/compensation-safety-sync-impact.md). Version 3.0.0 was adopted on 2026-11-01 by the owner's instruction to merge the pull request that carried that text. Version 4.0.0 was adopted on 2026-11-03 by merging the pull request that carries this text, on the owner's delegation to the assistant ("Decida por mim"); the owner may overrule it by a later amendment. Version 4.1.0 was adopted on 2026-11-04 by the owner's instruction to scope the CI to the change and to run the whole stack for a release (`docs/project/owner-decisions.md`, OD-2026-11-04-2). Version 4.2.0 was adopted on 2026-11-05 by the owner's instruction that a merge into `develop` starts no CI and that the CI stays for pull requests and releases (`docs/project/owner-decisions.md`, OD-2026-11-05-1). Version 4.5.0 is adopted by merging the pull request that carries it, on the owner's decision to amend the CI gate for step logs (`docs/project/owner-decisions.md`, OD-2026-11-15-10). Version 4.6.0 is adopted by merging the pull request that carries it, on the owner's delegation of the 0.3.0 decisions to the coordinating session (`docs/project/owner-decisions.md`, OD-2026-11-20-6 and OD-2026-11-20-7); the owner may overrule it by a later amendment. Version 4.7.0 is adopted by merging the pull request that carries it, on the owner's instructions that the document leads and the code follows, that words are written in full and that the identifiers are renamed to words (`docs/project/owner-decisions.md`, Owner decisions 2026-11-20-8, 2026-11-20-9 and 2026-11-20-10). Version 5.0.0 is adopted by merging the pull request that carries it, on the owner's approval of the amendment that admits the full-parity scope of release 0.3.0 (`docs/project/owner-decisions.md`, Owner decisions 2026-11-24-1, 2026-11-24-2 and 2026-11-24-3), its review findings settled under Owner decision 2026-11-24-4; the owner may overrule it by a later amendment. Version 5.1.0 is adopted by merging the pull request that carries it, on the owner's approval of its four points, which also lets it merge without returning to the owner unless a reviewer finds a Blocker (`docs/project/owner-decisions.md`, Owner decision 2026-11-25-3); its other findings are settled under Owner decision 2026-11-24-4, and every finding that touches a security exception is fixed or put to the owner; the owner may overrule it by a later amendment.
+Amendment scope and preserved obligations: 5.1.0 Sync Impact Report. Previous amendments: 5.0.0 Sync Impact Report, 4.7.0 Sync Impact Report, 4.6.0 Sync Impact Report, 4.5.0 Sync Impact Report, 4.4.0 Sync Impact Report, 4.3.0 Sync Impact Report, 4.2.0 Sync Impact Report, 4.1.0 Sync Impact Report, 4.0.0 Sync Impact Report, 3.0.0 Sync Impact Report and, for 2.0.0 (Principle III), the compensation safety Sync Impact Report. Version 3.0.0 was adopted on 2026-11-01 by the owner's instruction to merge the pull request that carried that text. Version 4.0.0 was adopted on 2026-11-03 by merging the pull request that carries this text, on the owner's delegation to the assistant ("Decida por mim"); the owner may overrule it by a later amendment. Version 4.1.0 was adopted on 2026-11-04 by the owner's instruction to scope the CI to the change and to run the whole stack for a release (`docs/project/owner-decisions.md`, Owner decision 2026-11-04-2). Version 4.2.0 was adopted on 2026-11-05 by the owner's instruction that a merge into `develop` starts no CI and that the CI stays for pull requests and releases (`docs/project/owner-decisions.md`, Owner decision 2026-11-05-1). Version 4.5.0 is adopted by merging the pull request that carries it, on the owner's decision to amend the CI gate for step logs (`docs/project/owner-decisions.md`, Owner decision 2026-11-15-10). Version 4.6.0 is adopted by merging the pull request that carries it, on the owner's delegation of the 0.3.0 decisions to the coordinating session (`docs/project/owner-decisions.md`, Owner decision 2026-11-20-6 and Owner decision 2026-11-20-7); the owner may overrule it by a later amendment. Version 4.7.0 is adopted by merging the pull request that carries it, on the owner's instructions that the document leads and the code follows, that words are written in full and that the identifiers are renamed to words (`docs/project/owner-decisions.md`, Owner decisions 2026-11-20-8, 2026-11-20-9 and 2026-11-20-10). Version 5.0.0 is adopted by merging the pull request that carries it, on the owner's approval of the amendment that admits the full-parity scope of release 0.3.0 (`docs/project/owner-decisions.md`, Owner decisions 2026-11-24-1, 2026-11-24-2 and 2026-11-24-3), its review findings settled under Owner decision 2026-11-24-4; the owner may overrule it by a later amendment. Version 5.1.0 is adopted by merging the pull request that carries it, on the owner's approval of its four points, which also lets it merge without returning to the owner unless a reviewer finds a Blocker (`docs/project/owner-decisions.md`, Owner decision 2026-11-25-3); its other findings are settled under Owner decision 2026-11-24-4, and every finding that touches a security exception is fixed or put to the owner; the owner may overrule it by a later amendment.

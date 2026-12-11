@@ -51,7 +51,7 @@ workflow document's schema, `workflow.schema.json`), the worker protocol or the 
 
 The owner is the product owner of the platform; the decisions of this design are taken under the owner's delegation
 (Owner decision 2026-11-24-4 in [`docs/project/owner-decisions.md`](../../project/owner-decisions.md)), and the reviews it settles are in
-[`050-studio-catch-up.reviews/`](../../designs/050-studio-catch-up.reviews/) (the resolutions of 2026-11-25 and 2026-11-26).
+`050-studio-catch-up.reviews/` (the resolutions of 2026-11-25 and 2026-11-26).
 
 ### Terms
 
@@ -350,7 +350,7 @@ moves after authorization (Technical Plan 6). No other answer changes, and no IR
 ## Open Questions
 
 None open. All decisions below are delegated under Owner decision 2026-11-24-4, each weighed over its options and
-recorded with its reasoning; only Decision 050-001 is also recorded in `docs/project/owner-decisions.md`, as OD-2026-11-24-700.
+recorded with its reasoning; only Decision 050-001 is also recorded in `docs/project/owner-decisions.md`, as Owner decision 2026-11-24-700.
 A "Stage N review" named in a decision is that stage of the egm-review of this design, whose report and resolution are
 in `050-studio-catch-up.reviews/`.
 
@@ -365,7 +365,7 @@ in `050-studio-catch-up.reviews/`.
   0.3.0 and its result is recorded in `docs/specs/007-workflow-studio/quickstart.md`; (2) a bundle budget test is added (the
   entry script and the compressed total of the production build may not grow past the figures measured on the merged
   branch plus 10% without a recorded reason) (Task 050-1).
-  Recorded in `docs/project/owner-decisions.md` as OD-2026-11-24-700.
+  Recorded in `docs/project/owner-decisions.md` as Owner decision 2026-11-24-700.
 - **Decision 050-002 — One capability list for every feature.** Options: a field per feature (029's `accessControl`,
   027's `apps`, 028's `virtual-clock`); one list of names. Chosen: one list (Architecture decision 0143), because a
   client learns one shape and a feature adds a name, not a field. Features 027, 028 and 029 are corrected to add names.
@@ -447,7 +447,7 @@ in `050-studio-catch-up.reviews/`.
 
 None. The scope is Owner decision 2026-11-24-1 ("the Studio catch-up"); the questions of this design, the acceptance
 of Architecture decisions 0101, 0143 and 0144 and the settlement of review findings are delegated by Owner decision
-2026-11-24-4. Decision 050-001 is recorded as OD-2026-11-24-700.
+2026-11-24-4. Decision 050-001 is recorded as Owner decision 2026-11-24-700.
 
 ## Critical User Journeys (CUJs)
 
@@ -1127,15 +1127,15 @@ and `scope` when 022's branch has merged, or 022 does it when it merges second; 
 `x-access` and `visibleFolders` filter when 029's slice 0 has merged, or 029 adds them when it merges second. A new
 primitive goes in a new file of `src/ui/`.
 
-- [ ] T050-1 Studio builder, after pull request #267: accept Architecture decision 0101 with its two conditions (its
-  status set in #267, or a follow-up on `develop`, to accepted under OD-2026-11-24-700); the Overview's link to it
+- [ ] Task 050-1 Studio builder, after pull request #267: accept Architecture decision 0101 with its two conditions (its
+  status set in #267, or a follow-up on `develop`, to accepted under Owner decision 2026-11-24-700); the Overview's link to it
   becomes the relative `../adr/` link once #267 has merged; the bundle budget test in
   `frontend/apps/studio` with the figures measured on the merged branch; the performance journey recorded in
   `docs/specs/007-workflow-studio/quickstart.md`.
   Verification: `npm test -- bundle-budget` fails on an entry script 11% larger; the quickstart names the result and
   the environment.
   Refs: Requirement 050-022
-- [ ] T050-2 Server builder: the contracts and documents of Technical Plan 9 (`x-planned: '050'` on the three new
+- [ ] Task 050-2 Server builder: the contracts and documents of Technical Plan 9 (`x-planned: '050'` on the three new
   operations, each added to `not_built` of `tests/contract/security-multitenancy/rest/battery.rs`; `youMayDecide` on `ApprovalListItem` and `PublicationRequest`; `RuntimeNode.iterations`;
   `PlatformVersion.capabilities`; the `503` of the two inbox operations with the reason
   `INBOX_CURSOR_KEYS_UNAVAILABLE` and `Retry-After`), `frontend/apps/studio/src/api/audit-actions.json`, the
@@ -1147,7 +1147,7 @@ primitive goes in a new file of `src/ui/`.
   `cargo test -p sagat-tests --test contract_iceberg_writes --test contract_payload_classification`;
   `(cd frontend/apps/studio && npm run check:api)`; the docs checks.
   Refs: Requirement 050-002, Requirement 050-010, Requirement 050-011, Requirement 050-013
-- [ ] T050-3 Server builder: `AdvertisedCapability` (its two names) and `advertised_capabilities` in
+- [ ] Task 050-3 Server builder: `AdvertisedCapability` (its two names) and `advertised_capabilities` in
   `crates/application/src/capabilities.rs`; the `AppState` field and `platform_version` on both routers; the control
   plane and the harness call the function.
   Red tests: `capabilities_follow_the_switches_a_server_was_started_with` and `a_reader_ignores_an_unknown_capability`
@@ -1156,7 +1156,7 @@ primitive goes in a new file of `src/ui/`.
   Verification: `cargo test -p sagat-application capabilities`;
   `cargo test -p sagat-tests --test contract_rest_workflow_studio capabilities`.
   Refs: Requirement 050-002
-- [ ] T050-4 Server builder: first the probe `every_run_end_cancels_its_pending_approvals`; then
+- [ ] Task 050-4 Server builder: first the probe `every_run_end_cancels_its_pending_approvals`; then
   `ApprovalRequest::may_decide`, called by `decide` (`crates/domain/src/execution/approval.rs`); the port
   `InboxCursorSealer`, its adapter `crates/infra-postgres/src/inbox_cursor.rs`, the table `inbox_cursor_keys` in the
   migration with its entries in `crates/infra-postgres/storage-classification.json`, its first key created by
@@ -1189,7 +1189,7 @@ primitive goes in a new file of `src/ui/`.
   `cargo test -p sagat-tests --test integration_studio_catch_up --test contract_rest_workflow_studio`, and again with
   `SAGAT_TEST_AS_RUNTIME_ROLE=1`; the battery target.
   Refs: Requirement 050-009, Requirement 050-010
-- [ ] T050-5 Server builder: `PublicationRequest::may_decide`, called by `decide` (`crates/domain/src/versioning.rs`);
+- [ ] Task 050-5 Server builder: `PublicationRequest::may_decide`, called by `decide` (`crates/domain/src/versioning.rs`);
   `PublicationInboxStore`, the use case with `publication:approve`, the reduced item, order, cursor, bound and partial
   index; the route and `x-implemented`; `youMayDecide` on `GET /workflows/{id}/publication-requests`.
   Red tests: `publication_may_decide_equals_decide` (property, `crates/domain`); in `integration_studio_catch_up`:
@@ -1208,14 +1208,14 @@ primitive goes in a new file of `src/ui/`.
   `cargo test -p sagat-tests --test integration_studio_catch_up --test contract_rest_workflow_studio`, and again with
   `SAGAT_TEST_AS_RUNTIME_ROLE=1`.
   Refs: Requirement 050-011
-- [ ] T050-6 Server builder: the body scope on the `IrError` variants of Technical Plan 4 and the
+- [ ] Task 050-6 Server builder: the body scope on the `IrError` variants of Technical Plan 4 and the
   `/bodies/{name}/nodes/{index}` pointer in `problems_of`.
   Red tests: `a_body_problem_names_its_body_and_index`, `a_body_problem_keeps_its_node_id` and
   `a_body_without_its_return_is_placed_in_the_body_even_when_its_entrypoint_id_is_a_root_id` (`crates/application`
   unit tests of `definitions.rs`).
   Verification: `cargo test -p sagat-application definitions`; `cargo test -p sagat-infra-ir`.
   Refs: Requirement 050-003
-- [ ] T050-15 Studio builder, after Task 050-6: modify `model/registry.ts`, `features/workflows/AddNode.tsx`
+- [ ] Task 050-15 Studio builder, after Task 050-6: modify `model/registry.ts`, `features/workflows/AddNode.tsx`
   (`Palette`, `AddNodeDialog`), `NodeInspector.tsx` and `NodesTable.tsx` (which read today's `runs` flag), create
   `src/api/capabilities.ts`: the registry (`requires`, scope, nested handles, new edge kinds, the
   new kinds of Technical Plan 4), the schema drift test, `useCapabilities`, the palette filtered by capability, legacy
@@ -1229,14 +1229,14 @@ primitive goes in a new file of `src/ui/`.
   `a_body_problem_is_placed_in_its_body_even_with_a_colliding_root_id` (`validationModel.test.ts`).
   Verification: `(cd frontend/apps/studio && npm test -- registry documentIO validationModel Palette && npm run lint && npm run typecheck)`.
   Refs: Requirement 050-001, Requirement 050-003, Requirement 050-004
-- [ ] T050-16 Studio builder, after Task 050-15: the body-document adapter `src/model/bodies.ts` (read a body as a
+- [ ] Task 050-16 Studio builder, after Task 050-15: the body-document adapter `src/model/bodies.ts` (read a body as a
   graph with its `entrypoint`, apply the edit operations of `edit.ts` to it, write it back in place).
   Red tests: `an_edit_inside_a_body_changes_only_that_body`, `a_body_entrypoint_moves_with_its_node`,
   `an_unreadable_entry_in_a_body_keeps_its_index` (`src/model/bodies.test.ts`).
   Guard: `a_duplicate_id_entry_in_a_body_keeps_its_index` (passes today, since bodies are carried untouched).
   Verification: `(cd frontend/apps/studio && npm test -- bodies)`.
   Refs: Requirement 050-004, Requirement 050-007
-- [ ] T050-7 Studio builder, after Task 050-15: the inspectors of `switch`, `approval`, `forEach` (with the stage
+- [ ] Task 050-7 Studio builder, after Task 050-15: the inspectors of `switch`, `approval`, `forEach` (with the stage
   list), `while`, `repeatUntil`, `return`, `continueAsNew`, `icebergWrite`; the workflow settings for `state`,
   `limits` and `chainPolicy` (and the `inputSchema` editor's problems by pointer); server problems at their fields; the
   read-only inspector of legacy nodes with its "add here" action.
@@ -1246,13 +1246,13 @@ primitive goes in a new file of `src/ui/`.
   in a publishable shape is a journey case of Task 050-13.
   Verification: `(cd frontend/apps/studio && npm test -- inspectors)`.
   Refs: Requirement 050-005, Requirement 050-006
-- [ ] T050-8 Studio builder, after Tasks 050-16 and 050-7: the body canvas (bodies panel, breadcrumb, body palette,
+- [ ] Task 050-8 Studio builder, after Tasks 050-16 and 050-7: the body canvas (bodies panel, breadcrumb, body palette,
   exactly one `return`, shared-body confirmation).
   Red tests: `a_body_without_its_return_shows_the_problem`, `a_shared_body_asks_once_before_a_change`
   (`src/features/workflows/BodyCanvas.test.tsx`).
   Verification: `(cd frontend/apps/studio && npm test -- BodyCanvas)`.
   Refs: Requirement 050-007
-- [ ] T050-9 Server builder, read-only: the counts in `GraphSnapshot` and on owner nodes, from the progress tables
+- [ ] Task 050-9 Server builder, read-only: the counts in `GraphSnapshot` and on owner nodes, from the progress tables
   and their drain columns; `RunStore::iteration_page`, the use
   case, the route and `x-implemented`, its metric and battery entry.
   Red tests in `integration_studio_catch_up`: `the_counts_and_the_listed_outcomes_equal_the_iteration_events`,
@@ -1265,7 +1265,7 @@ primitive goes in a new file of `src/ui/`.
   Verification: `cargo test -p sagat-tests --test integration_studio_catch_up iteration`, and again with
   `SAGAT_TEST_AS_RUNTIME_ROLE=1`.
   Refs: Requirement 050-008
-- [ ] T050-17 Studio builder, after Tasks 050-9 and 050-4 and feature 041's Logs tab: the run view (iterations
+- [ ] Task 050-17 Studio builder, after Tasks 050-9 and 050-4 and feature 041's Logs tab: the run view (iterations
   grouped and drawn with `useWindowedRows` over the paged list, the switch selection, the approvals panel and decision
   with `useIntentKey`, the Queries and Updates panel with `JsonField`, the family, the journal download with
   `collectPagesBounded`).
@@ -1277,7 +1277,7 @@ primitive goes in a new file of `src/ui/`.
   `the_download_stops_at_its_bound_and_says_so`, `collect_pages_bounded_waits_for_retry_after`.
   Verification: `(cd frontend/apps/studio && npm test -- runs)`.
   Refs: Requirement 050-008, Requirement 050-009, Requirement 050-014, Requirement 050-015, Requirement 050-021
-- [ ] T050-10 Studio builder, after Tasks 050-4 and 050-5: the inbox page (`src/features/inbox/`).
+- [ ] Task 050-10 Studio builder, after Tasks 050-4 and 050-5: the inbox page (`src/features/inbox/`).
   Red tests (`src/features/inbox/InboxPage.test.tsx`): `only_decidable_items_are_under_waiting_for_me`,
   `an_empty_first_page_with_a_cursor_is_followed`, `each_refresh_starts_from_the_first_page`,
   `a_settled_item_shows_its_status_not_an_error`, `the_inbox_refreshes_only_while_visible`,
@@ -1287,25 +1287,25 @@ primitive goes in a new file of `src/ui/`.
   `a_lost_permission_clears_the_inbox`.
   Verification: `(cd frontend/apps/studio && npm test -- inbox)`.
   Refs: Requirement 050-012
-- [ ] T050-11 Server builder: `AuditAction` and `AuditAction::ALL` built from one table (`crates/domain/src/audit.rs`);
+- [ ] Task 050-11 Server builder: `AuditAction` and `AuditAction::ALL` built from one table (`crates/domain/src/audit.rs`);
   `the_known_audit_actions_equal_the_domain_actions` in `contract_rest_workflow_studio`.
   Verification: `cargo test -p sagat-domain audit`;
   `cargo test -p sagat-tests --test contract_rest_workflow_studio audit`.
   Refs: Requirement 050-013
-- [ ] T050-18 Studio builder, after Task 050-11: the audit page (`src/features/audit/`).
+- [ ] Task 050-18 Studio builder, after Task 050-11: the audit page (`src/features/audit/`).
   Red tests (`src/features/audit/AuditPage.test.tsx`): `the_filters_never_reach_the_address`,
   `a_path_segment_of_dot_or_dot_dot_is_refused` (`src/api/client.test.ts`), `the_download_stops_at_ten_thousand_and_says_so`,
   `the_page_is_absent_without_audit_read`, `the_picker_suggests_the_known_actions_and_accepts_any_text`.
   Verification: `(cd frontend/apps/studio && npm test -- audit)`.
   Refs: Requirement 050-013
-- [ ] T050-12 Studio builder, after Task 050-5: the versions page, the settings page, the events page, Go and Java
+- [ ] Task 050-12 Studio builder, after Task 050-5: the versions page, the settings page, the events page, Go and Java
   marked built in `languages.ts` with a Go and a Java sample in `SAMPLE_SOURCE` (taken from `runners/go/README.md` and
   the Java runner's), the command palette.
   Red tests: one component test per section with each role; `go_and_java_are_built_with_their_own_samples`;
   `a_language_not_built_answer_of_create_is_shown_at_the_picker`; `the_palette_never_calls_a_route_the_person_cannot_call`.
   Verification: `(cd frontend/apps/studio && npm test -- versions settings events scripts CommandPalette)`.
   Refs: Requirement 050-016, Requirement 050-017, Requirement 050-018, Requirement 050-019, Requirement 050-020
-- [ ] T050-19 Server builder, before Task 050-13: the journey harness. `tests/e2e/workflow-studio/studio_journeys.rs`
+- [ ] Task 050-19 Server builder, before Task 050-13: the journey harness. `tests/e2e/workflow-studio/studio_journeys.rs`
   starts the server with `Options.collection_operators` and the engine with the matching environment, and sets the
   tenant's collection capacity through `PUT /quotas/iteration_concurrency` (a collection admits no iteration while it
   is unset); the job already declares 14 journeys of up to 240 seconds each (56 minutes) against its 60-minute cap
@@ -1316,13 +1316,13 @@ primitive goes in a new file of `src/ui/`.
   14 journeys; `cargo test -p sagat-tests --test e2e_workflow_studio --locked -- --ignored journeys` runs them
   unchanged.
   Refs: Success criterion 050-001
-- [ ] T050-13 Studio builder, after the tasks whose journeys it runs and Task 050-19: journeys in `frontend/e2e/tests/`
+- [ ] Task 050-13 Studio builder, after the tasks whose journeys it runs and Task 050-19: journeys in `frontend/e2e/tests/`
   driven by `e2e_workflow_studio`: the journey of Success criterion 050-001, the journeys named by the requirements,
   and one publication per kind in a publishable shape; axe in three themes and reflow at 320 pixels on every new page.
   Verification: `cargo test -p sagat-tests --test e2e_workflow_studio --locked -- --ignored journeys`, with its result
   recorded.
   Refs: Requirement 050-006, Requirement 050-009, Requirement 050-012, Requirement 050-014, Requirement 050-016, Requirement 050-018, Requirement 050-022
-- [ ] T050-14 Server builder, with the Studio builder's browser part: the performance journey. A new target
+- [ ] Task 050-14 Server builder, with the Studio builder's browser part: the performance journey. A new target
   `perf_studio_catch_up` (`tests/performance/studio-catch-up/main.rs`) seeds 10,000 pending approvals and a run of
   10,000 iterations of an eight-step body through the test support as the schema owner, times the inbox and audit
   pages (with, once feature 029's folders exist, a caller who sees one folder of many), and measures the inbox routes' latency at a fixed rate of 50 requests per second from one tenant, the worst
@@ -1337,7 +1337,7 @@ primitive goes in a new file of `src/ui/`.
 
 #### Follow-up tasks
 
-- [ ] T050-20 Server builder, with Task 050-4 (OD-2026-11-26-900, OD-2026-11-26-901): `rotate` checks the age of the
+- [ ] Task 050-20 Server builder, with Task 050-4 (Owner decision 2026-11-26-900, Owner decision 2026-11-26-901): `rotate` checks the age of the
   newest key after taking the table lock, in READ COMMITTED, and the refusal reads the database's `now() -
   created_at`; a new key's `created_at` is `clock_timestamp()` taken after the lock; the rotation tests backdate
   `created_at` as the schema-owning role and never sleep; the concurrent test becomes
@@ -1347,10 +1347,10 @@ primitive goes in a new file of `src/ui/`.
   `the_runtime_role_cannot_write_the_cursor_key` as the proof.
   Verification: `cargo test -p sagat-tests --test integration_studio_catch_up rotat`; the runtime privilege target.
   Refs: Requirement 050-009, Requirement 050-010
-- [ ] T050-21 Server builder, with Task 050-9 (OD-2026-11-26-901): the iteration tests live in the module
+- [ ] Task 050-21 Server builder, with Task 050-9 (Owner decision 2026-11-26-901): the iteration tests live in the module
   `tests/integration/studio-catch-up/iteration.rs`, so the verification filter `iteration` selects all seven red tests.
   Refs: Requirement 050-008
-- [ ] T050-22 Studio builder, with Task 050-10 (OD-2026-11-26-900): the refresh follows Technical Plan 6 "Studio"
+- [ ] Task 050-22 Studio builder, with Task 050-10 (Owner decision 2026-11-26-900): the refresh follows Technical Plan 6 "Studio"
   read with its `400` clause after the parenthesis: the refresh is TanStack Query's `refetchInterval` with a function,
   which skips a hidden browser tab and carries the back-off; a `400` on a later page ends that refresh, which shows
   what it collected with "more may wait", and the next refresh starts from the first page.

@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # Actual released callback publisher cold cutover
 
-Refs: T033-007, FR-033-004/005/009, SC-033-004. This test reuses the approved 014 released-source
+Refs: Task 033-007, Requirement 033-004/005/009, Success criterion 033-004. This test reuses the approved 014 released-source
 harness after local integration of features 033/034. It proves one explicit operator sequence,
 not mixed-version safety, an automatic deployment fence or external exactly-once delivery.
 
@@ -78,5 +78,5 @@ reproduce (`cargo fmt --all -- --check` passed before that fix). No Windows runt
 Reproduce with the standard private target and owned Docker fixture environment:
 `python3 scripts/test-release-upgrade-profile.py --scenario redis-callback-cutover`.
 The final integrated release CI, remaining 014 nested-capacity/fault/resource work and publication
-remain open. T033-007 stays unchecked for those release gates; its cold-cutover prerequisite is
+remain open. Task 033-007 stays unchecked for those release gates; its cold-cutover prerequisite is
 now evidenced rather than inferred from the default-off flag.

@@ -10,7 +10,7 @@ summary: "An Iceberg connection tells the platform which catalog and which objec
 
 An Iceberg connection tells the platform which catalog and which object store a lake step writes to, and with which
 credentials. **Saving a connection proves nothing.** The probe is how you find out whether the platform can reach the
-catalog, find the warehouse and use the storage, before a workflow depends on it (FR-035-006, D035-150).
+catalog, find the warehouse and use the storage, before a workflow depends on it (Requirement 035-006, Decision 035-150).
 
 What the platform serves today is a **REST catalog over S3-compatible storage**, appending (`GET …/database-drivers`
 lists exactly that, and lists Iceberg only on a deployment that has the lake on). The domain accepts other catalogs and

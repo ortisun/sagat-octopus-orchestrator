@@ -11,7 +11,7 @@ Status: Approved for implementation (Owner decision 2026-11-11-1), in release 0.
 2026-11-24-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
 and 2026-11-26-124); not started.
 
-Nothing in this guide runs today. It is the target demo of the Definition of Done: T025-072 makes
+Nothing in this guide runs today. It is the target demo of the Definition of Done: Task 025-072 makes
 `cargo test -p sagat-tests --test e2e_ai_agents_mcp --locked quickstart::` execute exactly these
 steps against the real control plane, engine, agent runner, PostgreSQL, OpenBao (development mode)
 and `apps/dev-model-provider`. Until that target passes, every step below is a plan, not evidence.
@@ -38,7 +38,7 @@ only `dev-model-provider` and `agent-runner`, with the runner's egress limited t
 provider. It starts no second OpenBao. The requirement command above is illustrative: its exact name is
 the instance registry's operator command (Task 025-082).
 
-## 1. Register a provider (US01)
+## 1. Register a provider (User story 025-01)
 
 Create the API-key secret through the existing secret routes (OpenBao-backed, feature 017); the
 administrator who saves the provider needs `ai:manage` and `secret:use` on it, and so does every
@@ -66,7 +66,7 @@ values, not real prices. Saving the same provider with `"credential": {"mode":
 "azure-entra-client-credentials", ...}` or `aws-access-key` is refused with
 `AI_CREDENTIAL_MODE_UNAVAILABLE` (Gap 025-001).
 
-## 2. Publish and run an agent (US01–US04)
+## 2. Publish and run an agent (User story 025-01–User story 025-04)
 
 Publish the example of `contracts/agent-node.schema.json` (provider `anthropic-dev`, tools
 `lookup_order` and `issue_refund`), with `input.ticket` classified `internal` in the workflow
@@ -110,7 +110,7 @@ endpoint returns it only to a holder of `payload:read-internal` and the reveal g
 | Unattended write | mark `issue_refund` `approval: "none"` and try to expose the workflow; then expose a parent workflow that starts it as a pinned child, and one that starts it under an active-version policy and call it over MCP | exposure `422` `UNATTENDED_WRITE_TOOL` for the workflow and for the pinned parent; for the active-version parent the call is admitted and the child's admission is refused `UNATTENDED_WRITE_TOOL`, so no refund runs |
 | Provider rate limit | scenario `rate-limited` (`429` with `retry-after: 1`, then success) | two attempts, backoff honoured, success |
 
-## 4. MCP server (US06)
+## 4. MCP server (User story 025-06)
 
 ```sh
 curl -s -X PUT "$SAGAT/v1/namespaces/$NS/mcp-exposures/lookup_order" -H "Authorization: Bearer $TOKEN" \
@@ -137,7 +137,7 @@ The projection selects an existing object (`result.summary`, declared `internal`
 over a model-written value. The mint is replayed with `Idempotency-Key: t-1`: the replay returns the
 token's metadata without the token.
 
-## 5. MCP client (US07)
+## 5. MCP client (User story 025-07)
 
 Register the dev provider's test MCP server (`https://dev-model-provider:9443/mcp`, mode `bearer`,
 `maxArgumentClassification: internal`; mode `oauth-client-credentials` is refused with
@@ -151,7 +151,7 @@ is recorded in it; only a republication picks up the new snapshot. Lowering the 
 `maxArgumentClassification` to `public` in a new revision refuses the next call before it is sent
 (`CLASSIFICATION_EGRESS_REFUSED`).
 
-## 6. Evidence to record (T025-072)
+## 6. Evidence to record (Task 025-072)
 
 Commands and outcomes, environment (hardware, versions, compose profile), counts of runs, turns,
 attempts and audits per step, the transcript and audit queries used, and every skipped or failed step.

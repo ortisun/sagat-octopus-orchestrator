@@ -16,11 +16,11 @@ delegation (Owner decision 2026-11-24-4), recorded as Owner decision 2026-11-26-
 against `develop` (`3f22b612`) after an independent audit of the feature 025 set; revised on 2026-11-27
 after the security review of that date (`docs/specs/025-ai-agents-mcp/reviews/2026-11-27-security.md`,
 Decision 025-016), which tightened decisions 5, 7 and 8 and left their direction unchanged.
-**Refines / supersedes:** Refines ADR-0010 (derived steps gain model-call and tool-call kinds),
+**Refines / supersedes:** Refines Architecture decision 0010 (derived steps gain model-call and tool-call kinds),
 Architecture decision 0071 (its derived-id grammar of decision 5, its egress ceiling of decision 8 and
 its managed kinds and runner profiles of decision 1 gain the agent forms, provider and MCP-server
-ceilings and an agent profile), ADR-0033 (two single-surface carriers, destination data ceilings and the
-`pii`-egress rule decided for Owner question 1081), ADR-0035 and ADR-0036 (a third managed executor),
+ceilings and an agent profile), Architecture decision 0033 (two single-surface carriers, destination data ceilings and the
+`pii`-egress rule decided for Owner question 1081), Architecture decision 0035 and Architecture decision 0036 (a third managed executor),
 Architecture decision 0097 (its usage-lease pattern applied to the daily AI usage) and the feature-014
 approval model (an owner kind for tool calls). Supersedes none.
 **Enforced by:** planned, not yet existing: an extension of the restricted-dependent rules that
@@ -40,16 +40,16 @@ Feature 025 adds an `agent` node: a model is asked, may request declared tools, 
 and eventually answers. Four forces make the execution model hard to reverse:
 
 1. **Durability.** A model call takes seconds to minutes and costs money; a tool call may move money.
-   The platform's guarantees (ADR-0002, constitution I) hold only for work the journal sees: a
+   The platform's guarantees (Architecture decision 0002, constitution I) hold only for work the journal sees: a
    transition, its next tasks and the outbox commit together, and a stale attempt is fenced.
 2. **Non-determinism.** Asking the model again does not give the same answer. Temporal's agent
    integrations make each model call an Activity and replay the loop code; the Sagat IR is
-   declarative (ADR-0003), so there is no loop code to replay.
+   declarative (Architecture decision 0003), so there is no loop code to replay.
 3. **Isolation.** Provider credentials are third-party secrets, and model output and MCP results are
    untrusted content. The control plane and scheduler must not hold them or run untrusted work
-   (constitution V, ADR-0013).
+   (constitution V, Architecture decision 0013).
 4. **Disclosure and cost.** Sending a value to a provider is a disclosure to a third party
-   (ADR-0033 decides who may see a value, not where it may be sent). A loop can spend without bound;
+   (Architecture decision 0033 decides who may see a value, not where it may be sent). A loop can spend without bound;
    providers have no request idempotency key, so a retried call is billed again.
 
 ## Decision
@@ -209,6 +209,6 @@ declared done: the fault matrix and verification plan of
 [plan.md](../specs/025-ai-agents-mcp/design.md), six-SDK conformance
 ([contracts/conformance.md](../specs/025-ai-agents-mcp/contracts/conformance.md)), the
 classification, secret and MCP-argument canary battery, and the measured performance report.
-Decisions D1280–D1319, D1635–D1638 and D025-001 to D025-016, gaps G1280–G1297, G1635 and
-G025-001 to G025-004, and Owner question 025-001 are in
+Decision 1280–Decision 1319, Decision 1635–Decision 1638 and Decision 025-001 to Decision 025-016, Gap 1280–Gap 1297, Gap 1635 and
+Gap 025-001 to Gap 025-004, and Owner question 025-001 are in
 [research.md](../specs/025-ai-agents-mcp/research.md).

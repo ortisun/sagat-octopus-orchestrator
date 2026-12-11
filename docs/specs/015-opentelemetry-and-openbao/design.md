@@ -56,15 +56,15 @@ changed is in the register (Decisions 015-011 to 015-017).
   values move from one custody to the other.
 - **Local key.** Any of the three keys of today held by a process: the ring (`SAGAT_SECRETS_KEYS`), the script-signing
   key (`SAGAT_SCRIPT_SIGNING_KEY`) and the intent key file (`SAGAT_OPENBAO_INTENT_KEY_FILE`).
-- **Registry requirement** and **capability.** The instance registry of ADR-0082: a process lists capabilities, each
+- **Registry requirement** and **capability.** The instance registry of Architecture decision 0082: a process lists capabilities, each
   only for what its configuration runs; the operator records a registry requirement (a capability every live process
   of the named kinds must list) with the schema-owning role, and the registry refuses a process of those kinds that
   lacks it. "Registry requirement" is always written in full, so that it is never confused with a requirement of this
   design (Requirement 015-010 and the others).
-- **Gate.** A process's serving gate (ADR-0082 decision 3): open, it serves; closed, it stays up and answers only its
+- **Gate.** A process's serving gate (Architecture decision 0082 decision 3): open, it serves; closed, it stays up and answers only its
   liveness probe.
 - **Heartbeat.** The registry call each control plane and engine makes every 10 seconds, jittered to 12, on its own
-  connection (ADR-0082 decision 4).
+  connection (Architecture decision 0082 decision 4).
 - **Hand-over window.** The time between `finish-migration` and the moment the operator records the registry
   requirement `key-authority-ring-absent-v1`, during which a process may still hold a local key under `transit` but
   never uses it; and, on the way back, the time between removing that registry requirement and `begin-return`.
@@ -114,7 +114,7 @@ automatically.
 it learns a change within one heartbeat. What it believes the mode is only picks its code path: the triggers of
 Technical Plan 5 enforce the mode on every write under the state row's lock, so a seal begun under a mode that has just
 changed is refused at its commit, and the writer reads the mode again and retries (at most twice). A process whose
-configuration disagrees with the mode follows ADR-0082: its gate closes; it never exits. Only these two kinds take part
+configuration disagrees with the mode follows Architecture decision 0082: its gate closes; it never exits. Only these two kinds take part
 (the kinds of the instance registry); the secret cleanup job opens no secret, and the sandbox runners are gated by the
 runner gate below.
 
@@ -131,7 +131,7 @@ serving process's gate.
 | `transit` | Transit | Transit | any local key, during the hand-over window only: it never seals, signs or binds with it, logs `key_authority.local_key_configured` once per mode change, sets `key_authority_local_key_configured{key}` to 1, and the alert `KeyAuthorityLocalKeyConfigured` fires after 24 hours; once the registry requirement `key-authority-ring-absent-v1` is recorded, a local key closes the gate |
 | `returning` | a fresh ring (to re-seal under it; one holding a key whose check value or id was recorded at `begin-migration` closes the gate), the script-signing key (only the local key signs in this mode), the intent key file with feature 017's provider (new intents are bound at binding version 1), and Transit | the ring and Transit | none |
 
-**Capabilities and registry requirements.** Each is listed only for what the configuration has (ADR-0082 decision 7):
+**Capabilities and registry requirements.** Each is listed only for what the configuration has (Architecture decision 0082 decision 7):
 
 | Capability | Control plane lists it when | Execution engine lists it when |
 |---|---|---|
@@ -140,7 +140,7 @@ serving process's gate.
 | `key-authority-ring-absent-v1` | none of the three local keys is configured | the ring is not configured |
 
 A registry requirement is recorded with the generic `control-plane capability-activate <capability>` (refused while a
-live process of the kinds lacks the capability) and removed in two phases, as ADR-0082's amendment of 2026-11-26 sets
+live process of the kinds lacks the capability) and removed in two phases, as Architecture decision 0082's amendment of 2026-11-26 sets
 out: first the registry requirement is set to draining, then it is removed once every live process of its kinds has
 applied the drain's epoch, which its next heartbeat records (about 12 seconds).
 
@@ -171,7 +171,7 @@ under the new mode).
 its ring at start (way-back step 2 defines it) and passes them to `instance_register` in a new, additive argument,
 `p_ring_check_values bytea[]`, stored in the new column `serving_instances.ring_check_values bytea[]` of its own
 registry row; the ring changes only with a restart, so the registration carries it, and the runtime role still writes
-nothing but its own row through the registry's own functions (ADR-0082 decision 1). `begin-migration` reads the live
+nothing but its own row through the registry's own functions (Architecture decision 0082 decision 1). `begin-migration` reads the live
 rows' values under its lock, so a serving process whose ring holds a key the command's ring lacks (during a ring
 rotation, or a command built from an older Secret) refuses the passage instead of being stranded with its gate closed
 in `migrating`; a live row with no published values (a binary registering through the old signature) refuses it too,
@@ -184,7 +184,7 @@ since its ring is unknown. The column and the signature are bounded and granted 
   any size.
 - The seven-argument `instance_register(uuid, bytea, text, text, text, text[], bytea[])` is `SECURITY DEFINER` with
   `search_path = pg_catalog, pg_temp`; the migration runs `REVOKE ALL ON FUNCTION ... FROM PUBLIC` and `GRANT EXECUTE
-  ... TO sagat_app` on it, as for the existing signature. Under ADR-0131's expand rule the six-argument signature is
+  ... TO sagat_app` on it, as for the existing signature. Under Architecture decision 0131's expand rule the six-argument signature is
   kept, with its grants, and stores no values (so a row it writes refuses `begin-migration`); its removal waits for a
   contract migration after the release that ships this one.
 - `sagat_app` gets no `SELECT` on `ring_check_values`: the registry's grant to it is column by column, and the new
@@ -313,7 +313,7 @@ it for regulated work.
 ### Functional: OpenTelemetry
 
 - **Requirement 015-001** Every platform process (control plane, execution engine, sandbox runner, database runner, which
-  also serves lake work under ADR-0071, and the CLI) MUST be able to send its traces and its logs to a Collector over
+  also serves lake work under Architecture decision 0071, and the CLI) MUST be able to send its traces and its logs to a Collector over
   OTLP, configured by the standard `OTEL_*` variables, and expose its metrics for the Collector to scrape. A process with
   no endpoint configured MUST behave as today.
 - **Requirement 015-002** Logs MUST be exported as OTLP log records through a bounded queue that never blocks the work
@@ -366,7 +366,7 @@ it for regulated work.
   commands of the section Key authority modes and passages, through functions of the schema-owning role. Both `local`
   and `transit` MUST be supported in production. A control plane or an execution engine MUST learn a change of mode
   within one heartbeat, and one whose configuration lacks a key its mode needs MUST keep its gate closed and never
-  exit (ADR-0082), as that section's tables say. No passage step MAY close the gate of a correctly configured serving
+  exit (Architecture decision 0082), as that section's tables say. No passage step MAY close the gate of a correctly configured serving
   process. Once the registry requirement `key-authority-ring-absent-v1` is recorded, a process holding a local key
   under `transit` MUST keep its gate closed. The Helm chart's validation follows (Technical Plan 11).
 - **Requirement 015-011** Under `migrating` and `transit`, every new secret version MUST be sealed by envelope
@@ -575,7 +575,7 @@ it for regulated work.
   refuses below the oldest key version of the oldest database backup the operator declares retained. A restore that
   meets a row it cannot open reports it (`Refused`) and never half-opens silently.
 - **Requirement 015-021** Feature 031's customer keys MUST live outside the platform's OpenBao: in a separate cluster or a
-  KMS the customer administers (ADR-0066 decision 1, accepted on 2026-11-24 under Owner decision 2026-11-24-4). The policy test of
+  KMS the customer administers (Architecture decision 0066 decision 1, accepted on 2026-11-24 under Owner decision 2026-11-24-4). The policy test of
   Requirement 015-016 is defense in depth, not the separation; the chart's egress NetworkPolicy, which allows only the
   peers listed and refuses global ones, MUST NOT allow a customer key service: the operator lists those services'
   address blocks in `networkPolicy.customerKeyServices`, and the chart refuses to render when any egress `ipBlock` of
@@ -678,14 +678,14 @@ and the plaintext environment header becoming an error in release 0.4.0):
 
 | Question | Decision | Why this and not the others |
 |---|---|---|
-| O015-001 How metrics reach the Collector | The Collector scrapes the admin ports (Prometheus receiver); no OTLP metrics in the processes | One metrics implementation, already bounded and tested; the Collector converts to OTLP for any backend |
-| O015-002 How logs reach the Collector | In-process OTLP logs, standard output kept | The process knows the span of each line; a file shipper must parse it back and depends on the container runtime's paths |
-| O015-003 Is OpenBao required in production | No: `local` and `transit` are both supported; `transit` is the recommended authority | Requiring a second stateful service of every installation would cost adoption against Windmill, which needs none; offering it gives regulated customers custody, rotation and audit in a hardened service |
-| O015-004 Where secret values live | Sealed in PostgreSQL under a Transit-wrapped data key (`transit` custody), beside feature 017's KV custody for the values that need it | The value commits with its record and its access rows in one transaction and is backed up with them; one read serves a delivery. KV for every value would make every write and every restore span two systems |
-| O015-005 Tenant separation of keys | Transit key derivation with the tenant's context | A wrapped key copied across tenants fails to open, with one Transit key to rotate instead of one per tenant |
-| O015-006 Rotation | By the operator's command only (`secrets rotate`), which advances the sealing version once a snapshot holds the new key version; no automatic rotation period; the runbook recommends every 90 days | An automatic rotation seals under a key version no backup holds yet, so losing OpenBao before the next snapshot would lose every secret sealed since |
-| O015-007 Unwrapped-key cache | 4,096 data keys of current secret versions, at most 512 per tenant, each for at most 300 seconds since its unwrap, refreshed every 10 seconds once older than 240 seconds while OpenBao answers | Covers an OpenBao outage of at least 50 seconds for the hot secrets with 128 KiB of key material, keeps one tenant from evicting the others, and bounds the window after a revocation |
-| O015-008 The 042 per-tenant HMAC key | Stays in the database as design 042 decides | It is used on the dispatcher's path for every event; a Transit call per event would put OpenBao on that path |
+| Owner question 015-001 How metrics reach the Collector | The Collector scrapes the admin ports (Prometheus receiver); no OTLP metrics in the processes | One metrics implementation, already bounded and tested; the Collector converts to OTLP for any backend |
+| Owner question 015-002 How logs reach the Collector | In-process OTLP logs, standard output kept | The process knows the span of each line; a file shipper must parse it back and depends on the container runtime's paths |
+| Owner question 015-003 Is OpenBao required in production | No: `local` and `transit` are both supported; `transit` is the recommended authority | Requiring a second stateful service of every installation would cost adoption against Windmill, which needs none; offering it gives regulated customers custody, rotation and audit in a hardened service |
+| Owner question 015-004 Where secret values live | Sealed in PostgreSQL under a Transit-wrapped data key (`transit` custody), beside feature 017's KV custody for the values that need it | The value commits with its record and its access rows in one transaction and is backed up with them; one read serves a delivery. KV for every value would make every write and every restore span two systems |
+| Owner question 015-005 Tenant separation of keys | Transit key derivation with the tenant's context | A wrapped key copied across tenants fails to open, with one Transit key to rotate instead of one per tenant |
+| Owner question 015-006 Rotation | By the operator's command only (`secrets rotate`), which advances the sealing version once a snapshot holds the new key version; no automatic rotation period; the runbook recommends every 90 days | An automatic rotation seals under a key version no backup holds yet, so losing OpenBao before the next snapshot would lose every secret sealed since |
+| Owner question 015-007 Unwrapped-key cache | 4,096 data keys of current secret versions, at most 512 per tenant, each for at most 300 seconds since its unwrap, refreshed every 10 seconds once older than 240 seconds while OpenBao answers | Covers an OpenBao outage of at least 50 seconds for the hot secrets with 128 KiB of key material, keeps one tenant from evicting the others, and bounds the window after a revocation |
+| Owner question 015-008 The 042 per-tenant HMAC key | Stays in the database as design 042 decides | It is used on the dispatcher's path for every event; a Transit call per event would put OpenBao on that path |
 
 ## Critical User Journeys (CUJs)
 
@@ -739,7 +739,7 @@ starts exporting logs; a Collector without a `logs` pipeline answers `404`, whic
 (`otel_logs_total{outcome="lost"}`) and never slows the work; the release notes say to add the pipeline or set
 `OTEL_LOGS_EXPORTER=none`. A logs-only configuration (no traces endpoint) is valid, which `from_lookup` today refuses by
 returning nothing; in it no `OtlpLayer` is installed, so log records carry no span ids (said in the runbook). Any
-`OTEL_LOGS_EXPORTER` value other than `otlp` or `none` is a configuration error (ADR-0017 decision 4).
+`OTEL_LOGS_EXPORTER` value other than `otlp` or `none` is a configuration error (Architecture decision 0017 decision 4).
 
 The public types of `sagat-telemetry` change, and the CLI with them:
 
@@ -777,7 +777,7 @@ no development tenant) when nothing is set; the compose files already set `SAGAT
 (`infra/docker/compose.yaml`), so development telemetry is labelled `dev`. Other keys of
 `OTEL_RESOURCE_ATTRIBUTES` are added as the specification says, except that one of the three keys the process sets
 itself is ignored with a warning at start, and a key whose name contains `tenant` or `namespace` is a configuration
-error (ADR-0151 decision 4), as is a value longer than 255 characters.
+error (Architecture decision 0151 decision 4), as is a value longer than 255 characters.
 
 The log targets of the exporter itself (`sagat_telemetry::otlp`) are kept out
 of the log queue, so a failing export cannot feed itself. A header from the file with a plain `http` endpoint that is
@@ -942,7 +942,7 @@ representation trigger. Delivery and the report path compare a secret's logical 
   only: the row changes only through functions owned by the schema-owning role and not executable by `sagat_app`
   (`key_authority_set_mode`, `key_authority_advance_seal`, `key_authority_raise_floor(key, n)` for any of the three
   keys, `key_authority_record_rotation`, `key_authority_record_retired_ring`), which take it `FOR UPDATE` and write the command's audit record in the same
-  transaction; a trigger `ENABLE ALWAYS` refuses any other change, as ADR-0082 decision 1 does for the registry.
+  transaction; a trigger `ENABLE ALWAYS` refuses any other change, as Architecture decision 0082 decision 1 does for the registry.
   `key_authority_raise_floor` refuses a floor that would go down, and for `sagat-secrets` one above `seal_version`. The
   commands of section 6 run with the schema-owning role, as `provision-tenant` does. A process reads the mode with a
   plain `SELECT` (the section Key authority modes and passages), which needs no lock.
@@ -1078,7 +1078,7 @@ representation trigger. Delivery and the report path compare a secret's logical 
   counts the intents at binding version 2 below `N` that are pending or were created in the last 24 hours, on the
   database clock (Requirement 015-014).
 - Every new variable-width column has its entry in `crates/infra-postgres/storage-classification.json`, which lists
-  each such column with one of its four classes (the review's "classification registry"; ADR-0033 classifies payload
+  each such column with one of its four classes (the review's "classification registry"; Architecture decision 0033 classifies payload
   fields, not columns, so it is not what changes). The registry gains no new class: `secret_versions.wrapped_key` is
   `protected_system`, with the measurement `protected_bound` and the evidence "bounded to 1,024 characters by the CHECK
   `secret_versions_wrapped_key`", as `key_id` and `nonce` are today; `script_artifact_signatures.signer`, `key_id` and
@@ -1341,7 +1341,7 @@ are the section Key authority modes and passages; the secret cleanup job opens n
 ### 11. Configuration
 
 The variables this design adds or reads, each validated at start (a value that is set and cannot be used is a
-configuration error, ADR-0017 decision 4). Task 015-29 wires them into `apps/control-plane` and
+configuration error, Architecture decision 0017 decision 4). Task 015-29 wires them into `apps/control-plane` and
 `apps/execution-engine` and documents them in the reference of Task 015-22 before the code is written.
 
 | Variable | Process kinds | Default | Validation |
@@ -1481,7 +1481,7 @@ the platform's key service, and the audit record, the error log and the alert st
   the recommended mode (Owner decision 2026-11-27-162).
 - **Transit `encrypt` of each value.** Every value crosses the network to OpenBao on each seal and each open, and OpenBao
   is on the path of every delivery even with a cache of values, which would hold plaintext secrets instead of data
-  keys. Rejected in ADR-0152 for envelope encryption, which sends only a data key and caches only a data key.
+  keys. Rejected in Architecture decision 0152 for envelope encryption, which sends only a data key and caches only a data key.
 - **One Transit key per tenant.** Rotation and policy per tenant; derivation gives the same separation with one key.
 - **A cloud KMS instead of OpenBao.** OpenBao is the authority the roadmap names and already deployed; a KMS can sit
   under OpenBao as its seal (auto-unseal), which the runbook describes.
@@ -1516,15 +1516,15 @@ Two lanes that can run at the same time; where they touch the same file the orde
   and merges after it. Task 015-26 adds design 040's mapping rows after design 040's mapping table is
   built. Task 015-22 closes both.
 
-- [ ] T015-1 Write this design, decide its questions and record the delegate rows and the two architecture decisions.
+- [ ] Task 015-1 Write this design, decide its questions and record the delegate rows and the two architecture decisions.
   Refs: Requirement 015-001, Requirement 015-010
-- [ ] T015-2 Extend `redact.rs` with the names and shapes of Requirement 015-007; add `LogSink` and the OTLP log export to
+- [ ] Task 015-2 Extend `redact.rs` with the names and shapes of Requirement 015-007; add `LogSink` and the OTLP log export to
   `json_log::LogLayer`, with the trace and span ids read from `OtlpLayer`'s `Open` (made crate-visible), the bounded
   queue, drop counting and the severity floor; change `LogData` to optional ids and a `Severity` enumeration mapped to
   the OpenTelemetry severity numbers, and `encode_log` with it; unit tests for drop, scrub, correlation, a record with
   no span and each severity's number.
   Refs: Requirement 015-001, Requirement 015-002, Requirement 015-007
-- [ ] T015-3 Read `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, `OTEL_LOGS_EXPORTER` (default `otlp`), `SAGAT_OTEL_LOGS_LEVEL` and
+- [ ] Task 015-3 Read `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, `OTEL_LOGS_EXPORTER` (default `otlp`), `SAGAT_OTEL_LOGS_LEVEL` and
   `OTEL_EXPORTER_OTLP_HEADERS_FILE` in `OtlpConfig::from_lookup`; make `endpoint` the optional `traces_endpoint` and
   accept a logs-only configuration; add `HeaderSource` with the file's format, precedence, 8 KiB limit and reload of
   Technical Plan 1 (content digest checked every 30 seconds, and after a `401` at most every 5 seconds) and its counter;
@@ -1535,35 +1535,35 @@ Two lanes that can run at the same time; where they touch the same file the orde
   a `401`, and of a bad file after a good one keeping the last good headers; the release notes of Task 015-22 name
   release 0.4.0 as the one in which the environment case becomes an error.
   Refs: Requirement 015-001, Requirement 015-006
-- [ ] T015-4 Set the resource attributes of Requirement 015-005 on spans and logs from the sources of Technical Plan 1
+- [ ] Task 015-4 Set the resource attributes of Requirement 015-005 on spans and logs from the sources of Technical Plan 1
   (the registry's instance id for the control plane and the engine, a random identifier for the others, `SAGAT_ENV`
   or `OTEL_RESOURCE_ATTRIBUTES` for the environment); refuse a tenant or namespace key in `OTEL_RESOURCE_ATTRIBUTES`; a
   test per process kind of the four attributes, and a test that no resource attribute names a tenant or namespace.
   Refs: Requirement 015-005
-- [ ] T015-5 Write the production Collector configuration with TLS, bearer authentication, the memory limiter, one
+- [ ] Task 015-5 Write the production Collector configuration with TLS, bearer authentication, the memory limiter, one
   `otlphttp` exporter and the placeholders of Technical Plan 3, and the `transform` attribute filter generated from
   `redact.rs`; first prove against the pinned Collector that the statement form replaces a string and keeps a number
   (stop and return the design to review if not); the drift test and that behaviour test.
   Refs: Requirement 015-004
-- [ ] T015-6 Add the `logs` and `metrics` pipelines and the Prometheus receiver (today's job names) to both
+- [ ] Task 015-6 Add the `logs` and `metrics` pipelines and the Prometheus receiver (today's job names) to both
   configurations; in compose make the Collector the only scraper (`prometheusremotewrite`, Prometheus's
   `--web.enable-remote-write-receiver`, the platform jobs removed from `prometheus.yml`) and add the pinned Loki service
   and the Grafana data sources; extend the step `OpenTelemetry Collector validate` of `.github/workflows/ci.yml` to
   both files, with the placeholder environment and dummy certificate files.
   Refs: Requirement 015-003, Requirement 015-004
-- [ ] T015-7 Add the chart values of Technical Plan 11 for telemetry (`telemetry.otlpEndpoint`, `telemetry.egress`,
+- [ ] Task 015-7 Add the chart values of Technical Plan 11 for telemetry (`telemetry.otlpEndpoint`, `telemetry.egress`,
   `telemetry.logsLevel`, and `telemetry.headersSecret` mounted as the header file of the control plane, the engine and
   the database runner) to every process template, keep `databaseRunner.telemetry.*` as the deprecated form and refuse
   both forms together, with the NetworkPolicy egress to the Collector and ingress from it to the admin ports it
   scrapes; chart tests of each refusal, and one that a change of the Secret is read by a running process.
   Refs: Requirement 015-001, Requirement 015-006
-- [ ] T015-8 End to end on the compose observability profile: a run's trace in Jaeger, its metrics in Prometheus with
+- [ ] Task 015-8 End to end on the compose observability profile: a run's trace in Jaeger, its metrics in Prometheus with
   `up{job="sagat-execution-engine"}` present once, and its log lines in Loki, each linked to its span by trace id and
   span id (Success criterion 015-001); the observability runbook updated, with the rule of one metrics path per store.
   Refs: Success criterion 015-001
-- [ ] T015-9 Measure Non-functional requirement 015-001 with the Collector stopped, on a stated environment.
+- [ ] Task 015-9 Measure Non-functional requirement 015-001 with the Collector stopped, on a stated environment.
   Refs: Non-functional requirement 015-001
-- [ ] T015-10 Add the ports of Technical Plan 4 (`EnvelopeCipher` in the domain; `EnvelopeKeys`, `ScriptSigner` and
+- [ ] Task 015-10 Add the ports of Technical Plan 4 (`EnvelopeCipher` in the domain; `EnvelopeKeys`, `ScriptSigner` and
   `IntentBinder` with boxed futures in the application), the three error kinds, `LocalScriptSigner` over today's key,
   `StoredValue::Transit(EnvelopeSealed)`; rename `SecretReader::resolve` to `resolve_secret` and add `resolve_secrets`;
   add the `AppError` variants of Technical Plan 12 and map every `resolve_secret` caller of Technical Plan 4 as that
@@ -1578,7 +1578,7 @@ Two lanes that can run at the same time; where they touch the same file the orde
   a step report between their reads while a re-seal commits, once `local` to `transit` and once `transit` to `local`,
   and see both succeed.
   Refs: Requirement 015-010, Requirement 015-011, Requirement 015-017
-- [ ] T015-11 First prove against the pinned OpenBao 2.7.1 that `datakey` honours `key_version`, that `rotate`,
+- [ ] Task 015-11 First prove against the pinned OpenBao 2.7.1 that `datakey` honours `key_version`, that `rotate`,
   `config` and `trim` take exactly the parameters of Requirement 015-016, that the key types and creation parameters of
   Technical Plan 7 are accepted (a derived `aes256-gcm96` key refuses a call without context; `hmac` with `key_size=32`
   gives a 32-byte binding) and that `keys/<name>` reports each version's creation time (stop and return the design to
@@ -1589,7 +1589,7 @@ Two lanes that can run at the same time; where they touch the same file the orde
   budget, the in-flight bounds per process and per tenant with their metrics, wiping types and typed errors; unit tests
   against a recorded fake.
   Refs: Requirement 015-011, Requirement 015-013, Requirement 015-014, Requirement 015-018
-- [ ] T015-12 Write the migrations (`key_authority_state` with its three sealing floors, its owner-role functions not
+- [ ] Task 015-12 Write the migrations (`key_authority_state` with its three sealing floors, its owner-role functions not
   executable by `sagat_app` (`key_authority_raise_floor` for each of the three keys) and its `ENABLE ALWAYS` trigger;
   the floor checks of the signature and intent triggers; the `SECURITY DEFINER` function `key_authority_share()` not executable by `sagat_app`,
   and `SECURITY DEFINER` trigger functions that call it, every one with `search_path = pg_catalog, pg_temp` and
@@ -1635,14 +1635,14 @@ Two lanes that can run at the same time; where they touch the same file the orde
   `N-1` and its commit while `scripts_min_version` or `intent_min_version` rises to `N`, are refused at the commit and
   the retirement's count afterwards is zero.
   Refs: Requirement 015-011, Requirement 015-012, Requirement 015-013, Requirement 015-014
-- [ ] T015-13 Add the unwrapped-key cache (4,096 data keys of current secret versions, 512 per tenant, 300 seconds,
+- [ ] Task 015-13 Add the unwrapped-key cache (4,096 data keys of current secret versions, 512 per tenant, 300 seconds,
   keyed by tenant, inventory entry, row id and `data_key_issued_at`, a refresh every 10 seconds of entries older than
   240 seconds that unwraps each row's current wrapped key read from the database, wiped on eviction, driven by the
   platform's clock) and its metrics, with the boundary tests of Success criterion 015-005; and a test that, with a warm
   cache, rewraps every row, retires the old key version and keeps delivering: no cache miss after the rewrap, no
   `refused` outcome from the refresh after the retirement, and a re-key that makes the old entry unused.
   Refs: Requirement 015-017
-- [ ] T015-14 Add the commands of the section Key authority modes and passages and of Technical Plan 6
+- [ ] Task 015-14 Add the commands of the section Key authority modes and passages and of Technical Plan 6
   (`key-authority begin-migration`, `finish-migration`, `begin-return` and `finish-return`, `reseal-secrets --to
   transit` and `--to local`, `secrets rotate`,
   `advance-seal-version`, `rewrap`, `rekey`, `retire-key-versions`, `trim-key-versions`, and the rotate and retire
@@ -1660,7 +1660,7 @@ Two lanes that can run at the same time; where they touch the same file the orde
   and its update, commits a rewrap of that value, releases it, and sees the value re-keyed (a new data key and issue
   time) or the command exit non-zero with the count of `key_authority_count_issued_before`, never a silent success.
   Refs: Requirement 015-012, Requirement 015-015
-- [ ] T015-15 Sign scripts through Transit at a key version published 5 minutes earlier; extend `/script-runner/signing-key`
+- [ ] Task 015-15 Sign scripts through Transit at a key version published 5 minutes earlier; extend `/script-runner/signing-key`
   to list the versions at or above the minimum and the legacy local key until `scripts resign` reports zero; write each
   new signature as a row of `script_artifact_signatures` (signer, key id `transit-v<N>`, key version, the 64 raw bytes),
   the first one through the artifact's own `signature` and `key_id`, which the `script_artifacts_first_signature`
@@ -1681,7 +1681,7 @@ Two lanes that can run at the same time; where they touch the same file the orde
   served) or rebuilt; and the build path's signature of an existing digest it has just rebuilt. Add
   `scripts quarantine-artifact` and `script_artifact_quarantine`.
   Refs: Requirement 015-013, Success criterion 015-006
-- [ ] T015-16 Bind feature 017's intents with Transit HMAC (`sha2-256`) under binding version 2; verify a replay against
+- [ ] Task 015-16 Bind feature 017's intents with Transit HMAC (`sha2-256`) under binding version 2; verify a replay against
   the stored binding version and key version, outside the provider lock; verify binding version 1 with the file key
   until none is pending or younger than 24 hours; answer the replay of an activated intent older than 24 hours whose
   binding key is no longer available as an expired request id, never as a key-service refusal; change the
@@ -1691,7 +1691,7 @@ Two lanes that can run at the same time; where they touch the same file the orde
   and replay an intent activated in `local` before the migration after a full return under a fresh intent key file,
   with the same request id and payload, and see it answered as an expired request id, never `IdempotencyKeyReused`.
   Refs: Requirement 015-014
-- [ ] T015-17 Extend the bootstrap scripts of `infra/openbao/` with Transit, the three keys and this design's policies,
+- [ ] Task 015-17 Extend the bootstrap scripts of `infra/openbao/` with Transit, the three keys and this design's policies,
   for the development OpenBao of `infra/docker/compose.database.yaml` and for Kubernetes, with the configured mount
   names validated, the keys created and configured with exactly the parameters of Technical Plan 7 and an existing key
   that differs refused, and the installation of every policy fragment of `infra/openbao/policies/<feature>/`; write
@@ -1708,18 +1708,18 @@ Two lanes that can run at the same time; where they touch the same file the orde
   `infra/openbao/production-values.yaml`, which the checker verifies separately (exactly one `sys/` grant, bound by no
   platform role).
   Refs: Requirement 015-016, Requirement 015-019, Requirement 015-020
-- [ ] T015-18 Add the capabilities `key-authority-transit-v1`, `key-authority-return-v1` and
+- [ ] Task 015-18 Add the capabilities `key-authority-transit-v1`, `key-authority-return-v1` and
   `key-authority-ring-absent-v1`, each listed per process kind exactly as the capability table of the section Key
   authority modes and passages says, to the instance registry's closed capability list for the control plane and the
   execution engine; read the mode at registration and after every heartbeat and apply that section's table of the keys
-  each process needs (a closed gate, ADR-0082, or the hand-over warning and its gauge); tests of each cell of both
+  each process needs (a closed gate, Architecture decision 0082, or the hand-over warning and its gauge); tests of each cell of both
   tables (among them a control plane in `returning` without the script-signing key, and one without the intent key file
   with feature 017's provider configured, each with a closed gate and without `key-authority-return-v1`; and one in
   `migrating` without the intent key file), and the two rollout orders run under load with a rolling restart at each
   configuration step, no gate closing and no resolution failing, a process with the ring refused after the registry
   requirement `key-authority-ring-absent-v1` is recorded, and `begin-return` refused while it is.
   Refs: Requirement 015-010, Requirement 015-015
-- [ ] T015-19 Integration tests on a real OpenBao: rotation, rewrap, recount and retire with no restart (Success
+- [ ] Task 015-19 Integration tests on a real OpenBao: rotation, rewrap, recount and retire with no restart (Success
   criterion 015-002), cross-tenant unwrap refused (Success criterion 015-003), migration under load (Success criterion
   015-004), outage with the cache, the output scan, inbound webhook verification and the managed-database reader
   (Success criterion 015-005); and a barrier test that holds a step report and a cold-cache delivery after their first
@@ -1729,12 +1729,12 @@ Two lanes that can run at the same time; where they touch the same file the orde
   rewrap (a new data key, nonce and ciphertext), then the retirement, in which both readers succeed with the current
   value's plaintext.
   Refs: Success criterion 015-002, Success criterion 015-003, Success criterion 015-004, Success criterion 015-005
-- [ ] T015-20 The canary test: marked key material, tokens, contexts and wrapped keys, under ordinary and unlucky field
+- [ ] Task 015-20 The canary test: marked key material, tokens, contexts and wrapped keys, under ordinary and unlucky field
   names, never in a log, span, metric, audit record or error, with both authorities.
   Refs: Non-functional requirement 015-004
-- [ ] T015-21 Measure Non-functional requirements 015-002 and 015-003 on a stated environment and write the dated report.
+- [ ] Task 015-21 Measure Non-functional requirements 015-002 and 015-003 on a stated environment and write the dated report.
   Refs: Non-functional requirement 015-002, Non-functional requirement 015-003
-- [ ] T015-22 Write the runbooks (`docs/runbooks/observability.md` for the Collector, `docs/runbooks/key-authority.md`
+- [ ] Task 015-22 Write the runbooks (`docs/runbooks/observability.md` for the Collector, `docs/runbooks/key-authority.md`
   for OpenBao: install, the operator-only snapshot job and key custody, rotate, rewrap, retire, rekey after a
   compromise, the two rollout orders of the section Key authority modes and passages with the disposal of the ring of
   step 9 (offline custody separate from the pre-migration backups, destruction when the last of them expires, the
@@ -1745,16 +1745,16 @@ Two lanes that can run at the same time; where they touch the same file the orde
   variables and chart values of Technical Plan 11 (written before the code of Tasks 015-29 and 015-35), and update
   `docs/project/traceability.md`, the roadmap row and the release notes (the logs export on by default, the KV outcome labels).
   Refs: Requirement 015-012, Requirement 015-015, Requirement 015-020
-- [ ] T015-23 The Helm chart: one OpenBao Agent per custody where a pod needs more than one (the platform keys and
+- [ ] Task 015-23 The Helm chart: one OpenBao Agent per custody where a pod needs more than one (the platform keys and
   feature 017's values on the control plane and the engine), and roles per (process kind, custody); chart tests of
   each, and one that no Agent renders a telemetry template.
   Refs: Requirement 015-016
-- [ ] T015-24 The paired restore test (Success criterion 015-007) in `integration_key_authority`.
+- [ ] Task 015-24 The paired restore test (Success criterion 015-007) in `integration_key_authority`.
   Refs: Requirement 015-020, Success criterion 015-007
-- [ ] T015-25 Disable core dumps at the start of every server process through `rustix` (`RLIMIT_CORE`, and
+- [ ] Task 015-25 Disable core dumps at the start of every server process through `rustix` (`RLIMIT_CORE`, and
   `PR_SET_DUMPABLE` on Linux), with a test that reads the process's state on Linux.
   Refs: Non-functional requirement 015-004
-- [ ] T015-26 The contract changes: `Secret.provider` gains `transit` and `keyId` is null for `openbao` and `transit`
+- [ ] Task 015-26 The contract changes: `Secret.provider` gains `transit` and `keyId` is null for `openbao` and `transit`
   (`contracts/openapi.yaml`), with `SecretView.provider` derived from the version's
   custody instead of its key id; `SigningKey` extended additively (`keyId` and `publicKey` stay the current key; `keys`
   lists every trusted version with its publication time, `minimumVersion` and the legacy local key); `ArtifactView`
@@ -1766,45 +1766,45 @@ Two lanes that can run at the same time; where they touch the same file the orde
   Python copies generated by `sdks/typescript/scripts/sync-shared.mjs` and `sdks/python/scripts/sync_shared.py`; the
   new audit actions in design 040's mapping table; contract and conformance tests, the Studio types regenerated.
   Refs: Requirement 015-011, Requirement 015-013, Requirement 015-017
-- [ ] T015-27 The custody routing of Requirement 015-011 in `put_secret` for every mode, with a test of each cell of its
+- [ ] Task 015-27 The custody routing of Requirement 015-011 in `put_secret` for every mode, with a test of each cell of its
   table (the field rules included, and the cells with no provider configured).
   Refs: Requirement 015-011
-- [ ] T015-28 The Studio's Secrets form (`frontend/apps/studio/src/features/secrets/`): send `requiredProvider: openbao`
+- [ ] Task 015-28 The Studio's Secrets form (`frontend/apps/studio/src/features/secrets/`): send `requiredProvider: openbao`
   only when "Keep in OpenBao KV" is chosen (offered only when the provider is configured, preselected for a secret of
   `openbao` custody), accept `local`, `transit` and `openbao` in the answer and show the custody in the list; the
   connection forms keep sending it; component tests of each choice and of each custody in the answer, and the
   feature's `README.md` updated.
   Refs: Requirement 015-011
-- [ ] T015-29 Wire the configuration of Technical Plan 11 into `apps/control-plane` and `apps/execution-engine`: parse
+- [ ] Task 015-29 Wire the configuration of Technical Plan 11 into `apps/control-plane` and `apps/execution-engine`: parse
   and validate each variable (a configuration error for each bad value, and for the operator's token file on a serving
   process), build one Transit client per mount and the three adapters, and hand them to `SecretService`,
   `ManagedSecretService`, the `WorkerService` vault, the scheduler's deliveries, the events service, the connector
   supervisor and the script service; tests of each refusal and a test per holder that a `transit` row is opened
   through Transit when the configuration is present and is `Unavailable` when it is not.
   Refs: Requirement 015-010, Requirement 015-011, Requirement 015-017
-- [ ] T015-30 Scan every retained secret version of a report under `transit` through `SecretReader::resolve_secrets`,
+- [ ] Task 015-30 Scan every retained secret version of a report under `transit` through `SecretReader::resolve_secrets`,
   with one `unwrap_batch` per report (one per 250 uncached secret versions beyond that); tests that a report with five
   uncached `transit` secrets of three retained secret versions each makes one Transit call, that a secret version
   older than the attempt's lease is opened and a report that contains its value is refused (the long-lived worker of
   a rotation's overlap), and that during an outage a report whose older secret versions are not cached is refused as
   retryable.
   Refs: Requirement 015-017
-- [ ] T015-31 Accept `transit` as a source of feature 017's `migrate`: the predicate of
+- [ ] Task 015-31 Accept `transit` as a source of feature 017's `migrate`: the predicate of
   `crates/infra-postgres/src/managed_secrets.rs` and the full `SecretReader` in `ManagedSecretService` instead of
   `SecretReader::local`; a test moves a `transit` secret to KV and opens it there, and one refuses the move with
   Transit unavailable, writing nothing.
   Refs: Requirement 015-011
-- [ ] T015-32 Add feature 032's standby regions to `advance-seal-version` (`--standby-restored-at <region>=<time>` for
+- [ ] Task 015-32 Add feature 032's standby regions to `advance-seal-version` (`--standby-restored-at <region>=<time>` for
   every region of feature 032's list), `rekey` and `retire-key-versions` (each region's replay past the position),
   once feature 032 provides its list; tests with two standby regions, one lagging.
   Refs: Requirement 015-012
-  Owner-gate: OD-2026-11-27-150
-- [ ] T015-33 Move the KV client's outcomes to the one set of Requirement 015-018 (`crates/infra-secrets/src/openbao.rs`);
+  Owner-gate: Owner decision 2026-11-27-150
+- [ ] Task 015-33 Move the KV client's outcomes to the one set of Requirement 015-018 (`crates/infra-secrets/src/openbao.rs`);
   add the alert rules of Technical Plan 9 with their promtool cases in `infra/observability/tests/key_authority_test.yaml`,
   the gauges `secret_versions_by_custody` (sampled every 60 seconds by the control plane's metrics upkeep) and
   `key_authority_mode`, and the dashboard row; tests of each outcome's label.
   Refs: Requirement 015-017, Requirement 015-018
-- [ ] T015-34 Build the re-seal inventory of Technical Plan 5: the trait `ResealTarget` in
+- [ ] Task 015-34 Build the re-seal inventory of Technical Plan 5: the trait `ResealTarget` in
   `crates/application/src/key_authority.rs` with `reseal_batch`, `rewrap_batch` and `rekey_batch`, the `secret_versions`
   entry (its five functions, `<entry>_local_key_ids`, `<entry>_local_sample` and `<entry>_count_issued_before`
   included, and `ResealTarget::open_sample`, registration and
@@ -1819,7 +1819,7 @@ Two lanes that can run at the same time; where they touch the same file the orde
   refused, naming the id only, with no plaintext in any log; another gives it one `transit` value issued before `T`
   that `rekey` cannot re-key and sees `secrets rekey --issued-before T` exit non-zero.
   Refs: Requirement 015-012, Requirement 015-015
-- [ ] T015-35 The chart's key-authority values of Technical Plan 11 (`openbao.transit.*`, `keyAuthority.localKeys`,
+- [ ] Task 015-35 The chart's key-authority values of Technical Plan 11 (`openbao.transit.*`, `keyAuthority.localKeys`,
   `scripts.signingKeySecret`, `networkPolicy.customerKeyServices` with the helper `sagat.networkPolicy.validateCustomerKeyServices`) and their
   validation, rendered into the control plane and the engine; chart tests of each refusal, including an egress peer
   that overlaps a customer key service by one address and an IPv6 block.
@@ -1827,51 +1827,51 @@ Two lanes that can run at the same time; where they touch the same file the orde
 
 #### Follow-up tasks
 
-- [ ] T015-36 A ring key id may hold values of two materials: `reseal-secrets --to transit` adds the check value of
+- [ ] Task 015-36 A ring key id may hold values of two materials: `reseal-secrets --to transit` adds the check value of
   every key of its ring to `retired_ring_check_values` in its first transaction, as it adds the ids, and Technical Plan
   5 and the passage section say so; a Task 015-12 test seals under one id with two materials and sees the passage
   finish after a re-seal with the second ring.
   Refs: Requirement 015-015
-- [ ] T015-37 The key cache moves into `crates/application` as a wrapper of `EnvelopeKeys`: `Cacheable::Current` and each
+- [ ] Task 015-37 The key cache moves into `crates/application` as a wrapper of `EnvelopeKeys`: `Cacheable::Current` and each
   `unwrap_batch` item carry a `KeyRef { entry, row_id, issued_at }`; the refresh reads current wrapped keys through a
   `current_wrapped(row_ids)` part of every re-seal inventory entry (implemented in `crates/infra-postgres`, granted to
   `sagat_app`); `resolve_secrets` looks rows up through the wrapper; Task 015-13 tests it there.
   Refs: Requirement 015-017
-- [ ] T015-38 A gate closed by the key-authority configuration is an input of the registry member's decision in the same
+- [ ] Task 015-38 A gate closed by the key-authority configuration is an input of the registry member's decision in the same
   cycle, with the `details.reason` value `KEY_AUTHORITY_CONFIGURATION`, a gauge, an alert and a log line without key
-  material, recorded as an amendment of ADR-0082 in ADR-0152 and ADR-0082; a test that a heartbeat never reopens a gate
+  material, recorded as an amendment of Architecture decision 0082 in Architecture decision 0152 and Architecture decision 0082; a test that a heartbeat never reopens a gate
   the mode closed.
   Refs: Requirement 015-010
-- [ ] T015-39 A fitness check that every sealed column is in the re-seal inventory: a privilege-audit row that fails
+- [ ] Task 015-39 A fitness check that every sealed column is in the re-seal inventory: a privilege-audit row that fails
   for any table with a sealed-column shape (`nonce` with `key_id` or `wrapped_key`) not registered in
   `key_authority_reseal_inventory`, with a negative fixture, a row in `docs/contributing/architecture-checks.md` and
-  its citation in ADR-0152's "Enforced by".
+  its citation in Architecture decision 0152's "Enforced by".
   Refs: Requirement 015-015
-- [ ] T015-40 Record feature 032's dependency in its own register: a gap in `docs/specs/032-multi-region-failover/research.md`
+- [ ] Task 015-40 Record feature 032's dependency in its own register: a gap in `docs/specs/032-multi-region-failover/research.md`
   citing Gap 015-006 and the `key_info` replacement, a note on its operator command row, and a Task 015-32 test that
   feature 032's readiness check passes for a `transit` cell.
   Refs: Requirement 015-012
-- [ ] T015-41 `finish-return` refuses while an artifact's only `local` signature row was made by a script-signing key
+- [ ] Task 015-41 `finish-return` refuses while an artifact's only `local` signature row was made by a script-signing key
   recorded at `begin-migration` in a grow-only `retired_script_key_ids`; a control plane holding such a key keeps its
   gate closed in `returning`; a test in Task 015-15.
   Refs: Requirement 015-015
-- [ ] T015-42 A process lists `key-authority-return-v1` only when no key of its ring has a recorded check value or id,
+- [ ] Task 015-42 A process lists `key-authority-return-v1` only when no key of its ring has a recorded check value or id,
   and `begin-return` refuses while a live registry row's `ring_check_values` overlaps the retired ones; a Task 015-18
   test with a reused ring sees `begin-return` refused and no gate closed.
   Refs: Requirement 015-015
-- [ ] T015-43 ADR-0152 decision 1 states the offline ring of way-in step 9 (no platform process holds a local key once
+- [ ] Task 015-43 Architecture decision 0152 decision 1 states the offline ring of way-in step 9 (no platform process holds a local key once
   the registry requirement is recorded; the ring is kept offline, apart from the pre-migration backups, until the last
   of them expires, then destroyed) and writes "registry requirement" in full.
   Refs: Requirement 015-010
-- [ ] T015-44 Emit `script_runner_legacy_requests_total` (one increment per `/script-runner/` request without the
+- [ ] Task 015-44 Emit `script_runner_legacy_requests_total` (one increment per `/script-runner/` request without the
   `Sagat-Runner-Trust` header or with `configured-v1`, no labels) in Task 015-15, with its test.
   Refs: Requirement 015-013
-- [ ] T015-45 `scripts resign` also verifies an existing target-signer row and reports one that does not verify; the
+- [ ] Task 015-45 `scripts resign` also verifies an existing target-signer row and reports one that does not verify; the
   signer trigger sets `signed_at` to `clock_timestamp()` and refuses a `transit` row above the newest recorded
   `sagat-scripts` version; the rebuild path signs only when the stored language and every field a runner uses equal
   what it built; tests in Task 015-15 (security approval read Nits 1 and 2).
   Refs: Requirement 015-013
-- [ ] T015-46 Restore the original text of the register row of Owner question 015-006 and append a dated line that
+- [ ] Task 015-46 Restore the original text of the register row of Owner question 015-006 and append a dated line that
   supersedes it, citing Owner decision 2026-11-26-115.
   Refs: Requirement 015-012
 

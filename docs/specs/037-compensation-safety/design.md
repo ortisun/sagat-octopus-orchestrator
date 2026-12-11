@@ -9,7 +9,7 @@ summary: "How feature 037 is built, compensation safety: the parts it changes, t
 
 # Design: Compensation safety
 
-**Status**: delivery-1 design and implementation approved by owner on 2026-11-01; delivery-1 implementation locally validated; US04 remains open.
+**Status**: delivery-1 design and implementation approved by owner on 2026-11-01; delivery-1 implementation locally validated; User story 037-04 remains open.
 Prepared on `develop@6b6f0fa4bb7b622c960e9d149a4b78785ad0647b`. Existing work is preserved;
 the original checkout and its feature-014 pointer are preserved. The approved implementation runs in a separate feature-037 worktree; no commit or merge has been made.
 The owner approved S1-B/S2-B and the B02 wording patch; approval of that direction is not evidence
@@ -27,17 +27,17 @@ attempt, and explicit sagas may cancel a waiting human decision while collection
 keeps it. The new approach aligns those cases on retained review using the existing execution and
 operator tools. Its main cost is more unresolved work for operators; it adds no service or broker.
 
-Deliver the conservative recovery defaults first (US01–US03). Unknown original effects consult
+Deliver the conservative recovery defaults first (User story 037-01–User story 037-03). Unknown original effects consult
 or wait for an operator; unknown compensation outcomes wait for an operator. Cancellation and
 deadlines preserve that obligation. Known compensation failure may use the already-published
 explicit-saga `fail` policy, after independent work settles. Reuse the existing engine, journal,
 review APIs, PostgreSQL transaction and worker failure wire.
 
-US04 remains a separate evidence/design gate: no provider has been selected or qualified. The
+User story 037-04 remains a separate evidence/design gate: no provider has been selected or qualified. The
 first delivery enables no defensive compensation of unknown originals and no repeat of unknown
 compensations. It also conservatively treats `not_applied` as review because the current wire
 cannot establish final absence. This trades automation for safety; it does not remove the approved
-eventual qualification capability. Feature 037 cannot be marked complete while US04/SC-037-004 is open.
+eventual qualification capability. Feature 037 cannot be marked complete while User story 037-04/SC-037-004 is open.
 
 ## Technical Context
 
@@ -60,18 +60,18 @@ The approved B02 text is applied locally; formal PR adoption of Constitution/ADR
 |---|---|
 | I durability | Keep commands/reducers pure; existing RunTx/PathExecutionTx persist state, next work, journal/outbox and required audit together. Crash/duplicate and rollback tests are required. |
 | II boundaries | Change existing domain policy and adapters only; no new service, mapper layer or qualification framework. Architecture check remains mandatory. |
-| III effects | Unknown precedes retry/cancel/fail; no exception is enabled without qualification. Explicit known failure drains independent compensation; human success retains provenance. US04 remains open. |
-| IV compatibility | In-place upgrade from v0.2 (owner decision 2026-11-01, D1810): committed v0.1/v0.2 journals replay with their original meaning and in-flight runs continue (`crates/domain/tests/legacy_replay.rs`); only new decisions follow the new rules. Unchanged wire shape, deliberately changed semantics, declared as breaking in `docs/releases/unreleased.md`. Rollback to v0.2 only before the first new decision is journaled. All six clients tested. |
+| III effects | Unknown precedes retry/cancel/fail; no exception is enabled without qualification. Explicit known failure drains independent compensation; human success retains provenance. User story 037-04 remains open. |
+| IV compatibility | In-place upgrade from v0.2 (owner decision 2026-11-01, Decision 1810): committed v0.1/v0.2 journals replay with their original meaning and in-flight runs continue (`crates/domain/tests/legacy_replay.rs`); only new decisions follow the new rules. Unchanged wire shape, deliberately changed semantics, declared as breaking in `docs/releases/unreleased.md`. Rollback to v0.2 only before the first new decision is journaled. All six clients tested. |
 | V isolation | Existing permission and exact-instance checks remain; review/cancel races cannot grant SagaOverride or cross tenants. No new secret use. |
 | VI evidence | Typed existing review/error surface plus proposed bounded failure code; journal/audit and bounded trace/metric reasons tested. No tenant or run metric labels. |
 | VII delivery | PostgreSQL remains authority; no broker dependency added. Lost hints and duplicate reports cannot schedule a second decided action. |
 | VIII tests | Red-first behavior tests, real PostgreSQL/runtime-role, fault, contract/client and operator demos precede delivery acceptance. Existing 94 tests are baseline only. |
 
-No architectural exception is proposed. Full-feature conformity is pending US04 design and all runtime evidence.
+No architectural exception is proposed. Full-feature conformity is pending User story 037-04 design and all runtime evidence.
 
 ## Design decisions
 
-Decisions D1806–D1809 in [research](research.md) are proposed, not new approved product choices.
+Decision 1806–Decision 1809 in [research](research.md) are proposed, not new approved product choices.
 
 1. **Server classification.** Every leased `Activity` can affect an external system, including SDK,
    plugin, inline/script and managed-database handlers. Missing/false `highRisk`, language, binding
@@ -150,20 +150,20 @@ smaller ownership units. No parallel engine or governance tooling is introduced.
 
 ## Delivery sequence and acceptance
 
-1. **Foundation + US03**: classify uncertainty, fail closed on negative lookup, remove defensive
+1. **Foundation + User story 037-03**: classify uncertainty, fail closed on negative lookup, remove defensive
    candidates and reject direct retry of every unknown effect in commands and reducers. First checkpoint:
    root and exact-path domain replay with refusal and retained review.
-2. **US01**: preserve recovery obligations across stop/deadline, path drain and restart. Prove
+2. **User story 037-01**: preserve recovery obligations across stop/deadline, path drain and restart. Prove
    current authority, race winners, required audit and human provenance on real PostgreSQL.
-3. **US02**: prove known-failure `fail`, independent progress and terminal quiescence. Preserve
+3. **User story 037-02**: prove known-failure `fail`, independent progress and terminal quiescence. Preserve
    quotas and distinguish skipped/failed compensation in existing views.
 4. **Delivery-1 convergence**: six-client contract tests, fault tests, operator demonstration,
    documentation, architecture/CI gates and fresh-install cutover. No provider qualification claim.
-5. **US04 gate**: select one provider/capability and immutable adapter artifact, obtain authoritative
+5. **User story 037-04 gate**: select one provider/capability and immutable adapter artifact, obtain authoritative
    guarantees and adapter evidence, then review exact qualification identity/authority/revocation
    and worker protocol. Generate implementation tasks only after that design is approved.
 
-US03 precedes US01 because preserving review is ineffective if the failure path never creates it.
+User story 037-03 precedes User story 037-01 because preserving review is ineffective if the failure path never creates it.
 Each test/implementation pair is one reviewable change; do not merge knowingly failing intermediate
 states. Shared domain files are sequential. Client harness additions can be parallel after the
 contract checkpoint. All unchecked tasks mean work not yet performed.
@@ -182,7 +182,7 @@ A rough, low-confidence planning estimate is **3–6 working weeks** for one ded
 with an independent reviewer available at the three checkpoints and all six toolchains available.
 This is an estimate, not measured throughput or a release commitment; it excludes owner/provider
 waiting time. Engine/replay/authority work and cross-language/fault validation dominate the range.
-Re-estimate after the first root/path domain checkpoint using actual turnaround. US04 has no
+Re-estimate after the first root/path domain checkpoint using actual turnaround. User story 037-04 has no
 credible duration until a named provider supplies evidence; it is excluded from this estimate.
 
 For retained reviews, use a parameterized cost model rather than an invented adoption forecast:
@@ -206,7 +206,7 @@ retention gate in the product.
 
 | Alternative | Benefit | Cost/risk | Disposition |
 |---|---|---|---|
-| Deny all exceptions for delivery 1 | Smaller scope than qualification machinery; safe defaults | More manual review; US04 remains incomplete | Proposed now |
+| Deny all exceptions for delivery 1 | Smaller scope than qualification machinery; safe defaults | More manual review; User story 037-04 remains incomplete | Proposed now |
 | Static deployment qualification config | Simple initial loading | Replica divergence, revocation/restart races, no atomic authorization/audit | Reject as runtime authority |
 | PostgreSQL immutable qualification + current scoped authority | Publication/use can share durable truth | New identity, permissions, wire and revocation design without a real adapter | Candidate after evidence gate |
 
@@ -244,7 +244,7 @@ retention promise is introduced.
 
 ## Complexity Tracking
 
-No constitutional exception or new infrastructure is requested. US04 remains visibly incomplete;
+No constitutional exception or new infrastructure is requested. User story 037-04 remains visibly incomplete;
 its absence is a delivery boundary, not a claim that a mock or registry proves provider safety.
 
 

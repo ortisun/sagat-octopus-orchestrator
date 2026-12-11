@@ -81,7 +81,7 @@ row proof now passes on the locally integrated 014/033/034 tree. Six released pr
 messaging/Redis regressions, 109 Rust SDK tests and five new common scenarios across all six SDKs
 pass; see [released-callback-cutover.md](released-callback-cutover.md) and its original evidence.
 Final release CI and remaining 014 nested-capacity/fault/resource acceptance remain open.
-T033-007 is not closed by these focused gates.
+Task 033-007 is not closed by these focused gates.
 
 
 ## CI fixture correction — 2026-10-28

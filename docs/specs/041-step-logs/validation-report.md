@@ -11,12 +11,12 @@ Measurements of design 041 ([docs/specs/041-step-logs/design.md](design.md)) aga
 success criteria. **These are measurements of one machine on one day, not promises**; each section states the machine,
 its load and the PostgreSQL configuration.
 
-## 2026-11-19 — T041-31, the ingest spike before the schema
+## 2026-11-19 — Task 041-31, the ingest spike before the schema
 
-**Result: SC-041-007 fails for workload (a), and one calibration needed more tickets than half the pool. By T041-31
-and the design's Open Questions, the design changes and is reviewed again, and nothing after T041-31 starts until
-then.** The owner question this raises is O041-036 in [research.md](research.md); T041-3 and T041-4, built on the same
-branch nonetheless, are held unticked (O041-037).
+**Result: Success criterion 041-007 fails for workload (a), and one calibration needed more tickets than half the pool. By Task 041-31
+and the design's Open Questions, the design changes and is reviewed again, and nothing after Task 041-31 starts until
+then.** The owner question this raises is Owner question 041-036 in [research.md](research.md); Task 041-3 and Task 041-4, built on the same
+branch nonetheless, are held unticked (Owner question 041-037).
 
 ### How it was measured
 
@@ -25,10 +25,10 @@ runs the scenario `step_log_ingest_spike` of `tests/performance/scalability-ha/m
 `tests/performance/scalability-ha/step_log_spike.rs`) against a PostgreSQL the script starts with the configuration below.
 `SAGAT_PERF_STEP_LOG_DRIVER=on|off` keeps one side of the comparison; both run by default. Nothing it creates reaches a
 migration: the tables are the DDL of data-model.md §2 in a scratch schema `spike_041`, the line table carries the two
-ADR-0027 triggers charging its text to the existing `log` class (so every commit takes the log policy fence and the
+Architecture decision 0027 triggers charging its text to the existing `log` class (so every commit takes the log policy fence and the
 tenant usage row, as the `step_log` class will), and the SQL is T1 to T10 of data-model.md §8 (14 round trips) with
 the lease, session, binding and membership read from the real tables. The step-log resources do not exist yet: their
-six policy fences are taken by their keys and their defaults used. Departures from data-model.md §8 and T041-31, all
+six policy fences are taken by their keys and their defaults used. Departures from data-model.md §8 and Task 041-31, all
 recorded with no threshold of their own: the session check accepts any minor (1.7 does not exist yet); no marker row is
 written (no workload meets a ceiling but (b), where the marker is one row of 128 bytes); T9 writes
 `ceiling_reason = 'attempt_bytes'` whatever was met and does not split gaps around `ceiling_sequence`; (d) holds its
@@ -44,7 +44,7 @@ Workloads, on the benchmark's in-process API replicas (each with a pool of 20 co
   and "8 replicas, 128 workers", 3,000 runs of three chained activities each.
 - (a') not a workload of the design, recorded beside (a): the ten lines sent in the final batch itself (one ingest
   per step), which is what the SDK of `sdks/SPEC.md` sends for a step shorter than its one-second flush.
-- (a) with chunk rows: one row per batch holding its records (O041-021).
+- (a) with chunk rows: one row per batch holding its records (Owner question 041-021).
 - (b) full batches of 500 × 200-byte records from tickets × R attempts of one tenant at once, until the 1 MiB attempt
   ceiling, 3 rounds.
 - (c) a fan-out: 10 runs of a `forEach` over 200 items at concurrency 64 whose body is one logging step, 64 scoped
@@ -94,8 +94,8 @@ whose blocker was an ingest backend.
 
 | Criterion | 1 × 16 | 8 × 128 | Verdict |
 |---|---|---|---|
-| SC-041-007 rate, (a) on / off ≥ 90% | 492 / 873 = 56.4% | 369 / 425 = 86.8% | **fail** |
-| SC-041-007 completion p99, (a) on ≤ off + 10% | 39.5 ms / 22.4 ms = +76.1% | 173.5 ms / 125.4 ms = +38.4% | **fail** |
+| Success criterion 041-007 rate, (a) on / off ≥ 90% | 492 / 873 = 56.4% | 369 / 425 = 86.8% | **fail** |
+| Success criterion 041-007 completion p99, (a) on ≤ off + 10% | 39.5 ms / 22.4 ms = +76.1% | 173.5 ms / 125.4 ms = +38.4% | **fail** |
 | (a) with chunk rows, rate / p99 | 67.0% / +128.1% | 97.7% / +11.7% | **fail** (1 × 16) |
 | (a') lines in the final batch, rate / p99 (no criterion of its own) | 90.5% / −12.3% | 98.4% / +9.6% | within, once |
 | Fan-out: RETRY_LATER for a lock timeout < 1% | 0.00% of 4,000 batches | | **pass** |
@@ -117,21 +117,21 @@ transitions/s, completion p99 7.1 ms, 16.5% of batches refused for a ticket and 
 - The completion's wait on the tenant usage row is about 0.25 ms per completion on average at both rows (samples
   times 10 ms, a lower bound), against a p99 excess of 17 ms (1 × 16) and 48 ms (8 × 128). That compares a mean with a
   tail: the waits sampled at 1 × 16 (at least 2.25 s in all) could explain the whole excess of the slowest completions
-  if they sit in them. So the run does not settle T041-31's rule for O041-026 (more than half of the p99 excess waiting
-  on the tenant row); it is measured again, per completion, with O041-036.
-- Chunk rows do not pass at 1 × 16, so by the rule of T041-31 the failure is not put to the owner as O041-021: one row
+  if they sit in them. So the run does not settle Task 041-31's rule for Owner question 041-026 (more than half of the p99 excess waiting
+  on the tenant row); it is measured again, per completion, with Owner question 041-036.
+- Chunk rows do not pass at 1 × 16, so by the rule of Task 041-31 the failure is not put to the owner as Owner question 041-021: one row
   per batch saves little when a batch holds ten lines; the cost is the transaction, not the rows.
 - What fails is the shape of workload (a): two more transactions per step, sent before the completion, in a closed loop.
   With one transaction per step (a') both rows were within the criterion in the one run made, at the edge.
-- By T041-31 ("If a figure fails, stop: the design changes and is reviewed again before T041-5 starts") and the
-  design's Open Questions ("nothing after T041-31 starts until then"), every task after T041-31 waits; the change is
-  the owner's question O041-036. T041-3 and T041-4 were built on the branch before this was read as it is written; they
-  are held (O041-037).
+- By Task 041-31 ("If a figure fails, stop: the design changes and is reviewed again before Task 041-5 starts") and the
+  design's Open Questions ("nothing after Task 041-31 starts until then"), every task after Task 041-31 waits; the change is
+  the owner's Owner question 041-036. Task 041-3 and Task 041-4 were built on the branch before this was read as it is written; they
+  are held (Owner question 041-037).
 - The driver of this run let a worker re-take the ticket its previous batch had just released, so the refusals of
   final batches ("0.00% of finals") are understated; and S left out the transactions a lock timeout rolled back. Both
   are fixed in the driver and measured again below.
 
-## 2026-11-19 — T041-31 measured again after the build reviews
+## 2026-11-19 — Task 041-31 measured again after the build reviews
 
 The driver as fixed after the reviews of `docs/designs/041-step-logs.reviews/2026-11-18-build/` (a yield before
 admission, so a worker no longer re-takes the slot its previous batch released; S counts every transaction that ran,
@@ -159,8 +159,8 @@ driver fixes of the commit that adds this section.
 
 | Criterion | 1 × 16 | 8 × 128 | Verdict |
 |---|---|---|---|
-| SC-041-007 rate, (a) on / off ≥ 90% | 813 / 1,013 = 80.3% (against the second baseline, 901: 90.3%) | 433 / 495 = 87.4% (against 503: 86.1%) | **fail** |
-| SC-041-007 completion p99 ≤ off + 10% | 13.5 / 10.6 ms = +27.5% (against the second: +2.7%) | 90.6 / 100.0 ms = −9.4% | **fail** at 1 × 16 |
+| Success criterion 041-007 rate, (a) on / off ≥ 90% | 813 / 1,013 = 80.3% (against the second baseline, 901: 90.3%) | 433 / 495 = 87.4% (against 503: 86.1%) | **fail** |
+| Success criterion 041-007 completion p99 ≤ off + 10% | 13.5 / 10.6 ms = +27.5% (against the second: +2.7%) | 90.6 / 100.0 ms = −9.4% | **fail** at 1 × 16 |
 | (a) with chunk rows, rate / p99 | 74.9% / +21.2% | 91.6% / −10.2% | **fail** at 1 × 16 |
 | (a') lines in the final batch, rate / p99 | 87.1% / +25.7% | 82.5% / +87.1% | outside, this run |
 | Fan-out: RETRY_LATER for a lock timeout < 1% | 0.00% of 12,000 batches | | pass, at 127 transitions/s and with no commit wait seen |
@@ -173,9 +173,9 @@ rows), completion p99 12.7 ms; (e) 219 transitions/s, completion p99 5.3 ms, 4 f
 
 What this run adds: the failure of workload (a) holds at both rows, though at 1 × 16 the baseline itself moved by 11%
 within the row, so that row's verdict sits inside the noise of this machine; the one-batch shape (a') did not do better
-in this run, so the earlier single run of it is not evidence for O041-036 (b) on its own; the ticket gate failed again
+in this run, so the earlier single run of it is not evidence for Owner question 041-036 (b) on its own; the ticket gate failed again
 (16 against 10). The fan-out still did not load the ingest enough to show a lock wait: the scheduler's passes, not the
-ingest, bound it. O041-036 is restated with these figures.
+ingest, bound it. Owner question 041-036 is restated with these figures.
 
 ## Quiet rerun (2026-11-19)
 
@@ -214,7 +214,7 @@ Each round started under 3, and the load rose to about 7 during the round. Most 
 The baseline moved within a row by +1.3%, +9.9% and −2.3% at 1×16, and by +0.4%, +3.6% and −2.9% at 8×128. On the
 shared machine it moved by 11% to 33%.
 
-### Against SC-041-007 (on / off, against the first baseline of the row, as the earlier runs)
+### Against Success criterion 041-007 (on / off, against the first baseline of the row, as the earlier runs)
 
 | Variant | Size | Rate per round | Rate median (spread) | p99 excess per round | p99 median (spread) |
 |---|---|---|---|---|---|
@@ -247,32 +247,32 @@ The other workloads, recorded with no threshold:
 
 ### Reading
 
-On a quiet machine, the design's variant, one row per line, fails SC-041-007 in every round. Its rate with capture on
+On a quiet machine, the design's variant, one row per line, fails Success criterion 041-007 in every round. Its rate with capture on
 is 78% to 84% of the rate with capture off at 1×16 (median 79.2%) and 85% to 88% at 8×128 (median 87.0%). The gap is
 larger than the baseline's own drift within a row (at most 10% at 1×16, 4% at 8×128). The completion p99 passes in
 rounds 1 and 2 and fails in round 3 at both sizes (+22.2%, +26.8%). The ticket rule fails in all three rounds (11 to 15
 tickets needed against 10).
 
-T041-31 stays unticked and the design is unchanged. Chunk rows fail the rate too (median 78.0% / 88.1%), so by
-T041-31's rule O041-021 is not put to the owner.
+Task 041-31 stays unticked and the design is unchanged. Chunk rows fail the rate too (median 78.0% / 88.1%), so by
+Task 041-31's rule Owner question 041-021 is not put to the owner.
 
-O041-026 is still not settled. The p99 fails in only one round of three, and the waits on the tenant row are sampled
+Owner question 041-026 is still not settled. The p99 fails in only one round of three, and the waits on the tenant row are sampled
 as a mean (at most 0.20 ms per completion). That mean cannot show whether more than half of the round-3 excess was
-spent there. The failure that holds in every round is the rate, and the rate is not O041-026's trigger.
+spent there. The failure that holds in every round is the rate, and the rate is not Owner question 041-026's trigger.
 
 The one-ingest shape (a') sits at the edge: median 89.4% / 89.9%. It meets the rate in two of six round-rows
-(1×16 round 2, 8×128 round 1), and its p99 fails at 1×16 in round 3 (+42.4%). So it does not meet SC-041-007 in all
+(1×16 round 2, 8×128 round 1), and its p99 fails at 1×16 in round 3 (+42.4%). So it does not meet Success criterion 041-007 in all
 three rounds either.
 
-For O041-036, which is the owner's to answer: option (a), measuring on a quiet machine, is now done. It shows the
-failure is not noise. By the path O041-036 recommends ("(b) if (a') meets the criterion there and (c) or (e) if it
+For Owner question 041-036, which is the owner's to answer: option (a), measuring on a quiet machine, is now done. It shows the
+failure is not noise. By the path Owner question 041-036 recommends ("(b) if (a') meets the criterion there and (c) or (e) if it
 does not"), (a') did not meet the criterion consistently. It fell short by less than one point at the medians.
 
-## 2026-11-20 — T041-35, the spike of the carry (OD-2026-11-19-1)
+## 2026-11-20 — Task 041-35, the spike of the carry (Owner decision 2026-11-19-1)
 
-**Result: T041-35 fails gate (2), the completion p99, at both sizes; gates (1), (3) and (4) pass. By its rule the
-design changes and is reviewed again before T041-5 starts.** The owner question is O041-039 in
-[research.md](research.md). T041-35 stays unticked.
+**Result: Task 041-35 fails gate (2), the completion p99, at both sizes; gates (1), (3) and (4) pass. By its rule the
+design changes and is reviewed again before Task 041-5 starts.** The owner question is Owner question 041-039 in
+[research.md](research.md). Task 041-35 stays unticked.
 
 ### How it was measured
 
@@ -281,7 +281,7 @@ SAGAT_PERF_CARGO_FEATURES=perf-spike tests/performance/scalability-ha/run.sh`, o
 database, the driver at commit 2c6ad584. The report hook (`sagat-infra-postgres`'s `perf-spike` feature, enabled only by
 `sagat-tests --features perf-spike`) runs the carry's statements CA, CB, CC, CC′, CD and CE of data-model.md §8a inside
 the real report transaction of each root completion, before its `COMMIT`, against the scratch tables `spike_041`
-(their text charged to the `log` class through the ADR-0027 triggers). The plan is inline (a new stream, or a stream
+(their text charged to the `log` class through the Architecture decision 0027 triggers). The plan is inline (a new stream, or a stream
 holding one batch, every record kept). Departures, recorded with no threshold of their own: the hook runs right before
 the commit, after the journal writes, as section 2a says, but in `PgRunTx::commit` rather than in `finish`; the tenant's
 `tenant_log_bytes` stands in for `tenant_step_log_bytes`; the resources' defaults are used. Workloads, 3,000 runs of
@@ -291,7 +291,7 @@ in T3), its answer awaited, then a carry of ten more, cap and tickets 10; (h) 64
 1 × 16 with a transaction held for the measurement. Off-1K and off-{} are capture off with the 1 KiB and `{}` outputs,
 each taken first and again at the end of its size.
 
-Rule (fixed in T041-35 before the first round, with the waiting rule the coordinator set on 2026-11-19: each round waits
+Rule (fixed in Task 041-35 before the first round, with the waiting rule the coordinator set on 2026-11-19: each round waits
 at most 45 minutes for a 1-minute load under 3, else runs marked "not quiet"; at most six attempts): a round is void
 when a size's two off figures differ by more than 10% or more than 0.1% of a workload's carries were not written; gates
 (1) to (3) pass on the median of three valid rounds (two quiet rounds meeting it), gate (4) in every valid round.
@@ -351,25 +351,25 @@ which 55, 29 and 28 behind a carrying report (none in off-{}, where no completio
 
 ### Reading
 
-The carry removes what failed T041-31: the rate with capture on is now 93.5% to 99.8% of the rate with capture off in
+The carry removes what failed Task 041-31: the rate with capture on is now 93.5% to 99.8% of the rate with capture off in
 every valid round, the `{}` output included, and the ticket gate passes with half its allowance. What fails is the tail
 of a completion that carries records. At 1 × 16 the capture-off p99 is 7.4 to 7.5 ms, so +10% is 0.75 ms, while the
 carry's own five statements take 1.4 ms at the median and 2.3 ms at the 99th percentile, and the completion p50 rises
 by about 1.2 ms (6.5 to 7.7 ms): on this machine a five-statement carry cannot meet +10% of a 7.5 ms p99 whatever the
 rest does. At 8 × 128 the excess is smaller relative to the p99 (+7% to +24%).
 
-O041-026's condition (the sampled commit waits on the tenant usage row more than half of the p99 excess) is not shown
+Owner question 041-026's condition (the sampled commit waits on the tenant usage row more than half of the p99 excess) is not shown
 either way: the samples are a lower bound on the time spent waiting and are not tied to the slowest completions; in
 the three rounds at 1 × 16 they total 0.28 to 0.55 s behind carrying reports, of the order of the slowest 1% of
 completions' excess (about 90 completions × 3 to 5 ms), and the carry's own statement time is a direct share of the
-same size. By T041-35's rule O041-026 is therefore not put, and the change is asked as O041-039.
+same size. By Task 041-35's rule Owner question 041-026 is therefore not put, and the change is asked as Owner question 041-039.
 
-Not measured, as T041-35 states: the scoped report path (G041-019), a database on another host (G041-022), the CPU of C2
+Not measured, as Task 041-35 states: the scoped report path (Gap 041-019), a database on another host (Gap 041-022), the CPU of C2
 and C3 and the larger gRPC message, a purge beside the workloads.
 
-## 2026-11-20 — T041-35 second run, first job on a hosted runner: not decided
+## 2026-11-20 — Task 041-35 second run, first job on a hosted runner: not decided
 
-Run 44706547359 of `.github/workflows/perf-spike.yml` at `a34e18df` (D041-102): one GitHub-hosted `ubuntu-latest`
+Run 44706547359 of `.github/workflows/perf-spike.yml` at `a34e18df` (Decision 041-102): one GitHub-hosted `ubuntu-latest`
 runner, AMD EPYC 9V74 (4 logical cores), 16 GiB, PostgreSQL 18.7, release build, three rounds in a row, every round
 quiet by the declared environment. Each round was judged by `carry_spike_judge.py` with the pre-fixed rule (a capture-off
 baseline whose rate moves more than 10% between its first and its second measurement voids the round).
@@ -383,22 +383,22 @@ baseline whose rate moves more than 10% between its first and its second measure
 Verdict: **not decided** (no valid round). The gates of void rounds are not read: a void round decides nothing,
 neither a pass nor a fail. The load average went from 5 to 14–16 during each round on 4 cores (the benchmark itself:
 PostgreSQL, up to 8 replicas and 128 workers), and every void round failed at 1 × 16, where a row lasts about 11 s and
-a short stall of a shared cloud host moves its rate most. The second job follows D041-104. The rounds, their reports
+a short stall of a shared cloud host moves its rate most. The second job follows Decision 041-104. The rounds, their reports
 and the verdict are kept as the run's artifact `carry-spike-a34e18dfa7179b2266060628c52cad2089d4f82c`.
 
-## 2026-11-20 — T041-35 second run, second job on four hosted runners: FAIL
+## 2026-11-20 — Task 041-35 second run, second job on four hosted runners: FAIL
 
-**Result: T041-35's second run fails at 1 × 16 on gates (1), (2b), (3) and (4); every gate passes at 8 × 128. By its
-rule the design changes and is reviewed again before T041-5 starts.** T041-35 stays unticked; O041-038 and O041-040 are
+**Result: Task 041-35's second run fails at 1 × 16 on gates (1), (2b), (3) and (4); every gate passes at 8 × 128. By its
+rule the design changes and is reviewed again before Task 041-5 starts.** Task 041-35 stays unticked; Owner question 041-038 and Owner question 041-040 are
 not put.
 
-Run 44717007853 of `.github/workflows/perf-spike.yml` at `69dfa81b` (D041-104): four GitHub-hosted `ubuntu-latest`
+Run 44717007853 of `.github/workflows/perf-spike.yml` at `69dfa81b` (Decision 041-104): four GitHub-hosted `ubuntu-latest`
 runners in parallel, three rounds each, then the `judge` job over all twelve in the fixed order (shard *s*, round *r* is
 round 3(*s* − 1) + *r*). Each runner: 4 logical cores, 16 GiB, release build, the driver of `69dfa81b` (one call of
 `spike_041.step_log_carry`, the step-log rows charged once per insert statement, the flush queued once per transaction,
 data-model.md §8a); shards 1 and 2 on AMD EPYC 9V74, shards 3 and 4 on AMD EPYC 9V45; PostgreSQL 18.7 in rounds 1 to 3
 and 7 to 9, 18.6 in rounds 6 and 10 to 12 (the image's package moved between runners); the configuration of the first
-run's table. Every round is quiet by the declared environment (D041-102). The rule, the gates and their thresholds are
+run's table. Every round is quiet by the declared environment (Decision 041-102). The rule, the gates and their thresholds are
 those fixed before the first job.
 
 | Round | Shard / round | CPU | off-1K drift 1 × 16 / 8 × 128 | off-{} drift 1 × 16 / 8 × 128 | Valid | Why |
@@ -474,21 +474,21 @@ subject of the diagnosis that follows this run (the cause is proved there, not h
 The verdict is FAIL by the rule fixed before the first round. On a 4-core runner the 1 × 16 rows fail every gate and the
 8 × 128 rows pass every gate. On the laptop (first run) the 1 × 16 rates passed and the p99 failed at both sizes. (f)
 waits in `COMMIT` in every round and size and off-{} never does; (a) against off-1K is not consistent (more waits in
-eight of its twelve comparisons with the two off-1K measurements of its round and size, fewer in four). The design changes and is reviewed again (D041-105).
+eight of its twelve comparisons with the two off-1K measurements of its round and size, fewer in four). The design changes and is reviewed again (Decision 041-105).
 
-## 2026-11-20 — The commit waits of T041-35's second run, diagnosed: the usage row, but not the cause of the fail
+## 2026-11-20 — The commit waits of Task 041-35's second run, diagnosed: the usage row, but not the cause of the fail
 
-**Result: the commits of T041-35's carrying rows wait on the tenant's `tenant_retained_usage` row, held from ADR-0027's
+**Result: the commits of Task 041-35's carrying rows wait on the tenant's `tenant_retained_usage` row, held from Architecture decision 0027's
 deferred finalizer to the end of the commit's WAL flush; but moving the step-log charge off that row, or removing it,
 changes the 1 × 16 rate by at most 2% and the completion p99 by about 1 ms at the median. The 1 × 16 fail is the
 carry's own cost per completion on a CPU-saturated 4-core runner, not the serialization on the row.** Not a gate; the
-figures support D041-106.
+figures support Decision 041-106.
 
 Run 44730444900 of `.github/workflows/perf-spike.yml` at `5986fca9` on `perf/041-diag-hot-row` (the branch prefix runs
 `carry_diag_rounds.sh` instead of the gated rounds): four `ubuntu-latest` runners (4 logical cores, 16 GiB, PostgreSQL
 18 of the image, `track_wal_io_timing=on`), each one invocation of `step_log_carry_diag`: three repetitions of nine rows
 at 1 replica × 16 workers, 3,000 runs of three chained activities per row, so twelve paired blocks per row. Rows:
-off-{} and off-1K (capture off); (f) and (a) as in T041-35 (the step-log charge on the transaction's delta row and the
+off-{} and off-1K (capture off); (f) and (a) as in Task 041-35 (the step-log charge on the transaction's delta row and the
 finalizer at commit, the second run's shape); `f-none` (the carry with no quota charge, an ablation); `f-slot` and
 `a-slot` (the charge added, in the statement trigger, to one of 64 per-tenant rows taken `FOR UPDATE SKIP LOCKED`, never
 the usage row); (g) and `g-slot`. Every report's `COMMIT` was timed by the report hook (capture-off rows get a hook that
@@ -527,18 +527,18 @@ in (f), (a) and off-1K (about 1.2 ms per lock at 195 locks a second), and 68% in
 batch and its report). The row therefore caps one tenant at roughly 800 charging commits a second on this runner, half
 that with a batch per step; at 1 × 16 neither row reaches the cap.
 
-Recorded, no threshold: rounds 4 and 5 of the second job (D041-105) stopped with `complete: Unavailable` at 8 × 128; the
+Recorded, no threshold: rounds 4 and 5 of the second job (Decision 041-105) stopped with `complete: Unavailable` at 8 × 128; the
 benchmark's replicas acquire a connection with a 2-second timeout (`tests/support/engine.rs:764`), which a 2.1 s
 completion p99 (round 9's (f) at 8 × 128) can reach. Not checked further.
 
-## 2026-11-20 — The carry's cost, broken down (D041-107)
+## 2026-11-20 — The carry's cost, broken down (Decision 041-107)
 
 **Result: at 1 × 16 the carry's policy fences, stream lock and policy read cost nothing measurable (0.996 of the rate
 with capture off); writing the stream row costs 5.0% of the rate (+2.1 ms of completion p50); the ten line rows cost 2.2%
 more (+1.3 ms). How the lines are stored (no secondary index, no foreign key, one chunk row, an unlogged table) changes
 the rate by less than the noise (0.969 to 0.981 of the stream-only row against 0.978 for the design's rows) but changes
 the WAL: 7,874 bytes a commit for the design's rows, 6,980 without the secondary indexes, 5,280 as one chunk row.** Not a
-gate; the figures support D041-111.
+gate; the figures support Decision 041-111.
 
 Run 44741773762 at `5af7c9d2` on `perf/041-diag-cost`: four `ubuntu-latest` runners, each `step_log_carry_diag` with
 `SAGAT_PERF_DIAG_SET=cost`: three repetitions of eight rows at 1 × 16 (twelve paired blocks), every row with output `{}`
@@ -562,17 +562,17 @@ mark and its expiry. `expires_at` is a key of `step_log_streams_expiry_idx`, so 
 tuple and an entry in each of the table's five indexes that cover it, and it fires the table's guard trigger.
 
 The `-cold` rows: sixteen rows of (a) and (g) at 8 × 128 with empty pools all completed (no `Unavailable`, no
-`spike-failure-json`; rates 74 to 145 a second, completion p99 512 to 2,717 ms), so the cause of D041-105's rounds 4 and
-5 did not recur and stays unknown (D041-110). The servers' logs hold 1,075 `canceling statement due to lock timeout`
+`spike-failure-json`; rates 74 to 145 a second, completion p99 512 to 2,717 ms), so the cause of Decision 041-105's rounds 4 and
+5 did not recur and stays unknown (Decision 041-110). The servers' logs hold 1,075 `canceling statement due to lock timeout`
 errors (9 in shard 2, 1,066 in shard 3), every one a `COMMIT` of an ingest transaction (its 200 ms lock timeout) waiting
 on the tenant's `tenant_retained_usage` row in the finalizer (`INSERT … ON CONFLICT DO NOTHING` or `SELECT … FOR UPDATE`):
-at 8 × 128 the usage row turns batches away, which the leases of ADR-0097 remove.
+at 8 × 128 the usage row turns batches away, which the leases of Architecture decision 0097 remove.
 
-## 2026-11-20 — Hand mutations of the lease prototype (ADR-0097, D041-108, D041-111, D041-112)
+## 2026-11-20 — Hand mutations of the lease prototype (Architecture decision 0097, Decision 041-108, Decision 041-111, Decision 041-112)
 
 The prototype's tests, `tests/performance/scalability-ha/step_log_leases_tests.rs`, run by hand against a disposable
 PostgreSQL 18 with `pg_stat_statements` preloaded (`SAGAT_TEST_DATABASE_URL=… cargo test -p sagat-tests --test
-perf_scalability_ha --features perf-spike leases_tests`); all 17 pass as committed (D041-113). Each mutation below was applied by
+perf_scalability_ha --features perf-spike leases_tests`); all 17 pass as committed (Decision 041-113). Each mutation below was applied by
 hand to `step_log_spike.rs`, the tests run, the file restored and compared:
 
 | Mutation | Test that failed |
@@ -592,7 +592,7 @@ hand to `step_log_spike.rs`, the tests run, the file restored and compared:
 | R4 the carry's refill waits (no `NOWAIT`) | `a_carry_never_waits_for_the_usage_row` |
 | R5 the carry does not catch a refusal | `a_carry_refused_by_the_limit_records_its_mark_in_the_same_call` |
 | R6 a change of the limit reclaims nothing | `a_limit_lowered_above_the_usage_still_admits_what_fits` |
-| R7 the refill inserts the usage row before its `NOWAIT` lock (D041-113) | `a_carry_never_waits_for_the_usage_row` (its holder updates the row) |
+| R7 the refill inserts the usage row before its `NOWAIT` lock (Decision 041-113) | `a_carry_never_waits_for_the_usage_row` (its holder updates the row) |
 | R8 no fast path (the reservation always fails) | `only_a_carry_that_needs_a_refill_opens_a_subtransaction` |
 | R9 a refused long step's mark is not written (a first, weaker version survived: it changed only `last_sequence`; redone so that the stream is never found) | `a_long_steps_carry_refused_by_the_limit_records_its_mark_on_its_stream` |
 
@@ -600,15 +600,15 @@ The budget lines were derived before they were run and seen failing where the de
 insert derived as 6 nested statements ran 16 (one foreign-key check a line); a short step's carry derived as 22 ran 23
 (the stream's path check), then with the no-wait setting derived as 25 ran 24 (the new stream's path returned before a
 reset, which was removed), then with the fast path derived as 29 ran 27 (a function called in an `IF` or a `RETURN` is an
-expression, not a statement). Not covered by the prototype: the direct charge with all 256 leases held (T041-5, with a
-lowered cap), the privileges of ADR-0097 decision 1 (T041-5's runtime-role tests).
+expression, not a statement). Not covered by the prototype: the direct charge with all 256 leases held (Task 041-5, with a
+lowered cap), the privileges of Architecture decision 0097 decision 1 (Task 041-5's runtime-role tests).
 
 ## 2026-11-20 — Preview of the third shape at 3f1f0aba (not a gate)
 
 Run 44761982218 on `perf/041-diag-third` (the diagnosis's `third` set: off-1K, (a), off-{}, (f) and (g) at 1 × 16, three
 repetitions on each of four runners, twelve paired blocks, the step-log charge on the tenant's leases). The shape is the
 one of `3f1f0aba`: every carry ran its writes inside the `BEGIN … EXCEPTION` block (a subtransaction on every carrying
-report) and its refill inserted the usage row before its `NOWAIT` lock; D041-113 then gave the carry a fast path with no
+report) and its refill inserted the usage row before its `NOWAIT` lock; Decision 041-113 then gave the carry a fast path with no
 subtransaction, which this preview does not measure. Its first attempt (run 44753470534, `0b3f14b3`) stopped on the
 prototype's lease pick (`query returned more than one row`).
 
@@ -619,23 +619,23 @@ prototype's lease pick (`query returned more than one row`).
 | (g) / off-1K | 0.772 [0.714, 0.802] | +4.82 ms | +19.7 ms [+5.0, +45.4] |
 
 Against the second run's shape in run 44730444900 ((a) / off-1K 0.906, (f) / off-{} 0.893, (g) / off-1K 0.786): no gain at
-1 × 16, as T041-35's third-run text expected, with every carry paying a subtransaction here. (g)'s batch service time p99
+1 × 16, as Task 041-35's third-run text expected, with every carry paying a subtransaction here. (g)'s batch service time p99
 was 24.2 ms (median of rows) and its commits no longer waited on the usage row for their step-log charge.
 
-## 2026-11-20 — T041-35 third run, four hosted runners: not decided (no valid round)
+## 2026-11-20 — Task 041-35 third run, four hosted runners: not decided (no valid round)
 
 **Result: not decided. None of the twelve rounds is valid: every round answered more than 0.1% of the carries of at least
 one workload with something other than `written`, which voids it by the validity rule fixed before the first job. The
-gate values are recorded below as measured; they decide nothing.** T041-35 stays unticked; ADR-0097, ADR-0095 and
-O041-038/O041-040 stay as they are. The unwritten carries are not noise: the coordinating session classes them as a
-product defect to diagnose (D041-116, G041-025).
+gate values are recorded below as measured; they decide nothing.** Task 041-35 stays unticked; Architecture decision 0097, Architecture decision 0095 and
+Owner question 041-038/O041-040 stay as they are. The unwritten carries are not noise: the coordinating session classes them as a
+product defect to diagnose (Decision 041-116, Gap 041-025).
 
 Run 44766210424 of `.github/workflows/perf-spike.yml` at `8afb710f` (`SAGAT_PERF_STEP_LOG_CARRY_RUN=3`, the third shape of
-T041-35's text): four GitHub-hosted `ubuntu-latest` runners in parallel, three rounds each, then the `judge` over the
+Task 041-35's text): four GitHub-hosted `ubuntu-latest` runners in parallel, three rounds each, then the `judge` over the
 twelve in the fixed order (shard *s*, round *r* is round 3(*s* − 1) + *r*). Each runner: 4 logical cores, 16 GiB, release
 build; shard 1 on Intel Xeon 6975P-C, shard 2 on AMD EPYC 7763, shard 3 on AMD EPYC 9V45, shard 4 on AMD EPYC 9V74 (four
 CPU models, against two in the second run); PostgreSQL 18.7 in rounds 1 to 6 and 18.6 in rounds 7 to 12. Every round is
-quiet by the declared environment (D041-102). Every round ran to its end (no `complete: Unavailable`, no
+quiet by the declared environment (Decision 041-102). Every round ran to its end (no `complete: Unavailable`, no
 `spike-failure-json` line); the server's log of each round is kept in the shard's artifact.
 
 | Round | Shard / round | CPU | off-1K drift 1 × 16 / 8 × 128 | off-{} drift 1 × 16 / 8 × 128 | Valid | Why |
@@ -674,7 +674,7 @@ a workload (the harness of `8afb710f` counts a mark-only answer, `mark_only`, in
 The scenario grants the tenant the maximum `tenant_step_log_bytes`, so no carry can be refused by the limit, and with
 `p_records` 10,000 against at most 64 records no carry meets an attempt ceiling: the answers are the slow path's
 mark-only (`tenant_step_log_quota_held`, or the refill's `NOWAIT` on a held usage row, `55P03`), and possibly `neither` for a
-stream found final, which the harness cannot tell apart. G041-023 expected about 0.08% of `busy` mark-only answers; the
+stream found final, which the harness cannot tell apart. Gap 041-023 expected about 0.08% of `busy` mark-only answers; the
 measured rate is 0.06% to 21.17%. The ingests of (g) also met the usage row: the server logs show 30 `lock timeout`
 cancellations (the batch's 200 ms `lock_timeout`) in the refill's `FOR UPDATE` of `tenant_retained_usage` (rounds 7, 11
 and 12), answered as ticket refusals (0 to 6 a row).
@@ -715,31 +715,31 @@ section, not here.
 
 ### Reading
 
-Not decided, by the rule. What the run shows besides: the hot row is gone from the carry's commits (D041-106's cause), and
+Not decided, by the rule. What the run shows besides: the hot row is gone from the carry's commits (Decision 041-106's cause), and
 gate (4) at 1 × 16 is within its threshold in eight of twelve rounds; the leases' slow path answers a share of carries
 with a mark-only final mark while the tenant is far from its limit, a share that grows with load and was badly
-underestimated by G041-023; 8 × 128's (2b) is positive in nine of twelve rounds. The validity rule and the gates are
-unchanged (D041-116).
+underestimated by Gap 041-023; 8 × 128's (2b) is positive in nine of twelve rounds. The validity rule and the gates are
+unchanged (Decision 041-116).
 
-## 2026-11-20 — T041-35 fourth run, four hosted runners: FAIL at 1 × 16, pass at 8 × 128 (D041-122)
+## 2026-11-20 — Task 041-35 fourth run, four hosted runners: FAIL at 1 × 16, pass at 8 × 128 (Decision 041-122)
 
 **Result: FAIL by the rule.** At 1 × 16, gates (1), (2b) and (3) fail on the medians of the three rounds used; at
-8 × 128 all four gates pass; (4) passes at both sizes. Read by the declared rules (task T041-35, "Fourth run", as
-restated by decision D041-121):
+8 × 128 all four gates pass; (4) passes at both sizes. Read by the declared rules (Task 041-35, "Fourth run", as
+restated by Decision 041-121):
 - the 1 × 16 failures are the carry's known cost on that runner, reported for the owner with the environment question
-  (decision D041-109);
-- task T041-5 waits for the owner's answer;
-- gap G041-025 closes;
-- the busy loss of gap G041-026 was measured at 1 of 864,000 carries.
+  (Decision 041-109);
+- Task 041-5 waits for the owner's answer;
+- Gap 041-025 closes;
+- the busy loss of Gap 041-026 was measured at 1 of 864,000 carries.
 
-T041-35 stays unticked.
+Task 041-35 stays unticked.
 
 **The run.** Run 44834024933 of `.github/workflows/perf-spike.yml`, `SAGAT_PERF_STEP_LOG_CARRY_RUN=3`.
 - **Commit measured:** `77fcb33d`. It includes develop at `99992c70`, as declared. The branch later merged develop at
   `2f989c1e` (`3aa6e273`), which changed no `.rs`, `Cargo.toml` or `Cargo.lock` file, so the measured build's Rust tree
   is the branch's.
 - **Runners:** four GitHub-hosted `ubuntu-latest` runners of 4 logical cores, three rounds each, judged in the fixed
-  order of decision D041-104. CPUs: shard 1 Intel Xeon 6975P-C, shard 2 AMD EPYC 9V74, shards 3 and 4 AMD EPYC 9V45.
+  order of Decision 041-104. CPUs: shard 1 Intel Xeon 6975P-C, shard 2 AMD EPYC 9V74, shards 3 and 4 AMD EPYC 9V45.
 - **PostgreSQL:** 18.7 in rounds 1 to 3 and 10 to 12; 18.6 in rounds 4 to 9.
 - **Every round is quiet and ran to its end:** no `spike-failure-json` line, no carry call that raised, and every
   row's tagged count equal to its refill and mark-only carries.
@@ -768,8 +768,8 @@ No round is void by its carries. The rounds used are 1, 2 and 3, the first three
 
 ### Gate values, the eight valid rounds
 
-Added 2026-11-20 for SC-041-007's per-size criterion (decisions D041-126 and D041-135), from the judge's verdict
-artifact of run 44834024933 (`verdict.txt`), rounds in the fixed order of decision D041-104; rates as fractions, (2b) as
+Added 2026-11-20 for Success criterion 041-007's per-size criterion (Decision 041-126 and Decision 041-135), from the judge's verdict
+artifact of run 44834024933 (`verdict.txt`), rounds in the fixed order of Decision 041-104; rates as fractions, (2b) as
 milliseconds over the allowance, (4) as tickets.
 
 | Gate | Size | Round 1 | Round 2 | Round 3 | Round 4 | Round 6 | Round 7 | Round 9 | Round 11 |
@@ -783,16 +783,16 @@ milliseconds over the allowance, (4) as tickets.
 | (3) rate of (f) / off-{} | 8 × 128 | 0.9040 | 0.9228 | 0.9154 | 0.9739 | 0.9455 | 0.9296 | 0.8339 | 0.8936 |
 | (4) tickets of (g) | 8 × 128 | 5 | 5 | 5 | 4 | 4 | 4 | 5 | 5 |
 
-The worst valid round at 1 × 16, which SC-041-007's floor is set at: (1) 0.8046 (round 2), (2b) +29.03 ms (round
+The worst valid round at 1 × 16, which Success criterion 041-007's floor is set at: (1) 0.8046 (round 2), (2b) +29.03 ms (round
 11), (3) 0.8352 (round 11), (4) 10 tickets (rounds 4 and 6). At 8 × 128, where only gate (2b) has a floor
-(OD-2026-11-21-1, decision D041-136, added 2026-11-21): (2b) +112.86 ms (round 6), so the bar is +112.9 ms; the eight
+(Owner decision 2026-11-21-1, Decision 041-136, added 2026-11-21): (2b) +112.86 ms (round 6), so the bar is +112.9 ms; the eight
 valid rounds' medians are (1) (0.9053 + 0.9306) / 2 = 0.91795, (2b) (−2.19 + 6.30) / 2 = +2.06 ms, (3)
 (0.9154 + 0.9228) / 2 = 0.9191 and (4) 5 tickets. Gates (1) and (3) at 8 × 128 have floors too since the owner's
-answer "Derive them too" (OD-2026-11-21-8, decision D041-138, added 2026-11-21): (1) 0.8863 (round 11), bar at least
+answer "Derive them too" (Owner decision 2026-11-21-8, Decision 041-138, added 2026-11-21): (1) 0.8863 (round 11), bar at least
 88.6%, and (3) 0.8339 (round 9), bar at least 83.3%.
 
 Recorded besides, (a) over off-1K's p99 in percent: +31.9 / +36.9 / +35.2% at 1 × 16 and +4.6 / +9.5 / +6.5% at
-8 × 128 in the rounds used; in the eight valid rounds (added 2026-11-21 from `verdict.txt`, decision D041-138)
+8 × 128 in the rounds used; in the eight valid rounds (added 2026-11-21 from `verdict.txt`, Decision 041-138)
 +31.95 / +36.93 / +35.22 / −20.57 / +51.66 / +20.22 / +49.91 / +73.78% at 1 × 16 (median +36.1%) and
 +4.64 / +9.55 / +6.52 / −24.96 / +29.90 / +11.31 / +12.49 / +14.37% at 8 × 128 (median +10.4%), so the owner report's
 threshold is the worst valid round, +73.8% and +29.9%. Each figure below is the median of the three rounds used.
@@ -842,24 +842,24 @@ their pools and were not yet folded.
 
 ### Reading, by the declared rules
 
-- **Gates (1), (2b) and (3) failing at 1 × 16.** This is the carry's known cost on that runner. Decision D041-106
+- **Gates (1), (2b) and (3) failing at 1 × 16.** This is the carry's known cost on that runner. Decision 041-106
   measured capture with no quota charge at about 9% of the rate there. The (ii) figure shows the excess remains
   without the carry's own time. It is reported to the coordinating session, which takes the environment question to
-  the owner (decision D041-109). Task T041-5 waits for the owner's answer.
+  the owner (Decision 041-109). Task 041-5 waits for the owner's answer.
 - **8 × 128.** All four gates pass. (2b) passes at −17.0 ms; the declaration had expected it to be close (+56 ms against
   about 61 ms).
 - **Gate (4).** Within 10 at both sizes: 7 and 5 tickets.
-- **Gap G041-025** closes. In every round used, and in all twelve, the refills of (a) and (h) are within twice the
+- **Gap 041-025** closes. In every round used, and in all twelve, the refills of (a) and (h) are within twice the
   declared share, and no carry was answered `mark_only:quota` or `mark_only:held`.
-- **Gap G041-026** is measured, not closed: 1 `mark_only:busy` carry of 864,000 (0.00012%), 1 of 9,000 in its row
+- **Gap 041-026** is measured, not closed: 1 `mark_only:busy` carry of 864,000 (0.00012%), 1 of 9,000 in its row
   (0.011%), none in the rounds used. The regime is the one this run has: far from the limit, direct connections, and
-  the setup's leases standing in for the ensure. It goes to the owner with question O041-041.
-- **Owner questions.** ADR-0097 (question O041-042) and questions O041-040 and O041-041 go to the owner with this
-  record. ADR-0095 (question O041-038) waits for task T041-35 to pass (decision D041-115).
+  the setup's leases standing in for the ensure. It goes to the owner with Owner question 041-041.
+- **Owner questions.** Architecture decision 0097 (Owner question 041-042) and Owner question 041-040 and Owner question 041-041 go to the owner with this
+  record. Architecture decision 0095 (Owner question 041-038) waits for Task 041-35 to pass (Decision 041-115).
 
 ## 2026-11-20 — The unwritten carries of the third run, split by cause (diagnosis, not a gate)
 
-Two runs of the diagnosis's `split` set on `perf/041-diag-split` (D041-116): off-1K, (a), (f), (g) and (h) at 1 × 16,
+Two runs of the diagnosis's `split` set on `perf/041-diag-split` (Decision 041-116): off-1K, (a), (f), (g) and (h) at 1 × 16,
 then off-1K and (a) at 8 × 128 with the pools filled first and again without (`-cold`), three repetitions on each of four
 runners, twelve paired blocks, 108,000 carries a workload, the third shape of `8afb710f` with the carry's answer split by
 path and cause. Run 44783898911 at `06a80f61`; run 44793160071 at `22e75b1a`, which adds the carry's time by path and the
@@ -897,7 +897,7 @@ collisions persist. Most refills are collisions, not a lack of room.
 
 The fast path at 8 × 128 costs what the second run's carry cost (7.86 / 31.71 ms in run 44717007853); the 3.3% of carries
 on the slow path, near 95 ms at p99, sit in the top 1% and lift the carry's p99 to 38.3 ms and (a)'s completion p99 with
-it. Filling the pools first (D041-110) is not the cause: off-1K `-cold` against off-1K, rate 1.011 and 0.980, p99 −20.2
+it. Filling the pools first (Decision 041-110) is not the cause: off-1K `-cold` against off-1K, rate 1.011 and 0.980, p99 −20.2
 and −2.7 ms; (a) − off-1K p99 +72.7 ms warm and +67.1 ms cold in the first run, +44.4 and +85.0 ms in the second, no
 consistent sign. The second run's pass at 8 × 128 also rested on its three used rounds: over all its rounds the median of
 (a) − off-1K p99 was already +56.3 ms [−221, +712].
@@ -905,9 +905,9 @@ consistent sign. The second run's pass at 8 × 128 also rested on its three used
 Paired at 1 × 16 (medians of 12; first / second run): (a) / off-1K rate 0.902 / 0.890, p99 +10.6 / +8.8 ms; (f) / off-1K
 0.931 / 0.924; (g) / off-1K 0.773 / 0.750; (h) / off-1K 0.838 / 0.802.
 
-## 2026-11-20 — Hand mutations of the writer-owned leases (D041-117, D041-118)
+## 2026-11-20 — Hand mutations of the writer-owned leases (Decision 041-117, Decision 041-118)
 
-The prototype of D041-117 (`step_log_spike::install_leases`, one lease per tenant and backend, a refill that waits for
+The prototype of Decision 041-117 (`step_log_spike::install_leases`, one lease per tenant and backend, a refill that waits for
 the usage row at most *b*) and its tests in `step_log_leases_tests.rs`. Before the change ten of the new or rewritten
 tests failed on the shared-pool prototype (`each_writer_…`, `a_carry_whose_refill_meets_a_held_usage_row_waits_and_writes`,
 `a_completion_holding_the_usage_row_…`, `an_ingest_refill_and_a_carry_refill_…`, `a_release_and_a_limit_change_…`,
@@ -927,10 +927,10 @@ the lease tests run, and the file restored:
 | Mutation 7: the idle reclaim takes leases not idle | `the_idle_reclaim_folds_and_deletes_only_leases_idle_past_the_interval` |
 | Mutation 8: the writer's own room stays leased on its refill | `a_charge_with_a_free_lease_…_a_refill_alone_waits_for_it` |
 
-The fast path's budget line moved from 27 to 26 nested statements: D041-117 removed the carry's no-wait setting (seen
+The fast path's budget line moved from 27 to 26 nested statements: Decision 041-117 removed the carry's no-wait setting (seen
 failing at 26 against the 27 left unchanged, then derived as the function's four statements).
 
-Then, for decision D041-119 (the ensure before a report, the fallback refill bounded by 200 ms, the busy answer), on
+Then, for Decision 041-119 (the ensure before a report, the fallback refill bounded by 200 ms, the busy answer), on
 commit `fffc8446`, each mutation applied by hand, the lease tests run (30), and the file restored:
 
 | Mutation | Tests that failed |
@@ -946,7 +946,7 @@ commit `fffc8446`, each mutation applied by hand, the lease tests run (30), and 
 These tests were written with the prototype's change in the same sitting, not before it; each is shown to bite by its
 mutation above. The whole performance test binary passes (46 tests, 10 ignored benchmarks).
 
-Then, for decision D041-120 (the bounded ensure, the ended-backend reclaim, the carry with nothing to charge, a caller's
+Then, for Decision 041-120 (the bounded ensure, the ended-backend reclaim, the carry with nothing to charge, a caller's
 lower lock timeout kept), on commit `9361a112`, each mutation applied by hand as one exact replacement in
 `step_log_spike.rs`, the lease tests run (34), and the file restored. Before them the lease tests passed on that commit
 (34 passed, the staged tests' budget replaced by 300 s); after the last restore, a fresh build passed them again (34
@@ -963,7 +963,7 @@ passed).
 
 Each of the six failed only its named test (33 of the 34 passed under each).
 
-Then, for decision D041-121 (the answers to the second re-reads), each fix seen failing before it was made:
+Then, for Decision 041-121 (the answers to the second re-reads), each fix seen failing before it was made:
 
 - **The fourth run's setup on a full pool.** `the_setup_lease_fills_a_full_pool_and_folds_ended_leases` (not ignored)
   runs the setup on a pool of two connections after an ended backend's lease. On the code of `9361a112` it failed:
@@ -979,7 +979,7 @@ Then, for decision D041-121 (the answers to the second re-reads), each fix seen 
   bounded ensure that waited answered `busy` within its budget and still passed). Under the mutation that test fails
   ("an ensure with room answers from the lease, without the usage row"), and so does
   `the_ensure_answers_without_raising`; 33 of the 35 lease tests passed.
-- **Refilling reports named apart** (point 9 of decision D041-121, after the confirmation re-reads):
+- **Refilling reports named apart** (point 9 of Decision 041-121, after the confirmation re-reads):
   `only_a_carry_that_needs_a_refill_opens_a_subtransaction` now also checks the report's `application_name` after a
   refilling carry and after a fast-path one. Before the change it failed ("x" against "x:refill"); with the slow path
   naming the report `<application>:refill` for the rest of its transaction it passes. The judge was run on synthetic
@@ -996,15 +996,15 @@ Then, for decision D041-121 (the answers to the second re-reads), each fix seen 
   change. The lease tests are run by hand (they need `--features perf-spike` and a database); the gate job builds the
   binary and runs only the rounds. After the restore a fresh build passed the whole performance test binary (51 tests, 10 ignored benchmarks).
 
-## 2026-11-21 — The busy loss leaves the ceiling set in the domain (task T041-4, decision D041-129)
+## 2026-11-21 — The busy loss leaves the ceiling set in the domain (Task 041-4, Decision 041-129)
 
-The planned contract had moved the busy loss out of `StepLogStream.ceiling` into `notStoredReason` (decision D041-129)
+The planned contract had moved the busy loss out of `StepLogStream.ceiling` into `notStoredReason` (Decision 041-129)
 while the domain still listed `CeilingReason::TenantQuotaBusy`, so `the_contracts_ceiling_reasons_are_the_domains`
 (`contract_platform_foundation`) failed in CI at `4b8c64e6`: the contract's {`attempt_bytes`, `attempt_records`,
-`tenant_quota`} against the domain's four. This part of task T041-4 is built now, so that the contract and the domain
+`tenant_quota`} against the domain's four. This part of Task 041-4 is built now, so that the contract and the domain
 agree in one commit: `CeilingReason` loses `TenantQuotaBusy`, and the domain gains `NotStoredReason` (`service_busy`)
 with `ALL`, `as_str` and `parse`; the fitness file gains `the_contracts_not_stored_reasons_are_the_domains`. The rest of
-task T041-4 (`DropReason`, `validate_carry`, the quota resources) is built with that task.
+Task 041-4 (`DropReason`, `validate_carry`, the quota resources) is built with that task.
 
 - `cargo test -p sagat-tests --test contract_platform_foundation --locked`: 32 passed, 0 failed (2026-11-21).
 - Hand mutation: `ServiceBusy`'s name changed to `tenant_quota_busy`; `the_contracts_not_stored_reasons_are_the_domains`

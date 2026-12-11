@@ -28,7 +28,7 @@ activities per run) reached 1,513 transitions per second on 2026-10-11 at `9092a
 `develop` `ed11d044` on the same machine, it reached 368. Pull request 203 removed two advisory-lock
 mutexes (the namespace secrets lock in the worker's authority check and the per-activity admission
 lock) and the figure rose to 763, with the machine busier than in October. It is still half. What
-changed between the two commits is not attributed yet; the claim path itself did not (G246).
+changed between the two commits is not attributed yet; the claim path itself did not (Gap 246).
 
 **Without concurrency** (`work_budget.rs`, pull request 205, now in `tests/integration/claim-transition-efficiency/`, on the
 tree of pull request 203): a poll that leases one step is 46 statements in 2 transactions and writes 6
@@ -67,34 +67,34 @@ The counts above do not depend on the machine's load; the rates do, and are stat
 
 ## Requirements
 
-- **FR-038-001** A test MUST fail when the statements, the transactions or the rows written by a lease
+- **Requirement 038-001** A test MUST fail when the statements, the transactions or the rows written by a lease
   or by a completion of a fixed workflow shape, run by one worker with nothing racing, differ from a
   recorded budget. The budget MUST change in the change that moves it. Three kinds of statement stay
   separate whatever the budget: the clock read after the run lock, the clock read after the session
   lock, and a count read after the advisory lock that guards it.
-- **FR-038-002** A probed candidate that has no step the session can lease MUST cost at most one
+- **Requirement 038-002** A probed candidate that has no step the session can lease MUST cost at most one
   statement after the run lock is granted, and no projection load.
-- **FR-038-003** A poll MUST stop at the first candidate that proves the session can take nothing more.
-- **FR-038-004** Concurrent pollers MUST NOT all try the fetched window in the same order. The order a
+- **Requirement 038-003** A poll MUST stop at the first candidate that proves the session can take nothing more.
+- **Requirement 038-004** Concurrent pollers MUST NOT all try the fetched window in the same order. The order a
   poll tries it in is a preference derived from a value the server holds and the client does not choose
   per request; it never removes a candidate. A lone poller MUST be served in `ready_at`
   order, and every poll MUST still have the oldest ready step of each of its activities in its window.
-- **FR-038-005** A command MUST NOT run a projection load for a kind of state its run cannot have. The
+- **Requirement 038-005** A command MUST NOT run a projection load for a kind of state its run cannot have. The
   decision MUST come from a fact that is true by construction and checked by a test; when it is unknown
   everything is loaded. It MUST NOT skip a lock, the chain lookup, an authority, quota or capacity read,
   the protocol check or the secrets of a step.
-- **FR-038-006** A transition MUST NOT rewrite a step's `node_kind` when the kind read under the run
+- **Requirement 038-006** A transition MUST NOT rewrite a step's `node_kind` when the kind read under the run
   lock already equals the definition's. A `legacyControl` row MUST still be upgraded once, and any other
   difference, or a missing row, MUST still be refused as corruption, on the root and on the scoped path.
-- **FR-038-007** The claim path MUST count candidates fetched, candidates probed, runs loaded and leases
+- **Requirement 038-007** The claim path MUST count candidates fetched, candidates probed, runs loaded and leases
   granted, as metrics whose only labels are closed enumerations (no tenant, namespace, activity,
   session, worker, pool or run).
-- **FR-038-008** The budget target MUST run on a pull request that changes the hot path, not only on one
+- **Requirement 038-008** The budget target MUST run on a pull request that changes the hot path, not only on one
   that changes the test.
-- **SC-038-001** With a backlog at least as large as the demand, runs loaded per lease fall from 7.5 to
-  at most 1.5 and candidates probed per lease from 33.5 to at most 4, measured by FR-038-007's counters
+- **Success criterion 038-001** With a backlog at least as large as the demand, runs loaded per lease fall from 7.5 to
+  at most 1.5 and candidates probed per lease from 33.5 to at most 4, measured by Requirement 038-007's counters
   in a test that holds K pollers at a barrier on one window.
-- **SC-038-002** On a machine whose load average is at most the October report's, with its PostgreSQL
+- **Success criterion 038-002** On a machine whose load average is at most the October report's, with its PostgreSQL
   version and configuration, the row "1 API replica, 16 workers" of the transitions table is at least
   1,513 transitions per second, and the row "8 replicas, 128 workers" is not below the row "1 replica,
   128 workers".
@@ -113,12 +113,12 @@ The counts above do not depend on the machine's load; the rates do, and are stat
 - No change of the journal, of the transaction boundary (one claim transaction per run, a lease
   returned only after its own commit) or of the lock order of `docs/architecture/execution-semantics.md`.
   No row lock in the candidate scan, and never more than one run per claim transaction: either would
-  need an ADR refining ADR-0030 and ADR-0078.
+  need an ADR refining Architecture decision 0030 and Architecture decision 0078.
 - **The authority and session checks are not changed.** The membership row lock is what a revocation
   typed as SQL waits for, and the session row lock held to commit is the only claim-time fence of a root
-  claim and what keeps `max_inflight` exact. If T038-2 names them as the contended rows, that is a
+  claim and what keeps `max_inflight` exact. If Task 038-2 names them as the contended rows, that is a
   design of its own, with an ADR and the security review first.
-- **The start of a run is not changed.** Sharing the active-run admission lock diverges from ADR-0020
+- **The start of a run is not changed.** Sharing the active-run admission lock diverges from Architecture decision 0020
   decision 9, and its margin needs a bound the database enforces on concurrent starters. A design of
   its own.
 - No second database, cell or partitioning; no push dispatch or hint subscription (feature 019); no
@@ -126,22 +126,22 @@ The counts above do not depend on the machine's load; the rates do, and are stat
 
 ## Open Questions
 
-- What the contended rows are with eight replicas (T038-2). The answer may make a follow-up design the
+- What the contended rows are with eight replicas (Task 038-2). The answer may make a follow-up design the
   larger gain.
 - Whether statement counts are the same on PostgreSQL 16, which CI uses, as on 18.6, where the budget
   was recorded.
 
 ## Owner decisions needed
 
-Both answered on 2026-11-12 (OD-2026-11-12-3 and OD-2026-11-12-4, `docs/project/owner-decisions.md`), as recommended:
+Both answered on 2026-11-12 (Owner decision 2026-11-12-3 and Owner decision 2026-11-12-4, `docs/project/owner-decisions.md`), as recommended:
 
-- Whether a poll may try its window in an order other than oldest-first, within FR-038-004's limits.
+- Whether a poll may try its window in an order other than oldest-first, within Requirement 038-004's limits.
   `tests/contract/sdk-conformance/scenarios/signals-and-events.json` says a worker is leased its tasks
-  in the order they became ready, which FR-038-004 keeps for a lone poller only. No requirement of
-  feature 002 or 010 promises more. Gates T038-8.
-- Whether the budget target may run on pull requests that change the hot-path files (FR-038-008). It
+  in the order they became ready, which Requirement 038-004 keeps for a lone poller only. No requirement of
+  feature 002 or 010 promises more. Gates Task 038-8.
+- Whether the budget target may run on pull requests that change the hot-path files (Requirement 038-008). It
   widens what the 2026-11-04 rule runs on a pull request (a suite runs only when its own files change),
-  by one target of about a second. Gates T038-10.
+  by one target of about a second. Gates Task 038-10.
 
 ## Critical User Journeys (CUJs)
 
@@ -170,7 +170,7 @@ Both answered on 2026-11-12 (OD-2026-11-12-3 and OD-2026-11-12-4, `docs/project/
 
 Statements stay in `crates/infra-postgres`, the claim loop in `crates/application`, the tests in
 `tests/integration/durable-execution`. The claim's lock sequence is unchanged; the design writes it down
-where it adds a statement (FR-038-002), as ADR-0078's open item asks.
+where it adds a statement (Requirement 038-002), as Architecture decision 0078's open item asks.
 
 1. **Budget** (built, pull request 205). One worker, one run at a time, equality on top-level statement
    counts, transactions and rows written, with the statements listed on failure. To add: a reading of
@@ -180,28 +180,28 @@ where it adds a statement (FR-038-002), as ADR-0078's open item asks.
    and of a completion that were added since. Sample `pg_locks` joined to `pg_stat_activity`, with
    relation and tuple, in the eight-replica configuration and name the rows. Both go to
    `docs/specs/038-claim-transition-efficiency/research.md`.
-3. **Counters** (FR-038-007), before the herd is touched, because its test reads them.
+3. **Counters** (Requirement 038-007), before the herd is touched, because its test reads them.
 4. **Herd test.** K sessions fetch the same window and are held at a barrier before they claim; the test
    asserts the counters' worst case, first at today's values.
-5. **Stop at capacity** (FR-038-003). The claim tells "the run is locked" from "the session can take
+5. **Stop at capacity** (Requirement 038-003). The claim tells "the run is locked" from "the session can take
    nothing more"; the poll ends on the second.
-6. **Cheap drop** (FR-038-002). Built as the claim's run read (`RunStore::begin_claim`): the row is returned only with a
+6. **Cheap drop** (Requirement 038-002). Built as the claim's run read (`RunStore::begin_claim`): the row is returned only with a
    ready root step of an activity the session serves, so a run with nothing for the session is dropped without loading.
    A scoped candidate is still opened to find out. The plan was: After the run lock and before the load, one indexed `EXISTS` for a ready
    step of the session's activities in that run. The step rows are read again under the lock as today.
-7. **`node_kind`** (FR-038-006). The kind is already read with the step rows (`stored_node_kind`); the
+7. **`node_kind`** (Requirement 038-006). The kind is already read with the step rows (`stored_node_kind`); the
    write is skipped when it equals the definition's, in `ensure_node_kind` and `ensure_path_node_kind`.
-8. **Projection loads** (FR-038-005). One domain predicate per kind, from the pinned definition where
+8. **Projection loads** (Requirement 038-005). One domain predicate per kind, from the pinned definition where
    the kind follows from it, and a property test that no row of a kind exists for a run the predicate
    excludes, operator commands, cancellation and timeouts included. A kind whose rows can come from
    elsewhere (a parent, a legacy row, a continuation policy) is always loaded.
-9. **Window order** (FR-038-004). The application tries the fetched window from an offset, wrapping, so
+9. **Window order** (Requirement 038-004). The application tries the fetched window from an offset, wrapping, so
    no candidate is removed; the scan and its `ready_at` order are unchanged. The offset is the poll's turn
    among the polls of its namespace in flight in the process, times what each asks for: a poll alone has
    turn 0 and keeps the oldest-first order, which an offset from the session's id would not (it would
    start a lone worker anywhere). The turn is per process, so polls in different API replicas can still
    collide. Fetching again after k consecutive skipped candidates is not built.
-10. **Selector rule** (FR-038-008) in `scripts/select-test-targets.py`, with a negative fixture. The budget tests move to a
+10. **Selector rule** (Requirement 038-008) in `scripts/select-test-targets.py`, with a negative fixture. The budget tests move to a
     target of their own, `integration_claim_transition_efficiency`, so that what such a pull request runs is the budget and
     not a five-minute suite; the rule needs constitution 4.4.0 (CI gates).
 
@@ -226,7 +226,7 @@ Each step is its own pull request and moves the budget or the counters' bound it
 | III. External effects are at-least-once; sagas compensate | Pass | The lease grant is unchanged; a compensation is claimed by the same path |
 | IV. Compatibility is versioned and pinned | Pass | No schema, protocol or lock change, so old and new binaries run together |
 | V. Code, tenant boundary and secrets are isolated | Pass | The authority and session checks are untouched (Non-Goals); NFR-038-SEC |
-| VI. Observability and audit are part of the feature | Pass | FR-038-007 |
+| VI. Observability and audit are part of the feature | Pass | Requirement 038-007 |
 | VII. Events are redeliverable; inbox and outbox are the contract | n/a | Not touched |
 | VIII. Failure is tested and contracts are verified, honestly | Pass | Each test is seen failing first (a hand mutation where the budget starts at today's value); races with barriers |
 | Delivery Constraints | Pass | Single region, one primary |
@@ -254,7 +254,7 @@ Each step is its own pull request and moves the budget or the counters' bound it
 
 ## Non-Functional Requirements
 
-- **NFR-038-PERF** SC-038-001 by test; SC-038-002 by the benchmark, with the machine, its load and the
+- **NFR-038-PERF** Success criterion 038-001 by test; Success criterion 038-002 by the benchmark, with the machine, its load and the
   PostgreSQL configuration stated, appended to the report as a dated section beside October's.
 - **NFR-038-SEC** as above.
 
@@ -262,30 +262,30 @@ Each step is its own pull request and moves the budget or the counters' bound it
 
 ## Detailed Implementation Plan
 
-- [ ] T038-1 Budget the work of a lease and of a completion, one worker, equality, statements listed on failure.
-  Refs: FR-038-001
-- [ ] T038-2 Attribute the regression since `9092aa1` and name the contended rows with eight replicas.
-  Refs: SC-038-002
-- [ ] T038-3 Count candidates fetched, probed, runs loaded and leases, with the telemetry test.
-  Refs: FR-038-007
-- [ ] T038-4 Add the barrier test of K pollers on one window, at today's counters.
-  Refs: SC-038-001
-- [ ] T038-5 End a poll at the first candidate that proves the session can take nothing more.
-  Refs: FR-038-003
-- [ ] T038-6 Drop a candidate with nothing to lease for one statement after the run lock.
-  Refs: FR-038-002, SC-038-001
-- [ ] T038-7 Skip the `node_kind` write when the kind read already matches, on both paths.
-  Refs: FR-038-006
-- [ ] T038-8 Try the window from a per-session offset and fetch again after k skips.
-  Refs: FR-038-004, SC-038-001
-  Owner-gate: OD-2026-11-12-3
-- [ ] T038-9 Skip projection loads by a domain predicate with its property test.
-  Refs: FR-038-005
-- [ ] T038-10 Select the budget target on pull requests that change the hot-path files.
-  Refs: FR-038-008
-  Owner-gate: OD-2026-11-12-4
-- [ ] T038-11 Run the transitions scenario on a quiet machine and append the dated section to the report.
-  Refs: SC-038-002, NFR-038-PERF
+- [ ] Task 038-1 Budget the work of a lease and of a completion, one worker, equality, statements listed on failure.
+  Refs: Requirement 038-001
+- [ ] Task 038-2 Attribute the regression since `9092aa1` and name the contended rows with eight replicas.
+  Refs: Success criterion 038-002
+- [ ] Task 038-3 Count candidates fetched, probed, runs loaded and leases, with the telemetry test.
+  Refs: Requirement 038-007
+- [ ] Task 038-4 Add the barrier test of K pollers on one window, at today's counters.
+  Refs: Success criterion 038-001
+- [ ] Task 038-5 End a poll at the first candidate that proves the session can take nothing more.
+  Refs: Requirement 038-003
+- [ ] Task 038-6 Drop a candidate with nothing to lease for one statement after the run lock.
+  Refs: Requirement 038-002, Success criterion 038-001
+- [ ] Task 038-7 Skip the `node_kind` write when the kind read already matches, on both paths.
+  Refs: Requirement 038-006
+- [ ] Task 038-8 Try the window from a per-session offset and fetch again after k skips.
+  Refs: Requirement 038-004, Success criterion 038-001
+  Owner-gate: Owner decision 2026-11-12-3
+- [ ] Task 038-9 Skip projection loads by a domain predicate with its property test.
+  Refs: Requirement 038-005
+- [ ] Task 038-10 Select the budget target on pull requests that change the hot-path files.
+  Refs: Requirement 038-008
+  Owner-gate: Owner decision 2026-11-12-4
+- [ ] Task 038-11 Run the transitions scenario on a quiet machine and append the dated section to the report.
+  Refs: Success criterion 038-002, NFR-038-PERF
 
 #### Follow-up tasks
 
@@ -294,8 +294,8 @@ None yet.
 ### Verification Plan
 
 Each pull request runs `integration_durable_execution` (also as the runtime role), the suites of what it
-touches, `cargo clippy --workspace --all-targets --locked -- -D warnings` and the three checkers; T038-5,
-T038-6 and T038-8 add the fault suites of features 002 and 010 and the SDK conformance scenario
+touches, `cargo clippy --workspace --all-targets --locked -- -D warnings` and the three checkers; Task 038-5,
+Task 038-6 and Task 038-8 add the fault suites of features 002 and 010 and the SDK conformance scenario
 `signals-and-events`. These guards pass unmodified: in `concurrency.rs`,
 `session_replacement_revalidates_the_token_and_lowered_limit_at_the_claim_fence`,
 `a_worker_never_holds_more_tasks_than_it_declared`,
@@ -303,5 +303,5 @@ T038-6 and T038-8 add the fault suites of features 002 and 010 and the SDK confo
 `concurrent_pollers_never_overshoot_an_activity_quota`; in `hardening.rs`,
 `a_run_that_cannot_be_leased_does_not_keep_the_others_from_a_worker`; in `activity_locking.rs`,
 `a_revocation_waits_for_a_report_that_checked_and_stops_the_next_one` and
-`opposite_node_activity_orders_do_not_abort_a_concurrent_claim`. T038-11 states the machine, its load and
+`opposite_node_activity_orders_do_not_abort_a_concurrent_claim`. Task 038-11 states the machine, its load and
 the PostgreSQL configuration.

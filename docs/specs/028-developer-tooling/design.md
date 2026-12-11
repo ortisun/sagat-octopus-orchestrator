@@ -12,7 +12,7 @@ summary: "How feature 028 is built, implementation plan — 028 developer toolin
 Status: Proposed — not started.
 
 **Spec:** [spec.md](spec.md) · **Research:** [research.md](research.md) · **Data model:** [data-model.md](data-model.md) ·
-**Contracts:** [contracts/](contracts/) · **Decision:** [ADR-0063](../../adr/ADR-0063-only-a-test-deployment-moves-workflow-time.md) (Proposed)
+**Contracts:** [contracts/](contracts/) · **Decision:** [Architecture decision 0063](../../adr/ADR-0063-only-a-test-deployment-moves-workflow-time.md) (Proposed)
 
 ## Summary
 
@@ -63,9 +63,9 @@ catalog imported as drafts.
 
 `scripts/check-architecture.py` gains two rules: no package except `apps/test-server` and `tests` may depend on
 `sagat-infra-testing`, and no package except `tests` may depend on `sagat-test-server`. No shared crate gains a cargo
-feature for testing (D1408). `scripts/check-production-image.py` (CI) fails when `infra/docker/Dockerfile`'s
+feature for testing (Decision 1408). `scripts/check-production-image.py` (CI) fails when `infra/docker/Dockerfile`'s
 `cargo build -p` list or a `COPY --from=builder` line names the test server, or when
-`cargo tree -p sagat-control-plane -p sagat-execution-engine` contains `sagat-infra-testing` (FR-028-002).
+`cargo tree -p sagat-control-plane -p sagat-execution-engine` contains `sagat-infra-testing` (Requirement 028-002).
 
 ## Workflow time and the test server
 
@@ -75,7 +75,7 @@ feature for testing (D1408). `scripts/check-production-image.py` (CI) fails when
    bodies of SQL functions in `pg_proc` (43 definitions in the migrations). A lint over `crates/infra-postgres/src`
    fails when `now()`, `clock_timestamp()`, `statement_timestamp()` or `transaction_timestamp()` is compared with or
    assigned to a `workflow_due` or `workflow_record` column, and on a predicate that compares columns of different
-   classes (G1405: lint plus review). The rule for "now": a due check, a lag metric or a retention age over a
+   classes (Gap 1405: lint plus review). The rule for "now": a due check, a lag metric or a retention age over a
    workflow-class column uses workflow now — the scheduler-lag query of `operations.rs` (timers, waits, retries, run
    deadlines) and the telemetry purge of `telemetry.rs` over `runs.finished_at`; lease lag, `script_test_runs`
    retention (`maintenance.rs`), the telemetry projector's own lag (`behind_since`) and every job, window and
@@ -87,7 +87,7 @@ feature for testing (D1408). `scripts/check-production-image.py` (CI) fails when
    never used for one decision, so in production the two values are equal by construction (an equality test at offset
    zero proves it). The domain receives `WorkflowInstant` for timers, deadlines, retry release, loop delays, approvals,
    chain deadlines and journal instants, and `InfrastructureInstant` for leases. Candidate selection bounds
-   workflow-due predicates with `sagat_workflow_from(now())`; the ADR-0020 test that refuses `clock_timestamp()` in pass
+   workflow-due predicates with `sagat_workflow_from(now())`; the Architecture decision 0020 test that refuses `clock_timestamp()` in pass
    files is extended to refuse a bare `now()` against a workflow-due column. Plan-equality tests
    (`EXPLAIN (FORMAT JSON)` of every pass query before/after) prove inlining.
 3. **Test deployment.** `apps/test-server` refuses unless `SAGAT_ENV=dev`; creates (or accepts) a database with no
@@ -128,7 +128,7 @@ feature for testing (D1408). `scripts/check-production-image.py` (CI) fails when
   and enters its retry loop; the answer passes the converter and then the chain in reverse.
 - Worker: `interceptExecute(task, next)`, `interceptHeartbeat(beat, next)` (metadata only), `interceptReport(report,
   next)`; 031's converter decodes the step document before `execute` and encodes the output after the report chain has
-  observed it. Exceptions follow FR-028-023. No payload-transforming hook exists in this feature (decision C5). Contract: [contracts/sdk-interceptors.md](contracts/sdk-interceptors.md).
+  observed it. Exceptions follow Requirement 028-023. No payload-transforming hook exists in this feature (decision C5). Contract: [contracts/sdk-interceptors.md](contracts/sdk-interceptors.md).
 - Test environment and activity test context: [contracts/test-environment-sdk.md](contracts/test-environment-sdk.md).
   No protobuf change; the worker protocol stays at its current minor.
 
@@ -154,7 +154,7 @@ messages and CSP: [contracts/vscode-extension.md](contracts/vscode-extension.md)
 ## Git sync
 
 - **Export.** `crates/infra-postgres/src/versioning.rs` inserts the `git_sync_exports` row and marks older pending rows
-  of the same workflow `SUPERSEDED` inside the ADR-0018 transaction when the namespace has an `ACTIVE` binding. The
+  of the same workflow `SUPERSEDED` inside the Architecture decision 0018 transaction when the namespace has an `ACTIVE` binding. The
   engine's export loop claims a row (lease, attempt fence), resolves credentials (secret service, OpenBao), mints the
   token (GitHub: RS256 assertion → installation token restricted to the repository; GitLab: the stored token), reads the
   tracked head, and renders the active document (canonical JSON from `sagat-infra-ir`) plus the manifest updated in
@@ -169,18 +169,18 @@ messages and CSP: [contracts/vscode-extension.md](contracts/vscode-extension.md)
   `apps/cli/src/manifest.rs` into `crates/domain/src/manifest.rs` and `crates/infra-ir/src/manifest.rs`: closed schema,
   paths below the directory, no links — file modes are read from the tree) and each listed
   document within the ceilings, computes digests, and applies `gitsync::decide` per workflow in its own transaction.
-- **Head reconciliation** (leased singleton per shard set, like ADR-0017's monitor) enqueues an import when the head
+- **Head reconciliation** (leased singleton per shard set, like Architecture decision 0017's monitor) enqueues an import when the head
   differs from the last imported commit, every `reconcileIntervalSeconds`.
 - **Review verification.** The probe (and each import with `DRAFT_AND_REQUEST`) reads whether the tracked branch
   requires at least one approving review: GitHub's rules for a branch (`GET /repos/{owner}/{repo}/rules/branches/{branch}`,
   `pull_request.required_approving_review_count`) or classic branch protection; GitLab's merge-request approval rules
   (Premium and Ultimate tiers). Without a positive answer the import opens no request and reports
   `GIT_REVIEW_NOT_VERIFIED`. Publication of a draft last saved by `system:git-sync` counts the namespace's required
-  approvals plus one (at least one), in the ADR-0018 publication transaction; the request shows the unverified commit
-  author and committer (research D1432).
+  approvals plus one (at least one), in the Architecture decision 0018 publication transaction; the request shows the unverified commit
+  author and committer (research Decision 1432).
 - **Placement.** The synchronizer runs in the engine and sends only platform-defined content (the 011 manifest and
   canonical documents) through `crates/infra-egress` with that binding's credential: category (b) of coordinator
-  decision C3, recorded by feature 021 in ADR-0055. A refused destination is `GIT_DESTINATION_DENIED`.
+  decision C3, recorded by feature 021 in Architecture decision 0055. A refused destination is `GIT_DESTINATION_DENIED`.
 - REST: [contracts/git-sync.openapi.yaml](contracts/git-sync.openapi.yaml).
 
 ## Template hub
@@ -188,7 +188,7 @@ messages and CSP: [contracts/vscode-extension.md](contracts/vscode-extension.md)
 The control plane loads the release-bundled index at start and, for each operator-configured index
 (`SAGAT_TEMPLATE_INDEXES`: id, HTTPS URL, pinned keys, optional `minimumVersion`), refreshes through the egress guard
 on a schedule. Without `minimumVersion` the first refresh of a fresh deployment trusts the first unexpired index it
-sees (G1410). Refresh and
+sees (Gap 1410). Refresh and
 import both verify (`crates/domain/src/templates.rs` rules, `ring` Ed25519). Import validates with the IR codec (or
 the script source rules of feature 005), creates the draft with the existing create paths and provenance in one
 transaction. REST: [contracts/templates.openapi.yaml](contracts/templates.openapi.yaml); index:
@@ -200,7 +200,7 @@ transaction. REST: [contracts/templates.openapi.yaml](contracts/templates.openap
 |---|---|---|
 | Clock advance (one stop) | clock row (offset, epoch), advance history row, audit `testing.clock.advanced` | quiescence polling; the passes (their own existing transactions) |
 | History replay | audit `testing.history.replayed` | decoding, folding, comparison (pure) |
-| Activation (publish, promote, rollback, activate) in a bound namespace | ADR-0018 records + `git_sync_exports` row + older pending rows `SUPERSEDED` + document status `EXPORT_PENDING` | nothing about the provider |
+| Activation (publish, promote, rollback, activate) in a bound namespace | Architecture decision 0018 records + `git_sync_exports` row + older pending rows `SUPERSEDED` + document status `EXPORT_PENDING` | nothing about the provider |
 | Export claim | state `LEASED`, attempt + 1, lease token hash, infrastructure expiry | credential resolution, provider calls |
 | Export record | lease/attempt fence check, export state and provider ids, document base digest/commit/status, audit, binding health counters | — |
 | Webhook admission | receipt (dedupe), import enqueue/coalesce | rate limits, then secret resolution (cached ≤ 60 s) and signature verification (before) |
@@ -236,7 +236,7 @@ defines the check and maps it to the admin and developer roles of its own tenant
 `404 ROUTE_NOT_FOUND` for the paths. Every check runs against current membership; foreign resources are opaque
 `NOT_FOUND`; denials use the existing restricted denial audit. Imported drafts are written by the reserved actor
 `system:git-sync`; their publication needs the namespace's approvals plus one and, for requests opened by import,
-verified branch review (the stated weakening of ADR-0018 decision 4 and its compensation, research D1432).
+verified branch review (the stated weakening of Architecture decision 0018 decision 4 and its compensation, research Decision 1432).
 
 ## Finite ceilings
 
@@ -271,7 +271,7 @@ verified branch review (the stated weakening of ADR-0018 decision 4 and its comp
 | CLI JSON read by the extension / one follow line | 16 MiB / 1 MiB | 64 MiB / 1 MiB |
 
 Effective values are the minimum of request, namespace and deployment; zero is not unlimited; admission fails before
-work. Binding settings, conflict documents and import provenance are retained tenant content under ADR-0027; imports
+work. Binding settings, conflict documents and import provenance are retained tenant content under Architecture decision 0027; imports
 count against the existing workflow and script count quotas.
 
 ## Failure and recovery
@@ -323,7 +323,7 @@ a shifted clock include the saga compensation-failure cases.
   `gitsync.import.applied`, `gitsync.import.conflicted`, `gitsync.conflict.resolved`, `gitsync.webhook.refused`
   (rate-limited, like webhook ingress refusals), `template.imported`, `template.import.refused`. Catalog refreshes are
   deployment-level: `template_index_events` (append-only) and logs.
-- **Namespace alerts (ADR-0017 monitor):** `GIT_SYNC_STUCK` (oldest pending export older than 30 minutes),
+- **Namespace alerts (Architecture decision 0017 monitor):** `GIT_SYNC_STUCK` (oldest pending export older than 30 minutes),
   `GIT_SYNC_PAUSED`, `GIT_SYNC_CONFLICTS` (open conflicts). Runbooks: `docs/runbooks/test-server.md`,
   `docs/runbooks/git-sync.md`, `docs/runbooks/templates.md`.
 
@@ -359,8 +359,8 @@ a shifted clock include the saga compensation-failure cases.
 
 | Choice | Cost | Simpler alternative rejected |
 |---|---|---|
-| Two time classes across the store | Refactor of every time sample, a manifest and a lint | Shifting the whole database clock: every shard lease, session and rate bucket would expire at each stop (research D1401) |
-| Export row inside the ADR-0018 transaction | Touches publication code of feature 011 | Polling `workflow_activations` with a cursor can skip rows committed out of order |
+| Two time classes across the store | Refactor of every time sample, a manifest and a lint | Shifting the whole database clock: every shard lease, session and rate bucket would expire at each stop (research Decision 1401) |
+| Export row inside the Architecture decision 0018 transaction | Touches publication code of feature 011 | Polling `workflow_activations` with a cursor can skip rows committed out of order |
 | New adapter crates `infra-git`, `infra-testing` | Two crates | Putting provider clients in `infra-connectors` would mix inbound brokers with repository writes; test code in shared crates would ship in production binaries |
 | Shared graph package | Moves Studio code | A second IR-to-graph mapping in the extension would drift |
 | Generic interceptor call shape | One more indirection | Per-method interceptor interfaces in six languages drift as operations are added |
@@ -370,18 +370,18 @@ a shifted clock include the saga compensation-failure cases.
 
 1. Foundational: time classes, manifest, SQL functions, store refactor with plan-equality and zero-offset regressions;
    permissions; contract drafts merged.
-2. US01: test server, testing API, skip algorithm, SDK clock and test environment, activity test context, conformance.
-3. US02: interceptors in six SDKs, catalog code, conformance (fixes the ordering 031's converter relies on).
-4. US03: replay (after feature 020's export format is accepted), CLI history commands.
-5. US04: CLI JSON output, shared graph package, extension.
-6. US05: Git sync tables, export, webhook, import, conflicts, Studio, faults.
-7. US06: catalog, signing in the release job, import, Studio and CLI.
+2. User story 028-01: test server, testing API, skip algorithm, SDK clock and test environment, activity test context, conformance.
+3. User story 028-02: interceptors in six SDKs, catalog code, conformance (fixes the ordering 031's converter relies on).
+4. User story 028-03: replay (after feature 020's export format is accepted), CLI history commands.
+5. User story 028-04: CLI JSON output, shared graph package, extension.
+6. User story 028-05: Git sync tables, export, webhook, import, conflicts, Studio, faults.
+7. User story 028-06: catalog, signing in the release job, import, Studio and CLI.
 8. Gates: security battery, canaries, performance reports, runbooks, quickstart demos, traceability.
 
 ## Verification plan
 
-Each task in [tasks.md](plan.md) names its test. Required release evidence: production refusal (SC-028-002);
-manifest completeness and plan equality (SC-028-003); shifted-clock suites; time-skipping conformance in six SDKs;
+Each task in [tasks.md](plan.md) names its test. Required release evidence: production refusal (Success criterion 028-002);
+manifest completeness and plan equality (Success criterion 028-003); shifted-clock suites; time-skipping conformance in six SDKs;
 interceptor conformance with lost-response faults; replay over the conformance corpus; extension diagnostics parity and
 canary tests; Git sync crash/duplicate/lost-webhook/race suites against a provider stub and one real-provider journey per
 provider (ignored locally without credentials, run in CI with a test repository); catalog tamper/rollback/expiry tests;
@@ -390,20 +390,20 @@ environment, numbers and failures. Unrun tests are reported as unrun.
 
 ## Readiness against `develop` (2026-11-24)
 
-Re-read against `develop` at `2c94064f`. The owner questions and ADR-0063 are decided (research.md, "Readiness
+Re-read against `develop` at `2c94064f`. The owner questions and Architecture decision 0063 are decided (research.md, "Readiness
 decisions", Decision 028-001 to Decision 028-010); the build slices are in [tasks.md](plan.md).
 
 | Change on `develop` or in release 0.3.0 | Effect on this plan |
 |---|---|
-| The Rust SDK (feature 034, ADR-0070) | Six SDKs everywhere (fixed in place); T028-023 covers Rust; T028-075 adds Rust interceptors; the four Rust lock files move together |
+| The Rust SDK (feature 034, Architecture decision 0070) | Six SDKs everywhere (fixed in place); Task 028-023 covers Rust; Task 028-075 adds Rust interceptors; the four Rust lock files move together |
 | Constitution 5.0.0 admits the curated hub and the procedural model | The Constitution Check row on delivery constraints passes; replay of workflow code is design 044's (Decision 028-005) |
-| Design 044 (workflow as code) | One test environment (T028-076); one history document (Decision 028-006); interceptors of workflow code are design 044's |
+| Design 044 (workflow as code) | One test environment (Task 028-076); one history document (Decision 028-006); interceptors of workflow code are design 044's |
 | Design 047 (OAuth resources and the integration hub) | It extends this feature's index format and code; the hub tasks come before its hub slice (Decision 028-003) |
-| Design 050 (one capability list; the editor slice) | `testing.virtual-clock` is a name of that list; T028-043 follows the editor slice (Decision 028-007, Decision 028-008) |
-| Astryx (ADR-0101) | Studio screens of this feature (`features/gitsync`, `features/templates`) use the interface module; the graph package stays free of it |
+| Design 050 (one capability list; the editor slice) | `testing.virtual-clock` is a name of that list; Task 028-043 follows the editor slice (Decision 028-007, Decision 028-008) |
+| Astryx (Architecture decision 0101) | Studio screens of this feature (`features/gitsync`, `features/templates`) use the interface module; the graph package stays free of it |
 | Feature 018 (schedules, batch, business identifiers) built | Their instants are in the time-class catalog: schedule firing and backfill instants are workflow time, the schedule pass's leases infrastructure time; the 018 columns are in the catalog test from the start |
 | Feature 041 (step logs) | The extension may follow them (Decision 028-009); their retention age is measured on the class of the column it reads |
 | Design 043 (run input validation) | The test server composes the production gate unchanged; a skip never bypasses it |
 | Design 046 (script dependencies) | Script templates carry its manifests (Decision 028-010) |
-| The migrations grew from 21 to more than 100 since the baseline | The figures of "Workflow time and the test server" (37 defaults, 43 function bodies) are of 2026-10-26; T028-006 derives the catalog from `pg_catalog` at build, and the test is the authority |
+| The migrations grew from 21 to more than 100 since the baseline | The figures of "Workflow time and the test server" (37 defaults, 43 function bodies) are of 2026-10-26; Task 028-006 derives the catalog from `pg_catalog` at build, and the test is the authority |
 

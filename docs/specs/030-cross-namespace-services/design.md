@@ -17,7 +17,7 @@ Add service contracts (immutable revisions owned by a handler namespace), a tena
 service endpoints with handler bindings and caller allow-lists, and an additive `serviceCall` node.
 A call is carried across the namespace boundary by durable operation messages between a caller-side
 record and a handler-side record; each side changes only under its own run and shard fence
-([ADR-0065](../../adr/ADR-0065-cross-namespace-operations-cross-only-through-durable-operation-messages.md)).
+([Architecture decision 0065](../../adr/ADR-0065-cross-namespace-operations-cross-only-through-durable-operation-messages.md)).
 The handler is an ordinary workflow run in both modes. Results cross only under the declared
 disclosure and classification of the operation. No worker protocol change is needed.
 
@@ -42,10 +42,10 @@ reference environment.
 
 **Project Type**: Rust modular monolith, six SDKs (TypeScript, Go, Python, C#, Java, Rust), Studio SPA.
 
-**Performance Goals**: none promised. Measure NFR-030-005 (SC-030-014).
+**Performance Goals**: none promised. Measure Non-functional requirement 030-005 (Success criterion 030-014).
 
 **Constraints**: no transaction locks runs of two namespaces; payload-free projections; closed metric
-labels; begin every transaction with `BeginSafely::begin_safely` (ADR-0014); database clock for every
+labels; begin every transaction with `BeginSafely::begin_safely` (Architecture decision 0014); database clock for every
 deadline; root-path calls only in the first increment.
 
 **Scale/Scope**: four permissions, two document kinds (one new), one node kind, nine tables, five
@@ -57,24 +57,24 @@ These are design checks, not approval of an implementation.
 
 | Principle | Before research | After design | Evidence / future gate |
 |---|---|---|---|
-| I — durable, atomic transitions; terminal never reopens | Pass | Pass | Transaction table below; a terminal caller step is never reopened by a late message (discarded, audited); T030-022..025, T030-029..031 |
-| II — pure domain, ports and adapters, no empty mappers | Pass | Pass | Domain types in `crates/domain/src/services.rs`; schema checks behind an application port implemented in `crates/infra-schema`; no DTO mapper without semantics; `scripts/check-architecture.py`, T030-004, T030-009, T030-014 |
-| III — at-least-once effects, compensation as steps | Pass | Pass | One handler run per operation is a platform guarantee only; every settlement carries an effect class; an effect-possible failure is compensated or reviewed, never "not done"; a deadline looks the outcome up first; compensation is a derived call (US09); T030-055..057, T030-065 |
-| IV — pinned versions, additive contracts, six SDKs | Pass | Pass | Contract pinned at publication; additive IR/OpenAPI/AsyncAPI; shared conformance; T030-005..008, T030-051..054 |
-| V — isolation, tenant boundary, secrets | Pass | Pass | Composite FKs, allow-list, fail-closed revocation, no secret in results, cross-tenant opacity; T030-032..037 |
-| VI — observability and audit | Pass | Pass | Journal-derived spans with links, closed labels, audit in decision transactions; reviews counted by reason; T030-046..050 |
-| VII — inbox/outbox, redeliverable messages, backpressure, dead letters | Pass | Pass | Messages are outbox and inbox with unique keys; polling recovery; deferral; `DEAD` with redrive; T030-026..030 |
-| VIII — failure tests, verified contracts, honesty | Pass | Pass | Crash matrix CP1–CP8, duplicates, lost hints, races, failed compensation, restart; contract linting; benchmark report; T030-029..031, T030-034..035, T030-057, T030-061..063, T030-065, T030-067, T030-068 |
+| I — durable, atomic transitions; terminal never reopens | Pass | Pass | Transaction table below; a terminal caller step is never reopened by a late message (discarded, audited); Task 030-022..025, Task 030-029..031 |
+| II — pure domain, ports and adapters, no empty mappers | Pass | Pass | Domain types in `crates/domain/src/services.rs`; schema checks behind an application port implemented in `crates/infra-schema`; no DTO mapper without semantics; `scripts/check-architecture.py`, Task 030-004, Task 030-009, Task 030-014 |
+| III — at-least-once effects, compensation as steps | Pass | Pass | One handler run per operation is a platform guarantee only; every settlement carries an effect class; an effect-possible failure is compensated or reviewed, never "not done"; a deadline looks the outcome up first; compensation is a derived call (User story 030-09); Task 030-055..057, Task 030-065 |
+| IV — pinned versions, additive contracts, six SDKs | Pass | Pass | Contract pinned at publication; additive IR/OpenAPI/AsyncAPI; shared conformance; Task 030-005..008, Task 030-051..054 |
+| V — isolation, tenant boundary, secrets | Pass | Pass | Composite FKs, allow-list, fail-closed revocation, no secret in results, cross-tenant opacity; Task 030-032..037 |
+| VI — observability and audit | Pass | Pass | Journal-derived spans with links, closed labels, audit in decision transactions; reviews counted by reason; Task 030-046..050 |
+| VII — inbox/outbox, redeliverable messages, backpressure, dead letters | Pass | Pass | Messages are outbox and inbox with unique keys; polling recovery; deferral; `DEAD` with redrive; Task 030-026..030 |
+| VIII — failure tests, verified contracts, honesty | Pass | Pass | Crash matrix CP1–CP8, duplicates, lost hints, races, failed compensation, restart; contract linting; benchmark report; Task 030-029..031, Task 030-034..035, Task 030-057, Task 030-061..063, Task 030-065, Task 030-067, Task 030-068 |
 
-**Governance gate**: ADR-0065 must be accepted by the owner, and the owner questions O1480–O1482
-answered or their defaults confirmed, before T030-004. Feature 016's owner must accept the carrier
-extension (G1493) before T030-037 enables classified disclosure of results.
+**Governance gate**: Architecture decision 0065 must be accepted by the owner, and the Owner question 1480–Owner question 1482
+answered or their defaults confirmed, before Task 030-004. Feature 016's owner must accept the carrier
+extension (Gap 1493) before Task 030-037 enables classified disclosure of results.
 
 Corrected 2026-11-24: the gate is passed. Under the owner's delegation (Owner decision 2026-11-24-4),
-ADR-0065 is accepted, O1480 (a), O1481 (a) and O1482 (b) are decided, and the carrier extension is
-accepted for the consolidated FR-016-002 amendment (research.md, Readiness review). Two facts changed
+Architecture decision 0065 is accepted, Owner question 1480 (a), Owner question 1481 (a) and Owner question 1482 (b) are decided, and the carrier extension is
+accepted for the consolidated Requirement 016-002 amendment (research.md, Readiness review). Two facts changed
 since this plan was written: the handler run's start is a creating path checked by design 043's
-run-input gate (T030-073), and the call's deadlines are named `scheduleToCloseMs` and
+run-input gate (Task 030-073), and the call's deadlines are named `scheduleToCloseMs` and
 `scheduleToStartMs` (design 045). The two-builder order is in `tasks.md`, Build slices (2026-11-24).
 
 ## Project Structure
@@ -139,8 +139,8 @@ Migration timestamps are allocated at implementation time after the latest merge
 1. **Domain** (`services.rs`): `ServiceName`, `OperationName`, `EndpointName` (slug rules),
    `OperationMode`, `ServiceCallCancelPolicy`, `HandlerBinding {workflow, VersionPolicy}`, `AllowList`
    (bounded set of `NamespaceId`), `ServiceCallLimits`, `OperationId::derive(tenant, run, instance)` and
-   `RunId::for_operation(op)` (domain-separated, length-delimited, like ADR-0030 §4 scoped ids),
-   `OperationOutcome` and the mapping of FR-030-015, reserved-code checks. Schemas are not interpreted
+   `RunId::for_operation(op)` (domain-separated, length-delimited, like Architecture decision 0030 §4 scoped ids),
+   `OperationOutcome` and the mapping of Requirement 030-015, reserved-code checks. Schemas are not interpreted
    in the domain: it holds digests and validated metadata; the application asks a `ContractSchemas` port
    (implemented in `infra-schema`) to check closed/bounded output, canonical equality and
    classification.
@@ -154,30 +154,30 @@ Migration timestamps are allocated at implementation time after the latest merge
 4. **Application**: `ServiceOperations` use cases are invoked by the scheduler passes and the
    terminal-transaction hook of the run store; management use cases by the HTTP routes. Every use case
    receives the trusted tenant from the principal or the row, never from a client field.
-5. **Scheduler passes** (ADR-0020): `service_admissions` over pending `START` rows of owned shards (by
+5. **Scheduler passes** (Architecture decision 0020): `service_admissions` over pending `START` rows of owned shards (by
    handler run id), `service_notifications` over pending `STARTED`/`START_REFUSED`/`COMPLETED` rows
    (by caller run shard), `service_cancellations` over pending `CANCEL` rows (by handler run shard);
    caller deadlines join the existing wait-deadline pass. Every pass fences its action in the action's
    transaction and claims rows with `FOR UPDATE SKIP LOCKED`; hints only shorten the polling delay.
    The purge of settled messages is a singleton loop under an `engine_leases` row (as the telemetry
-   projector, ADR-0017), in bounded batches on the database clock.
+   projector, Architecture decision 0017), in bounded batches on the database clock.
 6. **No new process.** Nothing runs user code; the handler run is executed by its own workers.
-7. **Effect classes** (D1512). The reducer maps every settlement to `none`, `failed`, `applied`,
+7. **Effect classes** (Decision 1512). The reducer maps every settlement to `none`, `failed`, `applied`,
    `partial` or `unknown` and routes an effect-possible failure to saga compensation or to the existing
    manual review (`step.needs_review`), never to `onError`. A caller deadline after admission moves the
    record to `LOOKING_UP` with a lookup deadline (the outcome lookup window) before it settles.
-8. **Feature 031** (D1661). Nothing encoded crosses in v1. Contract publication refuses
+8. **Feature 031** (Decision 1661). Nothing encoded crosses in v1. Contract publication refuses
    `x-sagat-encoding` in the operation schemas; endpoint save refuses a handler version that declares
-   encoding; caller publication calls 031's shared check (`EncodingCheck`, FR-031-006) and refuses a
+   encoding; caller publication calls 031's shared check (`EncodingCheck`, Requirement 031-006) and refuses a
    `serviceCall.input` or `compensateWith.input` from an encoded source; admission (CP2) and the
    handler's terminal hook (CP5) run 031's runtime envelope check and refuse the start or withhold the
    result. No server component decodes or re-encodes.
-9. **Reset** (D1516). The domain declares the reset rule of each new event type for 018's registry;
+9. **Reset** (Decision 1516). The domain declares the reset rule of each new event type for 018's registry;
    a reset run's restored `service_call.*` events are provenance and create no rows.
 
 ## Transaction boundaries
 
-Runtime commit points CP1–CP8 are the crash-injection matrix of SC-030-003.
+Runtime commit points CP1–CP8 are the crash-injection matrix of Success criterion 030-003.
 
 | Id | Transaction | Commits together | Locks, in order |
 |---|---|---|---|
@@ -201,7 +201,7 @@ no response is acknowledged before commit; external I/O never happens inside the
 (there is none). CP7 waiting on the `START` row cannot deadlock: CP2 holds `START` and then locks only
 endpoint, allow-list and admission resources, never a caller-side row.
 
-**Slots of ADR-0050 decision 7 (C4, D1517).** Handler admission (CP2) reads its shard fence and locks
+**Slots of Architecture decision 0050 decision 7 (C4, Decision 1517).** Handler admission (CP2) reads its shard fence and locks
 the `START` row in slot 3; takes the handler version's namespace fences and its publisher's memberships
 in 4a exactly as the existing admission does; then the 4b catalog heads in 4b's order — the handler
 version's own pins (017 connection heads, 021, 024, 025 heads) before the service-endpoint head and the
@@ -213,7 +213,7 @@ transaction back and the pass retries. Refusal (CP3) uses slots 3 and 4b only. C
 takes memberships (4a) before the endpoint head and allow-list (4b). Runtime transitions (CP1, CP4–CP8)
 start at slot 3R with their run and then take the rows this plan lists, ending with 8b.
 
-**Exception for ADR-0050 decision 7 to list (D1660).** CP7 (caller deadline or cancellation) locks an
+**Exception for Architecture decision 0050 decision 7 to list (Decision 1660).** CP7 (caller deadline or cancellation) locks an
 existing `START` row, a slot-3 row, after the caller run (3R), which decision 7 forbids for transitions
 in general. It is safe here and needed: the only order-(a) transaction on a `START` row is handler
 admission, which creates its run and never locks an existing run, the caller record or any caller-side
@@ -239,7 +239,7 @@ them.
 | Publish a caller version | existing `definition:publish`; `service:call`; endpoint not deleted; caller namespace allow-listed (advisory) |
 | Schedule (CP1) | caller version publisher's current role grants `service:call` |
 | Admit (CP2) | endpoint `ACTIVE` (paused defers); caller namespace allow-listed; pinned revision served; binding compatible |
-| Disclose (CP5) | endpoint not deleted; caller namespace still allow-listed (O1481 default) |
+| Disclose (CP5) | endpoint not deleted; caller namespace still allow-listed (Owner question 1481 default) |
 | List/read operations of a namespace | `run:read` in that namespace; cross-namespace link fields are ids; following them needs `run:read` there |
 | Redrive a dead message | `run:operate` in the receiving namespace, with a reason, audited |
 
@@ -247,7 +247,7 @@ A missing or foreign endpoint, service, namespace, run or operation is `NOT_FOUN
 restricted denial audit. Policy and membership changes take effect on the next admitted decision. The
 four permissions are additive grants to the existing built-in roles; when feature 029 is enabled its
 evaluator decides effective permissions and the visibility of services, endpoints and operation
-listings (C10, D1519). Resolving a manual review on a call uses the existing `RESOLVE_STEP`
+listings (C10, Decision 1519). Resolving a manual review on a call uses the existing `RESOLVE_STEP`
 (`saga:override`) and `RETRY_STEP` (`run:operate`) of `operateRun`.
 
 ## Finite ceilings
@@ -299,7 +299,7 @@ run, content and retention quotas also apply; handler runs count against the han
 | Crash inside CP5 | Existing terminal rollback | Existing scheduler retries the terminal transition |
 | Crash after CP5, before CP6 | `COMPLETED` pending | Applied later; duplicate apply is a no-op |
 | Completion vs caller deadline | First commit on the caller run wins | A completion first settles the call; a deadline first moves it to `LOOKING_UP` and the completion then settles it with its effect class; 100-round race |
-| `COMPLETED` applied before `STARTED` | Call settled from `SCHEDULED` | Later `STARTED` is a no-op (fault case, D1511) |
+| `COMPLETED` applied before `STARTED` | Call settled from `SCHEDULED` | Later `STARTED` is a no-op (fault case, Decision 1511) |
 | `STARTED` goes `DEAD` | Call stays `SCHEDULED` | `COMPLETED` still settles it; a start deadline finds the `START` applied and moves it to `STARTED`; redrive is a no-op |
 | Caller deadline after admission, handler silent | `LOOKING_UP`, then `TIMED_OUT` with `unknown` | Compensation in a saga, manual review outside; late outcome written for lookup |
 | Revocation or invalid result after a handler success | Effect `applied`, no value | Compensation or manual review; never `onError` |
@@ -311,16 +311,16 @@ run, content and retention quotas also apply; handler runs count against the han
 | Handler version incompatible (active policy) | Refused `OPERATION_HANDLER_UNAVAILABLE` | Binding-health test |
 | Caller run purged before completion | `COMPLETED` discarded | Retention test |
 | Notification keeps failing | `DEAD` after 12 attempts; alert | Redrive test; never deleted unprocessed |
-| Shard takeover mid-action | Fence rejects stale owner | Shard fault test (SC-030-015) |
+| Shard takeover mid-action | Fence rejects stale owner | Shard fault test (Success criterion 030-015) |
 | Database unavailable | Nothing commits | Passes back off; no acknowledgement before commit |
 | Engine restart | Durable rows drive progress | Restart suite with 1,000 calls in flight |
 | Handler effect then crash before checkpoint | Unknown effect in the handler run | Existing reconciliation in the handler namespace; the caller waits |
-| Compensation call fails (US09) | Existing `MANUAL_REVIEW`/`COMPENSATION_FAILED` | Saga fault test |
+| Compensation call fails (User story 030-09) | Existing `MANUAL_REVIEW`/`COMPENSATION_FAILED` | Saga fault test |
 | Duplicate `CANCEL` | One stop request | Unique key, terminal check |
 
 ## Observability
 
-**Spans.** Journal-derived (ADR-0017): the caller step span of a `serviceCall` node has a computed id
+**Spans.** Journal-derived (Architecture decision 0017): the caller step span of a `serviceCall` node has a computed id
 from (caller run, node, operation id); the handler run span is its child in the same trace; both carry
 an OTel link to the other. Live spans: `service.operation.admit`, `service.operation.notify`,
 `service.operation.cancel`, `service.operation.redrive`, and the HTTP spans of the new routes.
@@ -347,7 +347,7 @@ subject.
 | `service_operation_messages_dead_total` | `kind` |
 | `service_operation_completions_discarded_total` | `reason` ∈ {caller_settled, caller_missing} |
 
-**Alerts** (engine monitor, per namespace, outbox-announced as ADR-0017 §6): `service_messages_dead`
+**Alerts** (engine monitor, per namespace, outbox-announced as Architecture decision 0017 §6): `service_messages_dead`
 (dead messages in the receiving namespace) and `service_operations_deferred` (oldest deferral older
 than its threshold, default 5 minutes). Runbook: `docs/runbooks/service-operations.md`.
 
@@ -369,31 +369,31 @@ revisions, times and the trace id; never values or free text from callers.
   added to the existing checks, `quota_rate_buckets` source kind `SERVICE_ENDPOINT`, grants to
   `sagat_app`, ALWAYS triggers refusing updates of immutable rows, storage-classification manifest
   entries, foreign keys from message digests to `payloads`. Down migrations refuse while rows exist.
-- Registrations in other features' registries (D1518, D1519): 020's content-store registry
+- Registrations in other features' registries (Decision 1518, Decision 1519): 020's content-store registry
   (`run-content-references.json`), 028's time-class catalog (`time-classification.json`), 018's
-  reset-rule registry, 031's encoded-field registry, the consolidated FR-016-002 amendment, 029's list
+  reset-rule registry, 031's encoded-field registry, the consolidated Requirement 016-002 amendment, 029's list
   of permission-adding features. Each is added by the task that adds the matching code.
-- IR: additive `serviceCall` in `workflow.schema.json` (v1, ADR-0032); a new `service.schema.json`.
-  Older servers refuse the node; the capability is off by default until T030-064.
+- IR: additive `serviceCall` in `workflow.schema.json` (v1, Architecture decision 0032); a new `service.schema.json`.
+  Older servers refuse the node; the capability is off by default until Task 030-064.
 - OpenAPI `/v1` additive; AsyncAPI gains two hint channels (baseline regenerated deliberately);
   `sdks/error-catalog.json` unchanged (no new `Error.code`).
 - Worker protocol unchanged; no SDK worker change.
 - Rollout and rollback: enable per deployment; disabling stops new publications and schedules,
-  keeps the passes applying messages until calls drain (FR-030-035).
+  keeps the passes applying messages until calls drain (Requirement 030-035).
 
 ## Delivery sequence
 
-1. Governance and contracts: ADR acceptance, owner answers, draft contracts merged (T030-001..008).
-2. Domain, IR and schema checks (T030-009..014).
-3. Persistence and management API: contracts, endpoints, allow-lists, registry (US01, T030-015..019).
-4. Caller publication and scheduling; admission; completion and apply (US02, T030-020..025); registry
-   and time-class registrations (T030-070).
-5. Delivery recovery and the fault suites (US04, T030-026..031); reset rules (T030-068).
-6. Authorization battery and disclosure (US03, T030-032..037, T030-066, T030-067, T030-069).
-7. Cancellation and deadlines (US05, T030-038..040, T030-065); quotas and depth (US06, T030-041..043).
-8. Sync mode (US07, T030-044..045); observability and Studio (US08, T030-046..050).
-9. SDKs, CLI and conformance (T030-051..054); compensation (US09, T030-055..057).
-10. Docs, runbook, benchmark, release gates and capability enablement (T030-058..064).
+1. Governance and contracts: ADR acceptance, owner answers, draft contracts merged (Task 030-001..008).
+2. Domain, IR and schema checks (Task 030-009..014).
+3. Persistence and management API: contracts, endpoints, allow-lists, registry (User story 030-01, Task 030-015..019).
+4. Caller publication and scheduling; admission; completion and apply (User story 030-02, Task 030-020..025); registry
+   and time-class registrations (Task 030-070).
+5. Delivery recovery and the fault suites (User story 030-04, Task 030-026..031); reset rules (Task 030-068).
+6. Authorization battery and disclosure (User story 030-03, Task 030-032..037, Task 030-066, Task 030-067, Task 030-069).
+7. Cancellation and deadlines (User story 030-05, Task 030-038..040, Task 030-065); quotas and depth (User story 030-06, Task 030-041..043).
+8. Sync mode (User story 030-07, Task 030-044..045); observability and Studio (User story 030-08, Task 030-046..050).
+9. SDKs, CLI and conformance (Task 030-051..054); compensation (User story 030-09, Task 030-055..057).
+10. Docs, runbook, benchmark, release gates and capability enablement (Task 030-058..064).
 
 ## Verification plan
 
@@ -412,6 +412,6 @@ report. The quickstart's happy and failure demos must run from a clean stack.
 
 | Violation | Why needed | Simpler alternative rejected because |
 |---|---|---|
-| Two extra transactions per call (admission and apply) beyond the handler run itself | Keeps each namespace's run transactions independent (constitution I, ADR-0030 §18–19) | Completing the caller from the handler's terminal transaction locks two runs across namespaces (ADR-0065, option 2) |
-| A message table instead of reusing `webhook_deliveries` | Point-to-point obligations with per-kind dedupe and shard placement | The outbound pipeline is subscription fan-out to external destinations with HTTP/broker semantics (ADR-0025) |
+| Two extra transactions per call (admission and apply) beyond the handler run itself | Keeps each namespace's run transactions independent (constitution I, Architecture decision 0030 §18–19) | Completing the caller from the handler's terminal transaction locks two runs across namespaces (Architecture decision 0065, option 2) |
+| A message table instead of reusing `webhook_deliveries` | Point-to-point obligations with per-kind dedupe and shard placement | The outbound pipeline is subscription fan-out to external destinations with HTTP/broker semantics (Architecture decision 0025) |
 | A new document kind (`Service`) | The contract must be typed and pinned independently of handler workflows | Embedding contracts in endpoints would make every routing change a contract change and break pins |

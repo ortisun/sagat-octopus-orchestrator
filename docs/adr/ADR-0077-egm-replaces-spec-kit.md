@@ -10,7 +10,7 @@ date: 2026-11-03
 # Architecture decision 0077: EGM design docs replace Spec Kit as the only specification workflow
 
 **Status:** Proposed. Constitution 4.0.0 was merged on 2026-11-03 under the owner's delegation; an ADR is accepted by a person (`docs/adr/README.md`), so the owner accepts this one by changing this line.
-**Decided by:** The owner chose the direction on 2026-11-02 (`docs/project/owner-decisions.md`, rows OD-2026-11-03-1 to -8). The process details (decisions A to W of the design) were taken by the assistant under the owner's delegation of 2026-11-03 and stay `delegate` until the owner confirms them.
+**Decided by:** The owner chose the direction on 2026-11-02 (`docs/project/owner-decisions.md`, rows Owner decision 2026-11-03-1 to -8). The process details (decisions A to W of the design) were taken by the assistant under the owner's delegation of 2026-11-03 and stay `delegate` until the owner confirms them.
 **Refines / supersedes:** None. No ADR chose Spec Kit; Constitution 3.0.0 named it, and this ADR records the amendment.
 **Enforced by:** `scripts/check-design-docs.py` (CI job `architecture`; tests in `scripts/tests/test_check_design_docs.py`), the settings guard and path check of `scripts/check-agent-config.py`, and `scripts/egm-tree-hash.py` with `docs/engineering/egm-accepted-hashes.json`.
 
@@ -65,9 +65,9 @@ as accepted trade-offs. One EGM review of this repository (`tasks/reviews/2026-1
 
 ## Evidence
 
-- Design: [constitution-4.0.0-egm.md](../designs/constitution-4.0.0-egm.md) and the review reports under
+- Design: constitution-4.0.0-egm.md and the review reports under
   `docs/designs/constitution-4.0.0-egm.reviews/` (three rounds, ending with the owner accepting what stays open).
-- Sync Impact Report: [constitution-4.0.0-sync-impact.md](../governance/constitution-4.0.0-sync-impact.md), with the
+- Sync Impact Report: constitution-4.0.0-sync-impact.md, with the
   SHA-256 of each principle block in 3.0.0 and 4.0.0.
 - The installed EGM copy and a `git archive` of upstream commit `f0ba151b252c9abf1318d9fe857a43265d06de89` hash to the same
   value (`003679ce…`), recorded in `docs/engineering/egm-accepted-hashes.json`.

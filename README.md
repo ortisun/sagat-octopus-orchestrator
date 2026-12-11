@@ -722,4 +722,4 @@ bugfix branches from `develop`, never commit directly to `main`/`develop`, and i
 evidence. Read the [constitution](docs/architecture/principles.md) and the active feature's design doc (or, for a feature not yet
 converted, its spec, plan and tasks) before implementation. Feature numbers are shared by every branch: take the next
 one from `python3 scripts/next-feature-id.py`. The design cycle is in [AGENTS.md](AGENTS.md).
-How the project uses specification-driven development, records architecture decisions and directs coding agents is in the [engineering guide](docs/engineering/README.md).
+How the project uses specification-driven development, records architecture decisions and directs coding agents is in the engineering guide.

@@ -186,7 +186,7 @@ approved.
 - **Gap 054-011** The journal read returns `payload_digest` as `payloadRef` to every `run:read` caller for events that carry one,
   step outputs included (`crates/infra-postgres/src/execution.rs`, `crates/api-http/src/dto_exec.rs`): a low-entropy output can be
   confirmed by hashing guesses. Design 054 withholds it for `signal.buffered`; the same exposure for step outputs is feature 016's
-  to settle (security review of design 054, Major 1). Recorded as feature 016's Gap G665 and bugfix Task T016-066, severity
+  to settle (security review of design 054, Major 1). Recorded as feature 016's Gap 665 and bugfix Task 016-066, severity
   High (Owner decision 2026-11-26-566).
 - **Gap 054-012** Design 045 on this branch still gives the hold's older body, its drift guard and its floor as a rule of
   Architecture decision 0098's trigger (its Technical Plan 13), and design 044 the older body (its section 14). Under Architecture

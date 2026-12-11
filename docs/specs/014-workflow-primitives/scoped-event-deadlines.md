@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # Qualified event deadline processing checkpoint
 
-Refs: T014-014–017/040, FR-014-004/005/014/015/017. This connects current collection
+Refs: Task 014-014–017/040, Requirement 014-004/005/014/015/017. This connects current collection
 subscriptions to automatic deadline discovery and native timeout processing. It does not
 activate public wait bodies, external delivery, loops/nesting or released-reader rollout.
 

@@ -11,9 +11,9 @@ date: 2026-11-09
 
 **Status:** Proposed (2026-11-09). Accepting it is a person's: it fixes the shape in which the platform stores what it writes for itself.
 **Decided by:** Agent proposal under the owner's delegation for feature 035 ("Tome as decisões por mim", 2026-11-02), made after the
-`architecture-reviewer` found (finding 1 of its review of D035-150, 2026-11-09) that the first design, a node type outside the public
+`architecture-reviewer` found (finding 1 of its review of Decision 035-150, 2026-11-09) that the first design, a node type outside the public
 schema that "parses only for one origin", could not be stored: every restore validates against that schema.
-**Refines / supersedes:** none. It follows the way [ADR-0071](ADR-0071-lake-writes-and-destinations-are-managed-effects-recovered-at-the-destination.md)
+**Refines / supersedes:** none. It follows the way [Architecture decision 0071](ADR-0071-lake-writes-and-destinations-are-managed-effects-recovered-at-the-destination.md)
 and feature 017 keep the platform's own runs (ad hoc and probe) as private definitions of a workflow flagged `internal`.
 **Enforced by:** `crates/infra-ir/tests/private_documents.rs` (no public entry point accepts a private node; the private ones accept it and
 give the domain a probe; a private document still obeys every other rule of the schema; an ordinary document parses to the same bytes
@@ -27,7 +27,7 @@ two callers use a private entry) are added to `crates/application/tests/managed_
 
 ## Context
 
-The probe of an Iceberg connection (D035-150, T035-045) is a run whose single node the platform writes and no author may. A SQL
+The probe of an Iceberg connection (Decision 035-150, Task 035-045) is a run whose single node the platform writes and no author may. A SQL
 connection's probe (feature 017) avoids the question: its node is an ordinary public `database` node (`SELECT 1`), which any author
 could also write. A lake probe has no such node: it has no table, mapping or records, only a connection to test.
 
@@ -74,18 +74,18 @@ What the code does today (read, not assumed):
 ## Consequences
 
 - Good: no public contract changes; the platform's own runs stay private; the exhaustive match on the managed payload makes a new
-  private kind a decision at every site (the defect class that S0 of D035-150 removed).
+  private kind a decision at every site (the defect class that S0 of Decision 035-150 removed).
 - Bad: a second validator to keep equal to the first (a test holds it: the private schema is the public one plus the private types);
   the loader gains a join; the authoring path and the stored path each gain a variant.
 - Rollback and mixed versions: a server of the version before this one cannot restore a private probe document and answers
-  `UNSUPPORTED_NODE` for it, as D035-059 already accepts for writes. A probe document is private and lives for one run of at most 30
+  `UNSUPPORTED_NODE` for it, as Decision 035-059 already accepts for writes. A probe document is private and lives for one run of at most 30
   seconds, so a rollout loses a probe, never a workflow.
 - What becomes harder: a second kind of private node needs an entry in the private extension and a variant of the managed payload; it
   does not need a decision again unless it breaks one of the five rules.
 
 ## Evidence
 
-- The review of D035-150, finding 1 (`docs/specs/035-iceberg-write-steps/research.md`, D035-150, "History").
+- The review of Decision 035-150, finding 1 (`docs/specs/035-iceberg-write-steps/research.md`, Decision 035-150, "History").
 - `crates/infra-ir/src/lib.rs` (`validated_document`, `validated_stored_document`), `crates/infra-ir/src/schema.rs`,
   `crates/infra-postgres/src/execution.rs` (`definition`), `crates/infra-postgres/migrations/20261125000000_database_ad_hoc.up.sql`.
 - The tests named under **Enforced by**, which are written first and seen failing in the slice that builds this.

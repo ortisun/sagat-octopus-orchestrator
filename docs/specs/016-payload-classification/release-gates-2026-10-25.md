@@ -151,8 +151,8 @@ with 60 runs each: 1,620 acknowledged transitions, 17.19 s on macOS arm64,
 PostgreSQL 18.6. Linux diagnostic run
 [40247177253](https://github.com/ortisun/sagat-octopus-orchestrator/actions/runs/40247177253/job/121331108877)
 also passed all nine configurations (38.00 s) and disaster recovery. These passes
-do not identify the earlier failures' driver causes. Refs: T010-034, NFR-010-PERF,
-T016-054.
+do not identify the earlier failures' driver causes. Refs: Task 010-034, NFR-010-PERF,
+Task 016-054.
 
 ## Bounded synthetic-worker correction
 
@@ -226,7 +226,7 @@ architecture (24 crates, no cycles), agent configuration and diff checks passed.
 The ignored benchmarks and DR scenarios require their explicit scripted runs.
 Final integrated-head benchmark/CI/preflight validation remains mandatory before
 merge or release; these local results are not a waiver. Historical Linux
-`Unavailable` causes remain unknown. Refs: T010-034, NFR-010-PERF, T016-054.
+`Unavailable` causes remain unknown. Refs: Task 010-034, NFR-010-PERF, Task 016-054.
 
 ## Primary verification on the integrated 0.2.0 candidate
 
@@ -289,8 +289,8 @@ verified its tree before documentation changes equals main, then reran all scrip
 tests with the real controlled Compose case enabled: **43 passed, zero failed,
 zero skipped, 2.235 s**. Architecture passed (24 crates, no cycles), agent
 configuration passed, and version agreement returned `0.2.0`. The follow-up
-changes only task/status/evidence documentation; it closes T016-001 and T016-054
-and leaves all eight feature-014 tasks open under ADR-0040.
+changes only task/status/evidence documentation; it closes Task 016-001 and Task 016-054
+and leaves all eight feature-014 tasks open under Architecture decision 0040.
 
 ### Published artifact verification
 

@@ -40,144 +40,144 @@ Allow definition, triggers, activities and Sagas in five languages with common e
 - Latency and overhead benchmarks on the critical path defined for this feature.
 - Detail compliance and retention requirements according to the deployment environment.
 
-## What was decided while building it (D119–D1xx) and what is left (G121–G1xx)
+## What was decided while building it (Decision 119–D1xx) and what is left (Gap 121–G1xx)
 
-Numbering continues after feature 005 (D95–D118, G96–G120). The decision on versioning and on the conformance
-suite is [ADR-0015](../../adr/ADR-0015-sdks-meet-the-server-by-minor-version-and-are-held-to-one-conformance-suite.md);
+Numbering continues after feature 005 (D95–Decision 118, G96–Gap 120). The decision on versioning and on the conformance
+suite is [Architecture decision 0015](../../adr/ADR-0015-sdks-meet-the-server-by-minor-version-and-are-held-to-one-conformance-suite.md);
 how to operate it is `docs/runbooks/sdks.md`; the behaviour of the SDKs is `sdks/SPEC.md`.
 
 ### Decisions
 
-- **D119 — One package per language holds the client, the worker host and the builders.** The plan separated
+- **Decision 119 — One package per language holds the client, the worker host and the builders.** The plan separated
   "client SDK and worker SDK" from "the DSL compiler"; there is no compiler. The builders are side-effect-free
   helpers that return the workflow document (the IR the platform already defines) and the platform validates it
-  when it is published. No SDK keeps a journal, a queue or a timer of its own (ADR-0001/0002).
-- **D120 — The conformance suite is the contract, not any SDK** (ADR-0015). The first honest run found a server
-  defect (D122) that the reference SDK's own tests could not have shown; the second SDK found five places where
+  when it is published. No SDK keeps a journal, a queue or a timer of its own (Architecture decision 0001/0002).
+- **Decision 120 — The conformance suite is the contract, not any SDK** (Architecture decision 0015). The first honest run found a server
+  defect (Decision 122) that the reference SDK's own tests could not have shown; the second SDK found five places where
   the first deviated from the SPEC and three where the SPEC was ambiguous.
-- **D121 — Negotiation by minor version, and the server keeps the forms of every minor it accepts** (ADR-0015).
-- **D122 — The heartbeat of protocol 1.0 is served.** `Heartbeat` got the run, the step and the attempt with 1.1;
+- **Decision 121 — Negotiation by minor version, and the server keeps the forms of every minor it accepts** (Architecture decision 0015).
+- **Decision 122 — The heartbeat of protocol 1.0 is served.** `Heartbeat` got the run, the step and the attempt with 1.1;
   the server required `attempt >= 1` in every request, so a worker of 1.0 could not keep a lease and its task was
   leased again until the run failed with `LEASE_EXPIRED`. Now an absent attempt (0, for a heartbeat only) is the
   step's own; the lease token and the generation in the task id still fence the lease; a negative attempt is
   refused. Contract tests: `tests/contract/sdk-multilanguage/grpc/negotiation.rs` (failed on the old code).
-- **D123 — `worker_registrations_total{protocol}`** counts registrations by the version they were served at, so an
+- **Decision 123 — `worker_registrations_total{protocol}`** counts registrations by the version they were served at, so an
   operator can tell when an old minor can be dropped. Refusals stay in `grpc_requests_total`.
-- **D124 — A workflow is started by name or by id.** The OpenAPI takes `workflowId`; the SDKs resolve a name
+- **Decision 124 — A workflow is started by name or by id.** The OpenAPI takes `workflowId`; the SDKs resolve a name
   through `GET /workflows` (every page) and remember it for a minute. A convenience, not a new API.
-- **D125 — The canonical text of a workflow is RFC 8785** (keys by UTF-16 code unit, numbers as ECMAScript prints
+- **Decision 125 — The canonical text of a workflow is RFC 8785** (keys by UTF-16 code unit, numbers as ECMAScript prints
   them), because five languages sort and print differently and the same program must give the same bytes. The
   harness compares the documents as values; the text matters to whoever hashes it.
-- **D126 — What a cancelled handler's end means depends on why it was cancelled.** `run-cancelled`: a raised
+- **Decision 126 — What a cancelled handler's end means depends on why it was cancelled.** `run-cancelled`: a raised
   cancellation is `FailStep(CANCELLED)`. `shutdown` (the host is stopping): not reported, the lease lapses and the
   step is leased again, because a deploy must not fail a step for good. `lease-lost`: nothing is reported.
-- **D127 — Retries follow one rule in every SDK** (SPEC §5): only `TRANSPORT`, `UNAVAILABLE`, `RATE_LIMITED` and
+- **Decision 127 — Retries follow one rule in every SDK** (SPEC §5): only `TRANSPORT`, `UNAVAILABLE`, `RATE_LIMITED` and
   `INTERNAL` that say they may be repeated, and a `POST` only with a key (the SDK generates one per call and keeps
   it across the retries). A server that marks a 4xx retryable is not believed (found in the TypeScript SDK).
-- **D128 — A credential never leaves for a place the caller did not name.** No SDK follows a redirect with its
+- **Decision 128 — A credential never leaves for a place the caller did not name.** No SDK follows a redirect with its
   `Authorization` header; no SDK has code that turns certificate verification off (a test of each SDK that reads
   its sources); TLS and mTLS are tested with throw-away certificates for both channels in every SDK.
-- **D129 — The suite boots a platform per scenario and per language, with the real execution engine.** A shared
+- **Decision 129 — The suite boots a platform per scenario and per language, with the real execution engine.** A shared
   platform leaked one language's runs into another's `list`; a scheduler ticked by hand did not route events, which
   hid a scenario whose event never woke its run. The platform's own state (every run's graph, read over REST) is
   compared too, so the suite checks what an SDK *caused*, not only what it printed.
-- **D130 — The benchmark counts calls on the server** (`grpc_requests_total` of the engine) rather than in the
+- **Decision 130 — The benchmark counts calls on the server** (`grpc_requests_total` of the engine) rather than in the
   SDK, so it measures every language the same way without asking the SDKs for numbers.
 
 ### Gaps
 
-- **G121 — The proto is at `contracts/worker.proto`, not at
+- **Gap 121 — The proto is at `contracts/worker.proto`, not at
   `proto/sagat_octopus_orchestrator/v1/worker.proto` as `plan.md` lists.** It has been the canonical file since
   feature 002; each SDK copies it with a script and a test fails when its copy is behind. Moving it would touch
   every feature's contracts for no gain.
-- **G122 — Resolved as a product decision: MIT.** The owner selected the MIT License on 2026-10-11. The root licence and all five SDK package licences/metadata are aligned, and clean-consumer package tests pass. Registry publication remains G123.
-- **G123 — Local distribution is verified; registry release remains open.** `scripts/package-sdks.sh` builds eight artifacts with checksums, verifies embedded MIT licences and installs all five SDKs into clean consumers. Paired builds with a fixed source revision matched hashes. `.github/workflows/sdk-packages.yml` runs this credential-free and stores CI artifacts. The candidate includes release notes and Maven sources/Javadocs (T006-037). Actual npm/PyPI/NuGet/Maven/Go-proxy publication, release signing and durable release retention remain open; see `docs/runbooks/sdk-packaging.md`. *Update 2026-11-01:* the owner chose GitHub Releases as the only channel on 2026-10-16 (`docs/project/owner-decisions.md`, item 12), so registry publication is out of scope rather than open; release v0.2.0 carries the five SDK packages with `SHA256SUMS` and a SLSA provenance attestation, verified by download, checksum and clean-consumer install (`tasks/todo.md`, FR-006-008).
+- **Gap 122 — Resolved as a product decision: MIT.** The owner selected the MIT License on 2026-10-11. The root licence and all five SDK package licences/metadata are aligned, and clean-consumer package tests pass. Registry publication remains Gap 123.
+- **Gap 123 — Local distribution is verified; registry release remains open.** `scripts/package-sdks.sh` builds eight artifacts with checksums, verifies embedded MIT licences and installs all five SDKs into clean consumers. Paired builds with a fixed source revision matched hashes. `.github/workflows/sdk-packages.yml` runs this credential-free and stores CI artifacts. The candidate includes release notes and Maven sources/Javadocs (Task 006-037). Actual npm/PyPI/NuGet/Maven/Go-proxy publication, release signing and durable release retention remain open; see `docs/runbooks/sdk-packaging.md`. *Update 2026-11-01:* the owner chose GitHub Releases as the only channel on 2026-10-16 (`docs/project/owner-decisions.md`, item 12), so registry publication is out of scope rather than open; release v0.2.0 carries the five SDK packages with `SHA256SUMS` and a SLSA provenance attestation, verified by download, checksum and clean-consumer install (`tasks/todo.md`, Requirement 006-008).
   **Decided and built 2026-10-16 (owner): GitHub Releases only.** `.github/workflows/release.yml` builds the SDK packages with `scripts/package-sdks.sh` on a tag `v<semver>`, adds them to the release with `SHA256SUMS` and a Sigstore build-provenance attestation per file; no npm, PyPI, NuGet or Maven publication; Go is consumed from the GitHub module path. Runbook: `docs/runbooks/release.md`. The first tagged release is the evidence that is still to come.
-- **G124 — A server restart is not in the conformance suite.** The scenarios fail the transport and the session
+- **Gap 124 — A server restart is not in the conformance suite.** The scenarios fail the transport and the session
   (`worker-transport-faults`: a registration that never leaves, refused polls, an UNAUTHENTICATED poll, refused
   heartbeats and completions) but do not stop the engine; the engine would come back on another port. Each SDK's
   unit tests cover a session that is gone.
-- **G125 — Implemented and measured (2026-10-12).** ADR-0029
+- **Gap 125 — Implemented and measured (2026-10-12).** Architecture decision 0029
   and protocol 1.4 add finite-credit task streams in all five SDKs. The 95 common conformance
-  executions, six E2E and nine fault tests pass. T006-042 records the 30-row poll/stream
+  executions, six E2E and nine fault tests pass. Task 006-042 records the 30-row poll/stream
   comparison and final five clean-consumer packages. The report preserves unknown clock offset
   and reconstructed claim-snapshot attribution limitations; no universal speedup is claimed.
-- **G126 — Resolved for opt-in ecosystem integration (2026-10-12).** TypeScript, Python, Go and
+- **Gap 126 — Resolved for opt-in ecosystem integration (2026-10-12).** TypeScript, Python, Go and
   Java bridge the existing hooks to real OpenTelemetry APIs; C# retains native ActivitySource/Meter.
   In-memory SDK exporter tests prove parentage, bounded attributes/metrics and exporter failure
   isolation. Providers/exporters remain application-owned; no global exporter is installed by an SDK.
   See `docs/runbooks/sdk-observability.md` and each SDK's OpenTelemetry tests.
-- **G127 — Runtime matrices say only what was run on this machine** (macOS arm64): one version of each runtime,
+- **Gap 127 — Runtime matrices say only what was run on this machine** (macOS arm64): one version of each runtime,
   except Python 3.10 (conformance) and 3.11–3.13 (unit tests, before the last change). Other versions and
   operating systems are declared, not tested. Each README says which.
-- **G128 — The heartbeat interval depends on the SDK's clock** (the lease carries no TTL): a clock skewed by more
+- **Gap 128 — The heartbeat interval depends on the SDK's clock** (the lease carries no TTL): a clock skewed by more
   than the lease's TTL distorts it (clamped to 0.5–10 s; `heartbeatIntervalMs` overrides). Adding the TTL to
   `TaskLease` is an additive field for a later minor.
-- **G129 — `waitForCompletion` that times out raises `TRANSPORT` with the reason `WAIT_TIMEOUT`, retryable.** It is
+- **Gap 129 — `waitForCompletion` that times out raises `TRANSPORT` with the reason `WAIT_TIMEOUT`, retryable.** It is
   not a transport failure; a code of its own is cleaner and is a change to the five SDKs and the catalog.
-- **G130 — `Retry-After` is read as seconds only**, not as an HTTP date (SPEC §8: a date is ignored, in every SDK).
-- **G131 — Payloads over 256 KiB are refused (`PAYLOAD_TOO_LARGE`)**; blob references are the server's G19.
-- **G132 — Merging with `bugfix/spec-alignment`**: it uses protocol 1.3 (blobs) and `PROTOCOL_MINOR` here is 2;
+- **Gap 130 — `Retry-After` is read as seconds only**, not as an HTTP date (SPEC §8: a date is ignored, in every SDK).
+- **Gap 131 — Payloads over 256 KiB are refused (`PAYLOAD_TOO_LARGE`)**; blob references are the server's G19.
+- **Gap 132 — Merging with `bugfix/spec-alignment`**: it uses protocol 1.3 (blobs) and `PROTOCOL_MINOR` here is 2;
   when both are merged the constant becomes 3 and the SDKs' newest offer follows it. Numbers D72–D77/G66–G72/ADR-0011
   are that branch's.
-- **G133 — `@grpc/grpc-js` cannot do TLS to a bare IP address on Node 26** (it sends the host as the TLS server
+- **Gap 133 — `@grpc/grpc-js` cannot do TLS to a bare IP address on Node 26** (it sends the host as the TLS server
   name). The TypeScript host asks for `tls.serverName` and says so; other SDKs are not affected.
 
-### Decisions made after the reviews (D131–D137)
+### Decisions made after the reviews (Decision 131–Decision 137)
 
-- **D131 — The host cancels the token and nothing else.** It never interrupts a handler, in Python's `asyncio` too (the
+- **Decision 131 — The host cancels the token and nothing else.** It never interrupts a handler, in Python's `asyncio` too (the
   first Python SDK injected `CancelledError` into the handler's task on a cancel, so a handler that ignored the token
   was interrupted mid-charge and failed for good as `CANCELLED`, and a saga does not compensate a step reported failed
   whose effect may have landed). A handler that ignores the token finishes and is reported (unless the lease was
   lost). Conformance: `cancellation` (a stubborn handler), `worker-shutdown`.
-- **D132 — The server says when it does not have the call.** A router-level 404 and 405 were the generic envelope,
+- **Decision 132 — The server says when it does not have the call.** A router-level 404 and 405 were the generic envelope,
   indistinguishable from a missing run, so `UNSUPPORTED_BY_SERVER` (SPEC §9) could never be raised against this
   platform whatever the SDKs' unit tests (which modelled an HTML 404) said. The envelope now carries
   `details.reason` `ROUTE_NOT_FOUND` / `METHOD_NOT_ALLOWED` (OpenAPI note; additive). Only a server of this version
   or later tells; an SDK newer than that will.
-- **D133 — Retry by code, and 408 is `UNAVAILABLE`.** One rule in five languages (SPEC §5): the code is `TRANSPORT`,
+- **Decision 133 — Retry by code, and 408 is `UNAVAILABLE`.** One rule in five languages (SPEC §5): the code is `TRANSPORT`,
   `UNAVAILABLE`, `RATE_LIMITED` or `INTERNAL` and it says it may be repeated; `QUOTA_EXCEEDED` never; a 4xx that
   claims it on another code is not believed. The shared catalog maps 408 to `UNAVAILABLE`.
-- **D134 — The canonical text is a contract compared byte for byte** (the build output carries it; the harness compares
+- **Decision 134 — The canonical text is a contract compared byte for byte** (the build output carries it; the harness compares
   it across the five languages and with the golden file). The first comparison of *parsed* documents hid that
   TypeScript listed integer-like keys first (JavaScript objects do) and that Python printed a big integer exactly.
   An integer beyond 2^53-1 is refused in the canonical text in every SDK; an exponent is never expanded.
-- **D135 — What a hostile or broken server can make an SDK do is bounded** (SPEC §10): a body is read up to 32 MiB, a
+- **Decision 135 — What a hostile or broken server can make an SDK do is bounded** (SPEC §10): a body is read up to 32 MiB, a
   wait taken from the server is at most a minute, a message is cut at 512 characters, a trace id that is not 32 hex
   is not repeated, a poll answer runs at most the tasks asked for, a refused re-registration is backed off. Each was
   a finding with a measurement (up to 17,844 registrations in two seconds; 1.96 GiB for a 300 MiB answer; an
   `OutOfMemoryError` from a 19-byte number in Java).
-- **D136 — The harness is a good citizen of its process.** One PostgreSQL for a whole play (`hold_server`; the
+- **Decision 136 — The harness is a good citizen of its process.** One PostgreSQL for a whole play (`hold_server`; the
   container was restarted for every platform, 65 times in a full run); `TestApi` aborts its servers when dropped (they
   and their pools lived until the process ended, which only a suite of seventy platforms notices: connections climbed
   to the limit of 100 and the API answered 503 — the restarts had been masking it); `expireLease` keeps expiring
   until the platform has reclaimed the lease (a heartbeat between the update and the next tick renewed it); files are
   named with the process id; masking is scoped (a `message` of an error, a `version` of a Run); the deadline of a Run is
   compared as `<createdAt+3600s>`.
-- **D137 — The Go SDK needs Go 1.25.** `govulncheck` found reachable advisories in grpc 1.80 (heap exhaustion by HTTP/2
+- **Decision 137 — The Go SDK needs Go 1.25.** `govulncheck` found reachable advisories in grpc 1.80 (heap exhaustion by HTTP/2
   DATA fragmentation, through `ResolveSecrets`) and `x/net` 0.49 (an infinite loop on a bad `SETTINGS_MAX_FRAME_SIZE`);
   the fixed versions need Go 1.25 (grpc 1.83.2, x/net 0.58.0).
 
-### Gaps after the reviews (G134–G141)
+### Gaps after the reviews (Gap 134–Gap 141)
 
-- **G134 — The lease is not fenced locally.** An SDK cannot cancel a handler when the lease ran out by its own clock
+- **Gap 134 — The lease is not fenced locally.** An SDK cannot cancel a handler when the lease ran out by its own clock
   (the clocks differ, and the lease carries no TTL); only a `STALE_ATTEMPT` does. A worker cut off from the platform
   keeps running its handler; its report is refused as stale and external effects stay at-least-once. SPEC §6.4.
-- **G135 — Nine `govulncheck` findings remain in the Go SDK**, standard-library and `x/net` advisories published on
+- **Gap 135 — Nine `govulncheck` findings remain in the Go SDK**, standard-library and `x/net` advisories published on
   2026-10-08 and fixed in Go 1.26.9 and `x/net` 0.60.0, younger than the two-week rule for dependencies. The README
   lists them and says it was not established whether the SDK is exposed to the ones that could concern a client.
-- **G136 — Java has no `tls.serverName`; the Maven build downloads `protoc` and `protoc-gen-grpc-java` binaries**
+- **Gap 136 — Java has no `tls.serverName`; the Maven build downloads `protoc` and `protoc-gen-grpc-java` binaries**
   with no checksum pin (the plugin offers none; the Maven wrapper and the dependency checksums are strict).
-- **G137 — What the suite does not see on the wire.** That a worker of protocol 1.0 sends a heartbeat without a step
+- **Gap 137 — What the suite does not see on the wire.** That a worker of protocol 1.0 sends a heartbeat without a step
   identity, that TLS verifies, that a redirect is not followed and that a throwing logger costs nothing are
   unit-tested in each SDK, not observed by the conformance suite (a scenario has no tap on the wire).
-- **G138 — The lease-lost and shutdown scenarios depend on a control action**, not on a real silent worker: the
+- **Gap 138 — The lease-lost and shutdown scenarios depend on a control action**, not on a real silent worker: the
   platform's lease is back-dated until it is reclaimed. Real partitions are the fault tests of feature 002.
-- **G139 — Not run:** .NET unit tests on net8.0 (the conformance suite ran once on net8.0), Java 17 and 21, Go other
+- **Gap 139 — Not run:** .NET unit tests on net8.0 (the conformance suite ran once on net8.0), Java 17 and 21, Go other
   than 1.25.14, Node other than 26.8.1, any OS but macOS arm64, Python 3.10 beyond the unit tests and one conformance run.
-- **G140 — The benchmark measures this machine in release mode** with the platform and the runner on the same host over
+- **Gap 140 — The benchmark measures this machine in release mode** with the platform and the runner on the same host over
   loopback; it says what the SDKs do to the worker protocol (calls, pauses, backpressure), not what a network costs.
-- **G141 — A heartbeat due at the moment a step ends is answered `aborted`, and the platform counts it as an error.**
+- **Gap 141 — A heartbeat due at the moment a step ends is answered `aborted`, and the platform counts it as an error.**
   Found by the benchmark (backpressure scenario: steps of 2 s, 3 s lease, a beat about every second): TypeScript and Java
   sent two beats per task and 14 and 23 of 32 tasks had one answered `aborted` because `CompleteStep` had already been
   processed; Go and Python had none, C# one. SPEC §6.3/§6.4 keeps the heartbeat running until the report is made
@@ -190,7 +190,7 @@ how to operate it is `docs/runbooks/sdks.md`; the behaviour of the SDKs is `sdks
   **Decided 2026-10-16 (owner): option (b), built the same day.** The step keeps the hash of the lease that reported its attempt (`steps.reported_lease_token_hash`, migration `20261108000000`, cleared on every new lease); a heartbeat whose token is that lease gets OK with `lease_expires_at_epoch_ms = 0` and `cancel_requested = false`, counted in `worker_heartbeats_after_report_total`. The protocol has no new field and the five SDKs do not change (they only take a positive deadline; SPEC §6.4). A lost or forged lease stays `STALE_ATTEMPT`: `contract_grpc_durable_execution` covers both, and the reporting-lease case failed before the change.
 
 
-## Leases that never reach a host (2026-11-20, D006-001 to D006-018, G006-001 to G006-004, O006-001)
+## Leases that never reach a host (2026-11-20, Decision 006-001 to Decision 006-018, Gap 006-001 to Gap 006-004, Owner question 006-001)
 
 The finding. The engine commits a lease before it knows the task reached a host, and nothing takes the lease back: it lapses
 after the lease time-to-live. Since feature 037 a lapsed lease of a declared `Activity` is an unknown outcome
@@ -207,117 +207,117 @@ stopping, Python on a malformed frame, and the excess of a frame over the credit
 it. The contract said "After commit, before delivery: lease remains durable; expiration/reaper creates later fenced
 attempt" (stream-completion.md), which stopped being true for activities with feature 037.
 
-All decisions below are "delegate (OD-2026-11-20-6)" unless they say otherwise.
+All decisions below are "delegate (Owner decision 2026-11-20-6)" unless they say otherwise.
 
 ### Decisions
 
-- **D006-001 — The server withdraws a lease it knows never left the process** (cases 1 to 3, and a unary poll whose handler is
+- **Decision 006-001 — The server withdraws a lease it knows never left the process** (cases 1 to 3, and a unary poll whose handler is
   dropped before it returns). Withdrawn: in one fenced transaction per run, only while the step is still `LEASED` (no
   heartbeat), with the same generation and lease-token hash the server issued; the step goes back to `READY`, its lease is
   cleared, no attempt is consumed and no review is opened. A fence that does not hold (the step moved on) withdraws nothing
   and is counted. Weighed: leaving the lease to lapse (today: a false review); shortening the lease time-to-live (makes every
   slow first heartbeat a lapse); treating an expiry with no heartbeat as unambiguous (unsafe: a handler can have its effect
   before its first heartbeat, at least 500 ms by default); a delivery acknowledgement (closes more, changes the protocol:
-  O006-001). Withdrawal is the only option that fixes what the server can see without changing a guarantee.
-- **D006-002 — The producer is never aborted in the middle of a claim.** The body signals the producer to stop; the producer
+  Owner question 006-001). Withdrawal is the only option that fixes what the server can see without changing a guarantee.
+- **Decision 006-002 — The producer is never aborted in the middle of a claim.** The body signals the producer to stop; the producer
   finishes the claim it is in (the claim is already bounded by the store's statement and lock timeouts), queues nothing more,
   and hands every lease it holds and did not hand to the transport to the withdrawal. A lease is "handed to the transport"
-  when `TaskBody::poll_next` returns its frame; from then on only O006-001 can recover it.
-- **D006-003 — The journal records a withdrawal with a new event, `step.lease_withdrawn`.** Weighed against reusing an event
+  when `TaskBody::poll_next` returns its frame; from then on only Owner question 006-001 can recover it.
+- **Decision 006-003 — The journal records a withdrawal with a new event, `step.lease_withdrawn`.** Weighed against reusing an event
   old engines already replay: `step.released` moves `PENDING` to `READY` only, so an older replica replaying it on a `LEASED`
   step fails with an illegal transition; `step.retry_scheduled` then `step.retry_due` mean "an attempt failed and the budget
   allows another", consume the attempt and the retry budget, and would fail a step for good when no attempt is left. Neither
   fits exactly. The event carries `node`, `attempt`, `generation` and `cause` (`NOT_SENT` when the server withdrew it,
-  `NOT_STARTED` when a host handed it back, D006-005). It moves `LEASED` (that attempt and generation) to `READY` and sets the
+  `NOT_STARTED` when a host handed it back, Decision 006-005). It moves `LEASED` (that attempt and generation) to `READY` and sets the
   attempt back by one, so the next lease reuses the attempt number that never began; the generation is kept, so the next lease
   has the next generation and every fence stays monotonic. It is part of the step's history: a reset copies it like
   `step.leased`.
-- **D006-004 — It is written only when every live control plane and engine honours it** (its command is superseded by
-  D006-034). A new capability,
+- **Decision 006-004 — It is written only when every live control plane and engine honours it** (its command is superseded by
+  Decision 006-034). A new capability,
   `lease-withdrawal-v1`, is listed by every control plane and engine of the build that can replay the event (unconditionally:
   it is what the binary and every configuration of it will honour). The engine withdraws only when the requirement
   `lease-withdrawal-v1` is recorded for both kinds, which it learns from the heartbeat of the instance-capability registry (the
   gate keeps the recorded set); until then the lease lapses as before, and the counter
   `worker_leases_undelivered_total{cause, outcome="lapsed"}` shows what activation would recover. Recording the requirement is
-  the operator's act (ADR-0082 decision 1): a command `control-plane lease-withdrawal-activate` with `--operator`,
+  the operator's act (Architecture decision 0082 decision 1): a command `control-plane lease-withdrawal-activate` with `--operator`,
   `--expect-live N` and `--dry-run`, run with the owner role, in one bounded transaction, with no step of its own. A binary of
   release 0.2 does not register, so an activation cannot see it: the runbook's rule stands (the whole fleet on a build that
   registers before any activation, `docs/runbooks/instance-registry.md` section 7). The released-v0.2 upgrade path
   (`release_upgrade_inflight.rs`) proves that no `step.lease_withdrawn` is written and no requirement recorded before the
   activation; that the current build replays a journal that holds one is proved by `verify_run` after every withdrawal of
   `tests/contract/durable-execution/grpc/lease_withdrawal.rs` (corrected 2026-11-21: the upgrade path holds no withdrawal).
-- **D006-005 — A host that drops a lease it received hands it back** through `FailStep` with the code `TASK_NOT_STARTED`,
+- **Decision 006-005 — A host that drops a lease it received hands it back** through `FailStep` with the code `TASK_NOT_STARTED`,
   retryable, before any handler of it runs, with the lease's fence: when it is stopping, when a frame carries more than it may
   run, and when the rest of a malformed frame is dropped. Never for a task whose handler started. All six SDKs. A server that
-  has the requirement of D006-004 recorded and finds the step still `LEASED` withdraws it as in D006-001 with the cause
+  has the requirement of Decision 006-004 recorded and finds the step still `LEASED` withdraws it as in Decision 006-001 with the cause
   `NOT_STARTED`; otherwise (an older server, the requirement not recorded, the step already `RUNNING`) it is an ordinary
   retryable failure, which is never ambiguous: it is retried while the budget allows and fails for good after. Weighed: a plain
   retryable failure always (consumes an attempt for work that never ran, and fails a step without retries for good); saying
   nothing (today: a false review).
-- **D006-006 — No cap on withdrawals of one step.** (Superseded by D006-031 on 2026-11-21.) A withdrawal needs the server's own proof that the frame never left the
+- **Decision 006-006 — No cap on withdrawals of one step.** (Superseded by Decision 006-031 on 2026-11-21.) A withdrawal needs the server's own proof that the frame never left the
   process, or the host's own statement while it holds the lease; neither repeats without new polling, which the pace of the
   receive loop bounds. The counter `worker_leases_undelivered_total{cause, outcome="withdrawn"}` and the attempt that is not consumed make a loop
   visible. Revisit if a cause other than stopping or a window deadline shows in it.
-- **D006-007 — Feature 037 is clarified, not changed.** A withdrawn lease is not an attempt and has a known outcome (nothing
-  ran), so FR-037-006 does not apply to it; a lease that lapses keeps its meaning (unknown outcome, consultation or review).
-- **D006-008 — The tests are deterministic.** A barrier after the commit of a claim and before the send, and a channel slot
+- **Decision 006-007 — Feature 037 is clarified, not changed.** A withdrawn lease is not an attempt and has a known outcome (nothing
+  ran), so Requirement 037-006 does not apply to it; a lease that lapses keeps its meaning (unknown outcome, consultation or review).
+- **Decision 006-008 — The tests are deterministic.** A barrier after the commit of a claim and before the send, and a channel slot
   the test holds, never a sleep. Each asserts: the step back to `READY`, no `step.needs_review`, the attempt not consumed, and
   the handler run exactly once afterwards.
-- **D006-009 — The residue is named, not hidden.** A frame handed to the transport and lost, and a lost answer of a unary
-  poll, still lapse into a review after this change (G006-001); O006-001 closes them.
-- **D006-010 — Where this lives.** The contract is `stream-completion.md` ("Leases that never reach a host"), the host rule is
-  `sdks/SPEC.md` §6.2 and §10, the clarification of feature 037 is in `docs/specs/037-compensation-safety/spec.md` after FR-037-006,
-  and the hard-to-reverse choice (a new journal event behind a fleet requirement) is ADR-0098.
+- **Decision 006-009 — The residue is named, not hidden.** A frame handed to the transport and lost, and a lost answer of a unary
+  poll, still lapse into a review after this change (Gap 006-001); Owner question 006-001 closes them.
+- **Decision 006-010 — Where this lives.** The contract is `stream-completion.md` ("Leases that never reach a host"), the host rule is
+  `sdks/SPEC.md` §6.2 and §10, the clarification of feature 037 is in `docs/specs/037-compensation-safety/spec.md` after Requirement 037-006,
+  and the hard-to-reverse choice (a new journal event behind a fleet requirement) is Architecture decision 0098.
 
 ### Decisions of the build (2026-11-20)
 
-What the code showed the decisions above do not settle. All "delegate (OD-2026-11-20-6)".
+What the code showed the decisions above do not settle. All "delegate (Owner decision 2026-11-20-6)".
 
-- **D006-011 — A withdrawal on a step whose cancellation was asked for ends in a cancellation.** The withdrawal clears
+- **Decision 006-011 — A withdrawal on a step whose cancellation was asked for ends in a cancellation.** The withdrawal clears
   `cancel_requested`, as a new lease does, and the planner settles the run in the same transaction: a step of a run that is
   stopping, or of a branch that lost, goes from `READY` to `CANCELLED` there. Nothing ran, so the cancellation needs no
   acknowledgement from a host. Weighed: keeping the flag on a `READY` step (no reader expects it there, and the step would wait
   for a host that will never come).
-- **D006-012 — The grain of the transaction.** The root leases of one run are withdrawn in one transaction under the run lock;
+- **Decision 006-012 — The grain of the transaction.** The root leases of one run are withdrawn in one transaction under the run lock;
   scoped leases in one transaction per run and instance path (the store's path transaction, which takes the same run lock).
   Each lease is fenced on its own: one whose fence does not hold is skipped and counted, the others are withdrawn.
-- **D006-013 — What the readers make of it.** The attempts reader drops a withdrawn lease (it is not an attempt, D006-007): it
+- **Decision 006-013 — What the readers make of it.** The attempts reader drops a withdrawn lease (it is not an attempt, Decision 006-007): it
   has no span, and the next lease of the step keeps the ready time of the first for its scheduling latency. The journal and
   the timeline show `step.lease_withdrawn` with the cause kind `withdrawal` and the code `NOT_SENT` or `NOT_STARTED`. A
   withdrawal makes the step ready again, so it sends the task-ready hint `step.released` sends. A reader that looks up the
   lease of an attempt by its number takes the newest `step.leased` of that number (`ORDER BY seq DESC`), which is the lease
   that ran.
-- **D006-014 — `TASK_NOT_STARTED` is decided on the code.** (Narrowed by D006-030 on 2026-11-21: on the code, the minor of
-  the session that holds the lease and the cap of D006-031.) The withdrawal does not depend on the `retryable` flag: the code is
+- **Decision 006-014 — `TASK_NOT_STARTED` is decided on the code.** (Narrowed by Decision 006-030 on 2026-11-21: on the code, the minor of
+  the session that holds the lease and the cap of Decision 006-031.) The withdrawal does not depend on the `retryable` flag: the code is
   the host's statement that no handler ran. When the server does not withdraw, the report is an ordinary failure with the
   flag the host sent. A managed database task keeps its closed list of failure codes, so a managed runner that sends
-  `TASK_NOT_STARTED` is refused as today (G006-004).
-- **D006-015 — The gate learns the recorded requirements** right after the process registers and whenever the requirement
+  `TASK_NOT_STARTED` is refused as today (Gap 006-004).
+- **Decision 006-015 — The gate learns the recorded requirements** right after the process registers and whenever the requirement
   epoch moves, from the same read that decides whether it serves. Until it has read them it withdraws nothing (the lease
   lapses and is counted). The withdrawal runs in the execution engine, which serves the worker gRPC API.
-- **D006-016 — A graceful shutdown waits for the withdrawals.** They run on a tracker that the worker gRPC server waits for
-  after it stops serving, bounded by the grace of the shutdown; a crash still loses them (G006-002).
-- **D006-017 — A unary poll claims in a task of its own.** A client that goes away in the middle of a claim drops the handler,
+- **Decision 006-016 — A graceful shutdown waits for the withdrawals.** They run on a tracker that the worker gRPC server waits for
+  after it stops serving, bounded by the grace of the shutdown; a crash still loses them (Gap 006-002).
+- **Decision 006-017 — A unary poll claims in a task of its own.** A client that goes away in the middle of a claim drops the handler,
   and with it, before, the leases already committed for the runs claimed so far. The claim now runs to its end in its own
   task: its leases come back to the handler, or, when the handler is gone, go to the withdrawal.
-- **D006-018 — The counter.** `worker_leases_undelivered_total{cause, outcome}`: `cause` is `NOT_SENT` or `NOT_STARTED`;
+- **Decision 006-018 — The counter.** `worker_leases_undelivered_total{cause, outcome}`: `cause` is `NOT_SENT` or `NOT_STARTED`;
   `outcome` is `withdrawn`, `fence_missed` (the step moved on), `lapsed` (the requirement is not recorded) or `error` (the
   store failed; the lease lapses).
 
 ### Gaps
 
-- **G006-001 — A lease handed to the transport and lost still lapses into a review** (a frame lost on the wire after
-  `poll_next` returned it, the answer of a unary `PollTasks` lost after the handler returned). Closed by O006-001.
-- **G006-002 — A process that stops (or crashes) between a claim and its withdrawal** leaves the lease to lapse. The withdrawal
+- **Gap 006-001 — A lease handed to the transport and lost still lapses into a review** (a frame lost on the wire after
+  `poll_next` returned it, the answer of a unary `PollTasks` lost after the handler returned). Closed by Owner question 006-001.
+- **Gap 006-002 — A process that stops (or crashes) between a claim and its withdrawal** leaves the lease to lapse. The withdrawal
   is spawned when the body ends and runs to its own bound; a graceful shutdown waits for it, a crash does not.
-- **G006-003 — Before the operator records `lease-withdrawal-v1`, nothing changes** but the counter: an upgraded fleet keeps
+- **Gap 006-003 — Before the operator records `lease-withdrawal-v1`, nothing changes** but the counter: an upgraded fleet keeps
   today's behaviour until the activation.
-- **G006-004 — The managed database runners do not hand leases back.** Their failure codes are a closed list
+- **Gap 006-004 — The managed database runners do not hand leases back.** Their failure codes are a closed list
   (`DatabaseFailure`); a lease such a runner drops lapses as before. Their own design decides whether to add the code.
 
 ### Owner question
 
-- **O006-001 — Delivery acknowledgement (option C).** Answered by the owner on 2026-11-20: "Yes, in 0.3.0"
+- **Owner question 006-001 — Delivery acknowledgement (option C).** Answered by the owner on 2026-11-20: "Yes, in 0.3.0"
   (Owner decision 2026-11-20-12). Designed in Architecture decision 0099 (Decision 006-040 to Decision 006-068 below: a flag on the lease, a provisional mark on the
   step row, an acknowledgement under the row lock, protocol 1.8, the lease's own deadline). The sketch the question was asked on:
   - *Variant 1, a provisional lease.* A claim grants a provisional lease (`OFFERED`) with a short acknowledgement deadline;
@@ -328,15 +328,15 @@ What the code showed the decisions above do not settle. All "delegate (OD-2026-1
   - *Variant 2, the first heartbeat before the handler.* Every host of the new minor sends its first heartbeat when it
     dispatches a task and starts the handler only when that heartbeat is answered; the engine withdraws a lease still `LEASED`
     (no heartbeat) when the acknowledgement deadline passes, because a host of that minor cannot have started it. Reuses
-    `Heartbeat` and `step.started` (the first heartbeat already moves `LEASED` to `RUNNING`) and the withdrawal of D006-003;
+    `Heartbeat` and `step.started` (the first heartbeat already moves `LEASED` to `RUNNING`) and the withdrawal of Decision 006-003;
     costs the same round trip per task, moved before the handler instead of after one interval.
   - Both need a new worker-protocol minor (the next free one in the register of `sdks/SPEC.md`, after 1.7 of design 041:
-    OD-2026-11-15-8), all six SDKs, conformance scenarios in six languages, and the server must keep serving older minors
+    Owner decision 2026-11-15-8), all six SDKs, conformance scenarios in six languages, and the server must keep serving older minors
     unchanged (their leases keep today's semantics). The acknowledgement deadline must be derived from measured delivery and
     heartbeat latency, not guessed. The variant, the minor and the deadline are decided in the ADR that follows (design first,
     the four reviewers before any code).
 
-### The hosts' hand-back, as built (2026-11-20, D006-020 to D006-028, G006-020 to G006-022)
+### The hosts' hand-back, as built (2026-11-20, Decision 006-020 to Decision 006-028, Gap 006-020 to Gap 006-022)
 
 The audit of the six worker hosts, every place a lease that was received is not run (before this change none reported it):
 
@@ -352,9 +352,9 @@ The audit of the six worker hosts, every place a lease that was received is not 
 A frame that carries tasks and a retry hint is run within the credit and then ends the window in Python and TypeScript:
 nothing of it is dropped, so it is not a hand-back.
 
-All decisions below are "delegate (OD-2026-11-20-6)".
+All decisions below are "delegate (Owner decision 2026-11-20-6)".
 
-- **D006-020 — What a hand-back is.** `FailStep` with `TASK_NOT_STARTED`, `retryable = true`, the fixed safe message "the
+- **Decision 006-020 — What a hand-back is.** `FailStep` with `TASK_NOT_STARTED`, `retryable = true`, the fixed safe message "the
   host did not start this task", the idempotency key of every failure (`failed-<task_id>`) and the lease's fence and
   identity, retried as a report, at most once per lease, with no heartbeat, secret resolution or handler before it.
   `TASK_NOT_STARTED` is a step failure code like `NO_HANDLER` and is not added to `sdks/error-catalog.json`: the catalog
@@ -363,42 +363,42 @@ All decisions below are "delegate (OD-2026-11-20-6)".
   SDK grows a public event type. Weighed: a new event type in six SDKs (more surface for one counter the code already
   separates); a catalog entry (six embedded copies and a code no caller meets); a message naming the reason (the server
   does not need it, and the log has it).
-- **D006-021 — Which leases, the same in all six.** The whole answer or frame received after `stop` began, on both
+- **Decision 006-021 — Which leases, the same in all six.** The whole answer or frame received after `stop` began, on both
   transports (Go and TypeScript ran a poll answer that arrived while stopping, and Java a frame too; running it delays the
   stop by a whole task, while a hand-back gives it to another host at once); the leases beyond the credit or the free
   slots (all six cut them and left them to lapse); the rest of a frame that breaks the receive contract, the lease that
-  broke it included; a lease the host could not start for a reason of its own. Never a duplicate (D006-022).
-- **D006-022 — Duplicates are told by the in-flight key, never by the task id alone, and are not reported.** The legacy
+  broke it included; a lease the host could not start for a reason of its own. Never a duplicate (Decision 006-022).
+- **Decision 006-022 — Duplicates are told by the in-flight key, never by the task id alone, and are not reported.** The legacy
   task id is `run/node/generation`, which sibling iterations of a collection share; Python and TypeScript took the second
   sibling of a frame for a duplicate and dropped the rest of the frame. The key is the task id and, from protocol 1.5,
   the instance path (what Java, TypeScript and Rust already keyed the in-flight table by). A real duplicate (the key is
   in flight, or already seen in the same answer or window) is ignored and logged: handing it back would carry the fence of
   the running handler and fail it.
-- **D006-023 — `stop` cancels the receive call, never the code that reads a frame, and waits for the hand-backs.** Python
+- **Decision 006-023 — `stop` cancels the receive call, never the code that reads a frame, and waits for the hand-backs.** Python
   cancelled the loop task, which can replace a frame already read with the cancellation and lose it; it now cancels the
   receive call (as TypeScript, Java and Go do) and the loop hands back what it read. Every host counts a hand-back on its
   way as work in flight for `stop`, within the same grace, so the connection is not closed under it.
-- **D006-024 — The six-language conformance scenario waits for the server's withdrawal.** A scenario can drop a lease
+- **Decision 006-024 — The six-language conformance scenario waits for the server's withdrawal.** A scenario can drop a lease
   deterministically against the real server: a fault action of the conformance fault plans that raises the credit the host
   sends (`max_tasks`) while two steps are `READY` makes the server lease more than the host asked for, and the host hands
   the rest back. Its golden, though, is the server's answer: today an ordinary retryable failure (`step.failed`, then a
-  retry with the next attempt), and, once the withdrawal of D006-001 to D006-005 is built and `lease-withdrawal-v1` is
+  retry with the next attempt), and, once the withdrawal of Decision 006-001 to Decision 006-005 is built and `lease-withdrawal-v1` is
   recorded in the conformance server, `step.lease_withdrawn` with the attempt not consumed. A golden blessed now would
   record the behaviour the fix replaces and be rewritten when the server lands. So the scenario (`worker-hand-back`, the
   fault action in the six fault plans, the golden read before it is blessed) is added on the design branch after the
-  server side is merged into it (G006-020). Until then the deterministic proofs are the hand-back tests of each host
+  server side is merged into it (Gap 006-020). Until then the deterministic proofs are the hand-back tests of each host
   against its fake server (eight cases per host, barriers, no sleeps). Weighed: a golden of today's server (a proof of the
   older-server path only, rewritten within days); no scenario (six hosts with no shared proof against the real server).
-- **D006-025 — Every host reads a filled window to its end, ends a broken one, and checks its input budget.** Rust
+- **Decision 006-025 — Every host reads a filled window to its end, ends a broken one, and checks its input budget.** Rust
   ended a window as soon as its credit was used, so a frame an over-sending server sent after it was never read (it
   lapsed), and it checked no input budget. Every host now reads a window whose credit is used up exactly until it ends
   (the next frame that carries tasks is handed back), and a frame that breaks the credit or the 8 MiB budget of the
   window ends it: the rest of that frame is handed back and the receive is cancelled (§10, `stream-completion.md`).
   Weighed: leaving Rust as it was (two behaviours for one contract, against rule 8 of the constitution); reading a broken
   window to its end too (it would keep a window open for a server that has already broken its contract, for frames that
-  the server withdraws itself when the stream ends, D006-001; what it already handed to the transport is G006-001, and
+  the server withdraws itself when the stream ends, Decision 006-001; what it already handed to the transport is Gap 006-001, and
   only a server that broke the credit sends it).
-- **D006-026 — At most eight hand-backs on their way at once.** The independent review found that a server answering one
+- **Decision 006-026 — At most eight hand-backs on their way at once.** The independent review found that a server answering one
   poll with tens of thousands of small leases (an answer may be 16 MiB) made every host start one report per lease at
   once: in Java one thread each, until the thread limit, an error that killed the poll thread. Every host now runs at
   most eight hand-backs at once and queues the rest in the order received; `stop` waits for the queue within its grace,
@@ -406,11 +406,11 @@ All decisions below are "delegate (OD-2026-11-20-6)".
   that keeps to the credit can cause (at most 64 leases a window, and none beyond the credit). Weighed: no bound (the
   defect); dropping the excess beyond a bound (back to lapsing into a review); a bound tied to `max_inflight` (a host
   with one slot would hand back one lease at a time while stopping).
-- **D006-027 — A lease being handed back is in flight.** A hand-back still retrying (`UNAVAILABLE`) carries the lease's
+- **Decision 006-027 — A lease being handed back is in flight.** A hand-back still retrying (`UNAVAILABLE`) carries the lease's
   fence; a later answer that leased the same key again (only a server that repeats a lease can) would have run a handler
   while a `TASK_NOT_STARTED` for that fence was on its way. The duplicate check now counts the keys of the hand-backs on
   their way as in flight, from the moment the lease is handed back until its report ends.
-- **D006-028 — `TASK_NOT_STARTED` is reserved for the host** (a blocker of the server review). The server withdraws a
+- **Decision 006-028 — `TASK_NOT_STARTED` is reserved for the host** (a blocker of the server review). The server withdraws a
   lease on that code without consuming the attempt or opening a review, on the word that no handler ran; a handler that
   failed with it would make an attempt that may have had an effect look like one that never began, and escape feature
   037's review. So every host reports a handler's failure with that code (forward, compensation or reconciliation) as
@@ -419,36 +419,36 @@ All decisions below are "delegate (OD-2026-11-20-6)".
   for a handler's mistake in naming); leaving it to the server (the server cannot tell the host's report from the
   handler's: both come on the same lease).
 
-- **G006-020 — No conformance scenario proves the hand-back yet** (D006-024): to be added on the design branch once the
+- **Gap 006-020 — No conformance scenario proves the hand-back yet** (Decision 006-024): to be added on the design branch once the
   server's withdrawal is merged into it.
-- **G006-021 — The `poll` event does not count the same thing in every host.** Go and Python count the tasks taken;
+- **Gap 006-021 — The `poll` event does not count the same thing in every host.** Go and Python count the tasks taken;
   TypeScript and Java count the leases of the answer, and Java's stream path emits none. It was so before the
   hand-back and changes no lease; one meaning (the tasks taken) is to be chosen in a later delivery.
-- **G006-022 — A report made after `stop` closed the connection** (a handler that ignored its token and returned late) is
+- **Gap 006-022 — A report made after `stop` closed the connection** (a handler that ignored its token and returned late) is
   sent on a connection TypeScript opens again, where the other hosts refuse it; a hand-back is not one, since `stop`
   waits for them. Found in the review of this delivery, older than it.
 
-### Decisions after the reviews (2026-11-21, D006-030 to D006-039, G006-030)
+### Decisions after the reviews (2026-11-21, Decision 006-030 to Decision 006-039, Gap 006-030)
 
 The three reviews of the build (`reviews/2026-11-21/`) found three Blockers and six Majors. The coordinator chose the fixes;
-each decision below is "delegate (OD-2026-11-20-6)". Numbers 019 to 029 and 040 to 079 belong to the SDK branch and to the design of delivery acknowledgement, which uses 040 to 068 (rounds 15 and 16; the text said 040 to 061), so this list starts at 030.
+each decision below is "delegate (Owner decision 2026-11-20-6)". Numbers 019 to 029 and 040 to 079 belong to the SDK branch and to the design of delivery acknowledgement, which uses 040 to 068 (rounds 15 and 16; the text said 040 to 061), so this list starts at 030.
 
-- **D006-030 — `TASK_NOT_STARTED` belongs to the host, never to a handler** (security Blocker 1, architecture Blocker 1).
+- **Decision 006-030 — `TASK_NOT_STARTED` belongs to the host, never to a handler** (security Blocker 1, architecture Blocker 1).
   Three layers. (a) Every SDK rewrites a `TASK_NOT_STARTED` that a handler raises into an ordinary error (`WORKER_ERROR`), as
   it does for a code that is not valid; only the host's own hand-back sends it (the SDK branch `bugfix/withdraw-leases-sdks`).
   (b) The server honours it as a withdrawal only when the worker session that holds the lease (`steps.leased_by`) negotiated
-  a protocol minor that reserves the code: the minor of delivery acknowledgement, 1.8 (OD-2026-11-20-12, ADR-0099). From a
+  a protocol minor that reserves the code: the minor of delivery acknowledgement, 1.8 (Owner decision 2026-11-20-12, Architecture decision 0099). From a
   session of an older minor it is an ordinary failure: the attempt is spent, the backoff applies and the host's
   `retryable` flag is honoured. SDKs already in the field and raw clients forward any code, so the reservation must be the
-  server's. (c) The cap of D006-031. This build negotiates at most 1.6, so no session reaches the withdrawal yet (G006-030);
+  server's. (c) The cap of Decision 006-031. This build negotiates at most 1.6, so no session reaches the withdrawal yet (Gap 006-030);
   the path is tested on a session whose stored minor the test raises to 8, the only way before 1.8 negotiates, and the
-  delivery acknowledgement build replaces that with a real 1.8 session. Narrows D006-005 and D006-014. Weighed: the SDK
+  delivery acknowledgement build replaces that with a real 1.8 session. Narrows Decision 006-005 and Decision 006-014. Weighed: the SDK
   rewrite alone (older SDKs and raw clients still send the code); the minor is read never above this build's own
-  ceiling (ADR-0099 decision 9: a session another build registered may store a minor this build does not serve). Weighed
+  ceiling (Architecture decision 0099 decision 9: a session another build registered may store a minor this build does not serve). Weighed
   also: the cap alone (a few free re-runs per attempt for any
   handler); refusing the code outright before 1.8 (a host that follows `sdks/SPEC.md` §6.2 would get an error for an honest
   hand-back, where an ordinary failure is a known outcome).
-- **D006-031 — At most four withdrawals for one attempt** (security Major 1; replaces D006-006). The count is derived from
+- **Decision 006-031 — At most four withdrawals for one attempt** (security Major 1; replaces Decision 006-006). The count is derived from
   the journal: the step's withdrawals that carry the attempt it is about to withdraw. A withdrawal gives the attempt back,
   so every withdrawal before the attempt is spent carries the same number; the event's shape does not change. The
   derivation of the bound:
@@ -464,7 +464,7 @@ each decision below is "delegate (OD-2026-11-20-6)". Numbers 019 to 029 and 040 
      any other failure.
   4. So an honest attempt meets each cause at most once: four withdrawals. The cap is on the total, because the host's
      three causes cannot be told apart.
-  5. The causes of protocol 1.8 count toward the same four (request (5) of D006-059, Task 006-073): a provisional lease
+  5. The causes of protocol 1.8 count toward the same four (request (5) of Decision 006-059, Task 006-073): a provisional lease
      withdrawn at its deadline (`NOT_ACKNOWLEDGED`) and a hand-back after the acknowledgement each end one delivery before
      any handler ran, as the four above do, so each takes one of them. A cap of its own for 1.8 would let a client that
      never acknowledges, or a host that always hands back, take four more free leases of the same attempt; an attempt
@@ -475,7 +475,7 @@ each decision below is "delegate (OD-2026-11-20-6)". Numbers 019 to 029 and 040 
   meaning. A cap set too low costs one attempt, for example a rolling restart that hands the same step back a fifth time.
   A cap set too high gives four free leases. The domain refuses the fifth in the command, not in the replay: a journal is
   replayed whatever it holds. Tested at its edges for both causes: the fourth is withdrawn, the fifth is not.
-- **D006-032 — The requirement is a replay floor, and an engine-local switch stops new withdrawals** (architecture Blocker
+- **Decision 006-032 — The requirement is a replay floor, and an engine-local switch stops new withdrawals** (architecture Blocker
   2). `lease-withdrawal-v1` meant two things: permission to write the event, and the ability to replay it. Removing it
   re-opened the gate for builds that cannot replay `step.lease_withdrawn`. Now:
   - A trigger on `platform_requirements` refuses to delete `lease-withdrawal-v1` while any journal holds the event. A new
@@ -491,17 +491,17 @@ each decision below is "delegate (OD-2026-11-20-6)". Numbers 019 to 029 and 040 
     refuses otherwise.
   Weighed: removing the requirement as the way to stop (lets older builds serve journals they cannot replay); a marker row
   written by the first withdrawal (one more table and grant for the same answer the journal already gives).
-- **D006-033 — The capability lists in SQL follow the code** (architecture Blocker 3). Feature 022
+- **Decision 006-033 — The capability lists in SQL follow the code** (architecture Blocker 3). Feature 022
   (`20270130000200_flow_control_capabilities`) and this feature redefine the same three checks: `serving_instances_capabilities_known`,
   `platform_requirements_capability_known` and `platform_requirement_history_capability_known`. Each lists its own values
   only, so whichever branch merges second takes the union of both lists in its own migration, the newest one. A fitness
   check in `scripts/check-architecture.py`, and the test `capability_lists_follow_the_code` of `crates/infra-postgres` (which
   runs on every pull request that changes that crate or the application crate), fail when the newest definition of any of the
-  three lists differs from the tokens of `Capability::ALL`. Down migrations are held to the rule too (D006-083). The branch that
+  three lists differs from the tokens of `Capability::ALL`. Down migrations are held to the rule too (Decision 006-083). The branch that
   merges second **restamps** its capability migration and its validation after the other's newest, never adds a third one
   beside an older stamp: sqlx applies a pending older version without complaint, after newer ones (round-3 architecture
   Minor 1).
-- **D006-034 — One operator command activates a fleet requirement** (architecture Major 5): `control-plane
+- **Decision 006-034 — One operator command activates a fleet requirement** (architecture Major 5): `control-plane
   capability-activate <capability> --operator NAME [--expect-live N] [--dry-run]`. `<capability>` is the registry token
   (`lease-withdrawal-v1`). The command holds a closed list of the capabilities an operator may activate this way. Each
   entry gives the kinds the requirement covers, whether an empty fleet may be activated with `--expect-live 0`, and the
@@ -514,19 +514,19 @@ each decision below is "delegate (OD-2026-11-20-6)". Numbers 019 to 029 and 040 
   - the fleet is counted again under the epoch lock;
   - a requirement already recorded exits 0.
   Feature 022 adds its two capabilities as entries and drops `flow-control-activate`. `lease-withdrawal-activate` was never
-  released, so it goes away with no alias. The one-way handover of `schedules-v1` (`schedule-trigger-handover`, ADR-0082)
+  released, so it goes away with no alias. The one-way handover of `schedules-v1` (`schedule-trigger-handover`, Architecture decision 0082)
   stays separate: it changes the platform's state in the same transaction and has no way back.
-- **D006-035 — A claim stops leasing when its consumer is gone** (correctness Major 1). Before each run's transaction the
+- **Decision 006-035 — A claim stops leasing when its consumer is gone** (correctness Major 1). Before each run's transaction the
   claim asks whether its consumer is gone (the stream's body dropped or past its window, the unary handler dropped). If so,
   it stops and returns what it already committed, which then goes to the withdrawal. Stopping between two run
   transactions leaves nothing half done. A test probe runs after each run's commit, so a test can drop the consumer
   between two runs (correctness Major 2).
-- **D006-036 — The producer and the unary claim run on the withdrawal tracker** (correctness Major 3, architecture Major 2).
+- **Decision 006-036 — The producer and the unary claim run on the withdrawal tracker** (correctness Major 3, architecture Major 2).
   A graceful shutdown then waits for a claim in progress and for the withdrawal it hands over, not only for the
   withdrawals already started. The drain is bounded by the grace that is left, not by a new grace of its own.
-- **D006-037 — A unary poll keeps the tenant's concurrency slot until its claim ends** (security Major 2). The slot moves
+- **Decision 006-037 — A unary poll keeps the tenant's concurrency slot until its claim ends** (security Major 2). The slot moves
   into the claim's task, so a client that cancels at once cannot run more claims at the same time than the tenant's cap.
-- **D006-038 — At most a quarter of the pool withdraws at once** (security minor 3, architecture Major 3). An engine runs at
+- **Decision 006-038 — At most a quarter of the pool withdraws at once** (security minor 3, architecture Major 3). An engine runs at
   most `max(1, SAGAT_DB_MAX_CONNECTIONS / 4)` withdrawals at a time: 5 with the default pool of 20. The derivation:
   - The pool's other users (the scheduler's passes, up to the pool less two; the lease keeper; the claims and reports of
     the worker API) can each fill it on their own. The withdrawal is the one user that can wait: a lease lasts its
@@ -536,37 +536,37 @@ each decision below is "delegate (OD-2026-11-20-6)". Numbers 019 to 029 and 040 
     stream bound times the credit of 64, plus the unary polls in flight), so the wait needs no bound of its own.
   - A withdrawal that waits past its lease's expiry is still fenced. A lease the reaper ended misses the fence and is
     counted `fence_missed`.
-- **D006-039 — ADR-0098 supersedes ADR-0029 decision 5 for the leases the server never handed to the transport**
-  (architecture Major 1). ADR-0029 decision 5 says never to release a committed lease because a write, stream or client
+- **Decision 006-039 — Architecture decision 0098 supersedes Architecture decision 0029 decision 5 for the leases the server never handed to the transport**
+  (architecture Major 1). Architecture decision 0029 decision 5 says never to release a committed lease because a write, stream or client
   was cancelled, because a closed stream never proves that a handler did not start. That reason still holds for a frame
   handed to the transport. It does not hold for a frame `poll_next` never returned: no host can have it, and the server
-  knows. ADR-0098 says so plainly. Its acceptance went to the owner, through the coordinator, because it
-  overturns part of an accepted decision about the guarantees of the worker protocol. Accepted on 2026-11-21 (OD-2026-11-21-4), after the round-3 reviews closed with no Blocker and no Major.
+  knows. Architecture decision 0098 says so plainly. Its acceptance went to the owner, through the coordinator, because it
+  overturns part of an accepted decision about the guarantees of the worker protocol. Accepted on 2026-11-21 (Owner decision 2026-11-21-4), after the round-3 reviews closed with no Blocker and no Major.
 
-- **G006-030 — No session honours `TASK_NOT_STARTED` before protocol 1.8 negotiates.** A host of 1.6 or 1.7 that hands a
+- **Gap 006-030 — No session honours `TASK_NOT_STARTED` before protocol 1.8 negotiates.** A host of 1.6 or 1.7 that hands a
   lease back gets an ordinary failure: the attempt is spent and retried with its backoff. That is a known outcome, never a
-  review. Closed when the delivery acknowledgement build (ADR-0099) accepts 1.8.
-- **G006-031 — Until 1.8, a host's hand-back spends the attempt.** The six SDKs hand leases back on every minor (D006-020
-  to D006-023), and the server honours the code only from 1.8 (D006-030). So, today, a host that stops with leases it has
+  review. Closed when the delivery acknowledgement build (Architecture decision 0099) accepts 1.8.
+- **Gap 006-031 — Until 1.8, a host's hand-back spends the attempt.** The six SDKs hand leases back on every minor (Decision 006-020
+  to Decision 006-023), and the server honours the code only from 1.8 (Decision 006-030). So, today, a host that stops with leases it has
   not started turns each into an ordinary retryable failure: retried with its backoff while the budget allows, and, for a
   step with one attempt, a failure for good (its `onError` route or the run's failure) where before it lapsed into a review.
   It is a known outcome either way, never a review. Who chooses between the two for one-attempt steps (hand back only from
   1.8 and let older minors lapse, or keep the ordinary failure) is the coordinator, then the owner: it is a guarantee of the
-  worker protocol. **Closed on 2026-11-21 by D006-080** (delegate, OD-2026-11-20-6): the hosts hand back only on a session
+  worker protocol. **Closed on 2026-11-21 by Decision 006-080** (delegate, Owner decision 2026-11-20-6): the hosts hand back only on a session
   of 1.8 or later; below it a dropped lease lapses as on `develop`.
 
-### Decisions of the last round (2026-11-21, D006-080 to D006-091, G006-032; G006-031 closed)
+### Decisions of the last round (2026-11-21, Decision 006-080 to Decision 006-091, Gap 006-032; Gap 006-031 closed)
 
-What the handoff of pull request #260 left open, and the coordinator's answer to gap G006-031. Each decision is "delegate
-(OD-2026-11-20-6)" unless it says otherwise. The numbers 040 to 079 are left to the design of delivery acknowledgement,
-which uses 040 to 068 (067 and 068 since its rounds 15 and 16) and may need more, so this list starts at 080. The acceptance of ADR-0098 is the owner's:
-OD-2026-11-21-4 ("Accept, if the final review is clean"), applied when the round-3 reviews of
+What the handoff of pull request #260 left open, and the coordinator's answer to Gap 006-031. Each decision is "delegate
+(Owner decision 2026-11-20-6)" unless it says otherwise. The numbers 040 to 079 are left to the design of delivery acknowledgement,
+which uses 040 to 068 (067 and 068 since its rounds 15 and 16) and may need more, so this list starts at 080. The acceptance of Architecture decision 0098 is the owner's:
+Owner decision 2026-11-21-4 ("Accept, if the final review is clean"), applied when the round-3 reviews of
 `reviews/2026-11-21/round-3-*.md` close with no Blocker and no Major.
 
-- **D006-080 — The hosts hand back only on a session of protocol 1.8 or later** (closes G006-031). Below 1.8 a host drops
+- **Decision 006-080 — The hosts hand back only on a session of protocol 1.8 or later** (closes Gap 006-031). Below 1.8 a host drops
   the same leases it would hand back (`sdks/SPEC.md` §6.2, items 1 to 4), logs each one with its reason and that it lapses,
-  and leaves it to lapse, as `develop` does. From 1.8, the minor whose server reserves the code (D006-030), it hands back as
-  D006-020 to D006-023 say. The minor is the one the registration accepted, read for the session that received the lease.
+  and leaves it to lapse, as `develop` does. From 1.8, the minor whose server reserves the code (Decision 006-030), it hands back as
+  Decision 006-020 to Decision 006-023 say. The minor is the one the registration accepted, read for the session that received the lease.
   The reason: a server below 1.8 records `TASK_NOT_STARTED` as an ordinary failure that spends the attempt, so with a
   hand-back on every minor a stopping host would fail a one-attempt `Activity` for good where `develop` sends its lapsed
   lease to a review, which an operator can retry. That is a regression of a guarantee the delegation does not cover; this
@@ -575,10 +575,10 @@ OD-2026-11-21-4 ("Accept, if the final review is clean"), applied when the round
   a known outcome, but it is final for one-attempt steps, a step back from `develop`); handing back only for steps with
   attempts left (the host does not know the budget); a new minor of its own for the hand-back (1.8 is the minor that
   reserves the code, so a second minor would mean the same thing). A handler's `TASK_NOT_STARTED` is still rewritten into
-  `WORKER_ERROR` on every minor (D006-030 (a)): that is a property of the report, not of the hand-back. Each SDK has a
+  `WORKER_ERROR` on every minor (Decision 006-030 (a)): that is a property of the report, not of the hand-back. Each SDK has a
   test of both sides: a session below 1.8 sends no report for a lease it drops, a session of 1.8 sends the hand-back.
-- **D006-081 — The six-language conformance scenario of the hand-back moves to the build of protocol 1.8** (AGENTS rule
-  8; round-2 architecture Major 6, "NM4"). With D006-080 no SDK hands back before 1.8, and no server of this build
+- **Decision 006-081 — The six-language conformance scenario of the hand-back moves to the build of protocol 1.8** (AGENTS rule
+  8; round-2 architecture Major 6, "NM4"). With Decision 006-080 no SDK hands back before 1.8, and no server of this build
   negotiates 1.8, so a scenario run today could observe only that nothing is reported, which each SDK's unit tests already
   prove for its own host. The scenario that proves the hand-back across the six languages needs a server that negotiates
   1.8 and the harness's fault actions to hold a frame (`hold` and the rest of Task 006-058 on the delivery
@@ -586,7 +586,7 @@ OD-2026-11-21-4 ("Accept, if the final review is clean"), applied when the round
   006-064): a stopping host of each language hands back a leased, unstarted task, and the step is `READY` with its attempt
   unspent. Until then rule 8 holds for the server semantics this build changes: none of the six SDKs sends the code on a
   session the server serves.
-- **D006-082 — An activation entry may require a live process of each kind** (round-2 architecture Major 5, "NM3").
+- **Decision 006-082 — An activation entry may require a live process of each kind** (round-2 architecture Major 5, "NM3").
   `capability-activate` gains the entry field `each_kind_live`: when it is set, the census reports which of the entry's
   kinds have at least one live process, and the command refuses, naming the kinds with none, unless every kind has one;
   under the epoch lock the count is made again and judged the same way. `--expect-live N` still counts the kinds
@@ -594,7 +594,7 @@ OD-2026-11-21-4 ("Accept, if the final review is clean"), applied when the round
   `lease-withdrawal-v1` does not (an empty fleet may activate it: `empty_fleet`). The census function
   `platform_capability_census` returns the kinds that are live (`out_kinds_live`) beside the counts, so one statement still
   answers both questions. Weighed: a census per kind (one statement per kind, and the lock count must repeat each); a
-  rule in 022's own command (two commands again, which D006-034 removed).
+  rule in 022's own command (two commands again, which Decision 006-034 removed).
   What feature 022 adopts, whichever branch merges second:
   - its two capabilities as entries of `ACTIVATABLE`, each with `kinds: &InstanceKind::ALL`, `empty_fleet: false`,
     `each_kind_live: true` and its own `after` sentence, and its tokens in `Capability::ALL` and the parity test;
@@ -602,13 +602,13 @@ OD-2026-11-21-4 ("Accept, if the final review is clean"), applied when the round
     --operator NAME [--expect-live N] [--dry-run]`;
   - the capability lists: if 022 merges after this branch, its capability migration and its validation are restamped after
     `20270208000200`, the up listing the union of both features' values and the down restoring this branch's list (the
-    newest up before it); if it merges first, this branch restamps instead (D006-033). The two tests of
+    newest up before it); if it merges first, this branch restamps instead (Decision 006-033). The two tests of
     `crates/infra-postgres/tests/capability_lists.rs` say which list is wrong.
-- **D006-083 — Down migrations are held to the capability lists too** (round-2 architecture "NM2", correctness 2). The
+- **Decision 006-083 — Down migrations are held to the capability lists too** (round-2 architecture "NM2", correctness 2). The
   test `capability_lists_follow_the_code` of `crates/infra-postgres` and the check of `scripts/check-architecture.py` also
   require that each down migration that redefines one of the three checks restores exactly the list of the newest up
   migration before its own, so a rollback of one feature can never erase another feature's values.
-- **D006-084 — The replay floor refuses a removal outside READ COMMITTED** (round-2 security minor 2, correctness minor
+- **Decision 006-084 — The replay floor refuses a removal outside READ COMMITTED** (round-2 security minor 2, correctness minor
   2). The guard sees a withdrawal that committed while the removal waited because, under READ COMMITTED, the statement
   that checks the journal takes a new snapshot after the row lock is granted. Under REPEATABLE READ or SERIALIZABLE (a
   session or a role with `default_transaction_isolation`) it keeps the transaction's first snapshot and would let the
@@ -619,7 +619,7 @@ OD-2026-11-21-4 ("Accept, if the final review is clean"), applied when the round
   `pg_stat_activity` as the barrier. Weighed: making the guard independent of the level (no statement can see a commit
   newer than a REPEATABLE READ snapshot); refusing only when an event exists (the guard cannot know it under that
   snapshot).
-- **D006-085 — The removal of the requirement is bounded, and its check is an index probe** (round-2 security minor 3,
+- **Decision 006-085 — The removal of the requirement is bounded, and its check is an index probe** (round-2 security minor 3,
   correctness note). `platform_requirement_remove` holds the epoch lock while it waits for the withdrawals' share locks
   and while the guard looks for the event, and every registration waits for the epoch lock (it runs on the shared pool,
   whose statement timeout is 5 s; round-3 security Minor 2 corrected an earlier "2 s lock timeout", which is the
@@ -639,13 +639,13 @@ OD-2026-11-21-4 ("Accept, if the final review is clean"), applied when the round
     Minor 2, correctness Minor 1); the statement timeout ends that. A removal that times out changes nothing and says so;
     the operator sets `SAGAT_LEASE_WITHDRAWAL=off` first, which stops the share locks, and runs it again. The bound holds
     for the removal of every requirement (the function is shared); a removal by hand of `schedules-v1` waits as little.
-- **D006-086 — A handed-back token is dead for heartbeats too** (round-2 correctness minor 1, security minor 4). A
+- **Decision 006-086 — A handed-back token is dead for heartbeats too** (round-2 correctness minor 1, security minor 4). A
   withdrawal does not record the token as the one that reported the step, so a heartbeat with it gets `STALE_ATTEMPT`
-  instead of an OK with `cancel_requested=false`. D006-031 step 1 ("its token is dead") then holds for every call.
-- **D006-087 — Studio names `step.lease_withdrawn`** (round-1 architecture minor 6, AGENTS rule 10): "A lease no worker
+  instead of an OK with `cancel_requested=false`. Decision 006-031 step 1 ("its token is dead") then holds for every call.
+- **Decision 006-087 — Studio names `step.lease_withdrawn`** (round-1 architecture minor 6, AGENTS rule 10): "A lease no worker
   started was taken back; the attempt was not spent", in the normal tone. The attempt view keeps merging the leases of one
   attempt number, which is what a withdrawal means (the attempt is reused); it is not a second attempt.
-- **D006-088 — Every guard of leases holds the withdrawal tracker until its leases are handed on** (found by the test of
+- **Decision 006-088 — Every guard of leases holds the withdrawal tracker until its leases are handed on** (found by the test of
   the unary claim on the shutdown tracker, the handoff of round 2). A unary claim's leases travel in the output of its
   task. When the handler is gone, tokio drops that output after the task has left the tracker, so a drain that waits at
   that moment found the tracker empty and ended before the withdrawal was spawned: on a graceful shutdown the pool could
@@ -653,91 +653,91 @@ OD-2026-11-21-4 ("Accept, if the final review is clean"), applied when the round
   withdrawal, which holds the tracker itself, before the token goes. A drain therefore waits for every lease committed and
   not yet handed to the transport, wherever its guard is. The test `a_graceful_shutdown_waits_for_a_unary_claim_in_progress_and_its_withdrawal`
   failed on the old code with the step still `LEASED` after the drain.
-- **D006-089 — From 1.8, a hand-back on a fleet that does not withdraw leaves the lease to lapse** (round-3 correctness
+- **Decision 006-089 — From 1.8, a hand-back on a fleet that does not withdraw leaves the lease to lapse** (round-3 correctness
   Major 1). A session of 1.8 or later reserves the code, so its `TASK_NOT_STARTED` is the host's word that nothing ran.
   When the server will not withdraw for a reason of the fleet, not of the lease (the requirement not recorded, `Lapsed`;
   the engine's switch off, `Disabled`), it records nothing and answers `STALE_ATTEMPT`, which every SDK ends quietly
   (`sdks/SPEC.md` §6.2). The lease then lapses as on `develop`: an `Activity`'s goes to a review an operator can retry, and
-  the attempt of work that never ran is not spent. Without this, D006-080's regression would come back on the day 1.8
+  the attempt of work that never ran is not spent. Without this, Decision 006-080's regression would come back on the day 1.8
   negotiates, on every fleet not yet activated. The ordinary failure stays for the other refusals: a step no longer
-  `LEASED` to this lease (`FenceMissed`: a handler started, or the lease moved on), the cap of four (`Capped`, D006-031:
+  `LEASED` to this lease (`FenceMissed`: a handler started, or the lease moved on), the cap of four (`Capped`, Decision 006-031:
   a cause that repeats is a property of the task), and a session below 1.8 (`Lapsed` for the minor: the code is not
   reserved there, so it may be a handler's). Weighed: the ordinary failure everywhere (spends the attempt of work that
   never ran, the regression itself); withdrawing without the requirement (an older replica could meet the event: the
   reason the requirement exists); a new answer code (the SDKs already end a hand-back on `STALE_ATTEMPT`). Tested: a
   session of 1.8 hands back with no gate, with a gate that does not keep the requirement, and with the switch off; each
   time the host gets `STALE_ATTEMPT`, the step stays `LEASED` and nothing is written.
-- **D006-090 — What ADR-0099 asks of this build, and when** (round-3 architecture Major 1; the requests are D006-059 of the
+- **Decision 006-090 — What Architecture decision 0099 asks of this build, and when** (round-3 architecture Major 1; the requests are Decision 006-059 of the
   delivery acknowledgement design, on its branch). This build is not yet the rollback floor of protocol 1.8, and no build
   of it negotiates 1.8. The status of each request:
   - (3) the holder's minor judged at the build's own ceiling: done (`hand_back_ceiling`, tested by
     `a_stored_minor_above_the_build_ceiling_is_judged_at_the_ceiling`).
-  - (4) "Refined by ADR-0099" pointers on ADR-0098's decisions 5 and 8: done in pull request #264 (ADR-0099, accepted on its branch by OD-2026-11-21-5), where the ADR it points to lives (round 15 of its review).
+  - (4) "Refined by Architecture decision 0099" pointers on Architecture decision 0098's decisions 5 and 8: done in pull request #264 (Architecture decision 0099, accepted on its branch by Owner decision 2026-11-21-5), where the ADR it points to lives (round 15 of its review).
   - (1) for the secret fence (round 15: the rest of (1) is this design's), (2) the cause `NOT_ACKNOWLEDGED` in the closed set and its codec, (5), (6), (7) the refusal of capability calls
-    by an engine whose registry is silent, (8) and (9): moved to the follow-up of pull request #260 that D006-059 itself
-    names, which must merge before any build negotiates 1.8. They are ADR-0099's design (its decisions and their tests);
+    by an engine whose registry is silent, (8) and (9): moved to the follow-up of pull request #260 that Decision 006-059 itself
+    names, which must merge before any build negotiates 1.8. They are Architecture decision 0099's design (its decisions and their tests);
     building them here would implement another feature's design inside this one (AGENTS rule 2), and nothing in this build
     depends on them, because no session reaches 1.8.
   - The release consequence: a release that carries this build without that follow-up cannot be the floor a 1.8 build
-    rolls back to. Recorded as G006-032.
-- **D006-091 — The minors of round 3, fixed or recorded.** Fixed: the crossing test runs with the removal's lock bound
+    rolls back to. Recorded as Gap 006-032.
+- **Decision 006-091 — The minors of round 3, fixed or recorded.** Fixed: the crossing test runs with the removal's lock bound
   raised on its own database, so it cannot fail on the clock; the index test reads the plan of the guard's look; the
-  scoped half of D006-086 has a test (`bounded_worker.rs`); the under-lock judgement of `each_kind_live` is a named
-  function with a unit test; the stale sentences of D006-004 and D006-033; the decision ranges; the 1.8 rule in
-  `stream-completion.md`; the rollback text of ADR-0098 and of the down migration; the runbook's order of the index
+  scoped half of Decision 006-086 has a test (`bounded_worker.rs`); the under-lock judgement of `each_kind_live` is a named
+  function with a unit test; the stale sentences of Decision 006-004 and Decision 006-033; the decision ranges; the 1.8 rule in
+  `stream-completion.md`; the rollback text of Architecture decision 0098 and of the down migration; the runbook's order of the index
   build; the generic command in `docs/runbooks/instance-registry.md` section 5, the release notes, the fitness index row,
   the 1.8 row of the register of minors (`sdks/SPEC.md` §9) and a compile-time check that this build's ceiling stays below
-  the minor that reserves the code. Recorded and left, each with its reason in G006-033: the stamp-order fitness check, the Rust SDK's test-only
+  the minor that reserves the code. Recorded and left, each with its reason in Gap 006-033: the stamp-order fitness check, the Rust SDK's test-only
   ceiling, the four round-2 minors the architecture review lists again (the cap trusts its caller, the test seams in
   production ports, `with_withdrawal_concurrency`'s call order, no alert on `capped`), fairness across tenants and the
   hot requirement row, the vacuous release-0.2 assertion and the expired lease handed back.
 
-- **G006-032 — This build is not the rollback floor of protocol 1.8.** ADR-0099's requests (1), (2) and (5) to (9) are a
-  follow-up of pull request #260 (D006-090). Closed when that follow-up merges; it must merge before any build negotiates
-  1.8. Built on 2026-11-24 as Tasks 006-068 to 006-074 (D006-094 to D006-099); what of request (1) is behaviour of 1.8 is
-  G006-037, and the reader of `lease-withdrawal-v2` under its lock is G006-034. Closed with the merge of that pull request.
-- **G006-033 — Minors left after round 3** (D006-091). None weakens a guarantee of this build: each is unreachable before
+- **Gap 006-032 — This build is not the rollback floor of protocol 1.8.** Architecture decision 0099's requests (1), (2) and (5) to (9) are a
+  follow-up of pull request #260 (Decision 006-090). Closed when that follow-up merges; it must merge before any build negotiates
+  1.8. Built on 2026-11-24 as Tasks 006-068 to 006-074 (Decision 006-094 to Decision 006-099); what of request (1) is behaviour of 1.8 is
+  Gap 006-037, and the reader of `lease-withdrawal-v2` under its lock is Gap 006-034. Closed with the merge of that pull request.
+- **Gap 006-033 — Minors left after round 3** (Decision 006-091). None weakens a guarantee of this build: each is unreachable before
   1.8, an operability improvement, or a test seam.
-  - No check refuses a migration stamped below one already applied; the restamp rule (D006-033) is prose until the
+  - No check refuses a migration stamped below one already applied; the restamp rule (Decision 006-033) is prose until the
     migration runner refuses it.
   - The Rust SDK's newest understood minor is 8 under `cfg(test)` and 6 otherwise, so its unit tests do not exercise the
     shipped refusal of a newer minor.
-  - The domain's cap of four trusts the count its caller reads; the delivery probe, the commit probe of D006-092 (which
+  - The domain's cap of four trusts the count its caller reads; the delivery probe, the commit probe of Decision 006-092 (which
     holds the run's locks while it waits, bounded by `idle_in_transaction_session_timeout`) and the test hooks are public
     types of production crates (behind no feature; `scripts/check-architecture.py` refuses their use outside the tests,
-    D006-093); `with_withdrawal_concurrency` must be called before `withdrawals()`.
-  - `tasks.md` has no rows for the withdrawal (D006-001 to D006-093): it was built from this register and ADR-0098, and
+    Decision 006-093); `with_withdrawal_concurrency` must be called before `withdrawals()`.
+  - `tasks.md` has no rows for the withdrawal (Decision 006-001 to Decision 006-093): it was built from this register and Architecture decision 0098, and
     its evidence is the pull request's CI (round 4 correctness Minor 3).
   - No alert on `worker_leases_undelivered_total{outcome="capped"|"error"}`; the withdrawal semaphore is per engine, not
     per tenant; every withdrawal takes `FOR SHARE` on one requirement row.
   - `release_upgrade_inflight.rs`'s "no withdrawal before the activation" cannot fail on a 0.2 journal; a lease handed back
     after its expiry has no test of its own (the fence that refuses it is tested through the reaper), and a 1.8 hand-back
     retried past the lease's expiry but before the reaper is an ordinary failure, not a lapse: unreachable before 1.8, to be
-    settled with ADR-0099's expiry rule (its request (1) of D006-059). **Closed in round 15 of the design's review** (Minor 3):
-    withdrawn while the reservation is honoured, marked or not, and otherwise `STALE_ATTEMPT` (D006-067); a root and a scoped
+    settled with Architecture decision 0099's expiry rule (its request (1) of Decision 006-059). **Closed in round 15 of the design's review** (Minor 3):
+    withdrawn while the reservation is honoured, marked or not, and otherwise `STALE_ATTEMPT` (Decision 006-067); a root and a scoped
     case in Task 006-050.
-  - The scoped half of D006-089 (`scoped_reports.rs`) is covered by the verdict's unit test and by reading, not by a test
+  - The scoped half of Decision 006-089 (`scoped_reports.rs`) is covered by the verdict's unit test and by reading, not by a test
     of a scoped hand-back on a fleet that does not withdraw. **Closed in round 15 of the design's review** by the scoped case
-    of Task 006-050 (each reason of the fleet, D006-067), which tests it on the real store once that task is built.
+    of Task 006-050 (each reason of the fleet, Decision 006-067), which tests it on the real store once that task is built.
 
-### The claim that waits when its consumer goes, and the final review (2026-11-24, D006-092 and D006-093)
+### The claim that waits when its consumer goes, and the final review (2026-11-24, Decision 006-092 and Decision 006-093)
 
 The finding. `protocol::cancelling_while_a_claim_waits_rolls_back_before_the_fence_opens` failed on every CI run of pull
 request #260 since the server side of the withdrawal (commit 31c28347; runs 44850791606, 44853482693, 44864595812,
 44917207464 and 44917210114): the step read `READY`, then the recovery stream received no task. The cause is in the code,
-not in the test. D006-002 replaced the abort of the producer with a stop signal, and D006-035 asks whether the consumer is
+not in the test. Decision 006-002 replaced the abort of the producer with a stop signal, and Decision 006-035 asks whether the consumer is
 gone only before each run's transaction. A claim that is inside a run's transaction, waiting on a lock (in the test the
 drain lock that `worker_drained` takes), when its client goes away, therefore goes on once the lock opens and commits the
 lease for a consumer that is gone. On `develop` the abort dropped that transaction before its commit, so it was rolled
 back. On a fleet that has not recorded `lease-withdrawal-v1` (every fleet until the operator's activation; the test's
 platform has no gate) the lease then lapses: the defect this pull request exists to remove, made more likely than on
 `develop`. On a fleet that has recorded it, the lease is withdrawn, at the cost of two more transactions, a journal event and
-one of the four withdrawals the attempt may have (D006-031), where a rollback costs nothing. The step read `READY` in the
+one of the four withdrawals the attempt may have (Decision 006-031), where a rollback costs nothing. The step read `READY` in the
 test only because the claim had not committed yet when it was read: the second wait of the test ends as soon as the claim
 holds the lock, not when it ends.
 
-- **D006-092 — A run's transaction whose only writes are its leases is rolled back when its consumer is gone before it
-  commits** (delegate, OD-2026-11-24-4). Just before the commit of a run's transaction that leased at least one step, the
+- **Decision 006-092 — A run's transaction whose only writes are its leases is rolled back when its consumer is gone before it
+  commits** (delegate, Owner decision 2026-11-24-4). Just before the commit of a run's transaction that leased at least one step, the
   claim asks again whether its consumer is gone. If it is, and the transaction wrote nothing but its leases, it is dropped,
   which rolls it back: no lease is committed, no attempt is spent, nothing goes to the withdrawal, and the run is counted
   `worker_claim_skipped_total{reason="consumer_gone"}`. A transaction that also wrote something that is not a lease (the
@@ -745,24 +745,24 @@ holds the lock, not when it ends.
   that cannot be made) commits as before, and its leases go to the withdrawal: those writes belong to no consumer, an audit
   of a refusal must not disappear because the refused client cancelled (constitution, auditing), and the worker that was
   refused may never claim again to have it recorded anew (security and correctness reviews of round 4, Minor 1 of each). A
-  transaction that leased nothing commits as before. The claim then stops, as D006-035 says. What is left is the consumer going away between this question and the end of the commit; those leases go
-  to the withdrawal as before (D006-001). D006-002 still holds: nothing cuts a claim between a commit and the hand-over.
+  transaction that leased nothing commits as before. The claim then stops, as Decision 006-035 says. What is left is the consumer going away between this question and the end of the commit; those leases go
+  to the withdrawal as before (Decision 006-001). Decision 006-002 still holds: nothing cuts a claim between a commit and the hand-over.
   Weighed:
   - Leave it to the withdrawal (the branch before this decision): a lapse on every fleet before its activation, a
     regression against `develop`; after it, two transactions and a slot of the cap for each cancelled claim.
   - Cut the database wait when the consumer goes (cancel the backend, or race the stop signal against the transaction and
     drop it): the lock wait ends sooner, but the store port would have to split a phase that may be dropped from a commit
-    that may not, because a drop that reaches the commit is the loss D006-002 forbids. What it saves is bounded by the
+    that may not, because a drop that reaches the commit is the loss Decision 006-002 forbids. What it saves is bounded by the
     store's lock timeout. Not taken.
   - The question before the commit: one check, no new state, the same rule on the root path and on the scoped path, and
     the same result `develop` had for the case the abort covered. Taken, with the exception for kept writes: rolling those
     back too (what `develop`'s abort did) would lose an audit, and writing them again in a transaction of their own would add
     a store port for a case that the withdrawal already covers.
 
-  The test barrier (D006-008): the claim awaits `ClaimWatch::before_commit` just before that question; a test sets it with
+  The test barrier (Decision 006-008): the claim awaits `ClaimWatch::before_commit` just before that question; a test sets it with
   `WorkerGrpc::with_commit_probe`, which is given the same `Abandonment` as the delivery probe, so the test releases the
   claim exactly when the server knows its consumer is gone. Production never sets it. The test is renamed
-  `cancelling_while_a_claim_waits_on_a_lock_rolls_its_run_back`, waits for the claim to end (the tracker of D006-036)
+  `cancelling_while_a_claim_waits_on_a_lock_rolls_its_run_back`, waits for the claim to end (the tracker of Decision 006-036)
   before it reads the step, and asserts that nothing went to the withdrawal. The other tests:
   `a_claim_whose_consumer_goes_before_its_commit_leases_nothing_and_withdraws_nothing` (a stream and a unary poll on a
   platform that withdraws: no `step.leased`, no `step.lease_withdrawn`, the next lease is the step's first),
@@ -772,51 +772,51 @@ holds the lock, not when it ends.
   and the counter). Seen failing before the check: the first two with `handed_over() == 1` (the lease committed), the scoped
   one with the lease returned; the audit test with no audit row under the rule without the exception.
 
-- **D006-093 — The final review of pull request #260 (round 4, 2026-11-24), settled** (delegate, OD-2026-11-24-4). The
-  correctness and security reviewers read the branch after the merge of `develop` and D006-092: no Blocker, no Major.
+- **Decision 006-093 — The final review of pull request #260 (round 4, 2026-11-24), settled** (delegate, Owner decision 2026-11-24-4). The
+  correctness and security reviewers read the branch after the merge of `develop` and Decision 006-092: no Blocker, no Major.
   Fixed: Minor 1 of both (the mixed transaction, above); correctness Nit 1 (the barrier waits of the new contract test are
   bounded); Nit 2 (the new counter value has a test); Nit 3 (the documentation of `ClaimWatch` and `ConsumerWatch`, the
-  decision ranges of ADR-0098). Settled in writing:
+  decision ranges of Architecture decision 0098). Settled in writing:
   - Correctness Minor 2 (no test that a transaction that leased nothing commits): with the exception for kept writes the
     condition `leased` only spares the barrier; the audit test fails if the exception is removed, which is the case the
     reviewer's mutation would break.
   - Correctness Minor 3 (no green run recorded; `tasks.md` has no rows for the withdrawal): the runs are in the pull
     request's CI; the withdrawal was built from `research.md` and the ADR, and its tasks are not rewritten after the fact.
-    Recorded in G006-033.
-  - Correctness, governance note (an accepted ADR edited in place): ADR-0098's decision 2 keeps its guarantee (nothing is
-    cut between a commit and the hand-over; what was committed and not handed over is withdrawn). D006-092 adds that nothing
+    Recorded in Gap 006-033.
+  - Correctness, governance note (an accepted ADR edited in place): Architecture decision 0098's decision 2 keeps its guarantee (nothing is
+    cut between a commit and the hand-over; what was committed and not handed over is withdrawn). Decision 006-092 adds that nothing
     is committed for a consumer known gone, which decision 1 already intends; it is a clarification dated in the decision,
     not a change of mind, so no new ADR.
   - Security Minor 2 (the probes are public and not behind a feature): no configuration, request or variable reaches them;
     a feature `test-support` would have to be threaded through every crate that builds the API for tests. Instead the
     architecture check refuses a call of `with_delivery_probe` or `with_commit_probe` outside `tests/` and the crate's own
-    tests. Recorded in G006-033 with the probe's locks.
+    tests. Recorded in Gap 006-033 with the probe's locks.
   - Security Nit 3 (no test pins the two newer definer functions): fixed, the privilege test lists them.
 
-### The follow-up of pull request #260 (2026-11-24, D006-094 to D006-100, G006-034 to G006-038)
+### The follow-up of pull request #260 (2026-11-24, Decision 006-094 to Decision 006-100, Gap 006-034 to Gap 006-038)
 
-What ADR-0099 asks of the build of ADR-0098 and pull request #260 left out (D006-090, G006-032), built as Task 006-068 to
+What Architecture decision 0099 asks of the build of Architecture decision 0098 and pull request #260 left out (Decision 006-090, Gap 006-032), built as Task 006-068 to
 Task 006-073 on `feature/delivery-acknowledgement` and cut as a pull request of its own. Each decision is "delegate
-(OD-2026-11-24-4)" unless it says otherwise.
+(Owner decision 2026-11-24-4)" unless it says otherwise.
 
-- **D006-094 — The cause `NOT_ACKNOWLEDGED` is a value of the closed set, with the list of all of them** (Task 006-068). The
+- **Decision 006-094 — The cause `NOT_ACKNOWLEDGED` is a value of the closed set, with the list of all of them** (Task 006-068). The
   domain gains `WithdrawalCause::NotAcknowledged` and `WithdrawalCause::ALL`, which the parse, the codec's tests and the
   domain's tests iterate, so a fourth cause cannot be added without them. Nothing writes it in this build; the transition
   that replays it is the one of the other causes (`LEASED` of that attempt and generation to `READY`, the attempt given back).
   The Studio names the event, not its causes, so it has nothing to change. Tested: `the_cause_has_three_closed_values` (seen
   failing with two values), the transition test over every cause, `a_withdrawn_lease_is_an_exact_codec_inverse` over every
   cause. Weighed: a separate event for 1.8 (an older replica would have to learn a second event for the same transition) and
-  an open text field (a replica would replay a cause it does not know); the closed value is ADR-0099's choice.
-- **D006-095 — The two functions of the replay floor are rewritten in place, and the requirement counts only for both kinds**
-  (Task 006-070; requests (6) and (8) of D006-059). Migration `20270208000000_lease_withdrawal` may have been applied, so the
+  an open text field (a replica would replay a cause it does not know); the closed value is Architecture decision 0099's choice.
+- **Decision 006-095 — The two functions of the replay floor are rewritten in place, and the requirement counts only for both kinds**
+  (Task 006-070; requests (6) and (8) of Decision 006-059). Migration `20270208000000_lease_withdrawal` may have been applied, so the
   new migration `20270211000000_lease_withdrawal_functions` rewrites both functions with `CREATE OR REPLACE FUNCTION`, which
   keeps their grants, and its down restores the bodies of `20270208000000` and `20270208000200` (nothing is stored, so
   nothing is refused). `lease_withdrawal_required()` answers yes only when the row of `lease-withdrawal-v1` lists both kinds
   (`kinds @> ARRAY['CONTROL_PLANE', 'EXECUTION_ENGINE']`), the question an engine's gate asks (`ServingGate::requires` over
   both kinds): a requirement recorded for the engines only, by hand SQL, leaves control planes that cannot replay the event
   free to register, so nothing is withdrawn under it; the lease lapses as before and a 1.8 hand-back is answered
-  `STALE_ATTEMPT` (D006-089). The replay-floor guard says that the switch stops "new withdrawals of unmarked leases", which
-  is all it does from 1.8 (ADR-0099 decision 10). The guard had run as the role that deletes the row; it now runs as its
+  `STALE_ATTEMPT` (Decision 006-089). The replay-floor guard says that the switch stops "new withdrawals of unmarked leases", which
+  is all it does from 1.8 (Architecture decision 0099 decision 10). The guard had run as the role that deletes the row; it now runs as its
   owner with `search_path = pg_catalog, pg_temp`, like every other function of the registry, so its look at `run_events`
   never depends on the deleting role's privileges or search path, and the privilege test lists it with the other eight.
   Tested: `a_requirement_recorded_for_one_kind_withdraws_nothing` (`contract_grpc_durable_execution`), the guard's text in
@@ -826,25 +826,25 @@ Task 006-073 on `feature/delivery-acknowledgement` and cut as a pull request of 
   instead of containment (a requirement recorded for a kind added later would turn every withdrawal off); keeping the guard
   as an invoker's function (it would read the journal through the deleting role's search path, the one function of the
   registry that does).
-- **D006-096 — `lease-withdrawal-v2`: a capability of its own, an entry that follows `lease-withdrawal-v1`, and a floor of
-  one cause** (Task 006-071; request (9) of D006-059). `Capability::LeaseWithdrawalV2` (`lease-withdrawal-v2`) joins the
+- **Decision 006-096 — `lease-withdrawal-v2`: a capability of its own, an entry that follows `lease-withdrawal-v1`, and a floor of
+  one cause** (Task 006-071; request (9) of Decision 006-059). `Capability::LeaseWithdrawalV2` (`lease-withdrawal-v2`) joins the
   closed set, and the migrations `20270211000100_lease_withdrawal_v2` and `20270211000200_lease_withdrawal_v2_validate`
-  add it to the three checks (the floor below is `20270211000150_lease_withdrawal_v2_floor`, split out by D006-100)
+  add it to the three checks (the floor below is `20270211000150_lease_withdrawal_v2_floor`, split out by Decision 006-100)
   (the union with every value of `develop`; feature 022's are still on its own branch, and the
-  branch that merges second takes the union, D006-033), `NOT VALID` then validated, its down restoring the list of
-  `20270208000000` (D006-083). The processes list it from Task 006-072 on, in the same commit as the rule it promises (an
+  branch that merges second takes the union, Decision 006-033), `NOT VALID` then validated, its down restoring the list of
+  `20270208000000` (Decision 006-083). The processes list it from Task 006-072 on, in the same commit as the rule it promises (an
   engine whose registry is silent serves no capability call): a commit that listed it first would announce a rule the binary
   did not apply. The rules:
   - **The entry.** `capability-activate lease-withdrawal-v2` covers both kinds, may be activated with nothing live, as
     `lease-withdrawal-v1` may, and gains the entry field `follows`: the command refuses, saying so, while
     `lease-withdrawal-v1` is not recorded for both kinds, once before its census and again in its step under the epoch
     lock, where a removal of `lease-withdrawal-v1` (which takes the same lock) cannot cross it. The order is the command's,
-    not a trigger's: ADR-0100 retired the trigger that would have ordered requirements, and an order broken by hand SQL is
+    not a trigger's: Architecture decision 0100 retired the trigger that would have ordered requirements, and an order broken by hand SQL is
     harmless here, because a binary that lists `lease-withdrawal-v2` lists `lease-withdrawal-v1` too, and every
-    withdrawal still reads `lease-withdrawal-v1` under its lock (D006-032).
+    withdrawal still reads `lease-withdrawal-v1` under its lock (Decision 006-032).
   - **The floor.** The replay-floor guard refuses to remove `lease-withdrawal-v2` while a journal holds
     `step.lease_withdrawn` with the cause `NOT_ACKNOWLEDGED`, the one cause a build without it cannot replay, and, as for
-    `lease-withdrawal-v1` (D006-084), outside READ COMMITTED. So recording it stays reversible until the first withdrawal
+    `lease-withdrawal-v1` (Decision 006-084), outside READ COMMITTED. So recording it stays reversible until the first withdrawal
     of 1.8. Its look is a probe of a new partial index, `run_events_lease_not_acknowledged_idx` on `run_events (tenant_id)
     WHERE event_type = 'step.lease_withdrawn' AND detail->>'cause' = 'NOT_ACKNOWLEDGED'`, built as
     `run_events_lease_withdrawn_idx` is (`IF NOT EXISTS`, an invalid one refused, the runbook's `CONCURRENTLY` first).
@@ -854,34 +854,34 @@ Task 006-073 on `feature/delivery-acknowledgement` and cut as a pull request of 
     test of `lease_withdrawal_activation.rs`) are inverted, and new ones show the activation refused without
     `lease-withdrawal-v1`, refused with it recorded for one kind, recorded with it for both, and the removal refused with a
     `NOT_ACKNOWLEDGED` row written by SQL fixture (nothing of this build writes one) and allowed with only a `NOT_SENT` one.
-  Weighed: a trigger that refuses recording `lease-withdrawal-v2` before `lease-withdrawal-v1` (ADR-0100's option, retired:
+  Weighed: a trigger that refuses recording `lease-withdrawal-v2` before `lease-withdrawal-v1` (Architecture decision 0100's option, retired:
   it orders nothing the reads under lock do not already make safe); reusing `run_events_lease_withdrawn_idx` and filtering
   the cause (the probe would read every withdrawal of every cause under the epoch lock, so the removal's 1.5 s bound would
-  depend on how many withdrawals the platform ever made, D006-085); a guard that refuses the removal once any withdrawal
+  depend on how many withdrawals the platform ever made, Decision 006-085); a guard that refuses the removal once any withdrawal
   exists (it would make the activation one-way from the first `NOT_SENT`, which a build without `lease-withdrawal-v2`
   replays).
-- **D006-097 — A hand-back of a lease still `LEASED` passes the report fence whatever the cancellation says** (Task
-  006-069; the part of request (1) of D006-059 that belongs to this build). A run whose cancellation was requested, or that
+- **Decision 006-097 — A hand-back of a lease still `LEASED` passes the report fence whatever the cancellation says** (Task
+  006-069; the part of request (1) of Decision 006-059 that belongs to this build). A run whose cancellation was requested, or that
   is stopping, still has steps `LEASED` to hosts that never started them, and a host that stops hands those back. Without
-  declared secrets the report reached the verdict of D006-030 already; with them, `checked_secret_report` (root) and
+  declared secrets the report reached the verdict of Decision 006-030 already; with them, `checked_secret_report` (root) and
   `live_path_fence` (scoped) refused it `STALE_ATTEMPT`, because the fence let a stop through only for an acknowledged
   cancellation (`CANCELLED`, not retryable): the lease then lapsed into a review instead of being withdrawn and cancelled
-  at once (D006-011). The fence now takes the closed `StopAllowance`: `None` (any other report), `Cancellation` (the
+  at once (Decision 006-011). The fence now takes the closed `StopAllowance`: `None` (any other report), `Cancellation` (the
   acknowledgement, as before) and `HandBack` (a `TASK_NOT_STARTED`), which lets the stop through only while the step is
   still `LEASED` to this attempt and generation, judged again on the second fence after the scan. A hand-back of a step that
   started (a heartbeat made it `RUNNING`) keeps the fence it had, so a secret step whose cancellation was requested cannot
   record an ordinary failure past it. The verdict that follows is unchanged (the minor that reserves the code, the
   requirement, the cap), and the withdrawal settles the stopping run in the same command, so the step ends `CANCELLED` with
   its attempt unspent. What request (1) also asks, the expiry of an acknowledged lease and the lifted expiry of a lease whose
-  mark counts, is behaviour of protocol 1.8 (G006-037). Tested, red first for the two cases with declared secrets (the
+  mark counts, is behaviour of protocol 1.8 (Gap 006-037). Tested, red first for the two cases with declared secrets (the
   hand-back answered `STALE_ATTEMPT`, the step still `LEASED`):
   `a_hand_back_of_a_run_whose_cancellation_was_requested_is_withdrawn` for a root and a scoped lease, each with and without
   declared secrets (`contract_grpc_durable_execution`). Weighed: allowing every stop for `TASK_NOT_STARTED` (a started
   secret step whose cancellation was requested could then fail past the fence with a code a handler may have raised before
   1.8); deciding the hand-back's verdict before the fence (the verdict needs the requirement's lock, which the scan's
   transaction must not hold across the provider's input and output).
-- **D006-098 — An engine whose registry is silent serves no capability call** (Task 006-072; request (7) of D006-059; the
-  amendment of ADR-0082 decision 5, recorded in its Amendments section and in section 3 of `docs/runbooks/instance-registry.md`).
+- **Decision 006-098 — An engine whose registry is silent serves no capability call** (Task 006-072; request (7) of Decision 006-059; the
+  amendment of Architecture decision 0082 decision 5, recorded in its Amendments section and in section 3 of `docs/runbooks/instance-registry.md`).
   - **The beat.** The migration `20270211000300_instance_heartbeat_reporting_change` adds
     `instance_heartbeat_reporting_change(p_instance uuid, p_token bytea)`, a function of its own name (the two-argument
     `instance_heartbeat` keeps its contract for older binaries, and no call is ambiguous). It does what `instance_heartbeat`
@@ -910,13 +910,13 @@ Task 006-073 on `feature/delivery-acknowledgement` and cut as a pull request of 
     `worker_capability_calls_refused_total{method, reason="REGISTRY_SILENT"}`. The gate is checked when the call arrives and
     again before the first byte of an answer that hands data out (after the secrets or the database credential are
     resolved and before the answer is built; at the first item of a blob download) and before the store's write of an
-    upload starts. (A resolution refused there is rolled back with its audit: D006-100.) While the window has lapsed
+    upload starts. (A resolution refused there is rolled back with its audit: Decision 006-100.) While the window has lapsed
     the heartbeat tries every second
     (`RETRY_WHILE_CLOSED`), as for a closed gate, so the calls come back within about a second of the registry answering.
   - **The connection.** The registry's pool carries the process's statement timeout, at most 5 s
     (`REGISTRY_STATEMENT_TIMEOUT`); a longer setting is lowered, not refused. With a beat every 12 s at most, each bounded to
     5 s, a healthy process renews its decision well inside the 25 s.
-  - **The capability.** Every control plane and engine of this build lists `lease-withdrawal-v2` from this task on (D006-096).
+  - **The capability.** Every control plane and engine of this build lists `lease-withdrawal-v2` from this task on (Decision 006-096).
   Tested, each red first: the gate's window at its edges and the beat that reports a change (unit tests of
   `crates/application/src/instances.rs`); `a_beat_held_behind_an_owner_transaction_reports_the_change_and_does_not_wait`,
   `an_activation_waits_for_a_beat_that_holds_the_epoch_and_sees_its_last_seen` and the privilege tests
@@ -926,23 +926,23 @@ Task 006-073 on `feature/delivery-acknowledgement` and cut as a pull request of 
   of the beat (a beat that waited would count from a moment after the database last saw the process); a fallback that
   serves while a change is in progress (the open owner transaction is exactly the activation that may forbid the call);
   checking only on arrival (a call admitted just before the window ends could hand out a secret after it).
-- **D006-099 — A hand-back from a session stored at 1.8 that this build cannot honour lapses** (Task 006-074; request (10) of
-  D006-059, round 16 of the delivery acknowledgement design). A session's stored minor is read for the lease and clamped to
-  this build's ceiling (ADR-0099 decision 9). Before this decision a session stored at 8 or more under a build whose ceiling
+- **Decision 006-099 — A hand-back from a session stored at 1.8 that this build cannot honour lapses** (Task 006-074; request (10) of
+  Decision 006-059, round 16 of the delivery acknowledgement design). A session's stored minor is read for the lease and clamped to
+  this build's ceiling (Architecture decision 0099 decision 9). Before this decision a session stored at 8 or more under a build whose ceiling
   is below 8 gave an ordinary failure, because the clamped minor does not reserve the code. That happens to a binary rolled
   back to this build while hosts registered at 1.8 hand back before they register again: each hand-back would spend its
   attempt, and fail a one-attempt `Activity` for good, for work the host says never ran. Now `hand_back_verdict` takes the
   stored minor before the clamp beside the clamped one: when the stored one reserves the code and the clamped one does not,
   the verdict is `Lapse` (nothing written, `STALE_ATTEMPT`, counted `lapsed`), as for a fleet that does not withdraw
-  (D006-089); the clamped minor alone still decides `Withdraw`, so this build never withdraws a hand-back of 1.8. A session
+  (Decision 006-089); the clamped minor alone still decides `Withdraw`, so this build never withdraws a hand-back of 1.8. A session
   stored below 8 is judged as before (the ordinary failure: the code may be a handler's there). Tested, red first: the unit
   test of the pure verdict (stored 8 with ceiling 6 gives `Lapse`, stored 6 an ordinary failure) and
   `a_hand_back_from_a_session_stored_at_1_8_that_this_build_cannot_honour_lapses`, root and scoped, with the build's own
   ceiling (`contract_grpc_durable_execution`); `a_stored_minor_above_the_build_ceiling_is_judged_at_the_ceiling`, which
-  asserted the ordinary failure, is replaced by it. Weighed: the ordinary failure (the regression of D006-080 after a
+  asserted the ordinary failure, is replaced by it. Weighed: the ordinary failure (the regression of Decision 006-080 after a
   rollback); withdrawing at the stored minor (this build would honour a reservation it does not implement, the opposite of
-  ADR-0099 decision 9).
-- **D006-100 — Review round 1 of pull request #283, settled** (delegate, OD-2026-11-24-4; every finding fixed; the reports and
+  Architecture decision 0099 decision 9).
+- **Decision 006-100 — Review round 1 of pull request #283, settled** (delegate, Owner decision 2026-11-24-4; every finding fixed; the reports and
   the commit of each fix are in `reviews/2026-11-25-lease-withdrawal-v2/`).
   - **The migration of `lease-withdrawal-v2` is split.** `20270211000100` held `ACCESS EXCLUSIVE` on three registry tables
     to its commit and then built an index over `run_events`, so every heartbeat of a large platform would have waited past
@@ -962,10 +962,10 @@ Task 006-073 on `feature/delivery-acknowledgement` and cut as a pull request of 
     database credential or the audit of a read, and refuses with the new `AppError::RegistrySilent` (`UNAVAILABLE`,
     `REGISTRY_SILENT`, a retry hint of a second); the counter of secrets handed out moves only after the commit. The
     transport keeps its checks, and a download asks the gate before every item, not only its first poll. This replaces the
-    sentence of D006-098 that a resolution refused at the second check was audited.
+    sentence of Decision 006-098 that a resolution refused at the second check was audited.
   - **A statement timeout of 0** (no timeout to PostgreSQL) gives the registry's connection its 5 s.
   - **`HandBack` is granted only to a session whose minor reserves the code**, judged at the build's ceiling, at the root
-    and in a scope (this narrows D006-097): below 1.8 the code may be a handler's, and a fleet below 1.8 keeps the outcome
+    and in a scope (this narrows Decision 006-097): below 1.8 the code may be a handler's, and a fleet below 1.8 keeps the outcome
     it had (`STALE_ATTEMPT` from the fence of a cancelled secret step). In this build it is dormant; the tests raise the
     ceiling.
   - **Tests added:** a replay of a journal holding a `NOT_ACKNOWLEDGED` withdrawal (SQL fixture); the plan of the floor's
@@ -979,22 +979,22 @@ Task 006-073 on `feature/delivery-acknowledgement` and cut as a pull request of 
   the commit records a hand-out that never happened); a guard of its own migration rather than a lower lock in one
   (an `ALTER TABLE ... CHECK` takes `ACCESS EXCLUSIVE` whatever is done); a pause bounded on every beat rather than only
   after a failed one (the same bound, with no state to track which beats renewed).
-- **G006-034 — The writer of `NOT_ACKNOWLEDGED` reads `lease-withdrawal-v2` under the lock its removal waits for in the
+- **Gap 006-034 — The writer of `NOT_ACKNOWLEDGED` reads `lease-withdrawal-v2` under the lock its removal waits for in the
   build of 1.8.** This build writes no such withdrawal, so it has no reader of the requirement under a share lock; the guard
-  of D006-096 is the half that is here. Closed by the task of the delivery acknowledgement build that writes the cause.
-- **G006-035 — A host below 1.8 does not repeat a `REGISTRY_SILENT` refusal.** `sdks/SPEC.md` §5 asks the repetition of 1.8
+  of Decision 006-096 is the half that is here. Closed by the task of the delivery acknowledgement build that writes the cause.
+- **Gap 006-035 — A host below 1.8 does not repeat a `REGISTRY_SILENT` refusal.** `sdks/SPEC.md` §5 asks the repetition of 1.8
   hosts; an older host turns the refusal into the handler's error, so an attempt that resolves a secret, a database or a
-  blob in the window from 25 s of silence fails retryably where it was served before. The window adds 5 s to what ADR-0082
+  blob in the window from 25 s of silence fails retryably where it was served before. The window adds 5 s to what Architecture decision 0082
   decision 5 already closed at 30 s for a failure that is not a lost connection, and a lost connection leaves no database to
   resolve from. Closed when every host of the fleet is of 1.8 or later; no SDK change is part of this follow-up.
-- **G006-036 — No alert on `worker_capability_calls_refused_total` or `instance_heartbeats_change_in_progress_total`.** The
+- **Gap 006-036 — No alert on `worker_capability_calls_refused_total` or `instance_heartbeats_change_in_progress_total`.** The
   silence that causes them already raises `SagatInstanceRegistrySilent` after a minute; a change left open shows on the
   second counter only. To be added with the alerts of the delivery acknowledgement build.
-- **G006-038 — The refusal of a database credential at the commit has no end-to-end test.** The check inside
+- **Gap 006-038 — The refusal of a database credential at the commit has no end-to-end test.** The check inside
   `resolve_database` is the one the secret resolution and the blob read use (`capability_window_holds`), tested through
   them; the contract suite has no managed database step to hold behind its run's row. Closed with a fixture of a managed
-  database step in `contract_grpc_durable_execution` (D006-100).
-- **G006-037 — The rest of request (1) of D006-059 is behaviour of protocol 1.8.** The expiry of an acknowledged lease and the
+  database step in `contract_grpc_durable_execution` (Decision 006-100).
+- **Gap 006-037 — The rest of request (1) of Decision 006-059 is behaviour of protocol 1.8.** The expiry of an acknowledged lease and the
   lifted expiry of a lease whose mark counts read the acknowledgement marks, which this build does not write. Closed by the
   tasks of the delivery acknowledgement build that write them.
 
@@ -1009,14 +1009,14 @@ host rules are `sdks/SPEC.md` §5, §6.1 to §6.5 and §6.8; the hard-to-reverse
 `tasks.md`, phase "Delivery acknowledgement". The four reviewers ran their rounds on 2026-11-20 (`reviews/2026-11-21-delivery-ack/`,
 the directory named by the coordinator); each decision names the findings it answers. This design follows Architecture decision
 0098 as amended by its build reviews (its decisions 5, 7 and 8; Decision 006-030 to Decision 006-039 above and, after the last rounds,
-D006-080 to D006-093; round 15), merged into this branch with its base (last on 2026-11-24, with D006-092 and D006-093); it is rebased onto `develop` after that branch merges and before it is accepted (round 4: architecture
-Minor 11). The requests of Decision 006-059 were answered on that branch by D006-090 (round 15): request (3) is built, request (4) is done
+Decision 006-080 to Decision 006-093; round 15), merged into this branch with its base (last on 2026-11-24, with Decision 006-092 and Decision 006-093); it is rebased onto `develop` after that branch merges and before it is accepted (round 4: architecture
+Minor 11). The requests of Decision 006-059 were answered on that branch by Decision 006-090 (round 15): request (3) is built, request (4) is done
 in pull request #264, and the others go into the follow-up of pull request #260. "The receive bound" is the 6 s a host gives
 one receive call.
 
 ### Decisions
 
-- **D006-040 — The variant: a flag on the lease, marks bound to its generation, an acknowledgement that locks rows and never the
+- **Decision 006-040 — The variant: a flag on the lease, marks bound to its generation, an acknowledgement that locks rows and never the
   run.** Variant 1 of Owner question 006-001 is kept for its exactness without its status and event; variant 2 costs, per task, a
   transaction that restores the run, applies a transition and appends `step.started`. The first round's acknowledgement took the
   run lock and renewed the lease; the renewal is what needed the run lock (round 2: design Major 1, security Major 2). The third
@@ -1025,7 +1025,7 @@ one receive call.
   now locks the matched rows `FOR NO KEY UPDATE OF steps SKIP LOCKED` by primary key, with the clock as a column of that statement
   (it never waits, so the clock is sampled when the locks are held), decides on what it locked, and answers
   `RETRY` for a row it could not lock, so it never waits for a row, cannot deadlock on rows and is not held up by one busy run.
-- **D006-041 — Protocol minor 1.8, offered on build proofs alone and only after the gate.** The register (`sdks/SPEC.md` §9, Owner
+- **Decision 006-041 — Protocol minor 1.8, offered on build proofs alone and only after the gate.** The register (`sdks/SPEC.md` §9, Owner
   decision 2026-11-15-8) holds 1.1 to 1.7; no branch or worktree names 1.8 (searched 2026-11-20). 1.8 is reserved now at the
   coordinator's instruction, an exception to the register's rule ("when its contract merges") registered as Owner question
   006-002. The per-lease flag (round 2: architecture Blocker 1) puts the contract on the lease, so 1.8 depends on build proofs only.
@@ -1033,7 +1033,7 @@ one receive call.
   the tests raise a session's stored minor, as Decision 006-030 of the server build does. Minors are cumulative (Architecture
   decision 0015, design 041), so 1.8 follows 1.7 in the server (Task 041-7) and in each SDK (Task 041-15 to Task 041-20). Field 23
   of `TaskLease` and field 10 of `WorkerCapabilities` are above every number drafts 019 and 031 name (round 3: architecture Minor 8).
-- **D006-042 — The marks are lease data bound to the lease's generation and to the database server's incarnation.**
+- **Decision 006-042 — The marks are lease data bound to the lease's generation and to the database server's incarnation.**
   `lease_hand_back_generation`, `lease_claimed_at`, `lease_claim_incarnation`, `lease_offered_generation`, `lease_acknowledged_at`,
   `lease_capability_generation`, `withdrawn_lease_token_hash` and `withdrawn_on_hand_back` (written with the hash, in one
   statement, from the withdrawal's cause; round 14: correctness Minor 2, security Minor 1, architecture Minor 2) on `steps` (the attempt flag `provisional_withdrawn_attempt` is
@@ -1048,7 +1048,7 @@ one receive call.
   3: architecture Major 6; round 4: architecture Minor 6). The session upsert sets `declines_acknowledgement` from the registration
   (round 4: correctness Nit 6). The pure function receives "the mark is current" as a boolean, and the gauges, the drain and the
   `down` use the same macro; each gauge is defined (round 5: architecture Nit 5; round 6: design Major 2).
-- **D006-043 — The acknowledgement: one transaction per call, one namespace per call, no run lock, bounded from its arrival.** A
+- **Decision 006-043 — The acknowledgement: one transaction per call, one namespace per call, no run lock, bounded from its arrival.** A
   deadline of half the receive bound from the call's arrival, pool acquisition included, checked before each statement, with the
   timeouts set once to 1 s, so a call ends at most 1 s past it (4 s), counted in neither the statements nor the round trips (round 7:
   correctness Minor 6); at the deadline the transaction is rolled back and the connection returned rather than discarded (round 6:
@@ -1071,11 +1071,11 @@ one receive call.
   `Lease` at every limit, tested as properties (round 4: security Minor 3); a shed answers `ACKNOWLEDGEMENT_SHED`. After any failure
   that carries the server's envelope the host splits an attempt of more than eight leases in two (round 6: correctness Minor 6; round
   7: correctness Minor 3).
-- **D006-044 — Exactly one of the acknowledgement and a withdrawal commits, by the step row's lock.** Every withdrawal of a marked
+- **Decision 006-044 — Exactly one of the acknowledgement and a withdrawal commits, by the step row's lock.** Every withdrawal of a marked
   lease re-reads the row `FOR UPDATE` under the run lock after its binding checks (round 3: design Minor 5) and decides with the pure
   function, which extends `LeaseDeadlines` and has a parity test against the SQL macro in `integration_durable_execution` (round 3:
   architecture Minor 4). The candidate query of the pass is a hint.
-- **D006-045 — A lease that has run is an attempt; one not yet `RUNNING`, handed back by its host, is not.** The pass never
+- **Decision 006-045 — A lease that has run is an attempt; one not yet `RUNNING`, handed back by its host, is not.** The pass never
   withdraws an acknowledged lease, and a `TASK_NOT_STARTED` for a `RUNNING` lease, or for one to which a capability was served, is an
   ordinary retryable failure (round 1: security Major 1). A lease whose mark counts, still `LEASED` and with no capability served, is
   withdrawn on its hand-back whether provisional or acknowledged; one whose mark does not count is an ordinary failure, since its
@@ -1090,7 +1090,7 @@ one receive call.
   confirm with the trust assumption, and a first heartbeat before every flagged handler, which would make `LEASED` mean "not
   dispatched" at one transaction per short task, is the alternative left to the owner. Capabilities are served only after the
   acknowledgement.
-- **D006-046 — The deadline is the lease's own earlier deadline, with one receive bound of margin; a lease is marked only when that
+- **Decision 006-046 — The deadline is the lease's own earlier deadline, with one receive bound of margin; a lease is marked only when that
   leaves three receive bounds (18 s).** The read within the receive bound (specified), one attempt within it (the host's bound), and a
   margin of it, with a reason for each deadline (round 3: design Minor 1): before the expiry, because the acknowledgement renews
   nothing and the first heartbeat must commit, which the host sends at the earlier of its interval and a third of the
@@ -1103,7 +1103,7 @@ one receive call.
   time left before both deadlines: under 3 s before the expiry the host sends the first heartbeat before the handler starts (since the
   call can end 4 s after its arrival, (6 − 4) × 2 / 3 would be under the 2 s bound; round 8: correctness Minor 2), and
   under 2 s before the attempt deadline, which a heartbeat cannot move, it hands the lease back (round 7: design Minor 3).
-- **D006-047 — The gate, the requirements and the switch.** `delivery-acknowledgement-v1` is listed by engines from Task 006-057,
+- **Decision 006-047 — The gate, the requirements and the switch.** `delivery-acknowledgement-v1` is listed by engines from Task 006-057,
   after the gate, and means that the engine serves `AcknowledgeTasks`, replays the cause, refuses capabilities to provisional leases
   and withdraws a marked provisional lease at its deadline and on its hand-back (round 4: architecture Major 1). It is recorded for
   engines only: a control plane serves no worker call and runs no pass, and the floor build's control planes will decode the cause
@@ -1128,7 +1128,7 @@ one receive call.
   and the withdrawals of unmarked leases and does not reach a mark already written (round 4: architecture Major 1, correctness Minor
   2). This refines Architecture decision 0098 decision 8; its "Refined by" pointer is done in pull request #264 (round 4: architecture
   Nit 3; round 15).
-- **D006-048 — The host at 1.8.** It acknowledges flagged leases before it calls or runs anything for them but the hand-back (round 2:
+- **Decision 006-048 — The host at 1.8.** It acknowledges flagged leases before it calls or runs anything for them but the hand-back (round 2:
   correctness Major 3, security Major 1, architecture Major 2, design Blocker 1), and never dispatches one without `ACKNOWLEDGED`,
   whatever it declined (round 4: correctness Minor 6, security Minor 5, design Minor 1); it bounds a `PollTasks` call and each
   attempt to the receive bound; it asks again for the leases answered `RETRY`, together, as part of the same call, on a short backoff
@@ -1139,14 +1139,14 @@ one receive call.
   waits, within its `stop(timeout)`, at most the receive bound for an acknowledgement in flight (round 4: correctness Nit 4). Its
   normative text in `sdks/SPEC.md` §6.2 lists the verdicts first and starts the fallback with its own sentence (round 7: correctness
   Minor 7, design Minor 2).
-- **D006-049 — `timeoutMs` keeps its meaning, and a provisional lease is withdrawn at its earlier deadline** (round 2: correctness
+- **Decision 006-049 — `timeoutMs` keeps its meaning, and a provisional lease is withdrawn at its earlier deadline** (round 2: correctness
   Major 4; round 1: architecture Major 4). The next lease is a new claim with its own deadlines. Under repeated losses one attempt
   number can take up to four of its earlier deadlines in wall time, which the workflow-document reference says (round 3: correctness
   Nit 4). The host learns the attempt deadline of a flagged lease from the lease itself: `TaskLease.attempt_deadline_epoch_ms` (field
   24, 1.8) is set only on a flagged lease whose attempt deadline comes before its expiry, and the host's give-up counts from the
   earlier of the two; the stored expiry is not shortened, which would change what an acknowledged lease's lapse means (round 11:
   correctness Minor 4).
-- **D006-050 — A provisional lease receives no capability, and a served one is recorded before it is served**, through fence variants
+- **Decision 006-050 — A provisional lease receives no capability, and a served one is recorded before it is served**, through fence variants
   only the capability paths call, after the token and binding matched (round 1: security Minor 2); the descriptor-driven test walks
   nested, `oneof` and repeated fields, fails when a lease-token method has no case, and fails when a message with a field ending in
   `_token` is not in `skip_debug` (round 3: security Nit 4; round 4: security Nit 3). The record is one conditional update of
@@ -1156,7 +1156,7 @@ one receive call.
   commits (today it commits nothing), scoped `WriteBlob`, `ResolveDatabase` and `AppendStepLogs` in the transaction each already
   commits before it answers (round 3: security Major 2; round 4: correctness Minor 4, security Minor 1). A barrier test orders a
   capability call against a hand-back in both orders.
-- **D006-051 — Run nothing, hand back: `CANCELLED` needs no write, and it is for `FORWARD` tasks only.** `CANCELLED` when the step is
+- **Decision 006-051 — Run nothing, hand back: `CANCELLED` needs no write, and it is for `FORWARD` tasks only.** `CANCELLED` when the step is
   asked to stop or the run has a stop reason (round 3: security Nit 2), but only for a `FORWARD` task: a compensation or
   reconciliation, which the claim leases on purpose while a run is stopping, is acknowledged whatever the run's stop reason, as its
   heartbeat is never told to stop (`sdks/SPEC.md` §6.4; round 8: design Major 2). The step's `cancel_requested` is read under the row
@@ -1170,7 +1170,7 @@ one receive call.
   correctness Minor 1). A `FORWARD` step of a saga whose cancel policy would let work in flight finish is cancelled too: nothing ran,
   so nothing is lost (round 9: correctness Nit 9); a domain property test checks that a stop is never planned for a compensation or
   reconciliation (round 9: security Nit 3).
-- **D006-052 — One bound on repeated withdrawals, in one place: the cap of four per attempt, applied by the withdrawal command.** The
+- **Decision 006-052 — One bound on repeated withdrawals, in one place: the cap of four per attempt, applied by the withdrawal command.** The
   second and third rounds kept a run of three withdrawals on the step (round 3: architecture Major 2, design Major 2, correctness
   Minor 4, security Minor 6); the fourth had the claim check the cap from "the run state", which does not hold the count: the
   withdrawal command takes it from the journal (`lease_withdrawals`, Decision 006-031 of the server build), so the check would have
@@ -1186,7 +1186,7 @@ one receive call.
   too, until the pass has withdrawn it, because nothing ran and the host's give-up regularly lands there when no attempt is answered
   (round 4: correctness Major 2). Whether the server build counts the causes of 1.8 in its derivation of the cap is its answer to
   request (5) of Decision 006-059.
-- **D006-053 — The trust assumption is the owner's, and the server records what it sees** (round 1: security Major 5). Counted and
+- **Decision 006-053 — The trust assumption is the owner's, and the server records what it sees** (round 1: security Major 5). Counted and
   audited once per step and generation: a `Heartbeat`, `CompleteStep` or a `FailStep` other than the hand-back on a provisional lease;
   a capability call refused `TASK_NOT_ACKNOWLEDGED`; a hand-back after a capability was served (round 3: security Major 2); a report,
   heartbeat or capability call with the token of a marked lease withdrawn as `NOT_ACKNOWLEDGED` or on its hand-back (round 9:
@@ -1203,9 +1203,9 @@ one receive call.
   `collapses_repeats` with no repeat window and a distinct cap of 100 (round 5: security Minor 3); the refusal path commits its audit
   as the secret denial does (round 4: security Minor 2). Hand-backs and acknowledgements with such a token are counted apart, as
   evidence that nothing ran (round 2: security Major 1, design Blocker 1; round 3: security Minor 4).
-- **D006-054 — Scoped instances follow the same rules** (round 1: correctness Major 4, security Major 2, architecture Major 1, design
+- **Decision 006-054 — Scoped instances follow the same rules** (round 1: correctness Major 4, security Major 2, architecture Major 1, design
   Major 6).
-- **D006-055 — Rollback: switch marking off and confirm it, drain the provisional leases, remove the requirement, roll back, switch
+- **Decision 006-055 — Rollback: switch marking off and confirm it, drain the provisional leases, remove the requirement, roll back, switch
   back on; the floor is enforced by the registry** (round 3: architecture Blocker 1). The switch is read at start, so the engines
   restart, and the evidence that it holds is named: every live engine started since, the `switch_off` skips rising, the provisional
   gauge falling (round 6: design Minor 3). The drain waits for `worker_leases_provisional` alone, because only provisional leases
@@ -1223,11 +1223,11 @@ one receive call.
   its own ceiling (Decision 006-059 (3); round 4: security Major 1, correctness Minor 3, architecture Minor 10); with request (10)
   of Decision 006-059 it lapses instead, still never withdrawn (round 16: Decision 006-068). The `down` migration
   refuses while a provisional mark counts, while the history names the capability, or while a live process lists it.
-- **D006-056 — What is counted and alerted** is listed in `stream-completion.md`, "Observability": ratios over
+- **Decision 006-056 — What is counted and alerted** is listed in `stream-completion.md`, "Observability": ratios over
   `worker_lease_marks_total`, the count of marked claims (round 10: architecture Minor 5), and one closed `mark` vocabulary for both
   withdrawal and expiry counters (round 10: security Nit 5) (round 3:
   design Minor 7), `NOT_HELD` with a reason (round 3: design Minor 4), the delay alert from the measured baseline (round 3: design Nit 2).
-- **D006-057 — The cost and its gate, before the six SDKs and before 1.8 is offered** (round 2: architecture Major 5, design Major 7;
+- **Decision 006-057 — The cost and its gate, before the six SDKs and before 1.8 is offered** (round 2: architecture Major 5, design Major 7;
   round 3: architecture Major 4). By count of the statements of Decision 006-043, a task gains about eight statements and one
   transaction under light load (104 against 94 round trips with `BEGIN` and `COMMIT`), plus the triggers the update fires; the
   round-trip model of feature 038 predicts about 10% fewer transitions a second. Task 006-056 measures it with a network between the
@@ -1245,7 +1245,7 @@ one receive call.
   only the negotiation and the reserved code at 1.8, which the SDK build already rewrites (round 4: architecture Minor 9, design Minor
   4). The messages of Task 006-043 then stay in the contract with the comment "reserved, not offered" (round 4: architecture Major
   4). Release 0.3.0 ships the requirement unrecorded.
-- **D006-058 — The conformance evidence.** The 26 scenarios that pin no minor start no worker and are no evidence for 1.8. The harness
+- **Decision 006-058 — The conformance evidence.** The 26 scenarios that pin no minor start no worker and are no evidence for 1.8. The harness
   override (`SAGAT_SDK_PROTOCOL_OVERRIDE=1.8`) raises every host scenario pinned at 1.4 or 1.5 to 1.8, with step logs off, and compares
   differently only the negotiated `protocolVersion` (against the pinned one) and, for 1.4, the lease's instance identity. Under it the
   harness asserts that each raised scenario acknowledged at least one flagged lease, except the three with a 3 s time-to-live
@@ -1263,7 +1263,7 @@ one receive call.
   across a re-registration, a hand-back that lands after the expiry, and a collection item. A busy row (`RETRY`) needs a database
   session holding the step row, which the harness has no action for, so it is tested at the server (Task 006-049 and Task 006-051)
   and in each SDK's unit tests. An informative re-run of `sdk-streaming` at 1.8 is recorded (round 3: architecture Minor 14).
-- **D006-059 — What this design asks of the build of Architecture decision 0098** (amendments of a proposed decision, made on its
+- **Decision 006-059 — What this design asks of the build of Architecture decision 0098** (amendments of a proposed decision, made on its
   branch; round 3: architecture Minor 10; round 4: architecture Minor 13; round 5: architecture Minor 3). Against its merged head
   (checked 2026-11-21) only (3) is present; the others go into a follow-up of pull request #260 (round 9: architecture Major 1, design Major 1, security Minor 4).
   Whether a build of #260 is released before that follow-up is a release choice, not a guarantee this design rests on: request (9)
@@ -1331,19 +1331,19 @@ one receive call.
   (round 11: correctness Major 2, security Major 1, architecture Major 1, design Major 1). Requests (1) for the secret fence and (5) belong to the same
   follow-up. (10) In `hand_back_verdict`, a session whose stored minor, before the clamp of (3), is 8 or more while its clamped
   minor is below 8 decides `Lapse` (nothing recorded, `STALE_ATTEMPT`) instead of the ordinary failure; the clamped minor alone
-  still decides `Withdraw` (round 16: Decision 006-068); missing, built by the same follow-up, not a precondition of Task 006-057. (Round 15, correcting a restatement that predated D006-080 and D006-089: below 1.8 there is no hand-back, the hosts
-  drop the lease and it lapses, D006-080, which closed G006-031; from a 1.8 session on a fleet that does not withdraw the base
-  records nothing and answers `STALE_ATTEMPT`, D006-089, which Decision 006-067 extends to the fleet reasons of 1.8; round 3:
+  still decides `Withdraw` (round 16: Decision 006-068); missing, built by the same follow-up, not a precondition of Task 006-057. (Round 15, correcting a restatement that predated Decision 006-080 and Decision 006-089: below 1.8 there is no hand-back, the hosts
+  drop the lease and it lapses, Decision 006-080, which closed Gap 006-031; from a 1.8 session on a fleet that does not withdraw the base
+  records nothing and answers `STALE_ATTEMPT`, Decision 006-089, which Decision 006-067 extends to the fleet reasons of 1.8; round 3:
   correctness Major 4, design Major 3.)
-- **D006-060 — The frequency is unknown.** No loss of a frame on the wire or of a `PollTasks` answer has been observed; the three cases
+- **Decision 006-060 — The frequency is unknown.** No loss of a frame on the wire or of a `PollTasks` answer has been observed; the three cases
   that started this work are Architecture decision 0098's (round 1: design Major 3). At 1.8 the withdrawals with the cause
   `NOT_ACKNOWLEDGED` measure it.
-- **D006-061 — Minor 1.8 is the minor at which `TASK_NOT_STARTED` is reserved for the host** (the server review of pull request #260,
+- **Decision 006-061 — Minor 1.8 is the minor at which `TASK_NOT_STARTED` is reserved for the host** (the server review of pull request #260,
   given by the coordinator on 2026-11-20; Decision 006-030 of the server build). The server's rule stays in Architecture decision 0098
   decision 5 (round 3: architecture Major 3); this design adds what 1.8 changes (Decision 006-059, and Decision 006-045 for a lease
   not yet `RUNNING`; round 9: architecture Major 2). The SDK rewrite of a handler-raised code is that of Decision 006-028 of the SDK build, at every minor (round 3:
   architecture Minor 7, design Major 1).
-- **D006-062 — A committed acknowledgement must survive, and a mark that might not have counts for nothing** (round 4: design Major 1;
+- **Decision 006-062 — A committed acknowledgement must survive, and a mark that might not have counts for nothing** (round 4: design Major 1;
   round 5: architecture Major 1, design Major 1, correctness Minor 3, security Minor 1, architecture Minor 6; round 6: architecture
   Major 1, design Major 1, security Minors 1 and 2; round 7: design Minors 4, 5 and 6). The exactness of decision 4 of Architecture
   decision 0099 rests on it. (a) The acknowledgement, and the capability record, which protects the hand-back of an unmarked 1.8
@@ -1365,13 +1365,13 @@ one receive call.
   the restores that start a server without archive recovery and needed a guarded function PostgreSQL cannot honour. One column and
   one function call per claim of a 1.8 lease, per acknowledgement and per withdrawal re-read; no statement. Task 006-044 records
   whether a crash restart changes the start time; if it does, (a) can go too.
-- **D006-063 — The SDK copies of the contract move with it, and internal runners that rise decline** (round 4: architecture Major 4
+- **Decision 006-063 — The SDK copies of the contract move with it, and internal runners that rise decline** (round 4: architecture Major 4
   and Minor 8). Task 006-043 runs each SDK's synchronisation script and regenerates its checked-in stubs with no host behaviour, as
   Task 041-3 does for 1.7, so the byte-equality tests of the copies stay green between the contract and the SDK tasks. An internal
   runner that rises to 1.8 or later (drafts 023 and 024 will, through 1.9) registers with `declines_acknowledgement = true` unless it
   implements the host procedure; notes in those drafts say so, and in drafts 032 and 035, which also take later minors (round 5:
   architecture Minor 8).
-- **D006-064 — The 1.8 hand-back is honoured only while `delivery-acknowledgement-v1` is recorded, for a lease claimed after that
+- **Decision 006-064 — The 1.8 hand-back is honoured only while `delivery-acknowledgement-v1` is recorded, for a lease claimed after that
   recording** (round 5: security Major 1; round 6: correctness Nit 5, security Minor 3). In a fleet that mixes this build with the
   build of Architecture decision 0098, an engine of the floor build serves a capability without recording `lease_capability_generation`,
   so a hand-back withdrawn by this build could hide a capability that was served. The requirement, once recorded, means that every
@@ -1383,10 +1383,10 @@ one receive call.
   not give protection back to leases a floor engine may have served in between. A `NOT_SENT` withdrawal needs only
   `lease-withdrawal-v1`, since its token never left the server (round 6: correctness Minor 8). Before the activation, and after a
   removal, a 1.8 hand-back records nothing and is answered `STALE_ATTEMPT`, so the lease lapses (round 15: Decision 006-067; the
-  text said an ordinary failure that spends the attempt, "as below 1.8", where since D006-080 nothing is handed back), and the
+  text said an ordinary failure that spends the attempt, "as below 1.8", where since Decision 006-080 nothing is handed back), and the
   provisional leases in flight lapse as today, which is why the rollback switches marking off and drains before it removes the
   requirement (Decision 006-055).
-- **D006-065 — Only the host's own path makes the host decline, and the server's envelope tells the two apart** (round 5: correctness
+- **Decision 006-065 — Only the host's own path makes the host decline, and the server's envelope tells the two apart** (round 5: correctness
   Major 2; round 6: correctness Major 1, security Major 1, design Minors 1 and 2; round 7: all four reviewers; round 8: correctness
   Major 1 and Minor 3, security Minors 2 and 3, design Major 1; round 9: correctness Major 2 and Minors 5 and 6, design Minors 3 to 5,
   security Minor 3). The worker service and its admission put the error envelope (`x-sagat-error`) on every status they make, which
@@ -1452,7 +1452,7 @@ one receive call.
   floor. The sixth round's engine breaker is withdrawn (round 7: correctness Major 1 and Minors 4 and 5, security Major 1 and Minor 1,
   architecture Minors 7 and 8, design Major 2 and Nit 5). The declining registration waits a random delay of up to one receive bound
   (round 6: architecture Nit 9).
-- **D006-066 — An attempt is flagged at most once after a hand-back, and never at the cap** (round 7: correctness Major 1, design
+- **Decision 006-066 — An attempt is flagged at most once after a hand-back, and never at the cap** (round 7: correctness Major 1, design
   Major 1; round 8: correctness Major 2, architecture Major 1 and Minor 1, security Minor 1, design Minor 1). `steps.
   provisional_withdrawn_attempt` is attempt data, not lease data: no generation binds it and nothing clears it, and a later attempt
   number never equals it. The claim, the withdrawal and every other transition write a step row through the same three projection
@@ -1476,15 +1476,15 @@ one receive call.
   fail anyway. A planned hand-back (a host's stop, a decline, `CANCELLED`) also sets it, because the server sees one code; a reason
   field on the hand-back that would tell it apart was considered and left to the owner (Gap 006-047). A `NOT_SENT` withdrawal below
   the cap does not set it.
-- **D006-067 — At 1.8, a hand-back the fleet cannot honour lapses; the ordinary failure is left only for the reasons of the lease**
+- **Decision 006-067 — At 1.8, a hand-back the fleet cannot honour lapses; the ordinary failure is left only for the reasons of the lease**
   (delegate, Owner decision 2026-11-24-4; round 15: architecture Major 1 and Minor 3; Architecture decision 0145, which supersedes
   decision 9 of Architecture decision 0099 for this case only). The finding: this design said that a 1.8 hand-back whose
   reservation does not count is an ordinary retryable failure, which spends the attempt (Architecture decision 0099 decision 9;
   Decision 006-064; Decision 006-045), while the base answers a hand-back from a session that reserves the code, on a fleet that does
-  not withdraw, with `STALE_ATTEMPT`, records nothing and lets the lease lapse (D006-089). Between Task 006-057, which offers 1.8, and
+  not withdraw, with `STALE_ATTEMPT`, records nothing and lets the lease lapse (Decision 006-089). Between Task 006-057, which offers 1.8, and
   the activation of `delivery-acknowledgement-v1`, and again after a rollback's removal, every stopping 1.8 host hands back what it
   holds; as an ordinary failure a one-attempt `Activity` fails for good where pull request #260 sends it to a review, the
-  regression D006-080 and D006-089 removed. The rule: at 1.8, a hand-back of a lease under the reservation
+  regression Decision 006-080 and Decision 006-089 removed. The rule: at 1.8, a hand-back of a lease under the reservation
   (`lease_hand_back_generation` its generation), whose step is still `LEASED` to it, that is refused for a reason outside the lease,
   records nothing (no event, no failure, the step row unchanged) and answers `STALE_ATTEMPT`, counted
   `worker_leases_undelivered_total{cause="NOT_STARTED", outcome="lapsed"}`, or `outcome="disabled"` for the switch; the lease then
@@ -1522,7 +1522,7 @@ one receive call.
   1 ms past the expiry with the pass held, withdrawn while honoured and `STALE_ATTEMPT` otherwise), with the base's
   `a_hand_back_on_a_fleet_that_does_not_withdraw_leaves_the_lease_to_lapse` kept green through it; the host's unit case of Task
   006-059; the mixed-fleet case of Task 006-066.
-- **D006-068 — The lapse of Decision 006-067 also covers a lease without reservation from a 1.8 session and the floor after a
+- **Decision 006-068 — The lapse of Decision 006-067 also covers a lease without reservation from a 1.8 session and the floor after a
   rollback, and the reasons are judged in one order** (delegate, Owner decision 2026-11-24-4; round 16: architecture Minors 1 to 3;
   Architecture decision 0145 rules 2, 3 and 5 revised before its merge).
   - *A lease the floor build claimed for a 1.8 session* (Minor 1). An engine of the floor build claims without writing
@@ -1551,32 +1551,32 @@ one receive call.
   cannot stop a session that hands back). Tested in Task 006-050 (root and scoped) and Task 006-066 (the stream on a floor engine,
   the hand-back to this build: a lapse; a session stored at 8 handing back on the floor with request (10): a lapse).
 
-- **D006-069 — The design is approved for building** (delegate, OD-2026-11-24-4, 2026-11-25). ADR-0099 was accepted by the owner
-  (OD-2026-11-21-5 to -7) after 14 review rounds. Two merges of the base (pull request #260, D006-080 to D006-093) followed; round 15
-  of the review found one Major (a 1.8 hand-back the fleet cannot honour was an ordinary failure, against D006-089), settled by
-  D006-067 and ADR-0145, and round 16 found no Blocker and no Major, its four Minors settled by D006-068. With no finding at Major or
-  above left open, the design (ADR-0099, ADR-0145, `stream-completion.md` "Delivery acknowledgement (protocol 1.8)", D006-040 to
-  D006-069, the tasks of the phase "Delivery acknowledgement") is approved for building in the order its precondition sets. Weighed:
+- **Decision 006-069 — The design is approved for building** (delegate, Owner decision 2026-11-24-4, 2026-11-25). Architecture decision 0099 was accepted by the owner
+  (Owner decision 2026-11-21-5 to -7) after 14 review rounds. Two merges of the base (pull request #260, Decision 006-080 to Decision 006-093) followed; round 15
+  of the review found one Major (a 1.8 hand-back the fleet cannot honour was an ordinary failure, against Decision 006-089), settled by
+  Decision 006-067 and Architecture decision 0145, and round 16 found no Blocker and no Major, its four Minors settled by Decision 006-068. With no finding at Major or
+  above left open, the design (Architecture decision 0099, Architecture decision 0145, `stream-completion.md` "Delivery acknowledgement (protocol 1.8)", Decision 006-040 to
+  Decision 006-069, the tasks of the phase "Delivery acknowledgement") is approved for building in the order its precondition sets. Weighed:
   a further full round of the four reviewers (the merges changed the base's rules, and rounds 15 and 16 read exactly those
   changes; the rest of the design is unchanged since round 14), and holding approval until the follow-up of #260 is built (it is
   built and under review as pull request #283, and the tasks that depend on it already wait for its merge).
 
 ### Gaps
 
-- **G006-040 — A host that crashes between the verdict `ACKNOWLEDGED` and the start of the handler** leaves an acknowledged lease that
+- **Gap 006-040 — A host that crashes between the verdict `ACKNOWLEDGED` and the start of the handler** leaves an acknowledged lease that
   lapses into a review. The window is inside the process and holds no call; a stopping host runs the task instead.
-- **G006-041 — An acknowledged lease that does not get back to the server unrun:** its host cannot hand it back (the lease lapses into
+- **Gap 006-041 — An acknowledged lease that does not get back to the server unrun:** its host cannot hand it back (the lease lapses into
   a review), its hand-back loses to the pass past the expiry (`expire_attempt`, a review for an `Activity`), or its first heartbeat,
   sent before the handler, commits with its answer lost (the lease is `RUNNING`, and its hand-back spends the attempt). One that its
   host hands back in time is withdrawn (Decision 006-045).
-- **G006-042 — The trust assumption** (Decision 006-053). A client at 1.8 that runs a flagged lease without acknowledging and makes no
+- **Gap 006-042 — The trust assumption** (Decision 006-053). A client at 1.8 that runs a flagged lease without acknowledging and makes no
   call during it has its lease withdrawn and its work run again with the same attempt number and idempotency key; external effects stay
   at least once (constitution principle III); a later call with its token is counted and alerted, but only the last withdrawn token of a
   step is kept. A hand-written client can also send `TASK_NOT_STARTED` after running a handler that used no capability; the code is the
   host's word, as in Architecture decision 0098.
-- **G006-043 — The internal runners stay below 1.8** (the database runner at 1.6, the sandbox runner at 1, the command-line probe);
+- **Gap 006-043 — The internal runners stay below 1.8** (the database runner at 1.6, the sandbox runner at 1, the command-line probe);
   one that rises declines (Decision 006-063).
-- **G006-044 — For one registry heartbeat after an activation or a removal**, an engine may still claim without marks, or with them.
+- **Gap 006-044 — For one registry heartbeat after an activation or a removal**, an engine may still claim without marks, or with them.
   The registry cannot exclude a binary of release 0.2, which does not register; the runbook's rule that no such binary runs at an
   activation is what excludes it. A process that could not register into a full table (Gap 2000 of the registry) serves for one beat
   unseen. The trigger that refuses `delivery-acknowledgement-v1` while a registered instance lacks `lease-withdrawal-v2` cannot see
@@ -1585,9 +1585,9 @@ one receive call.
   allows removing a silent row only once its process is confirmed stopped (round 12: security Minor 2, architecture Minor 1, design
   Minor 6, correctness Nit 6). A database clock stepped backwards across a removal and a re-activation could make a lease claimed before the
   re-activation count. A floor engine's withdrawal at the cap, within the learning window, does not set the attempt flag.
-- **G006-045 — The throughput cost and the call bound are predictions** until Task 006-056 measures them.
-- **G006-046 — The journal does not record that a lapsed lease had been acknowledged**; `worker_leases_expired_total{mark}` does.
-- **G006-047 — A lease whose earlier deadline is under three receive bounds (18 s) is not marked, nor the next lease of an attempt
+- **Gap 006-045 — The throughput cost and the call bound are predictions** until Task 006-056 measures them.
+- **Gap 006-046 — The journal does not record that a lapsed lease had been acknowledged**; `worker_leases_expired_total{mark}` does.
+- **Gap 006-047 — A lease whose earlier deadline is under three receive bounds (18 s) is not marked, nor the next lease of an attempt
   after a hand-back (planned ones included: a host's stop, a decline, `CANCELLED`) or at the cap; an attempt past the cap is not
   withdrawn, nor a mark across another server's takeover, planned or not**, so a frame lost on the way to such a lease still lapses
   into a review. A failover that outlasts a lease's give-up, or begins during its hand-back or during the one attempt that follows
@@ -1599,7 +1599,7 @@ one receive call.
   engine whose stale pool outlasts the ordinary give-up after a promotion, each stale connection costing an acquisition its whole
   bound (round 13: correctness Nit 7). Task 006-056 reports the share of claims left unmarked; `flagged_before`, `capped` and `recovered` count the
   others.
-- **G006-048 — The database's durability.** What the incarnation and the durable commit do not cover: a restore that does not start
+- **Gap 006-048 — The database's durability.** What the incarnation and the durable commit do not cover: a restore that does not start
   the server (a logical restore into the same running server, a virtual machine reverted with its memory, a storage snapshot rolled
   back under a running server) done with the engines running or without the restart of PostgreSQL that the runbook asks for;
   `fsync` off, which a device's write-back error can make lossy with the server still running; and more than one writable server.
@@ -1608,7 +1608,7 @@ one receive call.
 
 ### Owner question
 
-- **O006-002 — The reservation of minor 1.8 before its contract merges.** The register's rule (Owner decision 2026-11-15-8) takes a
+- **Owner question 006-002 — The reservation of minor 1.8 before its contract merges.** The register's rule (Owner decision 2026-11-15-8) takes a
   minor "when its contract merges"; the coordinator instructed this design to take and register 1.8 now. The reservation is released if
   Architecture decision 0099 is not accepted; if the gate fails, the owner chooses between shipping 1.8 as "the code reserved, the flag
   never set", which fixes that meaning of 1.8 for good and moves delivery acknowledgement to a later minor, and releasing it (Decision

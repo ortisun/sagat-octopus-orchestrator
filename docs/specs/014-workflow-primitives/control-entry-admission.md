@@ -8,7 +8,7 @@ date: 2026-10-26
 # Control entry admission — bounded 0.3 increment
 
 Status: implementation under verification on the unreleased 0.3 branch; this document does
-not advertise a released capability. Refs: T014-014–017/040, FR-014-004/005/014/015/016. This extends collection
+not advertise a released capability. Refs: Task 014-014–017/040, Requirement 014-004/005/014/015/016. This extends collection
 entry only; loop broadening, nested capacity, waits and children remain separate.
 
 ## Command and ownership

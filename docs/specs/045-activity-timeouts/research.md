@@ -36,7 +36,7 @@ place. Every owner question below was decided under the owner's delegation (Owne
   Temporal's semantics, retry after the timeout; (b) the outcome-unknown rule of feature 037; (c) a per-node opt-in to retry after a
   timeout for activities the author declares idempotent. Chosen (b), delegate (Owner decision 2026-11-24-4): (a) and (c) repeat an
   effect whose outcome is unknown on the author's word alone, which constitution principle III ("absent or false risk metadata MUST
-  NOT authorize repeat") and FR-037-009 forbid; `reconcileWith` already makes such a step go on automatically when the provider can
+  NOT authorize repeat") and Requirement 037-009 forbid; `reconcileWith` already makes such a step go on automatically when the provider can
   say what happened, and that is the stronger product: a payment is never charged twice because a worker was slow.
 - **Decision 045-002 — `SCHEDULE_TO_START_TIMEOUT` is final** (Owner question 045-002). Options: (a) final, the failure route;
   (b) retried by the policy; (c) retried only when listed in `byErrorCode`. Chosen (a), delegate (Owner decision 2026-11-24-4): a
@@ -61,12 +61,12 @@ place. Every owner question below was decided under the owner's delegation (Owne
   runners are platform processes with their own limits (`timeoutMs` of their connection, `LakeLimits`), and adding them is Gap
   045-003. Compensation and reconciliation are excluded by principle III (a deadline must not end a pending compensation).
 - **Decision 045-007 — Pending signals move across continue-as-new** (moved, with buffered signals, to their own design on
-  2026-11-24; kept here as the reasoning ADR-0111 records) (Owner question 045-007). Options: (a) discard them; (b)
+  2026-11-24; kept here as the reasoning Architecture decision 0111 records) (Owner question 045-007). Options: (a) discard them; (b)
   refuse the continuation while any is pending; (c) move those the successor's version declares buffered and discard the rest,
   journaled. Chosen (c), delegate (Owner decision 2026-11-24-4): (a) loses business messages silently, (b) lets a sender block a
   run's progress; (c) keeps every message a successor can consume and records the others, without user code draining a channel.
 - **Decision 045-008 — Buffering is opt-in per version and per name** (moved, with buffered signals, to their own design on
-  2026-11-24; ADR-0111 decision 1) (Owner question 045-008). Options: (a) buffer every signal of
+  2026-11-24; Architecture decision 0111 decision 1) (Owner question 045-008). Options: (a) buffer every signal of
   every run (Temporal); (b) opt-in. Chosen (b), delegate (Owner decision 2026-11-24-4): (a) changes the answer of `signalRun` for
   runs in flight and for callers who rely on the `409` today (constitution principle IV); (b) gives the same capability to every new
   version that asks for it.
@@ -78,7 +78,7 @@ place. Every owner question below was decided under the owner's delegation (Owne
   Revised 2026-11-24, after the zoom-out review (its Major 1): buffered signals go to a design of their own. Of the three reasons
   above, the shared race turned out not to exist (a wait that consumes at its entry has no timer to race), the fleet switch is
   a separate requirement and the conformance scenario is separate; only the numbering reason was left, which is administrative.
-  Their design keeps ADR-0111 as its proposal, which now also weighs feature 004's `lookbackMs` path (the zoom-out review's
+  Their design keeps Architecture decision 0111 as its proposal, which now also weighs feature 004's `lookbackMs` path (the zoom-out review's
   Major 2). Delegate (Owner decision 2026-11-24-4); the coordinating session numbers it.
 - **Decision 045-010 — The start deadline does not move on a lease withdrawal** (superseded by Decision 045-025, then by the third round's rule: a withdrawal extends it to a full window; the first text follows). A withdrawn lease (Architecture decision 0098,
   Architecture decision 0099) never started, so the attempt is the same attempt; resetting the deadline would let withdrawals
@@ -171,7 +171,7 @@ place. Every owner question below was decided under the owner's delegation (Owne
 
 ## Notes for other features (2026-11-26)
 
-- **For feature 022 (relayed by the coordinating session, which owns 022):** in FR-022-036, after "a concurrency key with
+- **For feature 022 (relayed by the coordinating session, which owns 022):** in Requirement 022-036, after "a concurrency key with
   `ENCODING_READ_BY_CONCURRENCY_KEY`", add "and a rate-limit key with `ENCODING_READ_BY_RATE_LIMIT_KEY`" (feature 031's readiness
   review, Decision 031-009). Also from this design: Task 045-10 builds the close cutoff into 022's waiter deadline, its one timeout
   routine and its grant (Requirement 045-011), once 022's gates land.

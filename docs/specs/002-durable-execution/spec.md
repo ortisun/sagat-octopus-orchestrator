@@ -73,15 +73,15 @@ Ensure DAG progress, checkpoints, suspension, retries and failure recovery witho
 
 ## Functional Requirements
 
-- **FR-002-001**: The system MUST interpret versioned Workflow IR with Activity, Condition, Parallel, Join, Timer, WaitEvent and ChildWorkflow (the latter may be progressive).
-- **FR-002-002**: The system MUST maintain an append-only journal sequenced per Run with transitions verified by CAS.
-- **FR-002-003**: The system MUST write step result, journal, new state, ready tasks, timers/subscriptions and outbox in the same transaction.
-- **FR-002-004**: The system MUST use leases, heartbeat, generation/fencing and expiration with safe recovery. Under feature 037, an unknown external outcome requires consultation/review; only a known safe retry may requeue work.
-- **FR-002-005**: The system MUST implement exponential backoff with jitter, max attempts, timeouts, deadline and explicit cancellation.
-- **FR-002-006**: The system MUST add a reconciler for the outbox, orphaned READY tasks and expired leases.
-- **FR-002-007**: The system MUST allow Paused/Waiting without a dedicated process and without a fixed NATS consumer per Run.
-- **FR-002-008**: The system MUST bind all runs to the immutable version and control payload/result size via blob refs.
-- **FR-002-009**: The system MUST persist the child-run parent link and the cancellation propagation policy.
+- **Requirement 002-001**: The system MUST interpret versioned Workflow IR with Activity, Condition, Parallel, Join, Timer, WaitEvent and ChildWorkflow (the latter may be progressive).
+- **Requirement 002-002**: The system MUST maintain an append-only journal sequenced per Run with transitions verified by CAS.
+- **Requirement 002-003**: The system MUST write step result, journal, new state, ready tasks, timers/subscriptions and outbox in the same transaction.
+- **Requirement 002-004**: The system MUST use leases, heartbeat, generation/fencing and expiration with safe recovery. Under feature 037, an unknown external outcome requires consultation/review; only a known safe retry may requeue work.
+- **Requirement 002-005**: The system MUST implement exponential backoff with jitter, max attempts, timeouts, deadline and explicit cancellation.
+- **Requirement 002-006**: The system MUST add a reconciler for the outbox, orphaned READY tasks and expired leases.
+- **Requirement 002-007**: The system MUST allow Paused/Waiting without a dedicated process and without a fixed NATS consumer per Run.
+- **Requirement 002-008**: The system MUST bind all runs to the immutable version and control payload/result size via blob refs.
+- **Requirement 002-009**: The system MUST persist the child-run parent link and the cancellation propagation policy.
 
 `FR-002-008` resource contract: inline outputs remain limited to 256 KiB each and 4 MiB retained per run. Serialized task contexts, including JSON normalization and envelope overhead, must fit 8 MiB individually and in aggregate per poll. An oversized context produces a durable, non-retryable `RUN_DATA_LIMIT` before dispatch; a task that fits a fresh response stays ready when the current response has insufficient room.
 
@@ -104,10 +104,10 @@ Ensure DAG progress, checkpoints, suspension, retries and failure recovery witho
 
 ## Success Criteria (measurable)
 
-- **SC-002-001:** Deterministic crash test at each point of claim→effect→commit→publish, with an intact journal and no double transition.
-- **SC-002-002:** 100% of scenarios US01..US04 pass in a reproducible automated suite.
-- **SC-002-003:** no violation of the Constitution gates and no silent loss of persisted state.
-- **SC-002-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
+- **Success criterion 002-001:** Deterministic crash test at each point of claim→effect→commit→publish, with an intact journal and no double transition.
+- **Success criterion 002-002:** 100% of scenarios User story 002-01..US04 pass in a reproducible automated suite.
+- **Success criterion 002-003:** no violation of the Constitution gates and no silent loss of persisted state.
+- **Success criterion 002-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
 
 ## Key Entities
 
@@ -135,17 +135,17 @@ Check `docs/architecture/overview.md`, `docs/architecture/execution-semantics.md
 
 Requirements `FR-002-###` and criteria `SC-002-###` must be mapped to tasks and tests in `tasks.md` before the start of each implementation.
 
-## Large run-input contract (T002-040)
+## Large run-input contract (Task 002-040)
 
 A caller authorized to start a run may stream an input blob into its namespace and use its returned id through the mutually exclusive `inputBlobRef` start field. The creator owns the unused upload; binding commits atomically with the run and replays idempotently. The run's input is an explicit claim-check descriptor, validated against a declared input schema, while the blob contents remain opaque. Worker reads require a current bound lease and committed input scope. Reruns and inherited child inputs preserve the source reference through durable provenance.
 
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. Execution may adopt typed scoped instances, root-compatible replay, bounded admission and the shared reducer/store transaction. Chain-capable run chain-before-run and durable child-instance link locking must preserve legacy parent-first behavior and worker-session admission; lifetime tree counting survives retention.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical
@@ -153,7 +153,7 @@ contracts, migration/replay, tenant/fault tests and applicable five-SDK evidence
 feature-014 release gates; existing feature behavior stays supported.
 ## Approved dependent delivery: database connections
 
-Feature [017](../017-database-connections/spec.md) and [ADR-0035](../../adr/ADR-0035-database-connections-and-managed-execution.md) were approved on 2026-10-16. Its [plan](../017-database-connections/design.md) defines the bounded extension to shared contracts, admission/leases, effects, SDKs, Studio, telemetry, secret-provider/security and immutable revisions. Existing transactional, tenant and general payload-inspection guarantees remain binding. Track implementation and new runtime evidence in feature 017; this dependency note does not mark its requirements complete.
+Feature [017](../017-database-connections/spec.md) and [Architecture decision 0035](../../adr/ADR-0035-database-connections-and-managed-execution.md) were approved on 2026-10-16. Its [plan](../017-database-connections/design.md) defines the bounded extension to shared contracts, admission/leases, effects, SDKs, Studio, telemetry, secret-provider/security and immutable revisions. Existing transactional, tenant and general payload-inspection guarantees remain binding. Track implementation and new runtime evidence in feature 017; this dependency note does not mark its requirements complete.
 
 
 ## Compensation-safety dependency (feature 037, delivery 1)

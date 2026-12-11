@@ -10,12 +10,12 @@ date: 2026-10-18
 # Architecture decision 0038: Production incidents follow execution lock entry
 
 Status: **Accepted scoped correction** | Date: 2026-10-18 | Features:009/014.
-Refines only ADR-0022's production serialization clause under ADR-0030§18.
-Refs:T014-040/044, FR-009-004/005/008, FR-014-014.
+Refines only Architecture decision 0022's production serialization clause under Architecture decision 0030§18.
+Refs:Task 014-040/044, Requirement 009-004/005/008, Requirement 014-014.
 
 ## Context
 
-ADR-0022 prescribes binding EXCLUSIVE→run UPDATE→step UPDATE→audit dedupe. Existing ordinary
+Architecture decision 0022 prescribes binding EXCLUSIVE→run UPDATE→step UPDATE→audit dedupe. Existing ordinary
 worker reports and heartbeats open their own-run transaction first, then acquire binding SHARED
 through ensure_bound/bound_patterns. An incident holding binding while waiting for that run and
 a report holding the run while waiting for binding form a real wait cycle. A deterministic native
@@ -44,7 +44,7 @@ accept the complete B0 graph or future group order.
 
 The incident's binding mode stays EXCLUSIVE. Namespace/stale-target refusal, audit-only semantics,
 closed redacted categories, per-attempt deduplication, test-run attribution and commit-before-204
-remain as specified in ADR-0022. No execution transition, task scheduling, outbox, migration,
+remain as specified in Architecture decision 0022. No execution transition, task scheduling, outbox, migration,
 public contract field or capability is added. No code runs inline in the control plane.
 
 ## Verification and limits
@@ -67,5 +67,5 @@ persistence, worker-session post-wait freshness and integrated release gates rem
 ## Revisit when
 
 Revisit if binding/catalog writers acquire runs/chains, if live membership identity becomes
-mutable, if attribution starts changing execution state, or if any ADR-0022 durability,
+mutable, if attribution starts changing execution state, or if any Architecture decision 0022 durability,
 authorization, redaction or category boundary changes.

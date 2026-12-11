@@ -10,12 +10,12 @@ date: 2026-11-24
 # Architecture decision 0063: Workflow time and infrastructure time are separate classes, and only a test deployment may move workflow time
 
 **Status:** Accepted (2026-11-24), with the additions under "Acceptance"
-**Decided by:** agent proposal (2026-10-26); accepted by delegate (OD-2026-11-24-4) on 2026-11-24, row OD-2026-11-24-705 of `docs/project/owner-decisions.md`
-**Refines / supersedes:** refines ADR-0020 (the database clock decides; stable `now()` bounds candidate ranges) and
-ADR-0019 (the first day runs on the real engine); supersedes none
+**Decided by:** agent proposal (2026-10-26); accepted by delegate (Owner decision 2026-11-24-4) on 2026-11-24, row Owner decision 2026-11-24-705 of `docs/project/owner-decisions.md`
+**Refines / supersedes:** refines Architecture decision 0020 (the database clock decides; stable `now()` bounds candidate ranges) and
+Architecture decision 0019 (the first day runs on the real engine); supersedes none
 **Enforced by:** planned checks of feature 028 — the time-classification catalog test
 (`crates/infra-postgres/time-classification.json` against `pg_catalog`: columns, column defaults and `pg_proc`
-bodies), the manifest-driven SQL lint and the extended ADR-0020 pass-file test, the domain newtypes (a mixed comparison
+bodies), the manifest-driven SQL lint and the extended Architecture decision 0020 pass-file test, the domain newtypes (a mixed comparison
 does not compile), an equality test of the two instants of one sample at offset zero, plan-equality tests of the
 scheduler passes, the start-up refusal tests of the control plane and the engine and the engine monitor's re-check,
 the production `404` test for `/v1/testing/*`, the architecture-check rule that only `apps/test-server` and `tests`
@@ -25,10 +25,10 @@ server; no production binary's dependency tree contains `sagat-infra-testing`). 
 ## Context
 
 Feature 028 needs a time-skipping test environment: an SDK test harness over the real engine in which a 30-day
-timer, a retry backoff or an approval expiry happens in seconds (Temporal's test server does this). ADR-0019 already
+timer, a retry backoff or an approval expiry happens in seconds (Temporal's test server does this). Architecture decision 0019 already
 rejected a second engine, so the skipping must happen in the real one.
 
-The platform decides time on the database clock (ADR-0020). The run transaction samples `clock_timestamp()` after the
+The platform decides time on the database clock (Architecture decision 0020). The run transaction samples `clock_timestamp()` after the
 run lock; candidate selection bounds index ranges with `now()`; worker sessions, shard leases, lease expiry, rate
 buckets, inbox windows, cleanup leases and audit use the same clock. At the baseline, `crates/infra-postgres/src` has
 172 lines that call `clock_timestamp()` (or `statement_timestamp()`/`transaction_timestamp()`) and about 40 more whose
@@ -86,7 +86,7 @@ behaviour or plans, because every in-flight run depends on it.
    invocation would put virtual time into production binaries.
 5. **Per-namespace virtual clocks.** Better isolation for parallel tests, but every sample would need a namespace
    argument, selection predicates would lose their index ranges in tests, and cross-namespace deadlines would compare
-   two clocks. Deferred (feature 028 G1400).
+   two clocks. Deferred (feature 028 Gap 1400).
 
 ## Consequences
 
@@ -95,7 +95,7 @@ behaviour or plans, because every in-flight run depends on it.
   026 link expiry and approval deadlines, 030 operation deadlines, 032 epochs). The catalog test makes forgetting a
   build failure.
 - Lag metrics and retention ages over workflow-class columns run on workflow time; in a test deployment, advancing the
-  clock far can trigger retention (feature 028 G1420), and journal-derived spans carry workflow-time stamps (G1418).
+  clock far can trigger retention (feature 028 Gap 1420), and journal-derived spans carry workflow-time stamps (Gap 1418).
 - The refactor touches the run transaction and the scheduler passes; plan-equality and zero-offset regression suites
   are release gates for it. Costs are benchmark criteria until measured (feature 028 NFR-028-PERF).
 - In a test deployment, run and journal instants are in workflow time and audit records in real time, by design.
@@ -115,5 +115,5 @@ the baseline counts written in feature 028's plan.
 
 None yet: this is a proposal. The design, its failure matrix and its tests are in
 [feature 028's plan](../specs/028-developer-tooling/design.md) and
-[research](../specs/028-developer-tooling/research.md) (D1400–D1408, D1439); the baseline counts above were taken
+[research](../specs/028-developer-tooling/research.md) (Decision 1400–Decision 1408, Decision 1439); the baseline counts above were taken
 on 2026-10-26 from `crates/infra-postgres/src` and its migrations.

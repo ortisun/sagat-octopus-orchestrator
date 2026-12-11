@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # Scoped event waits — staged 0.3 boundary
 
-Refs: T014-014–017/040, FR-014-004/005/014/015/016/017. Public event-wait bodies stay
+Refs: Task 014-014–017/040, Requirement 014-004/005/014/015/016/017. Public event-wait bodies stay
 closed until the native delivery and five-SDK acceptance gates pass.
 
 The first pure increment records WaitStarted, WaitSatisfied and WaitTimedOut against an exact

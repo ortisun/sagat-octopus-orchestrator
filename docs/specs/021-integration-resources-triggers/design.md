@@ -19,28 +19,28 @@ Add a revisioned resource catalog that applies feature 017's connection rules to
 platform-provided types, a closed set of managed operations executed by a new isolated
 `integration-runner`, namespace variables pinned at admission, five connector kinds, two endpoint
 kinds, connector filters with Kafka key metadata, and a server-side filter preview. Database
-connections keep their tables and contracts (ADR-0055 §1). Decisions D1120–D1159 and D1620–D1624,
-gaps G1120–G1143 and owner questions O1120–O1123 are in [research.md](research.md); entities and tables in [data-model.md](data-model.md);
+connections keep their tables and contracts (Architecture decision 0055 §1). Decision 1120–Decision 1159 and Decision 1620–Decision 1624,
+Gap 1120–Gap 1143 and Owner question 1120–Owner question 1123 are in [research.md](research.md); entities and tables in [data-model.md](data-model.md);
 draft wire shapes in [contracts/](contracts/).
 
 ## Technical Context
 
 **Language/Version**: Rust (pinned `rust-toolchain.toml`), TypeScript Studio, five SDKs (TS, Go, Python, C#, Java).
 **Primary Dependencies**: existing Tokio, Axum, tonic, SQLx, `reqwest` 0.13 behind `crates/infra-egress`,
-`object_store` 0.14.2, `rskafka`, `async-nats`; new and to be pinned in T021-002: an SMTP client
+`object_store` 0.14.2, `rskafka`, `async-nats`; new and to be pinned in Task 021-002: an SMTP client
 (`lettre` class), an MQTT client (`rumqttc` 0.25.x), a WebSocket client (`tokio-tungstenite` class),
-a GraphQL parser, a PostgreSQL logical-replication client (G1121). Only `crates/infra-integrations`,
+a GraphQL parser, a PostgreSQL logical-replication client (Gap 1121). Only `crates/infra-integrations`,
 `crates/infra-connectors` and `crates/infra-database` may depend on them. (Revised 2026-11-24.) No
 OAuth client library: the runner sends no token request (Decision 021-001). The output canary scanner
 is one dependency-free crate, `crates/output-scan`, used by the runner and by the server's rescan so
 that both scan identically.
-**Storage**: PostgreSQL (authority); OpenBao KV v2 for slot values (ADR-0035); blob store for S3 bytes.
+**Storage**: PostgreSQL (authority); OpenBao KV v2 for slot values (Architecture decision 0035); blob store for S3 bytes.
 **Testing**: `sagat-tests` targets with real PostgreSQL, OpenBao, MinIO, Mosquitto, Kafka, the Pub/Sub
 emulator, an SMTP test server, a WebSocket server and HTTP/OAuth2/Slack/Service Bus stubs;
 `tests/contract/sdk-conformance`; Studio Vitest and Playwright.
 **Target Platform**: Linux containers (Compose, Helm).
 **Project Type**: modular monolith plus managed executors.
-**Performance Goals**: none promised; benchmark criteria in "Verification plan" (G1139).
+**Performance Goals**: none promised; benchmark criteria in "Verification plan" (Gap 1139).
 **Constraints**: finite ceilings below; no operation in API/scheduler/engine; additive contracts.
 **Scale/Scope**: 36 FRs, 9 user stories, 80 tasks (2026-11-24: 38 requirements, 88 tasks).
 
@@ -54,14 +54,14 @@ resolution: [research.md](research.md#review-resolution-2026-10-27)).
 | Principle | Result | How |
 |---|---|---|
 | I. State and retry semantics durable | Pass | Pins, inbox rows, checkpoints, transitions, outbox and audit commit per "Transaction boundaries"; stale attempts and stale stream holders are fenced; a terminal run never reopens; probes and reconciliations are new steps or runs. |
-| II. Modular monolith, ports and adapters | Justified | A new process, `apps/integration-runner`, is split out for isolation (principle V), not after a performance measurement: see Complexity Tracking (coordinator C21). Rules in `crates/domain`, services and ports in `crates/application`, SQL in `crates/infra-postgres`, protocol clients only in `crates/infra-integrations`, `crates/infra-connectors`, `crates/infra-database`; no serde_json business representation in the domain (type schemas are opaque documents checked by `crates/infra-schema`); no empty mappers (resource and connection catalogs share one rule set, D1120). |
-| III. At-least-once, sagas compensate | Pass | FR-021-015: one automatic attempt for effects without a declared mechanism, reconcile or manual review, compensations as derived steps (ADR-0010), no exactly-once claim. |
+| II. Modular monolith, ports and adapters | Justified | A new process, `apps/integration-runner`, is split out for isolation (principle V), not after a performance measurement: see Complexity Tracking (coordinator C21). Rules in `crates/domain`, services and ports in `crates/application`, SQL in `crates/infra-postgres`, protocol clients only in `crates/infra-integrations`, `crates/infra-connectors`, `crates/infra-database`; no serde_json business representation in the domain (type schemas are opaque documents checked by `crates/infra-schema`); no empty mappers (resource and connection catalogs share one rule set, Decision 1120). |
+| III. At-least-once, sagas compensate | Pass | Requirement 021-015: one automatic attempt for effects without a declared mechanism, reconcile or manual review, compensations as derived steps (Architecture decision 0010), no exactly-once claim. |
 | IV. Versioned and pinned | Pass | Type versions immutable; resource and variable revisions pinned at admission; IR, OpenAPI, AsyncAPI and protocol grow additively; five SDKs share conformance. |
-| V. Isolation, tenant, secrets | Pass | Operations and the MQTT, Pub/Sub, Service Bus and WebSocket streams only in `apps/integration-runner`; CDC only in the database runner; the engine opens no new customer socket; slot values resolved per attempt under a fenced capability; binding a slot to a destination needs `secret:manage` (D1158). The pre-existing Kafka/NATS/SQS placement is unchanged (G1137). 2026-11-24: an OAuth slot is a design 047 credential; the runner receives only a current access token through `ResolveResource` and never a client secret or refresh token; the broker's token requests follow clause (e) of Architecture decision 0055 decision 11 (Decision 021-001). |
+| V. Isolation, tenant, secrets | Pass | Operations and the MQTT, Pub/Sub, Service Bus and WebSocket streams only in `apps/integration-runner`; CDC only in the database runner; the engine opens no new customer socket; slot values resolved per attempt under a fenced capability; binding a slot to a destination needs `secret:manage` (Decision 1158). The pre-existing Kafka/NATS/SQS placement is unchanged (Gap 1137). 2026-11-24: an OAuth slot is a design 047 credential; the runner receives only a current access token through `ResolveResource` and never a client secret or refresh token; the broker's token requests follow clause (e) of Architecture decision 0055 decision 11 (Decision 021-001). |
 | IV, rollout (2026-11-24) | Pass | Five capabilities in the instance registry, switched on by audited operator activation (Decision 021-011); the protocol minor is the next free one at merge (Decision 021-005). |
 | VII, run creation (2026-11-24) | Pass | Every run this feature creates passes the `RunInputGate` before its transaction (Decision 021-010). |
 | VI. Observability and audit | Pass | Spans, fixed-label metrics and audit actions below; audit in the decision transaction. |
-| VII. Inbox/outbox contract | Justified | Every source admits through `inbox_events` before acknowledging. Justified: WebSocket and MQTT QoS 0 have no acknowledgement, so in-flight loss is stated and labelled (D1142, G1124). |
+| VII. Inbox/outbox contract | Justified | Every source admits through `inbox_events` before acknowledging. Justified: WebSocket and MQTT QoS 0 have no acknowledgement, so in-flight loss is stated and labelled (Decision 1142, Gap 1124). |
 | VIII. Failure tested honestly | Pass | Rule-9 tests per story in [tasks.md](plan.md); unproven items stay gaps. |
 
 ## Architecture and crate placement
@@ -69,7 +69,7 @@ resolution: [research.md](research.md#review-resolution-2026-10-27)).
 | Place | Change |
 |---|---|
 | `crates/domain/src/resources.rs` (+ `resources/{catalog,operations,failure}.rs`) | Type versions, resource config, slots, status, operation model, safe/effect classification, failure vocabulary, limits. |
-| `crates/domain/src/managed_catalog.rs` | Revision/receipt/lifecycle rules extracted from `database.rs` and shared (D1120). |
+| `crates/domain/src/managed_catalog.rs` | Revision/receipt/lifecycle rules extracted from `database.rs` and shared (Decision 1120). |
 | `crates/domain/src/variables.rs` | Variable types, levels, value bounds, static reference rule. |
 | `crates/domain/src/{connectors,events,triggers,identity,audit,quota}.rs` | New connector/endpoint kinds, envelope extension, permissions, role, audit actions, quota resources. |
 | `crates/application/src/{resources,variables}.rs`, `worker/resources.rs`, `connector_streams.rs`, `filter_preview.rs` | Services, ports, two-phase resolution, stream admission, preview. |
@@ -77,17 +77,17 @@ resolution: [research.md](research.md#review-resolution-2026-10-27)).
 | `crates/infra-ir` | `resourceOperation` codec, `vars` reference extraction, capability gates. |
 | `crates/infra-schema` | Validation of settings against type-version schemas. |
 | `crates/infra-integrations` (new) | HTTP, OAuth2, GraphQL, S3 (through the `infra-blobstore` factory), SMTP, Slack clients; inline and streaming canary scanners. |
-| `crates/infra-blobstore` | `CustomerBucket` factory over `object_store` with a guarded `HttpConnector`; no `object_store` type crosses the crate (ADR-0023 decision 1, D1133). |
-| `crates/infra-managed` (new) | Session-per-namespace polling, heartbeat, report receipts, slots — moved from `apps/database-runner` (D1153). |
-| `crates/infra-connectors/src/{mqtt,pubsub,servicebus,websocket,filter}.rs` | New consumers, each behind its own cargo feature (`mqtt`, `pubsub`, `servicebus`, `websocket`) enabled only by `apps/integration-runner`; a CI assertion over `cargo tree -e features -p sagat-execution-engine` fails if the engine enables any of them (T021-080); Kafka key exposure in `kafka.rs`; filters before admission; the engine supervisor skips `MANAGED` connectors. |
-| `crates/infra-database/src/replication.rs` | Logical replication client with frame budget (G1121). |
+| `crates/infra-blobstore` | `CustomerBucket` factory over `object_store` with a guarded `HttpConnector`; no `object_store` type crosses the crate (Architecture decision 0023 decision 1, Decision 1133). |
+| `crates/infra-managed` (new) | Session-per-namespace polling, heartbeat, report receipts, slots — moved from `apps/database-runner` (Decision 1153). |
+| `crates/infra-connectors/src/{mqtt,pubsub,servicebus,websocket,filter}.rs` | New consumers, each behind its own cargo feature (`mqtt`, `pubsub`, `servicebus`, `websocket`) enabled only by `apps/integration-runner`; a CI assertion over `cargo tree -e features -p sagat-execution-engine` fails if the engine enables any of them (Task 021-080); Kafka key exposure in `kafka.rs`; filters before admission; the engine supervisor skips `MANAGED` connectors. |
+| `crates/infra-database/src/replication.rs` | Logical replication client with frame budget (Gap 1121). |
 | `crates/api-http/src/routes/{resources,variables,http_routes,filter_previews}.rs` | Management, ingress `/v1/routes/…`, e-mail profile in `routes/events.rs`, preview. |
 | `crates/api-grpc/src/{resources,connector_streams}.rs` | `ResolveResource`; stream lease RPCs. |
 | `crates/scheduler` | Derived compensation/reconciliation steps for `sagat.integration.*` tasks; no I/O. |
 | `apps/integration-runner` (new) | Executes managed operations; holds MQTT, Pub/Sub, Service Bus and WebSocket stream leases (`src/streams.rs`). One tenant per runner token. |
 | `apps/database-runner/src/cdc.rs` | Consumes CDC streams under a stream lease. |
 | `frontend/apps/studio/src/features/{resources,variables,integrations}` | Pages, forms, node inspector, preview. |
-| `sdks/*` | Builders and conformance (T021-062/063). |
+| `sdks/*` | Builders and conformance (Task 021-062/063). |
 
 Revised placement (2026-11-24, verified at `2c94064f`):
 
@@ -118,7 +118,7 @@ never inside it.
 4. **Run admission** (API, trigger, child, rerun, probe) — existing admission transaction plus
    `run_resource_bindings` for every operation node and its compensation/reconciliation, and
    `run_variable_bindings` for every referenced variable, with run, journal, initial tasks, outbox,
-   quotas, audit and receipt, under [ADR-0050 decision 7](#lock-order-adr-0050-decision-7). A crash before
+   quotas, audit and receipt, under [Architecture decision 0050 decision 7](#lock-order-architecture-decision-0050-decision-7). A crash before
    commit leaves no run and no pin. (2026-11-24) The input was checked by the `RunInputGate` before
    this transaction opened, with no transaction open (Architecture decision 0090 decision 4); the
    probe's creator is `Creator::ResourceProbe`, every triggered run's is the dispatcher's.
@@ -136,7 +136,7 @@ never inside it.
 7. **Resolve phase 2** — repeats every fence, compares the selected versions, inserts
    `step_resource_credentials` and the bounded `secret.resolved` audit, then returns.
 8. **Completion / failure** — existing `CompleteStep`/`FailStep` transaction: receipt replay, output
-   bounds, blob commit (ADR-0023), step transition, journal, next tasks, timers, outbox. The canary
+   bounds, blob commit (Architecture decision 0023), step transition, journal, next tasks, timers, outbox. The canary
    scan runs before this transaction in the runner and is repeated by the server for inline output.
    `OUTCOME_UNKNOWN` takes the existing manual-review or reconciliation transition.
 9. **Connector admission (engine, existing Kafka/NATS/SQS only)** — inbox row (or dead letter) plus
@@ -150,25 +150,25 @@ never inside it.
     032); only then does the runner acknowledge the source (CDC flush LSN,
     MQTT PUBACK in order, Pub/Sub acknowledge, Service Bus complete). A refused recheck ends the lease.
 12. **Route / e-mail ingress** — after authentication (before it, only route-independent bounds,
-    D1145): endpoint configuration lock and comparison (ADR-0026), per-route pause/size/rate checks,
+    Decision 1145): endpoint configuration lock and comparison (Architecture decision 0026), per-route pause/size/rate checks,
     inbox row, bounded refusal audit; `202`/`200` after commit.
 13. **Filter preview over retained events** — reads at most the bounded events and commits one
     `payload.pii_revealed` audit per event before returning booleans; changes no state.
 14. **Lag threshold crossing** — health update and `connector.lagging` audit; the namespace alert
-    is found by the existing monitor (ADR-0017).
+    is found by the existing monitor (Architecture decision 0017).
 15. **Stream renewal** (`RenewConnectorStream`) — lease row, connector status, secret ACL and
     credential version rechecked; extends the lease or ends it; never returns a credential.
 16. **Inbox purge** (existing loop) — additionally skips CDC rows whose commit LSN is above their
-    connector's stored checkpoint (D1139).
+    connector's stored checkpoint (Decision 1139).
 
-### Lock order (ADR-0050 decision 7)
+### Lock order (Architecture decision 0050 decision 7)
 
 The merged admission lock order is
-[ADR-0050](../../adr/ADR-0050-many-run-operations-admit-under-stable-keys-and-never-buffer-or-reopen.md)
+[Architecture decision 0050](../../adr/ADR-0050-many-run-operations-admit-under-stable-keys-and-never-buffer-or-reopen.md)
 decision 7 (feature 018, coordinator decision C4). Every admission takes its slots in increasing
-order and never returns to a lower slot. 021 adds rows only in these slots (D1159, D1624):
+order and never returns to a lower slot. 021 adds rows only in these slots (Decision 1159, Decision 1624):
 
-| ADR-0050 slot | 021 rows, in the decision-7 order |
+| Architecture decision 0050 slot | 021 rows, in the decision-7 order |
 |---|---|
 | 4a — namespace fences and authority | 017 namespace secret/catalog lock → **021 namespace variable fence** (variable writers only) → 024 data-catalog fence (writers) → memberships `FOR SHARE` → 029 access fences → namespace row |
 | 4b — catalog heads and pins (`FOR SHARE` on admission) | 019 fences → 017 connection heads → **021 resource heads** → **021 variable heads** → 024 asset heads → 025 / 030 heads; ascending id within each kind |
@@ -182,7 +182,7 @@ variable fence, memberships, namespace) and its head in 4b `FOR UPDATE`; neither
 Transitions on an existing run (claim, resolve, completion, stream batches) start at slot 3R with the
 run (chain before run), or with the stream lease row for streams, take 017's managed guard order
 (binding → session → namespace secret/catalog → dedicated membership), then 4b and 5, and end with 8b.
-T021-075 runs the 021 cases inside ADR-0050's harness (T018-012).
+Task 021-075 runs the 021 cases inside Architecture decision 0050's harness (Task 018-012).
 
 ## Authorization
 
@@ -190,23 +190,23 @@ T021-075 runs the 021 cases inside ADR-0050's harness (T018-012).
 |---|---|:-:|:-:|:-:|:-:|---|
 | List types, resources, variables (metadata), public variable values | `namespace:read` | ✓ | ✓ | ✓ | ✓ | — |
 | Read an `internal` variable value | `payload:read-internal` | ✓ | ✓ | ✓ | — | — |
-| Create a resource, or change a host-bearing setting or a slot's secret | `resource:manage` + `secret:manage` on each affected slot secret (D1158) | ✓ | — | — | — | — |
+| Create a resource, or change a host-bearing setting or a slot's secret | `resource:manage` + `secret:manage` on each affected slot secret (Decision 1158) | ✓ | — | — | — | — |
 | Revise other settings, pause, delete a resource | `resource:manage` + slot secret use ACL | ✓ | — | — | — | — |
 | Create, revise, delete a variable | `variable:manage` | ✓ | ✓ | — | — | — |
-| Publish a workflow using a resource | `definition:publish` + `resource:use` (+ `resource:effect` for effect operations) + slot ACLs | ✓ | ✓ (O1121) | — | — | — |
+| Publish a workflow using a resource | `definition:publish` + `resource:use` (+ `resource:effect` for effect operations) + slot ACLs | ✓ | ✓ (Owner question 1121) | — | — | — |
 | Start a run that uses a resource | human initiator: `run:start` + `resource:use` (+ `resource:effect`) + slot ACLs; the publisher: the same, current; triggered runs check the publisher only (017 rule) | ✓ | ✓ | — | — | `system:engine` grants nothing |
 | Probe a resource | `run:start` + `resource:use` + slot ACLs | ✓ | ✓ | — | — | — |
 | Manage routes, e-mail endpoints, connectors | existing `event:manage` (+ `secret:use` ACL) | unchanged grants | | | | — |
 | Preview a filter with a sample | `event:read` + `definition:write` | ✓ | ✓ | — | — | — |
-| Preview over retained events | above + `payload:read-internal` + namespace reveal grant (FR-016-026) | grant | grant | — | — | — |
+| Preview over retained events | above + `payload:read-internal` + namespace reveal grant (Requirement 016-026) | grant | grant | — | — | — |
 | Claim/resolve `sagat.integration.*` tasks | `worker:execute` + `integration:execute` + binding | — | — | — | — | `integration-runner` only |
 | Claim/renew/admit a CDC stream | `worker:execute` + `connector:stream` + binding | — | — | — | — | `database-runner` only |
 | Claim/renew/admit an MQTT, Pub/Sub, Service Bus or WebSocket stream | `worker:execute` + `connector:stream` + binding | — | — | — | — | `integration-runner` only |
 
 Ordinary `worker`, `runner` and `database-runner` cannot claim integration tasks through any
 wildcard binding. Foreign resources are opaque `404`. When 029 is enabled, resource visibility and
-use are decided by its evaluator over the resource's folder placement (FR-021-031): `viewer` confers
-visibility, `runner` confers `resource:use` (and `resource:effect` under O1121); `resource:manage`
+use are decided by its evaluator over the resource's folder placement (Requirement 021-031): `viewer` confers
+visibility, `runner` confers `resource:use` (and `resource:effect` under Owner question 1121); `resource:manage`
 stays sensitive. Denials use the existing restricted denial
 path; a failed denial audit never authorizes.
 
@@ -225,7 +225,7 @@ is accepted only when a measured run supports it).
 | Operation deadline / connect deadline | 30 s / 5 s | 120 s / 10 s |
 | HTTP authored headers / bytes; query parameters; path bytes | 16 / 8 KiB; 32; 1 KiB | 64 / 16 KiB; 128; 2 KiB |
 | Inline request or response body | 256 KiB | 256 KiB (payload limit) |
-| Blob body (HTTP blob mode, S3 get/put) | 16 MiB | 64 MiB (ADR-0023) |
+| Blob body (HTTP blob mode, S3 get/put) | 16 MiB | 64 MiB (Architecture decision 0023) |
 | OAuth2 token response bytes (2026-11-24: withdrawn, the broker's bound is design 047's; the resolved access token counts against the slot value bound) | 16 KiB | 16 KiB |
 | GraphQL document / variables bytes | 16 KiB / 64 KiB | 64 KiB / 256 KiB |
 | S3 list page keys | 100 | 1,000 |
@@ -244,7 +244,7 @@ is accepted only when a measured run supports it).
 | Pub/Sub messages per pull / ack extension | 100 / 60 s | 1,000 / 600 s |
 | Service Bus concurrent peek-locks per connector | 4 | 16 |
 | WebSocket frame bytes / subscribe message bytes | 240 KiB / 16 KiB | 240 KiB / 16 KiB |
-| Connector filter | evaluator limits (ADR-0032 §7) | same |
+| Connector filter | evaluator limits (Architecture decision 0032 §7) | same |
 | Preview sample bytes / retained events per preview / previews per minute per principal | 64 KiB / 20 / 30 | 240 KiB / 100 / 120 |
 
 Effective value = min(request, namespace, deployment). Zero refuses. Count limits are checked in
@@ -317,14 +317,14 @@ not_matched, error, denied.
 
 ## Migration and compatibility
 
-- Additive migrations after `20261220000000` (timestamps allocated at merge, D1151): resource
+- Additive migrations after `20261220000000` (timestamps allocated at merge, Decision 1151): resource
   tables, variable tables, endpoint/connector/inbox extensions, `runs.origin` value
   `RESOURCE_PROBE`, quota resource values. Grants for `sagat_app` follow 017 (SELECT/INSERT/DELETE on
   immutable tables plus ALWAYS triggers refusing UPDATE). Every new variable-size column enters
   `crates/infra-postgres/storage-classification.json`. Down migrations refuse while pins, bindings or
   rows of new kinds exist.
-- IR: `resourceOperation` and `vars` behind enabled-capability checks (ADR-0032 §3, §8); old
-  definitions unchanged; FR-016-002 gains `resourceOperation` as a carrier (T021-064).
+- IR: `resourceOperation` and `vars` behind enabled-capability checks (Architecture decision 0032 §3, §8); old
+  definitions unchanged; Requirement 016-002 gains `resourceOperation` as a carrier (Task 021-064).
 - Protocol: one additive minor (provisionally 1.7) adds `ResolveResource` and the stream RPCs;
   workers below it never receive integration tasks or streams.
 - AsyncAPI: `EventDocument.event` gains optional `message` and `request`; new data messages
@@ -344,22 +344,22 @@ not_matched, error, denied.
 
 | Choice | Why needed | Simpler alternative rejected because |
 |---|---|---|
-| New `apps/integration-runner`, machine role and image (constitution II: a process is split out only after measurement) | Principle V: tenant-authored requests (ADR-0055 rule 11a), customer credentials, response parsing and the four new stream kinds must not run in a process holding platform database credentials; precedent: 017's `apps/database-runner` was split out for the same isolation reason (ADR-0035 decision 3), not for performance. Its own NetworkPolicy keeps HTTP/SMTP/Slack/broker egress apart from customer-database routes | Engine execution contradicts ADR-0035 §3 and rule 11a; extending the database runner gives non-database egress the private database network; a sandbox runner holds no managed capability protocol and is per-script |
+| New `apps/integration-runner`, machine role and image (constitution II: a process is split out only after measurement) | Principle V: tenant-authored requests (Architecture decision 0055 rule 11a), customer credentials, response parsing and the four new stream kinds must not run in a process holding platform database credentials; precedent: 017's `apps/database-runner` was split out for the same isolation reason (Architecture decision 0035 decision 3), not for performance. Its own NetworkPolicy keeps HTTP/SMTP/Slack/broker egress apart from customer-database routes | Engine execution contradicts Architecture decision 0035 §3 and rule 11a; extending the database runner gives non-database egress the private database network; a sandbox runner holds no managed capability protocol and is per-script |
 | Two catalogs with shared rules | 017 is released with live pins | Migration rewrites immutable revisions and FKs of a release |
 | Managed CDC stream RPCs | Private customer DBs only through the operator-approved boundary | Engine CDC opens customer DB sockets in the engine |
-| Managed stream leases for four connector kinds in the integration runner | Customer credentials, sockets and parsing stay out of the engine; reuses the CDC stream RPCs | Engine placement repeats ADR-0055 option 3's exposure and the rebinding risk (G1125) |
+| Managed stream leases for four connector kinds in the integration runner | Customer credentials, sockets and parsing stay out of the engine; reuses the CDC stream RPCs | Engine placement repeats Architecture decision 0055 option 3's exposure and the rebinding risk (Gap 1125) |
 | A separate binary rather than a third profile of `apps/database-runner` (2026-11-24) | Another role and another egress; the integration clients stay out of the binary that reaches private customer databases | A profile, as the lake runner is (feature 035), shares the database runner's role and boundary, which is why it fits the lake and not this (Decision 021-007) |
 | `crates/output-scan` (2026-11-24) | The runner's scan and the server's rescan must be the same code | Two copies drift; the server cannot depend on `crates/infra-integrations`, which holds the provider clients |
 
 ## Delivery sequence
 
-1. Setup and foundations (T021-001..016): ADR acceptance, pinned dependencies, domain, migrations,
+1. Setup and foundations (Task 021-001..016): ADR acceptance, pinned dependencies, domain, migrations,
    stores, shared plumbing extraction with database-runner regression.
-2. US01 resources and probe; US02 HTTP/GraphQL operations, runner, effects (MVP).
-3. US03 routes.
-4. US04 CDC; US06 MQTT, Pub/Sub, Service Bus, WebSocket, connector filters; US05 S3, SMTP, Slack;
-   US07 variables.
-5. US08 e-mail; US09 preview.
+2. User story 021-01 resources and probe; User story 021-02 HTTP/GraphQL operations, runner, effects (MVP).
+3. User story 021-03 routes.
+4. User story 021-04 CDC; User story 021-06 MQTT, Pub/Sub, Service Bus, WebSocket, connector filters; User story 021-05 S3, SMTP, Slack;
+   User story 021-07 variables.
+5. User story 021-08 e-mail; User story 021-09 preview.
 6. Polish and gates: SDKs, conformance, Studio E2E, contract merge, runbooks, benchmarks, review.
 
 Superseded for building on 2026-11-24 by [Build slices](#build-slices-2026-11-24), which keeps this
@@ -390,19 +390,19 @@ finds it needs the other's crate stops and records it instead of editing.
 
 | Slice | Owner | Tasks | Touches | Needs | Evidence that closes it |
 |---|---|---|---|---|---|
-| 0 Contracts, domain types and scaffolding | one builder | T021-001 (allocations only), T021-002, T021-003, T021-005, T021-006, T021-007, T021-008, T021-016; the `worker.proto` messages of [integration-runner.md](contracts/integration-runner.md) | as "Slice 0" above, plus `crates/domain` for the types of T021-005 to T021-008 (no `ManagedKind` variant yet, which would force every crate's matches) | nothing | builds, unit tests, architecture check failing on each planted edge |
-| A1 Catalogs and variables | lane A | T021-004, T021-009, T021-010, T021-011, T021-012, T021-013, T021-014, T021-017, T021-052, T021-075, T021-081, T021-085, T021-088 | domain, application, infra-postgres, infra-schema, api-http | slice 0; feature 018's lock-order harness (built) | real PostgreSQL and OpenBao suites; 017 suites unchanged |
-| B1 Shared runner plumbing and scanner | lane B | T021-015, the inline part of T021-024's scanner in `crates/output-scan` | infra-managed, output-scan, apps/database-runner | slice 0 | database-runner, database-connections and lake suites of 035 unchanged; scanner unit tests |
-| A2 Operations, server side | lane A | T021-021, T021-022, T021-086, T021-023, T021-027, T021-018, T021-082, T021-084 (refusal side), T021-087, T021-053 | domain (`ManagedKind::Integration`), application, infra-postgres, infra-ir, infra-expr, api-grpc, scheduler | A1 | gRPC tests (ordinary and database runner refused, revocation between phases), pins across 50 interleavings, design 038 budget test moved and passing |
-| B2 Integration clients | lane B | T021-024, T021-025, T021-041, T021-042, T021-043, T021-076 | infra-integrations, infra-blobstore, infra-egress, output-scan | B1 | recording-server, MinIO, SMTP and Slack-stub tests |
-| B3 Integration runner | lane B | T021-026, T021-065 | apps/integration-runner, infra/docker, infra/helm | B1, B2; A2's RPCs for its process tests against the real server (until then against a test double of the generated service) | process-level tests; built image, rendered chart |
-| J1 Operations end to end (MVP: User stories 021-01 and 021-02) | either builder, after A2 and B3 merge | T021-019, T021-028, T021-029, T021-044 | test files only | A2, B3 | the four suites pass on the merged tree, rerun by the merger (AGENTS.md rule 17) |
-| A3 Inbound, server side | lane A | T021-031, T021-032, T021-033, T021-056, T021-055, T021-037, T021-039, the engine-side half of T021-045 (filter in `ConnectorRuntime`, `event.message` in the inbox and the dispatcher) | domain, application, infra-postgres, api-http, api-grpc, scheduler, apps/execution-engine | A1 | route and e-mail suites; stream-lease RPC tests incl. pause and revocation mid-stream |
-| B4 Sources | lane B | T021-080, T021-077, T021-046, T021-047, T021-048, T021-049, T021-036, T021-038, the adapter half of T021-045 (Kafka key read, `filter.rs`, the supervisor skipping `MANAGED`) | infra-connectors, infra-database, apps/integration-runner, apps/database-runner | B1; A3's stream RPCs for real-server tests | Mosquitto, Pub/Sub emulator, Service Bus stub, WebSocket server, real Kafka and real logical replication tests |
-| J2 Sources end to end | either builder, after A3 and B4 merge | T021-040, T021-050, T021-057 | test files only | A3, B4; feature 032 for the `sync_quorum` case of T021-040 | the suites pass on the merged tree |
-| A4 Preview, reset, folders, SDKs | lane A | T021-058, T021-079, T021-078 (with 029), T021-083 (with 022), T021-062, T021-063 | application, api-http, infra-postgres, sdks | A2, A3; 022's gate for T021-083; 029 for T021-078 | preview security tests; 018 reset corpus cases; five-SDK conformance |
-| B5 Studio | lane B | T021-020, T021-030, T021-034, T021-051, T021-054, T021-059 | frontend features only | the REST contract of A1 and A3 merged into `openapi.yaml` (T021-060 part) | Vitest |
-| J3 Gates | both, in turn | T021-060 (each slice merges its own fragment; this task checks the whole), T021-061, T021-064, T021-066 to T021-074 | documents, test files, `tests/performance/` | every slice | Task 021-074's recorded gate |
+| 0 Contracts, domain types and scaffolding | one builder | Task 021-001 (allocations only), Task 021-002, Task 021-003, Task 021-005, Task 021-006, Task 021-007, Task 021-008, Task 021-016; the `worker.proto` messages of [integration-runner.md](contracts/integration-runner.md) | as "Slice 0" above, plus `crates/domain` for the types of Task 021-005 to Task 021-008 (no `ManagedKind` variant yet, which would force every crate's matches) | nothing | builds, unit tests, architecture check failing on each planted edge |
+| A1 Catalogs and variables | lane A | Task 021-004, Task 021-009, Task 021-010, Task 021-011, Task 021-012, Task 021-013, Task 021-014, Task 021-017, Task 021-052, Task 021-075, Task 021-081, Task 021-085, Task 021-088 | domain, application, infra-postgres, infra-schema, api-http | slice 0; feature 018's lock-order harness (built) | real PostgreSQL and OpenBao suites; 017 suites unchanged |
+| B1 Shared runner plumbing and scanner | lane B | Task 021-015, the inline part of Task 021-024's scanner in `crates/output-scan` | infra-managed, output-scan, apps/database-runner | slice 0 | database-runner, database-connections and lake suites of 035 unchanged; scanner unit tests |
+| A2 Operations, server side | lane A | Task 021-021, Task 021-022, Task 021-086, Task 021-023, Task 021-027, Task 021-018, Task 021-082, Task 021-084 (refusal side), Task 021-087, Task 021-053 | domain (`ManagedKind::Integration`), application, infra-postgres, infra-ir, infra-expr, api-grpc, scheduler | A1 | gRPC tests (ordinary and database runner refused, revocation between phases), pins across 50 interleavings, design 038 budget test moved and passing |
+| B2 Integration clients | lane B | Task 021-024, Task 021-025, Task 021-041, Task 021-042, Task 021-043, Task 021-076 | infra-integrations, infra-blobstore, infra-egress, output-scan | B1 | recording-server, MinIO, SMTP and Slack-stub tests |
+| B3 Integration runner | lane B | Task 021-026, Task 021-065 | apps/integration-runner, infra/docker, infra/helm | B1, B2; A2's RPCs for its process tests against the real server (until then against a test double of the generated service) | process-level tests; built image, rendered chart |
+| J1 Operations end to end (MVP: User stories 021-01 and 021-02) | either builder, after A2 and B3 merge | Task 021-019, Task 021-028, Task 021-029, Task 021-044 | test files only | A2, B3 | the four suites pass on the merged tree, rerun by the merger (AGENTS.md rule 17) |
+| A3 Inbound, server side | lane A | Task 021-031, Task 021-032, Task 021-033, Task 021-056, Task 021-055, Task 021-037, Task 021-039, the engine-side half of Task 021-045 (filter in `ConnectorRuntime`, `event.message` in the inbox and the dispatcher) | domain, application, infra-postgres, api-http, api-grpc, scheduler, apps/execution-engine | A1 | route and e-mail suites; stream-lease RPC tests incl. pause and revocation mid-stream |
+| B4 Sources | lane B | Task 021-080, Task 021-077, Task 021-046, Task 021-047, Task 021-048, Task 021-049, Task 021-036, Task 021-038, the adapter half of Task 021-045 (Kafka key read, `filter.rs`, the supervisor skipping `MANAGED`) | infra-connectors, infra-database, apps/integration-runner, apps/database-runner | B1; A3's stream RPCs for real-server tests | Mosquitto, Pub/Sub emulator, Service Bus stub, WebSocket server, real Kafka and real logical replication tests |
+| J2 Sources end to end | either builder, after A3 and B4 merge | Task 021-040, Task 021-050, Task 021-057 | test files only | A3, B4; feature 032 for the `sync_quorum` case of Task 021-040 | the suites pass on the merged tree |
+| A4 Preview, reset, folders, SDKs | lane A | Task 021-058, Task 021-079, Task 021-078 (with 029), Task 021-083 (with 022), Task 021-062, Task 021-063 | application, api-http, infra-postgres, sdks | A2, A3; 022's gate for Task 021-083; 029 for Task 021-078 | preview security tests; 018 reset corpus cases; five-SDK conformance |
+| B5 Studio | lane B | Task 021-020, Task 021-030, Task 021-034, Task 021-051, Task 021-054, Task 021-059 | frontend features only | the REST contract of A1 and A3 merged into `openapi.yaml` (Task 021-060 part) | Vitest |
+| J3 Gates | both, in turn | Task 021-060 (each slice merges its own fragment; this task checks the whole), Task 021-061, Task 021-064, Task 021-066 to Task 021-074 | documents, test files, `tests/performance/` | every slice | Task 021-074's recorded gate |
 
 Order: slice 0, then lane A (A1, A2, A3, A4) and lane B (B1, B2, B3, B4, B5) side by side; J1 after A2
 and B3; J2 after A3 and B4; J3 last. The shortest path to a usable increment is slice 0, A1, B1, A2,
@@ -413,15 +413,15 @@ operation kinds and every inbound source following.
 
 | Work | What 021 needs from it | What it needs from 021 |
 |---|---|---|
-| Design 047 (OAuth resources, hub) | nothing to build 021; T021-084's `oauth` scheme is switched on by 047's broker capability | the catalog and its REST (T021-005, T021-012, T021-017), `ResolveResource` (T021-023), the provenance extension point (T021-085); Gap 1152 |
-| Feature 026 | nothing; `response.mode: wait` stays refused | the route kind (T021-031, T021-032) for its synchronous routes |
+| Design 047 (OAuth resources, hub) | nothing to build 021; Task 021-084's `oauth` scheme is switched on by 047's broker capability | the catalog and its REST (Task 021-005, Task 021-012, Task 021-017), `ResolveResource` (Task 021-023), the provenance extension point (Task 021-085); Gap 1152 |
+| Feature 026 | nothing; `response.mode: wait` stays refused | the route kind (Task 021-031, Task 021-032) for its synchronous routes |
 | Feature 028 | nothing (its signed-index requirements serve design 047) | nothing |
 | Feature 015 and OpenBao | nothing: tests start their own OpenBao container; the development overlay `compose.database.yaml` already pins one | nothing |
-| Design 042 | nothing; trigger chains run after the inbox | the filter preview (T021-058) if it adds a chain scope |
-| Feature 022 throughput slice | its gate for the per-resource concurrency limit (T021-083) | nothing |
-| Feature 029 | its `item_placements` for T021-078 | the permissions of T021-008 |
-| Feature 031 | its encoded-field registry for T021-053 when it exists | 021's positions as registry rows |
-| Feature 032 | its `sync_quorum` mode for one case of T021-040 | nothing |
+| Design 042 | nothing; trigger chains run after the inbox | the filter preview (Task 021-058) if it adds a chain scope |
+| Feature 022 throughput slice | its gate for the per-resource concurrency limit (Task 021-083) | nothing |
+| Feature 029 | its `item_placements` for Task 021-078 | the permissions of Task 021-008 |
+| Feature 031 | its encoded-field registry for Task 021-053 when it exists | 021's positions as registry rows |
+| Feature 032 | its `sync_quorum` mode for one case of Task 021-040 | nothing |
 | Delivery acknowledgement (minor 1.8, branch `docs/delivery-acknowledgement`) | the minor order: 021 takes the next free minor after it (Gap 1149) | nothing |
 | Design 043 | the creator row for the probe (Gap 1148) | nothing |
 | Architecture decisions 0073 and 0080 (proposed) | their decisions, for Gaps 1150 and 1146 | nothing |
@@ -445,7 +445,7 @@ suites and the guard suites named in its slice; the merger reruns the join suite
 - **Fault (rule 9)**: crash at each commit point above; duplicate delivery and duplicate report;
   timeout vs late completion and wait timeout vs CDC/MQTT event; lost broker hint; failed
   compensation; restart of engine, runner and database runner; stream revocation; lock-order
-  interleavings (T021-075).
+  interleavings (Task 021-075).
 - **Quota/ceiling**: every row of the table at and beyond its bound; zero.
 - **E2E**: Studio happy/failure flows; quickstart demo.
 - **Benchmark criteria (declared environment, no promise)**: admission p50/p95/p99 with pins;

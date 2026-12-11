@@ -8,9 +8,9 @@ date: 2026-10-27
 # Validation guide: custom roles, groups, folders and operation lists
 
 Nothing here runs today: the feature is not implemented. This is the walkthrough the implementation must
-make executable (T029-068, `cargo test -p sagat-tests --test e2e_custom_roles_folders quickstart::`), as
+make executable (Task 029-068, `cargo test -p sagat-tests --test e2e_custom_roles_folders quickstart::`), as
 feature 016 did for its quickstart. Until a step has recorded evidence it is a target, not a result.
-Commands under `sagat access` are new (FR-029-032); `sagat rollback`, `sagat workflow run|runs|inspect`
+Commands under `sagat access` are new (Requirement 029-032); `sagat rollback`, `sagat workflow run|runs|inspect`
 and `sagat dev token` exist today (`apps/cli/src/args.rs`); everything else uses the REST API.
 
 ## Specification checks (runnable now)
@@ -29,7 +29,7 @@ A stack as in `docs/quickstarts/README.md` (Compose with PostgreSQL, control pla
 identity provider), tenant `acme`, namespaces `payments` and `orders` (the workflow `invoice-run`
 published in both), and members with these built-in roles: `admin-1` (admin), `dev-1` and `dev-2`
 (developer), `op-1` (operator), `view-1` (viewer). Members are created through design 013's member routes
-(`POST /members`) once it is built (G290, O1442); until then the e2e suite inserts members through
+(`POST /members`) once it is built (Gap 290, Owner question 1442); until then the e2e suite inserts members through
 `tests/support`; a manual run inserts `memberships` rows as
 the database owner in a development database only. Tokens: `sagat dev token --subject <SUBJECT>`. The
 `worker dev` helper (feature 012) serves `invoice-run`, `refund-run` and `payroll-run` with canned answers; `payroll-run`
@@ -126,7 +126,7 @@ sagat access folder delete payroll         # 409 CONFLICT FOLDER_NOT_EMPTY
 Revocation on the next call: remove `view-1`'s assignment, then repeat the first rollback as `view-1`; the
 first request admitted after the removal commits is `403`. A run stream (`api "/runs/$RUN/stream"`) opened
 by `dev-2` on a `payroll-run` run ends within 30 seconds after `dev-2` leaves `payments-oncall`
-(SC-029-008), and resuming it is `404`.
+(Success criterion 029-008), and resuming it is `404`.
 
 ## What this walkthrough does not prove
 

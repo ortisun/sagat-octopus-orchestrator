@@ -7,7 +7,7 @@ date: 2026-10-27
 
 # Scoped event receipt and value transaction checkpoint
 
-Refs: T014-014–017/040, FR-014-004/005/014/015/017. This native-port checkpoint follows
+Refs: Task 014-014–017/040, Requirement 014-004/005/014/015/017. This native-port checkpoint follows
 start/timeout/drain and pure satisfaction. It does not activate public bodies or dispatcher
 discovery/production; old-dispatcher cutover and released-profile proof remain required.
 
@@ -34,7 +34,7 @@ bytes or a stale claim. Preserve existing root lookback/retention admissibility;
 a new claim-generation guarantee. The native binding check and pure command both use the same
 inclusive lower bound, with no upper deadline until another outcome commits.
 
-Keep entity locking before deferred aggregate quota flush (ADR-0027). In particular, retain the
+Keep entity locking before deferred aggregate quota flush (Architecture decision 0027). In particular, retain the
 Run/inbox/step/output-ledger entity locks through receipt and value commit; take no aggregate
 tenant usage lock and then acquire another entity lock. Reuse existing quota delta/commit checks.
 Prove real ingress/expiry/wait interactions with held locks; do not assume claim TTL fences old

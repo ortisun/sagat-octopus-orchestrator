@@ -113,18 +113,18 @@ host calls.
 
 ## Functional Requirements
 
-- **FR-005-001**: The system MUST allow immutable ScriptDraft, ScriptVersion, BuildJob and ArtifactDigest per tenant/namespace.
-- **FR-005-002**: The system MUST implement isolated per-language builders and pinning of toolchain/dep lockfile, SBOM and supply chain policy.
-- **FR-005-003**: The system MUST support TS/JS, Python, C#/.NET, Go and Java with dedicated build runners and additive artifact formats that preserve stored earlier versions.
-- **FR-005-004**: The system MUST execute code in the worker sandbox with cgroups/namespaces/seccomp/containers and a network policy.
-- **FR-005-005**: The system MUST provide TestRun without publishing it to production, with its own quota and a prohibition on prod secrets.
-- **FR-005-006**: The system MUST generate an input schema / typed parameter form and validate output against JSON Schema.
-- **FR-005-007**: The system MUST store redacted stdout, stderr, exit status, deps, metrics and trace with configurable retention.
-- **FR-005-008**: The system MUST manage build caches by source hash+toolchain+deps+policy, invalidating when the policy changes.
-- **FR-005-009**: A Go artifact MUST bind one natively proven Linux target; a runner MUST reject a target mismatch and advertise Go only after the production-path startup probe passes.
-- **FR-005-010**: Go execution MUST preserve the default seccomp profile and `noexec` scratch mount by executing the signed bytes from a four-seal memory file, with input on sealed fd 3 and host replies on standard input.
-- **FR-005-011**: Java builds MUST use fixed `javac --release 17 -proc:none` arguments and execution MUST load only validated `Script.class`/`Script$*.class` bytes through the trusted parent-first Java 17 host.
-- **FR-005-012**: Go and Java MUST reject non-empty lockfiles and dependency/package requests; their compiler, ABI, target, encoding/compression or JSON library, and exact image identities MUST participate in build provenance and SBOM evidence.
+- **Requirement 005-001**: The system MUST allow immutable ScriptDraft, ScriptVersion, BuildJob and ArtifactDigest per tenant/namespace.
+- **Requirement 005-002**: The system MUST implement isolated per-language builders and pinning of toolchain/dep lockfile, SBOM and supply chain policy.
+- **Requirement 005-003**: The system MUST support TS/JS, Python, C#/.NET, Go and Java with dedicated build runners and additive artifact formats that preserve stored earlier versions.
+- **Requirement 005-004**: The system MUST execute code in the worker sandbox with cgroups/namespaces/seccomp/containers and a network policy.
+- **Requirement 005-005**: The system MUST provide TestRun without publishing it to production, with its own quota and a prohibition on prod secrets.
+- **Requirement 005-006**: The system MUST generate an input schema / typed parameter form and validate output against JSON Schema.
+- **Requirement 005-007**: The system MUST store redacted stdout, stderr, exit status, deps, metrics and trace with configurable retention.
+- **Requirement 005-008**: The system MUST manage build caches by source hash+toolchain+deps+policy, invalidating when the policy changes.
+- **Requirement 005-009**: A Go artifact MUST bind one natively proven Linux target; a runner MUST reject a target mismatch and advertise Go only after the production-path startup probe passes.
+- **Requirement 005-010**: Go execution MUST preserve the default seccomp profile and `noexec` scratch mount by executing the signed bytes from a four-seal memory file, with input on sealed fd 3 and host replies on standard input.
+- **Requirement 005-011**: Java builds MUST use fixed `javac --release 17 -proc:none` arguments and execution MUST load only validated `Script.class`/`Script$*.class` bytes through the trusted parent-first Java 17 host.
+- **Requirement 005-012**: Go and Java MUST reject non-empty lockfiles and dependency/package requests; their compiler, ABI, target, encoding/compression or JSON library, and exact image identities MUST participate in build provenance and SBOM evidence.
 
 ## Edge Cases
 
@@ -150,12 +150,12 @@ host calls.
 
 ## Success Criteria (measurable)
 
-- **SC-005-001:** TS/Python/C#/Go/Java script goes from the editor to execution; escape tests and CPU/memory/network limits verified on every enabled native target.
-- **SC-005-002:** 100% of scenarios US01..US04 pass in a reproducible automated suite.
-- **SC-005-003:** no violation of the Constitution's gates and no silent loss of persisted state.
-- **SC-005-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
-- **SC-005-005:** 100% of malformed v3 gzip/ELF/class fixtures fail before execution while the complete v1/v2 regression suite remains unchanged.
-- **SC-005-006:** Go is advertised only for the runner's configured native target after its startup compile-and-execute probe; native ARM64 and AMD64 evidence are recorded independently.
+- **Success criterion 005-001:** TS/Python/C#/Go/Java script goes from the editor to execution; escape tests and CPU/memory/network limits verified on every enabled native target.
+- **Success criterion 005-002:** 100% of scenarios User story 005-01..US04 pass in a reproducible automated suite.
+- **Success criterion 005-003:** no violation of the Constitution's gates and no silent loss of persisted state.
+- **Success criterion 005-004:** critical errors expose `code`, `trace_id` and remediation without leaking payload/secrets.
+- **Success criterion 005-005:** 100% of malformed v3 gzip/ELF/class fixtures fail before execution while the complete v1/v2 regression suite remains unchanged.
+- **Success criterion 005-006:** Go is advertised only for the runner's configured native target after its startup compile-and-execute probe; native ARM64 and AMD64 evidence are recorded independently.
 
 ## Key Entities
 
@@ -182,15 +182,15 @@ Check `docs/architecture/overview.md`, `docs/architecture/execution-semantics.md
 
 ## Traceability
 
-Requirements `FR-005-###` and criteria `SC-005-###` must be mapped to tasks and tests in `tasks.md` before the start of each implementation. Go and Java decisions and rollout gates are recorded in ADR-0024.
+Requirements `FR-005-###` and criteria `SC-005-###` must be mapped to tasks and tests in `tasks.md` before the start of each implementation. Go and Java decisions and rollout gates are recorded in Architecture decision 0024.
 
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. Script attempt uniqueness, retention pins and capability addressing must distinguish scoped execution instances while preserving root identities. Structured bodies do not permit inline customer code, broader secrets/egress or a new sandbox execution path.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical

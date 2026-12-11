@@ -15,7 +15,7 @@ summary: "How feature 008 is built, distributed observability and operations: th
 
 Diagnose and operate runs, steps, external integration, resources and Sagas from reliable data.
 
-**Technical approach:** Standard OTel Collector, journal projection workers, paginated search APIs and actions that generate auditable commands. Delivered as ADR-0017 says: the write path leaves one note per run, a projector derives spans and measurements from the journal and exports them over OTLP/HTTP, a monitor finds the conditions that need a person and keeps alerts in step, and the operator actions are commands the domain checks and the audit trail records.
+**Technical approach:** Standard OTel Collector, journal projection workers, paginated search APIs and actions that generate auditable commands. Delivered as Architecture decision 0017 says: the write path leaves one note per run, a projector derives spans and measurements from the journal and exports them over OTLP/HTTP, a monitor finds the conditions that need a person and keeps alerts in step, and the operator actions are commands the domain checks and the audit trail records.
 
 ## Technical Context
 
@@ -92,13 +92,13 @@ tests/{e2e,fault,integration,contract,performance}/observability-operations/
 
 ## Delivered, and what is not
 
-Phases 1 to 6 were run for US01 to US04; the evidence per story, the review of the implementation and the open points are in [`quickstart.md`](quickstart.md); decisions D160-D178 and gaps G169-G186 are in [`research.md`](research.md). The performance goal ("projection must not block the write path; documented and flagged lag budget") is answered by the benchmark in `tests/performance/reports/observability-operations.md`: the note costs a writer about 4% of a completion, a busy projector slows the median completion by 1.04x, and the lag under sustained writing stayed at the resolution of the sample (100 ms) against a 30 s budget. The figures are for one machine and a PostgreSQL 18 with commits that do not ask the drive to flush; they are hypotheses, not promises.
+Phases 1 to 6 were run for User story 008-01 to User story 008-04; the evidence per story, the review of the implementation and the open points are in [`quickstart.md`](quickstart.md); decisions D160-D178 and gaps G169-G186 are in [`research.md`](research.md). The performance goal ("projection must not block the write path; documented and flagged lag budget") is answered by the benchmark in `tests/performance/reports/observability-operations.md`: the note costs a writer about 4% of a completion, a busy projector slows the median completion by 1.04x, and the lag under sustained writing stayed at the resolution of the sample (100 ms) against a 30 s budget. The figures are for one machine and a PostgreSQL 18 with commits that do not ask the drive to flush; they are hypotheses, not promises.
 
 ## Delivery Gate
 
 Operator diagnoses a failure in fewer than N interactions during a UX test, with run journal and trace correlated.
 
-## Studio operations completion — T008-036
+## Studio operations completion — Task 008-036
 
 Reuse feature 007 shell/UI and existing feature 008 namespace alerts/workers/drain/undrain
 contracts; no new backend permissions or execution semantics. Generated wire types and the
@@ -112,10 +112,10 @@ confirmation and cross-context responses with component tests and a real browser
 
 ## Approved workflow-primitives dependency (2026-10-14)
 
-[ADR-0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
-[ADR-0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
+[Architecture decision 0030](../../adr/ADR-0030-structured-instances-and-continuation-chains.md) and
+[Architecture decision 0031](../../adr/ADR-0031-declared-operation-result-disclosure.md) accept the feature-014
 architecture and separate declared-result disclosure policy.
-[ADR-0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
+[Architecture decision 0032](../../adr/ADR-0032-additive-workflow-ir.md) keeps the workflow IR at v1 and
 supersedes the earlier separate-revision allocation. Journal-derived projections may include scoped instance metadata, routes and chain links, with lag and bounded primitive metrics. Payload/state/argument/result values remain absent from logs, audit, spans, graph and SSE; runtime truth never comes from ephemeral telemetry.
 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical

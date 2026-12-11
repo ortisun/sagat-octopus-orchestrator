@@ -17,7 +17,7 @@ financial release, waiver of tests or adoption by PR.
 - **S1-B:** human review by default; explicit published `fail` for an explicit saga. Terminal
   `COMPENSATION_FAILED` plus retained journal/step evidence is the platform's post-terminal tracking;
   no active obligation/review queue is promised. Cancellation/deadline preserves a pending review.
-  Independent compensations continue. O381 is answered “hold for both”; O380 remains deferred.
+  Independent compensations continue. Owner question 381 is answered “hold for both”; Owner question 380 remains deferred.
 - **S2-B:** unknown external effects use consultation/review by default, including missing/false
   `highRisk`. Defensive compensation needs a pinned, authorized qualification, authoritative provider
   capability evidence and adapter tests. It must tolerate absent/applied/late effects. Compensation
@@ -27,7 +27,7 @@ financial release, waiver of tests or adoption by PR.
   plugin steps. No bank/venue guarantees, usage statistics or regulatory retention periods supplied.
 
 Canonical owner record: [owner decisions](../../project/owner-decisions.md).
-Old D63/D66 and O380/O381 records remain historical; additive notes link the approved direction.
+Old D63/D66 and Owner question 380/O381 records remain historical; additive notes link the approved direction.
 No new globally shared D/G/O numbers are allocated by this preparation.
 
 ## Source evidence and differences from the target
@@ -42,7 +42,7 @@ No new globally shared D/G/O numbers are allocated by this preparation.
 | `runs.rs` distinguishes ordinary operation and override permissions | Cancellation must not substitute for privileged explicit effect resolution |
 
 Relevant history: [003 research](../003-sagas-compensations/research.md),
-[014 research](../014-workflow-primitives/research.md), [ADR-0004](../../adr/ADR-0004-external-effects-at-least-once.md).
+[014 research](../014-workflow-primitives/research.md), [Architecture decision 0004](../../adr/ADR-0004-external-effects-at-least-once.md).
 Decision history is preserved; feature 037 is a target change, not a claim about prior behavior.
 
 ## Design work remaining before an implementation plan can close
@@ -61,7 +61,7 @@ defaults when proposing the answers; do not use them to invent a financial produ
 5. Plan retention/follow-up, fresh-install cutover and rollback. Reverting code never undoes provider effects.
 
 `abort_no_compensation` residual effects and presentation of manual-resolution provenance remain
-separate product assessments. O380 policy fields are not introduced. No provider is qualified.
+separate product assessments. Owner question 380 policy fields are not introduced. No provider is qualified.
 
 ## Spec Kit and numbering provenance
 
@@ -72,7 +72,7 @@ The extension-hook file is absent. This preparation uses the template without ex
 Future commands must explicitly select feature 037 when work begins.
 
 All 48 local/cached-remote refs and the 11 existing worktrees were inspected on 2026-11-01:
-maximum feature 036, maximum ADR 0075. This checkout reserves feature 037. ADR-0076 is proposed
+maximum feature 036, maximum ADR 0075. This checkout reserves feature 037. Architecture decision 0076 is proposed
 in the separate adoption patch; recheck before applying it, because parallel work can advance.
 No fetch was performed; this is not a global remote lock or claim of remote freshness.
 
@@ -100,7 +100,7 @@ finality evidence only for qualified exception paths.
 Terminal failure retains the existing ordering rule: finish eligible independent compensations and
 terminally suppress blocked dependents before making the run terminal; no compensation is scheduled
 after terminalization. The S1-B follow-up/retention responsibility is expressed as operator guidance
-(FR-037-020), not a new unapproved automatic admission gate or risk taxonomy. The owner-approved
+(Requirement 037-020), not a new unapproved automatic admission gate or risk taxonomy. The owner-approved
 direction asked the integration operator to define follow-up; it did not specify a platform gate.
 
 ## 2026-11-01 — Proposed delivery design (not implementation approval)
@@ -110,18 +110,18 @@ worker binding/publication and existing manual APIs. This section resolves the d
 it does not claim that the complete qualification design has been approved.
 
 All 48 local/cached refs and 11 worktrees were checked for D/G/O identifiers before allocation;
-maximum observed was 1805. No fetch or global reservation is claimed. D1806–D1809 are proposed here.
+maximum observed was 1805. No fetch or global reservation is claimed. Decision 1806–Decision 1809 are proposed here.
 
 | ID | Proposed decision | Evidence and alternatives |
 |---|---|---|
-| D1806 | Deliver US01–US03 conservative defaults first; US04 remains an explicit evidence/design gate | No named provider, adapter release or authoritative guarantee exists in this assessment. Static authority can diverge across replicas; a PostgreSQL qualification registry is a later candidate, not infrastructure needed for denial now. |
-| D1807 | Keep current wire; negative lookup reviews as RECONCILIATION_NOT_FINAL; unknown compensation never retries in delivery 1 | `execution/command.rs` currently maps NotApplied to RetryAt/Failed; `state_effects.rs` must allow NotApplied+Review. CompleteStep asserts finality; accepted/pending uses OUTCOME_UNKNOWN. No new pending RPC or compensation reconciler. |
-| D1808 | Classify every leased Activity as external-capable; guard commands, reducers, planners and stop paths | `saga.rs` high_risk is author controlled. `sagas.rs` and `scoped_sagas.rs` admit unknown candidates today; `state.rs` must reject those plans as well. Internal control transitions remain internal; child effects retain child lifecycle handling. |
-| D1809 | *Superseded by D1810.* Fresh coordinated installation; no legacy replay or mixed server rollback | New NotApplied+Review and stricter compensation-plan validation change replay semantics even without SQL/proto shape changes. Preserve new data and fix forward after effects; no deletion or automatic replay authorized. |
-| D1810 | In-place upgrade from v0.2 (owner decision 2026-11-01, item 3) | The reducer accepts the committed v0.1/v0.2 shapes (negative lookup retried or failed, operator retry of an unknown outcome, defensive plan of an unknown-outcome original); the new rules live in commands and planners, which never emit them. Evidence: `crates/domain/tests/legacy_replay.rs` replays journals generated by the v0.2.0 domain and finishes two in-flight runs under the current engine (RED before the change, 7/7 after). Rollback to v0.2 only before the first new decision is journaled. |
-| D1811 | A known *failure* report refused at the content quota stops the whole run (`STORAGE_QUOTA_EXCEEDED`) instead of failing only the iteration | Correctness review minor 4 found this outside the delivery-1 limitation, which covered successful results only. It is kept, because the iteration's failure route cannot be written without the storage the quota refuses. A whole-run storage stop is the existing fail-safe, and the outcome is retained. The refusal is now counted (`worker_scoped_output_refused_total{reason="content_quota"}`, NFR-037-003). Quota-stopped collections and loops drain (`scoped_content_quota_fallback_*`, `a_content_refused_loop_report_still_lets_the_run_end`). |
-| D1812 | An in-flight v0.1/v0.2 step in `RETRY_WAIT` after an attempt with an unknown outcome is neither retried nor dropped; it waits for a person | Follow-up correctness review, Major 1. `retry_due` (root and scoped), the root drain, `cancel_joined_leftovers` and saga `wind_down` emit `StepNeedsReview{fence: None}` instead. Scoped drains (domain, scheduler, SQL) treat such a step as unsafe until its due retry turns it into a review (`retry_wait_holds_drain`). Derived lookups keep their retry. Evidence: two `legacy_replay` tests (due retry, cancel), RED (`Ready`, `Cancelled`) before the fix. Kept as is: managed database writes still use `OUTCOME_UNKNOWN` when the platform refuses or redacts the result (output.rs). Changing that touches the feature-009 secret rule, so it needs its own review. |
-| D1813 | Remaining review minors, recorded rather than silently left | (1) A storage-stopped run whose loop is READY or DELAYING has no drain path; this predates 037. (2) The loop storage drain reuses `LoopDrainReason::Failed{STORAGE_QUOTA_EXCEEDED}`, so an untouched entry can be journaled FAILED with an unknown code; the planner still never compensates it. (3) A v0.2 operator retry after `RECONCILIATION_FAILED` can leave a legacy original in RETRY_WAIT with a FAILED lookup; D1812 now converts it to review when due. (4) No dedicated remediation text for `OUTCOME_UNRESOLVED`; clients get the generic conflict text. (5) A collection storage drain can count the quota stop twice. (6) M2, the retry flag for a content-refused scope-compensation failure, is fixed in code without an integration test: a failure report carries no payload, so it reaches the quota only through an injected fault. |
+| Decision 1806 | Deliver User story 037-01–User story 037-03 conservative defaults first; User story 037-04 remains an explicit evidence/design gate | No named provider, adapter release or authoritative guarantee exists in this assessment. Static authority can diverge across replicas; a PostgreSQL qualification registry is a later candidate, not infrastructure needed for denial now. |
+| Decision 1807 | Keep current wire; negative lookup reviews as RECONCILIATION_NOT_FINAL; unknown compensation never retries in delivery 1 | `execution/command.rs` currently maps NotApplied to RetryAt/Failed; `state_effects.rs` must allow NotApplied+Review. CompleteStep asserts finality; accepted/pending uses OUTCOME_UNKNOWN. No new pending RPC or compensation reconciler. |
+| Decision 1808 | Classify every leased Activity as external-capable; guard commands, reducers, planners and stop paths | `saga.rs` high_risk is author controlled. `sagas.rs` and `scoped_sagas.rs` admit unknown candidates today; `state.rs` must reject those plans as well. Internal control transitions remain internal; child effects retain child lifecycle handling. |
+| Decision 1809 | *Superseded by Decision 1810.* Fresh coordinated installation; no legacy replay or mixed server rollback | New NotApplied+Review and stricter compensation-plan validation change replay semantics even without SQL/proto shape changes. Preserve new data and fix forward after effects; no deletion or automatic replay authorized. |
+| Decision 1810 | In-place upgrade from v0.2 (owner decision 2026-11-01, item 3) | The reducer accepts the committed v0.1/v0.2 shapes (negative lookup retried or failed, operator retry of an unknown outcome, defensive plan of an unknown-outcome original); the new rules live in commands and planners, which never emit them. Evidence: `crates/domain/tests/legacy_replay.rs` replays journals generated by the v0.2.0 domain and finishes two in-flight runs under the current engine (RED before the change, 7/7 after). Rollback to v0.2 only before the first new decision is journaled. |
+| Decision 1811 | A known *failure* report refused at the content quota stops the whole run (`STORAGE_QUOTA_EXCEEDED`) instead of failing only the iteration | Correctness review minor 4 found this outside the delivery-1 limitation, which covered successful results only. It is kept, because the iteration's failure route cannot be written without the storage the quota refuses. A whole-run storage stop is the existing fail-safe, and the outcome is retained. The refusal is now counted (`worker_scoped_output_refused_total{reason="content_quota"}`, Non-functional requirement 037-003). Quota-stopped collections and loops drain (`scoped_content_quota_fallback_*`, `a_content_refused_loop_report_still_lets_the_run_end`). |
+| Decision 1812 | An in-flight v0.1/v0.2 step in `RETRY_WAIT` after an attempt with an unknown outcome is neither retried nor dropped; it waits for a person | Follow-up correctness review, Major 1. `retry_due` (root and scoped), the root drain, `cancel_joined_leftovers` and saga `wind_down` emit `StepNeedsReview{fence: None}` instead. Scoped drains (domain, scheduler, SQL) treat such a step as unsafe until its due retry turns it into a review (`retry_wait_holds_drain`). Derived lookups keep their retry. Evidence: two `legacy_replay` tests (due retry, cancel), RED (`Ready`, `Cancelled`) before the fix. Kept as is: managed database writes still use `OUTCOME_UNKNOWN` when the platform refuses or redacts the result (output.rs). Changing that touches the feature-009 secret rule, so it needs its own review. |
+| Decision 1813 | Remaining review minors, recorded rather than silently left | (1) A storage-stopped run whose loop is READY or DELAYING has no drain path; this predates 037. (2) The loop storage drain reuses `LoopDrainReason::Failed{STORAGE_QUOTA_EXCEEDED}`, so an untouched entry can be journaled FAILED with an unknown code; the planner still never compensates it. (3) A v0.2 operator retry after `RECONCILIATION_FAILED` can leave a legacy original in RETRY_WAIT with a FAILED lookup; Decision 1812 now converts it to review when due. (4) No dedicated remediation text for `OUTCOME_UNRESOLVED`; clients get the generic conflict text. (5) A collection storage drain can count the quota stop twice. (6) M2, the retry flag for a content-refused scope-compensation failure, is fixed in code without an integration test: a failure report carries no payload, so it reaches the quota only through an injected fault. |
 
 Research disagreement resolved: one approach was to use `leaves_outcome_unknown` directly for all
 attempt failures. The narrower source-aware approach is selected: keep attempt ambiguity distinct
@@ -134,7 +134,7 @@ The initial planning draft preserved privileged retry of an unknown original and
 refusal audit without defining its transaction. Independent review challenged both. The revised
 proposal refuses direct Retry for every unknown original/compensation, even with SagaOverride;
 existing outcome-bearing Resolve and compensation Skip remain. Known-failure retry is preserved.
-No new in-place retry-after-resolution operation is added. This stricter interpretation of FR-037-009
+No new in-place retry-after-resolution operation is added. This stricter interpretation of Requirement 037-009
 is explicit in the design awaiting owner approval, not falsely recorded as an existing owner choice.
 
 State-conflict refusal rolls back with no execution/outbox/idempotency-success/success-audit writes.
@@ -143,16 +143,16 @@ conflict-refusal audit is promised. Existing authorization-denial auditing and a
 audit remain unchanged. No new permission or automatic retention gate is added.
 
 [Plan](design.md), [data model](data-model.md), [contracts](contracts/README.md) and [tasks](plan.md)
-contain the reviewable proposal. US04 activation still needs provider evidence, exact authority and
+contain the reviewable proposal. User story 037-04 activation still needs provider evidence, exact authority and
 revocation semantics, publication/use checks, identity and wire review. Those are not implementation
 tasks disguised as an approved registry. No feature-037 acceptance test has run.
 
-## 2026-11-01 — T037-028 test-location correction
+## 2026-11-01 — Task 037-028 test-location correction
 
 `tests/integration/database-connections/consumers.rs` exercises ordinary worker secret delivery and
 does not own the managed-database execution/result fixture. The real isolated connection,
 `database-runner`, credential-delivery and result-validation setup is in
-`tests/integration/database-connections/output.rs`; T037-028 is corrected to that file so its
+`tests/integration/database-connections/output.rs`; Task 037-028 is corrected to that file so its
 cancel/deadline uncertainty tests exercise external SQL rather than an ordinary activity proxy.
 This is a task-location correction only, not a new design decision or a claim that the provider
 effect can be observed by the platform.
@@ -160,12 +160,12 @@ effect can be observed by the platform.
 ## 2026-11-01 — Delivery-1 verification scope corrections
 
 Implementation exposed two additional enforcement locations within the approved contract.
-T037-013 also covers `crates/infra-postgres/src/chain_progress.rs`: the locked database handoff
+Task 037-013 also covers `crates/infra-postgres/src/chain_progress.rs`: the locked database handoff
 classifies blockers independently of the domain helper, so both must report retained recovery
-obligations consistently. T037-025 also covers the existing component tests
+obligations consistently. Task 037-025 also covers the existing component tests
 `frontend/apps/studio/src/features/runs/operations.test.tsx` and real browser journey
 `frontend/e2e/tests/us04-act.spec.ts`. This does not add a product capability or new UI flow.
-T037-007's root command/reducer refusal cases live in `crates/domain/tests/sagas.rs`, with
+Task 037-007's root command/reducer refusal cases live in `crates/domain/tests/sagas.rs`, with
 known-retry controls in `operator_actions.rs`. Existing output-refusal domain coverage lives
 in `execution.rs`; PostgreSQL coverage remains in the task's named integration modules.
 
@@ -180,12 +180,12 @@ the reverse plan until submit has an outcome; independent compensation coverage 
 existing ordinary operator hold inside an internally aborting saga; cancellation/deadline
 continues to cancel ordinary held work. The generated minimal regression seed is preserved.
 
-T037-027 also updates `tests/fault/sagas-compensations/crashes.rs`: the old crash-after-release
+Task 037-027 also updates `tests/fault/sagas-compensations/crashes.rs`: the old crash-after-release
 assertion demanded an automatic second compensation attempt after lease expiry, which delivery 1
 forbids. It now proves one external call, retained review and outcome-bearing human resolution.
-T037-026 checks undeclared fields at publication: draft creation intentionally preserves invalid
+Task 037-026 checks undeclared fields at publication: draft creation intentionally preserves invalid
 IR for editing and is not an execution admission boundary.
-T037-029 includes `crates/application/tests/telemetry_derive.rs` for the actual review-span adapter
+Task 037-029 includes `crates/application/tests/telemetry_derive.rs` for the actual review-span adapter
 and the existing `tests/e2e/sagas-compensations/telemetry.rs` metrics gate.
 
 The broad delivery-1 run also exposed legacy automatic-retry/cancellation expectations in
@@ -197,9 +197,9 @@ lease/timeout uncertainty wait for an explicit outcome-bearing resolution. Known
 controls remain unchanged. The separate `runtime_quotas.rs` failure is not part of this fixture
 correction. This expands verification locations only; it adds no product behavior or test result.
 
-## 2026-11-01 — T037-030 dependent-document synchronization
+## 2026-11-01 — Task 037-030 dependent-document synchronization
 
-The four primary T037-030 documents remain `docs/{architecture,runbooks}/sagas.md`, `sdks/SPEC.md`
+The four primary Task 037-030 documents remain `docs/{architecture,runbooks}/sagas.md`, `sdks/SPEC.md`
 and this feature's `quickstart.md`. Consistency review found live lease/recovery and delivery-status
 claims in coordinated dependants that would otherwise contradict those documents. The same
 documentation delivery therefore also updates `SPECIFICATION-INDEX.md`,
@@ -207,38 +207,38 @@ documentation delivery therefore also updates `SPECIFICATION-INDEX.md`,
 `docs/runbooks/execution-engine.md`, `docs/{traceability,roadmap}.md`,
 `docs/contributing/architecture-checks.md`, `docs/adr/{README,ADR-0076-compensation-failure-and-uncertain-effects}.md`,
 and the later recovery notices in `specs/{003-sagas-compensations,014-workflow-primitives}/{spec,research}.md`.
-The dated 003/014 decision bodies and ADR-0076 proposal context remain unchanged; only later status
+The dated 003/014 decision bodies and Architecture decision 0076 proposal context remain unchanged; only later status
 notices and live current-contract wording are synchronized. This adds no architectural decision,
-test result or qualification claim, and does not change T037-030 acceptance.
+test result or qualification claim, and does not change Task 037-030 acceptance.
 
 
 ### Delivery-1 review correction: quota source and lookup drain
 
 R1 reproduced a pending reconciliation after stop and an unconditional scoped content-quota
-fallback that discarded the original report. T037-009 additionally touches
+fallback that discarded the original report. Task 037-009 additionally touches
 `crates/application/src/worker/scoped_reports.rs`: reacquire current authority/receipt/fence,
 preserve the first stop, then retain scoped known success or the original uncertainty in one
 transaction without output or a forward/error route. The unknown quota test injects the precise
 PostgreSQL quota constraint once; ordinary unknown review itself allocates no retained payload.
 Consequently the root expired-lease-at-full-storage control expects immediate payload-free
-review, no child and no artificial quota stop. T037-012 releases declared recovery lookups while
+review, no child and no artificial quota stop. Task 037-012 releases declared recovery lookups while
 draining; it does not reopen ordinary forward work. Evidence remains in the validation report.
 
 
-T037-019 real-server prerequisite exposed a TypeScript conformance-runner defect: build-mode
+Task 037-019 real-server prerequisite exposed a TypeScript conformance-runner defect: build-mode
 stdout was cut at 512 bytes because `process.exit(0)` ran before the pipe write drained.
 The shared scenario failed parsing its IR before booting the server. The runner now awaits its
 stdout callback before exiting; it does not change SDK execution semantics or scenario output.
 The failed first run is retained as `sdk-compensation-safety-first.txt`.
 
-The T037-009 source-aware tenant quota correction also uses the existing
+The Task 037-009 source-aware tenant quota correction also uses the existing
 `crates/application/src/worker/scoped_output_refusal.rs` full-run refusal module.
 Full-run acquisition is restricted to the exceptional rejected-content path; normal reports
 remain bounded-path operations. Secret scan revisions are rechecked without rescanning.
 
 R2 correctly rejected the first quota correction: root `stop_for_storage_quota` settles
 an open structured owner and produces `UnsupportedStructuredNode`. The existing failed
-regression confirmed the fallback returned Internal. T037-009 therefore additionally
+regression confirmed the fallback returned Internal. Task 037-009 therefore additionally
 exports `prepare_scoped_content_refusal` from domain execution: validate the exact live
 scoped lease/ancestry, prepare only the first root stop, then persist the source outcome
 in that same transaction. It reuses the stop preparation of logical-output refusal;
@@ -250,12 +250,12 @@ retain an empty route. Known success must be recorded without either forward or 
 routing; the matrix now asserts zero routed events. Its one-shot constraint fault grants
 USAGE only on the disposable test sequence to sagat_app, not on production objects.
 
-T037-025 real Chromium run passed the existing two journeys and reached both new human
+Task 037-025 real Chromium run passed the existing two journeys and reached both new human
 resolution outcomes. Their final assertion incorrectly equated journal actor `user:alice`
 with audit subject `alice`. The corrected test asserts both exact representations and
 unchanged actor/reason/resource provenance; it changes no production UI or audit behavior.
 
-T037-008/010 scoped REST refusal reached the correct domain guard but returned HTTP 500:
+Task 037-008/010 scoped REST refusal reached the correct domain guard but returned HTTP 500:
 `runs::execution_error` omitted `IllegalInstanceTransition` from the existing StateConflict
 mapping. The collection negative-lookup test proved 500 instead of 409. The adapter now maps
 that scoped refusal alongside its root counterpart; no authorization or domain rule changes.
@@ -265,7 +265,7 @@ before the browser projection refreshed, then Resolve correctly returned REVISIO
 The journey now explicitly uses the existing Refresh control and waits for its graph response
 before opening the decision. Production optimistic concurrency remains unchanged.
 
-## 2026-11-01 — Resumed defect verification (T037-026/027/031)
+## 2026-11-01 — Resumed defect verification (Task 037-026/027/031)
 
 The REST negative case wrongly assumed unknown node properties are rejected. The canonical
 workflow schema's nodeBase explicitly permits additionalProperties; delivery 1 does not change
@@ -278,14 +278,14 @@ review. This manufactured a projection/journal mismatch; remove the obsolete ret
 mutation and retain the no-second-call, human-provenance and replay consistency assertions.
 The initial composed failures are retained in evidence/resume-sagas-contract-fault.txt.
 
-T037-027 adds the existing `tests/fault/sagas-compensations/chaos.rs` to its traced locations.
+Task 037-027 adds the existing `tests/fault/sagas-compensations/chaos.rs` to its traced locations.
 The resumed suite reproduced its 120-second failure: it counted MANUAL_REVIEW as unfinished
 worker work and required every run to auto-settle. The corrected oracle allows a retained
 unknown-effect operator obligation, verifies replay and no terminal event for that run, and
 asserts every synthetic provider call is the first call for its effect key. Settled runs
 retain their prior success/compensation expectations. No engine retry exception is introduced.
 
-T037-031 also fixes an unused domain-test import, replaces the new 13-column quota-evidence
+Task 037-031 also fixes an unused domain-test import, replaces the new 13-column quota-evidence
 tuple mapper with the existing named evidence struct using SQLx FromRow, and replaces a test
 unwrap with a diagnostic expect. The preceding Clippy failures remain in the evidence directory.
 
@@ -322,7 +322,7 @@ atomic known-success recovery is retained. An attempted nested-output integratio
 outside the public workflow subset and never reached report handling; it was removed without
 expanding that subset, and its failed evidence is retained. Nested full/path retry is covered.
 
-T037-029 now explains the exact observed list statement with the runtime role. The initial
+Task 037-029 now explains the exact observed list statement with the runtime role. The initial
 common-prefix lookup also selected `get`; selecting uniquely by the list-specific ORDER/LIMIT
 clause fixed that measurement defect. The final bounded experiment passed at all three scales;
 it measures ordinary unknown reviews only and does not certify production capacity.

@@ -13,7 +13,7 @@ Status: accepted and implemented
 
 ## Context
 
-FR-004-004 and G75 require OIDC and mutual TLS profiles in addition to the existing
+Requirement 004-004 and G75 require OIDC and mutual TLS profiles in addition to the existing
 HMAC envelope. All profiles must share the durable inbox, deduplication, bounded
 cost, timestamp window, tenant ownership and refusal audit.
 
