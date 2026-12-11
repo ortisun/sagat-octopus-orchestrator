@@ -28,7 +28,7 @@ COPY contracts contracts
 # checkout left in the cache: the build would then reuse its generated code (a worker.proto of
 # another branch) or its compiled crates. Touching the sources makes the workspace crates rebuild;
 # dependencies are identified by checksum and stay cached.
-RUN find crates apps tests specs vendor rust-toolchain.toml Cargo.toml Cargo.lock -type f -exec touch {} +
+RUN find crates apps tests contracts vendor rust-toolchain.toml Cargo.toml Cargo.lock -type f -exec touch {} +
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     cargo build --release --locked --jobs "${CARGO_BUILD_JOBS}" \

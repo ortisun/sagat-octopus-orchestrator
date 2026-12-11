@@ -17,7 +17,7 @@ test('the embedded error catalog is the shared one', () => {
 });
 
 test('the worker protocol shipped with the package is the one of the contracts', () => {
-  const contract = readFileSync(join(root, 'specs', '001-platform-foundation', 'contracts', 'worker.proto'));
+  const contract = readFileSync(join(root, 'contracts', 'worker.proto'));
   const shipped = readFileSync(join(pkg, 'proto', 'worker.proto'));
   assert.ok(contract.equals(shipped), 'run `npm run sync`');
 });

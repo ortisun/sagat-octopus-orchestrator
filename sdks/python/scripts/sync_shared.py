@@ -19,7 +19,7 @@ from typing import Any
 
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 REPOSITORY_ROOT = PACKAGE_ROOT.parent.parent
-CONTRACT_PROTO = REPOSITORY_ROOT / "specs" / "001-platform-foundation" / "contracts" / "worker.proto"
+CONTRACT_PROTO = REPOSITORY_ROOT / "contracts" / "worker.proto"
 CONTRACT_CATALOG = REPOSITORY_ROOT / "sdks" / "error-catalog.json"
 PROTO_COPY = PACKAGE_ROOT / "proto" / "worker.proto"
 PROTO_PACKAGE = "sagat_octopus_orchestrator/_proto"

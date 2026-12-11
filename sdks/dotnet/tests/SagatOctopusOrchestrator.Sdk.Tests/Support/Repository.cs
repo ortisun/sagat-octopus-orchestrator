@@ -12,7 +12,7 @@ internal static class Repository
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
             if (File.Exists(System.IO.Path.Combine(directory.FullName, "sdks", "error-catalog.json"))
-                && File.Exists(System.IO.Path.Combine(directory.FullName, "specs", "001-platform-foundation", "contracts", "worker.proto")))
+                && File.Exists(System.IO.Path.Combine(directory.FullName, "contracts", "worker.proto")))
             {
                 return directory.FullName;
             }
