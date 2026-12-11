@@ -4,10 +4,7 @@
 use serde_json::{Value, json};
 
 fn contract() -> Value {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../contracts/openapi.yaml"
-    );
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../contracts/openapi.yaml");
     serde_saphyr::from_str(&std::fs::read_to_string(path).expect("OpenAPI")).expect("valid YAML")
 }
 

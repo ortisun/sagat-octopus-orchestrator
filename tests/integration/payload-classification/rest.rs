@@ -179,8 +179,7 @@ enum NodeExpectation {
 }
 
 fn openapi_validator(schema: &str) -> jsonschema::Validator {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../contracts/openapi.yaml");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../contracts/openapi.yaml");
     let openapi: Value =
         serde_saphyr::from_str(&fs::read_to_string(path).expect("canonical OpenAPI exists"))
             .expect("canonical OpenAPI is YAML");

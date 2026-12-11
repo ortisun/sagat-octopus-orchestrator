@@ -14,10 +14,7 @@ pub struct OpenApi {
 
 impl OpenApi {
     pub fn load() -> Self {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../contracts/openapi.yaml"
-        );
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../contracts/openapi.yaml");
         let text = std::fs::read_to_string(path).expect("openapi.yaml");
         let doc: Value = serde_saphyr::from_str(&text).expect("valid YAML");
         Self { doc }

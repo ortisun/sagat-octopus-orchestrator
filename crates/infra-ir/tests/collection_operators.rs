@@ -438,10 +438,7 @@ fn a_refusal_echoes_only_a_node_id_and_an_operator_name_of_their_character_sets(
 #[test]
 fn the_schema_states_the_domain_rules() {
     let schema: Value = serde_json::from_slice(
-        &std::fs::read(
-            repository().join("contracts/workflow.schema.json"),
-        )
-        .expect("schema"),
+        &std::fs::read(repository().join("contracts/workflow.schema.json")).expect("schema"),
     )
     .expect("schema JSON");
     let defs = &schema["$defs"];

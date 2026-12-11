@@ -7,8 +7,7 @@ use jsonschema::Validator;
 use sagat_application::definitions::IrIssue;
 use serde_json::{Value, json};
 
-const SCHEMA: &str =
-    include_str!("../../../contracts/workflow.schema.json");
+const SCHEMA: &str = include_str!("../../../contracts/workflow.schema.json");
 
 /// Most issues reported at once; a document with thousands of problems gets the first few.
 const MAX_ISSUES: usize = 20;

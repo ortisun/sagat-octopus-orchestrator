@@ -9,8 +9,7 @@ use prost_types::{DescriptorProto, FieldDescriptorProto, FileDescriptorSet};
 use sagat_api_grpc::pb;
 
 fn contract() -> FileDescriptorSet {
-    let contracts = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../contracts");
+    let contracts = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../contracts");
     protox::compile(["worker.proto"], [contracts]).expect("worker.proto compiles")
 }
 

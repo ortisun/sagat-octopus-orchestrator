@@ -262,10 +262,8 @@ async fn audit_count(p: &Platform, run: &str, action: &str) -> i64 {
 
 #[test]
 fn openapi_and_retained_database_result_contracts_are_identical() {
-    let api: serde_json::Value = serde_saphyr::from_str(include_str!(
-        "../../../contracts/openapi.yaml"
-    ))
-    .unwrap();
+    let api: serde_json::Value =
+        serde_saphyr::from_str(include_str!("../../../contracts/openapi.yaml")).unwrap();
     let mut retained: serde_json::Value = serde_json::from_str(include_str!(
         "../../../docs/specs/017-database-connections/contracts/database-result.schema.json"
     ))

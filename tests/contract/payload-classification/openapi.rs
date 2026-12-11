@@ -7,8 +7,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 fn document() -> Value {
-    let path =
-        super::repository_root().join("contracts/openapi.yaml");
+    let path = super::repository_root().join("contracts/openapi.yaml");
     serde_saphyr::from_str(&fs::read_to_string(path).expect("canonical OpenAPI exists"))
         .expect("canonical OpenAPI is YAML")
 }
@@ -374,7 +373,7 @@ fn operations_outside_the_approved_additions_and_event_extensions_are_byte_stabl
     // this digest; the baseline update does not exclude the changed operation.
     // Approved feature 037 (owner decision of 2026-11-01) changes only operateRun: the
     // OUTCOME_UNRESOLVED refusal and the MARK_MANUAL_REVIEW wording. No other operation changed.
-    // EGM drift report DRIFT-001 rewrites only the createScript availability text (all five
+    // Drift report DRIFT-001 rewrites only the createScript availability text (all five
     // languages are accepted for authoring; the old text said only TypeScript and Python were
     // built). The digest was recomputed from the reviewed one-operation text diff.
     // The digest below covers both reviewed text changes together; it was recomputed on the merged
