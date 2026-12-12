@@ -306,7 +306,10 @@ async fn plaintext_auth_wrong_secret_types_and_reserved_fields_fail_without_an_a
         Err(BrokerFailure::Rejected)
     );
     assert!(read(&client, "test:tls").await.ids.is_empty());
-    let guarded = Publisher::new(w.store.clone());
+    let guarded = Publisher::new(
+        w.store.clone(),
+        sagat_infra_connectors::guard::PlatformEndpoints::default(),
+    );
     let denied = request(&w, url.trim_end_matches("/0"), 0, None);
     assert_eq!(guarded.publish(&denied).await, Err(BrokerFailure::Denied));
 }

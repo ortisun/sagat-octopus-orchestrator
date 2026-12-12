@@ -525,6 +525,12 @@ impl OpenBaoSettings {
         Ok(Some(settings))
     }
 
+    /// The address of the OpenBao server (no credential is part of it).
+    #[must_use]
+    pub fn address(&self) -> &str {
+        &self.config.address
+    }
+
     pub async fn provider(&self) -> Result<std::sync::Arc<OpenBao>, ProviderError> {
         let mut config = self.config.clone();
         if let Some(path) = &self.ca_file {

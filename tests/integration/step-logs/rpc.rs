@@ -16,9 +16,7 @@ use serde_json::json;
 use tonic::Code;
 
 use crate::support::api::Options;
-use crate::support::worker::{
-    NAMESPACE, Platform, TENANT, Worker, platform, platform_with, single_ir,
-};
+use crate::support::worker::{NAMESPACE, Platform, TENANT, Worker, platform_with, single_ir};
 
 const ACTIVITY: &str = "act.a";
 const DENIED: &str = "access.denied.permission";
@@ -140,7 +138,7 @@ async fn denials(p: &Platform) -> Vec<(String, Option<String>, String)> {
 /// is sent; capture turned off in the namespace is told as `enabled = false`.
 #[tokio::test]
 async fn a_1_7_registration_is_told_the_step_log_policy_and_an_older_one_none() {
-    let p = platform().await;
+    let p = platform_with(Options::step_logs()).await;
     let (_, accepted, policy) = registered(&p, "wanda", "1.999").await;
     assert_eq!((accepted.as_str(), policy), ("1.7", Some(true)));
     let (_, accepted, policy) = registered(&p, "wilma", "1.6").await;
@@ -172,7 +170,7 @@ async fn a_1_7_registration_is_told_the_step_log_policy_and_an_older_one_none() 
 async fn with_the_deployment_switch_off_capture_is_off_at_registration_and_for_a_batch() {
     let p = platform_with(Options {
         step_logs_enabled: false,
-        ..Options::default()
+        ..Options::step_logs()
     })
     .await;
     let (mut worker, accepted, policy) = registered(&p, "wanda", "1.7").await;
@@ -191,7 +189,7 @@ async fn with_the_deployment_switch_off_capture_is_off_at_registration_and_for_a
 /// nothing more; a malformed batch is `INVALID_ARGUMENT`.
 #[tokio::test]
 async fn a_batch_through_the_rpc_is_stored_once_and_a_malformed_one_is_refused() {
-    let p = platform().await;
+    let p = platform_with(Options::step_logs()).await;
     let (mut worker, accepted, _) = registered(&p, "wanda", "1.7").await;
     assert_eq!(accepted, "1.7");
     let lease = leased(&p, &mut worker).await;
@@ -225,7 +223,7 @@ async fn a_batch_through_the_rpc_is_stored_once_and_a_malformed_one_is_refused()
 /// batch, as the refusal a report would meet (`NOT_BOUND`), naming the RPC; nothing is stored.
 #[tokio::test]
 async fn an_authority_answer_is_audited_by_the_handler_and_stores_nothing() {
-    let p = platform().await;
+    let p = platform_with(Options::step_logs()).await;
     let (mut worker, _, _) = registered(&p, "wanda", "1.7").await;
     let lease = leased(&p, &mut worker).await;
     sqlx::query(
@@ -308,7 +306,7 @@ pub(crate) async fn blocked_on(p: &Platform, pid: i32, count: i64) {
 async fn a_batch_waiting_for_its_audit_keeps_its_ticket_and_the_next_one_is_told_to_retry() {
     let p = platform_with(Options {
         step_log_tenant_calls: 1,
-        ..Options::default()
+        ..Options::step_logs()
     })
     .await;
     let (mut worker, _, _) = registered(&p, "wanda", "1.7").await;
@@ -356,7 +354,7 @@ async fn a_batch_waiting_for_its_audit_keeps_its_ticket_and_the_next_one_is_told
 async fn a_runner_token_is_refused_and_audited_even_when_its_tenants_tickets_are_taken() {
     let p = platform_with(Options {
         step_log_tenant_calls: 1,
-        ..Options::default()
+        ..Options::step_logs()
     })
     .await;
     let (mut worker, _, _) = registered(&p, "wanda", "1.7").await;
@@ -461,7 +459,7 @@ pub(crate) async fn foreign_run(p: &Platform) -> String {
 /// cross-tenant access.
 #[tokio::test]
 async fn a_batch_naming_another_tenants_run_is_answered_as_a_missing_run_and_audited() {
-    let p = platform().await;
+    let p = platform_with(Options::step_logs()).await;
     let (mut worker, _, _) = registered(&p, "wanda", "1.7").await;
     let lease = leased(&p, &mut worker).await;
     let foreign = foreign_run(&p).await;
@@ -513,7 +511,7 @@ async fn batches_spend_a_budget_of_their_own_and_never_the_one_heartbeats_need()
             per_second: 0.01,
             burst: 8.0,
         },
-        ..Options::default()
+        ..Options::step_logs()
     })
     .await;
     // Two of the worker's eight shared tokens: the registration and the poll.
@@ -546,7 +544,7 @@ async fn batches_spend_a_budget_of_their_own_and_never_the_one_heartbeats_need()
 /// it never holds its place in the Logs class while the audit gate is slow; the record is still written.
 #[tokio::test]
 async fn a_refused_call_is_answered_without_waiting_for_its_audit_which_is_still_written() {
-    let p = platform().await;
+    let p = platform_with(Options::step_logs()).await;
     let (mut worker, _, _) = registered(&p, "wanda", "1.7").await;
     let lease = leased(&p, &mut worker).await;
     p.grant(p.tenant, "rita", Role::Runner).await;
@@ -584,7 +582,7 @@ async fn a_refused_call_is_answered_without_waiting_for_its_audit_which_is_still
 async fn an_instance_without_the_ingest_answers_unimplemented() {
     let p = platform_with(Options {
         step_logs_served: false,
-        ..Options::default()
+        ..Options::step_logs()
     })
     .await;
     let (mut worker, _, _) = registered(&p, "wanda", "1.7").await;

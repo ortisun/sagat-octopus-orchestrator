@@ -181,13 +181,16 @@ backends that charged in the last 10 minutes.
 
 ## 9. The deployment switch and protocol 1.7
 
-`SAGAT_STEP_LOGS_ENABLED` (true by default) is read by the execution engine. When it is false, a worker that registers
+This release offers worker protocol 1.6 at most, so no worker speaks 1.7 and nothing in this section takes effect: 1.7
+is offered once the server reads the carry of a final report (task T041-36) and the read, tail and delete routes exist.
+
+`SAGAT_STEP_LOGS_ENABLED` (false by default) is read by the execution engine. When it is false, a worker that registers
 at protocol 1.7 is told `StepLogPolicy.enabled = false`, and every batch is answered `STOP_CAPTURE` (`CAPTURE_OFF`)
 before any statement; nothing is stored or charged. A worker learns a change at its next registration. Turning it off
 is how to stop capture on a replica at once without a migration; the lines already stored stay until their expiry. Set
 it the same on every replica: a worker served by a replica with the switch on stores its batches there.
 
-The server offers 1.7 to an ordinary worker whose store proves the scoped, database and step-log paths, and serves the
+Once 1.7 is offered, the server offers it to an ordinary worker whose store proves the scoped, database and step-log paths, and serves the
 database runner and the script runner at most 1.6, since their batches are always refused. A worker that offers 1.6 or
 less is served at its own minor and never sends a batch. `GET /v1/version` reports the server's newest minor as
 `workerProtocol.maximum`, and `worker_registrations_total{protocol}` shows which minors the fleet is served at.

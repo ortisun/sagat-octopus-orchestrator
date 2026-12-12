@@ -3,6 +3,53 @@
 These changes are on the project completion feature branch. This is not a published release.
 Final compatibility, fault, canary, performance and workspace gates remain in the feature tasks.
 
+## Security: a tenant's broker connection can no longer be led to the platform's own services (G76)
+
+- NATS connectors and NATS broker destinations now connect only to the addresses the egress check approved. The server
+  name is resolved once, the addresses are checked, and the client dials those addresses; it no longer looks the name up
+  a second time (where a changed DNS answer could point it at a private address nobody checked), and it no longer
+  follows the other servers a NATS server advertises (`connect_urls`), so a tenant's server cannot send the client to
+  the platform's broker. A server name that does not resolve is skipped when another one does; a refused one fails the
+  connection.
+- TLS to a tenant's NATS server is still verified against the configured host name, but **no SNI is sent** any more:
+  the NATS library takes the TLS name from the address it dials and offers no setting to change it. A tenant NATS
+  endpoint that routes connections by SNI no longer works.
+- NATS over TLS now trusts the Mozilla root bundle compiled into the engine (as Kafka and Redis already did) instead of
+  the operating system's store. A tenant NATS server with a certificate from a private authority added to the engine's
+  image no longer verifies. The library still reads the operating system's store on every TLS connection and fails the
+  connection if reading it reports an error, although it no longer trusts it.
+- A running NATS consumer is checked again through the egress guard on its reconnections (at most once a second, however
+  often it reconnects) and every minute. The addresses it is connected to are judged again as they are, without a DNS
+  lookup, against the namespace's current policy and the platform's addresses; then its server names are resolved
+  again. It stops, and the supervisor starts it again with its usual pause, when the policy no longer allows its server
+  names or an address it dialled, or when a server now resolves elsewhere. A server name that stops resolving is not by
+  itself a reason to stop, since the addresses in use are still judged. A consumer whose connection is lost and cannot be had again within ten attempts also stops: about
+  a second against an address that refuses connections, up to about a minute against one that drops them (each attempt
+  may wait the five-second connection timeout).
+- The broker guard refuses the platform's own services whatever a namespace's egress policy allows: the database
+  (including a host given as `?host=` or `?hostaddr=`), the internal NATS or Redis transport, the OpenBao secret store,
+  the object store endpoint and the telemetry collector the engine is configured with. They are refused by host name,
+  by literal address (also written inside an IPv6 address, as NAT64 or 6to4), and by every address their names last
+  resolved to. The names are looked up every 30 seconds in the background, and each answer replaces the previous one; a
+  slow lookup holds no delivery. This applies to NATS and Kafka connectors and to NATS, Kafka and Redis broker
+  destinations. A refusal is audited as `egress.denied` with the code `NOT_ALLOWLISTED`.
+- **Until every one of those names has resolved once** (up to three seconds at startup, and for as long as a name has
+  never resolved), a broker connection to an address that is not public is refused as a retryable network failure,
+  because it may be one of the platform's: deliveries are retried and consumers start again later. A name that resolved
+  once and later fails keeps its last answer, which stays refused. A misconfigured platform host name that never
+  resolves therefore stops every connection to private addresses: the engine logs the host and sets the gauge
+  `connector_guard_platform_hosts_unresolved`; fix the configuration.
+- A public endpoint the platform shares with other services (a hosted object store, a hosted telemetry collector)
+  refuses every tenant broker that resolves to the same address, for as long as the platform is configured with it.
+- The addresses of RFC 8215's local-use NAT64 prefix `64:ff9b:1::/48` are never reached, whatever a policy allows. An
+  IPv6 policy rule written for an IPv4 range, such as `::ffff:10.0.0.0/104`, covers nothing: an IPv4 address carried in
+  an IPv6 one is judged as IPv4, so write the IPv4 rule (`10.0.0.0/8`).
+- What remains: addresses the engine is not configured with (the other members of the platform's NATS cluster, a pod
+  address behind a service) are not known to the guard. A Kafka client still resolves its bootstrap names again and
+  connects to the brokers the cluster advertises, which nobody checks. SQS destinations are checked by name only: the
+  HTTP client then resolves the queue host again under the namespace policy, which does not know the platform's
+  addresses, and SQS connectors and webhooks use that HTTP client alone. Restrict the network of the engine as well.
+
 ## Workers: leases no host received are withdrawn (feature 006, ADR-0098)
 
 - A lease the engine committed and never handed to a host goes back to `READY` with its attempt unspent, recorded as the new
@@ -189,15 +236,11 @@ capabilities in 1.6. Ordinary workers retain the documented feature gates. Do no
 standalone unreleased 017 migration numbering against an existing integration database; preserve
 backups and follow ADR-0036's checksum refusal policy.
 
-## Step logs: capture on by default, and its measured cost
+## Step logs: built, and not offered yet
 
-Capture of step logs is on by default at `info`: from this release the lines a step writes to its logger are stored
-by the platform (design 041), unless a namespace or the deployment turns it off. The figures below hold only if task
-T041-9, measuring the built carry, meets SC-041-007's per-size criterion (decision D041-126); otherwise this section
-changes before the release. On a saturated
-host with 1 API replica and 16 workers it costs about 18% of the step rate (82.0% of the rate with capture off) and
-8.6 ms of completion p99 over the allowance; with 8 replicas and 128 workers every criterion is met (93.1% of the rate).
-The owner accepted this measured cost (OD-2026-11-20-13). A namespace can turn capture off or lower its ceilings. Lines
-can be dropped, visibly, when the log service is busy ("not stored: the log service was busy (not your quota)"); the
-report always lands (OD-2026-11-20-14). The usage of the tenant's step-log quota is shown only to readers holding the
-PII reveal grant in every namespace (OD-2026-11-20-19). See [the step-logs runbook](../runbooks/step-logs.md#1-what-capture-costs).
+The storage of step logs (design 041) is in this release, switched off. The server offers worker protocol 1.6 at most:
+1.7, which carries the lines a step writes, is not offered until the server reads the logs a worker sends with its final
+report and the routes that read, tail and delete them exist. `SAGAT_STEP_LOGS_ENABLED` is false by default, and turning
+it on stores nothing while no session speaks 1.7. `GET /v1/version` reports `workerProtocol.maximum` as `1.6`. The step-log
+tables and quotas are created and stay empty. No cost figure is given for capture: the measurement of the built path
+(task T041-9) has not run.
