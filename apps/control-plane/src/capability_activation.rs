@@ -68,6 +68,20 @@ pub const ACTIVATABLE: &[Activatable] = &[
                 alone among them) is refused registration. The requirement can be removed again until a journal holds a \
                 withdrawal with the cause NOT_ACKNOWLEDGED: docs/runbooks/lease-withdrawal.md.",
     },
+    // the last step of the upgrade of design 043 (its design, "Upgrade order"; Architecture decision 0082 decision 2): a
+    // process lists the capability only in `enforce`, so recording it is what keeps a process started in `report` from
+    // serving. The control planes check the requests and the engines the children, continuations and batch items, so both
+    // kinds must be seen, and an empty fleet proves nothing.
+    Activatable {
+        capability: Capability::RunInputValidationV1,
+        kinds: &InstanceKind::ALL,
+        empty_fleet: false,
+        each_kind_live: true,
+        follows: None,
+        after: "From now on a control plane or engine started with SAGAT_RUN_INPUT_VALIDATION=report keeps its gate closed \
+                and does not serve. To go back to report, remove the requirement first (docs/runbooks/instance-registry.md, \
+                section 5): docs/runbooks/run-input-validation.md.",
+    },
 ];
 
 /// The entry of `token`, the registry token the command line names.
@@ -535,6 +549,33 @@ mod tests {
                     .all(|other| other.capability != entry.capability)
             );
         }
+    }
+
+    /// Design 043: `run-input-validation-v1` covers both kinds, needs a live process of each and refuses an empty fleet,
+    /// follows nothing, and tells the operator that `report` is refused from now on and how to go back.
+    #[test]
+    fn the_entry_of_run_input_validation_v1_needs_both_kinds_live() {
+        let entry = activatable("run-input-validation-v1").expect("an entry");
+        assert_eq!(entry.capability, Capability::RunInputValidationV1);
+        assert_eq!(entry.kinds, &InstanceKind::ALL);
+        assert!(!entry.empty_fleet && entry.each_kind_live);
+        assert_eq!(entry.follows, None);
+        assert!(
+            entry.after.contains("SAGAT_RUN_INPUT_VALIDATION=report"),
+            "{}",
+            entry.after
+        );
+        assert!(
+            entry.after.contains("remove the requirement first"),
+            "{}",
+            entry.after
+        );
+        assert!(not_activatable("schedules-v1").contains("run-input-validation-v1"));
+        assert!(matches!(
+            check_live(entry, 0, Some(0)),
+            Err(RunError::Declined(_))
+        ));
+        assert!(check_kinds(entry, &[InstanceKind::ExecutionEngine]).is_err());
     }
 
     /// Decision D006-096: `lease-withdrawal-v2` covers both kinds, may be activated with nothing live, follows
