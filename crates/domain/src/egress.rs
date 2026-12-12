@@ -462,6 +462,9 @@ fn classify_v6(a: Ipv6Addr) -> Option<AddressClass> {
         () if s == [0xfd00, 0xec2, 0, 0, 0, 0, 0, 0x254] => AddressClass::Metadata,
         () if s[0] & 0xfe00 == 0xfc00 => AddressClass::Private,
         () if s[0] == 0x2001 && s[1] == 0x0db8 => AddressClass::Documentation,
+        // RFC 8215's local-use NAT64 prefix, which may carry an IPv4 address at any RFC 6052
+        // position: it cannot be judged as the IPv4 address it reaches, so it is never reached.
+        () if s[0] == 0x64 && s[1] == 0xff9b && s[2] == 1 => AddressClass::Reserved,
         // Deprecated site-local, IPv4-compatible and the discard prefix are not for the internet.
         () if s[0] & 0xffc0 == 0xfec0
             || s[..6] == [0; 6]
@@ -476,6 +479,19 @@ fn classify_v6(a: Ipv6Addr) -> Option<AddressClass> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_local_use_nat64_address_is_never_allowed() {
+        // RFC 8215: 64:ff9b:1::/48 may carry an IPv4 address at any of the RFC 6052 positions.
+        let local = IpAddr::from_str("64:ff9b:1::a01:203").unwrap();
+        assert_eq!(classify(local), Some(AddressClass::Reserved));
+        let everything =
+            EgressPolicy::new(vec![HostRule::parse("::/0").unwrap()], vec![], false).unwrap();
+        assert_eq!(
+            everything.check_address(local),
+            Err(Denial::ForbiddenAddress(AddressClass::Reserved))
+        );
+    }
 
     #[test]
     fn a_rule_prints_the_way_it_is_written_and_parses_back_to_itself() {

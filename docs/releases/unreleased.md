@@ -18,17 +18,28 @@ Final compatibility, fault, canary, performance and workspace gates remain in th
   the operating system's store. A tenant NATS server with a certificate from a private authority added to the engine's
   image no longer verifies. The library still reads the operating system's store on every TLS connection and fails the
   connection if reading it reports an error, although it no longer trusts it.
-- A NATS consumer whose connection is lost and cannot be had again within ten attempts (about a second) stops, and the
-  supervisor starts it again with its usual pause, checking the current egress policy. A connection that stays up is
-  not checked again.
+- A running NATS consumer is checked again through the egress guard on every reconnection and every minute. It stops,
+  and the supervisor starts it again with its usual pause, when the namespace's policy no longer allows its servers or
+  a server no longer resolves to the addresses that were dialled; a server that only failed to resolve is tried again
+  at the next check. A consumer whose connection is lost and cannot be had again within ten attempts also stops: about
+  a second against an address that refuses connections, up to about a minute against one that drops them (each attempt
+  may wait the five-second connection timeout).
 - The broker guard refuses the platform's own services whatever a namespace's egress policy allows: the database
-  (including a host given as `?host=`), the internal NATS or Redis transport, the OpenBao secret store, the object store
-  endpoint and the telemetry collector the engine is configured with. They are refused by host name, by literal address
-  (also written inside an IPv6 address, as NAT64 or 6to4), and by the addresses their names resolve to when those are
-  not public (a public address of a hosted service is shared with others, so it is refused by name only). Names are
-  looked up again every 30 seconds in the background; a slow lookup holds no delivery. This applies to NATS and Kafka
-  connectors and to NATS, Kafka and Redis broker destinations. A refusal is audited as `egress.denied` with the code
-  `NOT_ALLOWLISTED`.
+  (including a host given as `?host=` or `?hostaddr=`), the internal NATS or Redis transport, the OpenBao secret store,
+  the object store endpoint and the telemetry collector the engine is configured with. They are refused by host name,
+  by literal address (also written inside an IPv6 address, as NAT64 or 6to4), and by every address their names last
+  resolved to. The names are looked up every 30 seconds in the background, and each answer replaces the previous one; a
+  slow lookup holds no delivery. This applies to NATS and Kafka connectors and to NATS, Kafka and Redis broker
+  destinations. A refusal is audited as `egress.denied` with the code `NOT_ALLOWLISTED`.
+- **Until every one of those names has resolved** (for up to three seconds at startup, and for as long as one of them
+  cannot be resolved), a broker connection to an address that is not public is refused as a retryable network failure,
+  because it may be one of the platform's: deliveries are retried and consumers start again later. A misconfigured
+  platform host name that never resolves therefore stops every connection to private addresses; fix the configuration.
+- A public endpoint the platform shares with other services (a hosted object store, a hosted telemetry collector)
+  refuses every tenant broker that resolves to the same address, for as long as the platform is configured with it.
+- The addresses of RFC 8215's local-use NAT64 prefix `64:ff9b:1::/48` are never reached, whatever a policy allows. An
+  IPv6 policy rule written for an IPv4 range, such as `::ffff:10.0.0.0/104`, covers nothing: an IPv4 address carried in
+  an IPv6 one is judged as IPv4, so write the IPv4 rule (`10.0.0.0/8`).
 - What remains: addresses the engine is not configured with (the other members of the platform's NATS cluster, a pod
   address behind a service) are not known to the guard. A Kafka client still resolves its bootstrap names again and
   connects to the brokers the cluster advertises, which nobody checks. SQS destinations are checked by name only: the

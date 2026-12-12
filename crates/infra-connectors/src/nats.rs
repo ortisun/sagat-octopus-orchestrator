@@ -62,7 +62,11 @@ pub(crate) fn options(credentials: &Credentials) -> Result<ConnectOptions, &'sta
 /// The servers of a connection with the addresses the guard checked for each.
 pub(crate) type Checked = Vec<(Server, Vec<SocketAddr>)>;
 
-/// Reconnection attempts of a consumer before it stops (with the library's delays, about a second).
+/// Reconnection attempts of a consumer before it stops: about a second against an address that
+/// refuses connections, up to about a minute against one that drops them (each attempt may wait
+/// the library's five-second connection timeout). The library counts attempts since the last
+/// connection that succeeded, so a server that keeps accepting and dropping is caught by
+/// [`recheck`] instead.
 const CONSUMER_RECONNECTS: usize = 10;
 
 /// The most addresses of one server name that are dialled (a DNS answer cannot multiply sockets).
@@ -134,8 +138,74 @@ pub(crate) fn pin(
 
 /// The options of a consumer: a lost connection that cannot be had again within a few attempts
 /// ends the consumer, so the supervisor starts it again, through the guard and its current policy.
-pub(crate) fn consumer_options(options: ConnectOptions) -> ConnectOptions {
-    options.max_reconnects(CONSUMER_RECONNECTS)
+/// Every event of the connection goes to `events`, for [`recheck`].
+pub(crate) fn consumer_options(
+    options: ConnectOptions,
+    events: tokio::sync::mpsc::UnboundedSender<async_nats::Event>,
+) -> ConnectOptions {
+    options
+        .max_reconnects(CONSUMER_RECONNECTS)
+        .event_callback(move |event| {
+            let events = events.clone();
+            async move {
+                let _ = events.send(event);
+            }
+        })
+}
+
+/// How often a consumer's servers are checked again while its connection lasts.
+const RECHECK_EVERY: Duration = Duration::from_secs(60);
+
+/// Resolves, with the reason, when the servers of a running consumer may no longer be read: checked
+/// again through the guard on every (re)connection and every `every`, they are refused, or a server
+/// that resolves no longer resolves to every address of it that was dialled (`dialled`, what
+/// [`check`] returned when the consumer started). A lookup that fails is tried at the next turn.
+pub(crate) async fn recheck<G: BrokerGuard>(
+    guard: &G,
+    tenant: TenantId,
+    namespace: NamespaceId,
+    servers: &[Server],
+    dialled: &[(Server, Vec<SocketAddr>)],
+    events: tokio::sync::mpsc::UnboundedReceiver<async_nats::Event>,
+    every: Duration,
+) -> &'static str {
+    let mut events = events;
+    let mut timer = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
+    loop {
+        tokio::select! {
+            _ = timer.tick() => {}
+            event = events.recv() => match event {
+                Some(async_nats::Event::Connected) => {}
+                Some(_) => continue,
+                // The client is gone: only the timer is left.
+                None => {
+                    timer.tick().await;
+                }
+            },
+        }
+        match check(guard, tenant, namespace, servers).await {
+            Err(ResolveFailure::Denied) => {
+                return "the egress policy of the namespace no longer allows a broker of the connector";
+            }
+            // A lookup that fails now is tried again at the next turn.
+            Err(ResolveFailure::Network) => {}
+            Ok(now) => {
+                let moved = dialled.iter().any(|(server, before)| {
+                    now.iter()
+                        .find(|(again, _)| again == server)
+                        .is_some_and(|(_, addresses)| {
+                            before
+                                .iter()
+                                .take(ADDRESSES_PER_SERVER)
+                                .any(|address| !addresses.contains(address))
+                        })
+                });
+                if moved {
+                    return "the NATS servers no longer resolve to the addresses that were dialled";
+                }
+            }
+        }
+    }
 }
 
 /// Verifies a server's certificate against the names the tenant configured for the address that
@@ -273,10 +343,21 @@ pub async fn run<R: ConnectorRuntime, G: BrokerGuard>(
             return Stopped::Failed("the NATS server names could not be resolved");
         }
     };
-    let (options, addresses) = match pin(consumer_options(options), &checked) {
+    let (events_tx, events) = tokio::sync::mpsc::unbounded_channel();
+    let (options, addresses) = match pin(consumer_options(options, events_tx), &checked) {
         Ok(pinned) => pinned,
         Err(why) => return Stopped::Failed(why),
     };
+    let rechecking = recheck(
+        guard,
+        connector.tenant_id,
+        connector.namespace_id,
+        servers,
+        &checked,
+        events,
+        RECHECK_EVERY,
+    );
+    tokio::pin!(rechecking);
     let Ok(client) = options.connect(addresses).await else {
         return Stopped::Failed("could not connect to the NATS servers");
     };
@@ -321,6 +402,11 @@ pub async fn run<R: ConnectorRuntime, G: BrokerGuard>(
             () = tokio::time::sleep(Duration::from_secs(1)) => {
                 ingest.flush(false).await;
                 continue;
+            }
+            // The servers are no longer allowed (the policy narrowed, the name moved).
+            why = &mut rechecking => {
+                ingest.flush(true).await;
+                return Stopped::Failed(why);
             }
             next = messages.next() => next,
         };
@@ -636,18 +722,55 @@ mod tests {
         );
     }
 
+    /// A server that accepts, completes the handshake and hangs up, `times` times.
+    fn flapping(listener: TcpListener, times: usize) -> tokio::task::JoinHandle<()> {
+        tokio::spawn(async move {
+            for _ in 0..times {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                handshake(&mut socket, &[]).await;
+                drop(socket);
+            }
+        })
+    }
+
+    #[tokio::test]
+    async fn a_server_that_keeps_dropping_the_connection_does_not_keep_a_consumer_unchecked() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let dialled = listener.local_addr().unwrap();
+        let servers = [server("nats.invalid:4222")];
+        // The namespace's policy narrows after the consumer started: the next check refuses.
+        let guard = fakes::Narrowing::new(vec![dialled]);
+        let (tenant, namespace) = (TenantId::generate(), NamespaceId::generate());
+        let checked = check(&guard, tenant, namespace, &servers).await.unwrap();
+        let (events_tx, events) = tokio::sync::mpsc::unbounded_channel();
+        let (options, addresses) =
+            pin(consumer_options(ConnectOptions::new(), events_tx), &checked).unwrap();
+        // async-nats resets its count of attempts on every connection that succeeds, so a server
+        // that accepts and hangs up again and again never makes it give up.
+        let serving = flapping(listener, 20);
+        let client = options.connect(addresses).await.unwrap();
+        let rechecking = recheck(
+            &guard,
+            tenant,
+            namespace,
+            &servers,
+            &checked,
+            events,
+            Duration::from_secs(3600),
+        );
+        tokio::select! {
+            why = rechecking => assert!(why.contains("no longer allows"), "{why}"),
+            _ = serving => panic!("20 reconnections and the consumer was never checked again"),
+        }
+        drop(client);
+    }
+
     #[tokio::test]
     async fn a_consumer_whose_connection_cannot_be_had_again_gives_up() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let (events_tx, mut events) = tokio::sync::mpsc::unbounded_channel();
-        let base = ConnectOptions::new().event_callback(move |event| {
-            let events_tx = events_tx.clone();
-            async move {
-                let _ = events_tx.send(event);
-            }
-        });
         let (options, addresses) = pin(
-            consumer_options(base),
+            consumer_options(ConnectOptions::new(), events_tx),
             &[(
                 server("nats.invalid:4222"),
                 vec![listener.local_addr().unwrap()],

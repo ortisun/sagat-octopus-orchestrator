@@ -16,10 +16,11 @@
 //!
 //! The platform's own services (its broker, its database, its secret and object stores, its
 //! telemetry collector, as far as the process is configured with them: [`PlatformEndpoints`]) are
-//! refused whatever the policy of the namespace says: by name always, by literal address always, and
-//! by the addresses their names resolve to when those are not public. Addresses the process does
-//! not know (the other members of the platform's NATS cluster, a pod address behind a service) are
-//! not covered: the network of the engine must still be restricted.
+//! refused whatever the policy of the namespace says: by name, by literal address, and by every
+//! address their names last resolved to. Until every one of those names has resolved, a destination
+//! address that is not public is refused as a retryable failure, since it may be the platform's.
+//! Addresses the process does not know (the other members of the platform's NATS cluster, a pod
+//! address behind a service) are not covered: the network of the engine must still be restricted.
 //!
 //! Limits (G76):
 //! - Kafka. The bootstrap servers are checked here, platform addresses included, but the Kafka
@@ -31,9 +32,9 @@
 //! - SQS. A destination's queue host is checked here by name, then the guarded HTTP client resolves
 //!   it again under the namespace policy only, which does not know the platform's addresses; an SQS
 //!   connector never comes here at all. Webhooks are the same: the HTTP client alone decides.
-//! - A running NATS consumer is not checked again while its connection lasts. A lost connection that
-//!   cannot be had again within a few attempts ends the consumer, and the supervisor starts it again
-//!   through the guard and the current policy.
+//! - A running NATS consumer is checked again through the guard on every reconnection and every
+//!   minute, and stops when it is refused or its names moved; between two checks a narrowed policy
+//!   is not yet applied.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -82,11 +83,13 @@ pub trait BrokerGuard: Send + Sync {
 /// How long the resolved addresses of the platform's own names are used before they are looked up
 /// again.
 const PLATFORM_REFRESH: Duration = Duration::from_secs(30);
-/// The most addresses kept for one name of the platform; past it the last answer replaces them.
-const PLATFORM_ADDRESSES_PER_NAME: usize = 64;
-/// How long one lookup of a platform name may take, and how long a check waits for the very first
-/// answer before it goes on with what it knows (the names themselves are always refused).
+/// How long one lookup of a platform name may take.
 const PLATFORM_LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
+/// How long a check waits for the first refresh to end: longer than one lookup, so a check made at
+/// startup normally has the whole answer.
+const PLATFORM_FIRST_WAIT: Duration = Duration::from_secs(3);
+/// How long after an incomplete refresh the platform's names are looked up again.
+const PLATFORM_RETRY: Duration = Duration::from_secs(1);
 
 /// Looks a platform name up; an empty answer is a failure.
 type Lookup =
@@ -106,12 +109,12 @@ fn system_lookup() -> Lookup {
 /// The platform's own services, which no namespace may reach through a broker connection.
 ///
 /// Built from the URLs the process is configured with (database, internal broker, secret store,
-/// object store, telemetry collector). Literal addresses are refused whatever they are. Names are
-/// refused as names, and the addresses they resolve to are refused when they are not public
-/// (private, shared and the like: a public address of a hosted service is shared with others, so
-/// it is refused by name only). Names are looked up again at most every 30 seconds, by a task no
-/// check waits on beyond the first answer. An address once known stays refused for the life of the
-/// process (bounded per name). A name that cannot be resolved keeps the addresses it last had.
+/// object store, telemetry collector). Literal addresses, names, and every address a name resolves
+/// to are refused. Names are looked up again every 30 seconds by a task of its own, which no check
+/// waits on beyond the first refresh and which publishes each name's answer as it arrives; each
+/// answer replaces the name's previous one, and a name that fails keeps its last answer. Until
+/// every name has had an answer, a destination address that is not public may be the platform's
+/// and is refused as a retryable failure, and the lookups are tried again within a second.
 #[derive(Clone)]
 pub struct PlatformEndpoints(Arc<Endpoints>);
 
@@ -126,18 +129,38 @@ struct Endpoints {
     lookup: Lookup,
     /// How long a check waits for the very first answer (each lookup is bounded on its own).
     first_wait: Duration,
+    /// How long a complete answer is used before the names are looked up again.
+    refresh_every: Duration,
+    /// How long after an incomplete refresh the names are looked up again.
+    retry: Duration,
+}
+
+/// What a check knows of the platform's addresses.
+struct Platform {
+    addresses: Vec<IpAddr>,
+    /// Whether every platform name has an answer. Until then a destination that is not public may
+    /// be one of the platform's and is not dialled.
+    complete: bool,
+}
+
+impl Platform {
+    fn contains(&self, address: IpAddr) -> bool {
+        self.addresses.contains(&unwrap_embedded(address))
+    }
 }
 
 #[derive(Default)]
 struct Resolved {
-    at: Option<tokio::time::Instant>,
+    /// When the last refresh ended, and whether every name answered in it.
+    ended: Option<(tokio::time::Instant, bool)>,
     refreshing: bool,
+    /// The last answer of every name that has answered.
     by_name: HashMap<String, Vec<IpAddr>>,
 }
 
 impl Default for PlatformEndpoints {
     fn default() -> Self {
-        Self::build(std::iter::empty(), system_lookup(), PLATFORM_LOOKUP_TIMEOUT)
+        Self::build(std::iter::empty(), system_lookup(), PLATFORM_FIRST_WAIT)
     }
 }
 
@@ -163,7 +186,7 @@ impl PlatformEndpoints {
         Self::build(
             urls.into_iter().chain(redis.map(RedisConfig::url)),
             system_lookup(),
-            PLATFORM_LOOKUP_TIMEOUT,
+            PLATFORM_FIRST_WAIT,
         )
     }
 
@@ -193,6 +216,8 @@ impl PlatformEndpoints {
             refreshed: tokio::sync::watch::Sender::new(0),
             lookup,
             first_wait,
+            refresh_every: PLATFORM_REFRESH,
+            retry: PLATFORM_RETRY,
         }))
     }
 
@@ -218,89 +243,109 @@ impl PlatformEndpoints {
         self.0.names.contains(&host)
     }
 
-    /// Every address known to be the platform's: the literal ones and the addresses its names
-    /// resolved to that are not public. Never waits on a lookup longer than the first wait: a stale
-    /// answer starts a refresh in a task of its own, which a cancelled check does not stop, and the
-    /// check goes on with what is known.
-    async fn addresses(&self) -> Vec<IpAddr> {
-        let mut known = self.0.addresses.clone();
+    /// What is known of the platform's addresses now. A refresh that is due starts in a task of
+    /// its own, which a cancelled check does not stop; only the very first one is waited for, and
+    /// at most for the first wait.
+    async fn view(&self) -> Platform {
+        let mut addresses = self.0.addresses.clone();
         if self.0.names.is_empty() {
-            return known;
+            return Platform {
+                addresses,
+                complete: true,
+            };
         }
-        let never_answered = {
-            let mut resolved = self
-                .0
-                .resolved
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if !resolved.refreshing
-                && resolved
-                    .at
-                    .is_none_or(|at| at.elapsed() >= PLATFORM_REFRESH)
-            {
+        let never_ended = {
+            let mut resolved = lock(&self.0.resolved);
+            let due = resolved.ended.is_none_or(|(at, complete)| {
+                at.elapsed()
+                    >= if complete {
+                        self.0.refresh_every
+                    } else {
+                        self.0.retry
+                    }
+            });
+            if due && !resolved.refreshing {
                 resolved.refreshing = true;
                 tokio::spawn(refresh(Arc::clone(&self.0)));
             }
-            resolved.at.is_none()
+            resolved.ended.is_none()
         };
-        if never_answered {
+        if never_ended {
             let mut refreshed = self.0.refreshed.subscribe();
             let _ = tokio::time::timeout(self.0.first_wait, refreshed.wait_for(|count| *count > 0))
                 .await;
         }
-        let resolved = self
-            .0
-            .resolved
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        known.extend(resolved.by_name.values().flatten().copied());
-        known
+        let resolved = lock(&self.0.resolved);
+        addresses.extend(resolved.by_name.values().flatten().copied());
+        Platform {
+            addresses,
+            complete: self
+                .0
+                .names
+                .iter()
+                .all(|name| resolved.by_name.contains_key(name)),
+        }
     }
 }
 
-/// Looks every platform name up (each bounded by its own timeout) and keeps what is not public.
-async fn refresh(endpoints: Arc<Endpoints>) {
-    let answers = futures_util::future::join_all(endpoints.names.iter().map(|name| {
-        let lookup = (endpoints.lookup)(name.clone());
-        async move {
-            let found = tokio::time::timeout(PLATFORM_LOOKUP_TIMEOUT, lookup)
-                .await
-                .unwrap_or_default();
-            (name.clone(), found)
+fn lock(resolved: &std::sync::Mutex<Resolved>) -> std::sync::MutexGuard<'_, Resolved> {
+    resolved
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Ends a refresh however it ends (a lookup that panics included), so refreshes go on.
+struct Ending {
+    endpoints: Arc<Endpoints>,
+    complete: bool,
+}
+
+impl Drop for Ending {
+    fn drop(&mut self) {
+        {
+            let mut resolved = lock(&self.endpoints.resolved);
+            resolved.refreshing = false;
+            resolved.ended = Some((tokio::time::Instant::now(), self.complete));
         }
-    }))
-    .await;
-    {
-        let mut resolved = endpoints
-            .resolved
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        for (name, found) in answers {
-            if found.is_empty() {
-                // The name itself is still refused; what it resolved to before stays refused.
-                tracing::warn!("a host of the platform's own services could not be resolved");
-                continue;
-            }
-            // A public address of a hosted service is shared with others: refused by name only.
-            let found: Vec<IpAddr> = found
-                .into_iter()
-                .map(unwrap_embedded)
-                .filter(|address| sagat_domain::egress::classify(*address).is_some())
-                .collect();
-            let entry = resolved.by_name.entry(name).or_default();
-            if entry.len() + found.len() > PLATFORM_ADDRESSES_PER_NAME {
-                entry.clear();
-            }
-            for address in found {
-                if !entry.contains(&address) {
-                    entry.push(address);
-                }
-            }
-        }
-        resolved.at = Some(tokio::time::Instant::now());
-        resolved.refreshing = false;
+        self.endpoints.refreshed.send_modify(|count| *count += 1);
     }
-    endpoints.refreshed.send_modify(|count| *count += 1);
+}
+
+/// Looks every platform name up, each bounded by its own timeout, and publishes each answer as it
+/// arrives, replacing the name's previous one.
+async fn refresh(endpoints: Arc<Endpoints>) {
+    use futures_util::StreamExt as _;
+    let mut ending = Ending {
+        endpoints: Arc::clone(&endpoints),
+        complete: false,
+    };
+    let mut answers: futures_util::stream::FuturesUnordered<_> = endpoints
+        .names
+        .iter()
+        .map(|name| {
+            let lookup = (endpoints.lookup)(name.clone());
+            async move {
+                let found = tokio::time::timeout(PLATFORM_LOOKUP_TIMEOUT, lookup)
+                    .await
+                    .unwrap_or_default();
+                (name.clone(), found)
+            }
+        })
+        .collect();
+    let mut every_name = true;
+    while let Some((name, found)) = answers.next().await {
+        if found.is_empty() {
+            // The name itself is still refused; its last answer stays refused.
+            tracing::warn!("a host of the platform's own services could not be resolved");
+            every_name = false;
+            continue;
+        }
+        let mut found: Vec<IpAddr> = found.into_iter().map(unwrap_embedded).collect();
+        found.sort();
+        found.dedup();
+        lock(&endpoints.resolved).by_name.insert(name, found);
+    }
+    ending.complete = every_name;
 }
 
 #[cfg(test)]
@@ -311,6 +356,14 @@ impl PlatformEndpoints {
         F: Fn(String) -> Pin<Box<dyn Future<Output = Vec<IpAddr>> + Send>> + Send + Sync + 'static,
     {
         Self::build(urls.iter().copied(), Arc::new(lookup), first_wait)
+    }
+
+    /// Looks the names up again after `every`, complete or not.
+    pub(crate) fn refreshing_every(mut self, every: Duration) -> Self {
+        let endpoints = Arc::get_mut(&mut self.0).unwrap();
+        endpoints.refresh_every = every;
+        endpoints.retry = every;
+        self
     }
 }
 
@@ -422,13 +475,11 @@ impl<S: EgressStore> BrokerGuard for PolicyGuard<S> {
         if addresses.is_empty() {
             return Err(ResolveFailure::Network);
         }
-        let platform = self.platform.addresses().await;
+        let platform = self.platform.view().await;
         for address in &addresses {
             let denial = match policy.check_address(address.ip()) {
                 Err(denial) => Some(denial),
-                Ok(()) if platform.contains(&unwrap_embedded(address.ip())) => {
-                    Some(Denial::NotAllowlisted)
-                }
+                Ok(()) if platform.contains(address.ip()) => Some(Denial::NotAllowlisted),
                 Ok(()) => None,
             };
             if let Some(denial) = denial {
@@ -437,6 +488,18 @@ impl<S: EgressStore> BrokerGuard for PolicyGuard<S> {
                     .await;
                 return Err(ResolveFailure::Denied);
             }
+        }
+        // While the platform's own addresses are not all known, an address that is not public may
+        // be one of them: the connection waits for them (a retryable failure).
+        if !platform.complete
+            && addresses
+                .iter()
+                .any(|a| sagat_domain::egress::classify(unwrap_embedded(a.ip())).is_some())
+        {
+            tracing::warn!(
+                "a destination that is not public waits until the platform's own addresses are known"
+            );
+            return Err(ResolveFailure::Network);
         }
         Ok(addresses)
     }
@@ -570,6 +633,41 @@ pub(crate) mod fakes {
 
         async fn permits(&self, _: TenantId, _: NamespaceId, _: &[Server]) -> bool {
             true
+        }
+    }
+
+    /// Answers the first resolution with `addresses` and refuses every later one: a policy that
+    /// narrowed after the connection was made.
+    pub struct Narrowing {
+        addresses: Vec<SocketAddr>,
+        calls: std::sync::atomic::AtomicUsize,
+    }
+
+    impl Narrowing {
+        pub fn new(addresses: Vec<SocketAddr>) -> Self {
+            Self {
+                addresses,
+                calls: std::sync::atomic::AtomicUsize::new(0),
+            }
+        }
+    }
+
+    impl BrokerGuard for Narrowing {
+        async fn resolve(
+            &self,
+            _: TenantId,
+            _: NamespaceId,
+            _: &Server,
+        ) -> Result<Vec<SocketAddr>, ResolveFailure> {
+            if self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                Ok(self.addresses.clone())
+            } else {
+                Err(ResolveFailure::Denied)
+            }
+        }
+
+        async fn permits(&self, _: TenantId, _: NamespaceId, _: &[Server]) -> bool {
+            false
         }
     }
 
@@ -737,41 +835,139 @@ mod tests {
         let mut refreshed = endpoints.0.refreshed.subscribe();
         // A publish whose deadline passes while the platform's names are looked up.
         assert!(
-            tokio::time::timeout(Duration::from_millis(10), endpoints.addresses())
+            tokio::time::timeout(Duration::from_millis(10), endpoints.view())
                 .await
                 .is_err()
         );
         // The next check is not held behind that lookup: it goes on with what is known.
-        let known = tokio::time::timeout(Duration::from_secs(5), endpoints.addresses())
+        let known = tokio::time::timeout(Duration::from_secs(5), endpoints.view())
             .await
             .expect("a check waited for a lookup that does not answer");
-        assert!(!known.contains(&ip("10.7.7.7")));
+        assert!(!known.contains(ip("10.7.7.7")));
+        assert!(!known.complete);
         // The lookup carries on, and its answer is kept.
         gate.add_permits(1);
         tokio::time::timeout(Duration::from_secs(5), refreshed.wait_for(|n| *n > 0))
             .await
             .expect("the refresh never finished")
             .unwrap();
-        assert!(endpoints.addresses().await.contains(&ip("10.7.7.7")));
+        let known = endpoints.view().await;
+        assert!(known.contains(ip("10.7.7.7")) && known.complete);
+    }
+
+    /// A lookup that answers each call with the next of `answers` (the last one again and again),
+    /// and counts its calls; one that panics when the answer is `None`.
+    fn sequence(
+        answers: Vec<Option<Vec<IpAddr>>>,
+        calls: Arc<std::sync::atomic::AtomicUsize>,
+    ) -> impl Fn(String) -> Pin<Box<dyn Future<Output = Vec<IpAddr>> + Send>> + Send + Sync + 'static
+    {
+        move |_| {
+            let call = calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let answer = answers[call.min(answers.len() - 1)].clone();
+            Box::pin(async move { answer.expect("a lookup that fails badly") })
+        }
     }
 
     #[tokio::test]
-    async fn a_public_address_of_a_platform_name_is_not_refused_but_a_literal_one_is() {
-        let gate = Arc::new(tokio::sync::Semaphore::new(1_000));
-        // A hosted object store answers with a shared public address and a private one.
+    async fn every_address_a_platform_name_resolves_to_is_refused_until_it_no_longer_does() {
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        // A load balancer in front of the platform's broker, with a public address that later moves.
         let endpoints = PlatformEndpoints::with_lookup(
-            &["https://store.example.com", "https://8.8.4.4"],
-            answering(vec![ip("8.8.8.8"), ip("10.7.7.7")], gate),
+            &["nats://broker.platform.example:4222"],
+            sequence(
+                vec![Some(vec![ip("8.8.8.8")]), Some(vec![ip("9.9.9.9")])],
+                Arc::clone(&calls),
+            ),
             Duration::from_secs(5),
+        )
+        .refreshing_every(Duration::ZERO);
+        let store = fakes::Store::allowing(&["8.8.8.8/32", "9.9.9.9/32"], &[4222]);
+        let guarded = PolicyGuard::new(store, endpoints.clone());
+        let (tenant, namespace) = (TenantId::generate(), NamespaceId::generate());
+        assert_eq!(
+            guarded
+                .resolve(tenant, namespace, &server("8.8.8.8:4222"))
+                .await,
+            Err(ResolveFailure::Denied),
+            "a public address of a platform name is the platform's"
         );
-        let known = endpoints.addresses().await;
-        assert!(known.contains(&ip("10.7.7.7")), "{known:?}");
-        assert!(known.contains(&ip("8.8.4.4")), "{known:?}");
+        // The next refresh no longer answers it: it is replaced, not kept for ever.
+        let mut refreshed = endpoints.0.refreshed.subscribe();
+        let seen = *refreshed.borrow_and_update();
+        let _ = endpoints.view().await;
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            refreshed.wait_for(|count| *count > seen),
+        )
+        .await
+        .expect("the second refresh never finished")
+        .unwrap();
+        let now = endpoints.0.resolved.lock().unwrap().by_name.clone();
+        assert_eq!(
+            now.values().flatten().copied().collect::<Vec<_>>(),
+            vec![ip("9.9.9.9")]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_check_before_the_platforms_first_answer_refuses_a_private_destination_only() {
+        // The platform's names do not answer within the first wait.
+        let gate = Arc::new(tokio::sync::Semaphore::new(0));
+        let endpoints = PlatformEndpoints::with_lookup(
+            &["nats://nats.platform.internal:4222"],
+            answering(vec![ip("10.7.7.7")], gate),
+            Duration::from_millis(50),
+        );
+        let store = fakes::Store::allowing(&["10.0.0.0/8", "8.8.8.8/32"], &[4222]);
+        let guarded = PolicyGuard::new(store, endpoints);
+        let (tenant, namespace) = (TenantId::generate(), NamespaceId::generate());
+        // 10.9.9.9 may be the platform's broker: nobody knows yet. Retry later.
+        assert_eq!(
+            guarded
+                .resolve(tenant, namespace, &server("10.9.9.9:4222"))
+                .await,
+            Err(ResolveFailure::Network)
+        );
         assert!(
-            !known.contains(&ip("8.8.8.8")),
-            "a shared public address would refuse unrelated brokers: {known:?}"
+            guarded
+                .resolve(tenant, namespace, &server("8.8.8.8:4222"))
+                .await
+                .is_ok()
         );
-        assert!(endpoints.knows("store.example.com"));
+    }
+
+    #[tokio::test]
+    async fn a_failed_first_refresh_keeps_refusing_private_destinations() {
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        // The first lookup panics (the refresh must still be tried again), the others find nothing.
+        let endpoints = PlatformEndpoints::with_lookup(
+            &["nats://nats.platform.internal:4222"],
+            sequence(vec![None, Some(Vec::new())], Arc::clone(&calls)),
+            Duration::from_secs(5),
+        )
+        .refreshing_every(Duration::ZERO);
+        let mut refreshed = endpoints.0.refreshed.subscribe();
+        let store = fakes::Store::allowing(&["10.0.0.0/8"], &[4222]);
+        let guarded = PolicyGuard::new(store, endpoints);
+        let (tenant, namespace) = (TenantId::generate(), NamespaceId::generate());
+        for _ in 0..3 {
+            assert_eq!(
+                guarded
+                    .resolve(tenant, namespace, &server("10.9.9.9:4222"))
+                    .await,
+                Err(ResolveFailure::Network)
+            );
+        }
+        // The refresh after the one that panicked ends too.
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            refreshed.wait_for(|count| *count >= 2),
+        )
+        .await
+        .expect("a refresh that panicked stopped the refreshes")
+        .unwrap();
+        assert!(calls.load(std::sync::atomic::Ordering::SeqCst) >= 2);
     }
 
     #[tokio::test]
