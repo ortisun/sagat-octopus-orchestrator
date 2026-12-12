@@ -898,6 +898,16 @@ The owner decision this feature implements is Owner decision 2026-11-14-2 ("Vali
   message through the default hook, which is not checked; no hook was added (approval re-read: architecture and
   security Nits). The inventory's unit test covers the exit status and the printed line of an `interrupted` version;
   the scan arm that fills the list has no test of its own (correctness Nit).
+- **D043-189** (2026-12-12) The requirement `run-input-validation-v1` is recorded by the generic command
+  `control-plane capability-activate run-input-validation-v1` (D006-034 of feature 006), which had no entry for it, so
+  step 3 of "After the upgrade" in the runbook named no command and an operator could not take it (found by the
+  independent read of the unreleased notes, 2026-12-12). The entry covers `CONTROL_PLANE` and `EXECUTION_ENGINE`,
+  requires a live process of each kind (D006-082: the control planes check the requests, the engines the children,
+  continuations and batch items, so a census of one kind proves nothing about the other), refuses an empty fleet (an
+  activation that counted nobody proves no process is in `enforce`), and follows nothing. A 0.2.x binary does not
+  register and is not stopped by the requirement (G1011); the runbook says to stop every one first. Tests:
+  `run_input_validation_activation` in `integration_schedules_bulk_operations` and
+  `the_entry_of_run_input_validation_v1_needs_both_kinds_live`. Decided by: delegate (OD-2026-11-24-4).
 
 ## 3. Gaps
 

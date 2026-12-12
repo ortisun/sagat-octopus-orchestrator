@@ -79,16 +79,26 @@ When every caller and schema is fixed:
 
 1. Run `control-plane input-schema-inventory` again and expect exit 0: a version published while a control plane ran
    in `report` may be outside the subset, and in `enforce` every start of it is refused.
-1. Restart every engine and control plane in `enforce` (unset the variable).
-2. Record the requirement `run-input-validation-v1` for `CONTROL_PLANE` and `EXECUTION_ENGINE` through the instance
-   registry ([instance-registry](instance-registry.md)). Recording is refused while any live replica lacks the capability,
-   that is, while one runs in `report` or is a 0.2.x binary (Architecture decision 0082 decision 2). **No command of this
-   release records it**: `control-plane capability-activate` accepts only the lease-withdrawal capabilities. Until one
-   exists, leave it unrecorded. Each process in `enforce` still refuses invalid input; what is missing is the guard that
-   keeps a process started in `report`, or a 0.2.x binary, from serving.
-3. Once it is recorded, a process started in `report`, or a 0.2.x binary, stays up with its gate closed.
+2. Restart every engine and control plane in `enforce` (unset the variable), and stop every 0.2.x process.
+3. Record the requirement with the owner role, as `migrate` is run:
 
-Going back to `report`: remove the requirement first, then restart in `report`.
+   ```sh
+   control-plane capability-activate run-input-validation-v1 --operator NAME --expect-live N --dry-run
+   control-plane capability-activate run-input-validation-v1 --operator NAME --expect-live N
+   ```
+
+   `N` is the number of control planes and engines you run, together. The command records the requirement for
+   `CONTROL_PLANE` and `EXECUTION_ENGINE` in one transaction, and refuses, changing nothing, while a live process lacks
+   the capability (it runs in `report`; the message names it), while no control plane or no engine is live, or while
+   the live count is not `N` (Architecture decision 0082 decision 2).
+4. From then on a control plane or engine started in `report` stays up with its gate closed and does not serve.
+
+A 0.2.x binary does not register, so the registry cannot see it and the requirement does not stop it (Gap 1011,
+[instance-registry](instance-registry.md#7-upgrades-and-why-an-old-binary-is-invisible)): make sure none runs before
+step 3.
+
+Going back to `report`: remove the requirement first ([instance-registry](instance-registry.md), section 5), then
+restart in `report`.
 
 ## Watching it
 

@@ -2,10 +2,10 @@
 
 This private, tooling-only workspace preserves the callable CommonJS/default import used by
 jsx-a11y and Redocly while exposing the named imports used by TypeScript ESLint and ESLint.
-Every operation delegates to the **unmodified, exactly pinned minimatch 11.0.1** installed as
+Every operation delegates to the **unmodified, exactly pinned minimatch 11.0.10** installed as
 `minimatch-upstream`. There is no copied matcher, install-time patch or audit exclusion.
 
-Its local identity is `minimatch@11.0.1+sagat.1`: the build suffix identifies this repository's
+Its local identity is `minimatch@11.0.10+sagat.1`: the build suffix identifies this repository's
 import bridge, not an upstream release. Six consumer-scoped npm overrides select this workspace
 by version. A global override would conflict with npm's direct workspace link; a relative
 `file:` override produced broken nested links with Node 22's npm. The scoped version overrides
@@ -13,7 +13,7 @@ produce a single canonical workspace link and preserve the other tools' locked v
 
 The npm lockfile separately records the unmodified upstream registry package and its integrity.
 Because the bridge is a workspace, npm records `minimatch-upstream`, `brace-expansion`,
-`balanced-match` and `@isaacs/nonrecursive-glob-match` (a dependency of minimatch 11.0.1, published
+`balanced-match` and `@isaacs/nonrecursive-glob-match` (a dependency of minimatch 11.0.10, published
 by its maintainer) without `"dev": true`. They are still tooling only: the Studio image ships
 `apps/studio/dist` alone (`infra/docker/Dockerfile`). An SBOM or `npm audit --omit=dev` lists them
 as runtime dependencies for that reason, not because the Studio loads them.
@@ -34,4 +34,4 @@ consumer. Review new requirements explicitly instead.
 
 Sources: [advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249),
 [upstream fix](https://github.com/isaacs/minimatch/commit/77a0f5c),
-[11.0 changelog](https://github.com/isaacs/minimatch/blob/v11.0.1/changelog.md).
+[11.0 changelog](https://github.com/isaacs/minimatch/blob/v11.0.10/changelog.md).
