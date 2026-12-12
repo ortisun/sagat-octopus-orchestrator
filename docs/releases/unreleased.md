@@ -13,7 +13,7 @@ is cut. It is not a release: 0.3.0 leaves only once the items in
 [what blocks the next release](../project/roadmap.md#what-blocks-the-next-release) are closed and the whole stack has
 passed on the release commit. No release gate has run on the code described here.
 
-Every statement below was checked against the code of `develop` at `762d69627` on 2026-12-12.
+Every statement below was checked against the code of `develop` at `66d051725` on 2026-12-12.
 
 ## At a glance
 
@@ -102,8 +102,10 @@ CLI and the Studio show them.
   schedule when `pauseOnFailure` is set; trigger-now answers `422`.
 - `SAGAT_RUN_INPUT_VALIDATION=report` admits refused inputs while callers are fixed. Set it in every manifest **before
   migrating**, then go back to `enforce`. A control plane or engine lists the capability `run-input-validation-v1` only
-  in `enforce`. No command of this release records that requirement: `control-plane capability-activate` does not
-  accept it. The [runbook](../runbooks/run-input-validation.md) has the steps.
+  in `enforce`. Once every one does, record the requirement with
+  `control-plane capability-activate run-input-validation-v1 --operator NAME --expect-live N`: from then on a process
+  started in `report` keeps its gate closed. A 0.2.x binary does not register and is not stopped by it, so stop every
+  one first. The [runbook](../runbooks/run-input-validation.md) has the steps.
 
 ## The instance registry (features 018 and 006)
 
