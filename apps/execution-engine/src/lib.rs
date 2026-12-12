@@ -902,10 +902,9 @@ pub async fn serve(
     outcome
 }
 
-/// How long the worker API may wait for its claims and withdrawals after the stop (decision D006-036): the shutdown's grace
-/// less what has passed since the stop and a margin of one second, so that the supervisor never aborts the wait.
 /// The platform's own services this process is configured with: its database, its internal
-/// transport, its object store and its telemetry collector. The broker guard refuses them.
+/// transport, its secret store, its object store and its telemetry collector. The broker guard
+/// refuses them.
 fn platform_endpoints(
     config: &Config,
     engine: &EngineConfig,
@@ -920,6 +919,7 @@ fn platform_endpoints(
     let urls = [
         Some(config.database.url.as_str()),
         engine.nats.as_ref().map(|nats| nats.url.as_str()),
+        engine.openbao.as_ref().map(|openbao| openbao.address()),
         blob.as_deref(),
         otlp.map(|otlp| otlp.endpoint.as_str()),
         otlp.and_then(|otlp| otlp.logs_endpoint.as_deref()),
@@ -931,6 +931,8 @@ fn platform_endpoints(
     )
 }
 
+/// How long the worker API may wait for its claims and withdrawals after the stop (decision D006-036): the shutdown's grace
+/// less what has passed since the stop and a margin of one second, so that the supervisor never aborts the wait.
 fn drain_bound(stop_seen: Option<tokio::time::Instant>) -> Duration {
     let passed = stop_seen.map_or(Duration::ZERO, |at| at.elapsed());
     SHUTDOWN_GRACE
@@ -1047,5 +1049,47 @@ mod drain_tests {
                 "{passed} s after the stop"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod platform_tests {
+    use super::*;
+
+    /// The broker guard is given the services this process is configured with (finding 7 of the
+    /// review of the pinned connector addresses).
+    #[test]
+    fn the_guard_is_given_the_platforms_own_services() {
+        let values = [
+            ("SAGAT_ENV", "dev"),
+            (
+                "DATABASE_URL",
+                "postgres://sagat@db.platform:5432/sagat?host=db-replica.platform",
+            ),
+            ("SAGAT_OIDC_ISSUER", "https://idp.example/"),
+            ("SAGAT_OIDC_AUDIENCE", "sagat"),
+            ("SAGAT_OIDC_JWKS_URI", "https://idp.example/jwks.json"),
+            ("SAGAT_NATS_URL", "nats://nats.platform:4222"),
+            ("SAGAT_OPENBAO_ADDRESS", "https://bao.platform:8200"),
+            ("SAGAT_OPENBAO_TOKEN_FILE", "/run/secrets/openbao-token"),
+        ];
+        let get = |name: &str| {
+            values
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| (*value).to_owned())
+        };
+        let config = Config::from_lookup(&get).expect("config");
+        let engine = EngineConfig::from_lookup(&get, config.environment).expect("engine config");
+        let platform = platform_endpoints(&config, &engine);
+        for host in [
+            "db.platform",
+            "db-replica.platform",
+            "nats.platform",
+            "bao.platform",
+        ] {
+            assert!(platform.knows(host), "{host} is the platform's");
+        }
+        assert!(!platform.knows("broker.tenant.example"));
     }
 }

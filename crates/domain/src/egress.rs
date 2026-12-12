@@ -393,7 +393,9 @@ impl EgressPolicy {
 }
 
 /// An IPv4 address carried inside an IPv6 one (mapped, NAT64, 6to4) is judged as that IPv4 address.
-fn unwrap_embedded(address: IpAddr) -> IpAddr {
+/// Every comparison of addresses that must agree with the policy uses this form.
+#[must_use]
+pub fn unwrap_embedded(address: IpAddr) -> IpAddr {
     let IpAddr::V6(v6) = address else {
         return address;
     };

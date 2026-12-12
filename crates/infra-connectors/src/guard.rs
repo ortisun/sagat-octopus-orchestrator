@@ -6,32 +6,46 @@
 //! allows (loopback, link-local, metadata and the like never are).
 //!
 //! What the guard checked is what is dialled. [`BrokerGuard::resolve`] resolves a name once and
-//! returns the addresses it checked; the NATS and Redis clients connect to exactly those addresses
-//! (the host name is kept for TLS verification), so a second answer of the DNS cannot send them
-//! elsewhere, and the NATS client ignores the servers a server advertises (`connect_urls`).
+//! returns the addresses it checked; the NATS and Redis clients connect to exactly those addresses,
+//! so a second answer of the DNS cannot send them elsewhere, and the NATS client ignores the servers
+//! a server advertises (`connect_urls`). The NATS certificate is verified against the configured
+//! host name, but async-nats takes the TLS server name from the address it dials, so no SNI is sent:
+//! a tenant NATS endpoint that routes by SNI cannot be reached. async-nats also still loads the
+//! operating system's trust store on every TLS connection and fails it if that load reports an
+//! error, although the store is no longer trusted (the Mozilla roots compiled in are).
 //!
-//! The platform's own services (its broker, its database, its other stores, as far as the process
-//! is configured with them: [`PlatformEndpoints`]) are refused whatever the policy of the namespace
-//! says, by name and by address, for every broker kind. Addresses the process does not know (the
-//! other members of the platform's NATS cluster, a pod address behind a service) are not covered:
-//! the network of the engine must still be restricted.
+//! The platform's own services (its broker, its database, its secret and object stores, its
+//! telemetry collector, as far as the process is configured with them: [`PlatformEndpoints`]) are
+//! refused whatever the policy of the namespace says: by name always, by literal address always, and
+//! by the addresses their names resolve to when those are not public. Addresses the process does
+//! not know (the other members of the platform's NATS cluster, a pod address behind a service) are
+//! not covered: the network of the engine must still be restricted.
 //!
-//! Limit (G76): Kafka. The bootstrap servers are checked here, platform addresses included, but
-//! the Kafka library resolves their names again when it connects, and then connects to the brokers
-//! the cluster advertises (its advertised listeners), which nobody checks. A tenant's Kafka cluster
-//! can therefore lead the library to any address the engine can reach; the default policy of a
-//! namespace, which allows nothing, and a restricted network of the engine are what stand in the way.
+//! Limits (G76):
+//! - Kafka. The bootstrap servers are checked here, platform addresses included, but the Kafka
+//!   library resolves their names again when it connects, and then connects to the brokers the
+//!   cluster advertises (its advertised listeners), which nobody checks. A tenant's Kafka cluster
+//!   can therefore lead the library to any address the engine can reach; the default policy of a
+//!   namespace, which allows nothing, and a restricted network of the engine are what stand in the
+//!   way.
+//! - SQS. A destination's queue host is checked here by name, then the guarded HTTP client resolves
+//!   it again under the namespace policy only, which does not know the platform's addresses; an SQS
+//!   connector never comes here at all. Webhooks are the same: the HTTP client alone decides.
+//! - A running NATS consumer is not checked again while its connection lasts. A lost connection that
+//!   cannot be had again within a few attempts ends the consumer, and the supervisor starts it again
+//!   through the guard and the current policy.
 
 use std::collections::HashMap;
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
 use sagat_application::clock::SystemClock;
 use sagat_application::egress::{EgressService, EgressStore};
 use sagat_domain::connectors::Server;
-use sagat_domain::egress::Denial;
+use sagat_domain::egress::{Denial, unwrap_embedded};
 use sagat_domain::identity::{NamespaceId, TenantId};
 
 use crate::redis::RedisConfig;
@@ -70,29 +84,61 @@ pub trait BrokerGuard: Send + Sync {
 const PLATFORM_REFRESH: Duration = Duration::from_secs(30);
 /// The most addresses kept for one name of the platform; past it the last answer replaces them.
 const PLATFORM_ADDRESSES_PER_NAME: usize = 64;
+/// How long one lookup of a platform name may take, and how long a check waits for the very first
+/// answer before it goes on with what it knows (the names themselves are always refused).
+const PLATFORM_LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Looks a platform name up; an empty answer is a failure.
+type Lookup =
+    Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Vec<IpAddr>> + Send>> + Send + Sync>;
+
+fn system_lookup() -> Lookup {
+    Arc::new(|name: String| {
+        Box::pin(async move {
+            tokio::net::lookup_host((name.as_str(), 0))
+                .await
+                .map(|found| found.map(|a| a.ip()).collect())
+                .unwrap_or_default()
+        })
+    })
+}
 
 /// The platform's own services, which no namespace may reach through a broker connection.
 ///
-/// Built from the URLs the process is configured with (database, internal broker, object store,
-/// telemetry collector). Literal addresses are kept as given; names are refused as names and their
-/// addresses, looked up again at most every 30 seconds, are refused as addresses. An address once
-/// known stays refused for the life of the process (bounded per name). A name that cannot be
-/// resolved is still refused by name, with the addresses it last had.
-#[derive(Clone, Default)]
+/// Built from the URLs the process is configured with (database, internal broker, secret store,
+/// object store, telemetry collector). Literal addresses are refused whatever they are. Names are
+/// refused as names, and the addresses they resolve to are refused when they are not public
+/// (private, shared and the like: a public address of a hosted service is shared with others, so
+/// it is refused by name only). Names are looked up again at most every 30 seconds, by a task no
+/// check waits on beyond the first answer. An address once known stays refused for the life of the
+/// process (bounded per name). A name that cannot be resolved keeps the addresses it last had.
+#[derive(Clone)]
 pub struct PlatformEndpoints(Arc<Endpoints>);
 
-#[derive(Default)]
 struct Endpoints {
     /// Lower case, without a trailing dot.
     names: Vec<String>,
+    /// As the policy judges them: an IPv4 address carried in an IPv6 one is that IPv4 address.
     addresses: Vec<IpAddr>,
-    resolved: tokio::sync::Mutex<Resolved>,
+    resolved: std::sync::Mutex<Resolved>,
+    /// Counts the refreshes that have finished.
+    refreshed: tokio::sync::watch::Sender<u64>,
+    lookup: Lookup,
+    /// How long a check waits for the very first answer (each lookup is bounded on its own).
+    first_wait: Duration,
 }
 
 #[derive(Default)]
 struct Resolved {
     at: Option<tokio::time::Instant>,
+    refreshing: bool,
     by_name: HashMap<String, Vec<IpAddr>>,
+}
+
+impl Default for PlatformEndpoints {
+    fn default() -> Self {
+        Self::build(std::iter::empty(), system_lookup(), PLATFORM_LOOKUP_TIMEOUT)
+    }
 }
 
 impl std::fmt::Debug for PlatformEndpoints {
@@ -107,18 +153,31 @@ impl std::fmt::Debug for PlatformEndpoints {
 
 impl PlatformEndpoints {
     /// The hosts of `urls` (any scheme, credentials and paths ignored, comma-separated host lists
-    /// accepted) and of the internal Redis transport, if one is configured.
+    /// and a `host` or `hostaddr` query parameter accepted) and of the internal Redis transport, if
+    /// one is configured.
     #[must_use]
     pub fn from_config<'a>(
         urls: impl IntoIterator<Item = &'a str>,
         redis: Option<&'a RedisConfig>,
     ) -> Self {
+        Self::build(
+            urls.into_iter().chain(redis.map(RedisConfig::url)),
+            system_lookup(),
+            PLATFORM_LOOKUP_TIMEOUT,
+        )
+    }
+
+    fn build<'a>(
+        urls: impl Iterator<Item = &'a str>,
+        lookup: Lookup,
+        first_wait: Duration,
+    ) -> Self {
         let mut names = Vec::new();
         let mut addresses = Vec::new();
-        for url in urls.into_iter().chain(redis.map(RedisConfig::url)) {
+        for url in urls {
             for host in hosts_of(url) {
                 match host.parse::<IpAddr>() {
-                    Ok(address) => addresses.push(address.to_canonical()),
+                    Ok(address) => addresses.push(unwrap_embedded(address)),
                     Err(_) => names.push(host),
                 }
             }
@@ -130,7 +189,10 @@ impl PlatformEndpoints {
         Self(Arc::new(Endpoints {
             names,
             addresses,
-            resolved: tokio::sync::Mutex::default(),
+            resolved: std::sync::Mutex::default(),
+            refreshed: tokio::sync::watch::Sender::new(0),
+            lookup,
+            first_wait,
         }))
     }
 
@@ -140,47 +202,115 @@ impl PlatformEndpoints {
         self.0.names.is_empty() && self.0.addresses.is_empty()
     }
 
+    /// Whether `host` (a name or an address literal) is one the process was configured with.
+    #[must_use]
+    pub fn knows(&self, host: &str) -> bool {
+        let host = host.trim_end_matches('.').to_ascii_lowercase();
+        match host.parse::<IpAddr>() {
+            Ok(address) => self.0.addresses.contains(&unwrap_embedded(address)),
+            Err(_) => self.0.names.contains(&host),
+        }
+    }
+
     /// Whether `host` is one of the platform's names.
     fn names(&self, host: &str) -> bool {
         let host = host.trim_end_matches('.').to_ascii_lowercase();
         self.0.names.contains(&host)
     }
 
-    /// Every address known to be the platform's: the literal ones and those its names resolve to.
+    /// Every address known to be the platform's: the literal ones and the addresses its names
+    /// resolved to that are not public. Never waits on a lookup longer than the first wait: a stale
+    /// answer starts a refresh in a task of its own, which a cancelled check does not stop, and the
+    /// check goes on with what is known.
     async fn addresses(&self) -> Vec<IpAddr> {
         let mut known = self.0.addresses.clone();
         if self.0.names.is_empty() {
             return known;
         }
-        let mut resolved = self.0.resolved.lock().await;
-        if resolved
-            .at
-            .is_none_or(|at| at.elapsed() >= PLATFORM_REFRESH)
-        {
-            for name in &self.0.names {
-                let found: Vec<IpAddr> = match tokio::net::lookup_host((name.as_str(), 0)).await {
-                    Ok(found) => found.map(|a| a.ip().to_canonical()).collect(),
-                    Err(_) => Vec::new(),
-                };
-                if found.is_empty() {
-                    // The name itself is still refused; what it resolved to before stays refused.
-                    tracing::warn!("a host of the platform's own services could not be resolved");
-                    continue;
-                }
-                let entry = resolved.by_name.entry(name.clone()).or_default();
-                if entry.len() + found.len() > PLATFORM_ADDRESSES_PER_NAME {
-                    entry.clear();
-                }
-                for address in found {
-                    if !entry.contains(&address) {
-                        entry.push(address);
-                    }
-                }
+        let never_answered = {
+            let mut resolved = self
+                .0
+                .resolved
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if !resolved.refreshing
+                && resolved
+                    .at
+                    .is_none_or(|at| at.elapsed() >= PLATFORM_REFRESH)
+            {
+                resolved.refreshing = true;
+                tokio::spawn(refresh(Arc::clone(&self.0)));
             }
-            resolved.at = Some(tokio::time::Instant::now());
+            resolved.at.is_none()
+        };
+        if never_answered {
+            let mut refreshed = self.0.refreshed.subscribe();
+            let _ = tokio::time::timeout(self.0.first_wait, refreshed.wait_for(|count| *count > 0))
+                .await;
         }
+        let resolved = self
+            .0
+            .resolved
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         known.extend(resolved.by_name.values().flatten().copied());
         known
+    }
+}
+
+/// Looks every platform name up (each bounded by its own timeout) and keeps what is not public.
+async fn refresh(endpoints: Arc<Endpoints>) {
+    let answers = futures_util::future::join_all(endpoints.names.iter().map(|name| {
+        let lookup = (endpoints.lookup)(name.clone());
+        async move {
+            let found = tokio::time::timeout(PLATFORM_LOOKUP_TIMEOUT, lookup)
+                .await
+                .unwrap_or_default();
+            (name.clone(), found)
+        }
+    }))
+    .await;
+    {
+        let mut resolved = endpoints
+            .resolved
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (name, found) in answers {
+            if found.is_empty() {
+                // The name itself is still refused; what it resolved to before stays refused.
+                tracing::warn!("a host of the platform's own services could not be resolved");
+                continue;
+            }
+            // A public address of a hosted service is shared with others: refused by name only.
+            let found: Vec<IpAddr> = found
+                .into_iter()
+                .map(unwrap_embedded)
+                .filter(|address| sagat_domain::egress::classify(*address).is_some())
+                .collect();
+            let entry = resolved.by_name.entry(name).or_default();
+            if entry.len() + found.len() > PLATFORM_ADDRESSES_PER_NAME {
+                entry.clear();
+            }
+            for address in found {
+                if !entry.contains(&address) {
+                    entry.push(address);
+                }
+            }
+        }
+        resolved.at = Some(tokio::time::Instant::now());
+        resolved.refreshing = false;
+    }
+    endpoints.refreshed.send_modify(|count| *count += 1);
+}
+
+#[cfg(test)]
+impl PlatformEndpoints {
+    /// As [`PlatformEndpoints::from_config`], with the lookup of names and the first wait chosen.
+    pub(crate) fn with_lookup<F>(urls: &[&str], lookup: F, first_wait: Duration) -> Self
+    where
+        F: Fn(String) -> Pin<Box<dyn Future<Output = Vec<IpAddr>> + Send>> + Send + Sync + 'static,
+    {
+        Self::build(urls.iter().copied(), Arc::new(lookup), first_wait)
     }
 }
 
@@ -206,6 +336,17 @@ fn hosts_of(url: &str) -> Vec<String> {
         let host = host.trim_end_matches('.').to_ascii_lowercase();
         if !host.is_empty() {
             hosts.push(host);
+        }
+        // libpq's `host` and `hostaddr` parameters (a directory is a Unix socket, not a host).
+        if let Some((_, query)) = rest.split_once('?') {
+            for (key, value) in query.split('&').filter_map(|pair| pair.split_once('=')) {
+                if matches!(key, "host" | "hostaddr")
+                    && !value.starts_with('/')
+                    && !value.is_empty()
+                {
+                    hosts.push(value.trim_end_matches('.').to_ascii_lowercase());
+                }
+            }
         }
     }
     hosts
@@ -285,7 +426,7 @@ impl<S: EgressStore> BrokerGuard for PolicyGuard<S> {
         for address in &addresses {
             let denial = match policy.check_address(address.ip()) {
                 Err(denial) => Some(denial),
-                Ok(()) if platform.contains(&address.ip().to_canonical()) => {
+                Ok(()) if platform.contains(&unwrap_embedded(address.ip())) => {
                     Some(Denial::NotAllowlisted)
                 }
                 Ok(()) => None,
@@ -408,6 +549,30 @@ pub(crate) mod fakes {
         }
     }
 
+    /// Answers each server by its host: the addresses given, or the failure given.
+    #[derive(Clone, Default)]
+    pub struct ByHost(
+        pub std::collections::HashMap<String, Result<Vec<SocketAddr>, ResolveFailure>>,
+    );
+
+    impl BrokerGuard for ByHost {
+        async fn resolve(
+            &self,
+            _: TenantId,
+            _: NamespaceId,
+            server: &Server,
+        ) -> Result<Vec<SocketAddr>, ResolveFailure> {
+            self.0
+                .get(server.host())
+                .cloned()
+                .unwrap_or(Err(ResolveFailure::Network))
+        }
+
+        async fn permits(&self, _: TenantId, _: NamespaceId, _: &[Server]) -> bool {
+            true
+        }
+    }
+
     /// Answers every server with `addresses`, as a DNS answer the attacker chose would, and
     /// permits everything: what is dialled must come from `resolve`, never from a second lookup.
     #[derive(Clone)]
@@ -508,6 +673,105 @@ mod tests {
             !store.denials.lock().unwrap().is_empty(),
             "the refusal is audited"
         );
+    }
+
+    #[test]
+    fn a_database_host_given_as_a_query_parameter_is_a_platform_host() {
+        assert_eq!(
+            hosts_of("postgres:///sagat?host=db.internal&sslmode=require"),
+            ["db.internal"]
+        );
+        assert_eq!(
+            hosts_of("postgresql://u@/sagat?hostaddr=10.1.2.3&host=/var/run/postgresql"),
+            ["10.1.2.3"]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_platform_address_is_refused_in_its_nat64_and_6to4_forms() {
+        // The platform's broker is at 10.1.2.3; the namespace allows the network it lives in.
+        let store = fakes::Store::allowing(&["10.0.0.0/8"], &[4222]);
+        let guarded = guard(&store, &["nats://10.1.2.3:4222"]);
+        for disguised in ["[64:ff9b::a01:203]:4222", "[2002:a01:203::1]:4222"] {
+            assert_eq!(
+                guarded
+                    .resolve(
+                        TenantId::generate(),
+                        NamespaceId::generate(),
+                        &server(disguised)
+                    )
+                    .await,
+                Err(ResolveFailure::Denied),
+                "{disguised}"
+            );
+        }
+    }
+
+    fn answering(
+        found: Vec<IpAddr>,
+        gate: Arc<tokio::sync::Semaphore>,
+    ) -> impl Fn(String) -> Pin<Box<dyn Future<Output = Vec<IpAddr>> + Send>> + Send + Sync + 'static
+    {
+        move |_| {
+            let (found, gate) = (found.clone(), Arc::clone(&gate));
+            Box::pin(async move {
+                let _held = gate.acquire().await;
+                found
+            })
+        }
+    }
+
+    fn ip(text: &str) -> IpAddr {
+        text.parse().unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_slow_or_cancelled_refresh_holds_no_check_and_its_answer_is_kept() {
+        // The resolver answers only when the test lets it.
+        let gate = Arc::new(tokio::sync::Semaphore::new(0));
+        let endpoints = PlatformEndpoints::with_lookup(
+            &["https://store.internal:9000"],
+            answering(vec![ip("10.7.7.7")], Arc::clone(&gate)),
+            Duration::from_millis(50),
+        );
+        let mut refreshed = endpoints.0.refreshed.subscribe();
+        // A publish whose deadline passes while the platform's names are looked up.
+        assert!(
+            tokio::time::timeout(Duration::from_millis(10), endpoints.addresses())
+                .await
+                .is_err()
+        );
+        // The next check is not held behind that lookup: it goes on with what is known.
+        let known = tokio::time::timeout(Duration::from_secs(5), endpoints.addresses())
+            .await
+            .expect("a check waited for a lookup that does not answer");
+        assert!(!known.contains(&ip("10.7.7.7")));
+        // The lookup carries on, and its answer is kept.
+        gate.add_permits(1);
+        tokio::time::timeout(Duration::from_secs(5), refreshed.wait_for(|n| *n > 0))
+            .await
+            .expect("the refresh never finished")
+            .unwrap();
+        assert!(endpoints.addresses().await.contains(&ip("10.7.7.7")));
+    }
+
+    #[tokio::test]
+    async fn a_public_address_of_a_platform_name_is_not_refused_but_a_literal_one_is() {
+        let gate = Arc::new(tokio::sync::Semaphore::new(1_000));
+        // A hosted object store answers with a shared public address and a private one.
+        let endpoints = PlatformEndpoints::with_lookup(
+            &["https://store.example.com", "https://8.8.4.4"],
+            answering(vec![ip("8.8.8.8"), ip("10.7.7.7")], gate),
+            Duration::from_secs(5),
+        );
+        let known = endpoints.addresses().await;
+        assert!(known.contains(&ip("10.7.7.7")), "{known:?}");
+        assert!(known.contains(&ip("8.8.4.4")), "{known:?}");
+        assert!(
+            !known.contains(&ip("8.8.8.8")),
+            "a shared public address would refuse unrelated brokers: {known:?}"
+        );
+        assert!(endpoints.knows("store.example.com"));
     }
 
     #[tokio::test]

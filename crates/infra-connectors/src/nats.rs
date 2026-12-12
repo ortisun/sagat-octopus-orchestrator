@@ -62,10 +62,15 @@ pub(crate) fn options(credentials: &Credentials) -> Result<ConnectOptions, &'sta
 /// The servers of a connection with the addresses the guard checked for each.
 pub(crate) type Checked = Vec<(Server, Vec<SocketAddr>)>;
 
+/// Reconnection attempts of a consumer before it stops (with the library's delays, about a second).
+const CONSUMER_RECONNECTS: usize = 10;
+
 /// The most addresses of one server name that are dialled (a DNS answer cannot multiply sockets).
 const ADDRESSES_PER_SERVER: usize = 8;
 
-/// Resolves every server once, through the guard: what it returns is all the client may dial.
+/// Resolves every server once, through the guard: what it returns is all the client may dial. A
+/// server that is refused fails the connection; one whose name does not resolve is left out, as
+/// long as another one resolved.
 pub(crate) async fn check<G: BrokerGuard>(
     guard: &G,
     tenant: TenantId,
@@ -74,8 +79,15 @@ pub(crate) async fn check<G: BrokerGuard>(
 ) -> Result<Checked, ResolveFailure> {
     let mut checked = Vec::with_capacity(servers.len());
     for server in servers {
-        let addresses = guard.resolve(tenant, namespace, server).await?;
-        checked.push((server.clone(), addresses));
+        match guard.resolve(tenant, namespace, server).await {
+            Ok(addresses) => checked.push((server.clone(), addresses)),
+            // A name that does not resolve is skipped, as the client skipped it before.
+            Err(ResolveFailure::Network) => {}
+            Err(ResolveFailure::Denied) => return Err(ResolveFailure::Denied),
+        }
+    }
+    if checked.is_empty() {
+        return Err(ResolveFailure::Network);
     }
     Ok(checked)
 }
@@ -118,6 +130,12 @@ pub(crate) fn pin(
         return Err("the NATS servers have no address");
     }
     Ok((options, addresses))
+}
+
+/// The options of a consumer: a lost connection that cannot be had again within a few attempts
+/// ends the consumer, so the supervisor starts it again, through the guard and its current policy.
+pub(crate) fn consumer_options(options: ConnectOptions) -> ConnectOptions {
+    options.max_reconnects(CONSUMER_RECONNECTS)
 }
 
 /// Verifies a server's certificate against the names the tenant configured for the address that
@@ -255,7 +273,7 @@ pub async fn run<R: ConnectorRuntime, G: BrokerGuard>(
             return Stopped::Failed("the NATS server names could not be resolved");
         }
     };
-    let (options, addresses) = match pin(options, &checked) {
+    let (options, addresses) = match pin(consumer_options(options), &checked) {
         Ok(pinned) => pinned,
         Err(why) => return Stopped::Failed(why),
     };
@@ -369,6 +387,57 @@ mod tests {
         Server::parse(text).unwrap()
     }
 
+    /// As [`signed_for`], with a certificate for the first name that expired in 2001.
+    fn signed_with_expired(
+        names: &[&str],
+    ) -> (
+        rustls::RootCertStore,
+        Vec<rustls::pki_types::CertificateDer<'static>>,
+        rustls::pki_types::CertificateDer<'static>,
+    ) {
+        let (ca, ca_key, roots) = authority();
+        let certificates = names
+            .iter()
+            .map(|name| leaf(name, &ca, &ca_key, None))
+            .collect();
+        let expired = leaf(
+            names[0],
+            &ca,
+            &ca_key,
+            // 2000-01-01 to 2001-01-01.
+            Some((
+                time::OffsetDateTime::from_unix_timestamp(946_684_800).unwrap(),
+                time::OffsetDateTime::from_unix_timestamp(978_307_200).unwrap(),
+            )),
+        );
+        (roots, certificates, expired)
+    }
+
+    fn authority() -> (rcgen::Certificate, rcgen::KeyPair, rustls::RootCertStore) {
+        let ca_key = rcgen::KeyPair::generate().unwrap();
+        let mut ca = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
+        ca.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+        let ca = ca.self_signed(&ca_key).unwrap();
+        let mut roots = rustls::RootCertStore::empty();
+        roots.add(ca.der().clone()).unwrap();
+        (ca, ca_key, roots)
+    }
+
+    fn leaf(
+        name: &str,
+        ca: &rcgen::Certificate,
+        ca_key: &rcgen::KeyPair,
+        validity: Option<(time::OffsetDateTime, time::OffsetDateTime)>,
+    ) -> rustls::pki_types::CertificateDer<'static> {
+        let key = rcgen::KeyPair::generate().unwrap();
+        let mut params = rcgen::CertificateParams::new(vec![name.to_owned()]).unwrap();
+        if let Some((not_before, not_after)) = validity {
+            params.not_before = not_before;
+            params.not_after = not_after;
+        }
+        params.signed_by(&key, ca, ca_key).unwrap().der().clone()
+    }
+
     /// A certificate authority, and a certificate it signed for each of `names`.
     fn signed_for(
         names: &[&str],
@@ -401,7 +470,8 @@ mod tests {
     fn a_certificate_is_verified_against_the_name_and_not_the_address_dialled() {
         use rustls::client::danger::ServerCertVerifier as _;
         use rustls::pki_types::{ServerName, UnixTime};
-        let (roots, certificates) = signed_for(&["broker.example.com", "other.example.com"]);
+        let (roots, certificates, expired) =
+            signed_with_expired(&["broker.example.com", "other.example.com"]);
         let dialled: SocketAddr = "203.0.113.7:4222".parse().unwrap();
         let verifier = verifier(
             &[(server("tls://broker.example.com:4222"), vec![dialled])],
@@ -422,6 +492,11 @@ mod tests {
         // So is any certificate at an address the guard did not resolve the name to.
         let stranger = ServerName::from("198.51.100.1".parse::<IpAddr>().unwrap());
         assert!(verify(&certificates[0], &stranger).is_err());
+        // A certificate for the right name from an authority nobody trusts is refused.
+        let (_, foreign) = signed_for(&["broker.example.com"]);
+        assert!(verify(&foreign[0], &address).is_err());
+        // So is one for the right name, from the trusted authority, that has expired.
+        assert!(verify(&expired, &address).is_err());
     }
 
     /// Plays a NATS server for one connection: says INFO (advertising `connect_urls`), waits for
@@ -508,14 +583,89 @@ mod tests {
         drop(serving.await.unwrap());
         tokio::select! {
             _ = advertised.accept() => panic!("the client dialled a server another server advertised"),
-            () = async {
-                while let Some(event) = events.recv().await {
-                    if matches!(event, Event::ClientError(ClientError::MaxReconnects)) {
-                        return;
-                    }
-                }
-            } => {}
+            () = max_reconnects(&mut events) => {}
+            () = tokio::time::sleep(Duration::from_secs(30)) => {
+                panic!("the client neither gave up nor dialled the advertised server");
+            }
         }
+        drop(client);
+    }
+
+    /// Resolves when the client reports it gave up reconnecting.
+    async fn max_reconnects(events: &mut tokio::sync::mpsc::UnboundedReceiver<Event>) {
+        while let Some(event) = events.recv().await {
+            if matches!(event, Event::ClientError(ClientError::MaxReconnects)) {
+                return;
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unresolvable_server_is_skipped_but_a_refused_one_fails_the_connection() {
+        let good: SocketAddr = "203.0.113.7:4222".parse().unwrap();
+        let mut answers = std::collections::HashMap::new();
+        answers.insert("good.example".to_owned(), Ok(vec![good]));
+        answers.insert("gone.example".to_owned(), Err(ResolveFailure::Network));
+        answers.insert("platform.example".to_owned(), Err(ResolveFailure::Denied));
+        let guard = fakes::ByHost(answers);
+        let (tenant, namespace) = (TenantId::generate(), NamespaceId::generate());
+        let checked = check(
+            &guard,
+            tenant,
+            namespace,
+            &[server("gone.example:4222"), server("good.example:4222")],
+        )
+        .await
+        .unwrap();
+        assert_eq!(checked, vec![(server("good.example:4222"), vec![good])]);
+        assert_eq!(
+            check(&guard, tenant, namespace, &[server("gone.example:4222")]).await,
+            Err(ResolveFailure::Network),
+            "at least one server must resolve"
+        );
+        assert_eq!(
+            check(
+                &guard,
+                tenant,
+                namespace,
+                &[server("good.example:4222"), server("platform.example:4222")]
+            )
+            .await,
+            Err(ResolveFailure::Denied),
+            "a refusal fails the connection whatever else resolved"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_consumer_whose_connection_cannot_be_had_again_gives_up() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (events_tx, mut events) = tokio::sync::mpsc::unbounded_channel();
+        let base = ConnectOptions::new().event_callback(move |event| {
+            let events_tx = events_tx.clone();
+            async move {
+                let _ = events_tx.send(event);
+            }
+        });
+        let (options, addresses) = pin(
+            consumer_options(base),
+            &[(
+                server("nats.invalid:4222"),
+                vec![listener.local_addr().unwrap()],
+            )],
+        )
+        .unwrap();
+        let serving = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            handshake(&mut socket, &[]).await;
+            // The server goes away: nothing listens at the checked address any more.
+            drop(listener);
+            socket
+        });
+        let client = options.connect(addresses).await.unwrap();
+        drop(serving.await.unwrap());
+        tokio::time::timeout(Duration::from_secs(30), max_reconnects(&mut events))
+            .await
+            .expect("the consumer kept reconnecting to the pinned address for ever");
         drop(client);
     }
 }

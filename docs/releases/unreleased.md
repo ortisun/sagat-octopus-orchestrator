@@ -9,19 +9,31 @@ Final compatibility, fault, canary, performance and workspace gates remain in th
   name is resolved once, the addresses are checked, and the client dials those addresses; it no longer looks the name up
   a second time (where a changed DNS answer could point it at a private address nobody checked), and it no longer
   follows the other servers a NATS server advertises (`connect_urls`), so a tenant's server cannot send the client to
-  the platform's broker. TLS is still verified against the configured host name.
+  the platform's broker. A server name that does not resolve is skipped when another one does; a refused one fails the
+  connection.
+- TLS to a tenant's NATS server is still verified against the configured host name, but **no SNI is sent** any more:
+  the NATS library takes the TLS name from the address it dials and offers no setting to change it. A tenant NATS
+  endpoint that routes connections by SNI no longer works.
 - NATS over TLS now trusts the Mozilla root bundle compiled into the engine (as Kafka and Redis already did) instead of
   the operating system's store. A tenant NATS server with a certificate from a private authority added to the engine's
-  image no longer verifies.
-- The broker guard refuses the platform's own services whatever a namespace's egress policy allows: the database, the
-  internal NATS or Redis transport, the object store endpoint and the telemetry collector the engine is configured with,
-  by host name and by every address those names resolve to (looked up again every 30 seconds). This applies to NATS,
-  Kafka bootstrap servers, Redis and SQS broker destinations, and to NATS and Kafka connectors. A refusal is audited as
-  `egress.denied` with the code `NOT_ALLOWLISTED`. Webhooks and SQS requests go through the guarded HTTP client, which
-  applies the namespace policy only; it does not know the platform's addresses yet.
+  image no longer verifies. The library still reads the operating system's store on every TLS connection and fails the
+  connection if reading it reports an error, although it no longer trusts it.
+- A NATS consumer whose connection is lost and cannot be had again within ten attempts (about a second) stops, and the
+  supervisor starts it again with its usual pause, checking the current egress policy. A connection that stays up is
+  not checked again.
+- The broker guard refuses the platform's own services whatever a namespace's egress policy allows: the database
+  (including a host given as `?host=`), the internal NATS or Redis transport, the OpenBao secret store, the object store
+  endpoint and the telemetry collector the engine is configured with. They are refused by host name, by literal address
+  (also written inside an IPv6 address, as NAT64 or 6to4), and by the addresses their names resolve to when those are
+  not public (a public address of a hosted service is shared with others, so it is refused by name only). Names are
+  looked up again every 30 seconds in the background; a slow lookup holds no delivery. This applies to NATS and Kafka
+  connectors and to NATS, Kafka and Redis broker destinations. A refusal is audited as `egress.denied` with the code
+  `NOT_ALLOWLISTED`.
 - What remains: addresses the engine is not configured with (the other members of the platform's NATS cluster, a pod
-  address behind a service) are not known to the guard, and a Kafka client still resolves its bootstrap names again and
-  connects to the brokers the cluster advertises, which nobody checks. Restrict the network of the engine as well.
+  address behind a service) are not known to the guard. A Kafka client still resolves its bootstrap names again and
+  connects to the brokers the cluster advertises, which nobody checks. SQS destinations are checked by name only: the
+  HTTP client then resolves the queue host again under the namespace policy, which does not know the platform's
+  addresses, and SQS connectors and webhooks use that HTTP client alone. Restrict the network of the engine as well.
 
 ## Workers: leases no host received are withdrawn (feature 006, ADR-0098)
 
