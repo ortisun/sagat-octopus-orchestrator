@@ -216,9 +216,10 @@ Three things follow from this order.
 
 **Release 0.3.0 holds too much.** The owner decisions of 2026-11-24 put every approved
 feature in 0.3.0. Sixteen pull requests for it are open, fourteen of them drafts, and the
-release branch is more than a thousand commits behind `develop`. Releasing items 1 to 3 as
-0.3.0, items 4 and 5 as 0.4.0 and items 6 to 8 as 0.5.0 would put a usable release in front
-of evaluators months earlier. That is a decision for the owner.
+release branch is more than a thousand commits behind `develop`. Shipping on a train every six
+weeks, starting with what `develop` already holds, would put a usable release in front of
+evaluators months earlier. [The roadmap](roadmap.md#the-proposed-versions) lays out such a plan
+up to 1.0; adopting it is a decision for the owner.
 
 **Do not chase every feature of both.** Temporal shipped twelve notable things in 2026 and
 Windmill releases more than once a day. Matching both lists is not possible for this team.
