@@ -18,10 +18,12 @@ Final compatibility, fault, canary, performance and workspace gates remain in th
   the operating system's store. A tenant NATS server with a certificate from a private authority added to the engine's
   image no longer verifies. The library still reads the operating system's store on every TLS connection and fails the
   connection if reading it reports an error, although it no longer trusts it.
-- A running NATS consumer is checked again through the egress guard on every reconnection and every minute. It stops,
-  and the supervisor starts it again with its usual pause, when the namespace's policy no longer allows its servers or
-  a server no longer resolves to the addresses that were dialled; a server that only failed to resolve is tried again
-  at the next check. A consumer whose connection is lost and cannot be had again within ten attempts also stops: about
+- A running NATS consumer is checked again through the egress guard on its reconnections (at most once a second, however
+  often it reconnects) and every minute. The addresses it is connected to are judged again as they are, without a DNS
+  lookup, against the namespace's current policy and the platform's addresses; then its server names are resolved
+  again. It stops, and the supervisor starts it again with its usual pause, when the policy no longer allows its server
+  names or an address it dialled, or when a server now resolves elsewhere. A server name that stops resolving is not by
+  itself a reason to stop, since the addresses in use are still judged. A consumer whose connection is lost and cannot be had again within ten attempts also stops: about
   a second against an address that refuses connections, up to about a minute against one that drops them (each attempt
   may wait the five-second connection timeout).
 - The broker guard refuses the platform's own services whatever a namespace's egress policy allows: the database
@@ -31,10 +33,12 @@ Final compatibility, fault, canary, performance and workspace gates remain in th
   resolved to. The names are looked up every 30 seconds in the background, and each answer replaces the previous one; a
   slow lookup holds no delivery. This applies to NATS and Kafka connectors and to NATS, Kafka and Redis broker
   destinations. A refusal is audited as `egress.denied` with the code `NOT_ALLOWLISTED`.
-- **Until every one of those names has resolved** (for up to three seconds at startup, and for as long as one of them
-  cannot be resolved), a broker connection to an address that is not public is refused as a retryable network failure,
-  because it may be one of the platform's: deliveries are retried and consumers start again later. A misconfigured
-  platform host name that never resolves therefore stops every connection to private addresses; fix the configuration.
+- **Until every one of those names has resolved once** (up to three seconds at startup, and for as long as a name has
+  never resolved), a broker connection to an address that is not public is refused as a retryable network failure,
+  because it may be one of the platform's: deliveries are retried and consumers start again later. A name that resolved
+  once and later fails keeps its last answer, which stays refused. A misconfigured platform host name that never
+  resolves therefore stops every connection to private addresses: the engine logs the host and sets the gauge
+  `connector_guard_platform_hosts_unresolved`; fix the configuration.
 - A public endpoint the platform shares with other services (a hosted object store, a hosted telemetry collector)
   refuses every tenant broker that resolves to the same address, for as long as the platform is configured with it.
 - The addresses of RFC 8215's local-use NAT64 prefix `64:ff9b:1::/48` are never reached, whatever a policy allows. An

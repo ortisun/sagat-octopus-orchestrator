@@ -32,9 +32,11 @@
 //! - SQS. A destination's queue host is checked here by name, then the guarded HTTP client resolves
 //!   it again under the namespace policy only, which does not know the platform's addresses; an SQS
 //!   connector never comes here at all. Webhooks are the same: the HTTP client alone decides.
-//! - A running NATS consumer is checked again through the guard on every reconnection and every
-//!   minute, and stops when it is refused or its names moved; between two checks a narrowed policy
-//!   is not yet applied.
+//! - A running NATS consumer is checked again on its reconnections (at most once a second) and every
+//!   minute: the addresses it dialled are judged again as they are ([`BrokerGuard::admits`], no
+//!   lookup), then its names are resolved again. It stops when one is refused or its names moved; a
+//!   name that stops resolving is not by itself a reason. Between two checks a narrowed policy is
+//!   not yet applied.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -68,6 +70,19 @@ pub trait BrokerGuard: Send + Sync {
         _namespace: NamespaceId,
         _server: &Server,
     ) -> impl Future<Output = Result<Vec<SocketAddr>, ResolveFailure>> + Send {
+        async { Err(ResolveFailure::Denied) }
+    }
+
+    /// Whether `addresses`, dialled earlier for `server`, may still be connected to: judged as they
+    /// are, with no lookup (a tenant's DNS cannot make the answer fail). Custom guards fail closed
+    /// unless they implement it.
+    fn admits(
+        &self,
+        _tenant: TenantId,
+        _namespace: NamespaceId,
+        _server: &Server,
+        _addresses: &[SocketAddr],
+    ) -> impl Future<Output = Result<(), ResolveFailure>> + Send {
         async { Err(ResolveFailure::Denied) }
     }
 
@@ -133,6 +148,8 @@ struct Endpoints {
     refresh_every: Duration,
     /// How long after an incomplete refresh the names are looked up again.
     retry: Duration,
+    /// When a check last said it waits for the platform's addresses (said at most once a minute).
+    warned: std::sync::Mutex<Option<tokio::time::Instant>>,
 }
 
 /// What a check knows of the platform's addresses.
@@ -218,6 +235,7 @@ impl PlatformEndpoints {
             first_wait,
             refresh_every: PLATFORM_REFRESH,
             retry: PLATFORM_RETRY,
+            warned: std::sync::Mutex::new(None),
         }))
     }
 
@@ -234,6 +252,22 @@ impl PlatformEndpoints {
         match host.parse::<IpAddr>() {
             Ok(address) => self.0.addresses.contains(&unwrap_embedded(address)),
             Err(_) => self.0.names.contains(&host),
+        }
+    }
+
+    /// Says, at most once a minute, that destinations that are not public wait for the platform's
+    /// own addresses.
+    fn warn_waiting(&self) {
+        let mut warned = self
+            .0
+            .warned
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if warned.is_none_or(|at| at.elapsed() >= Duration::from_secs(60)) {
+            *warned = Some(tokio::time::Instant::now());
+            tracing::warn!(
+                "destinations that are not public wait until the platform's own addresses are known"
+            );
         }
     }
 
@@ -333,10 +367,13 @@ async fn refresh(endpoints: Arc<Endpoints>) {
         })
         .collect();
     let mut every_name = true;
+    let mut unresolved: u32 = 0;
     while let Some((name, found)) = answers.next().await {
         if found.is_empty() {
             // The name itself is still refused; its last answer stays refused.
-            tracing::warn!("a host of the platform's own services could not be resolved");
+            // The configured host is named for the operator; it never reaches a tenant or the audit.
+            tracing::warn!(host = %name, "a host of the platform's own services could not be resolved");
+            unresolved += 1;
             every_name = false;
             continue;
         }
@@ -345,6 +382,7 @@ async fn refresh(endpoints: Arc<Endpoints>) {
         found.dedup();
         lock(&endpoints.resolved).by_name.insert(name, found);
     }
+    metrics::gauge!("connector_guard_platform_hosts_unresolved").set(f64::from(unresolved));
     ending.complete = every_name;
 }
 
@@ -445,6 +483,53 @@ impl<S: EgressStore> BrokerGuard for PolicyGuard<S> {
         namespace: NamespaceId,
         server: &Server,
     ) -> Result<Vec<SocketAddr>, ResolveFailure> {
+        let policy = self.name_allowed(tenant, namespace, server).await?;
+        let addresses: Vec<_> = tokio::net::lookup_host((server.host(), server.port()))
+            .await
+            .map_err(|_| ResolveFailure::Network)?
+            .collect();
+        if addresses.is_empty() {
+            return Err(ResolveFailure::Network);
+        }
+        let platform = self.platform.view().await;
+        self.addresses_allowed(tenant, namespace, server, &policy, &addresses, &platform)
+            .await?;
+        // While the platform's own addresses are not all known, an address that is not public may
+        // be one of them: the connection waits for them (a retryable failure).
+        if !platform.complete
+            && addresses
+                .iter()
+                .any(|a| sagat_domain::egress::classify(unwrap_embedded(a.ip())).is_some())
+        {
+            self.platform.warn_waiting();
+            return Err(ResolveFailure::Network);
+        }
+        Ok(addresses)
+    }
+
+    async fn admits(
+        &self,
+        tenant: TenantId,
+        namespace: NamespaceId,
+        server: &Server,
+        addresses: &[SocketAddr],
+    ) -> Result<(), ResolveFailure> {
+        let policy = self.name_allowed(tenant, namespace, server).await?;
+        let platform = self.platform.view().await;
+        self.addresses_allowed(tenant, namespace, server, &policy, addresses, &platform)
+            .await
+    }
+}
+
+impl<S: EgressStore> PolicyGuard<S> {
+    /// The namespace's policy, once it allows the server's name, port and scheme and the name is
+    /// not one of the platform's.
+    async fn name_allowed(
+        &self,
+        tenant: TenantId,
+        namespace: NamespaceId,
+        server: &Server,
+    ) -> Result<sagat_domain::egress::EgressPolicy, ResolveFailure> {
         let policy = self
             .egress
             .policy_for(tenant, namespace)
@@ -468,15 +553,21 @@ impl<S: EgressStore> BrokerGuard for PolicyGuard<S> {
                 .await;
             return Err(ResolveFailure::Denied);
         }
-        let addresses: Vec<_> = tokio::net::lookup_host((server.host(), server.port()))
-            .await
-            .map_err(|_| ResolveFailure::Network)?
-            .collect();
-        if addresses.is_empty() {
-            return Err(ResolveFailure::Network);
-        }
-        let platform = self.platform.view().await;
-        for address in &addresses {
+        Ok(policy)
+    }
+
+    /// Refuses, with an audit record, the first address the policy does not allow or that is the
+    /// platform's.
+    async fn addresses_allowed(
+        &self,
+        tenant: TenantId,
+        namespace: NamespaceId,
+        server: &Server,
+        policy: &sagat_domain::egress::EgressPolicy,
+        addresses: &[SocketAddr],
+        platform: &Platform,
+    ) -> Result<(), ResolveFailure> {
+        for address in addresses {
             let denial = match policy.check_address(address.ip()) {
                 Err(denial) => Some(denial),
                 Ok(()) if platform.contains(address.ip()) => Some(Denial::NotAllowlisted),
@@ -489,19 +580,7 @@ impl<S: EgressStore> BrokerGuard for PolicyGuard<S> {
                 return Err(ResolveFailure::Denied);
             }
         }
-        // While the platform's own addresses are not all known, an address that is not public may
-        // be one of them: the connection waits for them (a retryable failure).
-        if !platform.complete
-            && addresses
-                .iter()
-                .any(|a| sagat_domain::egress::classify(unwrap_embedded(a.ip())).is_some())
-        {
-            tracing::warn!(
-                "a destination that is not public waits until the platform's own addresses are known"
-            );
-            return Err(ResolveFailure::Network);
-        }
-        Ok(addresses)
+        Ok(())
     }
 }
 
@@ -524,6 +603,16 @@ impl BrokerGuard for Unguarded {
             .await
             .map(Iterator::collect)
             .map_err(|_| ResolveFailure::Network)
+    }
+
+    async fn admits(
+        &self,
+        _: TenantId,
+        _: NamespaceId,
+        _: &Server,
+        _: &[SocketAddr],
+    ) -> Result<(), ResolveFailure> {
+        Ok(())
     }
 
     async fn permits(&self, _: TenantId, _: NamespaceId, _: &[Server]) -> bool {
@@ -549,20 +638,21 @@ pub(crate) mod fakes {
     /// One policy for every namespace; the refusals it was told about, by code.
     #[derive(Clone, Default)]
     pub struct Store {
-        pub policy: Option<StoredPolicy>,
+        /// Shared, so a test can change the policy under a running guard.
+        pub policy: Arc<Mutex<Option<StoredPolicy>>>,
         pub denials: Arc<Mutex<Vec<String>>>,
     }
 
     impl Store {
         pub fn allowing(rules: &[&str], ports: &[u16]) -> Self {
             Self {
-                policy: Some(StoredPolicy {
+                policy: Arc::new(Mutex::new(Some(StoredPolicy {
                     rules: rules.iter().map(|r| (*r).to_owned()).collect(),
                     ports: ports.to_vec(),
                     allow_http: true,
                     updated_by: "test".to_owned(),
                     updated_at: time::OffsetDateTime::UNIX_EPOCH,
-                }),
+                }))),
                 denials: Arc::default(),
             }
         }
@@ -591,7 +681,7 @@ pub(crate) mod fakes {
             _: TenantId,
             _: NamespaceId,
         ) -> Result<Option<StoredPolicy>, StoreError> {
-            Ok(self.policy.clone())
+            Ok(self.policy.lock().unwrap().clone())
         }
         async fn put_egress_policy(
             &self,
@@ -631,6 +721,48 @@ pub(crate) mod fakes {
                 .unwrap_or(Err(ResolveFailure::Network))
         }
 
+        async fn admits(
+            &self,
+            _: TenantId,
+            _: NamespaceId,
+            _: &Server,
+            _: &[SocketAddr],
+        ) -> Result<(), ResolveFailure> {
+            Ok(())
+        }
+
+        async fn permits(&self, _: TenantId, _: NamespaceId, _: &[Server]) -> bool {
+            true
+        }
+    }
+
+    /// Answers every resolution with `addresses` and counts them.
+    pub struct Counting {
+        pub addresses: Vec<SocketAddr>,
+        pub calls: std::sync::atomic::AtomicUsize,
+    }
+
+    impl BrokerGuard for Counting {
+        async fn resolve(
+            &self,
+            _: TenantId,
+            _: NamespaceId,
+            _: &Server,
+        ) -> Result<Vec<SocketAddr>, ResolveFailure> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(self.addresses.clone())
+        }
+
+        async fn admits(
+            &self,
+            _: TenantId,
+            _: NamespaceId,
+            _: &Server,
+            _: &[SocketAddr],
+        ) -> Result<(), ResolveFailure> {
+            Ok(())
+        }
+
         async fn permits(&self, _: TenantId, _: NamespaceId, _: &[Server]) -> bool {
             true
         }
@@ -666,6 +798,16 @@ pub(crate) mod fakes {
             }
         }
 
+        async fn admits(
+            &self,
+            _: TenantId,
+            _: NamespaceId,
+            _: &Server,
+            _: &[SocketAddr],
+        ) -> Result<(), ResolveFailure> {
+            Err(ResolveFailure::Denied)
+        }
+
         async fn permits(&self, _: TenantId, _: NamespaceId, _: &[Server]) -> bool {
             false
         }
@@ -684,6 +826,16 @@ pub(crate) mod fakes {
             _: &Server,
         ) -> Result<Vec<SocketAddr>, ResolveFailure> {
             Ok(self.0.clone())
+        }
+
+        async fn admits(
+            &self,
+            _: TenantId,
+            _: NamespaceId,
+            _: &Server,
+            _: &[SocketAddr],
+        ) -> Result<(), ResolveFailure> {
+            Ok(())
         }
 
         async fn permits(&self, _: TenantId, _: NamespaceId, _: &[Server]) -> bool {
