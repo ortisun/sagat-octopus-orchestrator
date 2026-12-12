@@ -296,10 +296,14 @@ pub struct Options {
     /// The ceiling hand-backs are judged by; this build's own by default (ADR-0099 decision 9). A test of the honoured
     /// hand-back raises it to 8 with the stored minor of its session.
     pub hand_back_ceiling: u32,
-    /// `SAGAT_STEP_LOGS_ENABLED` (design 041, P2; on by default, as in production): copied into `worker`'s
+    /// `SAGAT_STEP_LOGS_ENABLED` (design 041, P2; off by default, as in production): copied into `worker`'s
     /// `step_logs_enabled`, which the registration policy reads, and given to the ingest, so that the two cannot
     /// disagree.
     pub step_logs_enabled: bool,
+    /// Whether the worker API offers protocol 1.7 (step logs). No production build does until the carry of a final
+    /// report is read (`sagat_application::worker::PROTOCOL_MINOR`); the step-log suites turn it on with
+    /// [`Options::step_logs`].
+    pub step_log_protocol: bool,
     /// `SAGAT_STEP_LOGS_TENANT_CALLS` (design 041, P3): the batches of one tenant at once; the engine's default (7),
     /// at most `grpc.max_log_calls`, as the engine caps it.
     pub step_log_tenant_calls: usize,
@@ -350,9 +354,23 @@ impl Default for Options {
             commit_probe: None,
             new_withdrawals: true,
             hand_back_ceiling: sagat_application::worker::PROTOCOL_MINOR,
-            step_logs_enabled: true,
+            step_logs_enabled: false,
+            step_log_protocol: false,
             step_log_tenant_calls: sagat_api_grpc::DEFAULT_STEP_LOG_TENANT_CALLS,
             step_logs_served: true,
+        }
+    }
+}
+
+impl Options {
+    /// The defaults with step logs as a build that reads the carry will serve them: protocol 1.7 offered and capture
+    /// on. Only the step-log suites use it.
+    #[must_use]
+    pub fn step_logs() -> Self {
+        Self {
+            step_logs_enabled: true,
+            step_log_protocol: true,
+            ..Self::default()
         }
     }
 }
@@ -675,6 +693,9 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
     workers = workers
         .with_new_withdrawals(options.new_withdrawals)
         .with_hand_back_ceiling(options.hand_back_ceiling);
+    if options.step_log_protocol {
+        workers = workers.with_step_log_protocol();
+    }
     let mut grpc = WorkerGrpc::new(exec.clone(), workers);
     if let Some(probe) = &options.delivery_probe {
         grpc = grpc.with_delivery_probe(Arc::clone(probe));

@@ -67,13 +67,17 @@ use sagat_domain::blobs::BlobId;
 use sagat_domain::quota::QuotaResource;
 use sagat_domain::secrets::{SecretCipher, SecretName, SecretValue};
 
-/// The newest minor version of worker protocol 1 this server speaks. Every minor version adds fields
+/// The newest minor version of worker protocol 1 this build offers. Every minor version adds fields
 /// and calls and removes none, so a worker of any minor version of protocol 1 can be served
 /// (`negotiate_protocol`). 1.1 added the step identity to `Heartbeat`, 1.2 `task_kind` and
 /// `ResolveSecrets`; 1.3 streaming blobs; 1.4 bounded task streams; 1.5 scoped execution identity;
-/// 1.6 managed database capabilities (the combined protocol: a 1.6 session also speaks 1.5); 1.7 step logs
-/// (`AppendStepLogs`, `StepLogPolicy` and a report's `StepLogCarry`, design 041).
-pub const PROTOCOL_MINOR: u32 = 7;
+/// 1.6 managed database capabilities (the combined protocol: a 1.6 session also speaks 1.5).
+///
+/// 1.7, step logs (`AppendStepLogs`, `StepLogPolicy` and a report's `StepLogCarry`, design 041), is defined and its
+/// ingest is built, but it is not offered: nothing reads the carry of a final report yet (Task 041-36), so a 1.7 worker
+/// would lose the end of each step's log, and a release would freeze a minor whose meaning may still change. Only a
+/// test may offer it (`WorkerService::with_step_log_protocol`).
+pub const PROTOCOL_MINOR: u32 = 6;
 /// The newest minor a storage adapter may negotiate before it proves scoped claim and report.
 pub const ROOT_PROTOCOL_MINOR: u32 = 4;
 /// Scoped execution identity is allocated to worker protocol 1.5. A store must explicitly declare
@@ -85,6 +89,13 @@ pub const DATABASE_PROTOCOL_MINOR: u32 = 6;
 /// `StepLogPolicy` of a registration and the `StepLogCarry` of a report. A batch is stored only for a session
 /// accepted at this minor or later.
 pub const STEP_LOG_PROTOCOL_MINOR: u32 = 7;
+
+// Offering 1.7 before the carry of a final report is read would lose records and freeze an unfinished minor. The step
+// that builds the reader (Task 041-36) removes this check and raises `PROTOCOL_MINOR`.
+const _: () = assert!(
+    PROTOCOL_MINOR < STEP_LOG_PROTOCOL_MINOR,
+    "read the StepLogCarry of a final report (Task 041-36) before this build offers worker protocol 1.7"
+);
 
 /// The newest minor this session may negotiate. Scoped identity (1.5) needs a store that proves the
 /// scoped claim and report path; the managed database minor (1.6) is a superset of 1.5 for ordinary
@@ -247,7 +258,9 @@ impl Default for WorkerSettings {
             lease_ttl: Duration::from_secs(30),
             session_ttl: Duration::from_secs(3600),
             idle_retry: Duration::from_millis(500),
-            step_logs_enabled: true,
+            // Off until a reader of what is stored exists (the read, tail and delete routes of design 041), so that
+            // no personal data is kept that nobody can read or erase.
+            step_logs_enabled: false,
         }
     }
 }
@@ -683,6 +696,8 @@ pub struct WorkerService<S, C, E, R> {
     lease_withdrawal_disabled: bool,
     /// The highest session minor a hand-back is judged by: this build's own ceiling (ADR-0099 decision 9).
     hand_back_ceiling: u32,
+    /// Whether this service offers 1.7 on a store that proves the step-log storage: only a test does.
+    step_log_protocol: bool,
 }
 
 impl<S, C, E, R> std::fmt::Debug for WorkerService<S, C, E, R> {
@@ -769,7 +784,17 @@ where
             capability_gate: None,
             lease_withdrawal_disabled: false,
             hand_back_ceiling: PROTOCOL_MINOR,
+            step_log_protocol: false,
         }
+    }
+
+    /// Lets a test offer worker protocol 1.7 on a store that proves the step-log storage, as a build that reads the
+    /// carry of a final report will. Production never offers it (see [`PROTOCOL_MINOR`]).
+    #[cfg(feature = "test-support")]
+    #[must_use]
+    pub const fn with_step_log_protocol(mut self) -> Self {
+        self.step_log_protocol = true;
+        self
     }
 
     /// Enables the bounded ChildRoot lease prerequisite for a gated runtime/test harness.
@@ -859,7 +884,7 @@ where
             principal.role(),
             self.store.supports_scoped_worker_protocol(),
             self.store.supports_database_worker_protocol(),
-            self.store.supports_step_log_protocol(),
+            self.step_log_protocol && self.store.supports_step_log_protocol(),
         );
         let Some((accepted_protocol_version, accepted_protocol_minor)) =
             negotiate_protocol_details(&capabilities.protocol_version, server_minor)
@@ -3322,12 +3347,20 @@ mod tests {
         }
     }
 
+    /// No build offers 1.7 before the carry of a final report is read: the newest minor offered is the managed
+    /// database minor, and step-log capture is off unless the deployment turns it on.
+    #[test]
+    fn this_build_offers_no_minor_above_six_and_captures_no_step_log_by_default() {
+        assert_eq!(PROTOCOL_MINOR, super::DATABASE_PROTOCOL_MINOR);
+        assert_eq!(negotiate_protocol("1.9").as_deref(), Some("1.6"));
+        assert!(!super::WorkerSettings::default().step_logs_enabled);
+    }
+
     /// Design 041 section 1: 1.7 needs the three proofs (scoped, database and step logs) and is an ordinary worker's;
     /// the database runner and the script runner keep 1.6, since the ingest refuses their batches (P1).
     #[test]
     fn step_logs_raise_the_ceiling_to_seven_for_an_ordinary_worker_only() {
         use sagat_domain::identity::Role;
-        assert_eq!(PROTOCOL_MINOR, 7);
         assert_eq!(super::STEP_LOG_PROTOCOL_MINOR, 7);
         for role in [Role::Worker, Role::Admin, Role::Developer, Role::Operator] {
             assert_eq!(

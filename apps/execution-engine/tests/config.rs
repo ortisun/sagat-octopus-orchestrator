@@ -521,11 +521,14 @@ fn the_step_log_admission_defaults_follow_the_database_pool() {
     }
 }
 
-/// `SAGAT_STEP_LOGS_ENABLED` (design 041 section 10): on by default; an explicit false turns capture off for the
-/// registration policy and the ingest, which read the one value of the worker settings.
+/// `SAGAT_STEP_LOGS_ENABLED` (design 041 section 10): off by default until what is stored can be read and erased; an
+/// explicit true turns capture on for the registration policy and the ingest, which read the one value of the worker
+/// settings.
 #[test]
-fn step_logs_are_captured_by_default_and_an_explicit_false_turns_them_off() {
-    assert!(parse(&[]).expect("config").worker.step_logs_enabled);
+fn step_logs_are_not_captured_by_default_and_an_explicit_true_turns_them_on() {
+    assert!(!parse(&[]).expect("config").worker.step_logs_enabled);
+    let on = parse(&[("SAGAT_STEP_LOGS_ENABLED", "true")]).expect("config");
+    assert!(on.worker.step_logs_enabled);
     let off = parse(&[("SAGAT_STEP_LOGS_ENABLED", "false")]).expect("config");
     assert!(!off.worker.step_logs_enabled);
     assert!(
