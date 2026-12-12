@@ -13,9 +13,9 @@ for (const consumer of consumers) {
     const entry = fromConsumer.resolve('minimatch');
     const metadata = fromConsumer('minimatch/package.json');
     assert.equal(metadata.name, 'minimatch');
-    assert.equal(metadata.version, '11.0.1+sagat.1');
+    assert.equal(metadata.version, '11.0.10+sagat.1');
     const fromBridge = createRequire(entry);
-    assert.equal(fromBridge('minimatch-upstream/package.json').version, '11.0.1');
+    assert.equal(fromBridge('minimatch-upstream/package.json').version, '11.0.10');
     const match = fromConsumer('minimatch');
     assert.equal(typeof match, 'function');
     assert.equal(match.minimatch, match);
@@ -45,9 +45,16 @@ test('optimization level 2 bounds globparts amplification in the actual installe
   const result = spawnSync(process.execPath, ['--max-old-space-size=96', '-e', `
     const assert = require('node:assert/strict');
     const { Minimatch } = require(${JSON.stringify(entry)});
+    // A pattern whose expansion explodes is bounded: minimatch up to 11.0.9 capped it at braceExpandMax patterns,
+    // and from 11.0.10 (the fix of GHSA-c859-jr93-m5j4) it refuses it with a RangeError. Either is bounded; running
+    // out of memory or time in this child is not.
     const pattern = Array(8).fill('**/../a/b').join('/');
-    const parsed = new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 64 });
-    assert.equal(parsed.set.length, 64);
+    try {
+      const parsed = new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 64 });
+      assert.ok(parsed.set.length <= 64, 'at most braceExpandMax patterns');
+    } catch (error) {
+      assert.ok(error instanceof RangeError && /too many patterns/.test(error.message), String(error));
+    }
     const simple = new Minimatch('**/../a/b/**/../c/d', { optimizationLevel: 2 });
     assert.equal(simple.match('../a/b/../c/d'), true);
     assert.equal(simple.match('x/a/b/y/c/d'), true);
