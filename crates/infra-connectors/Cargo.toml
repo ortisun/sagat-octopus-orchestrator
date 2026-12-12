@@ -40,4 +40,5 @@ uuid.workspace = true
 webpki-roots = "1"
 
 [dev-dependencies]
+rcgen = "0.13"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "io-util", "net"] }

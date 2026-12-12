@@ -905,6 +905,7 @@ async fn a_password_is_not_sent_over_a_connection_without_tls() {
             Duration::from_secs(10),
             sagat_infra_connectors::nats::run(
                 Arc::new(ingest(&w, &nats)),
+                &sagat_infra_connectors::guard::Unguarded,
                 Credentials::parse(document).expect("credentials"),
                 stop.clone(),
             ),

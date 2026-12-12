@@ -256,12 +256,15 @@ pub async fn serve(
         .with_run_inputs(Arc::clone(&run_inputs))
         .with_cron(Arc::new(sagat_infra_ir::cron::CronCalendar)),
     );
+    // No connector or broker destination of a tenant may reach the platform's own services,
+    // whatever its namespace's egress policy allows.
+    let platform = platform_endpoints(config, engine);
     // Anonymous broker destinations must run without a secret backend. The default reader
     // fails closed only when an attempt actually requires unavailable signing/authentication.
     let deliveries: Arc<EngineDeliveries> = Arc::new(DeliveryWorker::with_broker_reader(
         store.clone(),
         sagat_infra_connectors::webhook::GuardedSender::new(store.clone()),
-        sagat_infra_connectors::publish::Publisher::new(store.clone()),
+        sagat_infra_connectors::publish::Publisher::new(store.clone(), platform.clone()),
         SystemEntropy,
         secret_reader.clone(),
         engine.deliveries,
@@ -271,7 +274,7 @@ pub async fn serve(
         Arc::new(
             sagat_infra_connectors::supervisor::Supervisor::with_reader(
                 Arc::new(store.clone()),
-                sagat_infra_connectors::guard::PolicyGuard::new(store.clone()),
+                sagat_infra_connectors::guard::PolicyGuard::new(store.clone(), platform),
                 sagat_infra_connectors::webhook::Clients::new(store.clone()),
                 secret_reader.clone(),
                 Arc::new(JsonEvaluator),
@@ -899,6 +902,35 @@ pub async fn serve(
     outcome
 }
 
+/// The platform's own services this process is configured with: its database, its internal
+/// transport, its secret store, its object store and its telemetry collector. The broker guard
+/// refuses them.
+fn platform_endpoints(
+    config: &Config,
+    engine: &EngineConfig,
+) -> sagat_infra_connectors::guard::PlatformEndpoints {
+    use sagat_infra_blobstore::BlobStoreConfig;
+    let blob = engine.blobs.as_ref().and_then(|blobs| match &blobs.store {
+        BlobStoreConfig::S3(s3) => s3.endpoint.clone(),
+        BlobStoreConfig::R2(r2) => Some(r2.endpoint()),
+        _ => None,
+    });
+    let otlp = engine.telemetry.otlp.as_ref();
+    let urls = [
+        Some(config.database.url.as_str()),
+        engine.nats.as_ref().map(|nats| nats.url.as_str()),
+        engine.openbao.as_ref().map(|openbao| openbao.address()),
+        blob.as_deref(),
+        otlp.map(|otlp| otlp.endpoint.as_str()),
+        otlp.and_then(|otlp| otlp.logs_endpoint.as_deref()),
+        otlp.and_then(|otlp| otlp.metrics_endpoint.as_deref()),
+    ];
+    sagat_infra_connectors::guard::PlatformEndpoints::from_config(
+        urls.into_iter().flatten(),
+        engine.redis.as_ref(),
+    )
+}
+
 /// How long the worker API may wait for its claims and withdrawals after the stop (decision D006-036): the shutdown's grace
 /// less what has passed since the stop and a margin of one second, so that the supervisor never aborts the wait.
 fn drain_bound(stop_seen: Option<tokio::time::Instant>) -> Duration {
@@ -1017,5 +1049,47 @@ mod drain_tests {
                 "{passed} s after the stop"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod platform_tests {
+    use super::*;
+
+    /// The broker guard is given the services this process is configured with (finding 7 of the
+    /// review of the pinned connector addresses).
+    #[test]
+    fn the_guard_is_given_the_platforms_own_services() {
+        let values = [
+            ("SAGAT_ENV", "dev"),
+            (
+                "DATABASE_URL",
+                "postgres://sagat@db.platform:5432/sagat?host=db-replica.platform",
+            ),
+            ("SAGAT_OIDC_ISSUER", "https://idp.example/"),
+            ("SAGAT_OIDC_AUDIENCE", "sagat"),
+            ("SAGAT_OIDC_JWKS_URI", "https://idp.example/jwks.json"),
+            ("SAGAT_NATS_URL", "nats://nats.platform:4222"),
+            ("SAGAT_OPENBAO_ADDRESS", "https://bao.platform:8200"),
+            ("SAGAT_OPENBAO_TOKEN_FILE", "/run/secrets/openbao-token"),
+        ];
+        let get = |name: &str| {
+            values
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| (*value).to_owned())
+        };
+        let config = Config::from_lookup(&get).expect("config");
+        let engine = EngineConfig::from_lookup(&get, config.environment).expect("engine config");
+        let platform = platform_endpoints(&config, &engine);
+        for host in [
+            "db.platform",
+            "db-replica.platform",
+            "nats.platform",
+            "bao.platform",
+        ] {
+            assert!(platform.knows(host), "{host} is the platform's");
+        }
+        assert!(!platform.knows("broker.tenant.example"));
     }
 }

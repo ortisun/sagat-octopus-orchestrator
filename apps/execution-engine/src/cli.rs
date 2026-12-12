@@ -70,7 +70,7 @@ ENVIRONMENT (serve):
     SAGAT_GRPC_MAX_LOG_CALLS          AppendStepLogs calls running at once, apart from the others; more
                                       than half the pool is refused [half of SAGAT_DB_MAX_CONNECTIONS, at least 1]
     SAGAT_STEP_LOGS_ENABLED           capture step logs: off, workers are told capture is off and every
-                                      batch is answered STOP_CAPTURE [true]
+                                      batch is answered STOP_CAPTURE [false]
     SAGAT_STEP_LOGS_TENANT_CALLS      step-log batches of one tenant at once; at most the cap above [7]
     SAGAT_GRPC_TLS_CERT_FILE / _KEY_FILE   serve the worker API over TLS (PEM files)
     SAGAT_GRPC_TLS_CLIENT_CA_FILE     also require client certificates signed by this CA (mTLS)
