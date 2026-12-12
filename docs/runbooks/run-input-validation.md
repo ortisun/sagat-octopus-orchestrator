@@ -82,8 +82,11 @@ When every caller and schema is fixed:
 1. Restart every engine and control plane in `enforce` (unset the variable).
 2. Record the requirement `run-input-validation-v1` for `CONTROL_PLANE` and `EXECUTION_ENGINE` through the instance
    registry ([instance-registry](instance-registry.md)). Recording is refused while any live replica lacks the capability,
-   that is, while one runs in `report` or is a 0.2.x binary (Architecture decision 0082 decision 2).
-3. From then on a process started in `report`, or a 0.2.x binary, stays up with its gate closed.
+   that is, while one runs in `report` or is a 0.2.x binary (Architecture decision 0082 decision 2). **No command of this
+   release records it**: `control-plane capability-activate` accepts only the lease-withdrawal capabilities. Until one
+   exists, leave it unrecorded. Each process in `enforce` still refuses invalid input; what is missing is the guard that
+   keeps a process started in `report`, or a 0.2.x binary, from serving.
+3. Once it is recorded, a process started in `report`, or a 0.2.x binary, stays up with its gate closed.
 
 Going back to `report`: remove the requirement first, then restart in `report`.
 

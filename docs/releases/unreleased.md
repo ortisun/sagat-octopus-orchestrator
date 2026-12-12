@@ -21,13 +21,14 @@ Every statement below was checked against the code of `develop` at `762d69627` o
 |---|---|---|
 | Uncertain external effects wait for a person (feature 037) | on, **breaking** | none |
 | Every run input is checked against its schema (design 043) | on, **breaking** | `SAGAT_RUN_INPUT_VALIDATION=enforce` |
+| Every control plane and engine registers in the instance registry before it serves (feature 018) | on, **breaking** | none |
 | Capability calls refused while the instance registry is silent (feature 006) | on, **breaking** | none |
 | Tenant broker connections pinned to checked addresses | on, **breaking** for SNI and private certificate authorities | none |
 | Schedules (feature 018) | on | `SAGAT_SCHEDULES_ENABLED=true` |
 | Automatic handover of the cron triggers (feature 018) | on | `SAGAT_SCHEDULES_AUTO_HANDOVER=true`, Helm `schedules.autoHandover.enabled: true` |
 | Business ids, start delay, signal-with-start and update-with-start (feature 018) | on | none |
 | Reset of a run to a point (feature 018) | routes served | reapply `SAGAT_RESET_REAPPLY_ENABLED=false`, cancel of an open source `SAGAT_RESET_CANCEL_SOURCE_ENABLED=false` |
-| Batch operations (feature 018) | off, routes not mounted | `SAGAT_BATCHES_ENABLED=false` |
+| Batch operations (feature 018) | off | `SAGAT_BATCHES_ENABLED=false` on the control plane (routes) and the engine (jobs) |
 | Root collections and loops (feature 014) | on | none |
 | Collection operators (design 042) | off | `SAGAT_COLLECTION_OPERATORS_ENABLED=false` |
 | Redis Streams as the hint transport (feature 033) | opt-in | `SAGAT_EVENT_TRANSPORT` (NATS when unset and `SAGAT_NATS_URL` is set); Redis callbacks `SAGAT_REDIS_CALLBACKS_ENABLED=false` |
@@ -45,14 +46,13 @@ The server still offers worker protocol 1.6, as 0.2.0 did. The six SDKs offer 1.
    [Details](#uncertain-external-effects-wait-for-a-person-feature-037).
 2. **A run input the schema of its version refuses is `422`**, where it used to be accepted (design 043).
    [Details](#every-run-input-is-checked-against-its-schema-design-043).
-3. **Secrets, database credentials and blobs are refused while an engine's registry is silent** (feature 006).
-   [Details](#capability-calls-stop-while-the-registry-is-silent-feature-006).
+3. **Every control plane and engine registers in an instance registry and serves only while it lets it**; secrets,
+   database credentials and blobs are refused while an engine's heartbeats are late (features 018 and 006).
+   [Details](#the-instance-registry-features-018-and-006).
 4. **Schedules are on, and the cron triggers are handed over automatically.** `helm upgrade` with the values of 0.2
    fails at render until the handover job has its Secret or is switched off.
    [Details](#the-cron-triggers-are-handed-over-automatically-feature-018-architecture-decision-0091).
-5. **A schedule action that names a business-id policy without a prefix is `422 SCHEDULE_SPEC_INVALID`**, where it was
-   accepted and the policy dropped. [Details](#schedules-the-business-id-prefix-of-an-action-feature-018).
-6. **NATS connections of a tenant send no SNI and trust only the Mozilla roots.**
+5. **NATS connections of a tenant send no SNI and trust only the Mozilla roots.**
    [Details](#security-a-tenants-broker-connection-can-no-longer-be-led-to-the-platforms-own-services).
 
 No REST path was removed. 26 were added; 5 of them are only planned in the contract and not served (the step-log
@@ -101,15 +101,33 @@ CLI and the Studio show them.
 - Schedule actions whose input the target version refuses are recorded `INPUT_INVALID`, are not retried, and pause the
   schedule when `pauseOnFailure` is set; trigger-now answers `422`.
 - `SAGAT_RUN_INPUT_VALIDATION=report` admits refused inputs while callers are fixed. Set it in every manifest **before
-  migrating**, then go back to `enforce` and record the requirement `run-input-validation-v1`. Only an engine in
-  `enforce` lists that requirement. The [runbook](../runbooks/run-input-validation.md) has the steps.
+  migrating**, then go back to `enforce`. A control plane or engine lists the capability `run-input-validation-v1` only
+  in `enforce`. No command of this release records that requirement: `control-plane capability-activate` does not
+  accept it. The [runbook](../runbooks/run-input-validation.md) has the steps.
 
-## Capability calls stop while the registry is silent (feature 006)
+## The instance registry (features 018 and 006)
+
+Every control plane and engine now registers in the instance registry (migration `20270113000000_instance_registry`)
+before it serves, announces what its binary can do, and beats every 10 seconds. It serves only while its gate is open:
+
+- If the registry cannot be reached at start, or refuses the process, the process does not serve and asks again every
+  second.
+- While the gate is closed, every REST call but the liveness probe is `503`, with `details.reason`
+  `BINARY_CAPABILITY_MISSING` when the platform requires a capability this binary lacks. `/ready` fails while the gate
+  is closed, and also when the last successful beat is more than 30 seconds old. Point readiness alerts at this.
+- A heartbeat that fails because the database cannot be reached keeps the process serving. Any other failure that
+  lasts longer than 30 seconds (a lock or statement timeout, a permission or function error) closes the gate until a
+  beat succeeds.
+
+See [the instance registry runbook](../runbooks/instance-registry.md).
+
+### Capability calls stop while the registry is silent (feature 006)
 
 An engine now serves `ResolveSecrets`, `ResolveDatabase`, `ReadBlob` and `WriteBlob` only while its last successful
 heartbeat to the instance registry, or its registration, started at most 25 seconds ago. Past that, and from the start
 of the process until its first beat is decided, those calls are answered gRPC `UNAVAILABLE` with
-`x-sagat-error: REGISTRY_SILENT` and `retry-after-ms: 1000`. Claims, heartbeats and reports keep flowing. The refusals
+`x-sagat-error: REGISTRY_SILENT` and `retry-after-ms: 1000`; claims, heartbeats and reports keep flowing while the
+gate is open. A beat made while an operator's change of requirements is in progress does not renew the window. The refusals
 are counted in `worker_capability_calls_refused_total{method, reason="REGISTRY_SILENT"}`.
 
 There is no switch. A worker whose first task needs a secret right after an engine starts can meet the refusal. None
@@ -165,16 +183,16 @@ backfilled under overlap and catch-up policies, and runs record which schedule s
 
 `SAGAT_SCHEDULES_ENABLED` defaults to `true` in the control plane and the engine, in the development stack and in the
 Helm chart (value `schedules.enabled`). A deployment that sets nothing serves the schedule routes and runs the schedule
-pass. **An explicit `SAGAT_SCHEDULES_ENABLED=false` kept from 0.2 keeps schedules off**, and after the handover of the
-cron triggers such an engine is refused at registration: remove the line, or keep it on purpose
+pass. **An explicit `SAGAT_SCHEDULES_ENABLED=false` keeps schedules off**, and after the handover of the cron triggers
+such an engine is refused at registration: remove the line, or keep it on purpose
 ([schedules runbook](../runbooks/schedules.md#2-turning-it-on-and-off)).
 
 ## The cron triggers are handed over automatically (feature 018, Architecture decision 0091)
 
 The handover of the cron triggers from the legacy cron pass to the schedule pass is automatic
 ([Architecture decision 0091](../adr/ADR-0091-a-one-shot-job-hands-the-cron-triggers-over-after-a-deployment.md),
-Decision 2248). A one-shot job of the deployment (the compose service `schedule-trigger-handover`, the Helm Job
-`<release>-schedule-trigger-handover-<revision>`) runs `control-plane schedule-trigger-handover --auto` as the narrow
+Decision 2248). A one-shot job of the deployment (the compose service `schedule-trigger-handover`, the Helm Job named
+`<release>-schedule-trigger-handover-<revision>` cut to 52 characters and followed by `-` and 10 hexadecimal digits) runs `control-plane schedule-trigger-handover --auto` as the narrow
 role `sagat_handover`. It hands over once the database finds, in three rounds 15 s apart and no sooner than ten minutes
 after the job began, that:
 
@@ -217,14 +235,9 @@ The steps are in [the schedules runbook](../runbooks/schedules.md#62-the-handove
 
 An action of a schedule may name a business-id prefix with a conflict and a reuse policy. Each run it starts is bound
 to `<prefix>-<nominal time>`, and a held id is the recorded decision of the time (`BUSINESS_ID_CONFLICT`, or
-`ALREADY_ACTED` naming the holder). A batch selector by `businessIdPrefix` selects runs.
-
-- **Upgrade the execution engines before the first schedule with a prefix is written.** An older engine fires it with
-  no business id and says nothing
-  ([schedules runbook](../runbooks/schedules.md#11-the-business-id-of-the-runs-of-a-schedule-fr-018-016)).
-- **A policy with no prefix is now `422 SCHEDULE_SPEC_INVALID`**, where it was accepted and dropped.
-- Schedules that waited under a `remainingActions` limit for a manual action and were left with no next time by an
-  older build are not repaired by the upgrade: pause and resume them (Gap 2092).
+`ALREADY_ACTED` naming the holder). A policy with no prefix is `422 SCHEDULE_SPEC_INVALID`. A batch selector by
+`businessIdPrefix` selects runs
+([schedules runbook](../runbooks/schedules.md#11-the-business-id-of-the-runs-of-a-schedule-fr-018-016)).
 
 ## Business ids, start delay and the with-start calls (feature 018)
 
@@ -235,8 +248,17 @@ served with no switch ([business-ids runbook](../runbooks/business-ids.md)).
 
 A start refused `409` because its business id is held (`BUSINESS_ID_IN_USE`, `BUSINESS_ID_REUSE_REJECTED`), and the
 decision of a schedule that finds its id held, write the audit action `business_id.conflict` with that closed reason
-and never the id ([reading the refusals](../runbooks/business-ids.md#5-reading-the-refusals)). A consumer of the audit
-trail that lists the actions it knows meets one more.
+and never the id ([reading the refusals](../runbooks/business-ids.md#5-reading-the-refusals)).
+
+## Audit: new actions
+
+A consumer of the audit trail that lists the actions it knows meets these new ones: `run.input_refused`,
+`business_id.conflict`, `run.reset`, `run.reset_requested`, `run.collection_chain_failed`; the schedule actions
+`schedule.created`, `schedule.updated`, `schedule.deleted`, `schedule.paused`, `schedule.resumed`,
+`schedule.auto_paused`, `schedule.triggered`, `schedule.backfill_requested`, `schedule.backfill_cancelled` and
+`schedule.input_disclosed`; `schedule.trigger_handover`, which the database writes; and, while batch operations are on,
+`batch.created`, `batch.cancelled` and `batch.finished`. `crates/domain/src/audit.rs` also names actions of features that
+are off or not served (the lake, step logs, capacity).
 
 ## Reset of a run to a point (feature 018)
 
@@ -258,14 +280,13 @@ See [the run reset runbook](../runbooks/run-reset.md).
 ## Batch operations, built and off (feature 018)
 
 Batch jobs that act on a selection of runs (cancel, signal, update, rerun, retry a step, pause, resume, mark for manual
-review, repin) are built. Their routes are not mounted unless `SAGAT_BATCHES_ENABLED=true` is set on the control plane
-and the engine. When they are on:
+review, repin) are built and off. The routes are mounted when the control plane has `SAGAT_BATCHES_ENABLED=true`; jobs run only on
+engines that have it too, so set it on the engines first. When they are on:
 
 - Each item records its outcome in the run's own transaction, after the effect (Owner question 1951, Owner decision
   2026-11-13-2). A crash leaves the effect and the record both or neither, and a cancel of the job or a lease lost after
   the engine looked rolls the effect back
-  ([batch runbook](../runbooks/batch-operations.md#1-what-a-job-is-and-what-it-promises)). Upgrade every engine before a
-  cancel of a job is relied on to stop an item in flight.
+  ([batch runbook](../runbooks/batch-operations.md#1-what-a-job-is-and-what-it-promises)).
 - A job whose selection keeps failing waits 5 s, doubling to 5 min, between rounds, survives ten failed rounds in a row,
   and **the eleventh ends it `FAILED` with `failureReason: SELECTION_FAILED`**, about 25 minutes after the first failure.
   Watch `batch_selection_failures_total{outcome}` and the alert `SagatBatchSelectionFailed`
@@ -306,8 +327,9 @@ design 042 are not built.
 To send the internal `task.ready` and `run.finished` hints through Redis instead of NATS, set
 `SAGAT_EVENT_TRANSPORT=redis` and `SAGAT_REDIS_URL`. Optional settings are `SAGAT_REDIS_STREAM` (default
 `sagat:v1:events`), `SAGAT_REDIS_STREAM_MAXLEN` (default 100,000) and `SAGAT_REDIS_TIMEOUT_SECS` (default 5). TLS is
-required outside development. Setting `SAGAT_REDIS_URL` without selecting `redis` is refused at start. If
-`SAGAT_EVENT_TRANSPORT` is unset, the NATS configuration applies as in 0.2. PostgreSQL stays the authority and workers
+required outside development. If `SAGAT_EVENT_TRANSPORT` is unset, the NATS configuration applies as in 0.2, and
+setting `SAGAT_REDIS_URL` as well is refused at start; with `nats` or `none` the Redis URL is ignored, and `none`
+publishes no hints. PostgreSQL stays the authority and workers
 still claim over gRPC. Redis may append a duplicate entry, so deduplicate by `message-id`. Changing the transport is a
 cold cutover; mixed NATS and Redis dispatchers are not supported.
 
@@ -397,8 +419,7 @@ Follow the stopped upgrade of 0.2.0:
 5. Resume admissions.
 
 Do not run 0.2 and 0.3 engines side by side, and drain workers first. The cases above that name an older engine or
-control plane (Gaps 2005 and 2020, the business-id prefix, batch operations) describe what goes wrong if one is left
-running.
+control plane (Gaps 2005 and 2020) describe what goes wrong if one is left running.
 
 ### Migrations
 
@@ -409,17 +430,19 @@ busiest tables:
 
 | Migration | Table | What it does |
 |---|---|---|
+| `20261221000000_collection_control_entry` | `collection_iterations` | adds checks validated at once, a full scan |
 | `20261223000000_event_lookback_cursor` | `steps` | builds a partial index |
 | `20261226000000_capacity_transfer_receipts` | `steps` | builds an index |
 | `20261230000200_schedule_run_provenance` | `runs` | adds four columns, three checks, an index and a trigger |
-| `20270103000000_business_ids` | `runs` | adds a column, a check, an index and a trigger |
+| `20270103000000_business_ids` | `runs` | creates `business_ids`; adds a column, a check, an index and a trigger; recreates the quota trigger |
 | `20270104000000_start_delay` | `runs` | adds a column, a check, an index and a trigger |
 | `20270106000000_run_reset_sequence` | `runs` | adds a column, a check and a trigger |
 | `20270208000200_lease_withdrawal_floor` | `run_events` | builds a partial index (`IF NOT EXISTS`) |
 | `20270211000150_lease_withdrawal_v2_floor` | `run_events` | builds a partial index (`IF NOT EXISTS`) |
 
-The four migrations on `runs` add each check `NOT VALID` and validate it in the same transaction, so the lock taken by
-`ADD CONSTRAINT` is held for the whole validation scan of `runs`. The comment in `20261230000200` says the check never
+The four migrations on `runs` hold `ACCESS EXCLUSIVE` on `runs`, which blocks reads as well as writes, from their first
+`ADD COLUMN` to their commit, through the validation scans and the index builds. They add each check `NOT VALID` and
+validate it in the same transaction, so the scan does not shorten the lock. The comment in `20261230000200` says the check never
 takes the long lock of a full scan under an exclusive lock; that is wrong as the migration runs, and merged migrations
 are not edited. Two more migrations do the same on `schedules` and on
 `operation_update_receipts`. `20270110000000_step_credential_roles` drops and rebuilds the primary key of
