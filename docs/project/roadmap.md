@@ -3,7 +3,7 @@ title: "Roadmap"
 type: plan
 area: project
 date: 2026-12-12
-summary: "What is released, what blocks the next release, the proposed versions up to 1.0, how versions are numbered and cut, and what waits on the owner."
+summary: "What is released, what blocks the next release, the versions up to 1.0, how versions are numbered and cut, and what waits on the owner."
 ---
 
 # Roadmap
@@ -14,9 +14,9 @@ This page says what comes next and in what order. The state of each feature is i
 
 The plan of versions below was redone on 2026-12-12 by six reviewers working apart: two
 auditors of the real state of every feature, a release engineer, a product strategist, the
-architecture reviewer and the security reviewer. It is a **proposal**. Owner decision
-2026-11-24-1, which holds release 0.3.0 until every approved feature is built, stands until
-the owner replaces it.
+architecture reviewer and the security reviewer. The owner adopted it on the same day (Owner
+decision 2026-12-12-1), in place of Owner decision 2026-11-24-1, which had held release 0.3.0
+until every approved feature was built.
 
 ## What is released
 
@@ -75,7 +75,7 @@ protocol minor that is not final: #237 (its migrations sort below the newest on 
 an upgraded database would apply them out of order), #291 (the messages of protocol 1.10,
 whose decisions are still proposed), #297 (protocol 1.8) and #295.
 
-## The proposed versions
+## The versions
 
 Releases leave on a train every six weeks. A train carries the items it waits for, and riders
 that go if their checks are green or take the next train. Unfinished work merges switched off,
@@ -163,7 +163,8 @@ approves. The slice is what a train carries; the feature is closed when its last
 
 ## How versions are numbered and cut
 
-Proposed by the release engineer; the owner decides.
+Proposed by the release engineer and adopted with the plan (Owner decision 2026-12-12-1). The
+repairs that need the owner's own hands are marked so in "What waits on the owner".
 
 - **One number for every artifact**: the server, the chart, the six SDKs, the Studio, the
   OpenAPI and AsyncAPI documents. One tag `vX.Y.Z` and the Go module tag `sdks/go/vX.Y.Z`.
@@ -242,21 +243,21 @@ Proposed by the release engineer; the owner decides.
 
 ## What waits on the owner
 
-1.  **Replace Owner decision 2026-11-24-1 with the train**, or keep it. While it stands, 0.3.0
-    waits for every approved feature, most of them not built. The delegation of Owner decision
-    2026-11-24-4 ends when 0.3.0 is published, so a smaller 0.3.0 ends it sooner.
+1.  **The delegation of Owner decision 2026-11-24-4** ends when 0.3.0 is published, which the
+    train brings months nearer. Keep that end, or say what follows it.
 2.  **Merge #309, #292, #304 and #294**, answer Owner question 1958, add the lines of
     `infra/docker/.env.example` that agents may not write, and decide whether reset to a point
     stays exposed.
 3.  **The work of other sessions that was never pushed**, above all Gap 2500 in
     `sagat-wt-016-reveal-race`.
-4.  **The rules of the train**: four feature lanes at most, open feature pull requests at most
-    the lanes plus two, the lead SDKs (TypeScript, Python, Go) and the others within one train.
-5.  **The versioning policy and the repairs** above: 0.2.1, #219, the ruleset, the nightly run.
+4.  **The repairs that need the owner's hands**: the tag of 0.2.1 and the merge of #219's
+    replacement into `main`, the branch ruleset in the repository's settings, and the nightly
+    run, which revises Owner decision 2026-11-05-1.
+5.  **The designs the disagreements touch**: workflows as code one language at a time (design
+    044), heartbeat details in protocol 1.9 (designs 019 and 045), the conversion of design 049.
 6.  **The specifications**: the slices of the very large features, and an owner-approved
     `spec.md` for each of the thirteen features that have none.
-7.  **The cut list**: accept it or amend it.
-8.  **Later**: registry credentials by 0.5.0, Gap 1101 (deletion with no archive) by 0.6.0, and
+7.  **Later**: registry credentials by 0.5.0, Gap 1101 (deletion with no archive) by 0.6.0, and
     a small budget for paid runners by 0.6.0, without which no performance claim and no
     reference topology on Kubernetes can be made.
 
@@ -264,5 +265,5 @@ Proposed by the release engineer; the owner decides.
 
 | Date | Change |
 |---|---|
-| 2026-12-12 | The plan of versions redone by six reviewers on the real state of each feature: what blocks the next release, eight trains up to 1.0, the versioning policy, the checks to add and the security exit checklist. The notes of the earlier 0.4.0 move to `docs/releases/earlier-numbering/`. |
+| 2026-12-12 | Adopted by the owner (Owner decision 2026-12-12-1). The plan of versions redone by six reviewers on the real state of each feature: what blocks the next release, eight trains up to 1.0, the versioning policy, the checks to add and the security exit checklist. The notes of the earlier 0.4.0 move to `docs/releases/earlier-numbering/`. |
 | 2026-12-11 | Rewritten around the order of work of the comparison. The earlier table of gates for each feature is in the history of this file. |

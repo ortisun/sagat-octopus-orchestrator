@@ -218,8 +218,8 @@ Three things follow from this order.
 feature in 0.3.0. Sixteen pull requests for it are open, fourteen of them drafts, and the
 release branch is more than a thousand commits behind `develop`. Shipping on a train every six
 weeks, starting with what `develop` already holds, would put a usable release in front of
-evaluators months earlier. [The roadmap](roadmap.md#the-proposed-versions) lays out such a plan
-up to 1.0; adopting it is a decision for the owner.
+evaluators months earlier. The owner adopted such a plan up to 1.0 on 2026-12-12; it is in
+[the roadmap](roadmap.md#the-versions).
 
 **Do not chase every feature of both.** Temporal shipped twelve notable things in 2026 and
 Windmill releases more than once a day. Matching both lists is not possible for this team.
