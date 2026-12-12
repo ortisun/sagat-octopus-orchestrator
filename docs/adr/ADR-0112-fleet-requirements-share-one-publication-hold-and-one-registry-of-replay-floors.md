@@ -1,7 +1,16 @@
-# ADR-0112: Fleet requirements share one publication hold and one registry of replay floors
+---
+title: "Architecture decision 0112: Fleet requirements share one publication hold and one registry of replay floors"
+type: decision
+area: architecture
+number: 0112
+status: accepted
+date: 2026-11-26
+---
 
-**Status:** Accepted (2026-11-26), by delegate (OD-2026-11-24-4), on the approval of design 054 that day; implementation and its evidence pending (Enforced by)
-**Decided by:** delegate (OD-2026-11-24-4), accepting the agent's proposal made under the owner's delegation (Owner decision 2026-11-20-6, widened by Owner decision 2026-11-24-4), for designs 044, 045 and 054 of release 0.3.0 (Owner decision 2026-11-24-1); to be accepted with design 054 if it is approved
+# Architecture decision 0112: Fleet requirements share one publication hold and one registry of replay floors
+
+**Status:** Accepted (2026-11-26), by delegate (Owner decision 2026-11-24-4), on the approval of design 054 that day; implementation and its evidence pending (Enforced by)
+**Decided by:** delegate (Owner decision 2026-11-24-4), accepting the agent's proposal made under the owner's delegation (Owner decision 2026-11-20-6, widened by Owner decision 2026-11-24-4), for designs 044, 045 and 054 of release 0.3.0 (Owner decision 2026-11-24-1); to be accepted with design 054 if it is approved
 **Refines / supersedes:** refines Architecture decision 0082 (the instance registry: who records and removes a requirement) and, on the branch of pull request #260, Architecture decision 0098 decision 8 (a requirement as a replay floor), whose floor becomes one row of the registry below; supersedes none.
 **Enforced by:** the tests of design 054's Task 054-18 in `integration_platform_foundation` (the function's privileges and configuration, a publication's hold against a concurrent removal, a removal refused by a registered floor and allowed once the floor clears, two capabilities registered at once); each design's own floor test. Until they exist the rules are review-only.
 
@@ -31,4 +40,4 @@ Three 0.3.0 designs add a fleet requirement that publication must hold and whose
 
 ## Evidence
 
-Design 054, Technical Plan 15 and Task 054-18 (`docs/designs/054-buffered-signals.md`), and its review reports (`docs/designs/054-buffered-signals.reviews/2026-11-26/`); design 044 section 14 and Decision 044-206 (branch `feature/044-workflow-as-code`); design 045 Technical Plan 13; `crates/infra-postgres/migrations/20270113000000_instance_registry.up.sql` (`platform_requirements_guard`, `platform_requirement_remove`).
+Design 054, Technical Plan 15 and Task 054-18 (`docs/specs/054-buffered-signals/design.md`), and its review reports (`docs/designs/054-buffered-signals.reviews/2026-11-26/`); design 044 section 14 and Decision 044-206 (branch `feature/044-workflow-as-code`); design 045 Technical Plan 13; `crates/infra-postgres/migrations/20270113000000_instance_registry.up.sql` (`platform_requirements_guard`, `platform_requirement_remove`).

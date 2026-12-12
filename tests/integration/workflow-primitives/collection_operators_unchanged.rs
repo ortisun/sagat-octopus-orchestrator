@@ -20,7 +20,7 @@ struct Work {
 }
 
 /// What the entry of the collection below cost before the chain was applied: measured with this test at `0e94bf0e` (S0)
-/// and at `a4f6e9db` (develop before design 042), both 69, 2 and 22 (`specs/042-stream-operators/validation-report.md`).
+/// and at `a4f6e9db` (develop before design 042), both 69, 2 and 22 (`docs/specs/042-stream-operators/validation-report.md`).
 const BEFORE: Work = Work {
     statements: 69,
     transactions: 2,

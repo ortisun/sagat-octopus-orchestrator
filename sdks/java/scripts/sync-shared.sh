@@ -9,6 +9,6 @@ root="$(cd "$here/../.." && pwd)"
 proto_dir="$here/sdk/src/main/proto"
 resource_dir="$here/sdk/src/main/resources/dev/sagatoctopusorchestrator/sdk"
 mkdir -p "$proto_dir" "$resource_dir"
-cp "$root/specs/001-platform-foundation/contracts/worker.proto" "$proto_dir/worker.proto"
+cp "$root/contracts/worker.proto" "$proto_dir/worker.proto"
 cp "$root/sdks/error-catalog.json" "$resource_dir/error-catalog.json"
 echo "synced worker.proto and error-catalog.json" >&2

@@ -50,7 +50,7 @@ class SharedContractsTest {
 
     @Test
     void theWorkerProtocolCompiledIntoTheSdkIsTheOneOfTheContracts() throws IOException {
-        byte[] contract = Files.readAllBytes(REPOSITORY.resolve("specs/001-platform-foundation/contracts/worker.proto"));
+        byte[] contract = Files.readAllBytes(REPOSITORY.resolve("contracts/worker.proto"));
         byte[] shipped = Files.readAllBytes(MODULE.resolve("src/main/proto/worker.proto"));
         assertArrayEquals(contract, shipped, "run sdks/java/scripts/sync-shared.sh");
     }

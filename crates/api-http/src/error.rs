@@ -167,7 +167,7 @@ impl ErrorCode {
             (Self::Conflict, "RUN_CONTINUED") => {
                 "Address the current chain head explicitly if the update is meant for its successor."
             }
-            // feature 018: the sentences of `specs/018-schedules-bulk-operations/contracts/errors.md`,
+            // feature 018: the sentences of `docs/specs/018-schedules-bulk-operations/contracts/errors.md`,
             // which a contract test keeps equal to this table
             (Self::ValidationFailed, "SCHEDULE_NAME_RESERVED") => {
                 "The name is one a schedule of a cron trigger has or may fall back to (`trigger-` and 32 hex digits, optionally `-` and digits); choose another."
@@ -190,7 +190,7 @@ impl ErrorCode {
             (Self::ValidationFailed, "NOMINAL_TIME_FIELD_INVALID") => {
                 "The field is not a declared top-level string property of the input schema."
             }
-            // design 043: the sentences of `specs/043-run-input-validation/contracts/errors.md`
+            // design 043: the sentences of `docs/specs/043-run-input-validation/contracts/errors.md`
             (Self::ValidationFailed, "RUN_INPUT_INVALID") => {
                 "Fix the input at `details.field`: `details.rule` names the keyword of the input schema it fails (no excerpt)."
             }

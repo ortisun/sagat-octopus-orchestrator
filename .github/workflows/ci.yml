@@ -19,7 +19,7 @@ env:
   CARGO_PROFILE_TEST_DEBUG: "line-tables-only"
 
 jobs:
-  # The rule (docs/constitution.md, CI gates; docs/test-strategy.md): a pull request runs only the unit tests of the
+  # The rule (docs/contributing/testing.md): a pull request runs only the unit tests of the
   # changed packages (and of the SDKs, the Studio and the scripts whose files changed) and the integration suites (the
   # `sagat-tests` crate) that touch the affected code. A merge into develop starts no run: the push that merges a pull
   # request would prove again what the pull request proved. A release runs everything: every
@@ -91,8 +91,8 @@ jobs:
           shared-key: sdks
           # A failed test must not discard the dependencies already compiled.
           cache-on-failure: true
+      # Formatting takes seconds and builds nothing, so every run of this job checks it.
       - name: formatting
-        if: needs.changes.outputs.full == 'true'
         run: cargo fmt --all -- --check
       - name: capacity transfer command regression
         if: needs.changes.outputs.full == 'true'
@@ -102,9 +102,20 @@ jobs:
         run: |
           cargo test -p sagat-infra-postgres --lib --locked capacity_transfer::tests
           cargo test -p sagat-domain --test capacity_acquire_audit --locked
+      # A pull request lints the packages it changes and their dependents, which the unit tests below compile anyway; a
+      # release lints the whole workspace.
       - name: clippy
-        if: needs.changes.outputs.full == 'true'
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        env:
+          CRATES: ${{ needs.changes.outputs.crates }}
+          FULL: ${{ needs.changes.outputs.full }}
+        run: |
+          if [ "$FULL" = true ] || [ "$CRATES" = ALL ]; then
+            cargo clippy --workspace --all-targets --locked -- -D warnings
+          else
+            args=()
+            for crate in $CRATES; do args+=(-p "$crate"); done
+            cargo clippy "${args[@]}" --all-targets --locked -- -D warnings
+          fi
       # The unit tests of the changed packages (every package for a release or a workspace-wide input). The
       # `sagat-tests` crate is the integration part of the workspace.
       - name: unit tests of the changed packages
@@ -312,60 +323,29 @@ jobs:
       - name: prove exact production isolation and native loading
         run: cargo test -p sagat-infra-sandbox --lib --locked -- --ignored --nocapture --test-threads=1
 
-  # Documentation first and words in full (docs/constitution.md 4.7.0; AGENTS.md rules 23 and 24): two cheap checks of
-  # every pull request, whatever it changes. They read git history only and build nothing. They judge the pull request's
-  # own commits (HEAD^1 is the tip of the base branch, HEAD^2 the head of the pull request) and only the commits whose
-  # tree already holds each check, so branches opened before the rule are not judged for what they did before it. A
-  # push, a tag and a manual run do not start this job.
-  documentation:
-    name: documentation first and words in full
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # Both checks read the commits of the pull request and the blame of the files they touch.
-          fetch-depth: 0
-      - name: the document changes with the code
-        run: python3 scripts/check-docs-first.py --base "$(git rev-parse HEAD^1)" --head "$(git rev-parse HEAD^2)"
-      - name: words in full in the added lines
-        run: python3 scripts/check-plain-words.py --base "$(git rev-parse HEAD^1)" --head "$(git rev-parse HEAD^2)"
-
+  # The rules that are cheap to check run on every pull request: the layering of the crates (it reads `cargo metadata`
+  # and source text, and builds nothing) and the report on the documents (links that lead nowhere, pages missing from
+  # their index). The other fitness checks are for a release.
   architecture:
-    name: architecture rules
+    name: architecture rules and documents
     needs: changes
-    if: needs.changes.outputs.full == 'true' || needs.changes.outputs.scripts == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # check-design-docs.py reads the reviewed commit and the base branch of the pull request.
-          fetch-depth: 0
       - run: rustup show active-toolchain
       - name: unit tests of the scripts
+        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.scripts == 'true'
         run: python3 -m unittest discover -s scripts/tests -v
-      # The fitness checks are lints of the repository: a release runs them.
       - name: architecture rules
-        if: needs.changes.outputs.full == 'true'
         run: python3 scripts/check-architecture.py
+      - name: documents
+        run: python3 scripts/check-docs.py --strict
       - name: capacity activation
         if: needs.changes.outputs.full == 'true'
         run: python3 scripts/check-capacity-activation.py
-      - name: upgrade boundary
-        if: needs.changes.outputs.full == 'true'
-        run: python3 scripts/check-upgrade-boundary.py
       - name: vendored snapshot
         if: needs.changes.outputs.full == 'true'
         run: python3 scripts/check-vendor.py
-      - name: agent configuration
-        if: needs.changes.outputs.full == 'true'
-        run: python3 scripts/check-agent-config.py
-      - name: design docs
-        if: needs.changes.outputs.full == 'true'
-        run: python3 scripts/check-design-docs.py
-      - name: documentation index
-        if: needs.changes.outputs.full == 'true'
-        run: python3 scripts/check-docs-index.py
 
   sdks:
     name: sdks (unit tests, conformance suite, user stories, faults)
@@ -611,19 +591,19 @@ jobs:
         with:
           node-version: "22"
       - name: OpenAPI lint
-        run: npx --yes @redocly/cli@1 lint specs/001-platform-foundation/contracts/openapi.yaml
+        run: npx --yes @redocly/cli@1 lint contracts/openapi.yaml
       - name: Protobuf compiles
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
-          protoc --proto_path=specs/001-platform-foundation/contracts \
+          protoc --proto_path=contracts \
                  --descriptor_set_out=/dev/null \
-                 specs/001-platform-foundation/contracts/worker.proto
+                 contracts/worker.proto
       - name: AsyncAPI is valid
         # The exact version that `npx @asyncapi/cli@3` resolved on 2026-10-08 (3.6.0), with install
         # scripts disabled, so a new release or a compromised dependency script cannot change what
         # CI executes unnoticed. Transitive dependencies are still resolved at run time (npx has no
         # lockfile); bump the version deliberately and re-run this step locally when you do.
-        run: npx --yes --ignore-scripts @asyncapi/cli@3.6.0 validate specs/001-platform-foundation/contracts/events.asyncapi.yaml
+        run: npx --yes --ignore-scripts @asyncapi/cli@3.6.0 validate contracts/events.asyncapi.yaml
       - name: Workflow example validates against the IR schema
         run: |
           # `--strict=false`: the schema carries `x-maxUtf8Bytes`, which documents the byte bound that
@@ -631,7 +611,7 @@ jobs:
           # (`contract_workflow_primitives::identity_limits`). ajv's strict mode rejects any keyword it
           # was not told about.
           npx --yes -p ajv-cli@5 -p ajv-formats@3 ajv validate --spec=draft2020 -c ajv-formats --strict=false \
-            -s specs/001-platform-foundation/contracts/workflow.schema.json \
+            -s contracts/workflow.schema.json \
             -d examples/payment-saga.workflow.json
 
   local-environment:
@@ -749,7 +729,7 @@ jobs:
   # The Job of the automatic handover in a real Kubernetes (T018-088, OD-2026-11-15-14, G2250, G2289): a kind cluster of its
   # own, the chart installed with the job on, an `--atomic` upgrade rolled back (Helm deletes the Job of the revision it leaves,
   # whose pod writes INTERRUPTED at its SIGTERM, and recreates the old revision's Job under a new UID, a new run), then the
-  # handover. A release run only, like the other jobs that need the whole stack (docs/constitution.md, CI gates).
+  # handover. A release run only, like the other jobs that need the whole stack (docs/contributing/testing.md).
   kind-handover:
     name: handover job in a kind cluster (release)
     needs: changes

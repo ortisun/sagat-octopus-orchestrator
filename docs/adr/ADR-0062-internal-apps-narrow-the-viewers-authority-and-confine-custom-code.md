@@ -1,31 +1,40 @@
-# ADR-0062: An internal app narrows its viewer's own authority through a server-side session, and author code runs only in an opaque-origin frame
+---
+title: "Architecture decision 0062: An internal app narrows its viewer's own authority through a server-side session, and author code runs only in an opaque-origin frame"
+type: decision
+area: architecture
+number: 0062
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0062: An internal app narrows its viewer's own authority through a server-side session, and author code runs only in an opaque-origin frame
 
 **Status:** Accepted (2026-11-24), with the refinements under "Acceptance"
-**Decided by:** agent proposal (2026-10-26); accepted by delegate (OD-2026-11-24-4) on 2026-11-24, row OD-2026-11-24-701 of `docs/owner-decisions.md`; the scope question O1360 was answered by the owner in Owner decision 2026-11-24-2 (constitution 5.0.0)
+**Decided by:** agent proposal (2026-10-26); accepted by delegate (Owner decision 2026-11-24-4) on 2026-11-24, row Owner decision 2026-11-24-701 of `docs/project/owner-decisions.md`; the scope Owner question 1360 was answered by the owner in Owner decision 2026-11-24-2 (constitution 5.0.0)
 **Scope:** brings a bounded app builder into the product although `docs/architecture/overview.md`
 ("Explicit scope left for later releases") defers a "Generic low-code style application designer".
-Acceptance of this ADR requires the owner's answer to O1360 (`specs/027-internal-apps/research.md`)
+Acceptance of this ADR requires the owner's answer to Owner question 1360 (`docs/specs/027-internal-apps/research.md`)
 and the matching edit of the overview; until then the decision is a proposal only. *Note
-(2026-11-24):* O1360 is answered by Owner decision 2026-11-24-2 (constitution 5.0.0 admits the
+(2026-11-24):* Owner question 1360 is answered by Owner decision 2026-11-24-2 (constitution 5.0.0 admits the
 bounded builder and keeps a generic builder with its own backend out), and the overview's scope list
 says so; acceptance of this record itself is still to be decided.
-**Refines / supersedes:** refines ADR-0016 and is the single home of its combined refinement for
+**Refines / supersedes:** refines Architecture decision 0016 and is the single home of its combined refinement for
 origins and content security policy (decision 8, coordinator decision C15 of 2026-10-27): the Studio
 origin stays unframeable and serves no author or anonymous content; three operator-configured origins
 are added (apps, component sandbox, public forms of feature 026); the Studio policy gains one
 `frame-src` and the operator-approved codec origins of feature 031 in `connect-src`. Features 026
-(ADR-0061) and 031 (ADR-0066) cite this decision for those parts. It also refines ADR-0018 (applies its
-publication, pointer-history and approval rules to app documents); preserves ADR-0028, ADR-0031 and
-ADR-0033 unchanged; supersedes none.
+(Architecture decision 0061) and 031 (Architecture decision 0066) cite this decision for those parts. It also refines Architecture decision 0018 (applies its
+publication, pointer-history and approval rules to app documents); preserves Architecture decision 0028, Architecture decision 0031 and
+Architecture decision 0033 unchanged; supersedes none.
 **Enforced by:** proposed checks of feature 027, none of which exists yet — the role × binding ×
-scope matrix (`tests/integration/internal-apps/authorization.rs`, T027-024), the cross-tenant
+scope matrix (`tests/integration/internal-apps/authorization.rs`, Task 027-024), the cross-tenant
 battery extended to the new routes (`tests/contract/security-multitenancy/rest/battery.rs`), header
-contract tests for the Studio, apps and sandbox surfaces on every status code (T027-039, T027-045),
-a REST contract test that every key-taking route refuses an ordinary `app:` key (T027-023), the
-author-level and frame-taint publication fixtures (T027-047), the canary suite (T027-030), the
-malicious-bundle browser suite (T027-048), a start-up configuration test that refuses every origin
+contract tests for the Studio, apps and sandbox surfaces on every status code (Task 027-039, Task 027-045),
+a REST contract test that every key-taking route refuses an ordinary `app:` key (Task 027-023), the
+author-level and frame-taint publication fixtures (Task 027-047), the canary suite (Task 027-030), the
+malicious-bundle browser suite (Task 027-048), a start-up configuration test that refuses every origin
 equality forbidden by decision 8 and a header test that codec origins appear only in the Studio
-policy (T027-039), and a domain unit test that an app session cannot be
+policy (Task 027-039), and a domain unit test that an app session cannot be
 converted into a `Principal` with more permissions than its subject's membership.
 
 ## Context
@@ -37,8 +46,8 @@ results. Four forces make this a hard-to-reverse decision:
 1. **Whose authority does an app use?** Windmill's default executes an app's runnables "on behalf
    of" the publisher, so a viewer can do what the publisher can. That turns every published app into
    a standing grant that bypasses the namespace's roles and audit of the actual person, and it is the
-   confused-deputy pattern the platform has refused elsewhere (ADR-0031 grants are namespace-wide and
-   checked on the caller; the proposed ADR-0061 of feature 026 refuses bearer-link decisions).
+   confused-deputy pattern the platform has refused elsewhere (Architecture decision 0031 grants are namespace-wide and
+   checked on the caller; the proposed Architecture decision 0061 of feature 026 refuses bearer-link decisions).
 2. **Where does an app's data flow?** If the browser runtime calls the general API with the viewer's
    bearer token, any defect in the runtime, or any author-controlled script, can call anything the
    viewer can. The Studio today holds its token in memory under a strict same-origin policy
@@ -50,7 +59,7 @@ results. Four forces make this a hard-to-reverse decision:
    given (WebRTC is outside `connect-src`; a frame can navigate itself).
 4. **Scope.** The architecture overview defers a generic low-code designer to a later release. This
    ADR is the bounded version of that idea (closed components, declared platform bindings, no app
-   backend) and stands or falls with the owner's answer to O1360.
+   backend) and stands or falls with the owner's answer to Owner question 1360.
 
 ## Decision
 
@@ -74,7 +83,7 @@ results. Four forces make this a hard-to-reverse decision:
    in every caller-chosen key of every other route, so app actions and ordinary requests never share
    a key and two bindings never share one.
 4. **Closed documents.** An app version MUST be an immutable canonical document with a digest,
-   published, approved, activated and promoted under ADR-0018's rules. The document MUST NOT carry
+   published, approved, activated and promoted under Architecture decision 0018's rules. The document MUST NOT carry
    HTML, CSS, scripts, script URLs or browser-evaluated expressions; values come from a closed
    reference language and conditions from closed predicates that control presentation only.
 5. **Embedding needs its own origin.** Framing an app MUST be possible only on an operator-configured
@@ -104,37 +113,37 @@ results. Four forces make this a hard-to-reverse decision:
    reach the target or arguments of a binding whose result can flow to a frame, nor of any write
    binding. The platform MUST NOT describe the frame as a confidentiality boundary for the values it
    receives.
-8. **Origins and content security policy (combined refinement of ADR-0016).** A deployment has at
+8. **Origins and content security policy (combined refinement of Architecture decision 0016).** A deployment has at
    most these browser origins, each configured by the operator, compared exactly
    (scheme, host, port) and selected by the `Host` header without trusting forwarded headers:
 
    | Origin | Setting | Serves | MUST NOT |
    |---|---|---|---|
-   | Studio | existing | The Studio and its API, as ADR-0016 | be framed (`frame-ancestors 'none'`); serve author-supplied or anonymous content (no app runtime page, component frame or public form page; feature 026's public paths answer `404` there) |
+   | Studio | existing | The Studio and its API, as Architecture decision 0016 | be framed (`frame-ancestors 'none'`); serve author-supplied or anonymous content (no app runtime page, component frame or public form page; feature 026's public paths answer `404` there) |
    | Apps | `SAGAT_APPS_ORIGIN` (027) | App runtime page, its sign-in callback, app session creation and the app runtime routes | serve component frames or any other API route |
    | Component sandbox | `SAGAT_APPS_SANDBOX_ORIGIN` (027) | Component frame documents only, with the sandbox headers on every response | equal any other origin of this table |
-   | Public forms | `SAGAT_PUBLIC_FORMS_ORIGIN` (026, ADR-0061) | Feature 026's anonymous public form pages and their routes, with per-link `frame-ancestors` | equal the Studio or sandbox origin |
+   | Public forms | `SAGAT_PUBLIC_FORMS_ORIGIN` (026, Architecture decision 0061) | Feature 026's anonymous public form pages and their routes, with per-link `frame-ancestors` | equal the Studio or sandbox origin |
 
    The public-forms origin MAY share its host with the apps origin (coordinator decision C15); when
    scheme and port also match they are one browser origin, so a deployment SHOULD give them distinct
-   hosts (G1645). Start-up MUST refuse any configuration that breaks the "MUST NOT" column.
-   The Studio policy keeps every directive ADR-0016 set and gains exactly two things: `frame-src`
+   hosts (Gap 1645). Start-up MUST refuse any configuration that breaks the "MUST NOT" column.
+   The Studio policy keeps every directive Architecture decision 0016 set and gains exactly two things: `frame-src`
    limited to the sandbox origin's frame path (027), and in `connect-src` the codec-server origins the
-   operator lists in `SAGAT_STUDIO_CODEC_ORIGINS` (feature 031, ADR-0066), deployment-wide and never per
+   operator lists in `SAGAT_STUDIO_CODEC_ORIGINS` (feature 031, Architecture decision 0066), deployment-wide and never per
    tenant; this ADR accepts that addition. Codec origins MUST be exact `https` origins (plain `http` only
    on loopback in a development deployment, as feature 031 states) and MUST NOT be added to the apps,
-   sandbox or public-forms policies: apps do not decrypt in this feature (feature 027 D1394).
+   sandbox or public-forms policies: apps do not decrypt in this feature (feature 027 Decision 1394).
 
 ## Considered options
 
 1. **Viewer identity through server-side sessions and declared bindings (chosen).** Keeps the
    platform's authorization model and audit truthful; an app is a lens, never a grant. Cost: a person
-   needs the underlying permission, so read-only viewers can only read (G1362 of feature 027); a
+   needs the underlying permission, so read-only viewers can only read (Gap 1362 of feature 027); a
    per-app grant waits for feature 029 or a later decision.
 2. **Publisher (or app-principal) identity with an enumerated policy, Windmill's default.** Lets
    people without permissions act through an app. Lost: it creates standing grants outside the role
    model, makes the audited actor ambiguous, and needs its own approval and revocation lifecycle; kept
-   as owner question O1361.
+   as Owner question 1361.
 3. **Runtime calls the public API with the viewer's bearer token.** Simplest, no new routes. Lost:
    the browser holds a general credential, the server cannot know which app made a call, and nothing
    enforces "only what the version declares".
@@ -159,31 +168,31 @@ results. Four forces make this a hard-to-reverse decision:
 - New contracts: app document schema, app/runtime REST paths, an `appSession` security scheme,
   additive error reasons and manifest keys. No workflow IR, worker-protocol or AsyncAPI change.
 - Each invocation costs one indexed session read beyond the underlying operation; it is measured,
-  not promised (NFR-027-005).
+  not promised (Non-functional requirement 027-005).
 - Deployments that want embedding must add an apps host to ingress and register its redirect URI
   with the issuer; deployments that do not keep today's surface.
 - Rolling back: disable the `apps` capability (no session creation, no publication); tables,
   versions and audit stay; no run is affected because apps own no execution state.
-- Data passed to a custom component must be treated as disclosed to its author (G1361); decision 7
-  bounds that author to what they may already read (G1375), and the Studio says so when the namespace
+- Data passed to a custom component must be treated as disclosed to its author (Gap 1361); decision 7
+  bounds that author to what they may already read (Gap 1375), and the Studio says so when the namespace
   policy is enabled.
 - Custom components need a third host (the sandbox origin) in ingress and DNS; deployments without
   it keep built-in components only.
 - Reserving the `app:` key prefix refuses new ordinary keys with that prefix, a behaviour change for
-  any client already using it (G1373); exact replays of older records stay valid.
+  any client already using it (Gap 1373); exact replays of older records stay valid.
 - Embedded sign-in needs the control plane to reach the issuer's token endpoint and the issuer to
-  accept the apps-origin callback for the platform's client (G1364).
+  accept the apps-origin callback for the platform's client (Gap 1364).
 - One table now says which origin may serve what (decision 8); a new surface that needs its own
-  origin or a CSP change refines this ADR instead of ADR-0016 directly.
+  origin or a CSP change refines this ADR instead of Architecture decision 0016 directly.
 
 ## Acceptance (2026-11-24)
 
 Accepted under Owner decision 2026-11-24-4 after a re-read against `develop` at `2c94064f`; the reasoning is
-Decision 027-001 to Decision 027-003 of `specs/027-internal-apps/research.md`. Three refinements, none of which changes
+Decision 027-001 to Decision 027-003 of `docs/specs/027-internal-apps/research.md`. Three refinements, none of which changes
 a rule above:
 
 1. **Scope.** Constitution 5.0.0 ("Admitted scope") admits internal apps with this decision's viewer-authority and
-   isolated-frame rules; the context's force 4 is settled. A delegated execution mode stays out (O1361 answered no) and
+   isolated-frame rules; the context's force 4 is settled. A delegated execution mode stays out (Owner question 1361 answered no) and
    would need a new architecture decision and an amendment.
 2. **Sign-in.** With design 013's federation enabled, decision 5's "configured issuer" is the platform's sign-in
    service (Architecture decision 0140): the control plane redeems the code in process and registers the apps origin's
@@ -202,8 +211,8 @@ same day); decision 4's closed documents are unaffected.
 
 ## Evidence
 
-None yet: this is a proposal. The design is in `specs/027-internal-apps/` (spec, plan, research
-D1361–D1375 and D1397–D1399, contracts). The independent architecture and security reviews of
+None yet: this is a proposal. The design is in `docs/specs/027-internal-apps/` (spec, plan, research
+Decision 1361–Decision 1375 and Decision 1397–Decision 1399, contracts). The independent architecture and security reviews of
 2026-10-27 (frames on the Studio origin, key collision, scope citation, embedded token exposure,
 component data at the viewer's level) led to decisions 3, 5, 6 and 7 as written here; the cross-feature coordinator decision C15 added decision 8. External
 semantics consulted on 2026-10-26: Windmill's app editor and app

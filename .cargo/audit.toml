@@ -1,5 +1,5 @@
 # cargo-audit policy. Every ignore needs a written justification in
-# specs/001-platform-foundation/research.md and must be revisited when it can be removed.
+# docs/specs/001-platform-foundation/research.md and must be revisited when it can be removed.
 [advisories]
 ignore = [
   # rsa 0.9 "Marvin Attack" (timing side channel in RSA *private-key* operations). This service only

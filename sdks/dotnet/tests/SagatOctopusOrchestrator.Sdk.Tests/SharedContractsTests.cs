@@ -32,7 +32,7 @@ public class SharedContractsTests
     [Fact]
     public void TheWorkerProtocolTheSdkIsBuiltFromIsTheOneOfTheContracts()
     {
-        var contract = File.ReadAllBytes(Repository.Path("specs", "001-platform-foundation", "contracts", "worker.proto"));
+        var contract = File.ReadAllBytes(Repository.Path("contracts", "worker.proto"));
         var shipped = File.ReadAllBytes(Repository.Path("sdks", "dotnet", "proto", "worker.proto"));
         Assert.True(contract.AsSpan().SequenceEqual(shipped), $"the proto copy is behind the contract: {Hint}");
     }

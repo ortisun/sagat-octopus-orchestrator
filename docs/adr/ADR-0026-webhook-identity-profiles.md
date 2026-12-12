@@ -1,10 +1,19 @@
-# ADR-0026: Authenticate webhook identities at the transport boundary
+---
+title: "Architecture decision 0026: Authenticate webhook identities at the transport boundary"
+type: decision
+area: architecture
+number: 0026
+status: accepted
+date: 2026-10-12
+---
+
+# Architecture decision 0026: Authenticate webhook identities at the transport boundary
 
 Status: accepted and implemented
 
 ## Context
 
-FR-004-004 and G75 require OIDC and mutual TLS profiles in addition to the existing
+Requirement 004-004 and G75 require OIDC and mutual TLS profiles in addition to the existing
 HMAC envelope. All profiles must share the durable inbox, deduplication, bounded
 cost, timestamp window, tenant ownership and refusal audit.
 

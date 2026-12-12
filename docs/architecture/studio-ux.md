@@ -1,3 +1,11 @@
+---
+title: "Workflow Studio — journeys and screens"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "Author (define), Developer (code/debug), Operator (run/retry/compensate), Approver (human tasks), Security Admin (policies/audit)."
+---
+
 # Workflow Studio — journeys and screens
 
 ## Personas

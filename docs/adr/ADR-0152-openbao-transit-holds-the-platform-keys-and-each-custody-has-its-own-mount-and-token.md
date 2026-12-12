@@ -1,14 +1,23 @@
-# ADR-0152: OpenBao Transit holds the platform's keys, secret values are sealed in PostgreSQL under tenant-derived wrapped data keys, and each custody has its own mount or path prefix, token and policy
+---
+title: "Architecture decision 0152: OpenBao Transit holds the platform's keys, secret values are sealed in PostgreSQL under tenant-derived wrapped data keys, and each custody has its own mount or path prefix, token and policy"
+type: decision
+area: architecture
+number: 0152
+status: accepted
+date: 2026-11-27
+---
+
+# Architecture decision 0152: OpenBao Transit holds the platform's keys, secret values are sealed in PostgreSQL under tenant-derived wrapped data keys, and each custody has its own mount or path prefix, token and policy
 
 **Status:** Accepted (2026-11-27, delegate, Owner decision 2026-11-27-169, with design 015's approval); proposed 2026-11-26
 **Decided by:** agent proposal with design 015, accepted by the agent preparing design 015 for build under the owner's
 delegation (Owner decision 2026-11-24-4); recorded as Owner decision 2026-11-26-119. The owner may overrule it.
-**Refines / supersedes:** refines ADR-0035 (feature 017's OpenBao
+**Refines / supersedes:** refines Architecture decision 0035 (feature 017's OpenBao
 mount is one custody among several; this is the separate platform-wide proposal its decision 8 leaves the signing-key
-and platform migration to), follows ADR-0082 (the gate of a process whose configuration disagrees with the recorded
-mode is closed, never an exit; the requirement is a capability listed only with the configuration) and applies ADR-0066
+and platform migration to), follows Architecture decision 0082 (the gate of a process whose configuration disagrees with the recorded
+mode is closed, never an exit; the requirement is a capability listed only with the configuration) and applies Architecture decision 0066
 decision 1 (feature 031's customer keys live outside the platform's OpenBao); supersedes none. (An earlier text said it
-refined ADR-0033 by classifying the wrapped key `secret`; ADR-0033 classifies payload fields, and the wrapped key's
+refined Architecture decision 0033 by classifying the wrapped key `secret`; Architecture decision 0033 classifies payload fields, and the wrapped key's
 column is classified in `crates/infra-postgres/storage-classification.json` as `protected_system`, design 015 Technical
 Plan 5.)
 **Enforced by:** the cross-tenant unwrap test, the rotation and rewrap test, the migration test under load, the
@@ -30,7 +39,7 @@ values of feature 017's `openbao` custody (design 015, The Problem).
 1. A deployment MUST choose a key authority, `local` or `transit`; both are supported, and so are the passages between
    them, `migrating` and `returning`. Under `transit` no platform key MAY exist outside OpenBao once the operator has
    recorded the requirement `key-authority-ring-absent-v1`, which a process lists only with no local key: from then on
-   a process with a local key configured keeps its gate closed (ADR-0082). Before it is recorded (the hand-over window
+   a process with a local key configured keeps its gate closed (Architecture decision 0082). Before it is recorded (the hand-over window
    after `finish-migration`, and before `begin-return`) a process with a local key stays open, never uses that key, and
    warns, so that neither passage closes a serving process's gate. A process reads the mode at registration and after
    every registry heartbeat. The mode changes only through functions of the schema-owning role, each change audited in
@@ -86,6 +95,6 @@ every newer runner sends on each request. Leaving `transit` is the `returning` p
 
 ## Evidence
 
-Design 015 (`docs/designs/015-opentelemetry-and-openbao.md`); `crates/infra-secrets/src/lib.rs` (`KeyRing`),
+Design 015 (`docs/specs/015-opentelemetry-and-openbao/design.md`); `crates/infra-secrets/src/lib.rs` (`KeyRing`),
 `crates/infra-secrets/src/openbao.rs` (the bounded client's practices, applied to a client per mount), `crates/domain/src/secrets.rs` (`SecretCipher`),
 `infra/openbao/` and `infra/helm/templates/openbao-agent.yaml`.

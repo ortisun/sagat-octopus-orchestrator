@@ -1,3 +1,11 @@
+---
+title: "Durable execution semantics"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "V1 uses a declarative Workflow IR interpreter and step checkpointing."
+---
+
 # Durable execution semantics
 
 ## Architectural choice: state machine + checkpointed steps
@@ -30,7 +38,7 @@ Substates: `WAITING_TIMER`, `WAITING_EVENT`, `WAITING_CHILD`, `WAITING_APPROVAL`
 
 **Claim:** the Worker API grants READY work through `WorkerService::poll` and the root/scoped claim paths under the owning execution transaction and session/capacity fences. It persists the lease, generation and attempt before returning authority to the worker. The engine writes `task.ready` outbox hints when work becomes ready; a hint does not grant a lease. There is no separate scheduler `TaskAssigned` grant preceding the worker claim. See [worker admission](../../crates/application/src/worker.rs) and [scoped claims](../../crates/application/src/worker/scoped_claims.rs).
 
-**Commit:** `CompleteStepRequest` carries task/run/step identity, attempt, generation, lease token, idempotency key, output fields and the protocol 1.5 execution `instance`. There is no `expected_version` request field. The transaction validates the attempt fence and current state, persists output/digest, journal, step update and following tasks/timers/subscriptions/outbox atomically. An identical repeated report returns its original result. gRPC rejects a stale attempt with `ABORTED` and the `STALE_ATTEMPT` trailer; HTTP status numbers are not the worker RPC contract. See [worker.proto](../../specs/001-platform-foundation/contracts/worker.proto).
+**Commit:** `CompleteStepRequest` carries task/run/step identity, attempt, generation, lease token, idempotency key, output fields and the protocol 1.5 execution `instance`. There is no `expected_version` request field. The transaction validates the attempt fence and current state, persists output/digest, journal, step update and following tasks/timers/subscriptions/outbox atomically. An identical repeated report returns its original result. gRPC rejects a stale attempt with `ABORTED` and the `STALE_ATTEMPT` trailer; HTTP status numbers are not the worker RPC contract. See [worker.proto](../../contracts/worker.proto).
 
 **Recovery:** pending outbox is republished. An expired leased Activity records `LEASE_EXPIRED`;
 its old token is stale and the uncertain outcome enters reconciliation/review rather than returning
@@ -103,7 +111,7 @@ Run statuses are `RUNNING`, `WAITING`, `PAUSED`, `CANCELLING`, `COMPENSATING`, `
 - **Order.** A saga that stops going forward first winds the body down (steps not yet started are cancelled; attempts in flight are asked to stop or left to finish, by policy; a step waiting for its lookup is left alone, because whether it happened decides what is undone), then records the plan (`compensation.planned`), then compensates, then ends (`saga.compensated`), and only then does the run finish.
 - **Crash points.** Each arrow above is a committed transaction. A process that dies before the commit has written nothing (`tests/fault/sagas-compensations/crashes.rs`), one that dies after leaves a state from which `advance` says the next thing, and a duplicate report, a second scheduler or a lease that runs out while the answer arrives is decided once by the run's row lock and the fence (`races.rs`).
 - **Timeouts racing signals.** A `waitEvent` inside a saga whose deadline and signal arrive together is decided by the first commit; if the timeout wins and nothing handles it, the saga compensates; if the signal wins it goes on (12 rounds in `races::a_signal_and_a_timeout_arriving_together...`).
-- **Not promised.** Exactly-once effects (ADR-0004): the platform asks at least once, with stable keys. The default compensation-failure policy waits for a person's decision; an explicit saga's terminal `fail` policy applies only to known permanent/non-retryable failure after independent work quiesces. See the delivery-1 [saga policies](sagas.md), which are implementation in verification.
+- **Not promised.** Exactly-once effects (Architecture decision 0004): the platform asks at least once, with stable keys. The default compensation-failure policy waits for a person's decision; an explicit saga's terminal `fail` policy applies only to known permanent/non-retryable failure after independent work quiesces. See the delivery-1 [saga policies](sagas.md), which are implementation in verification.
 
 
 

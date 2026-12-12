@@ -1,5 +1,5 @@
 //! The REST additions of feature 035 (contracts/connections.md), merged into the canonical
-//! `specs/001-platform-foundation/contracts/openapi.yaml` by T035-008. Every change is additive: the operations
+//! `contracts/openapi.yaml` by T035-008. Every change is additive: the operations
 //! that exist today keep their exact definition.
 //!
 //! The baseline of existing operations (`fixtures/openapi-operations.json`) is a digest of each operation and the
@@ -17,7 +17,7 @@ use super::{fixtures, read_json, repository_root};
 const METHODS: [&str; 7] = ["get", "put", "post", "delete", "patch", "head", "options"];
 
 fn openapi() -> Value {
-    let path = repository_root().join("specs/001-platform-foundation/contracts/openapi.yaml");
+    let path = repository_root().join("contracts/openapi.yaml");
     serde_saphyr::from_str(&fs::read_to_string(path).expect("canonical OpenAPI exists"))
         .expect("canonical OpenAPI is YAML")
 }

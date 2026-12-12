@@ -298,7 +298,7 @@ SAGAT_SDK_SCENARIO=chain-final-success cargo test -p sagat-tests --test sdk_conf
 SAGAT_SDK_SCENARIO=chain-state-final-success cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=chain-commands cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 
-# feature 018 (specs/018-schedules-bulk-operations/contracts/sdk-conformance.md)
+# feature 018 (docs/specs/018-schedules-bulk-operations/contracts/sdk-conformance.md)
 SAGAT_SDK_SCENARIO=schedules-crud cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=schedules-operate cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=schedules-overlap cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
@@ -734,7 +734,7 @@ and final supported-public mapping review found no further missing observation a
 last focused fixtures; stale matrix wording was corrected. Actual tagged v0.1.0 lifecycle
 coverage remains separately scoped, with other historical features/versions untested.
 
-Evidence: [complete SDK60 aggregate](../../../tasks/project-completion/evidence/sdk60-current-20261018/reproduce.md).
+Evidence: complete SDK60 aggregate.
 This evidence does not accept general nested runtime, C0, production ceilings or final release gates.
 
 

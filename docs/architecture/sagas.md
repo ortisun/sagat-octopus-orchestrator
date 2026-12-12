@@ -1,3 +1,11 @@
+---
+title: "Formal model of Sagas, compensation and reconciliation"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "Decisions: docs/specs/003-sagas-compensations/research.md (D59–D70) and ADR-0010."
+---
+
 # Formal model of Sagas, compensation and reconciliation
 
 ## Concepts
@@ -71,7 +79,7 @@ await saga.StepAsync(
 
 ## Implemented explicit sagas (feature 003)
 
-Decisions: `specs/003-sagas-compensations/research.md` (D59–D70) and [ADR-0010](../adr/ADR-0010-compensations-are-derived-steps.md). Operating it: [`docs/runbooks/sagas.md`](../runbooks/sagas.md). The DSL above is still illustrative (SDKs are feature 006); what exists is the IR it will generate, and `examples/payment-saga.workflow.json` is the reference.
+Decisions: `docs/specs/003-sagas-compensations/research.md` (D59–D70) and [Architecture decision 0010](../adr/ADR-0010-compensations-are-derived-steps.md). Operating it: [`docs/runbooks/sagas.md`](../runbooks/sagas.md). The DSL above is still illustrative (SDKs are feature 006); what exists is the IR it will generate, and `examples/payment-saga.workflow.json` is the reference.
 
 **Vocabulary.** `SagaRun` is a `saga` node of the IR and its row in `run_sagas`; `ForwardAction` is an `activity` with `compensateWith` / `reconcileWith`; `CompensationAction` and the lookup are the derived steps `<id>~c` and `<id>~r`; `CompensationPlan` is `saga_plans` / `saga_plan_entries` (per version) and `run_saga_entries` (per run). The outcomes of the model map as: COMPLETED → `COMPENSATED`; PARTIAL → `PARTIAL`; FAILED → `COMPENSATION_FAILED`; NOT_POSSIBLE → a step marked `irreversible` (reported as `PARTIAL`); MANUAL_REVIEW → the run status `MANUAL_REVIEW` while a step waits for a person (it then ends in one of the three).
 
@@ -104,7 +112,7 @@ known failed compensations still follow the declared retry/failure policy. See
 [scope planner](../../crates/domain/src/execution/scoped_sagas.rs),
 [instance keys](../../crates/application/src/execution.rs),
 [source tests](../../crates/domain/tests/scoped_compensation.rs), and the
-[feature 003 scope extension](../../specs/003-sagas-compensations/spec.md).
+[feature 003 scope extension](../specs/003-sagas-compensations/spec.md).
 
 **What is not in the model above and was needed.** The circuit breaker per provider operation (D68); the reserved worker code `OUTCOME_UNKNOWN` and the lookup's verdict (D64, D65); the statuses of a run and what a stop does to a saga (D66); the plan being a function of what actually completed (D61).
 
@@ -132,10 +140,10 @@ resolution. A human success resolution can yield `COMPENSATED`, but remains huma
 must not be presented as provider confirmation.
 
 This is a refinement of the behavior and rationale recorded by
-[feature 003](../../specs/003-sagas-compensations/spec.md) and
-[feature 014](../../specs/014-workflow-primitives/spec.md), not a rewrite of their historical record.
-[ADR-0076](../adr/ADR-0076-compensation-failure-and-uncertain-effects.md) remains **PROPOSED** until
+[feature 003](../specs/003-sagas-compensations/spec.md) and
+[feature 014](../specs/014-workflow-primitives/spec.md), not a rewrite of their historical record.
+[Architecture decision 0076](../adr/ADR-0076-compensation-failure-and-uncertain-effects.md) remains **PROPOSED** until
 formal adoption and acceptance evidence. Delivery 1 adds no qualified-provider exception; US04 has
-no selected or qualified provider. See the [feature 037 specification](../../specs/037-compensation-safety/spec.md)
+no selected or qualified provider. See the [feature 037 specification](../specs/037-compensation-safety/spec.md)
 and its validation report for status. Until those gates are recorded, this document makes no claim
 that the implementation or a real integration has been validated.

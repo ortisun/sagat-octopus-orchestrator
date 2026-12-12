@@ -1,9 +1,17 @@
+---
+title: "Unreleased integration changes"
+type: reference
+area: releases
+date: 2026-10-24
+summary: "These changes are on the project completion feature branch."
+---
+
 # Unreleased integration changes
 
 These changes are on the project completion feature branch. This is not a published release.
 Final compatibility, fault, canary, performance and workspace gates remain in the feature tasks.
 
-## Workers: leases no host received are withdrawn (feature 006, ADR-0098)
+## Workers: leases no host received are withdrawn (feature 006, Architecture decision 0098)
 
 - A lease the engine committed and never handed to a host goes back to `READY` with its attempt unspent, recorded as the new
   journal event `step.lease_withdrawn`, once the operator records the requirement `lease-withdrawal-v1` with the new
@@ -14,13 +22,13 @@ Final compatibility, fault, canary, performance and workspace gates remain in th
   writes wait for it); on a large journal build it `CONCURRENTLY` first (the recipe is in the runbook, "Before upgrading").
 - The six SDKs hand a lease they will not run back with `TASK_NOT_STARTED` only on a session of worker protocol 1.8 or
   later; below it, as before, the lease lapses. A handler that raises `TASK_NOT_STARTED` is reported as `WORKER_ERROR`.
-- A release that carries this without its follow-up (the requests of ADR-0099, decision D006-090) cannot be the build a
-  protocol 1.8 build rolls back to (gap G006-032).
+- A release that carries this without its follow-up (the requests of Architecture decision 0099, Decision 006-090) cannot be the build a
+  protocol 1.8 build rolls back to (Gap 006-032).
 
 ## Breaking: every run input is checked against its version's schema (design 043)
 
 From 0.3.0 the input of every run is checked against the `inputSchema` of the version the run pins, before the run is
-created (ADR-0090, OD-2026-11-14-2). An input the schema refuses is `422 VALIDATION_FAILED` with `details.reason`
+created (Architecture decision 0090, Owner decision 2026-11-14-2). An input the schema refuses is `422 VALIDATION_FAILED` with `details.reason`
 `RUN_INPUT_INVALID`, `details.field` and `details.rule`, where it used to be accepted. The six SDKs expose `field` and
 `rule` beside `reason`, and the CLI and the Studio show them.
 
@@ -30,7 +38,7 @@ created (ADR-0090, OD-2026-11-14-2). An input the schema refuses is `422 VALIDAT
   nothing starts any more is only counted, and `--all` lists it too. A document whose schema cannot be pre-checked now
   (the validator's four permits busy for 5 s) is answered a retryable `503`.
 - **Runs in progress can fail** at the step that creates a child (`CHILD_INPUT_INVALID`) or continues
-  (`CONTINUATION_INPUT_INVALID`) when that new run's input does not match its version's schema (OD-2026-11-14-9, an
+  (`CONTINUATION_INPUT_INVALID`) when that new run's input does not match its version's schema (Owner decision 2026-11-14-9, an
   accepted deviation from constitution principle IV).
 - Triggers on a version whose schema describes a manual input rather than the event envelope `{event, data}` stop
   starting runs: each refused event is a delivery without a run and an audit record `run.input_refused`.
@@ -63,15 +71,15 @@ decides from now on changes:
 Workers that are stopped before their in-flight activities end now create review items. Drain
 workers before a restart ([scaling runbook](../runbooks/scaling.md#draining-workers-before-a-restart)).
 
-## Schedules are on by default (feature 018, OD-2026-11-13-8)
+## Schedules are on by default (feature 018, Owner decision 2026-11-13-8)
 
 `SAGAT_SCHEDULES_ENABLED` now defaults to `true` in the control plane and the engine (and in the development stack and the Helm chart, value
 `schedules.enabled`): a deployment that sets nothing serves the schedule routes and runs the schedule pass. Upgrade in this order: migrate, then
-the execution engines, then the control planes (OD-2026-11-14-3). **An explicit `SAGAT_SCHEDULES_ENABLED=false` kept from 0.2 keeps schedules off**,
+the execution engines, then the control planes (Owner decision 2026-11-14-3). **An explicit `SAGAT_SCHEDULES_ENABLED=false` kept from 0.2 keeps schedules off**,
 and after the handover of the cron triggers such an engine is refused at registration: remove the line, or keep it on purpose
 ([schedules runbook](../runbooks/schedules.md#2-turning-it-on-and-off)). Batch operations and the two reset switches stay off by default.
 
-## The cron triggers are handed over automatically after a deployment (feature 018, ADR-0091, D2248)
+## The cron triggers are handed over automatically after a deployment (feature 018, Architecture decision 0091, Decision 2248)
 
 **The handover of the cron triggers from the legacy cron pass to the schedule pass is automatic.** A one-shot job of the deployment (the compose
 service `schedule-trigger-handover`, the Helm Job `<release>-schedule-trigger-handover-<revision>`) runs `control-plane schedule-trigger-handover
@@ -97,12 +105,12 @@ cron trigger lacks its schedule ([schedules runbook](../runbooks/schedules.md#62
   switched off: the job is on by default and the chart requires its Secret (fail-closed; architecture review of 2026-11-15, m6). A role
   that may create in a schema is refused its grants and its login: on a database first made before PostgreSQL 15 run
   `REVOKE CREATE ON SCHEMA public FROM PUBLIC` first (security review of 2026-11-15). The schema `down` of the release leaves the role's
-  login to you (`ALTER ROLE sagat_handover NOLOGIN PASSWORD NULL`, D2306).
+  login to you (`ALTER ROLE sagat_handover NOLOGIN PASSWORD NULL`, Decision 2306).
 - **To keep it manual:** `schedules.autoHandover.enabled: false` (or `schedules.autoHandover: false`) in Helm, `SAGAT_SCHEDULES_AUTO_HANDOVER=false`
   in compose; then hand over with `--apply` as before.
-- **What is accepted:** an engine binary below the registry release that never registers keeps its legacy pass and ignores a pause (G2005); a
-  control plane below 0.3.0 that publishes after the handover loses that trigger's first ticks until the reconciliation plans it (G2020); a backfill
-  over ticks the legacy pass started more than seven days ago starts a second run (G2021). **An engine with `SAGAT_SCHEDULES_ENABLED=false` holds the
+- **What is accepted:** an engine binary below the registry release that never registers keeps its legacy pass and ignores a pause (Gap 2005); a
+  control plane below 0.3.0 that publishes after the handover loses that trigger's first ticks until the reconciliation plans it (Gap 2020); a backfill
+  over ticks the legacy pass started more than seven days ago starts a second run (Gap 2021). **An engine with `SAGAT_SCHEDULES_ENABLED=false` holds the
   handover** (it lists no `schedules-v1`).
 
 ## Schedules: the business-id prefix of an action (feature 018)
@@ -112,7 +120,7 @@ held id is the recorded decision of the time (`BUSINESS_ID_CONFLICT`, or `ALREAD
 Two things change for an operator: **upgrade the execution engines before the first schedule with a prefix is written** (an older engine fires it with no
 business id and says nothing: [schedules runbook](../runbooks/schedules.md#11-the-business-id-of-the-runs-of-a-schedule-fr-018-016)), and **a policy with no prefix is now
 a `422 SCHEDULE_SPEC_INVALID`** where it was accepted and dropped. Schedules that waited under a `remainingActions` limit for a manual action and were left with no next
-time by an older build are not repaired by the upgrade: pause and resume them (G2092).
+time by an older build are not repaired by the upgrade: pause and resume them (Gap 2092).
 
 ## Audit: business-id conflicts (feature 018)
 
@@ -123,7 +131,7 @@ meets one more.
 
 ## Batch operations: the effect on a run and the record of its item are one transaction (feature 018)
 
-Each item of a batch job now records its outcome in the run's own transaction, after the effect (O1951, OD-2026-11-13-2): a crash
+Each item of a batch job now records its outcome in the run's own transaction, after the effect (Owner question 1951, Owner decision 2026-11-13-2): a crash
 leaves the effect and the record both or neither, and a cancel of the job or a lease lost after the engine looked rolls the
 effect back instead of letting one more through ([batch runbook](../runbooks/batch-operations.md#1-what-a-job-is-and-what-it-promises)).
 An engine of this version still records an effect that an older engine applied without its record. Upgrade every engine before a
@@ -146,18 +154,18 @@ and the error of a selection round is logged as its SQLSTATE and not as text.
 ## Batch operations: finished jobs and their items are purged after their retention (feature 018)
 
 Until now nothing removed a batch job or its items: the plan, the migration and the runbook said they were kept for 30 days (at most 90), `expiresAt` was
-stamped on every job and nothing acted on it, so `batch_jobs` and `batch_items` only grew (G2317). The migration `20270119000000_batch_purge` adds one bounded
+stamped on every job and nothing acted on it, so `batch_jobs` and `batch_items` only grew (Gap 2317). The migration `20270119000000_batch_purge` adds one bounded
 database function, `batch_jobs_purge`, which the housekeeping of every engine now calls: a job that has **finished** (`COMPLETED`, `CANCELLED`, `FAILED`), whose
 `expiresAt` has passed and which ended **at least 14 days ago** goes with its items; a job that has not finished, or is inside its window, never does. The service
 now stamps a window of at least 14 days (it was one day, and nothing used it; the default stays 30 and the ceiling 90). A purged job answers `404` like an id that never
 existed. `expiresAt` means "not removed before", not "removed at": a job that ended after its own window is kept for 14 days after it ended, so it outlives its window and, for a
-90-day job that ends late, the 90 days (an owner question, O1958, is pending). **What a purge does not remove is the payload of a `SIGNAL` or `UPDATE` job**: it stays in `payloads`
-and stays charged to the tenant, until feature 020's registry collects it (G2325); the job's own selector and reason are given back. There is no new route, setting, SDK surface or OpenAPI change. For an operator: **apply the migration before the engines that purge** (an engine with the
+90-day job that ends late, the 90 days (an owner question, Owner question 1958, is pending). **What a purge does not remove is the payload of a `SIGNAL` or `UPDATE` job**: it stays in `payloads`
+and stays charged to the tenant, until feature 020's registry collects it (Gap 2325); the job's own selector and reason are given back. There is no new route, setting, SDK surface or OpenAPI change. For an operator: **apply the migration before the engines that purge** (an engine with the
 purge against an older schema warns `could not purge batch jobs` with `sqlstate=42883` and counts `batch_purge_failures_total`, and nothing else is affected);
 **the first housekeeping pass after the upgrade removes the whole backlog** of jobs that ended more than their window ago (up to about 100,000 rows a pass, in calls
 of at most 5,000 rows), so expect `batch_purged_total{kind}` to climb and `batch_items` to shrink over several passes (a pass calls the function again while a call used its bounds, up to 100 calls or 20 seconds);
 the new alert `SagatBatchPurgeFailing` fires when a call failed in the last hour, and a failure at every pass means the job with the oldest window cannot be removed and **blocks the purge of every other
-tenant's jobs** until it is fixed (runbook section 6.1, G2323); the index the function reads takes a short `SHARE`
+tenant's jobs** until it is fixed (runbook section 6.1, Gap 2323); the index the function reads takes a short `SHARE`
 lock on `batch_jobs` while it is built (build it `CONCURRENTLY` first on a large table: the migration finds it, the runbook has the recipe); the rollback drops the function and the index and loses no job
 ([batch runbook](../runbooks/batch-operations.md#6-how-long-a-job-is-kept-and-how-it-goes)).
 
@@ -187,17 +195,17 @@ explicit payload disclosure operation; existing structural inspection retains it
 The integrated protocol is 1.6: scoped identity was introduced in 1.5 and managed database
 capabilities in 1.6. Ordinary workers retain the documented feature gates. Do not reuse the
 standalone unreleased 017 migration numbering against an existing integration database; preserve
-backups and follow ADR-0036's checksum refusal policy.
+backups and follow Architecture decision 0036's checksum refusal policy.
 
 ## Step logs: capture on by default, and its measured cost
 
 Capture of step logs is on by default at `info`: from this release the lines a step writes to its logger are stored
 by the platform (design 041), unless a namespace or the deployment turns it off. The figures below hold only if task
-T041-9, measuring the built carry, meets SC-041-007's per-size criterion (decision D041-126); otherwise this section
+Task 041-9, measuring the built carry, meets Success criterion 041-007's per-size criterion (Decision 041-126); otherwise this section
 changes before the release. On a saturated
 host with 1 API replica and 16 workers it costs about 18% of the step rate (82.0% of the rate with capture off) and
 8.6 ms of completion p99 over the allowance; with 8 replicas and 128 workers every criterion is met (93.1% of the rate).
-The owner accepted this measured cost (OD-2026-11-20-13). A namespace can turn capture off or lower its ceilings. Lines
+The owner accepted this measured cost (Owner decision 2026-11-20-13). A namespace can turn capture off or lower its ceilings. Lines
 can be dropped, visibly, when the log service is busy ("not stored: the log service was busy (not your quota)"); the
-report always lands (OD-2026-11-20-14). The usage of the tenant's step-log quota is shown only to readers holding the
-PII reveal grant in every namespace (OD-2026-11-20-19). See [the step-logs runbook](../runbooks/step-logs.md#1-what-capture-costs).
+report always lands (Owner decision 2026-11-20-14). The usage of the tenant's step-log quota is shown only to readers holding the
+PII reveal grant in every namespace (Owner decision 2026-11-20-19). See [the step-logs runbook](../runbooks/step-logs.md#1-what-capture-costs).

@@ -22,7 +22,7 @@ type Choice = { source: 'existing' | 'new'; name: string; values: Record<string,
 
 const MODES: readonly Mode[] = ['append', 'overwrite', 'upsert'];
 const AWS_KEYS: readonly SecretField[] = [{ key: 'accessKeyId', label: 'Access key ID' }, { key: 'secretAccessKey', label: 'Secret access key' }, { key: 'sessionToken', label: 'Session token', optional: true }];
-/** The JSON of each secret (specs/035-iceberg-write-steps/data-model.md, "Credential secrets"). */
+/** The JSON of each secret (docs/specs/035-iceberg-write-steps/data-model.md, "Credential secrets"). */
 const CATALOG_SECRET: Record<Auth, readonly SecretField[]> = { oauth2: [{ key: 'clientId', label: 'Client ID' }, { key: 'clientSecret', label: 'Client secret' }], bearer: [{ key: 'token', label: 'Token' }], sigv4: AWS_KEYS };
 const LIMIT_FIELDS = [['maxRecordBytes', 'Maximum record bytes', 1024, 2147483648], ['maxRecords', 'Maximum records', 1, 100000000], ['timeoutMs', 'Write timeout (ms)', 1000, 3600000]] as const;
 const LOCATION = /^s3:\/\/[^?#@\s]+$/;

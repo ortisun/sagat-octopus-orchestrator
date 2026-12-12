@@ -1,6 +1,15 @@
-# ADR-0020 — The scheduler's work is sharded by run and owned by lease with a fence in the action's transaction, a pass shares its batch between tenants by weight, and what scales is measured before it is promised
+---
+title: "Architecture decision 0020: The scheduler's work is sharded by run and owned by lease with a fence in the action's transaction, a pass shares its batch between tenants by weight, and what scales is measured before it is promised"
+type: decision
+area: architecture
+number: 0020
+status: accepted
+date: 2026-10-12
+---
 
-Status: **Accepted** | Date: 2026-10-12 | Feature: 010 | Builds on ADR-0002 (PostgreSQL is the authority and the outbox carries the wake-ups), ADR-0004 (external effects are at least once), ADR-0009 (single region first: this is high availability inside one region) and ADR-0017 (conditions are found by looking, metrics carry no tenant, run or activity)
+# Architecture decision 0020: The scheduler's work is sharded by run and owned by lease with a fence in the action's transaction, a pass shares its batch between tenants by weight, and what scales is measured before it is promised
+
+Status: **Accepted** | Date: 2026-10-12 | Feature: 010 | Builds on Architecture decision 0002 (PostgreSQL is the authority and the outbox carries the wake-ups), Architecture decision 0004 (external effects are at least once), Architecture decision 0009 (single region first: this is high availability inside one region) and Architecture decision 0017 (conditions are found by looking, metrics carry no tenant, run or activity)
 
 ## Context
 
@@ -73,7 +82,7 @@ return. The bound of the range is `now()` and not `clock_timestamp()`: the plann
 of an index range and cannot use a volatile one, so with `clock_timestamp()` a pass with nothing due read every waiting
 step in order to find that none was due, and the cost of an idle tick grew with the number of waits. A test refuses a
 comparison with `clock_timestamp()` in these files. The indexes of feature 002 are kept; dropping them is a decision
-for evidence (research G240).
+for evidence (research Gap 240).
 
 **5. A pass shares its batch between tenants by weighted max-min fairness, and is work-conserving.** If the first page
 of candidates is short, everything was taken and nobody can be hiding behind anybody (one query, the common case).
@@ -95,7 +104,7 @@ publish that backs off, or a handover while a message is claimed, can reorder th
 nothing may rely on the order), and a message claimed by a dispatcher that died is published by the next owner after
 its visibility timeout, as before.
 
-**7. What scales is observed without a tenant, a run or an activity on a metric** (ADR-0017). The monitor sets
+**7. What scales is observed without a tenant, a run or an activity on a metric** (Architecture decision 0017). The monitor sets
 `scheduler_lag_seconds{pass}` (how long the oldest overdue item of each pass has been overdue), the keeper sets the
 shards held, the replicas alive and the handovers, the passes count what the fence refused and what fairness held
 back, and a **pool** of workers is a name the operator gives to a set of activities (`SAGAT_WORKER_POOLS`) whose queue
@@ -142,7 +151,7 @@ pass rests it (shares the first page only) for a time that depends on what the s
 A tenant that arrives behind a burst while the search is resting waits for the rest to be over. The first version rested
 after any search whose last page was empty, which is every search that ends, and starved the tenant it had just found
 until the rest was over (the benchmark's noisy-neighbour scenario showed it). What remains is a read of the backlog of the
-tenants left out per search, a limit that is stated (research G264) and is what a tenant-first index would remove.
+tenants left out per search, a limit that is stated (research Gap 264) and is what a tenant-first index would remove.
 
 ## Consequences
 
@@ -153,7 +162,7 @@ tenants left out per search, a limit that is stated (research G264) and is what 
   meanwhile: a timer is a row and fires late.
 - The fence adds one indexed read with a shared row lock to every scheduler action, and a shard held by an action in
   flight is taken at a later round. Both are measured in the report.
-- The lease row is a leaf lock (ADR-0050 decision 7): a fence takes it `FOR SHARE` and only the keeper takes it more strongly, `FOR UPDATE SKIP LOCKED`, so it can be in no lock cycle and where a fence is taken among
+- The lease row is a leaf lock (Architecture decision 0050 decision 7): a fence takes it `FOR SHARE` and only the keeper takes it more strongly, `FOR UPDATE SKIP LOCKED`, so it can be in no lock cycle and where a fence is taken among
   the other locks of a transaction is immaterial; `scripts/check-architecture.py` keeps it so.
 - Fairness changes the order in which a pass takes work and nothing else: every candidate is still applied under the
   run's lock and re-checked by the domain. A tenant that has the whole batch to itself still gets it.

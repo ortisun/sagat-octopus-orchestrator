@@ -1,5 +1,5 @@
 //! The step-log ingest spike of design 041 (T041-31): the SQL of the ingest transaction (T1 to T10 of
-//! `specs/041-step-logs/data-model.md` §8) against a scratch schema `spike_041` that holds the tables of
+//! `docs/specs/041-step-logs/data-model.md` §8) against a scratch schema `spike_041` that holds the tables of
 //! data-model.md §2, in the benchmark's own disposable database. Nothing here reaches a migration.
 //!
 //! The line table carries the two triggers ADR-0027 generates, charging its text columns to the

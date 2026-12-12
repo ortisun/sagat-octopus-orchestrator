@@ -757,7 +757,8 @@ def test_the_decoded_budget_is_spent_by_both_formats_together(rig: Rig) -> None:
 # --------------------------------------------------------------------------------------- the schema of the receipts
 RECEIPTS = json.loads(
     (
-        pathlib.Path(__file__).resolve().parents[3] / "specs/035-iceberg-write-steps/contracts/receipts.schema.json"
+        pathlib.Path(__file__).resolve().parents[3]
+        / "docs/specs/035-iceberg-write-steps/contracts/receipts.schema.json"
     ).read_text()
 )
 

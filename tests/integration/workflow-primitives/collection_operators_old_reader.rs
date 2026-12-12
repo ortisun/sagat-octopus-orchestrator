@@ -3,7 +3,7 @@
 //!
 //! The fixture is that release's reader itself, not a binary: v0.2.0 (`bfda3420`) reads a stored definition through
 //! its closed IR schema (kept here as `fixtures/v0.2.0/workflow.schema.json`, extracted with
-//! `git show v0.2.0:specs/001-platform-foundation/contracts/workflow.schema.json`, SHA-256 below) and restores a
+//! `git show v0.2.0:contracts/workflow.schema.json`, SHA-256 below) and restores a
 //! collection's membership through the check of `collection_progress` in its `crates/infra-postgres/src/primitives.rs`
 //! (lines 1429 to 1447), with `SourceManifest::parse` of its `crates/application/src/collection_source.rs`; both are
 //! copied below as they were, but for the error type. The scopes they read are written by this build.

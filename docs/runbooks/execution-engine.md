@@ -1,3 +1,11 @@
+---
+title: "Runbook: execution engine (feature 002)"
+type: runbook
+area: runbooks
+date: 2026-10-08
+summary: "Operational procedures for the execution-engine process: the worker gRPC API, the scheduler loop, the housekeeping and the selected NATS/Redis outbox dispatcher, over the same PostgreSQL database..."
+---
+
 # Runbook: execution engine (feature 002)
 
 Operational procedures for the `execution-engine` process: the worker gRPC API, the scheduler loop,
@@ -151,7 +159,7 @@ that increment, so use restart monitoring and logs as well.
 | `telemetry_projection_pending_runs`, `telemetry_projection_lag_seconds`, `telemetry_projector_active`, `telemetry_spans_exported_total{outcome}`, `telemetry_projection_errors_total{reason}` | | The projection and its collector |
 | `worker_polls_drained_total` | | Polls answered with nothing because the identity is being drained |
 | `worker_scoped_output_refused_total` | `reason` (`run_data_limit`, `content_quota`) | Scoped reports kept without their output: over the run's output budget, or refused by the tenant content quota (the run is then stopped for storage and its outcome kept; feature 037) |
-| `worker_claim_skipped_total` | `reason` | Runs a poll skipped without failing: `definition_unreadable` is a run pinned to a workflow version this build cannot read (a rolled-back build meeting a newer run). The run is untouched; update the build, or expect the same skip on every poll until then (G460). `consumer_gone` is a run whose transaction leased for a stream or a unary poll whose client went away before the commit: it is rolled back, the steps stay `READY` with no attempt spent (feature 006, decision D006-092); a steady rate means clients that cancel their polls while claims wait on locks |
+| `worker_claim_skipped_total` | `reason` | Runs a poll skipped without failing: `definition_unreadable` is a run pinned to a workflow version this build cannot read (a rolled-back build meeting a newer run). The run is untouched; update the build, or expect the same skip on every poll until then (Gap 460). `consumer_gone` is a run whose transaction leased for a stream or a unary poll whose client went away before the commit: it is rolled back, the steps stay `READY` with no attempt spent (feature 006, Decision 006-092); a steady rate means clients that cancel their polls while claims wait on locks |
 | `outbox_published_total` | `event` | Messages accepted by the selected NATS/Redis publisher (`task.ready`, `run.finished`, `other`) |
 | `outbox_publish_failed_total` | `code` | `BROKER_UNAVAILABLE`, `REJECTED` |
 | `outbox_backlog` | | Messages owed |
@@ -182,19 +190,19 @@ error message is dropped (decision D31); the journal holds a bounded failure cod
 
 ## 7. Not covered (read before relying on this)
 
-- **Fairness between tenants is of the scheduler's passes and the outbox (feature 010, ADR-0020).** The
+- **Fairness between tenants is of the scheduler's passes and the outbox (feature 010, Architecture decision 0020).** The
   worker claim path reads the oldest ready steps of the tenant's own (a worker belongs to one tenant); a
   poll alone tries them oldest first, and polls of a namespace in flight together in one process start at
-  different points of the same candidates, none of which is left out (design 038, OD-2026-11-12-3),
+  different points of the same candidates, none of which is left out (design 038, Owner decision 2026-11-12-3),
   and the database pool is shared by everything in a process. Quotas per queue (per activity) do not
-  exist (G245).
+  exist (Gap 245).
 - Certificate-bound tokens, that is, tying a client certificate to the worker identity in the token (G44 of feature 009).
-- Run-input and worker-output blob transport is described below; five-SDK conformance is tracked by T002-040. `foreach` and `humanApproval` nodes (G20) retain their documented limits. A run's result is the value of the `outputExpr` of the `end` that finishes it (G21): at most 256 KiB, kept as that step's output, and the output of the parent's `child` step when the child succeeds; a parent without room in its 4 MiB of retained output fails that step with `RUN_DATA_LIMIT`. The API does not disclose results yet (ADR-0033). **Before upgrading:** versions published earlier that declare `outputExpr` now evaluate it at `end`; one that fails or is too large ends the run `FAILED` instead of being ignored. List them with `SELECT w.name, v.version_number FROM workflow_versions v JOIN workflows w ON w.id = v.workflow_id WHERE convert_from(v.document, 'UTF8') LIKE '%"outputExpr"%'` and test them first.
+- Run-input and worker-output blob transport is described below; five-SDK conformance is tracked by Task 002-040. `foreach` and `humanApproval` nodes (G20) retain their documented limits. A run's result is the value of the `outputExpr` of the `end` that finishes it (G21): at most 256 KiB, kept as that step's output, and the output of the parent's `child` step when the child succeeds; a parent without room in its 4 MiB of retained output fails that step with `RUN_DATA_LIMIT`. The API does not disclose results yet (Architecture decision 0033). **Before upgrading:** versions published earlier that declare `outputExpr` now evaluate it at `end`; one that fails or is too large ends the run `FAILED` instead of being ignored. List them with `SELECT w.name, v.version_number FROM workflow_versions v JOIN workflows w ON w.id = v.workflow_id WHERE convert_from(v.document, 'UTF8') LIKE '%"outputExpr"%'` and test them first.
 - Partitioning and retention of `run_events` (G28) are not built: the journal grows with the runs
   (feature 010 measured the cost of a wait and of a transition, `tests/performance/reports/scalability-ha.md`,
-  and left the partitioning for evidence, G241).
+  and left the partitioning for evidence, Gap 241).
 - Outgoing NATS/Kafka/SQS/Redis producer paths exist in the current code; they were outside the original feature-002 validation scope. Consult the events runbook and feature-specific evidence for retry, recovery and rollout guarantees. A static inventory is not a new runtime validation.
-- OTLP span export is OTLP/HTTP with JSON only (G169); a backend that takes only protobuf needs a Collector in front. One projector and one monitor cap their own throughput (G177): sharding is feature 010. The audit trail has no retention (G182, G28).
+- OTLP span export is OTLP/HTTP with JSON only (Gap 169); a backend that takes only protobuf needs a Collector in front. One projector and one monitor cap their own throughput (Gap 177): sharding is feature 010. The audit trail has no retention (Gap 182, G28).
 - Failover of PostgreSQL itself, backup/retention of the selected internal NATS/Redis hint stream (customer callback streams have their own operator-owned retention) and capacity
   planning per tier (spec open question).
 
@@ -233,7 +241,7 @@ discard all received bytes and investigate storage integrity.
 Until streaming secret-content scanning is implemented, blob uploads and completions from steps
 that declare secrets are refused before upload. Blob output is for forward activities; compensation
 and reconciliation responses retain their existing inline semantics. SDK conformance remains tracked
-by T002-040 until all five language clients pass the common scenarios.
+by Task 002-040 until all five language clients pass the common scenarios.
 
 Blob downloads hold both global transfer and tenant concurrency slots until the producer ends.
 An independent deadline cancels the producer even when HTTP/2 receive flow control stops polling;

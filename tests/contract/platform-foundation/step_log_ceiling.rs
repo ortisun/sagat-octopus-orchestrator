@@ -9,8 +9,7 @@ use sagat_domain::step_logs::{CeilingReason, NotStoredReason};
 use serde_json::Value;
 
 fn contract_enum(property: &str) -> BTreeSet<String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../specs/001-platform-foundation/contracts/openapi.yaml");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../contracts/openapi.yaml");
     let document: Value =
         serde_saphyr::from_str(&std::fs::read_to_string(&path).expect("the contract exists"))
             .expect("the contract is YAML");

@@ -189,7 +189,7 @@ def _minor_of(version: str) -> int:
     return int(match[1] or 0) if match else 0
 
 
-def _scoped_instance(lease: pb.TaskLease, minor: int) -> dict[str, pb.ExecutionInstanceIdentity]:
+def _scoped_instance(lease: pb.TaskLease, minor: int) -> dict[str, Any]:
     if minor >= 5 and lease.HasField("instance"):
         return {"instance": lease.instance}
     return {}

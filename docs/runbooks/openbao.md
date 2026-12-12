@@ -1,3 +1,11 @@
+---
+title: "OpenBao and managed database deployment"
+type: runbook
+area: runbooks
+date: 2026-10-17
+summary: "Feature 017 uses OpenBao KV v2 behind Sagat's secret API."
+---
+
 # OpenBao and managed database deployment
 
 Feature 017 uses OpenBao KV v2 behind Sagat's secret API. UI and SDK users use logical
@@ -161,7 +169,7 @@ does not provision customer schemas or generate production database accounts.
   Probe containers replace application binaries **only in that network/auth fixture**.
 - The separate `integration_database_runner` and Studio database browser suites exercise
   actual SQL, credential capabilities, durable admission/results and happy/failure UI paths.
-  See [verification evidence](../../specs/017-database-connections/verification.md).
+  See [verification evidence](../specs/017-database-connections/verification.md).
 
 Sources: [OpenBao HA TLS](https://openbao.org/docs/platform/k8s/helm/examples/ha-tls/),
 [Kubernetes auth](https://openbao.org/docs/auth/kubernetes/),

@@ -290,7 +290,7 @@ The sections above are left as they were measured.
 - 1,000 transitions per second is reached again (1,026 at best); 5,000 is not.
 - The fall of November is gone in the rows with many workers: 128 workers on two replicas is 96% of October's figure and
   on eight replicas 92%. With 4 and 16 workers on one replica the figure is 57% and 68% of October's: there the cost is
-  what each command runs, about twice October's statements (`specs/038-claim-transition-efficiency/research.md`).
+  what each command runs, about twice October's statements (`docs/specs/038-claim-transition-efficiency/research.md`).
 - No backend waits on an advisory lock. With four and eight replicas `LWLock:LockManager` reaches 4 to 11%: polls in
   different replicas still meet on the same candidates (the turn of design 038 is per process).
 - Not measured: a quiet machine, a network between the services and the database, a synchronous standby.

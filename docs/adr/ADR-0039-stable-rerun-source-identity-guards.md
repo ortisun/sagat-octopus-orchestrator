@@ -1,9 +1,18 @@
-# ADR-0039: Stable rerun source identity guards
+---
+title: "Architecture decision 0039: Stable rerun source identity guards"
+type: decision
+area: architecture
+number: 0039
+status: accepted
+date: 2026-10-18
+---
+
+# Architecture decision 0039: Stable rerun source identity guards
 
 Status: **Accepted scoped correction** | Date: 2026-10-18.
 
-Refines ADR-0030 and ADR-0037's foreign-run identity boundary. Refs: T014-014..017/040,
-FR-014-012–015, T017-012/024. This is one bounded correction discovered in B0; it does not
+Refines Architecture decision 0030 and Architecture decision 0037's foreign-run identity boundary. Refs: Task 014-014..017/040,
+Requirement 014-012–015, Task 017-012/024. This is one bounded correction discovered in B0; it does not
 accept the nested-capacity protocol or enable nested runtime.
 
 ## Context

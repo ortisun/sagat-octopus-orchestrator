@@ -1,3 +1,11 @@
+---
+title: "SDK semantic contract"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "The official SDKs are TypeScript, Go, Python, C#, Java and Rust."
+---
+
 # SDK semantic contract
 
 ## Languages
@@ -15,7 +23,7 @@ The old Node/Go/Python/.NET/Java baseline proposals are not an installation matr
 
 ## Wire protocol
 
-REST serves clients and Studio; gRPC serves workers. The compiled worker contract is [worker.proto](../../specs/001-platform-foundation/contracts/worker.proto), consumed by `crates/api-grpc/build.rs`. No database code generation is required.
+REST serves clients and Studio; gRPC serves workers. The compiled worker contract is [worker.proto](../../contracts/worker.proto), consumed by `crates/api-grpc/build.rs`. No database code generation is required.
 
 ### Essential messages
 

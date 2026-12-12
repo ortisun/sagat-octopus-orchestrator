@@ -1,7 +1,7 @@
 //! Upgrade and rollback compatibility of the workflow primitives against real PostgreSQL
 //! (T014-041, FR-014-016, NFR-014-004, SC-014-005).
 //!
-//! Four boundaries are exercised here; the version/capability matrix in `docs/sdk-compatibility.md`
+//! Four boundaries are exercised here; the version/capability matrix in `docs/reference/sdk-compatibility.md`
 //! names the test behind each cell:
 //!
 //! 1. an active run that predates the primitives keeps running through the migrations and the new
@@ -625,7 +625,7 @@ async fn combinations_the_reader_does_not_enable_are_refused_with_a_typed_reason
 /// A reader of an earlier release. A pre-014 schema has `additionalProperties: false` at the top
 /// level and no node type for the primitives, so it refuses the capability fields as a schema
 /// violation. That was observed by running the build at commit `07d673f` on the nine builder-golden
-/// documents (see `docs/sdk-compatibility.md`); this type reproduces the answer, it is not that build. It is injected where production injects its codec, the definition cache of the store.
+/// documents (see `docs/reference/sdk-compatibility.md`); this type reproduces the answer, it is not that build. It is injected where production injects its codec, the definition cache of the store.
 #[derive(Debug)]
 struct ReaderWithoutPrimitives;
 

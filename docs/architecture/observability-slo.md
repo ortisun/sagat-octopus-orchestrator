@@ -1,3 +1,11 @@
+---
+title: "Observability, SLOs and operations"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "runsstartedtotal, runsterminaltotal{status}, rundurationseconds, stepattemptstotal{outcome}, stepschedulelatencyseconds, queuelagseconds, leasesexpiredtotal, outboxpending,..."
+---
+
 # Observability, SLOs and operations
 
 ## OTel telemetry
@@ -35,7 +43,7 @@ Journal write errors, pool starvation, queue backlog, stuck leases, outbox age, 
 
 What the sections above propose is partly built; this says which part, and where the names differ.
 
-- **Traces.** Not produced on the write path: the write path leaves one note per run and a projector derives the spans from the journal ([ADR-0017](../adr/ADR-0017-telemetry-is-derived-from-the-journal-and-conditions-are-found-by-looking.md)). One trace follows a request through admission, the scheduler, the worker and the provider it calls; the live spans (HTTP, gRPC, scheduler action, outbox publish, webhook delivery) are exported as they end, the run and its attempts when the journal says they ended. Export is OTLP/HTTP with JSON only (G169).
+- **Traces.** Not produced on the write path: the write path leaves one note per run and a projector derives the spans from the journal ([Architecture decision 0017](../adr/ADR-0017-telemetry-is-derived-from-the-journal-and-conditions-are-found-by-looking.md)). One trace follows a request through admission, the scheduler, the worker and the provider it calls; the live spans (HTTP, gRPC, scheduler action, outbox publish, webhook delivery) are exported as they end, the run and its attempts when the journal says they ended. Export is OTLP/HTTP with JSON only (Gap 169).
 - **Attributes.** `sagat.tenant.id`, `sagat.namespace.id`, `sagat.run.id`, `sagat.workflow`, `sagat.workflow.version`, `sagat.node`, `sagat.attempt`, `sagat.outcome`, `sagat.failure.code`. A person's subject is never one. Identifiers are on spans and logs, never on metrics.
 - **Metrics, as named in the code.** `runs_terminal_total{status}`, `run_duration_seconds`, `step_attempts_total{outcome}`, `step_attempt_duration_seconds`, `step_schedule_latency_seconds`, `queue_lag_seconds`, `ready_steps`, `leases_active` / `leases_expired` (gauges), `outbox_backlog`, `outbox_oldest_age_seconds`, `dead_items{kind}`, `compensating_runs`, `alerts_firing{kind}`; the proposals `reconciliation_repairs_total`, `sandbox_oom_total`, `tenant_quota_rejections_total` (as `quota_exceeded_total{limit}`) and `journal_write_duration_seconds` exist under the names of their features, or not at all (the last is not built).
 - **Alerts.** Deployment-wide Prometheus rules declared in [alerts.yaml](../../infra/observability/alerts.yaml), including the later shard ownership, scheduler lag/fencing, keeper, pool backlog and fairness rules and five conditions the engine finds itself per namespace (`docs/runbooks/alerts.md`): outbox stuck, lease not taken back, step nobody serves, review waiting, dead items. Not built: replication lag, disk and memory (the platform does not see them), webhook signature spikes, tenant skew.

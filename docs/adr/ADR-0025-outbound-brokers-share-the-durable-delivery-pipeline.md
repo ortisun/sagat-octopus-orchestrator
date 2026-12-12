@@ -1,15 +1,24 @@
-# ADR-0025 — Outbound brokers share the durable delivery pipeline
+---
+title: "Architecture decision 0025: Outbound brokers share the durable delivery pipeline"
+type: decision
+area: architecture
+number: 0025
+status: accepted
+date: 2026-10-12
+---
+
+# Architecture decision 0025: Outbound brokers share the durable delivery pipeline
 
 Status: **Accepted** | Date: 2026-10-12 | Feature: 004
 
-Builds on ADR-0002 (PostgreSQL is authoritative), ADR-0004 (external effects are at least once)
-and ADR-0012 (outgoing events are durable delivery rows). It closes G77 without changing the
+Builds on Architecture decision 0002 (PostgreSQL is authoritative), Architecture decision 0004 (external effects are at least once)
+and Architecture decision 0012 (outgoing events are durable delivery rows). It closes G77 without changing the
 inbound connector or webhook authentication decisions.
 
 ## Context
 
 Feature 004 already writes a delivery in the transaction that records `run.finished`, then claims,
-sends, records attempts, retries, sets aside and redrives outbound webhooks. FR-004-005 also requires
+sends, records attempts, retries, sets aside and redrives outbound webhooks. Requirement 004-005 also requires
 outbound NATS, Kafka and SQS adapters. A separate broker outbox would duplicate the transaction,
 lease, fencing, rate, backlog, dead-letter and audit rules and could let the four destinations drift.
 

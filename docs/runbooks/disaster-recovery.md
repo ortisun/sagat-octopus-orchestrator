@@ -1,10 +1,18 @@
+---
+title: "Runbook: backup, point-in-time recovery, failover and the drill (feature 010)"
+type: runbook
+area: runbooks
+date: 2026-10-11
+summary: "For the people who run the platform's database."
+---
+
 # Runbook: backup, point-in-time recovery, failover and the drill (feature 010)
 
 For the people who run the platform's database. It says what has to survive a disaster in a single region, how to back it up, how to restore it to a point in time, how to fail over to a standby, what the platform does by itself when it comes back, and how to **drill** all of it. The multi-region case is out of scope here (`spec.md`, Assumptions): constitution 5.0.0 admits standby regions per cell with fenced active-passive failover, which feature 032 specifies and has not built; its region runbook will be written with it.
 
 **Reference objectives (owner decision, 2026-10-16).** For the reference topology, the Helm chart with PostgreSQL and a **synchronous** standby: **RPO 0** for work the platform acknowledged, **failover RTO ≤ 5 minutes** (promotion plus shard takeover) and **point-in-time restore RTO ≤ 1 hour**. The drill below measures them and fails above them (`SAGAT_DR_RTO_RESTORE_SECONDS`, default 3600; `SAGAT_DR_RTO_FAILOVER_SECONDS`, default 300, against the promotion plus `SAGAT_DR_SHARD_TAKEOVER_SECONDS`, default 15; and any acknowledged run lost on the synchronous standby). The `release` workflow runs it before it publishes, so a release that misses them is not published; on CI the clusters share one runner, so it proves the procedure and catches regressions, not the figures of your network. Another topology states its own figures; with an **asynchronous** standby the RPO is the replication lag at the moment of the loss, which you measure on your network. What this page gives is the procedure, the drill that measures it on your deployment, and the measurements of the drill on one machine as an example of what is reported: [`tests/performance/reports/disaster-recovery.md`](../../tests/performance/reports/disaster-recovery.md).
 
-Design: [ADR-0020](../adr/ADR-0020-the-scheduler-is-sharded-by-run-and-owned-by-lease-with-a-fence.md); the engine at more than one replica: [`scaling.md`](scaling.md).
+Design: [Architecture decision 0020](../adr/ADR-0020-the-scheduler-is-sharded-by-run-and-owned-by-lease-with-a-fence.md); the engine at more than one replica: [`scaling.md`](scaling.md).
 
 ## 1. What there is to lose
 
@@ -12,7 +20,7 @@ Design: [ADR-0020](../adr/ADR-0020-the-scheduler-is-sharded-by-run-and-owned-by-
 |---|---|---|---|
 | Runs, steps, the journal, the audit trail, definitions, quotas, bindings, alerts | PostgreSQL | the platform | base backups and the WAL (section 3), a standby (section 5) |
 | Secrets (sealed values) | PostgreSQL | the values | the same; **and the key ring** (`SAGAT_SECRETS_KEYS`), which is *not* in the database: a restored database without its key ring holds secrets nobody can open. Keep the ring where the backups are not, and test opening a secret after every restore drill |
-| Script artifacts and the large payloads | the object store | the artifacts, and the runs that pin them | the object store's own versioning and replication (not covered here, G251) |
+| Script artifacts and the large payloads | the object store | the artifacts, and the runs that pin them | the object store's own versioning and replication (not covered here, Gap 251) |
 | The signing key of the artifacts (`SAGAT_SCRIPT_SIGNING_KEY`) | the operator's secret store | the ability to publish new script versions; old artifacts still verify with the public key | the operator |
 | Hints and run events in NATS | the broker | nothing: the outbox in PostgreSQL is the authority and republishes | nothing needed |
 | Workflow definitions as files | the operator's repository (feature 011) | nothing | git |
@@ -81,7 +89,7 @@ Quarterly, and after any change to backups, replication or the platform's major 
 
 To drill your own deployment, do the same by hand with your tools and keep the evidence: the digest before and after (`psql -X -At -f infra/dr/journal_digest.sql <database>`), the count and result of `verify_run` for every run (the `dr_verify` test does it for a database URL: `SAGAT_DR_URL=... cargo test -p sagat-tests --test perf_scalability_ha --release -- --ignored dr_verify`), the time from the decision to restore to the first successful `GET /v1/health` through the platform, and one secret opened with the restored key ring. With delivery acknowledgement (Architecture decision 0099), also read `SELECT pg_postmaster_start_time()` before and after your own restore and failover tools: it must change, because a mark of a lease counts only on the server it was written on; after a tool that does not change it (a logical restore into the same running server, a virtual machine reverted with its memory, a storage snapshot rolled back under a running server), stop the engines first and restart PostgreSQL as step 5 of section 7 says.
 
-**What the drill does not cover** (G250, G251): the object store and its replication; the broker; the key ring's escrow; a standby in another zone; the time to fetch a base backup from remote storage; engines reconnecting through *your* address indirection. Add those to yours.
+**What the drill does not cover** (Gap 250, Gap 251): the object store and its replication; the broker; the key ring's escrow; a standby in another zone; the time to fetch a base backup from remote storage; engines reconnecting through *your* address indirection. Add those to yours.
 
 ## 7. After a restore or a failover
 
@@ -89,6 +97,6 @@ To drill your own deployment, do the same by hand with your tools and keep the e
 2. `SELECT status, count(*) FROM runs WHERE finished_at IS NULL GROUP BY 1`: the live runs are what you expect for the point.
 3. The digest and the replay of section 6, on a sample or on everything.
 4. Open one secret through the API (the key ring is the right one).
-5. (pending Task 006-054 of `specs/006-sdk-multilanguage/tasks.md`, for delivery acknowledgement, Architecture decision 0099) Before a restore that does not start the server (a logical restore into the same running server, a virtual machine reverted with its memory, a storage snapshot rolled back under a running server), stop every engine, or at once if it was not planned; after it, restart PostgreSQL before the engines start, and check that `SELECT pg_postmaster_start_time()` changed. A mark of a lease counts only on the server it was written on, so this gives every lease in flight today's meaning and an acknowledgement the restore lost can never be taken for "nothing ran". Every restore and failover that starts a server does this by itself. The platform assumes one writable server. The rule is proven on self-managed PostgreSQL 16 by `infra/dr/drill.sh`; on other topologies see "To drill your own deployment". Step 1 is checked once step 6 has started the engines.
+5. (pending Task 006-054 of `docs/specs/006-sdk-multilanguage/plan.md`, for delivery acknowledgement, Architecture decision 0099) Before a restore that does not start the server (a logical restore into the same running server, a virtual machine reverted with its memory, a storage snapshot rolled back under a running server), stop every engine, or at once if it was not planned; after it, restart PostgreSQL before the engines start, and check that `SELECT pg_postmaster_start_time()` changed. A mark of a lease counts only on the server it was written on, so this gives every lease in flight today's meaning and an acknowledgement the restore lost can never be taken for "nothing ran". Every restore and failover that starts a server does this by itself. The platform assumes one writable server. The rule is proven on self-managed PostgreSQL 16 by `infra/dr/drill.sh`; on other topologies see "To drill your own deployment". Step 1 is checked once step 6 has started the engines.
 6. Start the engines, then the control planes. Watch `scheduler_lag_seconds` fall (timers that fell due meanwhile fire at once), `leases_expired` go to zero (attempts whose workers are gone are taken back and retried), and `outbox_backlog` drain.
 7. Tell the owners of the activities the time you went back to (section 2).

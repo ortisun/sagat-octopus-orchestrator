@@ -87,8 +87,8 @@ class NextFeatureId(unittest.TestCase):
         self.assertEqual((code, out), (0, "001\n"))
 
     def test_working_tree_specs_and_designs_are_counted(self):
-        touch(self.repo.root, "specs/003-a/spec.md")
-        touch(self.repo.root, "docs/designs/005-b.md")
+        touch(self.repo.root, "docs/specs/003-a/spec.md")
+        touch(self.repo.root, "docs/specs/005-b/design.md")
         code, out, _ = run(self.repo)
         self.assertEqual((code, out), (0, "006\n"))
 
@@ -97,38 +97,43 @@ class NextFeatureId(unittest.TestCase):
         self.assertEqual(run(self.repo)[1], "013\n")
 
     def test_a_number_taken_only_on_another_local_branch_is_counted(self):
-        self.repo.commit_on("heads/feature/040-other", "specs/040-other/spec.md")
+        self.repo.commit_on("heads/feature/040-other", "docs/specs/040-other/spec.md")
         self.assertEqual(run(self.repo)[1], "041\n")
 
     def test_a_number_taken_only_on_a_remote_branch_is_counted(self):
-        self.repo.commit_on("remotes/origin/feature/052-remote", "docs/designs/052-remote.md")
+        self.repo.commit_on("remotes/origin/feature/052-remote", "docs/specs/052-remote/design.md")
         self.assertEqual(run(self.repo)[1], "053\n")
 
+    def test_a_branch_cut_before_the_documents_moved_is_counted(self):
+        self.repo.commit_on("remotes/origin/feature/060-old", "specs/060-old/spec.md")
+        self.repo.commit_on("heads/feature/061-older", "docs/designs/061-older.md")
+        self.assertEqual(run(self.repo)[1], "062\n")
+
     def test_refs_outside_heads_and_origin_are_ignored(self):
-        self.repo.commit_on("remotes/upstream/feature/070-x", "specs/070-x/spec.md")
-        self.repo.commit_on("tags/v9", "specs/071-x/spec.md")
+        self.repo.commit_on("remotes/upstream/feature/070-x", "docs/specs/070-x/spec.md")
+        self.repo.commit_on("tags/v9", "docs/specs/071-x/spec.md")
         self.assertEqual(run(self.repo)[1], "001\n")
 
     def test_the_result_is_zero_padded_to_three_digits(self):
-        touch(self.repo.root, "specs/008-a/spec.md")
+        touch(self.repo.root, "docs/specs/008-a/spec.md")
         self.assertEqual(run(self.repo)[1], "009\n")
 
     def test_a_number_of_1000_or_more_is_ignored_with_a_warning(self):
         touch(self.repo.root, "specs/1000-odd/spec.md")
-        touch(self.repo.root, "specs/004-a/spec.md")
+        touch(self.repo.root, "docs/specs/004-a/spec.md")
         code, out, err = run(self.repo)
         self.assertEqual((code, out), (0, "005\n"))
         self.assertIn("1000", err)
 
     def test_names_without_a_leading_number_are_ignored(self):
-        touch(self.repo.root, "specs/README.md")
+        touch(self.repo.root, "docs/specs/README.md")
         touch(self.repo.root, "specs/AGENTS.md")
-        touch(self.repo.root, "docs/designs/TEMPLATE.md")
-        touch(self.repo.root, "docs/designs/constitution-4.0.0-egm.md")
+        touch(self.repo.root, "docs/contributing/templates/design.md")
+        touch(self.repo.root, "docs/designs/constitution-4.0.0-process.md")
         self.assertEqual(run(self.repo)[1], "001\n")
 
     def test_a_ref_name_outside_the_allowed_pattern_is_not_printed(self):
-        self.repo.commit_on("heads/feature/050-a;touch$IFS", "specs/050-x/spec.md")
+        self.repo.commit_on("heads/feature/050-a;touch$IFS", "docs/specs/050-x/spec.md")
         code, out, err = run(self.repo)
         self.assertEqual((code, out), (0, "051\n"))
         self.assertNotIn(";touch", err)
@@ -163,7 +168,7 @@ class NextFeatureId(unittest.TestCase):
 
     def test_a_name_with_a_huge_number_is_ignored_without_a_crash(self):
         touch(self.repo.root, "docs/designs/" + "9" * 200 + "-x.md")
-        touch(self.repo.root, "specs/004-a/spec.md")
+        touch(self.repo.root, "docs/specs/004-a/spec.md")
         code, out, _ = run(self.repo)
         self.assertEqual((code, out), (0, "005\n"))
 
@@ -172,7 +177,7 @@ class NextFeatureId(unittest.TestCase):
         self.assertEqual(run(self.repo)[1], "001\n")
 
     def test_999_taken_exits_1(self):
-        touch(self.repo.root, "specs/999-last/spec.md")
+        touch(self.repo.root, "docs/specs/999-last/spec.md")
         code, out, _ = run(self.repo)
         self.assertEqual((code, out), (1, ""))
 

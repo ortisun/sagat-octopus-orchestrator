@@ -508,7 +508,7 @@ fn require_supported_task(
 }
 
 /// What the caller of a claim says while the claim runs (feature 006, decisions D006-035 and D006-092 of
-/// `specs/006-sdk-multilanguage/research.md`). A claim commits one transaction per run; between two of them nothing is half
+/// `docs/specs/006-sdk-multilanguage/research.md`). A claim commits one transaction per run; between two of them nothing is half
 /// done, so it stops there once its consumer is gone and returns what it already committed, which the caller hands to the
 /// withdrawal. A run's transaction whose only writes are its leases is rolled back instead of committed when the consumer is
 /// gone just before its commit.

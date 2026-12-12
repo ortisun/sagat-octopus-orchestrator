@@ -1531,7 +1531,8 @@ async fn the_capabilities_and_kinds_in_code_are_the_closed_values_of_the_schema_
     );
 
     // the data model's rule 5 names the same values (and no other)
-    let data_model = include_str!("../../../specs/018-schedules-bulk-operations/data-model.md");
+    let data_model =
+        include_str!("../../../docs/specs/018-schedules-bulk-operations/data-model.md");
     let rule = data_model
         .split("5. **Capability values**")
         .nth(1)

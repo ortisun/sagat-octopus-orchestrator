@@ -1,14 +1,23 @@
-# ADR-0064: Access grants only add; only a restricted folder or an operation list narrows them; one evaluator decides every operation
+---
+title: "Architecture decision 0064: Access grants only add; only a restricted folder or an operation list narrows them; one evaluator decides every operation"
+type: decision
+area: architecture
+number: 0064
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0064: Access grants only add; only a restricted folder or an operation list narrows them; one evaluator decides every operation
 
 **Status:** Accepted (2026-11-24), with the additions under "Acceptance"
-**Decided by:** agent proposal (2026-10-26); accepted by delegate (OD-2026-11-24-4) on 2026-11-24, row OD-2026-11-24-710 of `docs/owner-decisions.md`
-**Refines / supersedes:** supersedes none. Refines: ADR-0031 (per-name audience left to "another decision";
+**Decided by:** agent proposal (2026-10-26); accepted by delegate (Owner decision 2026-11-24-4) on 2026-11-24, row Owner decision 2026-11-24-710 of `docs/project/owner-decisions.md`
+**Refines / supersedes:** supersedes none. Refines: Architecture decision 0031 (per-name audience left to "another decision";
 its operation permissions may also be held by explicit grant and through the `runner` folder level, while
-its disclosure, receipt and audit rules are unchanged); ADR-0028, ADR-0035 and ADR-0018 (their permissions
-may be held by explicit custom grant); ADR-0036 item 5 (the catalog grows to 53 permissions with this feature and further with other drafts;
-built-in roles are additive). Cites ADR-0050 (feature 018) for the merged admission lock order, in which
-this decision's access-capability check is slot 1. Confirms ADR-0033 (its permissions are reserved; audiences unchanged). Revisits the accepted
-feature-009 gap G39 and the role-fixed grants of FR-003-005 (`saga:override`), FR-014-007 (the
+its disclosure, receipt and audit rules are unchanged); Architecture decision 0028, Architecture decision 0035 and Architecture decision 0018 (their permissions
+may be held by explicit custom grant); Architecture decision 0036 item 5 (the catalog grows to 53 permissions with this feature and further with other drafts;
+built-in roles are additive). Cites Architecture decision 0050 (feature 018) for the merged admission lock order, in which
+this decision's access-capability check is slot 1. Confirms Architecture decision 0033 (its permissions are reserved; audiences unchanged). Revisits the accepted
+feature-009 gap G39 and the role-fixed grants of Requirement 003-005 (`saga:override`), Requirement 014-007 (the
 `approval:decide` gate; eligibility unchanged) and 009 D52 (`quota:manage`, still bounded by operator
 ceilings). G49 (`worker:bind`) stays open: `worker:bind` is reserved in this increment.
 **Enforced by:** planned in feature 029 and not existing yet: property tests of
@@ -18,7 +27,7 @@ and `discloses`); the per-kind opacity battery `opacity.rs` and `canary_scan.rs`
 `tests/integration/custom-roles-folders/escalation.rs`; `lock_order.rs` and the race suite (fences); the
 human-role trigger tests (machine principals); the `scripts/check-architecture.py` rule against role-only
 decisions; the older-replica test of the operator activation of `access-narrowing-v1` through feature 018's
-instance-capability registry and of the refusal of narrowing writes before it (T018-080, T029-003); the
+instance-capability registry and of the refusal of narrowing writes before it (Task 018-080, Task 029-003); the
 cross-tenant battery and the runtime-privilege sweep.
 
 ## Context
@@ -27,7 +36,7 @@ A person's access is one built-in role per tenant, the same in every namespace; 
 that role at well over 154 places (`Principal::authorize`, direct `Role` reads in domain, application and
 store). Narrower control lives in resource lists (worker bindings, secret access lists and pools, the PII
 reveal grant list). Feature 009 accepted "no custom roles" (G39) and recorded that separating the power to
-bind workers from reading secrets needs them (G49). ADR-0031 grants `run:query`/`run:update` for all
+bind workers from reading secrets needs them (G49). Architecture decision 0031 grants `run:query`/`run:update` for all
 declared operations of a namespace. Comparable platforms offer custom roles (Temporal Cloud: union with a
 mandatory base role, no deny), groups (local and SCIM) and folders with levels for users and groups
 (Windmill). Feature 029 specifies these and needs one rule for how they combine, because the combination is
@@ -82,7 +91,7 @@ upgrade (the control-plane runbook upgrades the schema first).
    tenant request. Until it is recorded, restricted folders and operation lists MUST be refused. A
    readiness probe alone is not sufficient (it leaves a window, and Compose does not route by readiness).
 8. Store-side rechecks of sensitive and item decisions MUST use the same evaluator behind shared tenant and
-   namespace access fences that access writers take exclusively, in ADR-0050 decision 7's slots: the
+   namespace access fences that access writers take exclusively, in Architecture decision 0050 decision 7's slots: the
    capability check is a read in slot 1; memberships → access fences → namespace row are slot 4a, after the
    receipt, aggregates and existing runs; with a bounded writer `lock_timeout`; an
    access writer MUST NOT wait on a non-access row while holding a fence. No decision MAY be cached across
@@ -104,7 +113,7 @@ upgrade (the control-plane runbook upgrades the schema first).
    roles.
 2. **A policy language with allow and deny rules (Cedar/OPA style).** Expressive, but precedence makes
    decisions hard to predict and explain, every route needs attribute plumbing, and a deny rule against the
-   built-in floor changes the meaning of every existing role. Rejected for this product stage (D1445).
+   built-in floor changes the meaning of every existing role. Rejected for this product stage (Decision 1445).
 3. **Additive-only folders (no restricted mode), like Temporal custom roles.** Cannot fail open, but cannot
    hide anything; the feature input asks for folder ACLs that control who sees and acts. Rejected.
 4. **Folder lists that intersect with the namespace role everywhere (narrow-only folders).** Cannot express
@@ -121,18 +130,18 @@ upgrade (the control-plane runbook upgrades the schema first).
   `secret:manage` stay reserved, and `audit:read` holders see past restriction.
 - Bad: every role-only decision must move to the evaluator, guarded by a new architecture rule; new routes
   must declare `x-access`; per-request evaluation and fences add cost to be measured. A name collision can
-  reveal that a hidden item's name is taken (G1441); aggregates count hidden items (G1442); timing is not
-  equalized (G1457); a visible parent still shows a hidden child's outcome (G1456).
+  reveal that a hidden item's name is taken (Gap 1441); aggregates count hidden items (Gap 1442); timing is not
+  equalized (Gap 1457); a visible parent still shows a hidden child's outcome (Gap 1456).
 - Harder: lock ordering (fences, `NOWAIT`, inventory with barrier tests) and release ordering (018's
   instance-capability registry must be deployed first; binaries older than it cannot be detected or
-  protected, G1459, 018 G1607). Each API admission reads the registry epoch (measured in the benchmark).
+  protected, Gap 1459, 018 Gap 1607). Each API admission reads the registry epoch (measured in the benchmark).
 - Operational: rollback disables narrowing per kind; binary downgrade requires removing every restriction
   and list and then the requirement. Runs in flight are unaffected: no IR, protocol or transition change.
 
 ## Acceptance (2026-11-24)
 
 Accepted under Owner decision 2026-11-24-4 after a re-read against `develop` at `2c94064f` (Decision 029-001 of
-`specs/029-custom-roles-folders/research.md`). Additions that change no rule above: the catalog counts 53 permissions on
+`docs/specs/029-custom-roles-folders/research.md`). Additions that change no rule above: the catalog counts 53 permissions on
 `develop` (five were added by features 018 and 035 since this record was written), 58 with feature 029, and design
 013's `identity:manage` is classified reserved; identity-provider groups join the evaluator from design 013's two
 source kinds under the amended group-source contract (Architecture decision 0142); the per-kind gates are advertised as
@@ -143,7 +152,7 @@ and ships in the same release, so the narrowing guard needs no earlier release.
 
 None yet: this is a proposal, revised after independent security and architecture reviews on 2026-10-26 and
 an architecture re-review on 2026-10-27.
-Analysis: `specs/029-custom-roles-folders/research.md` (baseline paths, Temporal and Windmill semantics with
-URLs, D1440–D1479, G1440–G1461, review findings); the normative function, administration rules and vectors:
-`specs/029-custom-roles-folders/contracts/evaluation.md`. Acceptance requires the owner's review; release
+Analysis: `docs/specs/029-custom-roles-folders/research.md` (baseline paths, Temporal and Windmill semantics with
+URLs, Decision 1440–Decision 1479, Gap 1440–Gap 1461, review findings); the normative function, administration rules and vectors:
+`docs/specs/029-custom-roles-folders/contracts/evaluation.md`. Acceptance requires the owner's review; release
 requires the checks under **Enforced by** to exist and pass.

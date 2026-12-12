@@ -1,7 +1,15 @@
+---
+title: "How a record becomes a row of an Iceberg table"
+type: guide
+area: guides
+date: 2026-11-06
+summary: "An icebergWrite step stores a value as it is, or refuses the write."
+---
+
 # How a record becomes a row of an Iceberg table
 
 An `icebergWrite` step stores a value as it is, or refuses the write. Nothing is rounded, truncated, wrapped, coerced, given a
-zone it did not have or stripped of the one it had. This page is the published mapping table (FR-035-010, D035-091). The code
+zone it did not have or stripped of the one it had. This page is the published mapping table (Requirement 035-010, Decision 035-091). The code
 that applies it is `runners/lake/sagat_lake/mapping.py`, and its tests are `runners/lake/tests/test_mapping.py`.
 
 A refusal is `ICEBERG_SCHEMA_MISMATCH` with the **column** (the path of a nested one, `customer.address.zip`) and a
@@ -61,7 +69,7 @@ list the lease and the host are both tested against (`tests/contract/iceberg-wri
 
 Three things follow that the SQL step cannot be asked to do for you. A SQL integer does not go into a `double` column, and a
 `timestamp without time zone` is not kept by the SQL step at all, so a result cannot fill a column of type `timestamp`: both are
-refused loudly (`TYPE`, `ZONE`), never rounded or guessed, and the step has no transform that could fix them (G035-082). A `json`
+refused loudly (`TYPE`, `ZONE`), never rounded or guessed, and the step has no transform that could fix them (Gap 035-082). A `json`
 cell whose value is exactly an object with the two members `type` (`"binary"`) and `value` is refused by the lease, because the host
 would read it as bytes. A statement that selects no column, two columns of one name or a column of no name cannot be records and fail
-the write for good (`DATABASE_CONFIGURATION_INVALID`); a result above 256 KiB is kept as a blob and is refused by name (G035-067).
+the write for good (`DATABASE_CONFIGURATION_INVALID`); a result above 256 KiB is kept as a blob and is refused by name (Gap 035-067).

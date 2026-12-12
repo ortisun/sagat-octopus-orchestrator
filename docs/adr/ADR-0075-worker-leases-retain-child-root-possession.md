@@ -1,8 +1,17 @@
-# ADR-0075: Worker leases retain ChildRoot possession through commit
+---
+title: "Architecture decision 0075: Worker leases retain ChildRoot possession through commit"
+type: decision
+area: architecture
+number: 0075
+status: accepted
+date: 2026-11-04
+---
+
+# Architecture decision 0075: Worker leases retain ChildRoot possession through commit
 
 **Status:** Accepted (2026-11-04, by delegation) for the ChildRoot worker-lease guard only; production activation is NOT accepted (see "Activation gate")
-**Decided by:** Owner for O705/O706 scope; accepted by delegate on 2026-11-04 after an architecture review and a PostgreSQL/transaction review (OD-2026-11-04-3). The creator bullet of the Decision was amended on 2026-11-05, before this acceptance reached `develop` (OD-2026-11-05-1). Reversible until the owner confirms those rows; the status returns to Proposed if the owner declines
-**Refines / supersedes:** Refines ADR-0030 §18 (adds the group header G after chain and own run, acquired without waiting). Supersedes nothing. The native-command lock position, the sweeper, the creator and SCOPED_PATH are decided by the lock-graph ADR (gap G721; ADR-0078, proposed), not here
+**Decided by:** Owner for Owner question 705/O706 scope; accepted by delegate on 2026-11-04 after an architecture review and a PostgreSQL/transaction review (Owner decision 2026-11-04-3). The creator bullet of the Decision was amended on 2026-11-05, before this acceptance reached `develop` (Owner decision 2026-11-05-1). Reversible until the owner confirms those rows; the status returns to Proposed if the owner declines
+**Refines / supersedes:** Refines Architecture decision 0030 §18 (adds the group header G after chain and own run, acquired without waiting). Supersedes nothing. The native-command lock position, the sweeper, the creator and SCOPED_PATH are decided by the lock-graph ADR (Gap 721; Architecture decision 0078, proposed), not here
 **Enforced by:** `capacity_worker_possession`, focused PostgreSQL worker-capacity tests,
 `scripts/check-capacity-activation.py` and its negative fixtures. Not enforced by tooling yet: no
 blocking wait on G, and the presence of the guard in both lease producers; the activation script is a
@@ -10,8 +19,8 @@ source-text dormancy and inventory check only. Production activation remains a s
 
 ## Context
 
-O705 chooses a scheduler-tick sweeper with an independent transaction per native capacity
-operation. O706 requires possession only for granting new worker leases. Existing native
+Owner question 705 chooses a scheduler-tick sweeper with an independent transaction per native capacity
+operation. Owner question 706 requires possession only for granting new worker leases. Existing native
 Vacate/Acquire/Finish take chain → own run → group NOWAIT → scheduler fence. Registry
 uniqueness is group-scoped, so it does not prove one active group per chain.
 
@@ -41,7 +50,7 @@ uniqueness is group-scoped, so it does not prove one active group per chain.
   first INSERT into `capacity_group_members`, because the foreign-key check of that insert waits
   unconditionally behind a worker's lock on G. The chain and run locks a creator holds, and their
   order, are NOT decided here: they belong to the creator decision and MUST NOT contradict
-  ADR-0030 §19 and ADR-0037 §6 (see ADR-0078, "Open"). An earlier text of this bullet proposed
+  Architecture decision 0030 §19 and Architecture decision 0037 §6 (see Architecture decision 0078, "Open"). An earlier text of this bullet proposed
   locking chains in ascending order and then runs; a review found it unreconciled with those two
   rules, so it is withdrawn.
 - Unsupported SCOPED_PATH registrations MUST fail closed while their coordination semantics
@@ -52,7 +61,7 @@ uniqueness is group-scoped, so it does not prove one active group per chain.
 1. **Guard immediately before external admission** — preserves deterministic internal failure
    progress and keeps every lease within the group lock lifetime.
 2. **Guard at transaction entry** — rejected: blocks synthetic input-limit failure progress,
-   contrary to O706, and risks gating reports/internal scheduler callers.
+   contrary to Owner question 706, and risks gating reports/internal scheduler callers.
 3. **Guard in generic persistence with a poisoned commit** — rejected: admission side effects
    have already occurred and the commit contract would become misleading.
 4. **Lock G first, then decide whether the member is the holder** (the code at acceptance) —
@@ -71,7 +80,7 @@ writes are not a supported concurrent creator.
 Older control-plane binaries (the only LeaseGrant producers are the root and scoped paths of
 `WorkerService`) do not call the guard. Mixed versions are safe only while no ChildRoot membership
 exists; the first membership MUST NOT be creatable until every replica runs the guard enabled.
-Candidate selection is capacity-blind (G715), so non-holders can occupy the claim window. Both are
+Candidate selection is capacity-blind (Gap 715), so non-holders can occupy the claim window. Both are
 activation prerequisites. "One ACTIVE membership per chain" is today a writer convention plus the
 fail-closed guard, not a database constraint; the cost of a violation is a halt, not corruption.
 
@@ -82,13 +91,13 @@ downgrade still obeys retained native-receipt guards. This ADR proves no latency
 
 The guard MUST NOT be enabled in production, and no membership may be created, until all hold:
 
-- (a) The lock-graph ADR (G721; ADR-0078, proposed 2026-11-05) is accepted, with a CI check that no `capacity_groups` row lock lacks
-  `NOWAIT` or `SKIP LOCKED`. ADR-0030, ADR-0037, ADR-0038 and this ADR do not accept the full graph.
-- (b) The D714 scheduler-tick sweeper is wired with held-lock, restart and lost-hint tests. Without it
+- (a) The lock-graph ADR (Gap 721; Architecture decision 0078, proposed 2026-11-05) is accepted, with a CI check that no `capacity_groups` row lock lacks
+  `NOWAIT` or `SKIP LOCKED`. Architecture decision 0030, Architecture decision 0037, Architecture decision 0038 and this ADR do not accept the full graph.
+- (b) The Decision 714 scheduler-tick sweeper is wired with held-lock, restart and lost-hint tests. Without it
   an idle holder never vacates and every other member starves.
 - (c) Group and member creation exists, with quota/backfill, tenant-unit accounting, receipt
-  retention (G720) and recovery.
-- (d) Candidate selection ignores non-holders (G715), so stuck non-holders cannot crowd out other runs.
+  retention (Gap 720) and recovery.
+- (d) Candidate selection ignores non-holders (Gap 715), so stuck non-holders cannot crowd out other runs.
 - (e) Claim versus Acquire, Vacate and Finish races pass in both orders, with expiry and tenant
   cases, and the full gate is green at the integrated head. This includes one real-PostgreSQL
   barrier test, run with `SAGAT_TEST_AS_RUNTIME_ROLE=1`, in which holder and non-holder pollers race
@@ -114,17 +123,17 @@ The guard MUST NOT be enabled in production, and no membership may be created, u
 
 ## Evidence
 
-Owner answers: [owner decisions](../owner-decisions.md), O705/O706 and OD-2026-11-04-3. Pure policy
+Owner answers: [owner decisions](../project/owner-decisions.md), Owner question 705/O706 and Owner decision 2026-11-04-3. Pure policy
 RED: six tests accepted invalid possession facts before enforcement. GREEN: 614 domain tests passed,
 zero failures/ignored. First review found that entry guarding would block internal preflight; the
 revised boundary passed the second bounded review.
 
 Twelve focused PostgreSQL cases passed in CI40990030632 on `ec29e41b`; the released-source profile
-job of that run failed, as [the coordinator ledger](../../specs/014-workflow-primitives/capacity-coordinator.md)
+job of that run failed, as [the coordinator ledger](../specs/014-workflow-primitives/capacity-coordinator.md)
 records. Both-order claim/transfer barriers and the full gate remain pending.
 
 Reviews of 2026-11-04 (read-only, nothing run): the architecture review and the PostgreSQL review
 found the lock order chain → own run → G in every path that touches a group, no group-first path, and
 G never waited for, so G cannot be part of a deadlock cycle. Their opinions and the amendments they
 required, all applied above, are in
-[the delegated-decisions evidence](../../specs/014-workflow-primitives/evidence/delegated-decisions-20261104/README.md).
+[the delegated-decisions evidence](../specs/014-workflow-primitives/evidence/delegated-decisions-20261104/README.md).

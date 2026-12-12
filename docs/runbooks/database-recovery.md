@@ -1,3 +1,11 @@
+---
+title: "Managed database and OpenBao recovery"
+type: runbook
+area: runbooks
+date: 2026-10-17
+summary: "Use with deployment and execution semantics."
+---
+
 # Managed database and OpenBao recovery
 
 Use with [deployment](openbao.md) and [execution semantics](database-runner.md).
@@ -127,7 +135,7 @@ cargo test -p sagat-tests --test integration_database_runner --locked
 
 The separate-process crash test kills the runner after target commit and before engine
 completion, expires its real lease, restarts it and verifies `MANUAL_REVIEW`, one attempt
-and one external effect. See [verification](../../specs/017-database-connections/verification.md).
+and one external effect. See [verification](../specs/017-database-connections/verification.md).
 
 Provider semantics: [Raft snapshot API](https://openbao.org/docs/api/system/storage/raft/),
 [Raft operator commands](https://openbao.org/docs/commands/operator/raft/) and

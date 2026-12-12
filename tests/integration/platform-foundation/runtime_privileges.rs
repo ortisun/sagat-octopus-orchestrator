@@ -200,6 +200,11 @@ const ALLOWED: &[Allowed] = &[
         reason: "apply_content_delta, unused (see the INSERT entry)",
     },
     Allowed {
+        file: CONTENT_USAGE,
+        need: "UNRESOLVED placeholder {}",
+        reason: "admission_policies formats into the SELECT only calls to pg_advisory_xact_lock_shared and pg_advisory_xact_lock over bound keys; the statement reads no relation, and PUBLIC may execute both functions",
+    },
+    Allowed {
         file: "crates/infra-postgres/src/telemetry.rs",
         need: "UNRESOLVED placeholder {condition}",
         reason: "a predicate chosen by the caller among literals of the same file; the statement is a plain SELECT of run_events, which is audited as written",
@@ -1092,7 +1097,7 @@ async fn the_sweep_switch_connects_the_services_as_the_runtime_role_and_only_the
 fn step_status_writer_inventory_is_explicit_before_capacity_activation() {
     let actual = extract_all().step_status_writers;
     let path =
-        repository().join("specs/014-workflow-primitives/contracts/step-status-writers.json");
+        repository().join("docs/specs/014-workflow-primitives/contracts/step-status-writers.json");
     if std::env::var_os("SAGAT_UPDATE_STEP_WRITER_INVENTORY").is_some() {
         std::fs::write(
             &path,

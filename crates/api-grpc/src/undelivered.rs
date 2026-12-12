@@ -1,5 +1,5 @@
 //! Leases that were committed and not handed to the transport (feature 006, decisions D006-001, D006-002, D006-016 and
-//! D006-017 of `specs/006-sdk-multilanguage/research.md`; `stream-completion.md`, "Leases that never reach a host").
+//! D006-017 of `docs/specs/006-sdk-multilanguage/research.md`; `stream-completion.md`, "Leases that never reach a host").
 //!
 //! Every lease a claim commits travels in a [`PendingLeases`] until the frame (or the unary answer) that carries it is
 //! handed to the transport. A guard that is dropped before that, however it is dropped (a frame discarded at the window

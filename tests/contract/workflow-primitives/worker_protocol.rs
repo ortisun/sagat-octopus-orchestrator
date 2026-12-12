@@ -9,7 +9,7 @@ use prost_types::{DescriptorProto, FileDescriptorSet, field_descriptor_proto};
 const PACKAGE: &str = "sagat_octopus_orchestrator.v1";
 
 fn contracts() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../specs/001-platform-foundation/contracts")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../contracts")
 }
 
 fn descriptors() -> FileDescriptorSet {

@@ -1,5 +1,5 @@
 //! `control-plane capability-activate <capability>` (feature 006, decision D006-034 of
-//! `specs/006-sdk-multilanguage/research.md`; ADR-0098 decision 4; the pattern of ADR-0082): the one operator command that
+//! `docs/specs/006-sdk-multilanguage/research.md`; ADR-0098 decision 4; the pattern of ADR-0082): the one operator command that
 //! records a fleet requirement of the instance-capability registry. Each capability it may activate is an entry of
 //! [`ACTIVATABLE`]: the kinds the requirement covers, whether an empty fleet may be activated, and what follows. Feature 022
 //! adds its own entries. The one-way handover of `schedules-v1` (`schedule-trigger-handover`) is not one of them: it
