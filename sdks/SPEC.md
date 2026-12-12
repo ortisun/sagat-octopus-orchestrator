@@ -317,7 +317,7 @@ pools, max_inflight, protocol_version}}`:
   1 to 256.
 - `max_inflight`: the host's concurrency limit, 1 to 1000 (default 10).
 - `protocol_version`: the newest minor version of protocol 1 the SDK speaks — a constant of the SDK,
-  `1.5` for SDK 0.1 (`1` is `1.0`). The server answers `accepted_protocol_version`: the newest both
+  `1.5` for SDK 0.2 (`1` is `1.0`). The server answers `accepted_protocol_version`: the newest both
   speak (the worker's own if it is not newer than the server's, the server's otherwise). The host **MUST**
   use only the features of the accepted version: against `1` it sends `Heartbeat` without the step
   identity (`run_id`, `step_id`, `attempt`) and does not call `ResolveSecrets`; against `1.1` it does
@@ -334,8 +334,8 @@ pools, max_inflight, protocol_version}}`:
 - Protocol `1.7` adds step logs (design 041): `AppendStepLogs`, the `StepLogPolicy` of `RegisterWorkerResponse`
   (field 4, sent only when `1.7` or later is accepted; `enabled` is false when the deployment switch or the
   namespace's `step_log_attempt_records` turned capture off) and the `StepLogCarry` of `CompleteStep` and `FailStep`
-  (field 13). The server offers `1.7` to an ordinary worker on a store that proves the scoped, database and step-log
-  paths; a database-runner or runner identity is served at most `1.6`, since its batches are always refused. A host
+  (field 13). A server that offers `1.7` offers it to an ordinary worker on a store that proves the scoped, database and
+  step-log paths (this build offers at most `1.6` until it reads the carry of a final report, Task 041-36); a database-runner or runner identity is served at most `1.6`, since its batches are always refused. A host
   that accepted `1.7` and does not capture yet sends no batch and no carry, which the contract allows. `1.7` includes
   `1.6`.
 - Protocol `1.8` adds delivery acknowledgement (Architecture decision 0099): a lease the server marked provisional
@@ -729,9 +729,9 @@ secret references. SQL parsing, permission checks, connection/credential pinning
 execution and unknown-write handling are server responsibilities. Writes have no
 automatic retry. Ordinary SDK workers keep negotiating the scoped-identity minor 1.5 (or
 older) until their step-log capture is built; only the dedicated managed executor offers 1.6, which carries
-`ResolveDatabase` and is a superset of 1.5. Since the server offers 1.7 (step logs, design 041 task T041-7),
-an ordinary worker that offers 1.7 or later is served at 1.7, which carries 1.6's `ResolveDatabase` on the
-wire: such a worker never calls it, and the server refuses it to any caller that does not own the managed
+`ResolveDatabase` and is a superset of 1.5. This build offers at most 1.6, so an ordinary worker that offers 1.6 or
+later is served at 1.6; a server that offers 1.7 (step logs, design 041) serves such a worker at 1.7. Either minor
+carries `ResolveDatabase` on the wire: an ordinary worker never calls it, and the server refuses it to any caller that does not own the managed
 executor and its live capability (an admin token holds `database:execute`, so for admin the refusal rests on
 that ownership). The server rejects unsupported IR before execution.
 

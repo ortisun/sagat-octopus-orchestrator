@@ -171,8 +171,8 @@ impl Drop for PendingLeases {
     }
 }
 
-/// How many withdrawals run at once when the composition root says nothing: a quarter of the default pool of 20
-/// (decision D006-038).
+/// How many withdrawals run at once when the composition root says nothing: a quarter of a pool of 20 (decision
+/// D006-038). The engine always sets it from its pool, which is 10 by default, so 2.
 pub const DEFAULT_WITHDRAWAL_CONCURRENCY: usize = 5;
 
 /// The most withdrawals an engine runs at once for a pool of `max_connections`: a quarter of it, at least one (decision

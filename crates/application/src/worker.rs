@@ -246,7 +246,7 @@ pub struct WorkerSettings {
     pub session_ttl: Duration,
     /// What a worker is told to wait before polling again when nothing was available.
     pub idle_retry: Duration,
-    /// The deployment switch of step logs (`SAGAT_STEP_LOGS_ENABLED`, on by default; design 041 section 10): off, a
+    /// The deployment switch of step logs (`SAGAT_STEP_LOGS_ENABLED`, off by default; design 041 section 10): off, a
     /// registration at 1.7 is told capture is off and the ingest answers every batch `STOP_CAPTURE` (`CAPTURE_OFF`).
     /// The one value the registration policy and the ingest read, so that the two cannot disagree.
     pub step_logs_enabled: bool,

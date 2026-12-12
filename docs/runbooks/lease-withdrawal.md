@@ -25,8 +25,8 @@ Decision 006-030 to Decision 006-039 and Decision 006-080 to Decision 006-091 of
   never reviewed (Gap 006-030).
 - One attempt is withdrawn at most four times (Decision 006-031). The fifth is refused and counted `capped`: a hand-back
   becomes an ordinary failure, and a lease the engine did not send lapses as before.
-- An engine runs at most a quarter of its pool of withdrawals at once (`max(1, SAGAT_DB_MAX_CONNECTIONS / 4)`, 5 with the
-  default pool of 20; Decision 006-038). The others wait without holding a connection.
+- An engine runs at most a quarter of its pool of withdrawals at once (`max(1, SAGAT_DB_MAX_CONNECTIONS / 4)`, 2 with the
+  default pool of 10, 5 with a pool of 20; Decision 006-038). The others wait without holding a connection.
 - A frame lost on the wire after it left the process, and a lost answer of a unary poll, still lapse into a review
   (Gap 006-001). A process that crashes between a claim and its withdrawal leaves the lease to lapse (Gap 006-002). A
   graceful shutdown waits for the claims in progress and their withdrawals, within the shutdown's grace.
