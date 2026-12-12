@@ -778,6 +778,10 @@ jobs:
       - run: rustup show active-toolchain
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
       - run: cargo install cargo-audit --locked --version 0.22.2
-      # Every ignored advisory, why, and when it expires are in .cargo/audit.toml and research.md (G16, G271, G700 to G703).
+      # Every ignored advisory, why, and when it is looked at again are in .cargo/audit.toml and research.md (G16, G271,
+      # G700 to G710). The Rust SDK has four lock files that move together; the conformance and consumer ones build the
+      # SDK the way its users do, so they are audited too.
       - run: cargo audit --deny warnings
       - run: cargo audit --file sdks/rust/Cargo.lock --deny warnings
+      - run: cargo audit --file sdks/rust/conformance/Cargo.lock --deny warnings
+      - run: cargo audit --file sdks/rust/consumer/Cargo.lock --deny warnings
