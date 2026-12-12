@@ -5840,6 +5840,7 @@ dependencies = [
  "futures-util",
  "metrics",
  "quick-xml 0.42.0",
+ "rcgen",
  "redis",
  "reqwest 0.13.5",
  "rskafka",

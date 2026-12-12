@@ -3,6 +3,26 @@
 These changes are on the project completion feature branch. This is not a published release.
 Final compatibility, fault, canary, performance and workspace gates remain in the feature tasks.
 
+## Security: a tenant's broker connection can no longer be led to the platform's own services (G76)
+
+- NATS connectors and NATS broker destinations now connect only to the addresses the egress check approved. The server
+  name is resolved once, the addresses are checked, and the client dials those addresses; it no longer looks the name up
+  a second time (where a changed DNS answer could point it at a private address nobody checked), and it no longer
+  follows the other servers a NATS server advertises (`connect_urls`), so a tenant's server cannot send the client to
+  the platform's broker. TLS is still verified against the configured host name.
+- NATS over TLS now trusts the Mozilla root bundle compiled into the engine (as Kafka and Redis already did) instead of
+  the operating system's store. A tenant NATS server with a certificate from a private authority added to the engine's
+  image no longer verifies.
+- The broker guard refuses the platform's own services whatever a namespace's egress policy allows: the database, the
+  internal NATS or Redis transport, the object store endpoint and the telemetry collector the engine is configured with,
+  by host name and by every address those names resolve to (looked up again every 30 seconds). This applies to NATS,
+  Kafka bootstrap servers, Redis and SQS broker destinations, and to NATS and Kafka connectors. A refusal is audited as
+  `egress.denied` with the code `NOT_ALLOWLISTED`. Webhooks and SQS requests go through the guarded HTTP client, which
+  applies the namespace policy only; it does not know the platform's addresses yet.
+- What remains: addresses the engine is not configured with (the other members of the platform's NATS cluster, a pod
+  address behind a service) are not known to the guard, and a Kafka client still resolves its bootstrap names again and
+  connects to the brokers the cluster advertises, which nobody checks. Restrict the network of the engine as well.
+
 ## Workers: leases no host received are withdrawn (feature 006, ADR-0098)
 
 - A lease the engine committed and never handed to a host goes back to `READY` with its attempt unspent, recorded as the new

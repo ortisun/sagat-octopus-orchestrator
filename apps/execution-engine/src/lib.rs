@@ -256,12 +256,15 @@ pub async fn serve(
         .with_run_inputs(Arc::clone(&run_inputs))
         .with_cron(Arc::new(sagat_infra_ir::cron::CronCalendar)),
     );
+    // No connector or broker destination of a tenant may reach the platform's own services,
+    // whatever its namespace's egress policy allows.
+    let platform = platform_endpoints(config, engine);
     // Anonymous broker destinations must run without a secret backend. The default reader
     // fails closed only when an attempt actually requires unavailable signing/authentication.
     let deliveries: Arc<EngineDeliveries> = Arc::new(DeliveryWorker::with_broker_reader(
         store.clone(),
         sagat_infra_connectors::webhook::GuardedSender::new(store.clone()),
-        sagat_infra_connectors::publish::Publisher::new(store.clone()),
+        sagat_infra_connectors::publish::Publisher::new(store.clone(), platform.clone()),
         SystemEntropy,
         secret_reader.clone(),
         engine.deliveries,
@@ -271,7 +274,7 @@ pub async fn serve(
         Arc::new(
             sagat_infra_connectors::supervisor::Supervisor::with_reader(
                 Arc::new(store.clone()),
-                sagat_infra_connectors::guard::PolicyGuard::new(store.clone()),
+                sagat_infra_connectors::guard::PolicyGuard::new(store.clone(), platform),
                 sagat_infra_connectors::webhook::Clients::new(store.clone()),
                 secret_reader.clone(),
                 Arc::new(JsonEvaluator),
@@ -901,6 +904,33 @@ pub async fn serve(
 
 /// How long the worker API may wait for its claims and withdrawals after the stop (decision D006-036): the shutdown's grace
 /// less what has passed since the stop and a margin of one second, so that the supervisor never aborts the wait.
+/// The platform's own services this process is configured with: its database, its internal
+/// transport, its object store and its telemetry collector. The broker guard refuses them.
+fn platform_endpoints(
+    config: &Config,
+    engine: &EngineConfig,
+) -> sagat_infra_connectors::guard::PlatformEndpoints {
+    use sagat_infra_blobstore::BlobStoreConfig;
+    let blob = engine.blobs.as_ref().and_then(|blobs| match &blobs.store {
+        BlobStoreConfig::S3(s3) => s3.endpoint.clone(),
+        BlobStoreConfig::R2(r2) => Some(r2.endpoint()),
+        _ => None,
+    });
+    let otlp = engine.telemetry.otlp.as_ref();
+    let urls = [
+        Some(config.database.url.as_str()),
+        engine.nats.as_ref().map(|nats| nats.url.as_str()),
+        blob.as_deref(),
+        otlp.map(|otlp| otlp.endpoint.as_str()),
+        otlp.and_then(|otlp| otlp.logs_endpoint.as_deref()),
+        otlp.and_then(|otlp| otlp.metrics_endpoint.as_deref()),
+    ];
+    sagat_infra_connectors::guard::PlatformEndpoints::from_config(
+        urls.into_iter().flatten(),
+        engine.redis.as_ref(),
+    )
+}
+
 fn drain_bound(stop_seen: Option<tokio::time::Instant>) -> Duration {
     let passed = stop_seen.map_or(Duration::ZERO, |at| at.elapsed());
     SHUTDOWN_GRACE
