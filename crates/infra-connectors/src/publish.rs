@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use async_nats::{HeaderMap, ServerAddr, jetstream};
+use async_nats::{HeaderMap, jetstream};
 use rskafka::client::ClientBuilder;
 use rskafka::client::partition::{Compression, UnknownTopicHandling};
 use rskafka::record::Record;
@@ -16,7 +16,7 @@ use sagat_domain::connectors::Server;
 use sagat_domain::outbound::{BrokerDestination, TargetUrl};
 
 use crate::credentials::Credentials;
-use crate::guard::{BrokerGuard, PolicyGuard};
+use crate::guard::{BrokerGuard, PlatformEndpoints, PolicyGuard};
 use crate::webhook::{ClientFactory, Clients, Guarded};
 
 const MAX_PAYLOAD_BYTES: usize = 256 * 1024;
@@ -39,10 +39,11 @@ impl<S> Publisher<PolicyGuard<S>, S, Guarded>
 where
     S: EgressStore + Clone,
 {
+    /// `platform`: the platform's own services, which no destination may be (see [`PolicyGuard`]).
     #[must_use]
-    pub fn new(store: S) -> Self {
+    pub fn new(store: S, platform: PlatformEndpoints) -> Self {
         Self {
-            guard: PolicyGuard::new(store.clone()),
+            guard: PolicyGuard::new(store.clone(), platform),
             clients: Clients::new(store),
         }
     }
@@ -80,15 +81,18 @@ where
                 }
                 None => Credentials::none(),
             };
-            if !matches!(&request.destination, BrokerDestination::Redis { .. })
-                && !self
-                    .guard
-                    .permits(
-                        request.tenant_id,
-                        request.namespace_id,
-                        &request.destination.servers(),
-                    )
-                    .await
+            // Redis and NATS resolve their servers through the guard and dial only what it checked.
+            if !matches!(
+                &request.destination,
+                BrokerDestination::Redis { .. } | BrokerDestination::Nats { .. }
+            ) && !self
+                .guard
+                .permits(
+                    request.tenant_id,
+                    request.namespace_id,
+                    &request.destination.servers(),
+                )
+                .await
             {
                 return Err(BrokerFailure::Denied);
             }
@@ -229,11 +233,19 @@ where
             return Err(BrokerFailure::Rejected);
         }
         let options = crate::nats::options(credentials).map_err(|_| BrokerFailure::Rejected)?;
-        let addresses: Vec<ServerAddr> = servers
-            .iter()
-            .map(|server| server.configured_address().parse())
-            .collect::<Result<_, _>>()
-            .map_err(|_| BrokerFailure::Rejected)?;
+        let checked = crate::nats::check(
+            &self.guard,
+            request.tenant_id,
+            request.namespace_id,
+            servers,
+        )
+        .await
+        .map_err(|error| match error {
+            crate::guard::ResolveFailure::Denied => BrokerFailure::Denied,
+            crate::guard::ResolveFailure::Network => BrokerFailure::Network,
+        })?;
+        let (options, addresses) =
+            crate::nats::pin(options, &checked).map_err(|_| BrokerFailure::Rejected)?;
         let mut headers = HeaderMap::new();
         for (name, value) in &request.headers {
             headers.insert(name.as_str(), value.as_str());
@@ -407,11 +419,45 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use super::fnv1a;
+    use std::time::Duration;
+
+    use sagat_domain::identity::{NamespaceId, TenantId};
+    use sagat_domain::outbound::SubscriptionId;
+    use tokio::net::TcpListener;
+
+    use super::*;
+    use crate::guard::fakes;
 
     #[test]
     fn stable_partition_hash() {
         assert_eq!(fnv1a(b"delivery-123"), fnv1a(b"delivery-123"));
         assert_ne!(fnv1a(b"delivery-123"), fnv1a(b"delivery-124"));
+    }
+
+    #[tokio::test]
+    async fn nats_publishing_dials_the_address_the_guard_checked_and_never_the_name_again() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let publisher = Publisher::with_parts(
+            fakes::Answering(vec![listener.local_addr().unwrap()]),
+            Clients::new(fakes::Store::default()),
+        );
+        let request = BrokerRequest {
+            tenant_id: TenantId::generate(),
+            namespace_id: NamespaceId::generate(),
+            subscription_id: SubscriptionId::generate(),
+            // A name no resolver knows: a second lookup would find nothing.
+            destination: BrokerDestination::nats(&["nats.invalid:4222".to_owned()], "orders")
+                .unwrap(),
+            credentials: None,
+            headers: vec![("delivery-id".to_owned(), "d-1".to_owned())],
+            body: b"{}".to_vec(),
+            timeout: Duration::from_secs(5),
+        };
+        tokio::select! {
+            accepted = listener.accept() => { accepted.unwrap(); }
+            result = publisher.publish(&request) => panic!(
+                "the publish ended without dialling the checked address: {result:?}"
+            ),
+        }
     }
 }

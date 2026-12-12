@@ -121,16 +121,36 @@ struct SlowGuard {
     completed: Arc<AtomicBool>,
 }
 
+impl SlowGuard {
+    async fn slowly(&self) {
+        self.entered.store(true, Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        self.completed.store(true, Ordering::SeqCst);
+    }
+}
+
 impl BrokerGuard for SlowGuard {
+    // NATS destinations resolve through the guard; the deadline must cover that as well.
+    async fn resolve(
+        &self,
+        _: sagat_domain::identity::TenantId,
+        _: sagat_domain::identity::NamespaceId,
+        server: &sagat_domain::connectors::Server,
+    ) -> Result<Vec<std::net::SocketAddr>, sagat_infra_connectors::guard::ResolveFailure> {
+        self.slowly().await;
+        Ok(vec![std::net::SocketAddr::from((
+            [127, 0, 0, 1],
+            server.port(),
+        ))])
+    }
+
     async fn permits(
         &self,
         _: sagat_domain::identity::TenantId,
         _: sagat_domain::identity::NamespaceId,
         _: &[sagat_domain::connectors::Server],
     ) -> bool {
-        self.entered.store(true, Ordering::SeqCst);
-        tokio::time::sleep(Duration::from_millis(250)).await;
-        self.completed.store(true, Ordering::SeqCst);
+        self.slowly().await;
         true
     }
 }
