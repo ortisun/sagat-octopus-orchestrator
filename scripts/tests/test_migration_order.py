@@ -87,8 +87,72 @@ class Order(unittest.TestCase):
         down_changed["20261008000000_identity.down.sql"] = "another down"
         self.assertEqual(MODULE.compare(reference, MODULE.parse(down_changed)[0], "v0.2.0"), [])
 
+    def test_a_hotfix_merged_forward_may_sort_below_the_newest_when_it_is_proved(self):
+        reference = parsed((20261008000000, "identity"), (20270211000300, "heartbeat"))
+        head = parsed((20261008000000, "identity"), (20270207000100, "fix"), (20270211000300, "heartbeat"))
+        self.assertEqual(MODULE.compare(reference, head, "origin/develop", {20270207000100: None}), [])
+        errors = MODULE.compare(
+            reference, head, "origin/develop", {20270207000100: "its files are not identical to the ones at v0.3.1"}
+        )
+        self.assertEqual(len(errors), 1)
+        self.assertIn("hotfix header is not proved: its files are not identical to the ones at v0.3.1", errors[0])
+
+    def test_the_hotfix_header_is_the_first_line_and_names_a_release(self):
+        self.assertEqual(MODULE.HOTFIX.match("-- hotfix: 0.3.1\nALTER TABLE t ADD c int;")[1], "0.3.1")
+        self.assertIsNone(MODULE.HOTFIX.match("-- a comment\n-- hotfix: 0.3.1\n"))
+        self.assertIsNone(MODULE.HOTFIX.match("-- hotfix: 0.3\n"))
+        self.assertIsNone(MODULE.HOTFIX.match("-- hotfix: 0.3.1 and more\n"))
+
     def test_an_empty_reference_accepts_anything(self):
         self.assertEqual(MODULE.compare({}, parsed((20261008000000, "identity")), "v0.0.0"), [])
+
+
+class Hotfix(unittest.TestCase):
+    """`hotfix_status` against a repository of its own: a tag v0.3.1 holding a hotfix migration."""
+
+    def setUp(self):
+        import subprocess
+        import tempfile
+
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        self.saved = MODULE.ROOT
+        MODULE.ROOT = self.root
+        self.migrations = self.root / MODULE.DIRECTORY
+        self.migrations.mkdir(parents=True)
+        self.up = self.migrations / "20270207000100_fix.up.sql"
+        self.down = self.migrations / "20270207000100_fix.down.sql"
+        self.up.write_text("-- hotfix: 0.3.1\nALTER TABLE t ADD COLUMN c int;\n")
+        self.down.write_text("ALTER TABLE t DROP COLUMN c;\n")
+        run = lambda *a: subprocess.run(["git", "-C", str(self.root), *a], check=True, capture_output=True)
+        run("init", "-q")
+        run("-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", ".")
+        run("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "hotfix")
+        run("tag", "v0.3.1")
+
+    def tearDown(self):
+        MODULE.ROOT = self.saved
+        self.directory.cleanup()
+
+    def status(self):
+        head, errors = MODULE.parse(MODULE.files_at(MODULE.WORKTREE))
+        self.assertEqual(errors, [])
+        return MODULE.hotfix_status(MODULE.WORKTREE, head)
+
+    def test_a_file_identical_to_the_one_at_its_tag_is_proved(self):
+        self.assertEqual(self.status(), {20270207000100: None})
+
+    def test_a_changed_down_file_is_not_proved(self):
+        self.down.write_text("ALTER TABLE t DROP COLUMN c CASCADE;\n")
+        self.assertIn("not identical to the ones at v0.3.1", self.status()[20270207000100])
+
+    def test_a_header_naming_a_release_without_a_tag_is_not_proved(self):
+        self.up.write_text("-- hotfix: 0.3.2\nALTER TABLE t ADD COLUMN c int;\n")
+        self.assertIn("there is no tag v0.3.2", self.status()[20270207000100])
+
+    def test_a_migration_without_the_header_is_not_a_hotfix(self):
+        self.up.write_text("ALTER TABLE t ADD COLUMN c int;\n")
+        self.assertEqual(self.status(), {})
 
 
 class Workflow(unittest.TestCase):

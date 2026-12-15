@@ -11,7 +11,10 @@ The checks, for the migrations in crates/infra-postgres/migrations:
 1. In the tree: every version has one name, and both its `.up.sql` and its `.down.sql`; no other file but README.md.
 2. Against the last release tag (`v*` reachable from the head) and, with `--base`, against the base of a pull request:
    - every migration the reference holds is still there, with the same name and the same up migration;
-   - every migration the reference does not hold sorts above the newest one it holds.
+   - every migration the reference does not hold sorts above the newest one it holds, except a hotfix merged forward
+     (design 053, Requirement 053-009): its up file starts with `-- hotfix: X.Y.Z`, and both its files are identical
+     to the ones at tag `vX.Y.Z`. `migrate` exempts the same header from its own refusal of a pending version below
+     the newest applied one, so the header is admitted only on such a file.
 
 Usage:
     python3 scripts/check-migration-order.py                   # the working tree against the last release tag
@@ -29,6 +32,7 @@ DIRECTORY = "crates/infra-postgres/migrations"
 FILE = re.compile(r"^(?P<version>[0-9]{14})_(?P<name>[a-z0-9_]+)\.(?P<direction>up|down)\.sql$")
 IGNORED = {"README.md"}
 WORKTREE = "WORKTREE"
+HOTFIX = re.compile(r"\A-- hotfix: ([0-9]+\.[0-9]+\.[0-9]+)[ \t]*\r?$", re.MULTILINE)
 
 
 class Migration:
@@ -71,8 +75,12 @@ def parse(files):
     return migrations, errors
 
 
-def compare(reference, head, label):
-    """Errors of `head` against `reference`, a tree an upgraded database may already have applied in full."""
+def compare(reference, head, label, hotfixes=None):
+    """Errors of `head` against `reference`, a tree an upgraded database may already have applied in full.
+
+    `hotfixes` maps the version of each migration whose up file has the hotfix header to None when it is identical to
+    the one at its release's tag, or to the reason it is not."""
+    hotfixes = hotfixes or {}
     errors = []
     if not reference:
         return errors
@@ -93,6 +101,13 @@ def compare(reference, head, label):
             )
     for version, migration in sorted(head.items()):
         if version not in reference and version < newest:
+            if version in hotfixes:
+                if hotfixes[version] is not None:
+                    errors.append(
+                        f"{version}_{migration.name}: sorts below {newest}, the newest migration at {label}, and its "
+                        f"hotfix header is not proved: {hotfixes[version]}"
+                    )
+                continue
             errors.append(
                 f"{version}_{migration.name}: sorts below {newest}, the newest migration at {label}; a database "
                 f"upgraded to {label} would apply it after newer ones. Give it a version above {newest}"
@@ -121,6 +136,38 @@ def files_at(revision):
     return files
 
 
+def up_text(revision, migration):
+    """The text of a migration's up file at a commit, or in the working tree."""
+    name = f"{migration.version}_{migration.name}.up.sql"
+    if revision == WORKTREE:
+        return (ROOT / DIRECTORY / name).read_text()
+    return git("show", f"{revision}:{DIRECTORY}/{name}")
+
+
+def hotfix_status(revision, migrations):
+    """For each migration whose up file starts with `-- hotfix: X.Y.Z`: None when its up and down files are identical
+    to the ones at tag `vX.Y.Z`, or the reason they are not."""
+    status = {}
+    for version, migration in sorted(migrations.items()):
+        header = HOTFIX.match(up_text(revision, migration))
+        if header is None:
+            continue
+        tag = f"v{header[1]}"
+        exists = subprocess.run(
+            ["git", "-C", str(ROOT), "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}"], capture_output=True
+        )
+        if exists.returncode != 0:
+            status[version] = f"its header names {header[1]}, and there is no tag {tag}"
+            continue
+        released, _ = parse(files_at(tag))
+        there = released.get(version)
+        if there is None or there.name != migration.name or there.blobs != migration.blobs:
+            status[version] = f"its files are not identical to the ones at {tag}"
+        else:
+            status[version] = None
+    return status
+
+
 def last_release_tag(head):
     """The newest `v*` tag reachable from the head. When the head is a commit that a tag names (CI on the push of a
     tag), the tag before it: comparing a release with itself proves nothing."""
@@ -142,6 +189,7 @@ def main(argv=None):
     arguments = parser.parse_args(argv)
 
     head, errors = parse(files_at(arguments.head))
+    hotfixes = hotfix_status(arguments.head, head)
     references = []
     release = arguments.release or last_release_tag(arguments.head)
     if release:
@@ -153,7 +201,7 @@ def main(argv=None):
     for reference in references:
         # A reference with defects of its own is not this change's fault: compare with the part that parses.
         migrations, _ = parse(files_at(reference))
-        errors.extend(compare(migrations, head, reference))
+        errors.extend(compare(migrations, head, reference, hotfixes))
 
     for error in errors:
         print(error)

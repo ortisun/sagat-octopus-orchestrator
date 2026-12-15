@@ -163,49 +163,73 @@ pub async fn migrate(pool: &PgPool) -> Result<(), sqlx::migrate::MigrateError> {
     Ok(())
 }
 
+/// The first line of a hotfix migration merged forward from a release (design 053, Requirement 053-009).
+const HOTFIX_HEADER: &str = "-- hotfix: ";
+
 /// Applies the pending migrations of `migrator`, and refuses, before applying any, a pending migration whose version is
-/// below the newest one the database holds (`MigrateError::VersionTooOld`). sqlx alone applies it after the newer ones
-/// without a word; the database was then migrated by a build whose migrations this one lacks (runbook
-/// `control-plane.md`, section 2, Order; design 053, Requirement 053-004).
+/// below the newest applied one the binary knows (`MigrateError::VersionTooOld`). sqlx alone applies it after the newer
+/// ones without a word; the database then holds a migration no release carries below that version, most often from a
+/// branch build (runbook `control-plane.md`, section 2, Order; design 053, Requirement 053-004). A hotfix merged forward,
+/// whose up file starts with [`HOTFIX_HEADER`], is exempt: `scripts/check-migration-order.py` admits that header only
+/// on a file identical to the one at the release's tag.
 ///
-/// The check runs under sqlx's migration lock, which `run_direct` then takes again (a PostgreSQL advisory lock is
-/// counted per session), so no other runner applies a version between the check and the run. On any error the
-/// connection is closed rather than returned to the pool, so that no lock it still holds outlives the call.
+/// The checks run under sqlx's migration lock, which `run_direct` then takes again (a PostgreSQL advisory lock is
+/// counted per session), so no other runner applies a version between the check and the run. They come in sqlx's order:
+/// a dirty version, an applied version whose up file changed, then the order; the newest applied version is taken among
+/// those the binary knows, so an applied version it lacks is left to sqlx (`VersionMissing`). The connection is closed
+/// when the call ends, never returned to the pool, so that no lock it still holds after an error, or after the call is
+/// dropped, outlives the call.
 ///
 /// # Errors
-/// `VersionTooOld(pending, newest applied)`, or any migration or connection failure.
+/// `Dirty`, `VersionMismatch`, `VersionTooOld(pending, newest applied)`, `VersionMissing`, or any migration or
+/// connection failure.
 #[doc(hidden)]
 pub async fn apply_in_order(
     migrator: &Migrator,
     pool: &PgPool,
 ) -> Result<(), sqlx::migrate::MigrateError> {
-    use sqlx::Connection;
-    use sqlx::migrate::Migrate;
+    use sqlx::migrate::{Migrate, MigrateError};
 
     let mut conn = pool.acquire().await?;
-    let outcome = async {
+    conn.close_on_drop();
+    async {
         conn.lock().await?;
         conn.ensure_migrations_table(&migrator.table_name).await?;
+        if let Some(version) = conn.dirty_version(&migrator.table_name).await? {
+            return Err(MigrateError::Dirty(version));
+        }
         let applied = conn.list_applied_migrations(&migrator.table_name).await?;
-        if let Some(newest) = applied.iter().map(|m| m.version).max() {
-            let below = migrator
+        let ups: Vec<_> = migrator
+            .iter()
+            .filter(|m| !m.migration_type.is_down_migration())
+            .collect();
+        let mut newest = None;
+        for done in &applied {
+            match ups.iter().find(|m| m.version == done.version) {
+                Some(known) if known.checksum != done.checksum => {
+                    return Err(MigrateError::VersionMismatch(done.version));
+                }
+                Some(_) => newest = newest.max(Some(done.version)),
+                // sqlx's run reports it (VersionMissing), unless the migrator ignores it
+                None => {}
+            }
+        }
+        if let Some(newest) = newest {
+            let below = ups
                 .iter()
-                .filter(|m| !m.migration_type.is_down_migration())
-                .filter(|m| m.version < newest && !applied.iter().any(|a| a.version == m.version))
+                .filter(|m| m.version < newest)
+                .filter(|m| !applied.iter().any(|a| a.version == m.version))
+                .filter(|m| !m.sql.as_str().starts_with(HOTFIX_HEADER))
                 .map(|m| m.version)
                 .min();
             if let Some(pending) = below {
-                return Err(sqlx::migrate::MigrateError::VersionTooOld(pending, newest));
+                return Err(MigrateError::VersionTooOld(pending, newest));
             }
         }
         migrator.run_direct(None, &mut *conn, false).await?;
         conn.unlock().await
     }
-    .await;
-    if outcome.is_err() {
-        let _ = conn.detach().close().await;
-    }
-    outcome
+    .await
 }
 
 mod blobs;
