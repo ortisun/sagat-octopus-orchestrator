@@ -197,8 +197,10 @@ repairs that need the owner's own hands are marked so in "What waits on the owne
 
 - **Migration order**: each new migration sorts above the newest at the last tag and at the
   merge base; no two share a version; each has its down migration; `migrate` refuses a pending
-  version below the newest applied one. The first three are done by `scripts/check-migration-order.py`
-  (#315, on every pull request); the refusal in `migrate` is open.
+  version below the newest applied one. Done: `scripts/check-migration-order.py` (#315, on every
+  pull request) checks the first three, and `migrate` refuses, under the migration lock, a pending
+  version below the newest applied one (#322). A hotfix merged forward is the one exception; it
+  carries `-- hotfix: X.Y.Z` and must be identical to the file at tag `vX.Y.Z`.
 - **Offered minor**: a compile-time check that the server offers no minor whose reader is not
   built, and a test that the minor table of `sdks/SPEC.md` matches the server's constants. Done:
   `scripts/check-offered-minor.py` (#318, on every pull request) compares the two and requires the
@@ -207,7 +209,8 @@ repairs that need the owner's own hands are marked so in "What waits on the owne
   release tag, not only with a baseline that can be regenerated. Done:
   `scripts/check-protocol-against-release.py` (#317, `buf breaking` in the contracts job of a release).
 - **Release notes**: every switch that turned on by default since the last tag is named in the
-  notes; the notes of a version name that version.
+  notes; the notes of a version name that version. Done: `scripts/check-release-notes.py` (#321,
+  on every pull request), which also checks that the `--help` defaults of a switch agree.
 - **Down migrations with data**, and **a mixed fleet**: an SDK of the last release against the
   candidate server.
 
@@ -269,6 +272,6 @@ repairs that need the owner's own hands are marked so in "What waits on the owne
 
 | Date | Change |
 |---|---|
-| 2026-12-15 | The chart check (#316) and the Kafka advertised brokers (#319) closed; three of the checks to add are in CI (#315, #317, #318). |
+| 2026-12-15 | The chart check (#316) and the Kafka advertised brokers (#319) closed. Four of the checks to add are done: migration order (#315, and the refusal in `migrate`, #322), protocol against the last tag (#317), offered minor (#318) and release notes (#321). The conformance scenario of schedules waits for the backfill to finish (#320). |
 | 2026-12-12 | Adopted by the owner (Owner decision 2026-12-12-1). The plan of versions redone by six reviewers on the real state of each feature: what blocks the next release, eight trains up to 1.0, the versioning policy, the checks to add and the security exit checklist. The notes of the earlier 0.4.0 move to `docs/releases/earlier-numbering/`. |
 | 2026-12-11 | Rewritten around the order of work of the comparison. The earlier table of gates for each feature is in the history of this file. |

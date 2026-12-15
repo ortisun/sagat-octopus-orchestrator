@@ -337,12 +337,14 @@ jobs:
           # The base branch and the release tags must be readable.
           fetch-depth: 0
       - name: the migrations apply in order to an upgraded database
+        # --hotfix-release-from-ci names the hotfix release being made, whose tag does not exist yet, only on a pull
+        # request from hotfix/X.Y.Z into main, a push to hotfix/X.Y.Z and a push to main (scripts/tests/test_migration_order.py).
         run: |
+          arguments=(--head HEAD --hotfix-release-from-ci)
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            python3 scripts/check-migration-order.py --head HEAD --base "$(git rev-parse HEAD^1)"
-          else
-            python3 scripts/check-migration-order.py --head HEAD
+            arguments+=(--base "$(git rev-parse HEAD^1)")
           fi
+          python3 scripts/check-migration-order.py "${arguments[@]}"
 
   # The worker-protocol minor the server offers (PROTOCOL_MINOR) is the one sdks/SPEC.md states, every
   # *_PROTOCOL_MINOR constant has a row in its register, and a minor defined above the offered one has the compile-time
@@ -356,6 +358,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: the offered minor is the one the SDK specification states
         run: python3 scripts/check-offered-minor.py
+
+  # The release notes being written name every switch that is on by default now and was not at the last release tag,
+  # the --help defaults of the switches agree with the code, and the notes of each version name it
+  # (docs/releases/README.md, a check of the plan of versions of 2026-12-12). It reads text only, so it runs for every
+  # pull request and every release push.
+  release-notes:
+    name: release notes name the switches turned on
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The last release tag must be readable.
+          fetch-depth: 0
+      - name: the notes name every switch turned on since the last release
+        run: python3 scripts/check-release-notes.py
 
   # The rules that are cheap to check run on every pull request: the layering of the crates (it reads `cargo metadata`
   # and source text, and builds nothing) and the report on the documents (links that lead nowhere, pages missing from

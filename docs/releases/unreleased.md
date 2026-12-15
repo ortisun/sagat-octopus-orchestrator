@@ -480,6 +480,14 @@ are not edited. Two more migrations do the same on `schedules` and on
 
 29 of the 43 down files refuse while data depends on them. The runbooks give the order to follow.
 
+`migrate` now refuses a pending migration whose version is below the newest one the database holds. It fails with
+`migration <version> is older than the latest applied migration <newest>` and applies nothing. Before, it applied the
+older migration after the newer one. An upgrade from 0.2.0 never meets this: every migration of this release sorts
+above those of 0.2.0. A database that a branch build migrated can meet it; the
+[control plane runbook](../runbooks/control-plane.md) gives the remedy. The one exception is a hotfix migration merged
+forward from a release branch: its first line, or its second after `-- no-transaction`, is `-- hotfix: X.Y.Z`, and CI
+checks that it is identical to the file at tag `vX.Y.Z` (design 053, Requirement 053-009).
+
 ## Not in this release
 
 - Nested collections and the capacity program they need (feature 039).
