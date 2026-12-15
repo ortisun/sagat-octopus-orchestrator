@@ -615,3 +615,75 @@ async fn only_the_latest_finished_test_runs_of_a_script_are_kept() {
     .expect("count");
     assert_eq!(queued, 1, "and the new one is waiting");
 }
+
+/// A competing editor has written revision two but has not committed. Both admission
+/// paths read revision one, wait on the script row, then must recheck under the lock.
+#[tokio::test]
+async fn a_save_committing_between_read_and_admission_fences_tests_and_publications() {
+    for publish_version in [false, true] {
+        let w = world().await;
+        let script = create(&w, "concurrent-save").await;
+        let namespace = w.namespace.id();
+        let mut writer = w.db.pool.begin().await.expect("writer");
+        let pid: i32 = sqlx::query_scalar(
+            "UPDATE scripts SET revision = revision + 1 WHERE id = $1 RETURNING pg_backend_pid()",
+        )
+        .bind(script.id.as_uuid())
+        .fetch_one(&mut *writer)
+        .await
+        .expect("lock the new revision");
+        let request = async {
+            let request_ctx = ctx();
+            if publish_version {
+                w.scripts
+                    .publish_at_revision(&w.admin, namespace, script.id, Some(1), &request_ctx)
+                    .await
+                    .map(|_| ())
+            } else {
+                w.scripts
+                    .test_at_revision(
+                        &w.admin,
+                        namespace,
+                        script.id,
+                        b"{}".to_vec(),
+                        Some(1),
+                        &request_ctx,
+                    )
+                    .await
+                    .map(|_| ())
+            }
+        };
+        let release = async {
+            crate::support::eventually("admission waiting for the draft writer", || async {
+                sqlx::query_scalar::<_, bool>(
+                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))",
+                )
+                .bind(pid)
+                .fetch_one(&w.db.pool)
+                .await
+                .expect("waiting admission")
+                .then_some(())
+            }).await;
+            writer.commit().await.expect("finish saving");
+        };
+        let (result, ()) = tokio::join!(request, release);
+        assert!(
+            matches!(result, Err(AppError::RevisionConflict { current: 2 })),
+            "{result:?}"
+        );
+        assert!(
+            w.scripts
+                .test_runs(&w.admin, namespace, script.id, 10, &ctx())
+                .await
+                .expect("tests")
+                .is_empty()
+        );
+        assert!(
+            w.scripts
+                .versions(&w.admin, namespace, script.id, None, 10, &ctx())
+                .await
+                .expect("versions")
+                .is_empty()
+        );
+    }
+}

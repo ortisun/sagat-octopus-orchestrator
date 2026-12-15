@@ -3670,9 +3670,20 @@ paths:
       parameters:
         - {$ref: '#/components/parameters/NamespaceId'}
         - {$ref: '#/components/parameters/ScriptId'}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                expectedRevision: {$ref: '#/components/schemas/ExpectedScriptRevision'}
       responses:
         '202': {description: 'The version, building', headers: {X-Trace-Id: {$ref: '#/components/headers/TraceId'}, X-Request-Id: {$ref: '#/components/headers/HttpRequestId'}}, content: {application/json: {schema: {$ref: '#/components/schemas/PublishedScriptVersion'}}}}
         '200': {description: 'The draft was already the latest version', headers: {X-Trace-Id: {$ref: '#/components/headers/TraceId'}, X-Request-Id: {$ref: '#/components/headers/HttpRequestId'}}, content: {application/json: {schema: {$ref: '#/components/schemas/PublishedScriptVersion'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/ValidationError'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -3741,6 +3752,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/ValidationError'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
@@ -7539,15 +7551,21 @@ components:
         toolchain: {type: string}
         sbom: {type: [object, 'null'], description: CycloneDX}
         createdAt: {type: string, format: date-time}
+    ExpectedScriptRevision:
+      type: integer
+      minimum: 1
+      description: The saved revision to test or publish. A stale revision returns 409 without admitting work.
     TestRunRequest:
       type: object
       additionalProperties: false
       properties:
+        expectedRevision: {$ref: '#/components/schemas/ExpectedScriptRevision'}
         input: {description: 'Any JSON value; at most 240 KiB.'}
     ScriptTestRun:
       type: object
       required: [id, scriptId, language, status, log, logTruncated, denied, createdBy, createdAt]
       properties:
+        draftRevision: {type: integer, minimum: 1, description: Saved revision tested. Absent on historical runs.}
         id: {type: string, format: uuid}
         scriptId: {type: string, format: uuid}
         language: {type: string}
@@ -7573,6 +7591,7 @@ components:
       required: [id, scriptId, language, status, createdBy, createdAt]
       description: 'A test run as a listing shows it: how it went. `getScriptTestRun` has what it said and returned.'
       properties:
+        draftRevision: {type: integer, minimum: 1, description: Saved revision tested. Absent on historical runs.}
         id: {type: string, format: uuid}
         scriptId: {type: string, format: uuid}
         language: {type: string}

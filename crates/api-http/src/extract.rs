@@ -1,7 +1,6 @@
 //! Request extractors. [`Caller`] is the only way a handler obtains an authenticated session, and
 //! [`ApiJson`] maps body-parsing failures into the API's error envelope.
 
-use std::error::Error as _;
 use std::time::Duration;
 
 use axum::extract::rejection::JsonRejection;
@@ -185,7 +184,7 @@ pub fn parse_bearer(value: &str) -> Result<&str, ApiError> {
 }
 
 /// Whether reading the body failed because the idle timeout fired (somewhere in the error chain).
-fn is_body_timeout(rejection: &JsonRejection) -> bool {
+pub(crate) fn is_body_timeout(rejection: &dyn std::error::Error) -> bool {
     let mut source = rejection.source();
     while let Some(error) = source {
         if error.is::<TimeoutError>() {

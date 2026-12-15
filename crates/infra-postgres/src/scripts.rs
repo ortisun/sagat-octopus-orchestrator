@@ -73,7 +73,7 @@ macro_rules! select_tests {
             "input_schema, output_schema, policy, retention_days, input, result, failure, log, ",
             "log_truncated, denied, exit_code, wall_ms, start_ms, memory_peak_bytes, ",
             "inferred_input_schema, inferred_output_schema, attempts, created_by, created_at, ",
-            "finished_at, lease_expires_at FROM script_test_runs ",
+            "finished_at, lease_expires_at, draft_revision FROM script_test_runs ",
             $tail
         )
     };
@@ -262,6 +262,7 @@ fn test_run_of(row: &PgRow) -> Result<TestRunRecord, StoreError> {
     let failure: Option<String> = col(row, "failure")?;
     let attempts: i32 = col(row, "attempts")?;
     Ok(TestRunRecord {
+        draft_revision: count(col(row, "draft_revision")?),
         id: TestRunId::new(col::<Uuid>(row, "id")?),
         script_id: ScriptId::new(col::<Uuid>(row, "script_id")?),
         tenant_id: TenantId::new(col::<Uuid>(row, "tenant_id")?),
@@ -334,6 +335,7 @@ fn test_run_summary_of(row: &PgRow) -> Result<TestRunSummary, StoreError> {
     let status: String = col(row, "status")?;
     let failure: Option<String> = col(row, "failure")?;
     Ok(TestRunSummary {
+        draft_revision: count(col(row, "draft_revision")?),
         id: TestRunId::new(col::<Uuid>(row, "id")?),
         script_id: ScriptId::new(col::<Uuid>(row, "script_id")?),
         language: language_of(row)?,
@@ -905,16 +907,19 @@ impl ScriptStore for PgRunStore {
         // The script row first, then the namespace's lock: publishing a version holds the row
         // while it waits for the lock, and the insert below needs the row (its foreign key). Taken
         // the other way round the two would wait for each other.
-        sqlx::query(
-            "SELECT 1 FROM scripts WHERE tenant_id = $1 AND namespace_id = $2 AND id = $3 \
-             FOR KEY SHARE",
+        let revision: i64 = sqlx::query_scalar(
+            "SELECT revision FROM scripts WHERE tenant_id = $1 AND namespace_id = $2 AND id = $3 FOR SHARE",
         )
         .bind(run.tenant_id.as_uuid())
         .bind(run.namespace_id.as_uuid())
         .bind(run.script_id.as_uuid())
-        .fetch_optional(&mut *tx)
+        .fetch_one(&mut *tx)
         .await
         .map_err(store_error)?;
+        let current = u64::try_from(revision).map_err(|_| corrupt("script revision"))?;
+        if run.draft_revision != Some(current) {
+            return Err(StoreError::RevisionConflict { current });
+        }
         lock_script_jobs(&mut tx, run.tenant_id, run.namespace_id).await?;
         // Test runs nobody took in time are failed now, so they do not hold a place in the quota.
         sqlx::query(
@@ -941,9 +946,9 @@ impl ScriptStore for PgRunStore {
             "INSERT INTO script_test_runs \
              (id, tenant_id, namespace_id, script_id, language, status, source, lockfile, \
               input_schema, output_schema, policy, retention_days, input, created_by, created_at, \
-              deadline_at) \
+              deadline_at, draft_revision) \
              VALUES ($1, $2, $3, $4, $5, 'QUEUED', $6, $7, $8, $9, $10, $11, $12, $13, $14, \
-                     $14 + make_interval(secs => $15))",
+                     $14 + make_interval(secs => $15), $16)",
         )
         .bind(run.id.as_uuid())
         .bind(run.tenant_id.as_uuid())
@@ -960,6 +965,7 @@ impl ScriptStore for PgRunStore {
         .bind(&run.created_by)
         .bind(run.created_at)
         .bind(seconds(TEST_QUEUE_WAIT))
+        .bind(revision)
         .execute(&mut *tx)
         .await
         .map_err(store_error)?;
@@ -1028,7 +1034,7 @@ impl ScriptStore for PgRunStore {
         limit: u32,
     ) -> Result<Vec<TestRunSummary>, StoreError> {
         sqlx::query(
-            "SELECT id, script_id, language, status, failure, wall_ms, start_ms, created_by, \
+            "SELECT id, script_id, draft_revision, language, status, failure, wall_ms, start_ms, created_by, \
                     created_at, finished_at \
              FROM script_test_runs \
              WHERE tenant_id = $1 AND namespace_id = $2 AND script_id = $3 \
@@ -1574,7 +1580,7 @@ impl RunnerStore for PgRunStore {
              RETURNING id, tenant_id, namespace_id, script_id, language, status, source, lockfile, \
                        input_schema, output_schema, policy, retention_days, input, result, failure, \
                        log, log_truncated, denied, exit_code, wall_ms, start_ms, memory_peak_bytes, \
-                       inferred_input_schema, inferred_output_schema, attempts, created_by, \
+                       draft_revision, inferred_input_schema, inferred_output_schema, attempts, created_by, \
                        created_at, finished_at, lease_expires_at",
         )
         .bind(tenant.as_uuid())

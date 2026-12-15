@@ -453,7 +453,20 @@ impl From<&ArtifactSummary> for ArtifactSummaryBody {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PublishScriptRequestBody {
+    #[serde(default, deserialize_with = "expected_revision")]
+    pub expected_revision: Option<u64>,
+}
+
+fn expected_revision<'de, D: Deserializer<'de>>(de: D) -> Result<Option<u64>, D::Error> {
+    std::num::NonZeroU64::deserialize(de).map(|revision| Some(revision.get()))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TestRunRequestBody {
+    #[serde(default, deserialize_with = "expected_revision")]
+    pub expected_revision: Option<u64>,
     /// The input of the script, any JSON value.
     #[serde(default)]
     pub input: Value,
@@ -462,6 +475,8 @@ pub struct TestRunRequestBody {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TestRunBody {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub draft_revision: Option<u64>,
     pub id: String,
     pub script_id: String,
     pub language: &'static str,
@@ -504,6 +519,7 @@ pub struct TestRunBody {
 impl From<&TestRunRecord> for TestRunBody {
     fn from(run: &TestRunRecord) -> Self {
         Self {
+            draft_revision: run.draft_revision,
             id: run.id.to_string(),
             script_id: run.script_id.to_string(),
             language: run.language.as_str(),
@@ -535,6 +551,8 @@ impl From<&TestRunRecord> for TestRunBody {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TestRunSummaryBody {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub draft_revision: Option<u64>,
     pub id: String,
     pub script_id: String,
     pub language: &'static str,
@@ -558,6 +576,7 @@ pub struct TestRunSummaryBody {
 impl From<&TestRunSummary> for TestRunSummaryBody {
     fn from(run: &TestRunSummary) -> Self {
         Self {
+            draft_revision: run.draft_revision,
             id: run.id.to_string(),
             script_id: run.script_id.to_string(),
             language: run.language.as_str(),

@@ -5949,11 +5949,16 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /** @description The saved revision to test or publish. A stale revision returns 409 without admitting work. */
+        ExpectedScriptRevision: number;
         TestRunRequest: {
+            expectedRevision?: components["schemas"]["ExpectedScriptRevision"];
             /** @description Any JSON value; at most 240 KiB. */
             input?: unknown;
         };
         ScriptTestRun: {
+            /** @description Saved revision tested. Absent on historical runs. */
+            draftRevision?: number;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -5982,6 +5987,8 @@ export interface components {
         };
         /** @description A test run as a listing shows it: how it went. `getScriptTestRun` has what it said and returned. */
         ScriptTestRunSummary: {
+            /** @description Saved revision tested. Absent on historical runs. */
+            draftRevision?: number;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -12381,7 +12388,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    expectedRevision?: components["schemas"]["ExpectedScriptRevision"];
+                };
+            };
+        };
         responses: {
             /** @description The draft was already the latest version */
             200: {
@@ -12405,10 +12418,12 @@ export interface operations {
                     "application/json": components["schemas"]["PublishedScriptVersion"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
             429: components["responses"]["TooManyRequests"];
             503: components["responses"]["Unavailable"];
             default: components["responses"]["InternalError"];
@@ -12510,6 +12525,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["ValidationError"];
             429: components["responses"]["TooManyRequests"];
