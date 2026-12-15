@@ -345,12 +345,14 @@ jobs:
           # The base branch and the release tags must be readable.
           fetch-depth: 0
       - name: the migrations apply in order to an upgraded database
+        # --hotfix-release-from-ci names the hotfix release being made, whose tag does not exist yet, only on a pull
+        # request from hotfix/X.Y.Z into main, a push to hotfix/X.Y.Z and a push to main (scripts/tests/test_migration_order.py).
         run: |
+          arguments=(--head HEAD --hotfix-release-from-ci)
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            python3 scripts/check-migration-order.py --head HEAD --base "$(git rev-parse HEAD^1)"
-          else
-            python3 scripts/check-migration-order.py --head HEAD
+            arguments+=(--base "$(git rev-parse HEAD^1)")
           fi
+          python3 scripts/check-migration-order.py "${arguments[@]}"
 
   # The worker-protocol minor the server offers (PROTOCOL_MINOR) is the one sdks/SPEC.md states, every
   # *_PROTOCOL_MINOR constant has a row in its register, and a minor defined above the offered one has the compile-time

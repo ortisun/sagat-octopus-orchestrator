@@ -138,7 +138,7 @@ pub static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 /// D2264): created `NOLOGIN` when it is missing and the migrating role may create roles, refused its grants when it is wider than
 /// the design. Neither outcome fails the migration; each is logged with what the operator must do.
 pub async fn migrate(pool: &PgPool) -> Result<(), sqlx::migrate::MigrateError> {
-    MIGRATOR.run(pool).await?;
+    apply_in_order(&MIGRATOR, pool).await?;
     let (ensured, granted) = ensure_handover_role(pool).await?;
     match ensured {
         RoleEnsured::Created => tracing::info!(
@@ -161,6 +161,112 @@ pub async fn migrate(pool: &PgPool) -> Result<(), sqlx::migrate::MigrateError> {
         );
     }
     Ok(())
+}
+
+/// The header of a hotfix migration merged forward from a release (design 053, Requirement 053-009): its first line,
+/// or its second after sqlx's `-- no-transaction`, which sqlx reads only on the first line.
+const HOTFIX_HEADER: &str = "-- hotfix: ";
+
+/// Whether a migration's text starts with [`HOTFIX_HEADER`], on its first line or after `-- no-transaction`.
+fn is_hotfix(sql: &str) -> bool {
+    let rest = sql
+        .strip_prefix("-- no-transaction")
+        .and_then(|rest| {
+            rest.strip_prefix("\r\n")
+                .or_else(|| rest.strip_prefix('\n'))
+        })
+        .unwrap_or(sql);
+    rest.starts_with(HOTFIX_HEADER)
+}
+
+/// Applies the pending migrations of `migrator`, and refuses, before applying any, a pending migration whose version is
+/// below the newest applied one the binary knows (`MigrateError::VersionTooOld`). sqlx alone applies it after the newer
+/// ones without a word; the database then holds a migration no release carries below that version, most often from a
+/// branch build (runbook `control-plane.md`, section 2, Order; design 053, Requirement 053-004). A hotfix merged forward,
+/// whose up file starts with [`HOTFIX_HEADER`], is exempt: `scripts/check-migration-order.py` admits that header only
+/// on a file identical to the one at the release's tag.
+///
+/// The checks run under sqlx's migration lock, which `run_direct` then takes again (a PostgreSQL advisory lock is
+/// counted per session), so no other runner applies a version between the check and the run. They come in sqlx's order:
+/// a dirty version, an applied version the binary lacks, an applied version whose up file changed, then the order. The
+/// connection is closed
+/// when the call ends, never returned to the pool, so that no lock it still holds after an error, or after the call is
+/// dropped, outlives the call.
+///
+/// # Errors
+/// `Dirty`, `VersionMissing`, `VersionMismatch`, `VersionTooOld(pending, newest applied)`, or any migration or
+/// connection failure.
+#[doc(hidden)]
+pub async fn apply_in_order(
+    migrator: &Migrator,
+    pool: &PgPool,
+) -> Result<(), sqlx::migrate::MigrateError> {
+    use sqlx::migrate::{Migrate, MigrateError};
+
+    let mut conn = pool.acquire().await?;
+    conn.close_on_drop();
+    async {
+        conn.lock().await?;
+        conn.ensure_migrations_table(&migrator.table_name).await?;
+        if let Some(version) = conn.dirty_version(&migrator.table_name).await? {
+            return Err(MigrateError::Dirty(version));
+        }
+        let applied = conn.list_applied_migrations(&migrator.table_name).await?;
+        let ups: Vec<_> = migrator
+            .iter()
+            .filter(|m| !m.migration_type.is_down_migration())
+            .collect();
+        if !migrator.ignore_missing
+            && let Some(done) = applied
+                .iter()
+                .find(|done| !ups.iter().any(|m| m.version == done.version))
+        {
+            return Err(MigrateError::VersionMissing(done.version));
+        }
+        let mut newest = None;
+        for done in &applied {
+            match ups.iter().find(|m| m.version == done.version) {
+                Some(known) if known.checksum != done.checksum => {
+                    return Err(MigrateError::VersionMismatch(done.version));
+                }
+                Some(_) => newest = newest.max(Some(done.version)),
+                // a version the binary lacks, when the migrator ignores it
+                None => {}
+            }
+        }
+        if let Some(newest) = newest {
+            let below = ups
+                .iter()
+                .filter(|m| m.version < newest)
+                .filter(|m| !applied.iter().any(|a| a.version == m.version))
+                .filter(|m| !is_hotfix(m.sql.as_str()))
+                .map(|m| m.version)
+                .min();
+            if let Some(pending) = below {
+                return Err(MigrateError::VersionTooOld(pending, newest));
+            }
+        }
+        migrator.run_direct(None, &mut *conn, false).await?;
+        conn.unlock().await
+    }
+    .await
+}
+
+#[cfg(test)]
+mod hotfix_header_tests {
+    use super::is_hotfix;
+
+    #[test]
+    fn the_header_is_the_first_line_or_the_second_after_no_transaction() {
+        assert!(is_hotfix("-- hotfix: 0.3.1\nbody"));
+        assert!(is_hotfix("-- no-transaction\n-- hotfix: 0.3.1\nbody"));
+        assert!(is_hotfix("-- no-transaction\r\n-- hotfix: 0.3.1\r\n"));
+        assert!(!is_hotfix("-- a comment\n-- hotfix: 0.3.1\n"));
+        assert!(!is_hotfix(
+            "-- no-transaction\n-- a comment\n-- hotfix: 0.3.1\n"
+        ));
+        assert!(!is_hotfix("body -- hotfix: 0.3.1"));
+    }
 }
 
 mod blobs;
