@@ -13,3 +13,4 @@
 3. `workflow.schema.json` validates the basic format; extra semantic validation checks node uniqueness, references, cycles, branches, Saga scopes and fanout limit.
 4. `worker.proto` requires mTLS authentication/worker session scoped via interceptor in addition to payload fields.
 5. `openapi.yaml` does not allow an arbitrarily supplied tenant_id in the request; authorization resolves the tenant.
+6. `worker.proto` stays wire compatible with the one of the last release tag: a field, message, enum value or method is never removed, renamed, renumbered or retyped without being reserved. `python3 scripts/check-protocol-against-release.py` checks it with `buf breaking`; CI runs it in the contracts job of a release. `worker.baseline.json` is regenerated with the protocol, so it does not replace this check.

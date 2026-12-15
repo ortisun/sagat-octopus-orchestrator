@@ -323,6 +323,40 @@ jobs:
       - name: prove exact production isolation and native loading
         run: cargo test -p sagat-infra-sandbox --lib --locked -- --ignored --nocapture --test-threads=1
 
+  # The migrations apply in order to a database that is already upgraded (a check of the plan of versions of 2026-12-12): no
+  # two share a version, each has its down, none that the base or the last release holds is changed or removed, and
+  # each new one sorts above the newest they hold. sqlx would apply a lower pending version after the newer ones and
+  # leave an upgraded database with another schema than a fresh one. It reads file names only, so it runs for every
+  # pull request (against the tip of the base branch, HEAD^1 of the merge commit) and every release push.
+  migration-order:
+    name: migration order
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The base branch and the release tags must be readable.
+          fetch-depth: 0
+      - name: the migrations apply in order to an upgraded database
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python3 scripts/check-migration-order.py --head HEAD --base "$(git rev-parse HEAD^1)"
+          else
+            python3 scripts/check-migration-order.py --head HEAD
+          fi
+
+  # The worker-protocol minor the server offers (PROTOCOL_MINOR) is the one sdks/SPEC.md states, every
+  # *_PROTOCOL_MINOR constant has a row in its register, and a minor defined above the offered one has the compile-time
+  # assertion that stops a build offering it (a check of the plan of versions of 2026-12-12). It reads text only, so it
+  # runs for every pull request and every release push: a change to the constant alone, or to the document alone, is
+  # checked like a change to both.
+  offered-minor:
+    name: offered worker-protocol minor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: the offered minor is the one the SDK specification states
+        run: python3 scripts/check-offered-minor.py
+
   # The rules that are cheap to check run on every pull request: the layering of the crates (it reads `cargo metadata`
   # and source text, and builds nothing) and the report on the documents (links that lead nowhere, pages missing from
   # their index). The other fitness checks are for a release.
@@ -587,9 +621,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The protocol is compared with the one of the last release tag.
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
+      - name: the worker protocol keeps wire compatibility with the last release
+        # The baseline the contract tests read is regenerated with the protocol, so it cannot see a change that breaks
+        # a worker of the last release; `buf breaking` against the release tag can. The binary is pinned by checksum.
+        env:
+          BUF_VERSION: "1.76.0"
+          BUF_SHA256: a5207dc47826c273d84ce310b803e802c44d5de7d00e999ab3f240905696a0b8
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/buf" "https://github.com/bufbuild/buf/releases/download/v${BUF_VERSION}/buf-Linux-x86_64"
+          echo "${BUF_SHA256}  $RUNNER_TEMP/buf" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/buf"
+          python3 scripts/check-protocol-against-release.py --buf "$RUNNER_TEMP/buf"
       - name: OpenAPI lint
         run: npx --yes @redocly/cli@1 lint contracts/openapi.yaml
       - name: Protobuf compiles

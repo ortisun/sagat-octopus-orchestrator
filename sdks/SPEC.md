@@ -842,6 +842,14 @@ where the language can express one. The shared scenario is `collection-operators
   | 1.10 to 1.12 | Deployment identity and dispatch facts; heartbeat checkpoints; `DetachStep` | draft 019 (named; the next free minors when its contract merges) |
   | next | Design 044's workflow tasks (Architecture decision 0109), draft 031's codec minor (`TaskLease.payload_plan` field 25, `WorkerCapabilities.payload_codec` field 7) and drafts 020, 021, 023, 024, 025, 026, 032 and 035 each name a minor; each takes the next free one when its contract merges, and a host of a later minor carries 1.7, the 1.8 host procedure and 1.9 | |
 
+  **The minor this server offers is `1.6`** (`PROTOCOL_MINOR` in `crates/application/src/worker.rs`). A minor above
+  it may be defined, with its own `*_PROTOCOL_MINOR` constant, before the server reads everything it carries; until
+  then a compile-time assertion `PROTOCOL_MINOR < <that constant>` stops a build that would offer it. The change that
+  offers it removes that assertion, raises `PROTOCOL_MINOR` and updates this line in the same commit.
+  `scripts/check-offered-minor.py` fails a pull request when this line and the constant differ, when a
+  `*_PROTOCOL_MINOR` constant has no row in this register, when a constant above the offered minor has no such
+  assertion, or when this document says that the server or this build offers another minor.
+
 ## 10. Observability and safety
 
 - Logs are structured and never contain a payload, a token, a lease token, a session token or a secret.
