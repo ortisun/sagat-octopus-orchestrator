@@ -214,3 +214,16 @@ the phases; existing IDs were kept so that references stay valid.
   (G016-003, severity High). Tests first, seen failing: un-ignore
   `write_oracles::another_publisher_reusing_an_event_id_learns_nothing_of_the_data`; a publisher's own retry is still a duplicate.
   Refs: FR-016-026, FR-016-030, G016-003
+
+- [x] T016-080 A change of role removes every reveal grant at every isolation level (G2500, D2500). Tests first, seen failing:
+  in `tests/integration/payload-classification/grants.rs`, a role change in a REPEATABLE READ transaction whose snapshot was
+  taken before a grant committed either fails with SQLSTATE `40001` and keeps role and grant, or leaves no grant; its retry
+  removes the grant; the same at SERIALIZABLE; and a grant that waits for a role change at READ COMMITTED is refused for a
+  role that cannot reveal. Then migration `20270221000000` adds `public.sagat_write_grant_memberships`, executable by
+  `sagat_app` only, and `grant_reveal` takes the roles through it. Both database roles.
+  Refs: FR-016-011, D663, D2500, G2500
+  Evidence on 2026-12-15. `cargo test -p sagat-tests --locked --test integration_payload_classification -- grants::`
+  ran 10 grant tests on the owner connection and 10 with `SAGAT_TEST_AS_RUNTIME_ROLE=1`. All passed, including
+  `a_repeatable_read_role_change_older_than_a_grant_never_keeps_it`,
+  `a_serializable_role_change_older_than_a_grant_never_keeps_it` and
+  `a_grant_that_waits_for_a_demotion_reads_the_new_role`. Before the change both stale updates affected one row.

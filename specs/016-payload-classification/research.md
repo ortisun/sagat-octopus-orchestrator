@@ -764,3 +764,15 @@ dispositions:
 | Minor: T016-066 names the CLI and the canary, which this change declines | The task stays unticked; its evidence line will say that the CLI prints no `payloadRef` and that `journal_reference` is the guard the canary could not be (see the table above) |
 | Nit: `listRunJournalEvents` leaves the byte-stability guard | Fixed: the operation's text is unchanged again, so it stays inside both guards (see the row on `docs/reference/api.md` above) |
 | Nit: the Go SDK kept the answer when it could not rewrite the action | Fixed: it keeps no action instead |
+
+### D2500 — Concurrent role changes and disclosure grants (G2500)
+
+Adapted from the 016 reveal-race worktree. A role change using an older snapshot can miss a
+new grant even after locking the membership. The grant transaction must write the grantee row.
+Migration 20270221000000 locks the two memberships in subject order and writes created_at back
+unchanged for the grantee. A stale concurrent update must then abort with SQLSTATE 40001.
+A retry sees the committed grant and the existing role-change trigger removes it. Revocation
+and reads keep their existing read locks. The runtime role receives only EXECUTE on this
+restricted function. Deploy the migration before switching the grant writers. Keep older
+writers drained, as they cannot establish this guarantee. Test both isolation levels and the
+opposite order in T016-080.
