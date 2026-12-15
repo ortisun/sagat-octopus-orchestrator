@@ -383,6 +383,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A test of check-release-notes.py runs it on this repository, which reads the last release tag.
+          fetch-depth: 0
       - run: rustup show active-toolchain
       - name: unit tests of the scripts
         if: needs.changes.outputs.full == 'true' || needs.changes.outputs.scripts == 'true'
