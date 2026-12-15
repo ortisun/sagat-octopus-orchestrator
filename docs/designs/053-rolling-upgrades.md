@@ -180,7 +180,9 @@ From the code and documents on `develop` at `546d5aa5`:
     ("another `migrate` runs") when it expires, then sets the session's `lock_timeout` back to 0;
   - refuses a version left dirty (`Migrate::dirty_version`, recorded with `success = false`), lists the applied
     migrations through `Migrate::list_applied_migrations`, refuses one missing from the binary and one whose checksum
-    differs, naming it (sqlx's own validation is private), and
+    differs, naming it (sqlx's own validation is private), refuses a pending migration whose version is below the
+    newest applied one (`MigrateError::VersionTooOld`, applying nothing; sqlx alone would apply it after the newer
+    ones, and it is already in `migrate()` under the same lock since 2026-12-15, a check of the plan of versions), and
     checks that the index named by each applied migration without a transaction is valid (for a `-- partitioned-index`
     migration, that every present partition has a valid attached index, never the parent's flag), exiting naming it
     otherwise;

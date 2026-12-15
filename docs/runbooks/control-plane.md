@@ -68,6 +68,12 @@ control-plane serve              # runtime role
   with the owner role, then start `serve` with the runtime role.
 - **Upgrade:** run `migrate` first, then roll the new binary. Migrations are additive in this
   feature, so the previous binary keeps working against the new schema.
+- **Order:** `migrate` applies migrations in the order of their versions and refuses to apply one
+  below the newest version the database already holds. It stops before applying anything, with
+  `migration <version> is older than the latest applied migration <newest>`. A database that
+  meets this was migrated by a build whose migrations the running build lacks, for example a
+  branch, or a build newer than this one: migrate it with that build or a later one. Never
+  apply the older migration by hand.
 - **Stop:** `SIGTERM` stops accepting connections and drains for `SAGAT_SHUTDOWN_GRACE_SECS`
   (default 30). Set the orchestrator's termination grace period higher than that.
 - **Rollback of a migration:** each migration has a `.down.sql`. Take a backup first (section 6);
@@ -130,6 +136,7 @@ logs for that value to follow one request.
 | Every call but `/v1/health` is `503` with `details.reason` `BINARY_CAPABILITY_MISSING`, and `/v1/ready` fails, at start or after an activation (the log says `BINARY_CAPABILITY_MISSING: the platform requires ...`) | The platform records a requirement (a feature that every control plane has to honour was activated) that this build lacks | Upgrade or stop the replica; another replica serves the call. [`instance-registry.md`](instance-registry.md) |
 | Process refuses to start | Missing/invalid setting (exit code 2, names the variable), or `DATABASE_URL` without TLS outside dev | Fix the named variable; the message never includes the URL's password. For the standalone healthcheck, TLS settings require `SAGAT_HTTP_TLS_CERT`, a DNS-only server name and an exact IP socket in `SAGAT_HEALTHCHECK_ADDR` |
 | Process exits with code 2 and `database role '<name>' is too privileged to serve requests: ...` | `DATABASE_URL` of `serve` points at the owner role, a superuser, or a role that may rewrite `audit_records` (the message lists each reason) | Use the runtime role (`sagat_app`) in the `serve` environment; keep the owner role for `migrate`, `provision-tenant` and `schedule-trigger-handover` only. Do not grant the runtime role more to make this go away |
+| `migrate` fails with `migration <version> is older than the latest applied migration <newest>` and applies nothing | The database holds a migration newer than one of this build's pending migrations: it was migrated by a build this one does not follow | Migrate with a build that holds both migrations (the newer release, or `develop`); see section 2, Order |
 | Process exits with code 2 and `the audit trail does not exist yet ... run control-plane migrate` | `serve` started before the migrations (outside dev the privileges cannot be verified without the table) | Run `migrate` with the owner role first; start the API afterwards (let the orchestrator restart it) |
 
 ### Limits and the settings behind them

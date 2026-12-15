@@ -1,6 +1,10 @@
 //! Migration behaviour: idempotent, reversible, safe under concurrent runners (FR-001-004, US03).
 
-use sagat_infra_postgres::{MIGRATOR, migrate};
+use std::borrow::Cow;
+
+use sagat_infra_postgres::{MIGRATOR, apply_in_order, migrate};
+use sqlx::migrate::{MigrateError, Migration, MigrationType, Migrator};
+use sqlx::{AssertSqlSafe, SqlSafeStr};
 
 use crate::support::{fresh_db, migrated_db};
 
@@ -171,6 +175,79 @@ async fn concurrent_runners_do_not_corrupt_or_fail() {
         .await
         .expect("count");
     assert_eq!(applied, forward_migrations(), "applied once");
+}
+
+/// A migrator of the given versions, each a statement that records its version in `migration_order_probe` (the first
+/// creates the table), so that a test sees which ones ran.
+fn probe(versions: &[i64]) -> Migrator {
+    let migrations: Vec<Migration> = versions
+        .iter()
+        .map(|&version| {
+            let sql = if version == versions[0] {
+                format!(
+                    "CREATE TABLE migration_order_probe (version bigint); INSERT INTO migration_order_probe VALUES ({version})"
+                )
+            } else {
+                format!("INSERT INTO migration_order_probe VALUES ({version})")
+            };
+            Migration::new(
+                version,
+                Cow::Owned(format!("probe {version}")),
+                MigrationType::Simple,
+                AssertSqlSafe(sql).into_sql_str(),
+                false,
+            )
+        })
+        .collect();
+    Migrator {
+        migrations: Cow::Owned(migrations),
+        ..Migrator::DEFAULT
+    }
+}
+
+async fn advisory_locks(pool: &sqlx::PgPool) -> i64 {
+    // pg_locks covers the whole server, where the other tests have databases of their own
+    sqlx::query_scalar(
+        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' \
+         AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("locks")
+}
+
+#[tokio::test]
+async fn a_pending_migration_below_the_newest_applied_one_is_refused_and_nothing_is_applied() {
+    // A build whose branch held versions 1 and 3 migrated the database; a build that also holds 2, which the database
+    // never ran, and a later 4 comes next. sqlx alone would apply 2 after 3, and then 4.
+    let db = fresh_db().await;
+    apply_in_order(&probe(&[1, 3]), &db.pool)
+        .await
+        .expect("1 and 3 apply");
+
+    let error = apply_in_order(&probe(&[1, 2, 3, 4]), &db.pool)
+        .await
+        .expect_err("2 is below the newest applied version, 3");
+    assert!(
+        matches!(error, MigrateError::VersionTooOld(2, 3)),
+        "refused naming 2 and 3, got: {error}"
+    );
+    let ran: Vec<i64> =
+        sqlx::query_scalar("SELECT version FROM migration_order_probe ORDER BY version")
+            .fetch_all(&db.pool)
+            .await
+            .expect("probe");
+    assert_eq!(ran, [1, 3], "the refused run applied nothing, not even 4");
+    assert_eq!(
+        advisory_locks(&db.pool).await,
+        0,
+        "the refusal leaves no migration lock held"
+    );
+
+    apply_in_order(&probe(&[1, 3, 4]), &db.pool)
+        .await
+        .expect("a build in order migrates");
+    assert_eq!(advisory_locks(&db.pool).await, 0, "and releases the lock");
 }
 
 #[tokio::test]

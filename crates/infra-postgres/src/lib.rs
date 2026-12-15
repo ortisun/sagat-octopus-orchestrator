@@ -138,7 +138,7 @@ pub static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 /// D2264): created `NOLOGIN` when it is missing and the migrating role may create roles, refused its grants when it is wider than
 /// the design. Neither outcome fails the migration; each is logged with what the operator must do.
 pub async fn migrate(pool: &PgPool) -> Result<(), sqlx::migrate::MigrateError> {
-    MIGRATOR.run(pool).await?;
+    apply_in_order(&MIGRATOR, pool).await?;
     let (ensured, granted) = ensure_handover_role(pool).await?;
     match ensured {
         RoleEnsured::Created => tracing::info!(
@@ -161,6 +161,51 @@ pub async fn migrate(pool: &PgPool) -> Result<(), sqlx::migrate::MigrateError> {
         );
     }
     Ok(())
+}
+
+/// Applies the pending migrations of `migrator`, and refuses, before applying any, a pending migration whose version is
+/// below the newest one the database holds (`MigrateError::VersionTooOld`). sqlx alone applies it after the newer ones
+/// without a word; the database was then migrated by a build whose migrations this one lacks (runbook
+/// `control-plane.md`, section 2, Order; design 053, Requirement 053-004).
+///
+/// The check runs under sqlx's migration lock, which `run_direct` then takes again (a PostgreSQL advisory lock is
+/// counted per session), so no other runner applies a version between the check and the run. On any error the
+/// connection is closed rather than returned to the pool, so that no lock it still holds outlives the call.
+///
+/// # Errors
+/// `VersionTooOld(pending, newest applied)`, or any migration or connection failure.
+#[doc(hidden)]
+pub async fn apply_in_order(
+    migrator: &Migrator,
+    pool: &PgPool,
+) -> Result<(), sqlx::migrate::MigrateError> {
+    use sqlx::Connection;
+    use sqlx::migrate::Migrate;
+
+    let mut conn = pool.acquire().await?;
+    let outcome = async {
+        conn.lock().await?;
+        conn.ensure_migrations_table(&migrator.table_name).await?;
+        let applied = conn.list_applied_migrations(&migrator.table_name).await?;
+        if let Some(newest) = applied.iter().map(|m| m.version).max() {
+            let below = migrator
+                .iter()
+                .filter(|m| !m.migration_type.is_down_migration())
+                .filter(|m| m.version < newest && !applied.iter().any(|a| a.version == m.version))
+                .map(|m| m.version)
+                .min();
+            if let Some(pending) = below {
+                return Err(sqlx::migrate::MigrateError::VersionTooOld(pending, newest));
+            }
+        }
+        migrator.run_direct(None, &mut *conn, false).await?;
+        conn.unlock().await
+    }
+    .await;
+    if outcome.is_err() {
+        let _ = conn.detach().close().await;
+    }
+    outcome
 }
 
 mod blobs;
