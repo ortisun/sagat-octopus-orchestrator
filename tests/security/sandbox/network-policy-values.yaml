@@ -2,6 +2,7 @@
 # creates a unique namespace carrying the canary label, then starts one TCP listener per dependency.
 nats:
   url: nats://nats.security-canary.invalid:14222
+  credentialsSecret: nats-creds
 
 networkPolicy:
   # A worker in this release and namespace may call both internal APIs. Identical labels in another

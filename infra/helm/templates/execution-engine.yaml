@@ -94,11 +94,13 @@ spec:
             - {name: SAGAT_REDIS_TIMEOUT_SECS, value: {{ .Values.redis.timeoutSecs | quote }}}
             {{- end }}
             {{- if and .Values.nats.url (or (eq .Values.eventTransport "") (eq .Values.eventTransport "nats")) }}
+            {{- /* A broker that takes clients without credentials takes anyone who reaches it. */}}
+            {{- if not .Values.nats.credentialsSecret }}
+            {{- fail "nats.credentialsSecret is required when nats.url is set: the platform's broker must take only clients with credentials (a Secret with the key nats.creds)" }}
+            {{- end }}
             - {name: SAGAT_NATS_URL, value: {{ .Values.nats.url | quote }}}
             - {name: SAGAT_NATS_REQUIRE_TLS, value: {{ .Values.nats.requireTls | quote }}}
-            {{- if .Values.nats.credentialsSecret }}
             - {name: SAGAT_NATS_CREDENTIALS_FILE, value: /etc/sagat/nats/nats.creds}
-            {{- end }}
             {{- end }}
           ports:
             - {name: grpc, containerPort: {{ $e.grpc.port }}}
