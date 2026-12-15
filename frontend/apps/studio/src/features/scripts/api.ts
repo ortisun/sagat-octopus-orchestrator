@@ -58,10 +58,15 @@ export function scriptsApi(client: ApiClient, namespaceId: string) {
     versions: (id: string, query: { before?: number; limit?: number } = {}, signal?: AbortSignal) =>
       client.get<{ items: ScriptVersionSummary[] }>(versions(id), { query, signal }),
     version: (id: string, number: number, signal?: AbortSignal) => client.get<ScriptVersion>(version(id, number), { signal }),
-    publish: (id: string, key?: string) => client.post<PublishedScriptVersion>(versions(id), key ? { key } : {}),
+    publish: (id: string, key?: string, expectedRevision?: number) =>
+      client.post<PublishedScriptVersion>(versions(id), {
+        ...(expectedRevision === undefined ? {} : { body: { expectedRevision } }),
+        ...(key ? { key } : {}),
+      }),
 
     testRuns: (id: string, query: { limit?: number } = {}, signal?: AbortSignal) => client.get<{ items: ScriptTestRunSummary[] }>(testRuns(id), { query, signal }),
-    startTestRun: (id: string, input: unknown, key?: string) => client.post<ScriptTestRun>(testRuns(id), { body: input === undefined ? {} : { input }, ...(key ? { key } : {}) }),
+    startTestRun: (id: string, input: unknown, key?: string, expectedRevision?: number) =>
+      client.post<ScriptTestRun>(testRuns(id), { body: { input, expectedRevision }, ...(key ? { key } : {}) }),
     testRun: (id: string, testRunId: string, signal?: AbortSignal) => client.get<ScriptTestRun>(testRun(id, testRunId), { signal }),
   };
 }

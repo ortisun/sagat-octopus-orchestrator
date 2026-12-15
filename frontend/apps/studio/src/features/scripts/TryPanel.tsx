@@ -24,7 +24,7 @@ export interface TryPanelProps {
   onRetryRuns: () => void;
   onUseSchema: (which: 'inputSchema' | 'outputSchema', schema: Record<string, unknown>) => void;
   draftUnsaved: boolean;
-  draftUpdatedAt: string;
+  draftRevision: number;
 }
 
 /** What the test says about the draft, in words, for the publish dialog and the panel. */
@@ -43,14 +43,14 @@ export function testednessText(t: Testedness): string {
   }
 }
 
-export function TryPanel({ script, inputSchemaText, inputText, onInputText, test, runs, runsError, onRetryRuns, onUseSchema, draftUnsaved, draftUpdatedAt }: TryPanelProps) {
+export function TryPanel({ script, inputSchemaText, inputText, onInputText, test, runs, runsError, onRetryRuns, onUseSchema, draftUnsaved, draftRevision }: TryPanelProps) {
   const input = useMemo(() => checkInputText(inputText), [inputText]);
   const schema = useMemo(() => {
     const check = checkSchemaText(inputSchemaText);
     return check.kind === 'ok' ? ({ kind: 'schema', schema: check.value } as const) : undefined;
   }, [inputSchemaText]);
   const busy = test.state.phase === 'starting' || test.state.phase === 'loading' || test.state.phase === 'watching';
-  const tested = useMemo(() => (runs ? testedness(runs, draftUpdatedAt, draftUnsaved) : undefined), [runs, draftUpdatedAt, draftUnsaved]);
+  const tested = useMemo(() => (runs ? testedness(runs, draftRevision, draftUnsaved) : undefined), [runs, draftRevision, draftUnsaved]);
   const run = () => {
     if (input.kind === 'invalid') return;
     void test.start(input.kind === 'empty' ? undefined : input.value);

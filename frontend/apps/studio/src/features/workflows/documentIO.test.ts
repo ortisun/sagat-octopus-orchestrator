@@ -16,9 +16,9 @@ describe('opening a draft', () => {
     const opened = openDraft(raw);
     expect(opened.doc.nodes).toHaveLength(1);
     expect(opened.unreadable).toEqual(['/nodes/1', '/nodes/2', '/nodes/3']);
-    expect(opened.extras).toEqual([{ type: 'end' }, { id: 'a', type: 'end', note: 'twin' }, 'nonsense']);
+    expect(opened.extras.map((extra) => extra.value)).toEqual([{ type: 'end' }, { id: 'a', type: 'end', note: 'twin' }, 'nonsense']);
     const wire = toWire(opened.doc, opened.extras);
-    expect((wire['nodes'] as unknown[]).slice(1)).toEqual(opened.extras);
+    expect((wire['nodes'] as unknown[]).slice(1)).toEqual(raw.nodes.slice(1));
     expect(wire['customThing']).toEqual({ kept: true });
   });
 
@@ -34,9 +34,9 @@ describe('opening a draft', () => {
     expect(opened.extras).toEqual([]);
   });
 
-  it('puts the extras after the nodes the author adds', () => {
+  it('preserves the original positions when the author adds nodes', () => {
     const opened = openDraft(raw);
     const wire = toWire(addNode(opened.doc, 'timer', 't1'), opened.extras);
-    expect((wire['nodes'] as { id?: string }[]).map((n) => n.id)).toEqual(['a', 't1', undefined, 'a', undefined]);
+    expect((wire['nodes'] as { id?: string }[]).map((n) => n.id)).toEqual(['a', undefined, 'a', undefined, 't1']);
   });
 });

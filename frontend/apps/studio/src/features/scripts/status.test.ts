@@ -5,7 +5,7 @@ import { aRunSummary } from './testing';
 
 const at = (minutes: number) => new Date(Date.UTC(2026, 9, 10, 9, minutes)).toISOString();
 const run = (minutes: number, status: ScriptTestRunSummary['status'], extra: Partial<ScriptTestRunSummary> = {}) =>
-  aRunSummary({ id: `00000000-0000-4000-8000-${String(minutes).padStart(12, '0')}`, createdAt: at(minutes), status, ...extra });
+  aRunSummary({ draftRevision: minutes < 5 ? 4 : 5, id: `00000000-0000-4000-8000-${String(minutes).padStart(12, '0')}`, createdAt: at(minutes), status, ...extra });
 
 describe('statuses', () => {
   it('say every state with a word and a shape, never a colour only', () => {
@@ -53,36 +53,36 @@ describe('failure codes', () => {
 
 describe('testedness: whether the draft as it is has been tried', () => {
   it('is untested when nothing was ever run', () => {
-    expect(testedness([], at(0), false)).toEqual({ kind: 'untested', reason: 'no-run' });
+    expect(testedness([], 1, false)).toEqual({ kind: 'untested', reason: 'no-run' });
   });
 
-  it('counts a successful run asked for at or after the last change of the draft', () => {
-    expect(testedness([run(5, 'SUCCEEDED')], at(5), false)).toMatchObject({ kind: 'passed' });
-    expect(testedness([run(10, 'SUCCEEDED')], at(5), false)).toMatchObject({ kind: 'passed' });
+  it('counts successes pinned to the current revision', () => {
+    expect(testedness([run(5, 'SUCCEEDED')], 5, false)).toMatchObject({ kind: 'passed' });
+    expect(testedness([run(10, 'SUCCEEDED')], 5, false)).toMatchObject({ kind: 'passed' });
   });
 
   it('does not count a run from before the draft changed', () => {
-    expect(testedness([run(4, 'SUCCEEDED')], at(5), false)).toEqual({ kind: 'untested', reason: 'draft-changed' });
+    expect(testedness([run(4, 'SUCCEEDED')], 5, false)).toEqual({ kind: 'untested', reason: 'draft-changed' });
   });
 
   it('does not count anything while there are changes the platform has not got', () => {
-    expect(testedness([run(10, 'SUCCEEDED')], at(5), true)).toEqual({ kind: 'untested', reason: 'unsaved' });
+    expect(testedness([run(10, 'SUCCEEDED')], 5, true)).toEqual({ kind: 'untested', reason: 'unsaved' });
   });
 
   it('reports a failure, and a run that has not ended, but a success wins over an earlier failure', () => {
-    expect(testedness([run(10, 'FAILED')], at(5), false)).toMatchObject({ kind: 'failed' });
-    expect(testedness([run(10, 'RUNNING')], at(5), false)).toMatchObject({ kind: 'pending' });
-    expect(testedness([run(12, 'SUCCEEDED'), run(10, 'FAILED')], at(5), false)).toMatchObject({ kind: 'passed' });
-    expect(testedness([run(11, 'FAILED'), run(10, 'QUEUED')], at(5), false)).toMatchObject({ kind: 'pending' });
+    expect(testedness([run(10, 'FAILED')], 5, false)).toMatchObject({ kind: 'failed' });
+    expect(testedness([run(10, 'RUNNING')], 5, false)).toMatchObject({ kind: 'pending' });
+    expect(testedness([run(12, 'SUCCEEDED'), run(10, 'FAILED')], 5, false)).toMatchObject({ kind: 'passed' });
+    expect(testedness([run(11, 'FAILED'), run(10, 'QUEUED')], 5, false)).toMatchObject({ kind: 'pending' });
   });
 
   it('takes the newest run of its kind', () => {
-    const out = testedness([run(8, 'SUCCEEDED'), run(12, 'SUCCEEDED'), run(10, 'SUCCEEDED')], at(5), false);
+    const out = testedness([run(8, 'SUCCEEDED'), run(12, 'SUCCEEDED'), run(10, 'SUCCEEDED')], 5, false);
     expect(out.kind === 'passed' && out.run.createdAt).toBe(at(12));
   });
 
-  it('does not trust a time it cannot read', () => {
-    expect(testedness([run(10, 'SUCCEEDED', { createdAt: 'yesterday' })], at(5), false)).toEqual({ kind: 'untested', reason: 'draft-changed' });
-    expect(testedness([run(10, 'SUCCEEDED')], 'never', false)).toEqual({ kind: 'untested', reason: 'draft-changed' });
+  it('never infers a revision from the date', () => {
+    expect(testedness([run(10, 'SUCCEEDED', { draftRevision: 6 })], 5, false)).toEqual({ kind: 'untested', reason: 'draft-changed' });
+    expect(testedness([aRunSummary()], 5, false)).toEqual({ kind: 'untested', reason: 'draft-changed' });
   });
 });

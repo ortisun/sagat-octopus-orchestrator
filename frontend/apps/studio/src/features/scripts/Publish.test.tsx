@@ -63,7 +63,7 @@ describe('Publishing a version', () => {
   });
 
   it('is calm about a draft that was tried and passed since its last change', async () => {
-    const { dialog } = await openDialog(DEVELOPER, { runs: [aRunSummary({ status: 'SUCCEEDED', createdAt: '2026-10-10T09:30:00Z' })] });
+    const { dialog } = await openDialog(DEVELOPER, { runs: [aRunSummary({ status: 'SUCCEEDED', draftRevision: 1, createdAt: '2026-10-10T09:30:00Z' })] });
     await eventually(() => expect(dialog).toHaveTextContent('A test run of this draft succeeded'));
     expect(within(dialog).queryByText('Not tested.')).not.toBeInTheDocument();
   });
@@ -122,6 +122,7 @@ describe('Publishing a version', () => {
     const writes = server.calls.filter((c) => c.method !== 'GET').map((c) => c.method);
     expect(writes).toEqual(['PATCH', 'POST']);
     expect(String(patchesOf(server)[0]?.['source'])).toContain('// new');
+    expect(server.callsTo('POST', `${server.paths.one}/versions`)[0]?.init.body).toBe(JSON.stringify({ expectedRevision: 2 }));
   });
 
   it('does not publish when the draft cannot be saved first', async () => {

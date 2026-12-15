@@ -68,7 +68,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   const canPublish = useCan('definition:publish');
 
   const [opened] = useState(() => openDraft(workflow.ir));
-  const [extras, setExtras] = useState<readonly unknown[]>(opened.extras);
+  const [extras, setExtras] = useState(opened.extras);
   const { store, doc, selectedId, canUndo, canRedo } = useEditorStore(opened.doc);
   const wire = useMemo(() => toWire(doc, extras), [doc, extras]);
   const wireKey = useMemo(() => canonical(wire), [wire]);

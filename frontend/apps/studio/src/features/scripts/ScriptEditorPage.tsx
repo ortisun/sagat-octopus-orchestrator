@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useParams } from 'react-router';
 import { useCan } from '../../app/context';
 import { Banner } from '../../ui/Banner';
@@ -8,7 +8,7 @@ import { ErrorState } from '../../ui/ErrorState';
 import { Tabs } from '../../ui/Tabs';
 import { useAnnounce } from '../../ui/Announcer';
 import '../../styles/scripts.css';
-import type { Script, ScriptsApi } from './api';
+import type { Script, ScriptsApi, ScriptVersion } from './api';
 import { CodeEditor } from './CodeEditor';
 import type { EditorControls } from './CodeEditor';
 import { scriptsConfig } from './config';
@@ -69,13 +69,18 @@ export function ScriptEditorPage() {
           <Banner tone="info">There is no namespace to hold scripts yet.</Banner>
         </>
       ) : (
-        <Loader api={context.api} scriptId={scriptId} />
+        <ScriptDraftEditor api={context.api} scriptId={scriptId} />
       )}
     </section>
   );
 }
 
-function Loader({ api, scriptId }: { api: ScriptsApi; scriptId: string }) {
+interface Embedded {
+  saver: React.RefObject<DraftSaver | null>;
+  apply: (version: ScriptVersion) => void;
+}
+
+export function ScriptDraftEditor({ api, scriptId, embedded }: { api: ScriptsApi; scriptId: string; embedded?: Embedded }) {
   // The editor starts from the platform's draft as it is now and keeps its own copy from then on: a
   // cached answer from an earlier visit would carry an old revision, so nothing is kept after the page.
   const query = useQuery({
@@ -109,10 +114,10 @@ function Loader({ api, scriptId }: { api: ScriptsApi; scriptId: string }) {
       </>
     );
   }
-  return <Editor key={query.data.id} api={api} script={query.data} />;
+  return <Editor key={query.data.id} api={api} script={query.data} embedded={embedded} />;
 }
 
-function Editor({ api, script }: { api: ScriptsApi; script: Script }) {
+function Editor({ api, script, embedded }: { api: ScriptsApi; script: Script; embedded: Embedded | undefined }) {
   const canWrite = useCan('script:write');
   const canPublish = useCan('script:publish');
   const announce = useAnnounce();
@@ -120,6 +125,7 @@ function Editor({ api, script }: { api: ScriptsApi; script: Script }) {
   const language = languageInfo(script.language);
 
   const [saver] = useState(() => new DraftSaver({ script, update: (body, key) => api.update(script.id, body, key), debounceMs: scriptsConfig.autosaveMs }));
+  useImperativeHandle(embedded?.saver, () => saver, [saver]);
   const draft = useSyncExternalStore(saver.subscribe, saver.getSnapshot);
 
   const [tab, setTab] = useState('try');
@@ -137,11 +143,11 @@ function Editor({ api, script }: { api: ScriptsApi; script: Script }) {
     staleTime: 0,
   });
   const refreshRuns = useCallback(() => void queries.invalidateQueries({ queryKey: keys.testRuns(api.namespaceId, script.id) }), [queries, api.namespaceId, script.id]);
-  const flush = useCallback(() => saver.save(), [saver]);
+  const flush = useCallback(async () => (await saver.save()) ? saver.getSnapshot().revision : undefined, [saver]);
   const test = useTestRun({ api, scriptId: script.id, flush, timeoutMs: script.policy.timeoutMs, onFinished: refreshRuns });
 
   const conflict = draft.state.kind === 'conflict';
-  const tested = useMemo(() => (runs.data ? testedness(runs.data.items, draft.updatedAt, draft.unsaved) : undefined), [runs.data, draft.updatedAt, draft.unsaved]);
+  const tested = useMemo(() => (runs.data ? testedness(runs.data.items, draft.revision, draft.unsaved) : undefined), [runs.data, draft.revision, draft.unsaved]);
   const latest = versions.items.reduce<number | undefined>((best, version) => (best === undefined || version.number > best ? version.number : best), script.latestVersion);
 
   // What went wrong is said aloud once, when it happens; routine saving is not announced.
@@ -177,9 +183,9 @@ function Editor({ api, script }: { api: ScriptsApi; script: Script }) {
 
   return (
     <>
-      <p className="crumbs">
-        <Link to="/scripts">All scripts</Link>
-      </p>
+      {embedded ? <p className="hint">Edits autosave to the shared script draft. Only applying a ready build changes this node.</p> : (
+        <p className="crumbs"><Link to="/scripts">All scripts</Link></p>
+      )}
       <h1 id="script-title">{clipLabel(script.name)}</h1>
       <p className="meta">
         {language.label} · draft revision {draft.revision} · {latest === undefined ? 'not published yet' : `latest version ${latest}`}
@@ -267,7 +273,7 @@ function Editor({ api, script }: { api: ScriptsApi; script: Script }) {
                     onRetryRuns={() => void runs.refetch()}
                     onUseSchema={useSchema}
                     draftUnsaved={draft.unsaved}
-                    draftUpdatedAt={draft.updatedAt}
+                    draftRevision={draft.revision}
                   />
                 ) : (
                   <p>Trying a script in the sandbox needs the permission script:write.</p>
@@ -285,7 +291,7 @@ function Editor({ api, script }: { api: ScriptsApi; script: Script }) {
         </>
       )}
 
-      <PublishDialog open={publishing} api={api} scriptId={script.id} saver={saver} tested={tested} language={script.language} onClose={() => setPublishing(false)} />
+      <PublishDialog onApply={embedded?.apply} open={publishing} api={api} scriptId={script.id} saver={saver} tested={tested} language={script.language} onClose={() => setPublishing(false)} />
     </>
   );
 }

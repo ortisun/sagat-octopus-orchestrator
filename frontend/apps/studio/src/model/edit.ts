@@ -1,10 +1,10 @@
-import { NODE_ID } from './ir';
+import { NODE_ID, isObject } from './ir';
 import type { IrDocument, IrNode } from './ir';
 import { danglingReferences, expressionFields, renameStepReference } from './references';
 import { NODE_KINDS, kindOf, linksOf } from './registry';
 import type { Link } from './registry';
 
-export type EditErrorCode = 'UNKNOWN_KIND' | 'UNKNOWN_NODE' | 'BAD_ID' | 'ID_TAKEN' | 'NOT_A_HANDLE' | 'SELF' | 'CYCLE' | 'DUPLICATE' | 'RESERVED_FIELD';
+export type EditErrorCode = 'ROUTE_REQUIRED' | 'UNKNOWN_KIND' | 'UNKNOWN_NODE' | 'BAD_ID' | 'ID_TAKEN' | 'NOT_A_HANDLE' | 'SELF' | 'CYCLE' | 'DUPLICATE' | 'RESERVED_FIELD';
 
 /** Why an edit was refused, in words for the person who tried it. */
 export class EditError extends Error {
@@ -69,6 +69,9 @@ export function removeNode(doc: IrDocument, id: string): { doc: IrDocument; clea
     let next = n;
     for (const link of linksOf(n)) {
       if (link.to !== id) continue;
+      if (['case', 'default', 'approve', 'reject', 'expire'].includes(link.kind)) {
+        throw new EditError('ROUTE_REQUIRED', `Choose another target for the ${link.kind} route of "${n.id}" before deleting "${id}".`);
+      }
       cleared.push(link);
       next = unlink(next, link.field, link.index === undefined ? undefined : link.to);
     }
@@ -105,16 +108,21 @@ export function renameNode(doc: IrDocument, from: string, to: string): IrDocumen
   const rename = (value: unknown): unknown => (value === from ? to : value);
   const nodes = doc.nodes.map((n) => {
     let next: IrNode = n.id === from ? { ...n, id: to } : n;
+    if (n.type === 'switch' && Array.isArray(n['cases'])) {
+      next = { ...next, cases: n['cases'].map((item: unknown) => isObject(item) && item['target'] === from ? { ...item, target: to } : item) };
+    }
     for (const link of linksOf(n)) {
-      if (link.to !== from) continue;
+      if (link.to !== from || link.kind === 'case') continue;
       const value = next[link.field];
       next = { ...next, [link.field]: Array.isArray(value) ? value.map(rename) : to };
     }
     // The expressions that read the output of the step read the output of the renamed one.
-    for (const { field, template, value, parameterIndex } of expressionFields(next)) {
+    for (const { field, template, value, parameterIndex, caseIndex } of expressionFields(next)) {
       const renamed = renameStepReference(value, from, to, template);
       if (renamed !== value) {
-        if (parameterIndex === undefined) next = { ...next, [field]: renamed };
+        if (caseIndex !== undefined && Array.isArray(next['cases'])) {
+          next = { ...next, cases: next['cases'].map((item: unknown, i) => i === caseIndex && isObject(item) ? { ...item, when: renamed } : item) };
+        } else if (parameterIndex === undefined) next = { ...next, [field]: renamed };
         else if (Array.isArray(next['parameters'])) next = { ...next, parameters: next['parameters'].map((p: unknown, i: number) => i === parameterIndex ? { ...(p as Record<string, unknown>), expression: renamed } : p) };
       }
     }
@@ -148,6 +156,7 @@ export function connect(doc: IrDocument, from: string, field: string, to: string
   if (!handle) throw new EditError('NOT_A_HANDLE', `A ${kindOf(source.type)?.label ?? source.type} node has no "${field}" link.`);
   if (from === to) throw new EditError('SELF', 'A node cannot lead to itself.');
   if (wouldCreateCycle(doc, from, to)) throw new EditError('CYCLE', `That link would make a cycle: "${to}" already leads back to "${from}".`);
+  if (handle.edge === 'case') return setCaseTarget(doc, source, index, to);
   if (handle.multiple) {
     const list = Array.isArray(source[field]) ? (source[field] as string[]) : [];
     if (list.includes(to)) throw new EditError('DUPLICATE', `"${to}" is already one of the ${handle.label.toLowerCase()}es of "${from}".`);
@@ -157,9 +166,19 @@ export function connect(doc: IrDocument, from: string, field: string, to: string
   return replace(doc, from, (n) => ({ ...n, [field]: to }));
 }
 
+function setCaseTarget(doc: IrDocument, source: IrNode, index: number | undefined, to: string): IrDocument {
+  const cases: unknown[] = Array.isArray(source['cases']) ? source['cases'] : [];
+  const position = index ?? cases.findIndex((item) => isObject(item) && !item['target']);
+  if (!isObject(cases[position])) throw new EditError('ROUTE_REQUIRED', 'Select the case to change in the switch inspector.');
+  return replace(doc, source.id, (n) => ({
+    ...n, cases: cases.map((item, i) => i === position && isObject(item) ? { ...item, target: to } : item),
+  }));
+}
+
 /** Removes the link held by `field`; for a list, the entry at `index`. */
 export function disconnect(doc: IrDocument, from: string, field: string, index?: number): IrDocument {
   const source = node(doc, from);
+  if (source.type === 'switch' && field === 'cases') return setCaseTarget(doc, source, index, '');
   const value = source[field];
   if (Array.isArray(value)) {
     if (index === undefined) return replace(doc, from, (n) => unlink(n, field, undefined));

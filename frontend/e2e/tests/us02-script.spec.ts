@@ -74,12 +74,36 @@ test('US02 a developer edits the code of a node, tries it in the sandbox, publis
   await expect(inspector.getByRole('textbox', { name: 'Artifact' })).toHaveValue(digest.replace(/\s+/g, ''), { timeout: 20_000 });
   await expect(page.getByTestId('validation-summary')).toContainText('0 problems', { timeout: 30_000 });
 
+  // Copy and edit inside the inspector. Applying a ready build is a separate action.
+  await inspector.getByRole('button', { name: 'Copy version' }).click();
+  const copy = page.getByRole('dialog', { name: 'Copy version' });
+  await copy.getByRole('textbox', { name: 'Name' }).fill('triple-it');
+  await copy.getByRole('button', { name: 'Create script' }).click();
+  const inline = page.getByRole('dialog', { name: 'Edit triple-it' });
+  const code = inline.getByRole('textbox', { name: /^Source of triple-it/ });
+  await expect(code).toBeAttached({ timeout: 30_000 });
+  const plain = inline.getByRole('region', { name: 'Source' }).getByRole('button', { name: 'Use a plain text box' });
+  if (await plain.isVisible()) await plain.click();
+  await expect(code).toHaveValue(SOURCE);
+  await code.fill(SOURCE.replace('double: input.n * 2', 'triple: input.n * 3'));
+  await inline.getByRole('button', { name: 'Run in the sandbox' }).click();
+  await expect(inline.getByTestId('test-result')).toContainText('"triple": 63', { timeout: 120_000 });
+  await inline.getByRole('button', { name: 'Publish version…' }).click();
+  const build = page.getByRole('dialog', { name: 'Publish a version' });
+  await build.getByRole('button', { name: /^Publish/ }).last().click();
+  const next = (await build.locator('code.digest').innerText({ timeout: 120_000 })).replace(/\s+/g, '');
+  expect(next).not.toBe(digest.replace(/\s+/g, ''));
+  await expect(inspector.getByLabel('Artifact', { exact: true })).toHaveValue(digest.replace(/\s+/g, ''));
+  await build.getByRole('button', { name: 'Use this version' }).click();
+  await expect(inspector.getByRole('textbox', { name: 'Artifact' })).toHaveValue(next);
+  await expect(page.getByTestId('validation-summary')).toContainText('0 problems', { timeout: 30_000 });
+
   // Publishing works, and what the platform stored pins the digest of the code that was built.
   await page.getByRole('button', { name: 'Publish…' }).click();
   await page.getByRole('dialog', { name: 'Publish workflow' }).getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByText('Published version 1.').first()).toBeVisible();
   const stored = (await api.call<{ ir: { nodes: Array<{ type: string; artifactDigest?: string }> } }>('GET', `/workflows/${id}`, undefined, 200)).body;
-  expect(stored.ir.nodes.find((n) => n.type === 'script')?.artifactDigest).toBe(digest.replace(/\s+/g, ''));
+  expect(stored.ir.nodes.find((n) => n.type === 'script')?.artifactDigest).toBe(next);
   expect(problems).toEqual([]);
 });
 

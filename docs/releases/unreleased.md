@@ -3,6 +3,20 @@
 These changes are on the project completion feature branch. This is not a published release.
 Final compatibility, fault, canary, performance and workspace gates remain in the feature tasks.
 
+## Editing scripts in the workflow inspector
+
+- Authors can create scripts, edit shared drafts and copy a selected build. Testing and publication
+  accept an optional positive `expectedRevision`. A stale revision now returns a conflict. A script
+  test reports `draftRevision` when known. Older tests do not establish that a draft was tested.
+- Every SDK can replace one root script digest in a local copy, checking its previous digest.
+  Builders now refuse node ids outside the workflow schema, including reserved compensation suffixes.
+- Apply migrations through `20270221000000` before upgrading the control plane. Drain old grant
+  writers before relying on the concurrent demotion fix. Deploy the Studio after the server.
+  Keep the additive schema on rollback. The test revision column cannot be dropped while it
+  contains evidence. Restore a verified backup if the schema must be reverted.
+- Candidate discovery now applies the 1.5 path gate before every limit. No change to negotiated
+  protocol versions, worker retry policy or scheduling order.
+
 ## Security: a tenant's broker connection can no longer be led to the platform's own services (G76)
 
 - NATS connectors and NATS broker destinations now connect only to the addresses the egress check approved. The server

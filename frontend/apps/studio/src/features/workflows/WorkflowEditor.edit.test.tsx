@@ -62,8 +62,8 @@ describe('opening a draft', () => {
     await waitFor(() => expect(putsOf(platform)).toHaveLength(1));
     expect(putsOf(platform)[0]?.body.ir['nodes']).toEqual([
       { id: 'done', type: 'end' },
-      { id: 'timer_1', type: 'timer', durationMs: 60_000 },
       { type: 'end', note: 'no id' },
+      { id: 'timer_1', type: 'timer', durationMs: 60_000 },
     ]);
   });
 });

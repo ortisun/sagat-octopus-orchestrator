@@ -1,7 +1,8 @@
+import { isObject } from './ir';
 import type { IrNode } from './ir';
 
 /** What a link between two nodes means; the same words the runtime graph uses. */
-export type EdgeKind = 'next' | 'error' | 'true' | 'false' | 'branch' | 'timeout' | 'begin' | 'body';
+export type EdgeKind = 'next' | 'error' | 'true' | 'false' | 'branch' | 'timeout' | 'begin' | 'body' | 'case' | 'default' | 'approve' | 'reject' | 'expire';
 
 export type FieldKind = 'text' | 'integer' | 'duration' | 'boolean' | 'select' | 'expression' | 'tags' | 'retry';
 
@@ -104,6 +105,33 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
       { field: 'ifFalse', edge: 'false', label: 'If false' },
     ],
     make: (id) => ({ id, type: 'condition', expression: 'true', ifTrue: '', ifFalse: '' }),
+  },
+  {
+    type: 'switch',
+    label: 'Switch',
+    category: 'flow',
+    description: 'Takes the first matching case, otherwise the default route.',
+    runs: true,
+    fields: [],
+    handles: [
+      { field: 'cases', edge: 'case', label: 'Case' },
+      { field: 'default', edge: 'default', label: 'Default' },
+    ],
+    make: (id) => ({ id, type: 'switch', cases: [{ id: 'case_1', when: '', target: '' }], default: '' }),
+  },
+  {
+    type: 'approval',
+    label: 'Approval',
+    category: 'wait',
+    description: 'Waits for a decision from an authorized person.',
+    runs: true,
+    fields: [{ name: 'timeoutMs', label: 'Wait at most', kind: 'duration', required: true }],
+    handles: [
+      { field: 'onApprove', edge: 'approve', label: 'Approved' },
+      { field: 'onReject', edge: 'reject', label: 'Rejected' },
+      { field: 'onExpire', edge: 'expire', label: 'Expired' },
+    ],
+    make: (id) => ({ id, type: 'approval', timeoutMs: 86_400_000, policy: { roles: [], excludeInitiator: true }, onApprove: '', onReject: '', onExpire: '' }),
   },
   {
     type: 'parallel',
@@ -230,7 +258,12 @@ export function linksOf(node: IrNode): Link[] {
   const out: Link[] = [];
   for (const handle of handles) {
     const value = node[handle.field];
-    if (handle.multiple) {
+    if (handle.edge === 'case' && Array.isArray(value)) {
+      value.forEach((item: unknown, index) => {
+        const target = isObject(item) ? item['target'] : undefined;
+        if (typeof target === 'string' && target !== '') out.push({ from: node.id, to: target, kind: 'case', field: handle.field, index });
+      });
+    } else if (handle.multiple) {
       if (Array.isArray(value)) {
         value.forEach((target, index) => {
           if (typeof target === 'string' && target !== '') out.push({ from: node.id, to: target, kind: handle.edge, field: handle.field, index });

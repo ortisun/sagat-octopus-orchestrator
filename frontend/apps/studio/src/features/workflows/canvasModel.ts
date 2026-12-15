@@ -84,6 +84,7 @@ const SHAPE: Record<Category | 'start', string> = { work: '▭', flow: '◇', wa
 
 const EDGE_WORDS: Record<CanvasEdgeKind, string | undefined> = {
   next: undefined,
+  case: 'Case', default: 'Default', approve: 'Approved', reject: 'Rejected', expire: 'Expired',
   error: 'On error',
   true: 'If true',
   false: 'If false',
@@ -97,6 +98,7 @@ const EDGE_WORDS: Record<CanvasEdgeKind, string | undefined> = {
 /** Dash patterns tell the kinds of link apart where colour cannot. */
 const EDGE_DASH: Record<CanvasEdgeKind, string | undefined> = {
   next: undefined,
+  case: undefined, default: '3 3', approve: undefined, reject: '2 4', expire: '1 6',
   error: '7 4',
   true: undefined,
   false: '2 4',
@@ -382,7 +384,7 @@ export function buildCanvas(doc: IrDocument, options: CanvasOptions): CanvasMode
         continue;
       }
       const base = EDGE_WORDS[link.kind];
-      const label = link.kind === 'branch' && link.index !== undefined ? `Branch ${link.index + 1}` : base;
+      const label = (link.kind === 'branch' || link.kind === 'case') && link.index !== undefined ? `${base} ${link.index + 1}` : base;
       edge(
         { kind: link.kind, from: link.from, to: link.to, field: link.field, ...(link.index === undefined ? {} : { index: link.index }) },
         `${link.from}|${link.field}${link.index ?? ''}|${link.to}`,

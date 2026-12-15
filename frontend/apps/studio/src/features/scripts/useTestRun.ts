@@ -37,7 +37,7 @@ export interface TestRunOptions {
   api: ScriptsApi;
   scriptId: string;
   /** Saves the draft and says whether the platform now has all of it. A test run uses the platform's copy. */
-  flush: () => Promise<boolean>;
+  flush: () => Promise<number | undefined>;
   /** The wall-clock limit of the script, which bounds how long a run can last. */
   timeoutMs: number;
   onFinished?: () => void;
@@ -121,7 +121,7 @@ export function useTestRun({ api, scriptId, flush, timeoutMs, onFinished }: Test
         return;
       }
       try {
-        const run = await api.startTestRun(scriptId, input);
+        const run = await api.startTestRun(scriptId, input, undefined, saved);
         if (!alive.current) return;
         announce('Test run queued.');
         watch(run);

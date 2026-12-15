@@ -10,6 +10,7 @@ import { Field } from '../../ui/Field';
 import { FieldEditor } from './fields';
 import type { Change } from './fields';
 import { DatabaseFields } from './DatabaseFields';
+import { ApprovalPolicy, SwitchCases } from './RouteFields';
 import { ScriptPicker } from './ScriptPicker';
 
 export interface NodeNote {
@@ -178,6 +179,7 @@ export const NodeInspector = forwardRef(function NodeInspector(
       )}
       {spec && !spec.runs ? <Banner tone="warn">The platform cannot run this node yet; you can draw it but not publish it.</Banner> : null}
 
+      {node.type === 'approval' ? <ApprovalPolicy node={node} disabled={disabled} change={actions.change} /> : null}
       <RenameField node={node} disabled={disabled} rename={actions.rename} />
 
       {node.type === 'database' ? <DatabaseFields node={node} disabled={disabled} change={actions.change} /> : null}
@@ -193,7 +195,9 @@ export const NodeInspector = forwardRef(function NodeInspector(
         <section aria-label="Where this node leads">
           <h3>Leads to</h3>
           {(spec?.handles ?? []).map((handle) =>
-            handle.multiple ? (
+            handle.edge === 'case' ? (
+              <SwitchCases key={handle.field} doc={doc} node={node} disabled={disabled} change={actions.change} />
+            ) : handle.multiple ? (
               <ListLink key={handle.field} doc={doc} node={node} handle={handle} disabled={disabled} change={actions.change} />
             ) : (
               <SingleLink key={handle.field} doc={doc} node={node} handle={handle} disabled={disabled} change={actions.change} />

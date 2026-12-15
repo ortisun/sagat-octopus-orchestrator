@@ -27,15 +27,15 @@ type Phase = 'review' | 'saving' | 'asking' | 'building' | 'ready' | 'failed' | 
  * usable (Ready) when the build in isolation succeeded, and the dialog stays until it knows how
  * that ended.
  */
-export function PublishDialog({ open, api, scriptId, saver, tested, language, onClose }: { open: boolean; api: ScriptsApi; scriptId: string; saver: DraftSaver; tested: Testedness | undefined; language: string; onClose: () => void }) {
+export function PublishDialog({ open, api, scriptId, saver, tested, language, onClose, onApply }: { open: boolean; api: ScriptsApi; scriptId: string; saver: DraftSaver; tested: Testedness | undefined; language: string; onClose: () => void; onApply?: ((version: ScriptVersion) => void) | undefined }) {
   return (
     <Dialog open={open} title="Publish a version" onClose={onClose}>
-      <PublishBody api={api} scriptId={scriptId} saver={saver} tested={tested} language={language} onClose={onClose} />
+      <PublishBody api={api} scriptId={scriptId} saver={saver} tested={tested} language={language} onClose={onClose} onApply={onApply} />
     </Dialog>
   );
 }
 
-function PublishBody({ api, scriptId, saver, tested, language, onClose }: { api: ScriptsApi; scriptId: string; saver: DraftSaver; tested: Testedness | undefined; language: string; onClose: () => void }) {
+function PublishBody({ api, scriptId, saver, tested, language, onClose, onApply }: { api: ScriptsApi; scriptId: string; saver: DraftSaver; tested: Testedness | undefined; language: string; onClose: () => void; onApply?: ((version: ScriptVersion) => void) | undefined }) {
   const queries = useQueryClient();
   const announce = useAnnounce();
   const [phase, setPhase] = useState<Phase>('review');
@@ -123,7 +123,7 @@ function PublishBody({ api, scriptId, saver, tested, language, onClose }: { api:
         setMessage('Someone else changed the draft after you last saved. Nothing was published; decide what to do with the two copies first.');
         return;
       }
-      const result = await api.publish(scriptId);
+      const result = await api.publish(scriptId, undefined, current.revision);
       if (!alive.current) return;
       setCreated(result.created);
       // The list of versions shows the new one (building) at once and follows it by itself.
@@ -182,7 +182,7 @@ function PublishBody({ api, scriptId, saver, tested, language, onClose }: { api:
               <p>
                 <CopyButton text={version.artifactDigest} label="Copy digest" what={`the digest of version ${version.number}`} />
               </p>
-              <p>Use this digest in a Script node of a workflow.</p>
+              {onApply ? <Button onClick={() => onApply(version)}>Use this version</Button> : <p>Use this digest in a Script node of a workflow.</p>}
               {version.activity ? (
                 <p className="hint">
                   Workers bind it by its activity name, <code>{clipLabel(version.activity, 100)}</code>.

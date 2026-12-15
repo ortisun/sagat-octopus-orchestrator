@@ -102,14 +102,14 @@ describe('ScriptsPage: permissions', () => {
 });
 
 describe('ScriptsPage: making a script', () => {
-  it('offers the five languages, and disables the two the platform does not build, saying so', async () => {
+  it('offers all five built languages for authoring', async () => {
     const { user } = await open();
     await user.click(await screen.findByRole('button', { name: 'New script' }));
     const dialog = screen.getByRole('dialog', { name: 'New script' });
     const select = within(dialog).getByRole('combobox', { name: 'Language' });
     const options = within(select).getAllByRole('option');
-    expect(options.map((o) => o.textContent)).toEqual(['TypeScript', 'Python', 'C#', 'Go (not built by this platform yet)', 'Java (not built by this platform yet)']);
-    expect(options.map((o) => (o as HTMLOptionElement).disabled)).toEqual([false, false, false, true, true]);
+    expect(options.map((o) => o.textContent)).toEqual(['TypeScript', 'Python', 'C#', 'Go', 'Java']);
+    expect(options.map((o) => (o as HTMLOptionElement).disabled)).toEqual([false, false, false, false, false]);
   });
 
   it('makes a script from the sample of the language and opens its editor', async () => {

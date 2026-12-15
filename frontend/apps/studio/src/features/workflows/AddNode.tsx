@@ -41,7 +41,7 @@ export function Palette({ onPick }: { onPick: (type: string) => void }) {
       <h2 className="wf-panel-title">Add a node</h2>
       <p className="hint">Drag a kind onto the canvas, or press it to add it where the dialog &quot;Add node&quot; would.</p>
       <ul>
-        {NODE_KINDS.map((kind) => (
+        {NODE_KINDS.filter((kind) => kind.runs).map((kind) => (
           <li key={kind.type}>
             <KindButton kind={kind} onPick={onPick} draggable />
           </li>
@@ -57,7 +57,7 @@ export function AddNodeDialog({ open, where, onClose, onPick, kinds = NODE_KINDS
     <Modal open={open} title="Add a node" onClose={onClose}>
       <p>{where}</p>
       <ul className="wf-kinds">
-        {kinds.map((kind) => (
+        {kinds.filter((kind) => kind.runs).map((kind) => (
           <li key={kind.type}>
             <KindButton
               kind={kind}
