@@ -365,6 +365,21 @@ jobs:
       - name: the offered minor is the one the SDK specification states
         run: python3 scripts/check-offered-minor.py
 
+  # The release notes being written name every switch that is on by default now and was not at the last release tag,
+  # the --help defaults of the switches agree with the code, and the notes of each version name it
+  # (docs/releases/README.md, a check of the plan of versions of 2026-12-12). It reads text only, so it runs for every
+  # pull request and every release push.
+  release-notes:
+    name: release notes name the switches turned on
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The last release tag must be readable.
+          fetch-depth: 0
+      - name: the notes name every switch turned on since the last release
+        run: python3 scripts/check-release-notes.py
+
   architecture:
     name: architecture rules
     needs: changes
