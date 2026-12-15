@@ -331,6 +331,27 @@ jobs:
       - name: words in full in the added lines
         run: python3 scripts/check-plain-words.py --base "$(git rev-parse HEAD^1)" --head "$(git rev-parse HEAD^2)"
 
+  # The migrations apply in order to a database that is already upgraded (a check of the plan of versions of 2026-12-12): no
+  # two share a version, each has its down, none that the base or the last release holds is changed or removed, and
+  # each new one sorts above the newest they hold. sqlx would apply a lower pending version after the newer ones and
+  # leave an upgraded database with another schema than a fresh one. It reads file names only, so it runs for every
+  # pull request (against the tip of the base branch, HEAD^1 of the merge commit) and every release push.
+  migration-order:
+    name: migration order
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The base branch and the release tags must be readable.
+          fetch-depth: 0
+      - name: the migrations apply in order to an upgraded database
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python3 scripts/check-migration-order.py --head HEAD --base "$(git rev-parse HEAD^1)"
+          else
+            python3 scripts/check-migration-order.py --head HEAD
+          fi
+
   architecture:
     name: architecture rules
     needs: changes
