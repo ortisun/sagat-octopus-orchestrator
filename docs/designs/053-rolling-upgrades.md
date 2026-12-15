@@ -136,7 +136,7 @@ From the code and documents on `develop` at `546d5aa5`:
   | `partitioned-index` | an index on a partitioned parent listed in the toml file, outside the procedure of Requirement 053-004; until the loop builds that procedure, every `-- partitioned-index` migration (the design that builds it lifts the refusal) | the online rules' start |
   | `no-rewrite` | a rewrite, a type change in place, a rename, a volatile default, an undefaulted `NOT NULL` column, `CREATE OR REPLACE` or `DROP` of an object an earlier migration created | the online rules' start |
   | `capability-list-widening` | a change of a closed capability list that is not a same-name superset `NOT VALID` of all three in one migration, after one `LOCK TABLE` of the three under the statement timeout | the online rules' start |
-  | `order` | a migration file absent at the merge base whose version is not above the newest version at the merge base, unless it carries the hotfix header (`-- hotfix: X.Y.Z` first in its up file, or second after `-- no-transaction`) and is byte-identical to the migration at tag `vX.Y.Z` (a hotfix merged forward, Requirement 053-009); a new migration that carries the header anywhere in the order is proved the same way, or, before the tag exists, names the release CI passes as `--hotfix-release` (only on `hotfix/X.Y.Z` and `main`), since the header lets `migrate()` apply it below newer ones; a proved migration sorts below a reference's newest only when that newest is not part of its release, so the hotfix being made still sorts above the release it patches (`scripts/check-migration-order.py`, on every pull request since 2026-12-15) | the cut-off |
+  | `order` | a migration file absent at the merge base whose version is not above the newest version at the merge base, unless it is byte-identical to a file of a release tag's tree (a hotfix merged forward, Requirement 053-009) | the cut-off |
 
   `scripts/check-migrations.toml` records two boundaries as migration versions, which the `order` rule makes safe to
   compare (no new file can carry an older version). The *cut-off* is the newest migration on `develop` when the lint
@@ -180,12 +180,7 @@ From the code and documents on `develop` at `546d5aa5`:
     ("another `migrate` runs") when it expires, then sets the session's `lock_timeout` back to 0;
   - refuses a version left dirty (`Migrate::dirty_version`, recorded with `success = false`), lists the applied
     migrations through `Migrate::list_applied_migrations`, refuses one missing from the binary and one whose checksum
-    differs, naming it (sqlx's own validation is private), then refuses a pending migration whose version is below the
-    newest applied one the binary knows (`MigrateError::VersionTooOld`, applying nothing; sqlx alone would apply it
-    after the newer ones), except a hotfix merged forward, which carries the line `-- hotfix: X.Y.Z` first in its up
-    file, or second after `-- no-transaction` (the `order` rule proves that header). This refusal, after the dirty,
-    missing and changed versions, in that order, and under the same lock, is in `migrate()` since 2026-12-15, a check
-    of the plan of versions; and
+    differs, naming it (sqlx's own validation is private), and
     checks that the index named by each applied migration without a transaction is valid (for a `-- partitioned-index`
     migration, that every present partition has a valid attached index, never the parent's flag), exiting naming it
     otherwise;
@@ -416,8 +411,7 @@ From the code and documents on `develop` at `546d5aa5`:
   0.3.0) nor a real N-1, and the schema check is proved by tests on a fixed pair of migration sets (Task
   053-3). The run on the 0.3.0 release branch is informational and does not block the `v0.3.0` tag. The run names its
   runner, a free standard runner (Owner decision 2026-11-25-1).
-- **Requirement 053-009 A hotfix upgrades forward.** A hotfix release adds expand migrations only, each carrying
-  the line `-- hotfix: X.Y.Z` (its release) first, or second after `-- no-transaction`, and each is merged
+- **Requirement 053-009 A hotfix upgrades forward.** A hotfix release adds expand migrations only, and each is merged
   forward to `develop` before the next minor release is cut: the release workflow refuses to cut a release whose tree
   lacks a migration file present in the tree of any earlier release tag, taking only tags that match
   `^v[0-9]+\.[0-9]+\.[0-9]+$` (protected tags, ordered as semantic versions, each quoted in the shell), since the loop
@@ -651,6 +645,8 @@ Each task names its files and tests.
   Refs: Requirement 053-001, Requirement 053-003, Requirement 053-004, Requirement 053-005, Requirement 053-007, Requirement 053-008
 - [ ] T053-8 Build to design 052 as its review revised it (2026-11-26), which withdrew its Requirements 052-001, 052-004 and 052-005 that Requirement 053-006 cites: 0.3.0 builds no queue of ready steps, so Requirement 053-006's sentence on design 052's ready queue applies to the queue's own design if Success criterion 052-005 calls for it; 0.3.0's hot-path remedies (a bounded and spread poll, wake on commit) are server settings that write no state N-1 cannot process, and the descriptor test marks no capability for them.
   Refs: Requirement 053-006
+- [ ] T053-9 Keep, in the loop of Task 053-4, the order refusal that `migrate()` gained on 2026-12-15 (plan of versions, Owner decision 2026-12-12-1; pull request #322), and read Requirements 053-004 and 053-009 and the `order` row with it: (a) after the dirty, missing and changed versions, in that order and under the migration lock, the loop refuses a pending migration whose version is below the newest applied one the binary knows (`MigrateError::VersionTooOld`, applying nothing), since sqlx alone applies it after the newer ones; (b) a hotfix migration carries the line `-- hotfix: X.Y.Z` (its release) first in its up file, or second after `-- no-transaction`, which sqlx reads only on the first line, and the loop exempts it from (a); (c) the `order` rule proves that header on every new migration that carries it, wherever it sorts: identical to the migration at tag `vX.Y.Z`, or, before that tag exists, naming the release CI reads from the event (a pull request from `hotfix/X.Y.Z` into `main`, a push to `hotfix/X.Y.Z` or to `main`), and a proved migration sorts below a reference's newest only when that newest is not part of its release, so the hotfix being made still sorts above the release it patches; it compares with every release tag whose migrations the head holds in full. `scripts/check-migration-order.py` and `apply_in_order` in `crates/infra-postgres/src/lib.rs` do (a) to (c) today, with the tests in `tests/integration/platform-foundation/migrations.rs` and `scripts/tests/test_migration_order.py`.
+  Refs: Requirement 053-004, Requirement 053-009
 
 ### Verification Plan
 

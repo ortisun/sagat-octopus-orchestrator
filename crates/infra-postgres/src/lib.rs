@@ -258,16 +258,14 @@ mod hotfix_header_tests {
 
     #[test]
     fn the_header_is_the_first_line_or_the_second_after_no_transaction() {
-        assert!(is_hotfix("-- hotfix: 0.3.1\nALTER TABLE t ADD c int;"));
-        assert!(is_hotfix(
-            "-- no-transaction\n-- hotfix: 0.3.1\nCREATE INDEX CONCURRENTLY i ON t (c);"
-        ));
+        assert!(is_hotfix("-- hotfix: 0.3.1\nbody"));
+        assert!(is_hotfix("-- no-transaction\n-- hotfix: 0.3.1\nbody"));
         assert!(is_hotfix("-- no-transaction\r\n-- hotfix: 0.3.1\r\n"));
         assert!(!is_hotfix("-- a comment\n-- hotfix: 0.3.1\n"));
         assert!(!is_hotfix(
             "-- no-transaction\n-- a comment\n-- hotfix: 0.3.1\n"
         ));
-        assert!(!is_hotfix("ALTER TABLE t ADD c int; -- hotfix: 0.3.1"));
+        assert!(!is_hotfix("body -- hotfix: 0.3.1"));
     }
 }
 
