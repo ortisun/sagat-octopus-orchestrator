@@ -163,8 +163,21 @@ pub async fn migrate(pool: &PgPool) -> Result<(), sqlx::migrate::MigrateError> {
     Ok(())
 }
 
-/// The first line of a hotfix migration merged forward from a release (design 053, Requirement 053-009).
+/// The header of a hotfix migration merged forward from a release (design 053, Requirement 053-009): its first line,
+/// or its second after sqlx's `-- no-transaction`, which sqlx reads only on the first line.
 const HOTFIX_HEADER: &str = "-- hotfix: ";
+
+/// Whether a migration's text starts with [`HOTFIX_HEADER`], on its first line or after `-- no-transaction`.
+fn is_hotfix(sql: &str) -> bool {
+    let rest = sql
+        .strip_prefix("-- no-transaction")
+        .and_then(|rest| {
+            rest.strip_prefix("\r\n")
+                .or_else(|| rest.strip_prefix('\n'))
+        })
+        .unwrap_or(sql);
+    rest.starts_with(HOTFIX_HEADER)
+}
 
 /// Applies the pending migrations of `migrator`, and refuses, before applying any, a pending migration whose version is
 /// below the newest applied one the binary knows (`MigrateError::VersionTooOld`). sqlx alone applies it after the newer
@@ -175,13 +188,13 @@ const HOTFIX_HEADER: &str = "-- hotfix: ";
 ///
 /// The checks run under sqlx's migration lock, which `run_direct` then takes again (a PostgreSQL advisory lock is
 /// counted per session), so no other runner applies a version between the check and the run. They come in sqlx's order:
-/// a dirty version, an applied version whose up file changed, then the order; the newest applied version is taken among
-/// those the binary knows, so an applied version it lacks is left to sqlx (`VersionMissing`). The connection is closed
+/// a dirty version, an applied version the binary lacks, an applied version whose up file changed, then the order. The
+/// connection is closed
 /// when the call ends, never returned to the pool, so that no lock it still holds after an error, or after the call is
 /// dropped, outlives the call.
 ///
 /// # Errors
-/// `Dirty`, `VersionMismatch`, `VersionTooOld(pending, newest applied)`, `VersionMissing`, or any migration or
+/// `Dirty`, `VersionMissing`, `VersionMismatch`, `VersionTooOld(pending, newest applied)`, or any migration or
 /// connection failure.
 #[doc(hidden)]
 pub async fn apply_in_order(
@@ -203,6 +216,13 @@ pub async fn apply_in_order(
             .iter()
             .filter(|m| !m.migration_type.is_down_migration())
             .collect();
+        if !migrator.ignore_missing
+            && let Some(done) = applied
+                .iter()
+                .find(|done| !ups.iter().any(|m| m.version == done.version))
+        {
+            return Err(MigrateError::VersionMissing(done.version));
+        }
         let mut newest = None;
         for done in &applied {
             match ups.iter().find(|m| m.version == done.version) {
@@ -210,7 +230,7 @@ pub async fn apply_in_order(
                     return Err(MigrateError::VersionMismatch(done.version));
                 }
                 Some(_) => newest = newest.max(Some(done.version)),
-                // sqlx's run reports it (VersionMissing), unless the migrator ignores it
+                // a version the binary lacks, when the migrator ignores it
                 None => {}
             }
         }
@@ -219,7 +239,7 @@ pub async fn apply_in_order(
                 .iter()
                 .filter(|m| m.version < newest)
                 .filter(|m| !applied.iter().any(|a| a.version == m.version))
-                .filter(|m| !m.sql.as_str().starts_with(HOTFIX_HEADER))
+                .filter(|m| !is_hotfix(m.sql.as_str()))
                 .map(|m| m.version)
                 .min();
             if let Some(pending) = below {
@@ -230,6 +250,25 @@ pub async fn apply_in_order(
         conn.unlock().await
     }
     .await
+}
+
+#[cfg(test)]
+mod hotfix_header_tests {
+    use super::is_hotfix;
+
+    #[test]
+    fn the_header_is_the_first_line_or_the_second_after_no_transaction() {
+        assert!(is_hotfix("-- hotfix: 0.3.1\nALTER TABLE t ADD c int;"));
+        assert!(is_hotfix(
+            "-- no-transaction\n-- hotfix: 0.3.1\nCREATE INDEX CONCURRENTLY i ON t (c);"
+        ));
+        assert!(is_hotfix("-- no-transaction\r\n-- hotfix: 0.3.1\r\n"));
+        assert!(!is_hotfix("-- a comment\n-- hotfix: 0.3.1\n"));
+        assert!(!is_hotfix(
+            "-- no-transaction\n-- a comment\n-- hotfix: 0.3.1\n"
+        ));
+        assert!(!is_hotfix("ALTER TABLE t ADD c int; -- hotfix: 0.3.1"));
+    }
 }
 
 mod blobs;

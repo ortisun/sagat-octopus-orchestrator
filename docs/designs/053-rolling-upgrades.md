@@ -136,7 +136,7 @@ From the code and documents on `develop` at `546d5aa5`:
   | `partitioned-index` | an index on a partitioned parent listed in the toml file, outside the procedure of Requirement 053-004; until the loop builds that procedure, every `-- partitioned-index` migration (the design that builds it lifts the refusal) | the online rules' start |
   | `no-rewrite` | a rewrite, a type change in place, a rename, a volatile default, an undefaulted `NOT NULL` column, `CREATE OR REPLACE` or `DROP` of an object an earlier migration created | the online rules' start |
   | `capability-list-widening` | a change of a closed capability list that is not a same-name superset `NOT VALID` of all three in one migration, after one `LOCK TABLE` of the three under the statement timeout | the online rules' start |
-  | `order` | a migration file absent at the merge base whose version is not above the newest version at the merge base, unless its up file starts with `-- hotfix: X.Y.Z` and the migration is byte-identical to the one at tag `vX.Y.Z` (a hotfix merged forward, Requirement 053-009; the header lets `migrate()` tell it from a branch's migration, and `scripts/check-migration-order.py` checks it on every pull request since 2026-12-15) | the cut-off |
+  | `order` | a migration file absent at the merge base whose version is not above the newest version at the merge base, unless it carries the hotfix header (`-- hotfix: X.Y.Z` first in its up file, or second after `-- no-transaction`) and is byte-identical to the migration at tag `vX.Y.Z` (a hotfix merged forward, Requirement 053-009); a new migration that carries the header anywhere in the order is proved the same way, or, before the tag exists, names the workspace version (the hotfix being made), since the header lets `migrate()` apply it below newer ones (`scripts/check-migration-order.py`, on every pull request since 2026-12-15) | the cut-off |
 
   `scripts/check-migrations.toml` records two boundaries as migration versions, which the `order` rule makes safe to
   compare (no new file can carry an older version). The *cut-off* is the newest migration on `develop` when the lint
@@ -182,10 +182,10 @@ From the code and documents on `develop` at `546d5aa5`:
     migrations through `Migrate::list_applied_migrations`, refuses one missing from the binary and one whose checksum
     differs, naming it (sqlx's own validation is private), then refuses a pending migration whose version is below the
     newest applied one the binary knows (`MigrateError::VersionTooOld`, applying nothing; sqlx alone would apply it
-    after the newer ones), except a hotfix merged forward, whose up file starts with `-- hotfix: X.Y.Z` (the `order`
-    rule admits that header only on a file identical to the one at tag `vX.Y.Z`). This refusal, after the dirty,
-    missing and changed versions and under the same lock, is in `migrate()` since 2026-12-15, a check of the plan of
-    versions; and
+    after the newer ones), except a hotfix merged forward, which carries the line `-- hotfix: X.Y.Z` first in its up
+    file, or second after `-- no-transaction` (the `order` rule proves that header). This refusal, after the dirty,
+    missing and changed versions, in that order, and under the same lock, is in `migrate()` since 2026-12-15, a check
+    of the plan of versions; and
     checks that the index named by each applied migration without a transaction is valid (for a `-- partitioned-index`
     migration, that every present partition has a valid attached index, never the parent's flag), exiting naming it
     otherwise;
@@ -416,8 +416,8 @@ From the code and documents on `develop` at `546d5aa5`:
   0.3.0) nor a real N-1, and the schema check is proved by tests on a fixed pair of migration sets (Task
   053-3). The run on the 0.3.0 release branch is informational and does not block the `v0.3.0` tag. The run names its
   runner, a free standard runner (Owner decision 2026-11-25-1).
-- **Requirement 053-009 A hotfix upgrades forward.** A hotfix release adds expand migrations only, each starting with
-  the line `-- hotfix: X.Y.Z` (its release), and each is merged
+- **Requirement 053-009 A hotfix upgrades forward.** A hotfix release adds expand migrations only, each carrying
+  the line `-- hotfix: X.Y.Z` (its release) first, or second after `-- no-transaction`, and each is merged
   forward to `develop` before the next minor release is cut: the release workflow refuses to cut a release whose tree
   lacks a migration file present in the tree of any earlier release tag, taking only tags that match
   `^v[0-9]+\.[0-9]+\.[0-9]+$` (protected tags, ordered as semantic versions, each quoted in the shell), since the loop

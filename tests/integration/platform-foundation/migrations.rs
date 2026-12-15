@@ -313,6 +313,44 @@ async fn an_applied_version_the_binary_lacks_is_reported_before_the_order() {
 }
 
 #[tokio::test]
+async fn an_applied_version_the_binary_lacks_is_reported_before_the_order_even_below_others() {
+    // The database holds 1, 3 and 5; this build holds 1, 2 and 3. 5 is missing from it, which sqlx reports first,
+    // before 2 could be refused for its order below 3.
+    let db = fresh_db().await;
+    apply_in_order(&probe(&[1, 3, 5]), &db.pool)
+        .await
+        .expect("1, 3 and 5 apply");
+    let error = apply_in_order(&probe(&[1, 2, 3]), &db.pool)
+        .await
+        .expect_err("5 is missing from the binary");
+    assert!(
+        matches!(error, MigrateError::VersionMissing(5)),
+        "got: {error}"
+    );
+}
+
+#[tokio::test]
+async fn a_hotfix_without_a_transaction_carries_its_header_on_the_second_line() {
+    let db = fresh_db().await;
+    apply_in_order(&probe(&[1, 3]), &db.pool)
+        .await
+        .expect("1 and 3 apply");
+    let mut migrator = probe(&[1, 2, 3]);
+    migrator.migrations.to_mut()[1] = Migration::new(
+        2,
+        Cow::Borrowed("probe 2"),
+        MigrationType::Simple,
+        "-- no-transaction\n-- hotfix: 0.3.1\nINSERT INTO migration_order_probe VALUES (2)"
+            .into_sql_str(),
+        true,
+    );
+    apply_in_order(&migrator, &db.pool)
+        .await
+        .expect("the hotfix applies");
+    assert_eq!(probed(&db.pool).await, [1, 2, 3]);
+}
+
+#[tokio::test]
 async fn a_changed_migration_is_reported_before_the_order() {
     // Version 1 changed since the database applied it, and 2 is below the applied 3: sqlx's VersionMismatch comes first.
     let db = fresh_db().await;
@@ -338,8 +376,8 @@ async fn a_changed_migration_is_reported_before_the_order() {
 
 #[tokio::test]
 async fn a_dirty_version_is_reported_before_the_order() {
-    // Version 4 failed half-way under an earlier run (a migration without a transaction leaves its row with
-    // `success = false`), and 2 is below the applied 3: sqlx's Dirty comes first, naming what to repair.
+    // The row of version 4 says `success = false`, which sqlx 0.9 never writes on PostgreSQL but another tool or a hand
+    // edit can, and 2 is below the applied 3: sqlx's Dirty comes first, naming what to repair.
     let db = fresh_db().await;
     apply_in_order(&probe(&[1, 3]), &db.pool)
         .await
