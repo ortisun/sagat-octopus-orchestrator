@@ -67,7 +67,8 @@ helm_args="--set database.existingSecret=unused-runtime-secret
 --set oidc.audience=sagat-security-test
 --set oidc.jwksUri=https://issuer.example.invalid/.well-known/jwks.json
 --set controlPlane.replicas=1
---set engine.replicas=1"
+--set engine.replicas=1
+--set schedules.autoHandover.enabled=false"
 
 expect_render_failure() {
   check_name=$1
