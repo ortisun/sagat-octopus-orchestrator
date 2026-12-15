@@ -24,7 +24,9 @@ Each archive holds the binary and `LICENSE`. Every file has a **build provenance
    with every SDK manifest and version constant, `frontend/apps/studio/package.json` and the
    lockfile entries, the OpenAPI `info.version`, and `infra/helm` `Chart.yaml`.
    `bash scripts/release-version.sh` prints the version, or fails naming the file that disagrees.
-2. Write `docs/releases/<version>.md`: the release job refuses to publish without it.
+2. Write `docs/releases/<version>.md`: the release job refuses to publish without it. Its first heading names the
+   version, and it names every switch that is on by default now and was not at the last tag;
+   `python3 scripts/check-release-notes.py` lists any it misses ([what the notes must say](../releases/README.md#what-the-notes-must-say)).
 3. Merge the release PR into `main` (Gitflow `release/<version>`), then tag the merge commit:
    `git tag v<version> && git push origin v<version>`.
 4. The `release` workflow checks that the tag names the workspace version, builds the three CLI
