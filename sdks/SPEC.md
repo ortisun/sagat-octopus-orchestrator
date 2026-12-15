@@ -706,6 +706,8 @@ Linking (the whole algorithm — it is why the output is the same everywhere):
 - `saga(id, options, body)`: `begin` is the id of the first node of the body; the last node of the body has
   no `next`; the `saga` node's `next` is the next node of the parent flow. The body holds no `end`.
 - `compensateWith` and `reconcileWith` are the names of activities (strings) on the step.
+- A node id matches `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`. In particular, the engine reserves
+  `~` for derived identities. All six builders reject violations with `VALIDATION_FAILED`.
 - Node ids are unique across the whole document, including nested flows; a duplicate, an empty flow, a
   parallel with fewer than two branches, a `saga` with an empty body, a bad name (`^[a-z][a-z0-9-]{2,63}$`)
   or an `irreversible` step with `compensateWith` is raised when the node is added (`VALIDATION_FAILED`),
@@ -928,3 +930,24 @@ The rule of section 7 applies again at build time. A flow joined to a saga may g
 but an end anywhere inside that saga or a cycle of joined flows fails with
 `VALIDATION_FAILED`. Mutating a document returned by a builder must not affect a later
 build. The canonical representation and the worker protocol are unchanged.
+
+### Local script edits (OD-2026-12-15-1)
+
+`repinScript(document, stepId, expectedDigest, replacementDigest)` accepts an existing
+workflow JSON object and returns an independent document with one root script node's
+`artifactDigest` replaced. Both digests must match `sha256:[0-9a-f]{64}`. The root nodes
+array must contain exactly one match by id, of type script, still pinned to the
+expected digest. A missing, ambiguous, wrong-kind or stale selection and malformed
+digests produce `VALIDATION_FAILED`. Keep named bodies, language, unknown options,
+other nodes and order intact. Use a ready build of the same language. The platform
+checks availability and permissions during validation and publication. This operation
+performs no network call and confers no publication rights.
+
+| SDK | Local edit |
+|---|---|
+| TypeScript | `repinScript` |
+| Python | `repin_script` |
+| Go | `workflow.RepinScript` |
+| Java | `WorkflowBuilder.repinScript` |
+| .NET | `Workflow.RepinScript` |
+| Rust | `workflow::repin_script` |

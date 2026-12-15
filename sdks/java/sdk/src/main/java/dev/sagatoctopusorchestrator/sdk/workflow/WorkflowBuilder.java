@@ -25,6 +25,37 @@ import java.util.regex.Pattern;
  * server refuses the document.
  */
 public final class WorkflowBuilder {
+    /** Return a local copy with a new build for one root script. No publication. */
+    public static ObjectNode repinScript(ObjectNode document, String stepId, String expectedDigest,
+            String replacementDigest) {
+        if (expectedDigest == null || replacementDigest == null
+                || !Flow.ARTIFACT_DIGEST.matcher(expectedDigest).matches()
+                || !Flow.ARTIFACT_DIGEST.matcher(replacementDigest).matches()) {
+            throw SagatException.invalid("script needs a sha256 artifact digest");
+        }
+        if (document == null || !document.path("nodes").isArray()) {
+            throw SagatException.invalid("expected root nodes");
+        }
+        ObjectNode result = document.deepCopy();
+        ObjectNode target = null;
+        for (JsonNode entry : result.path("nodes")) {
+            if (entry instanceof ObjectNode node && stepId != null && stepId.equals(node.path("id").textValue())) {
+                if (target != null) {
+                    throw SagatException.invalid("expected one root script node");
+                }
+                target = node;
+            }
+        }
+        if (target == null || !"script".equals(target.path("type").textValue())) {
+            throw SagatException.invalid("expected one root script node");
+        }
+        if (!expectedDigest.equals(target.path("artifactDigest").textValue())) {
+            throw SagatException.invalid("stale script artifact");
+        }
+        target.put("artifactDigest", replacementDigest);
+        return result;
+    }
+
     private static final Pattern NAME = Pattern.compile("^[a-z][a-z0-9-]{2,63}$");
     private static final JsonNodeFactory F = JsonNodeFactory.instance;
 

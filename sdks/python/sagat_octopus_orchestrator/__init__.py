@@ -129,6 +129,7 @@ from .workflow import (
     WorkflowBuilder,
     body,
     flow,
+    repin_script,
     workflow,
 )
 
@@ -269,6 +270,7 @@ __all__ = [
     "ops",
     "parse_instant",
     "remediation_of",
+    "repin_script",
     "retryable_by_default",
     "run_blocking",
     "to_run",

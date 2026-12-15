@@ -11,6 +11,19 @@ public class WorkflowBuilderTests
     private static JsonNode? Nodes(JsonObject document) => document["nodes"];
 
     [Fact]
+    public void RepinIsLocalAndRefusesStaleBindings()
+    {
+        var before = "sha256:" + new string('a', 64);
+        var after = "sha256:" + new string('b', 64);
+        var doc = Workflow.Create("edit-flow").Script("s", before).Build();
+        doc["future"] = new JsonObject { ["v"] = 1 };
+        var edited = Workflow.RepinScript(doc, "s", before, after);
+        Assert.Equal(Canon(doc).Replace(before, after, StringComparison.Ordinal), Canon(edited));
+        Assert.NotSame(doc["future"], edited["future"]);
+        Assert.Throws<SagatException>(() => Workflow.RepinScript(edited, "s", before, after));
+    }
+
+    [Fact]
     public void ClassifiedResultSchemasAndWorkflowLimitsUseTheirTypedCarriers()
     {
         var schema = JsonNode.Parse("""{"type":"object","x-sagat-classification":"internal","properties":{"value":{"type":"string"}}}""")!.AsObject();
@@ -275,6 +288,7 @@ public class WorkflowBuilderTests
         { "workflow name", () => Workflow.Create("Bad Name") },
         { "workflow name", () => Workflow.Create("ab") },
         { "at least one node", () => Workflow.Create("empty-flow").Build() },
+        { "invalid node id", () => Workflow.Create("bad-id").Step("item~c", "x").Build() },
         { "used twice", () => Workflow.Create("dup-ids").Step("a", "x").Step("a", "y").Build() },
         { "used twice", () => Workflow.Create("dup-nested").Step("a", "x").Parallel("p", JoinMode.All, Workflow.Flow().Step("a", "y"), Workflow.Flow().Step("b", "z")).Build() },
         { "used twice", () => Workflow.Create("dup-siblings").Parallel("p", JoinMode.All, Workflow.Flow().Step("a", "y"), Workflow.Flow().Step("a", "z")) },

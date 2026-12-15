@@ -302,6 +302,7 @@ func TestWhatTheServerWouldRefuseAndTheBuilderCanSeeIsRefusedHere(t *testing.T) 
 		{"bad name", func() (doc, error) { return workflow.New("Bad Name").Step("a", "x").Build() }, "workflow name"},
 		{"short name", func() (doc, error) { return workflow.New("ab").Step("a", "x").Build() }, "workflow name"},
 		{"empty flow", func() (doc, error) { return workflow.New("empty-flow").Build() }, "at least one node"},
+		{"reserved path separator", func() (doc, error) { return workflow.New("bad-id").Step("item~c", "x").Build() }, "invalid node id"},
 		{"duplicate ids", func() (doc, error) { return workflow.New("dup-ids").Step("a", "x").Step("a", "y").Build() }, "used twice"},
 		{"duplicate in a nested flow", func() (doc, error) {
 			return workflow.New("dup-nested").Step("a", "x").Parallel("p", workflow.JoinAll, workflow.Flow().Step("a", "y"), workflow.Flow().Step("b", "z")).Build()
@@ -671,5 +672,25 @@ func TestTheZeroOperatorIsAValidationFailure(t *testing.T) {
 		End("done").Build()
 	if !sagat.IsCode(err, sagat.CodeValidationFailed) || !strings.Contains(err.Error(), "forEach lines operator 1") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestRepinScriptPreservesOtherFieldsAndRefusesStaleBindings(t *testing.T) {
+	old, next := "sha256:"+strings.Repeat("a", 64), "sha256:"+strings.Repeat("b", 64)
+	original, err := workflow.New("edit-flow").Script("s", old).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	original["future"] = doc{"v": 1}
+	updated, err := workflow.RepinScript(original, "s", old, next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated["future"].(doc)["v"] = 2
+	if original["future"].(doc)["v"] != 1 || original["nodes"].([]any)[0].(doc)["artifactDigest"] != old || updated["nodes"].([]any)[0].(doc)["artifactDigest"] != next {
+		t.Fatal("edit lost data or changed its input")
+	}
+	if _, err := workflow.RepinScript(updated, "s", old, next); err == nil {
+		t.Fatal("stale script accepted")
 	}
 }

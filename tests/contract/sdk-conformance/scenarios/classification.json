@@ -1,9 +1,14 @@
 {
   "name": "classification",
-  "description": "Every SDK preserves classified workflow and node output schemas exactly, and exposes the workflow instance and depth limits through its public builder.",
+  "description": "Every SDK preserves classified workflow and node output schemas exactly, and exposes the workflow instance and depth limits through its public builder. Repinning the script changes only the artifact.",
   "workflows": {
     "carriers": {
       "name": "classification-carriers",
+      "repinScript": {
+        "stepId": "score",
+        "expectedDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "replacementDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      },
       "limits": {
         "maxInstances": 23,
         "maxDepth": 4
@@ -49,7 +54,7 @@
         {
           "op": "script",
           "id": "score",
-          "artifactDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "artifactDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
           "options": {
             "language": "typescript",
             "outputSchema": {

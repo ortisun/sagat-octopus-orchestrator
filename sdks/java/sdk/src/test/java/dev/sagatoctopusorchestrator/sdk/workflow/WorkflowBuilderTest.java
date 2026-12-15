@@ -32,6 +32,18 @@ class WorkflowBuilderTest {
     }
 
     @Test
+    void repinIsLocalAndRefusesStaleBindings() {
+        String before = "sha256:" + "a".repeat(64);
+        String after = "sha256:" + "b".repeat(64);
+        ObjectNode doc = workflow("edit-flow").script("s", before, ScriptOptions.create()).build();
+        doc.putObject("future").put("v", 1);
+        ObjectNode edited = WorkflowBuilder.repinScript(doc, "s", before, after);
+        assertEquals(doc.toString().replace(before, after), edited.toString());
+        assertEquals(before, doc.path("nodes").path(0).path("artifactDigest").textValue());
+        refused(() -> WorkflowBuilder.repinScript(edited, "s", before, after), "stale");
+    }
+
+    @Test
     void classifiedResultSchemasAndWorkflowLimitsUseTheirTypedCarriers() {
         JsonNode schema = json("{\"type\":\"object\",\"x-sagat-classification\":\"internal\",\"properties\":{\"value\":{\"type\":\"string\"}}}");
         JsonNode document = workflow("classified-flow").limits(new WorkflowLimits(23, 4)).outputSchema(schema)
@@ -115,6 +127,17 @@ class WorkflowBuilderTest {
         same(json("{\"id\":\"tx\",\"type\":\"saga\",\"begin\":\"reserve\",\"onCompensationFailure\":\"fail\",\"cancelPolicy\":\"abort_no_compensation\",\"next\":\"notify\"}"),
                 doc.get("nodes").get(0));
         assertEquals(List.of("tx", "notify", "reserve", "submit"), doc.get("nodes").findValuesAsText("id"));
+    }
+
+    @Test
+    void anEndAddedToASagaBodyAfterItWasJoinedIsRefusedByBuild() {
+        Flow body = Flow.create().step("reserve", "a.reserve", StepOptions.create().compensateWith("a.release"));
+        WorkflowBuilder builder = workflow("late-saga-end").saga("tx", SagaOptions.create(), body).step("notify", "a.notify");
+        body.end("late-end");
+
+        SagatException error = assertThrows(SagatException.class, builder::build);
+        assertEquals(ErrorCode.VALIDATION_FAILED, error.code());
+        assertTrue(error.getMessage().contains("end node"), error.getMessage());
     }
 
     @Test
@@ -256,6 +279,7 @@ class WorkflowBuilderTest {
         refused(() -> workflow("Bad Name"), "workflow name");
         refused(() -> workflow("ab"), "workflow name");
         refused(() -> workflow("empty-flow").build(), "at least one node");
+        refused(() -> workflow("bad-id").step("item~c", "x").build(), "invalid node id");
         refused(() -> workflow("dup-ids").step("a", "x").step("a", "y").build(), "used twice");
         refused(() -> workflow("dup-nested").step("a", "x")
                 .parallel("p", Flow.Join.ALL, Flow.create().step("a", "y"), Flow.create().step("b", "z")).build(), "used twice");

@@ -158,6 +158,7 @@ export interface Trigger {
   [key: string]: Json | undefined;
 }
 
+const NODE_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const NAME = /^[a-z][a-z0-9-]{2,63}$/;
 const OPERATION_NAME = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 const SECRET = /^[a-z][a-z0-9._-]{0,63}$/;
@@ -297,6 +298,7 @@ export class Flow {
   protected push(node: Node): this {
     const id = node['id'];
     if (typeof id !== 'string' || id === '') throw invalid('a node needs an id');
+    if (!NODE_ID.test(id)) throw invalid('invalid node id');
     this.nodes.push(node);
     return this;
   }
@@ -507,9 +509,14 @@ export class Flow {
   readonly embedded: Flow[] = [];
 
   /** @internal: every node of the flow and of the flows inside it, in order, with `next` set. */
-  flatten(): Node[] {
+  flatten(active = new Set<Flow>(), saga?: string): Node[] {
+    if (active.has(this)) throw invalid('joined flow cycle');
+    active.add(this);
+    const sagaBodies = new Map<Json, string>();
     const out: Node[] = [];
     this.nodes.forEach((node, i) => {
+      if (saga !== undefined && node['type'] === 'end') throw invalid(`saga ${saga} cannot hold an end node`);
+      if (node['type'] === 'saga') sagaBodies.set(node['begin']!, node['id'] as string);
       const linked: Node = { ...node };
       const next = this.nodes[i + 1];
       // A branching node names its routes and an end ends: neither has a next node.
@@ -519,7 +526,10 @@ export class Flow {
       if (next && !branches && linked['next'] === undefined) linked['next'] = next['id'] as string;
       out.push(linked);
     });
-    for (const inner of this.embedded) out.push(...inner.flatten());
+    for (const inner of this.embedded) {
+      out.push(...inner.flatten(active, saga ?? sagaBodies.get(inner.nodes[0]!['id']!)));
+    }
+    active.delete(this);
     return out;
   }
 }
@@ -752,7 +762,7 @@ export class WorkflowBuilder extends Flow {
         nodes: body as Json[],
       }])) as Json;
     }
-    return document;
+    return copyJson(document);
   }
 
   /** The canonical text of `build()`: keys sorted, no whitespace. */
@@ -777,3 +787,19 @@ export function body(): Body {
 }
 
 export { SagatError };
+
+/** Replace one root script's build in a private copy of a workflow. Does not publish. */
+export function repinScript(document: Record<string, Json>, stepId: string, expectedDigest: string, replacementDigest: string): Record<string, Json> {
+  if (!ARTIFACT_DIGEST.test(expectedDigest) || !ARTIFACT_DIGEST.test(replacementDigest)) {
+    throw invalid('script needs a sha256 artifact digest');
+  }
+  const result = copyJson(document);
+  const nodes = result['nodes'];
+  const matches = Array.isArray(nodes) ? nodes.filter((node): node is Node =>
+    node !== null && typeof node === 'object' && !Array.isArray(node) && node['id'] === stepId) : [];
+  const target = matches[0];
+  if (matches.length !== 1 || target?.['type'] !== 'script') throw invalid('expected one root script node');
+  if (target['artifactDigest'] !== expectedDigest) throw invalid('stale script artifact');
+  target['artifactDigest'] = replacementDigest;
+  return result;
+}

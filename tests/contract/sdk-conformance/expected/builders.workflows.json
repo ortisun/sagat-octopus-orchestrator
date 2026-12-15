@@ -40,6 +40,11 @@
       "mentions": true,
       "raised": true
     },
+    "reserved-node-id": {
+      "code": "VALIDATION_FAILED",
+      "mentions": true,
+      "raised": true
+    },
     "unsafe-integer": {
       "code": "VALIDATION_FAILED",
       "mentions": true,

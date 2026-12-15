@@ -226,6 +226,14 @@ impl Builder {
             }
             if node["id"].as_str().is_none_or(str::is_empty) {
                 d.error = Some(invalid("a node needs an id"));
+            } else if !node["id"].as_str().is_some_and(|id| {
+                id.len() <= 64
+                    && id.as_bytes()[0].is_ascii_alphanumeric()
+                    && id
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+            }) {
+                d.error = Some(invalid("invalid node id"));
             } else if d.nodes.iter().any(|n| n["id"] == node["id"]) {
                 d.error = Some(invalid("the node id is used twice"));
             } else {
@@ -584,4 +592,44 @@ fn visit_body(
     visiting.remove(name);
     visited.insert(name.into());
     Ok(())
+}
+
+fn valid_artifact_digest(value: &str) -> bool {
+    value.strip_prefix("sha256:").is_some_and(|s| {
+        s.len() == 64
+            && s.bytes()
+                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+    })
+}
+
+/// Copy the workflow and replace one root script's artifact, without publishing.
+///
+/// # Errors
+/// Returns VALIDATION_FAILED for malformed digests, stale bindings or an ambiguous or missing script.
+pub fn repin_script(
+    document: &Value,
+    step_id: &str,
+    expected_digest: &str,
+    replacement_digest: &str,
+) -> Result<Value, SagatError> {
+    if !valid_artifact_digest(expected_digest) || !valid_artifact_digest(replacement_digest) {
+        return Err(invalid("script needs a sha256 artifact digest"));
+    }
+    let mut result = document.clone();
+    let nodes = result
+        .get_mut("nodes")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| invalid("expected root nodes"))?;
+    let mut matches = nodes.iter_mut().filter(|node| node["id"] == step_id);
+    let target = matches
+        .next()
+        .ok_or_else(|| invalid("expected one root script node"))?;
+    if matches.next().is_some() || target["type"] != "script" {
+        return Err(invalid("expected one root script node"));
+    }
+    if target["artifactDigest"] != expected_digest {
+        return Err(invalid("stale script artifact"));
+    }
+    target["artifactDigest"] = Value::String(replacement_digest.to_owned());
+    Ok(result)
 }

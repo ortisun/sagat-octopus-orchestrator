@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import {
-  ActivityFailure, BlobOutput, SDK_VERSION, SagatClient, SagatError, WorkerHost, body, flow, ops, reconcile, workflow,
+  ActivityFailure, BlobOutput, SDK_VERSION, SagatClient, SagatError, WorkerHost, body, canonicalJson, flow, ops, reconcile, repinScript, workflow,
   type ActivityContext, type CollectionOptions, type Operator, type BatchJob, type Body, type Flow, type Reset, type Run, type Schedule,
   type ScheduleBackfill, type StateDefinition, type UpdateWithStartReceipt, type WorkflowBuilder,
 } from '../src/index.js';
@@ -114,6 +114,13 @@ function build(scenario: Obj): Obj {
   const canonical: Record<string, string> = {};
   for (const [key, definition] of Object.entries<Obj>(scenario['workflows'] ?? {})) {
     const builder = builderOf(definition);
+    const edit = definition['repinScript'];
+    if (edit) {
+      const edited = repinScript(builder.build(), edit.stepId, edit.expectedDigest, edit.replacementDigest);
+      workflows[key] = edited;
+      canonical[key] = canonicalJson(edited);
+      continue;
+    }
     workflows[key] = builder.build();
     // The canonical text is part of the contract (SPEC §7): the same bytes in every language.
     canonical[key] = builder.toJson();

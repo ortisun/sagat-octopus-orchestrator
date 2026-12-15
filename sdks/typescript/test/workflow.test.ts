@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { SagatError, body, canonicalJson, flow, workflow } from '../src/index.js';
+import { SagatError, body, canonicalJson, flow, repinScript, workflow } from '../src/index.js';
 
 test('classified result schemas and workflow limits are preserved by their typed carriers', () => {
   const schema = { type: 'object', 'x-sagat-classification': 'internal', properties: { value: { type: 'string' } } } as const;
@@ -74,6 +74,42 @@ test('a saga begins at its body, holds no end and continues with the next node o
     .build();
   assert.deepEqual((doc['nodes'] as unknown[])[0], { id: 'tx', type: 'saga', begin: 'reserve', onCompensationFailure: 'fail', cancelPolicy: 'abort_no_compensation', next: 'notify' });
   assert.deepEqual((doc['nodes'] as Array<Record<string, unknown>>).map((n) => n['id']), ['tx', 'notify', 'reserve', 'submit']);
+});
+
+test('an end added to a saga body after it was joined is refused by build', () => {
+  const sagaBody = flow().step('reserve', 'a.reserve', { compensateWith: 'a.release' });
+  const builder = workflow('late-saga-end').saga('tx', {}, sagaBody).step('notify', 'a.notify');
+  sagaBody.step('submit', 'a.submit');
+  assert.deepEqual(
+    (builder.build()['nodes'] as Array<Record<string, unknown>>).map((node) => node['id']),
+    ['tx', 'notify', 'reserve', 'submit'],
+  );
+  sagaBody.end('late-end');
+
+  assert.throws(
+    () => builder.build(),
+    (error: unknown) => error instanceof SagatError && error.code === 'VALIDATION_FAILED' && /end node/.test(error.message),
+  );
+});
+
+test('a joined flow cycle is refused as a validation error', () => {
+  const recursive = flow().step('inside', 'a.inside');
+  recursive.parallel('nested', 'all', [recursive, flow().step('side', 'a.side')]);
+
+  assert.throws(
+    () => workflow('joined-cycle').parallel('root', 'all', [recursive, flow().step('other', 'a.other')]).build(),
+    (error: unknown) => error instanceof SagatError && error.code === 'VALIDATION_FAILED' && /joined flow cycle/.test(error.message),
+  );
+});
+
+test('a built document owns nested retry values', () => {
+  const builder = workflow('owned-build').step('attempt', 'a.attempt', { retry: { maxAttempts: 2 } });
+  const first = builder.build();
+  const firstRetry = (first['nodes'] as Array<Record<string, unknown>>)[0]?.['retry'] as Record<string, unknown>;
+  firstRetry['maxAttempts'] = 9;
+
+  const secondRetry = (builder.build()['nodes'] as Array<Record<string, unknown>>)[0]?.['retry'] as Record<string, unknown>;
+  assert.deepEqual(secondRetry, { maxAttempts: 2 });
 });
 
 test('wait for an event, invoke a child, decide and end', () => {
@@ -233,4 +269,29 @@ test('the canonical text sorts keys at every depth and leaves out whitespace', (
   const text = workflow('canon-flow').step('a', 'act.a', { retry: { maxAttempts: 2 } }).toJson();
   assert.ok(text.startsWith('{"apiVersion":'));
   assert.ok(!text.includes(' '));
+});
+
+test('node ids follow the workflow schema and cannot collide with engine identities', () => {
+  for (const id of ['item~c', 'a/b', '_leading', 'a\n', 'x'.repeat(65)]) {
+    assert.throws(() => workflow('bad-id').step(id, 'x').build(),
+      (error: unknown) => error instanceof SagatError && error.code === 'VALIDATION_FAILED');
+  }
+  workflow('valid-id').step('1' + 'x'.repeat(63), 'x').build();
+});
+
+test('repinning is local, preserves other fields, and refuses a stale or ambiguous target', () => {
+  const before = 'sha256:' + 'a'.repeat(64);
+  const after = 'sha256:' + 'b'.repeat(64);
+  const doc = workflow('edit-flow').script('s', before).end('done').build();
+  doc['future'] = { v: 1 };
+  const next = repinScript(doc, 's', before, after);
+  assert.deepEqual(next, JSON.parse(JSON.stringify(doc).replace(before, after)));
+  assert.notEqual(next['future'], doc['future']);
+  const nodes = doc['nodes'] as Array<Record<string, string>>;
+  for (const edit of [
+    () => repinScript(next, 's', before, after),
+    () => repinScript(doc, 'done', before, after),
+    () => repinScript(doc, 's', before, 'broken'),
+    () => repinScript({ ...doc, nodes: [...nodes, ...nodes] }, 's', before, after),
+  ]) assert.throws(edit, (e: unknown) => e instanceof SagatError && e.code === 'VALIDATION_FAILED');
 });

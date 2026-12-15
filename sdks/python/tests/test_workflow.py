@@ -147,6 +147,18 @@ def test_a_saga_begins_at_its_body_holds_no_end_and_continues_with_the_next_node
     assert [node["id"] for node in nodes_of(doc)] == ["tx", "notify", "reserve", "submit"]
 
 
+def test_an_end_added_to_a_saga_body_after_it_was_joined_is_refused_by_build() -> None:
+    saga_body = flow().step("reserve", "a.reserve", compensate_with="a.release")
+    builder = workflow("late-saga-end").saga("tx", saga_body).step("notify", "a.notify")
+    saga_body.step("submit", "a.submit")
+    assert [node["id"] for node in nodes_of(builder.build())] == ["tx", "notify", "reserve", "submit"]
+    saga_body.end("late-end")
+
+    with pytest.raises(SagatError, match="end node") as caught:
+        builder.build()
+    assert caught.value.code == "VALIDATION_FAILED"
+
+
 def test_wait_for_an_event_invoke_a_child_decide_and_end() -> None:
     doc = (
         workflow("mixed-flow")
@@ -446,3 +458,30 @@ def test_the_canonical_text_sorts_keys_at_every_depth_and_leaves_out_whitespace(
         '{"apiVersion":"sagat-octopus-orchestrator.io/v1","entrypoint":"a","kind":"Workflow","metadata":{"name":"canon-flow"},'
         '"nodes":[{"activity":"act.a","id":"a","retry":{"maxAttempts":2},"type":"activity"}]}'
     )
+
+
+def test_node_ids_cannot_collide_with_engine_identities() -> None:
+    with pytest.raises(SagatError, match="invalid node id") as caught:
+        workflow("bad-id").step("item~c", "x").build()
+    assert caught.value.code == "VALIDATION_FAILED"
+
+
+def test_build_owns_its_nested_options() -> None:
+    builder = workflow("owned-build").step("attempt", "x", retry=RetryOptions(max_attempts=2))
+    nodes_of(builder.build())[0]["retry"]["maxAttempts"] = 99
+    assert nodes_of(builder.build())[0]["retry"]["maxAttempts"] == 2
+
+
+def test_repin_returns_an_independent_document_and_refuses_stale_bindings() -> None:
+    from sagat_octopus_orchestrator import repin_script
+
+    old, new = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+    original = workflow("edit-flow").script("s", old).end("done").build()
+    original["future"] = {"v": 1}
+    updated = repin_script(original, "s", old, new)
+    assert updated["future"] == original["future"] and updated["future"] is not original["future"]
+    assert nodes_of(updated)[0]["artifactDigest"] == new
+    assert nodes_of(original)[0]["artifactDigest"] == old
+    with pytest.raises(SagatError) as caught:
+        repin_script(updated, "s", old, new)
+    assert caught.value.code == "VALIDATION_FAILED"

@@ -24,8 +24,11 @@ public abstract partial class FlowBase<TSelf>
     [GeneratedRegex("^[a-z][a-z0-9._-]{0,63}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex SecretPattern();
 
+    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\\z", RegexOptions.CultureInvariant)]
+    private static partial Regex NodeIdPattern();
+
     [GeneratedRegex("^sha256:[0-9a-f]{64}\\z", RegexOptions.CultureInvariant)]
-    private static partial Regex ArtifactDigestPattern();
+    internal static partial Regex ArtifactDigestPattern();
 
     /// <summary>Step.Run: an activity executed by a worker.</summary>
     public TSelf Step(string id, string activity, StepOptions? options = null)
@@ -566,6 +569,11 @@ public abstract partial class FlowBase<TSelf>
             throw Invalid("a node needs an id");
         }
 
+        if (!NodeIdPattern().IsMatch(id))
+        {
+            throw Invalid("invalid node id");
+        }
+
         Claim(id);
         nodes.Add(node);
         return (TSelf)this;
@@ -1088,6 +1096,38 @@ public sealed partial class WorkflowBuilder : FlowBase<WorkflowBuilder>
 /// <summary>Entry points of the workflow builders.</summary>
 public static class Workflow
 {
+    /// <summary>Returns a local copy with a new build for one root script. Does not publish.</summary>
+    public static JsonObject RepinScript(JsonObject document, string stepId, string expectedDigest, string replacementDigest)
+    {
+        var pattern = FlowBase<Flow>.ArtifactDigestPattern();
+        if (!pattern.IsMatch(expectedDigest ?? string.Empty) || !pattern.IsMatch(replacementDigest ?? string.Empty))
+        {
+            throw SagatException.Invalid("script needs a sha256 artifact digest");
+        }
+
+        var result = document.DeepClone().AsObject();
+        if (result["nodes"] is not JsonArray nodes)
+        {
+            throw SagatException.Invalid("expected root nodes");
+        }
+
+        static string? Text(JsonNode? node) =>
+            node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+        var matches = nodes.OfType<JsonObject>().Where(n => Text(n["id"]) == stepId).Take(2).ToArray();
+        if (matches.Length != 1 || Text(matches[0]["type"]) != "script")
+        {
+            throw SagatException.Invalid("expected one root script node");
+        }
+
+        if (Text(matches[0]["artifactDigest"]) != expectedDigest)
+        {
+            throw SagatException.Invalid("stale script artifact");
+        }
+
+        matches[0]["artifactDigest"] = replacementDigest;
+        return result;
+    }
+
     /// <summary>Starts a workflow definition. The name is lower case letters, digits and dashes, 3 to 64, starting with a letter.</summary>
     public static WorkflowBuilder Create(string name) => new(name);
 

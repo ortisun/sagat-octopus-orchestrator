@@ -70,9 +70,11 @@ from sagat_octopus_orchestrator import (
     WorkerConfig,
     WorkerHost,
     body,
+    canonical_json,
     flow,
     format_instant,
     ops,
+    repin_script,
     trace_id_of,
     workflow,
 )
@@ -304,6 +306,11 @@ def build(scenario: Obj) -> Obj:
     canonical: Obj = {}
     for key, definition in (scenario.get("workflows") or {}).items():
         builder = builder_of(definition)
+        if edit := definition.get("repinScript"):
+            edited = repin_script(builder.build(), edit["stepId"], edit["expectedDigest"], edit["replacementDigest"])
+            workflows[key] = edited
+            canonical[key] = canonical_json(edited)
+            continue
         workflows[key] = builder.build()
         canonical[key] = builder.to_json()  # RFC 8785 text, compared byte for byte
     errors: Obj = {}

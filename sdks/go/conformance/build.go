@@ -472,6 +472,18 @@ func build(scenario object) (object, error) {
 		if err != nil {
 			return nil, fmt.Errorf("workflow %s: %w", key, err)
 		}
+		if edit := asObject(asObject(definition)["repinScript"]); len(edit) > 0 {
+			document, err = workflow.RepinScript(document, asString(edit["stepId"]), asString(edit["expectedDigest"]), asString(edit["replacementDigest"]))
+			if err != nil {
+				return nil, err
+			}
+			text, err := workflow.CanonicalDocument(document)
+			if err != nil {
+				return nil, err
+			}
+			workflows[key], canonical[key] = document, text
+			continue
+		}
 		workflows[key] = document
 		// The canonical text (toJson, RFC 8785): the harness compares these bytes across the SDKs.
 		text, err := builder.JSON()

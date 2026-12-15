@@ -243,3 +243,24 @@ fn an_update_that_opts_in_writes_reapply_on_reset() {
 fn the_default_is_not_written_so_a_document_that_does_not_opt_in_is_the_one_made_before() {
     assert!(declared_update(false).get("reapplyOnReset").is_none());
 }
+
+#[test]
+fn reserved_node_identity_is_invalid() {
+    let flow = Builder::new("bad-id");
+    flow.step("item~c", "x", StepOptions::default());
+    let error = flow.build().expect_err("engine-reserved id");
+    assert!(error.message.contains("invalid node id"));
+}
+
+#[test]
+fn repin_is_local_and_refuses_stale_bindings() {
+    use sagat_octopus_orchestrator_sdk::workflow::repin_script;
+    let old = format!("sha256:{}", "a".repeat(64));
+    let new = format!("sha256:{}", "b".repeat(64));
+    let doc = json!({"nodes":[{"type":"script","id":"s","artifactDigest":old}],"future":{"v":1}});
+    let updated = repin_script(&doc, "s", &old, &new).expect("local edit");
+    assert_eq!(updated["future"], doc["future"]);
+    assert_eq!(doc["nodes"][0]["artifactDigest"], old);
+    assert_eq!(updated["nodes"][0]["artifactDigest"], new);
+    assert!(repin_script(&updated, "s", &old, &new).is_err());
+}

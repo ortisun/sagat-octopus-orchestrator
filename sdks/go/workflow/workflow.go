@@ -53,6 +53,7 @@ type ApprovalPolicy struct {
 	ExcludeInitiator *bool
 }
 
+var nodeIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
 var namePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{2,63}$`)
 var artifactDigestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
@@ -109,6 +110,9 @@ func (b *Builder) push(n node) *Builder {
 	id, _ := n["id"].(string)
 	if id == "" {
 		return b.fail(sagat.Invalid("a node needs an id"))
+	}
+	if !nodeIDPattern.MatchString(id) {
+		return b.fail(sagat.Invalid("invalid node id"))
 	}
 	// An id is checked when its node is added to its flow, and again by Build over the whole document.
 	if _, twice := b.ids[id]; twice {
@@ -898,9 +902,43 @@ func (b *Builder) JSON() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return CanonicalDocument(document)
+}
+
+// CanonicalDocument writes the canonical JSON of a built or locally edited workflow.
+func CanonicalDocument(document map[string]any) (string, error) {
 	text, err := jsonx.Canonical(document)
 	if err != nil {
 		return "", err
 	}
 	return string(text), nil
+}
+
+// RepinScript returns a local copy of a workflow JSON document with a new
+// artifact on the specified root script. It does not publish the document.
+func RepinScript(document map[string]any, stepID, expectedDigest, replacementDigest string) (map[string]any, error) {
+	if !artifactDigestPattern.MatchString(expectedDigest) || !artifactDigestPattern.MatchString(replacementDigest) {
+		return nil, sagat.Invalid("script needs a sha256 artifact digest")
+	}
+	result := clone(document).(map[string]any)
+	nodes, _ := result["nodes"].([]any)
+	var target node
+	for _, raw := range nodes {
+		n, ok := raw.(node)
+		if !ok || n["id"] != stepID {
+			continue
+		}
+		if target != nil {
+			return nil, sagat.Invalid("expected one root script node")
+		}
+		target = n
+	}
+	if target == nil || target["type"] != "script" {
+		return nil, sagat.Invalid("expected one root script node")
+	}
+	if target["artifactDigest"] != expectedDigest {
+		return nil, sagat.Invalid("stale script artifact")
+	}
+	target["artifactDigest"] = replacementDigest
+	return result, nil
 }

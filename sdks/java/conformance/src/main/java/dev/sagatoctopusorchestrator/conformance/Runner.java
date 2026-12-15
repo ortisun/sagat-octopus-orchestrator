@@ -555,6 +555,14 @@ public final class Runner {
         ObjectNode canonical = F.objectNode();
         scenario.path("workflows").properties().forEach(e -> {
             WorkflowBuilder builder = builderOf(e.getValue());
+            JsonNode edit = e.getValue().path("repinScript");
+            if (edit.isObject()) {
+                ObjectNode edited = WorkflowBuilder.repinScript(builder.build(), edit.path("stepId").textValue(),
+                        edit.path("expectedDigest").textValue(), edit.path("replacementDigest").textValue());
+                workflows.set(e.getKey(), edited);
+                canonical.put(e.getKey(), Json.canonical(edited));
+                return;
+            }
             workflows.set(e.getKey(), builder.build());
             // The canonical text is part of the contract (SPEC section 7): the same bytes in every language.
             canonical.put(e.getKey(), builder.toJson());
