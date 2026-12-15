@@ -62,7 +62,7 @@ under the principles, or freezes something that is not final.
 |---|---|---|---|
 | Any reader of a run receives the unsalted SHA-256 of its payloads, so a secret or a personal value can be confirmed by guessing (Gap 665) | `crates/infra-postgres/src/execution.rs:1705`, `crates/api-http/src/dto_exec.rs:642,667`, `dto_schedules.rs:229` | Merge #292, after its run against the old binary | #292, ready |
 | The stored audit trail tells a tenant whether an identifier exists in another tenant | `crates/application/src/runs.rs:3196-3215` and the other uses of `CrossTenantAccessDenied` in `crates/application/src` | Merge #304 once it covers every one of them | #304, ready |
-| A tenant's NATS connector checks a broker's address and then connects by name, so a second DNS answer or a server's advertised addresses can lead it to the platform's own broker, which is unauthenticated by default | `crates/infra-connectors/src/supervisor.rs:280-295`, `nats.rs:84-92`, `publish.rs:83-109`, `infra/helm/values.yaml:108` | Connect to the addresses the guard checked, as the Redis path does; ignore discovered servers; deny the platform's own addresses; refuse a chart with a broker and no credentials | NATS done by #312 (merged 2026-12-12); the Kafka advertised brokers and the chart check are open |
+| A tenant's NATS connector checks a broker's address and then connects by name, so a second DNS answer or a server's advertised addresses can lead it to the platform's own broker, which is unauthenticated by default | `crates/infra-connectors/src/supervisor.rs:280-295`, `nats.rs:84-92`, `publish.rs:83-109`, `infra/helm/values.yaml:108` | Connect to the addresses the guard checked, as the Redis path does; ignore discovered servers; deny the platform's own addresses; refuse a chart with a broker and no credentials | NATS done by #312 (merged 2026-12-12); the chart check by #316 and the Kafka advertised brokers by #319 (Architecture decision 0157), both merged 2026-12-15 |
 | A role change can miss a reveal grant (Gap 2500) | the fix exists only in `sagat-wt-016-reveal-race`, never pushed | Push, finish and review it, or have the owner accept the gap | another session |
 | The server offers worker protocol 1.7, but nothing reads the step logs a worker sends with its final report, so a 1.7 worker would lose them | `crates/application/src/worker.rs:76,87`, `crates/infra-postgres/src/workers.rs:210` | Cap the offered minor at 1.6, with a compile-time check removed by the step that builds the reader | done by #310 (merged 2026-12-12) |
 | Step-log capture is on by default, with no route to read, tail or delete what it stores | `crates/application/src/worker.rs:250`, `apps/execution-engine/src/settings.rs:527` | Default off; remove the cost figures from the unreleased notes | done by #310 (merged 2026-12-12) |
@@ -197,11 +197,15 @@ repairs that need the owner's own hands are marked so in "What waits on the owne
 
 - **Migration order**: each new migration sorts above the newest at the last tag and at the
   merge base; no two share a version; each has its down migration; `migrate` refuses a pending
-  version below the newest applied one.
+  version below the newest applied one. The first three are done by `scripts/check-migration-order.py`
+  (#315, on every pull request); the refusal in `migrate` is open.
 - **Offered minor**: a compile-time check that the server offers no minor whose reader is not
-  built, and a test that the minor table of `sdks/SPEC.md` matches the server's constants.
+  built, and a test that the minor table of `sdks/SPEC.md` matches the server's constants. Done:
+  `scripts/check-offered-minor.py` (#318, on every pull request) compares the two and requires the
+  compile-time assertion for every minor defined above the offered one.
 - **Protocol against the last tag**: compare `contracts/worker.proto` with the one of the last
-  release tag, not only with a baseline that can be regenerated.
+  release tag, not only with a baseline that can be regenerated. Done:
+  `scripts/check-protocol-against-release.py` (#317, `buf breaking` in the contracts job of a release).
 - **Release notes**: every switch that turned on by default since the last tag is named in the
   notes; the notes of a version name that version.
 - **Down migrations with data**, and **a mixed fleet**: an SDK of the last release against the
@@ -265,5 +269,6 @@ repairs that need the owner's own hands are marked so in "What waits on the owne
 
 | Date | Change |
 |---|---|
+| 2026-12-15 | The chart check (#316) and the Kafka advertised brokers (#319) closed; three of the checks to add are in CI (#315, #317, #318). |
 | 2026-12-12 | Adopted by the owner (Owner decision 2026-12-12-1). The plan of versions redone by six reviewers on the real state of each feature: what blocks the next release, eight trains up to 1.0, the versioning policy, the checks to add and the security exit checklist. The notes of the earlier 0.4.0 move to `docs/releases/earlier-numbering/`. |
 | 2026-12-11 | Rewritten around the order of work of the comparison. The earlier table of gates for each feature is in the history of this file. |

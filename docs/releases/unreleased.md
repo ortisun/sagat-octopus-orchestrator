@@ -23,7 +23,7 @@ Every statement below was checked against the code of `develop` at `66d051725` o
 | Every run input is checked against its schema (design 043) | on, **breaking** | `SAGAT_RUN_INPUT_VALIDATION=enforce` |
 | Every control plane and engine registers in the instance registry before it serves (feature 018) | on, **breaking** | none |
 | Capability calls refused while the instance registry is silent (feature 006) | on, **breaking** | none |
-| Tenant broker connections pinned to checked addresses | on, **breaking** for SNI and private certificate authorities | none |
+| Tenant broker connections pinned to checked addresses (NATS, Kafka and Redis) | on, **breaking** for NATS SNI, private certificate authorities and Kafka advertised brokers | none |
 | Schedules (feature 018) | on | `SAGAT_SCHEDULES_ENABLED=true` |
 | Automatic handover of the cron triggers (feature 018) | on | `SAGAT_SCHEDULES_AUTO_HANDOVER=true`, Helm `schedules.autoHandover.enabled: true` |
 | Business ids, start delay, signal-with-start and update-with-start (feature 018) | on | none |
@@ -54,6 +54,11 @@ The server still offers worker protocol 1.6, as 0.2.0 did. The six SDKs offer 1.
    [Details](#the-cron-triggers-are-handed-over-automatically-feature-018-architecture-decision-0091).
 5. **NATS connections of a tenant send no SNI and trust only the Mozilla roots.**
    [Details](#security-a-tenants-broker-connection-can-no-longer-be-led-to-the-platforms-own-services).
+6. **A namespace's egress policy must allow every broker its Kafka cluster advertises**, not only the bootstrap hosts,
+   and a Kafka cluster can no longer be reached at an IPv6 literal.
+   [Details](#security-a-tenants-broker-connection-can-no-longer-be-led-to-the-platforms-own-services).
+7. **`helm upgrade` fails at render when `nats.url` is set without `nats.credentialsSecret`**: the platform's broker
+   must take only clients with credentials. [Details](#security-a-tenants-broker-connection-can-no-longer-be-led-to-the-platforms-own-services).
 
 No REST path was removed. 26 were added; 5 of them are only planned in the contract and not served (the step-log
 routes of design 041 and the catalog browse of feature 035).
@@ -138,7 +143,7 @@ of the six SDKs names this reason, so it reaches the handler as an ordinary `UNA
 
 ## Security: a tenant's broker connection can no longer be led to the platform's own services
 
-This closes the NATS part of Gap 76 of feature 004. The Kafka part stays open (see "What remains" below).
+This closes Gap 76 of feature 004 for NATS and Kafka (see "What remains" below for what it does not cover).
 
 - NATS connectors and NATS broker destinations now connect only to the addresses the egress check approved. The server
   name is resolved once, the addresses are checked, and the client dials those addresses. It no longer looks the name
@@ -173,10 +178,32 @@ This closes the NATS part of Gap 76 of feature 004. The Kafka part stays open (s
   refuses every tenant broker that resolves to the same address.
 - The addresses of the local-use NAT64 prefix `64:ff9b:1::/48` (RFC 8215) are never reached. An IPv6 policy rule
   written for an IPv4 range, such as `::ffff:10.0.0.0/104`, covers nothing: write the IPv4 rule (`10.0.0.0/8`).
-- What remains: addresses the engine is not configured with (the other members of the platform's NATS cluster, a pod
-  behind a service) are not known to the guard. A Kafka client still resolves its bootstrap names again and connects to
-  the brokers the cluster advertises. SQS destinations are checked by name only. Restrict the network of the engine as
-  well. See [the events runbook](../runbooks/events.md).
+- **Every Kafka connection is judged** (Architecture decision 0157). Kafka connectors and Kafka broker destinations
+  connect through a relay inside the engine. It judges each broker the client asks for, the bootstrap servers and every
+  broker the cluster advertises, and dials only the addresses the guard approved, with no second lookup.
+  - **The policy must allow every advertised broker.** A namespace's egress policy must now allow every broker the
+    cluster advertises, by name or by address, and not only the bootstrap hosts. A cluster that advertises a host
+    outside the policy stops working after the upgrade.
+  - **A refusal stops the client.** A consumer stops with "the egress policy of the namespace does not allow a broker
+    the Kafka cluster advertises", and a publish fails as denied.
+  - **Open connections are judged again every minute.** A policy that narrows takes effect within a minute, and a
+    connection idle for five minutes is closed.
+  - **No IPv6 literals.** A Kafka cluster can no longer be reached at an IPv6 literal, whether bootstrap or advertised:
+    use names.
+  - **A new counter.** Refusals are counted by `connector_relay_refusals_total{kind="KAFKA", when}`.
+- **DNS lookups of broker names are bounded.** For every broker kind, a DNS answer for a broker's name that takes
+  longer than 10 seconds is a retryable network failure.
+- **The chart requires NATS credentials.** It refuses to render when `nats.url` is set without
+  `nats.credentialsSecret` (a Secret with the key `nats.creds`), because the platform's own broker must take only
+  clients with credentials. Create the Secret and set the value before `helm upgrade`; a deployment without NATS
+  (`nats.url` empty) is not affected.
+- What remains:
+  - Addresses the engine is not configured with (the other members of the platform's NATS cluster, a pod behind a
+    service) are not known to the guard.
+  - SQS destinations are checked by name only.
+  - A Kafka broker that never answers is retried with no end, as before.
+
+  Restrict the network of the engine as well. See [the events runbook](../runbooks/events.md).
 
 ## Schedules are on by default (feature 018, Owner decision 2026-11-13-8)
 
@@ -398,7 +425,8 @@ raise them unnoticed. No throughput figure is claimed for this release.
 
 Advisories in the Rust and npm dependencies were taken or assessed again on 2026-12-12 (Gap 710 of feature 001).
 `serde_json` 1.0.157 is taken on 2026-12-21 under the two-week rule (Decisions 138 and 700). CI now audits the four lock
-files of the Rust SDK.
+files of the Rust SDK. One crate was added: `async-socks5` 0.6.0, the SOCKS5 client the Kafka library uses to reach the
+relay (Architecture decision 0157).
 
 ## Worker protocol and SDK versions
 
