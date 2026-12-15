@@ -79,7 +79,8 @@ control-plane serve              # runtime role
   One exception is allowed: a hotfix migration merged forward from a release, whose first
   line (or second, after `-- no-transaction`) is `-- hotfix: X.Y.Z`, may be applied below a
   newer `develop` migration (design 053, Requirement 053-009). CI admits that header only on a
-  file identical to the one at tag `vX.Y.Z`, or on the hotfix branch before that tag exists.
+  file identical to the one at tag `vX.Y.Z`, or, before that tag exists, on `hotfix/X.Y.Z` and
+  `main`, where the file must still sort above every migration of the release it patches.
 - **Stop:** `SIGTERM` stops accepting connections and drains for `SAGAT_SHUTDOWN_GRACE_SECS`
   (default 30). Set the orchestrator's termination grace period higher than that.
 - **Rollback of a migration:** each migration has a `.down.sql`. Take a backup first (section 6);

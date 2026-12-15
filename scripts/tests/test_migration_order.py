@@ -90,7 +90,9 @@ class Order(unittest.TestCase):
     def test_a_hotfix_merged_forward_may_sort_below_the_newest_when_it_is_proved(self):
         reference = parsed((20261008000000, "identity"), (20270211000300, "heartbeat"))
         head = parsed((20261008000000, "identity"), (20270207000100, "fix"), (20270211000300, "heartbeat"))
-        self.assertEqual(MODULE.compare(reference, head, "origin/develop", {20270207000100: None}), [])
+        # proved by tag v0.3.1, whose migrations stop at 20270207000100: develop's newest is not part of it
+        release = {20261008000000, 20270207000100}
+        self.assertEqual(MODULE.compare(reference, head, "origin/develop", {20270207000100: release}), [])
         errors = MODULE.compare(
             reference, head, "origin/develop", {20270207000100: "its files are not identical to the ones at v0.3.1"}
         )
@@ -109,6 +111,14 @@ class Order(unittest.TestCase):
         # migrate exempts anything that starts with the prefix, so the check must see the same files
         for text in ("-- hotfix: 0.3\n", "-- hotfix: v0.3.1\n", "-- hotfix: 0.3.1 (index)\n", "-- hotfix: \n"):
             self.assertEqual(MODULE.hotfix_release(text), "", text)
+
+    def test_the_hotfix_being_made_still_sorts_above_the_release_it_patches(self):
+        # hotfix/0.2.1 proves its header by --hotfix-release, but v0.2.0's newest is part of its release
+        reference = parsed((20261008000000, "identity"), (20261220000000, "reveal"))
+        head = parsed((20261008000000, "identity"), (20261215000000, "fix"), (20261220000000, "reveal"))
+        errors = MODULE.compare(reference, head, "v0.2.0", {20261215000000: set(head)})
+        self.assertEqual(len(errors), 1)
+        self.assertIn("20261215000000_fix: sorts below 20261220000000", errors[0])
 
     def test_an_unproved_header_above_the_newest_is_refused_too(self):
         reference = parsed((20261008000000, "identity"))
@@ -142,6 +152,7 @@ class Hotfix(unittest.TestCase):
         self.down = self.migrations / "20270207000100_fix.down.sql"
         self.up.write_text("-- hotfix: 0.3.1\nALTER TABLE t ADD COLUMN c int;\n")
         self.down.write_text("ALTER TABLE t DROP COLUMN c;\n")
+        # a head whose workspace version names an untagged release proves nothing by itself
         (self.root / "Cargo.toml").write_text('[workspace.package]\nversion = "0.3.2"\n')
         settings = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
                     "-c", "tag.gpgSign=false"]
@@ -155,15 +166,15 @@ class Hotfix(unittest.TestCase):
         MODULE.ROOT = self.saved
         self.directory.cleanup()
 
-    def status(self):
+    def status(self, unreleased=None):
         head, errors = MODULE.parse(MODULE.files_at(MODULE.WORKTREE))
         self.assertEqual(errors, [])
-        status, unreadable = MODULE.hotfix_status(MODULE.WORKTREE, head)
+        status, unreadable = MODULE.hotfix_status(MODULE.WORKTREE, head, unreleased)
         self.assertEqual(unreadable, [])
         return status
 
-    def test_a_file_identical_to_the_one_at_its_tag_is_proved(self):
-        self.assertEqual(self.status(), {20270207000100: None})
+    def test_a_file_identical_to_the_one_at_its_tag_is_proved_by_its_release(self):
+        self.assertEqual(self.status(), {20270207000100: {20270207000100}})
 
     def test_a_changed_down_file_is_not_proved(self):
         self.down.write_text("ALTER TABLE t DROP COLUMN c CASCADE;\n")
@@ -171,11 +182,20 @@ class Hotfix(unittest.TestCase):
 
     def test_a_header_naming_a_release_without_a_tag_is_not_proved(self):
         self.up.write_text("-- hotfix: 0.3.9\nALTER TABLE t ADD COLUMN c int;\n")
-        self.assertIn("has no tag v0.3.9 and is not the workspace version (0.3.2)", self.status()[20270207000100])
+        self.assertIn("has no tag v0.3.9 and is not the hotfix being made", self.status()[20270207000100])
 
-    def test_the_hotfix_being_made_names_the_workspace_version_before_its_tag_exists(self):
+    def test_the_workspace_version_of_the_head_proves_nothing(self):
         self.up.write_text("-- hotfix: 0.3.2\nALTER TABLE t ADD COLUMN c int;\n")
-        self.assertEqual(self.status(), {20270207000100: None})
+        self.assertIn("is not the hotfix being made", self.status()[20270207000100])
+
+    def test_the_hotfix_being_made_is_proved_only_by_the_release_ci_names(self):
+        self.up.write_text("-- hotfix: 0.3.2\nALTER TABLE t ADD COLUMN c int;\n")
+        self.assertEqual(self.status(unreleased="0.3.2"), {20270207000100: {20270207000100}})
+        self.assertIsInstance(self.status(unreleased="0.3.3")[20270207000100], str)
+
+    def test_a_file_with_lone_carriage_returns_has_no_header_as_for_migrate(self):
+        self.up.write_bytes(b"-- no-transaction\r-- hotfix: 0.3.1\rCREATE INDEX CONCURRENTLY i ON t (c);\r")
+        self.assertEqual(self.status(), {})
 
     def test_a_header_that_names_no_release_is_not_proved(self):
         self.up.write_text("-- hotfix: 0.3.1 (index)\nALTER TABLE t ADD COLUMN c int;\n")
@@ -193,6 +213,14 @@ class Hotfix(unittest.TestCase):
 
 
 class Workflow(unittest.TestCase):
+    def test_ci_names_the_hotfix_release_only_on_a_hotfix_branch_into_main_and_on_main(self):
+        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+        block = re.search(r"(?ms)^  migration-order:\n(.*?)(?=^  [a-z0-9-]+:\n|\Z)", workflow).group(1)
+        self.assertIn('[ "$BASE_REF" = main ] && [[ "$HEAD_REF" =~ ^hotfix/', block)
+        self.assertIn('[[ "$GITHUB_REF" =~ ^refs/heads/hotfix/', block)
+        self.assertIn('[ "$GITHUB_REF" = refs/heads/main ]', block)
+        self.assertEqual(block.count("--hotfix-release"), 1)
+
     def test_every_pull_request_and_every_release_push_runs_the_check(self):
         """The job waits for no selection and has no gate: a migration added on any pull request is checked against
         the tip of the base branch (HEAD^1 of the merge commit) and the last release tag; a push of main, a release
@@ -203,8 +231,9 @@ class Workflow(unittest.TestCase):
         body = block.group(1)
         self.assertNotRegex(body, r"(?m)^    (if|needs):")
         self.assertIn("fetch-depth: 0", body)
-        self.assertIn('scripts/check-migration-order.py --head HEAD --base "$(git rev-parse HEAD^1)"', body)
-        self.assertIn("scripts/check-migration-order.py --head HEAD\n", body)
+        self.assertIn("arguments=(--head HEAD)", body)
+        self.assertIn('if [ "$GITHUB_EVENT_NAME" = pull_request ]; then\n            arguments+=(--base "$(git rev-parse HEAD^1)")', body)
+        self.assertIn('python3 scripts/check-migration-order.py "${arguments[@]}"', body)
 
 
 if __name__ == "__main__":

@@ -16,8 +16,10 @@ The checks, for the migrations in crates/infra-postgres/migrations:
    - every migration the reference does not hold and that carries the hotfix header is proved, wherever it sorts.
 3. The hotfix header is the line `-- hotfix: X.Y.Z`, first in the up file, or second after sqlx's `-- no-transaction`.
    `migrate` exempts a migration that carries it from its refusal of a pending version below the newest applied one,
-   so the header is proved: both files are identical to the ones at tag `vX.Y.Z`, or `X.Y.Z` is the workspace version
-   of the head and has no tag yet (the hotfix being made). A header that does not name a version is an error.
+   so the header is proved: both files are identical to the ones at tag `vX.Y.Z`, or, before that tag exists, `X.Y.Z`
+   is the release CI names with `--hotfix-release` (only on a hotfix branch and on `main`). A header that does not
+   name a version is an error. A proved file may sort below the newest migration of a reference only when that
+   migration is not part of its release: a hotfix merged forward into `develop`, never the hotfix being made.
 
 Usage:
     python3 scripts/check-migration-order.py                   # the working tree against the last release tag
@@ -37,7 +39,6 @@ IGNORED = {"README.md"}
 WORKTREE = "WORKTREE"
 HEADER = "-- hotfix: "
 RELEASE = re.compile(r"\A([0-9]+\.[0-9]+\.[0-9]+)[ \t]*\Z")
-WORKSPACE_VERSION = re.compile(r'(?ms)^\[workspace\.package\].*?^version\s*=\s*"([^"]+)"')
 
 
 class Migration:
@@ -83,8 +84,8 @@ def parse(files):
 def compare(reference, head, label, hotfixes=None):
     """Errors of `head` against `reference`, a tree an upgraded database may already have applied in full.
 
-    `hotfixes` maps the version of each migration that carries the hotfix header to None when the header is proved, or
-    to the reason it is not."""
+    `hotfixes` maps the version of each migration that carries the hotfix header to the set of migration versions of
+    the release that proves it, or to the reason (a string) it is not proved."""
     hotfixes = hotfixes or {}
     errors = []
     if not reference:
@@ -107,14 +108,15 @@ def compare(reference, head, label, hotfixes=None):
     for version, migration in sorted(head.items()):
         if version in reference:
             continue
-        if version in hotfixes:
-            if hotfixes[version] is not None:
-                errors.append(
-                    f"{version}_{migration.name}: new since {label} with a hotfix header that is not proved: "
-                    f"{hotfixes[version]}; migrate would apply it below newer migrations without a word"
-                )
+        proof = hotfixes.get(version)
+        if isinstance(proof, str):
+            errors.append(
+                f"{version}_{migration.name}: new since {label} with a hotfix header that is not proved: {proof}; "
+                "migrate would apply it below newer migrations without a word"
+            )
             continue
-        if version < newest:
+        # a hotfix merged forward may sort below a migration its release does not hold, never below one it does
+        if version < newest and (proof is None or newest in proof):
             errors.append(
                 f"{version}_{migration.name}: sorts below {newest}, the newest migration at {label}; a database "
                 f"upgraded to {label} would apply it after newer ones. Give it a version above {newest}"
@@ -144,10 +146,12 @@ def files_at(revision):
 
 
 def text_at(revision, path):
-    """The text of a file at a commit, or in the working tree."""
+    """The text of a file at a commit, or in the working tree, with its line endings as they are (as sqlx reads it)."""
     if revision == WORKTREE:
-        return (ROOT / path).read_text(encoding="utf-8")
-    return git("show", f"{revision}:{path}")
+        with open(ROOT / path, encoding="utf-8", newline="") as file:
+            return file.read()
+    shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:{path}"], check=True, capture_output=True)
+    return shown.stdout.decode("utf-8")
 
 
 def hotfix_release(text):
@@ -167,11 +171,11 @@ def tag_exists(tag):
     return found.returncode == 0
 
 
-def hotfix_status(revision, migrations):
-    """For each migration that carries the hotfix header: None when it is proved, or the reason it is not. Also the
-    errors of up files that cannot be read as UTF-8."""
+def hotfix_status(revision, migrations, unreleased=None):
+    """For each migration that carries the hotfix header: the set of migration versions of the release that proves it,
+    or the reason (a string) it is not proved. `unreleased` is the hotfix release being made, before its tag exists;
+    its migrations are those of the head. Also the errors of up files that cannot be read as UTF-8."""
     status, errors = {}, []
-    workspace = None
     for version, migration in sorted(migrations.items()):
         name = f"{version}_{migration.name}.up.sql"
         try:
@@ -186,22 +190,17 @@ def hotfix_status(revision, migrations):
             continue
         tag = f"v{release}"
         if not tag_exists(tag):
-            if workspace is None:
-                found = WORKSPACE_VERSION.search(text_at(revision, "Cargo.toml"))
-                workspace = found[1] if found else ""
-            if release == workspace:
-                status[version] = None
+            if release == unreleased:
+                status[version] = set(migrations)
             else:
-                status[version] = (
-                    f"its header names {release}, which has no tag {tag} and is not the workspace version ({workspace})"
-                )
+                status[version] = f"its header names {release}, which has no tag {tag} and is not the hotfix being made"
             continue
         released, _ = parse(files_at(tag))
         there = released.get(version)
         if there is None or there.name != migration.name or there.blobs != migration.blobs:
             status[version] = f"its files are not identical to the ones at {tag}"
         else:
-            status[version] = None
+            status[version] = set(released)
     return status, errors
 
 
@@ -223,10 +222,15 @@ def main(argv=None):
     parser.add_argument("--head", default=WORKTREE, help="the commit to check (default: the working tree)")
     parser.add_argument("--base", help="the base of a pull request: the newest commit of the branch it merges into")
     parser.add_argument("--release", help="the release tag to compare with (default: the last v* tag of the head)")
+    parser.add_argument(
+        "--hotfix-release",
+        help="X.Y.Z, the hotfix release being made, whose tag does not exist yet; CI passes it only on hotfix/X.Y.Z "
+        "and on main",
+    )
     arguments = parser.parse_args(argv)
 
     head, errors = parse(files_at(arguments.head))
-    hotfixes, unreadable = hotfix_status(arguments.head, head)
+    hotfixes, unreadable = hotfix_status(arguments.head, head, arguments.hotfix_release)
     errors.extend(unreadable)
     references = []
     release = arguments.release or last_release_tag(arguments.head)
