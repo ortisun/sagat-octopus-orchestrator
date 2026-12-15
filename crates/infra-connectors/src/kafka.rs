@@ -8,18 +8,21 @@
 //! Replicas share the partitions through a lease on each, so one reads a partition at a time.
 
 use std::collections::BTreeMap;
+use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
 use rskafka::client::partition::{OffsetAt, PartitionClient, UnknownTopicHandling};
 use rskafka::client::{ClientBuilder, Credentials as SaslCredentials, SaslConfig};
 use sagat_application::connectors::{Checkpoint, ConnectorRuntime, RawMessage};
-use sagat_domain::connectors::{ConnectorSettings, StartFrom};
+use sagat_domain::connectors::{ConnectorSettings, Server, StartFrom};
 use tokio::sync::watch;
 
 use crate::credentials::Credentials;
+use crate::guard::BrokerGuard;
 use crate::ingest::{Ingest, Outcome, Pacer};
 use crate::nats::Stopped;
+use crate::relay::{Owner, Refusal, relayed};
 
 /// How long a lease on a partition lasts without being renewed.
 const LEASE: Duration = Duration::from_secs(30);
@@ -87,10 +90,82 @@ pub(crate) fn tls() -> Arc<rustls::ClientConfig> {
     )
 }
 
-/// Reads the topic until told to stop or until something fails.
-pub async fn run<R: ConnectorRuntime + 'static>(
+/// Why a reader stops when the guard refused a broker the cluster sent it to (ADR-0157).
+pub const ADVERTISED_BROKER_REFUSED: &str =
+    "the egress policy of the namespace does not allow a broker the Kafka cluster advertises";
+/// How long the partition readers that were told to stop are waited for, all together, before the
+/// ones left are aborted. Every wait of a reader on the broker is raced against the stop, but rskafka
+/// retries a lost connection with no end, and the supervisor gives the whole consumer 30 seconds.
+const READER_WIND_DOWN: Duration = Duration::from_secs(10);
+
+/// The partition readers of one consumer. A reader is a task of its own; it is aborted when it is
+/// dropped, so no reader outlives the consumer and its relay, even when the consumer itself is
+/// dropped (aborted by the supervisor) before it could wind them down.
+#[derive(Default)]
+struct Readers(BTreeMap<i32, Reader>);
+
+/// A reader task, aborted when dropped.
+struct Reader(tokio::task::JoinHandle<Stopped>);
+
+impl Drop for Reader {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+impl Readers {
+    fn running(&self, partition: i32) -> bool {
+        self.0
+            .get(&partition)
+            .is_some_and(|reader| !reader.0.is_finished())
+    }
+
+    fn start(&mut self, partition: i32, reader: impl Future<Output = Stopped> + Send + 'static) {
+        self.0.insert(partition, Reader(tokio::spawn(reader)));
+    }
+
+    /// Waits up to `limit` for every reader to end, then aborts the ones left and waits for them.
+    /// A reader that ended was already awaited (its result taken), and is never awaited again.
+    async fn wind_down(mut self, limit: Duration) {
+        let all = futures_util::future::join_all(self.0.values_mut().map(|reader| &mut reader.0));
+        if tokio::time::timeout(limit, all).await.is_err() {
+            for reader in self.0.values_mut() {
+                if !reader.0.is_finished() {
+                    reader.0.abort();
+                    let _ = (&mut reader.0).await;
+                }
+            }
+        }
+    }
+}
+
+/// How a wait of the consumer on the broker ended.
+enum Raced<T> {
+    Done(T),
+    Refused,
+    Asked,
+}
+
+/// `operation`, unless the guard refuses a broker or the consumer is told to stop first.
+async fn race<T>(
+    refusal: &mut Refusal,
+    stop: &mut watch::Receiver<bool>,
+    operation: impl Future<Output = T>,
+) -> Raced<T> {
+    tokio::select! {
+        biased;
+        () = refusal.refused() => Raced::Refused,
+        () = crate::supervisor::stopped(stop) => Raced::Asked,
+        output = operation => Raced::Done(output),
+    }
+}
+
+/// Reads the topic until told to stop or until something fails. Every connection to a broker,
+/// the bootstrap servers and every broker the cluster advertises, is judged by `guard` first.
+pub async fn run<R: ConnectorRuntime + 'static, G: BrokerGuard>(
     ingest: Arc<Ingest<R>>,
     runtime: Arc<R>,
+    guard: &G,
     credentials: Credentials,
     holder: String,
     stop: watch::Receiver<bool>,
@@ -98,6 +173,7 @@ pub async fn run<R: ConnectorRuntime + 'static>(
     run_with(
         ingest,
         runtime,
+        guard,
         credentials,
         holder,
         stop,
@@ -107,12 +183,13 @@ pub async fn run<R: ConnectorRuntime + 'static>(
 }
 
 /// As [`run`], with the length of the leases given.
-pub async fn run_with<R: ConnectorRuntime + 'static>(
+pub async fn run_with<R: ConnectorRuntime + 'static, G: BrokerGuard>(
     ingest: Arc<Ingest<R>>,
     runtime: Arc<R>,
+    guard: &G,
     credentials: Credentials,
     holder: String,
-    mut stop: watch::Receiver<bool>,
+    stop: watch::Receiver<bool>,
     timing: Timing,
 ) -> Stopped {
     let connector = ingest.connector();
@@ -128,7 +205,7 @@ pub async fn run_with<R: ConnectorRuntime + 'static>(
     match sasl(&credentials) {
         Ok(Some(config)) => {
             // A password on a connection nobody encrypts is a password given to the network.
-            if !servers.iter().all(sagat_domain::connectors::Server::tls) {
+            if !servers.iter().all(Server::tls) {
                 return Stopped::Failed(
                     "credentials are not sent to a broker without TLS (use a tls:// address)",
                 );
@@ -138,64 +215,125 @@ pub async fn run_with<R: ConnectorRuntime + 'static>(
         Ok(None) => {}
         Err(why) => return Stopped::Failed(why),
     }
-    if servers.iter().any(sagat_domain::connectors::Server::tls) {
-        builder = builder.tls_config(tls());
+    let tls = servers.iter().any(Server::tls);
+    if tls {
+        builder = builder.tls_config(self::tls());
     }
-    let Ok(client) = builder.build().await else {
-        return Stopped::Failed("could not connect to the Kafka brokers");
+    let owner = Owner {
+        tenant: connector.tenant_id,
+        namespace: connector.namespace_id,
+        tls,
     };
-    let client = Arc::new(client);
-    let mut readers: BTreeMap<i32, tokio::task::JoinHandle<Stopped>> = BTreeMap::new();
-    let (quit_tx, quit_rx) = watch::channel(false);
-    let result = loop {
-        // The partitions of the topic, listed again now and then: a partition added later is read.
-        match client.list_topics().await {
-            Ok(topics) => {
-                let Some(found) = topics.iter().find(|t| &t.name == topic) else {
-                    break Stopped::Failed("the Kafka topic does not exist");
-                };
-                if too_many(found.partitions.len()) {
-                    break Stopped::Failed(
-                        "the Kafka topic has more partitions than a connector reads",
-                    );
-                }
-                for partition in found.partitions.iter().copied() {
-                    if readers.get(&partition).is_some_and(|h| !h.is_finished()) {
-                        continue;
-                    }
-                    let Ok(reader) = client
-                        .partition_client(topic.clone(), partition, UnknownTopicHandling::Retry)
-                        .await
-                    else {
-                        continue;
-                    };
-                    readers.insert(
-                        partition,
-                        tokio::spawn(read_partition(
-                            Arc::clone(&ingest),
-                            Arc::clone(&runtime),
-                            reader,
-                            *start_from,
-                            holder.clone(),
-                            quit_rx.clone(),
-                            timing,
-                        )),
-                    );
-                }
+    let reading = Reading {
+        ingest: Arc::clone(&ingest),
+        runtime,
+        topic: topic.clone(),
+        start_from: *start_from,
+        holder,
+        timing,
+    };
+    match relayed(guard, owner, |proxy, refusal| {
+        reading.read(builder.socks5_proxy(proxy), refusal, stop)
+    })
+    .await
+    {
+        Ok(stopped) => stopped,
+        Err(_) => Stopped::Failed("the relay of the Kafka connections could not start"),
+    }
+}
+
+/// What a reader of the topic needs besides its client.
+struct Reading<R> {
+    ingest: Arc<Ingest<R>>,
+    runtime: Arc<R>,
+    topic: String,
+    start_from: StartFrom,
+    holder: String,
+    timing: Timing,
+}
+
+impl<R: ConnectorRuntime + 'static> Reading<R> {
+    /// Connects through the relay and reads every partition of the topic until told to stop, until
+    /// something fails, or until the guard refuses a broker.
+    async fn read(
+        self,
+        builder: ClientBuilder,
+        mut refusal: Refusal,
+        mut stop: watch::Receiver<bool>,
+    ) -> Stopped {
+        let client = match race(&mut refusal, &mut stop, builder.build()).await {
+            Raced::Refused => return Stopped::Failed(ADVERTISED_BROKER_REFUSED),
+            Raced::Asked => return Stopped::Asked,
+            Raced::Done(Err(_)) => {
+                return Stopped::Failed("could not connect to the Kafka brokers");
             }
-            Err(_) => break Stopped::Failed("could not list the Kafka topic"),
-        }
-        tokio::select! {
-            () = crate::supervisor::stopped(&mut stop) => break Stopped::Asked,
-            () = tokio::time::sleep(REFRESH) => {}
-        }
-    };
-    let _ = quit_tx.send(true);
-    for (_, reader) in readers {
-        let _ = reader.await;
+            Raced::Done(Ok(client)) => Arc::new(client),
+        };
+        let mut readers = Readers::default();
+        let (quit_tx, quit_rx) = watch::channel(false);
+        let result = 'read: loop {
+            // The partitions of the topic, listed again now and then: a partition added later is read.
+            match race(&mut refusal, &mut stop, client.list_topics()).await {
+                Raced::Refused => break Stopped::Failed(ADVERTISED_BROKER_REFUSED),
+                Raced::Asked => break Stopped::Asked,
+                Raced::Done(Ok(topics)) => {
+                    let Some(found) = topics.iter().find(|t| t.name == self.topic) else {
+                        break Stopped::Failed("the Kafka topic does not exist");
+                    };
+                    if too_many(found.partitions.len()) {
+                        break Stopped::Failed(
+                            "the Kafka topic has more partitions than a connector reads",
+                        );
+                    }
+                    for partition in found.partitions.iter().copied() {
+                        if readers.running(partition) {
+                            continue;
+                        }
+                        let reader = race(
+                            &mut refusal,
+                            &mut stop,
+                            client.partition_client(
+                                self.topic.clone(),
+                                partition,
+                                UnknownTopicHandling::Retry,
+                            ),
+                        )
+                        .await;
+                        let reader = match reader {
+                            Raced::Refused => {
+                                break 'read Stopped::Failed(ADVERTISED_BROKER_REFUSED);
+                            }
+                            Raced::Asked => break 'read Stopped::Asked,
+                            Raced::Done(Err(_)) => continue,
+                            Raced::Done(Ok(reader)) => reader,
+                        };
+                        readers.start(
+                            partition,
+                            read_partition(
+                                Arc::clone(&self.ingest),
+                                Arc::clone(&self.runtime),
+                                reader,
+                                self.start_from,
+                                self.holder.clone(),
+                                quit_rx.clone(),
+                                self.timing,
+                            ),
+                        );
+                    }
+                }
+                Raced::Done(Err(_)) => break Stopped::Failed("could not list the Kafka topic"),
+            }
+            tokio::select! {
+                () = crate::supervisor::stopped(&mut stop) => break Stopped::Asked,
+                () = refusal.refused() => break Stopped::Failed(ADVERTISED_BROKER_REFUSED),
+                () = tokio::time::sleep(REFRESH) => {}
+            }
+        };
+        let _ = quit_tx.send(true);
+        readers.wind_down(READER_WIND_DOWN).await;
+        self.ingest.flush(true).await;
+        result
     }
-    ingest.flush(true).await;
-    result
 }
 
 /// Reads one partition: takes its lease, starts where the database says, and moves the position
@@ -256,7 +394,11 @@ async fn read_partition<R: ConnectorRuntime>(
                             StartFrom::Earliest => OffsetAt::Earliest,
                             StartFrom::Latest => OffsetAt::Latest,
                         };
-                        match reader.get_offset(at).await {
+                        let offset = tokio::select! {
+                            () = crate::supervisor::stopped(&mut quit) => return Stopped::Asked,
+                            offset = reader.get_offset(at) => offset,
+                        };
+                        match offset {
                             Ok(offset) => offset,
                             Err(_) => return Stopped::Failed("could not read the Kafka offsets"),
                         }
@@ -282,7 +424,11 @@ async fn read_partition<R: ConnectorRuntime>(
                 // and say so, because messages were lost to the broker's retention and not to us.
                 tracing::warn!(connector = %connector.id, stream, "the Kafka offset is out of range; starting from the earliest");
                 metrics::counter!("connector_offset_resets_total", "kind" => "KAFKA").increment(1);
-                match reader.get_offset(OffsetAt::Earliest).await {
+                let earliest = tokio::select! {
+                    () = crate::supervisor::stopped(&mut quit) => return Stopped::Asked,
+                    offset = reader.get_offset(OffsetAt::Earliest) => offset,
+                };
+                match earliest {
                     Ok(offset) => {
                         cursor = Some(offset);
                         continue;
@@ -369,6 +515,110 @@ async fn read_partition<R: ConnectorRuntime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A task that never ends and says when it was dropped (aborted).
+    fn stuck(dropped: Arc<std::sync::atomic::AtomicBool>) -> impl Future<Output = Stopped> {
+        struct Flag(Arc<std::sync::atomic::AtomicBool>);
+        impl Drop for Flag {
+            fn drop(&mut self) {
+                self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+        }
+        // Held by the future itself, so it is dropped with it whether or not it was ever polled.
+        let flag = Flag(dropped);
+        async move {
+            let _flag = flag;
+            std::future::pending::<Stopped>().await
+        }
+    }
+
+    #[tokio::test]
+    async fn readers_that_do_not_stop_are_aborted_after_one_bound_for_all_of_them() {
+        let flags: Vec<_> = (0..4)
+            .map(|_| Arc::new(std::sync::atomic::AtomicBool::new(false)))
+            .collect();
+        let mut readers = Readers::default();
+        for (partition, flag) in (0..).zip(&flags) {
+            readers.start(partition, stuck(Arc::clone(flag)));
+        }
+        let started = std::time::Instant::now();
+        readers.wind_down(Duration::from_millis(200)).await;
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "one bound for all, not one per reader"
+        );
+        assert!(
+            flags
+                .iter()
+                .all(|flag| flag.load(std::sync::atomic::Ordering::SeqCst))
+        );
+    }
+
+    /// A reader that already ended and one that does not stop: the wind-down aborts the second and
+    /// does not wait on the first a second time (which would panic).
+    #[tokio::test]
+    async fn a_wind_down_over_ended_and_stuck_readers_aborts_the_stuck_ones_only() {
+        let flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let mut readers = Readers::default();
+        readers.start(0, async {
+            Stopped::Failed("could not read the Kafka offsets")
+        });
+        readers.start(1, stuck(Arc::clone(&flag)));
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while !readers.0[&0].0.is_finished() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the first reader ended");
+        readers.wind_down(Duration::from_millis(200)).await;
+        assert!(flag.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn readers_are_aborted_when_the_consumer_is_dropped_before_its_wind_down() {
+        let flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let mut readers = Readers::default();
+        readers.start(0, stuck(Arc::clone(&flag)));
+        drop(readers);
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while !flag.load(std::sync::atomic::Ordering::SeqCst) {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the reader task was aborted, not left running");
+    }
+
+    #[tokio::test]
+    async fn a_wait_on_the_broker_ends_when_the_consumer_is_told_to_stop_or_a_broker_is_refused() {
+        let guard = crate::guard::fakes::ByHost(std::collections::HashMap::from([(
+            "kafka.advertised.example".to_owned(),
+            Err(crate::guard::ResolveFailure::Denied),
+        )]));
+        let owner = Owner {
+            tenant: sagat_domain::identity::TenantId::generate(),
+            namespace: sagat_domain::identity::NamespaceId::generate(),
+            tls: false,
+        };
+        let (asked, refused) = relayed(&guard, owner, |proxy, mut refusal| async move {
+            // Told to stop while a broker call waits for ever.
+            let (quit, mut stop) = watch::channel(false);
+            let _ = quit.send(true);
+            let asked = race(&mut refusal, &mut stop, std::future::pending::<()>()).await;
+            // A broker refused while a broker call waits for ever, with no stop asked.
+            let (_quit, mut stop) = watch::channel(false);
+            let mut socket = tokio::net::TcpStream::connect(&proxy).await.expect("relay");
+            let _ =
+                async_socks5::connect(&mut socket, ("kafka.advertised.example", 9092), None).await;
+            let refused = race(&mut refusal, &mut stop, std::future::pending::<()>()).await;
+            (asked, refused)
+        })
+        .await
+        .expect("relay");
+        assert!(matches!(asked, Raced::Asked));
+        assert!(matches!(refused, Raced::Refused));
+    }
 
     #[test]
     fn a_topic_is_read_up_to_a_number_of_partitions_and_no_further() {
