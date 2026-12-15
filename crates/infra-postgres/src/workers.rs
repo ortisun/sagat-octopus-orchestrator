@@ -112,6 +112,7 @@ macro_rules! claimable_query {
           JOIN runs r ON r.tenant_id = st.tenant_id AND r.id = st.run_id \
           WHERE st.tenant_id = $1 AND st.namespace_id = $2 AND st.activity = a.activity \
             AND st.status = 'READY' AND st.kind <> 'COMPENSATION' AND NOT r.paused \
+            AND ($5 >= 5 OR cardinality(st.instance_path_nodes) = 0) \
             AND (r.stop_reason IS NULL OR st.kind <> 'FORWARD') \
             AND ($5 >= 3 OR (r.input_blob_id IS NULL AND NOT EXISTS ( \
                 SELECT 1 FROM blobs blob \
@@ -129,6 +130,7 @@ macro_rules! claimable_query {
           JOIN runs r ON r.tenant_id = st.tenant_id AND r.id = st.run_id \
           WHERE st.tenant_id = $1 AND st.namespace_id = $2 AND st.activity = a.activity \
             AND st.status = 'READY' AND st.kind = 'COMPENSATION' \
+            AND ($5 >= 5 OR cardinality(st.instance_path_nodes) = 0) \
             AND NOT r.paused \
             AND ($5 >= 3 OR (r.input_blob_id IS NULL AND NOT EXISTS ( \
                 SELECT 1 FROM blobs blob \

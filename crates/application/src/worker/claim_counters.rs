@@ -9,6 +9,8 @@
 pub(super) struct ClaimProgress {
     /// The session can take nothing more, whatever the next candidate is: the poll ends.
     pub(super) session_full: bool,
+    /// Candidates for which the worker actually requested a transaction.
+    pub(super) probed: u64,
     /// Runs opened under their row lock, each of which was loaded.
     pub(super) opened: u64,
 }

@@ -1237,7 +1237,6 @@ where
         let mut progress = ClaimProgress::default();
         let fetched = candidates.len() as u64;
         let already = claimed.len();
-        let mut probed = 0u64;
         for (run, path) in candidates {
             let remaining = wanted - claimed.len();
             if remaining == 0 || bytes >= byte_budget {
@@ -1247,7 +1246,6 @@ where
             if watch.consumer_gone() {
                 break;
             }
-            probed += 1;
             match self
                 .claim_run(
                     principal,
@@ -1287,7 +1285,7 @@ where
         }
         count_claim(
             fetched,
-            probed,
+            progress.probed,
             progress.opened,
             (claimed.len() - already) as u64,
         );
@@ -1315,6 +1313,7 @@ where
     where
         S: PathExecutionStore,
     {
+        progress.probed += 1;
         let mut tx = match self
             .store
             .begin_claim(session.tenant_id, run, &session.activities)

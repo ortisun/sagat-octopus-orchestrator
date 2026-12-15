@@ -476,18 +476,38 @@ async fn old_worker_candidate_query_does_not_offer_scoped_ready_steps() {
     .await
     .expect("leave scoped work as the only ready step");
 
-    let candidates: Vec<Uuid> = sqlx::query_scalar(sagat_infra_postgres::CLAIMABLE_SQL)
+    for kind in ["FORWARD", "COMPENSATION"] {
+        sqlx::query(
+            "UPDATE steps SET kind = $3, node = CASE WHEN $3 = 'COMPENSATION' THEN 'a~c' ELSE 'a' END WHERE tenant_id = $1 AND run_id = $2 AND status = 'READY'",
+        )
         .bind(tenant)
-        .bind(w.namespace.id().as_uuid())
-        .bind(vec!["act.a".to_owned()])
-        .bind(8_i64)
-        .bind(4_i32)
-        .bind("worker")
-        .bind(0_i32) // capacity window: every run, as before the possession guard
-        .fetch_all(&w.db.pool)
+        .bind(run.as_uuid())
+        .bind(kind)
+        .execute(&w.db.pool)
         .await
-        .expect("root-only candidates");
-    assert!(candidates.is_empty());
+        .expect("set scoped kind");
+        for minor in [4_i32, 5] {
+            let candidates: Vec<Uuid> = sqlx::query_scalar(sagat_infra_postgres::CLAIMABLE_SQL)
+                .bind(tenant)
+                .bind(w.namespace.id().as_uuid())
+                .bind(vec!["act.a".to_owned()])
+                .bind(8_i64)
+                .bind(minor)
+                .bind("worker")
+                .bind(0_i32) // capacity window: every run, as before the possession guard
+                .fetch_all(&w.db.pool)
+                .await
+                .expect("root-only candidates");
+            if minor < 5 {
+                assert!(
+                    candidates.is_empty(),
+                    "{kind} must not hide root work from 1.4"
+                );
+            } else {
+                assert_eq!(candidates, [run.as_uuid()], "1.5 can claim {kind}");
+            }
+        }
+    }
 
     let stale = w
         .store
@@ -495,4 +515,25 @@ async fn old_worker_candidate_query_does_not_offer_scoped_ready_steps() {
         .await
         .expect("root-only rehint candidates");
     assert!(stale.iter().all(|candidate| candidate.run_id != run));
+}
+
+/// All four query branches must filter before their respective LIMIT, including the
+/// two small diagnostic samples that report work the session's pool cannot receive.
+#[test]
+fn scoped_claim_gate_precedes_every_candidate_limit() {
+    let mut branches = 0;
+    for scan in sagat_infra_postgres::CLAIMABLE_SQL
+        .split("FROM steps st ")
+        .skip(1)
+    {
+        let (predicate, _) = scan
+            .split_once("ORDER BY st.ready_at LIMIT")
+            .expect("bounded candidate branch");
+        assert!(
+            predicate.contains("$5 >= 5 OR cardinality(st.instance_path_nodes) = 0"),
+            "branch {branches} is missing the path filter"
+        );
+        branches += 1;
+    }
+    assert_eq!(branches, 4);
 }

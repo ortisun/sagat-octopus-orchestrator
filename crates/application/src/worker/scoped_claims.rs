@@ -76,6 +76,7 @@ where
         progress: &mut ClaimProgress,
         watch: &dyn ClaimWatch,
     ) -> Result<Vec<ClaimedTask>, AppError> {
+        progress.probed += 1;
         let mut tx = match self
             .store
             .begin_current_path(session.tenant_id, run, path, Lock::SkipLocked)
