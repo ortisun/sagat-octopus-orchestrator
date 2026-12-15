@@ -607,9 +607,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The protocol is compared with the one of the last release tag.
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
+      - name: the worker protocol keeps wire compatibility with the last release
+        # The baseline the contract tests read is regenerated with the protocol, so it cannot see a change that breaks
+        # a worker of the last release; `buf breaking` against the release tag can. The binary is pinned by checksum.
+        env:
+          BUF_VERSION: "1.76.0"
+          BUF_SHA256: a5207dc47826c273d84ce310b803e802c44d5de7d00e999ab3f240905696a0b8
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/buf" "https://github.com/bufbuild/buf/releases/download/v${BUF_VERSION}/buf-Linux-x86_64"
+          echo "${BUF_SHA256}  $RUNNER_TEMP/buf" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/buf"
+          python3 scripts/check-protocol-against-release.py --buf "$RUNNER_TEMP/buf"
       - name: OpenAPI lint
         run: npx --yes @redocly/cli@1 lint specs/001-platform-foundation/contracts/openapi.yaml
       - name: Protobuf compiles
