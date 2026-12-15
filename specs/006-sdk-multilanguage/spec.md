@@ -158,3 +158,9 @@ The owner requested an official Rust SDK during the active 0.3 delivery. Feature
 extend the same SDK semantic contract, canonical protocol, errors, conformance and package gates to
 Rust. Existing five-language evidence stays intact. This authorizes the dependency; the new SDK's
 actual acceptance is tracked by T034 tasks and is not supplied by this note.
+
+## Joined flows (2026-12-15)
+
+A saga body is live until build. Recheck the prohibition on end nodes at build, including
+descendants, even after the original join succeeded. Refuse a cyclic composition with
+a validation error. Editing a returned document must leave subsequent builds unchanged.

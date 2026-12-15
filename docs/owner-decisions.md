@@ -4,6 +4,12 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-15 — Joint integration of performance, Studio and SDK work
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| OD-2026-12-15-1 | “Aprovo o plano”. Implement the [review plan](../tasks/reviews/2026-12-15-performance-studio-sdks/plan.md) in one integration campaign with the [acceptance checklist](../tasks/reviews/2026-12-15-performance-studio-sdks/todo.md). Keep publication under platform approval. Preserve existing release boundaries, protocol gates and tenant isolation. Release and publication remain separate decisions. | owner | Decided | 005, 006, 007, 014, 016, 022, 041, 044, 050 to 052 |
+
 ## 2026-11-27 — Design 015: the two security residual risks
 
 Asked to accept or refuse the two residual risks that the security review of design 015 left (Gaps 015-003 and 015-005), the

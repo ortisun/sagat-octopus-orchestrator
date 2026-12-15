@@ -921,3 +921,10 @@ The historical behavior and rationale remain in features
 **PROPOSED**. Consult the feature-037
 [validation report](../specs/037-compensation-safety/validation-report.md) before claiming
 implementation acceptance; SDK conformance proves protocol behavior, not a real provider guarantee.
+
+## Builder isolation and composition (2026-12-15)
+
+The rule of section 7 applies again at build time. A flow joined to a saga may grow,
+but an end anywhere inside that saga or a cycle of joined flows fails with
+`VALIDATION_FAILED`. Mutating a document returned by a builder must not affect a later
+build. The canonical representation and the worker protocol are unchanged.

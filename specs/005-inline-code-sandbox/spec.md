@@ -186,3 +186,13 @@ supersedes the earlier separate-revision allocation. Script attempt uniqueness, 
 This approves the described dependency for implementation, not a runtime guarantee. Canonical
 contracts, migration/replay, tenant/fault tests and applicable five-SDK evidence remain the
 feature-014 release gates; existing feature behavior stays supported.
+
+## Revision-bound authoring (2026-12-15)
+
+An author may supply a positive integer `expectedRevision` when testing or publishing.
+The authorized server checks it against the script it snapshots, then checks that snapshot
+under the script row lock before admitting work. A stale request returns 409 with the
+current revision, leaving the queue, versions and quota unchanged. Requests without a
+precondition remain supported. A test stores its source draft revision. Older test results
+without a revision are never proof of testing the current draft. Existing quota, audit,
+redaction and runner restrictions apply. No source or input is added to telemetry.

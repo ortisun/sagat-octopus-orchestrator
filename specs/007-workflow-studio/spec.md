@@ -225,3 +225,16 @@ feature-014 release gates; existing feature behavior stays supported.
 ## Approved dependent delivery: database connections
 
 Feature [017](../017-database-connections/spec.md) and [ADR-0035](../../docs/adr/ADR-0035-database-connections-and-managed-execution.md) were approved on 2026-10-16. Its [plan](../017-database-connections/plan.md) defines the bounded extension to shared contracts, admission/leases, effects, SDKs, Studio, telemetry, secret-provider/security and immutable revisions. Existing transactional, tenant and general payload-inspection guarantees remain binding. Track implementation and new runtime evidence in feature 017; this dependency note does not mark its requirements complete.
+
+## Workflow authoring from SDK documents (2026-12-15)
+
+Follow ordered switch destinations, the default, and approval decisions in reachability
+and rename operations. Refuse deletion of a required destination while it is in use.
+Preserve unknown data. Offer all five script languages backed by the service and explain
+any deployment refusal. Page scripts by name and versions by number, scoped to the
+namespace. In a script node the author may open the script editor, create a script or
+copy a selected version, test the saved revision and publish. The workflow keeps its
+previous artifact until the author explicitly selects a ready version. A workflow may
+have no recorded origin for its digest, so require explicit selection of the source
+rather than guessing among identical builds. Editing a shared draft requires write
+permission, and a build still requires publish permission.
