@@ -1,6 +1,6 @@
 # Sagat Octopus · revisão de arquitetura e plano de entrega
 
-15 de dezembro de 2026 · proposta para decisão do proprietário · [Ordem de execução e testes](todo.md)
+15 de dezembro de 2026 · plano aprovado em OD-2026-12-15-1 · [Resultado da integração](evidence.md) · [Ordem de execução e testes](todo.md)
 
 ## Recomendação
 

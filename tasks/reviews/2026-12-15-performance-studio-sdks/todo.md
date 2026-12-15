@@ -2,7 +2,21 @@
 
 [Revisão, evidências e decisões propostas](plan.md) · 15/12/2026
 
-Esta lista organiza trabalho futuro. Os números abaixo indicam a ordem local e não reservam identificadores oficiais. Antes de implementar, reconciliar o desenho e as tarefas da feature, escrever o contrato e observar o teste falhar pelo motivo esperado. Cada item termina com comando, resultado e commit anexados à tarefa oficial. Desdobrar uma tarefa por SDK, tipo de nó ou migração quando aplicável.
+Esta lista registra a campanha de implementação. Os números abaixo indicam a ordem local e não reservam identificadores oficiais. Antes de implementar, reconciliar o desenho e as tarefas da feature, escrever o contrato e observar o teste falhar pelo motivo esperado. Cada item termina com comando, resultado e commit anexados à tarefa oficial. Desdobrar uma tarefa por SDK, tipo de nó ou migração quando aplicável.
+
+## Situação do candidato 032ca6a48
+
+Leia o [registro de execução](evidence.md) para conferir testes, commits e limites. Os itens assinalados têm evidência no candidato. Os demais podem conter partes implementadas.
+
+| Itens | Resultado e condição que falta |
+|---|---|
+| 1–3 | Base local conciliada com as quatro correções selecionadas. A verificação de versões passou nas 117 migrações. Ainda é preciso comparar versões e checksums instalados nos destinos, integrar as linhas de trabalho restantes e ensaiar a recuperação conjunta dos serviços. A restauração do PostgreSQL e os sete perfis de atualização passaram. |
+| 4–7 | Correções de histórico, auditoria e revogação integradas. O contrato e os cenários de segurança passaram. Ainda falta fechar o inventário dos artefatos distribuídos e validar a compatibilidade de consumidores externos que usavam hashes. |
+| 8–12 | Os quatro exemplos dos SDKs preservam campos desconhecidos e ordem no Studio. As rotas de switch e aprovação são editáveis. A edição de corpos de coleção e laço, continuação e estado ainda não tem cobertura equivalente. |
+| 13–18 | Paginação, cinco linguagens, revisão no servidor, cópia, teste, publicação e aplicação no nó estão implementados. Ainda falta comprovar execução nos cinco runners, identificação persistente da origem ao reabrir, desempenho do editor em grafos grandes e a jornada com uma execução antiga simultânea. |
+| 19–22 | Cenários operacionais e troca local de digest nos seis SDKs. Faltam edições gerais de etapas e conexões, cobertura completa de retentativas por iteração, execução avulsa e replay determinístico. Sem escrita remota de definições nem ativação de protocolo. |
+| 23–26 | Medição local e correção de seleção por versão. Faltam carga aberta com isolamento por tenant, rotação entre processos, notificação após commit, calibração estatística e repetições em CI. |
+| 27–28 | Jornadas e perfis de atualização registrados em evidências. Permanecem pendentes a bateria integral do workspace, a demonstração combinada com falha e recuperação e o ensaio completo de reversão. |
 
 ## Etapa 1 · base comum e segurança
 
@@ -14,20 +28,20 @@ Esta lista organiza trabalho futuro. Os números abaixo indicam a ordem local e 
 
 - [ ] **4. Proteger a leitura do histórico.** Depois de 1, revisar #292 e a lacuna G665 contra a base atual. Rodar `contract_payload_classification` e `integration_payload_classification` com acesso permitido e negado, além da compatibilidade com o binário anterior. Confirmar a política em histórico, agendas, exportação e SDKs.
 - [ ] **5. Uniformizar a auditoria por tenant.** Depois de 3, revisar #304, inventariar os usos de `CrossTenantAccessDenied` e executar `integration_security_multitenancy`. Aceitar somente respostas e registros visíveis equivalentes para identificadores ausentes ou externos, com trilha interna autorizada.
-- [ ] **6. Provar a revogação.** Depois de 3, incorporar a correção revisada de G2500. Em `tests/integration/payload-classification/grants.rs`, controlar a ordem das sessões com locks em níveis de isolamento relevantes. A troca de função invalida o acesso ou a transação conflitante falha de forma segura. Repetir como `sagat_app`.
+- [x] **6. Provar a revogação.** Depois de 3, incorporar a correção revisada de G2500. Em `tests/integration/payload-classification/grants.rs`, controlar a ordem das sessões com locks em níveis de isolamento relevantes. A troca de função invalida o acesso ou a transação conflitante falha de forma segura. Repetir como `sagat_app`.
 - [ ] **7. Fechar a revisão operacional.** Depois de 1, conferir #311 e #312, executar auditoria de dependências nos artefatos distribuídos e os testes de política de conectores e do chart Helm. Registrar cada pendência e responsável. Conferir que os documentos descrevem o teto 1.6 e as capacidades desligadas.
 
 **Ponto de controle** — revisar o candidato com as quatro correções em conjunto. Bloquear a publicação enquanto houver pendência crítica sem decisão registrada.
 
 ## Etapa 2 · ida e volta entre SDK e Studio
 
-- [ ] **8. Fixar os exemplos comuns.** Depois de 1, reutilizar `switch-builders`, `approval-builders`, `collection-builders` e `loop-builders` de `tests/contract/sdk-conformance`. Abrir e salvar sem edição deve preservar a semântica, inclusive campos desconhecidos. Conferir com o validador do servidor. Revisar manualmente qualquer diferença em arquivos canônicos.
-- [ ] **9. Validar a composição de sagas.** Depois de 8, acrescentar o caso tardio do plano e o controle positivo de uma atividade válida adicionada após a montagem. Exigir erro tipado para fim proibido nas seis linguagens. Preservar o momento de leitura do corpo definido na seção 7 de `sdks/SPEC.md`.
+- [x] **8. Fixar os exemplos comuns.** Depois de 1, reutilizar `switch-builders`, `approval-builders`, `collection-builders` e `loop-builders` de `tests/contract/sdk-conformance`. Abrir e salvar sem edição deve preservar a semântica, inclusive campos desconhecidos. Conferir com o validador do servidor. Revisar manualmente qualquer diferença em arquivos canônicos.
+- [x] **9. Validar a composição de sagas.** Depois de 8, acrescentar o caso tardio do plano e o controle positivo de uma atividade válida adicionada após a montagem. Exigir erro tipado para fim proibido nas seis linguagens. Preservar o momento de leitura do corpo definido na seção 7 de `sdks/SPEC.md`.
 - [ ] **10. Proteger os builders.** Depois de 8, testar em TypeScript composição circular, mutação da saída e identificadores inválidos. Definir no contrato a independência de cada documento retornado. Validar os mesmos casos nas outras linguagens e rejeitar ciclos sem recursão ilimitada.
 
 **Ponto de controle** — rodar os testes próprios de cada SDK e a conformidade comum. O mesmo programa aceito gera representação canônica idêntica. Erros de domínio têm o mesmo código.
 
-- [ ] **11. Corrigir o grafo.** Depois de 8, em `model/registry.ts`, `edit.ts` e `references.ts`, representar destinos de casos e padrão. No exemplo original esperar zero órfãos. Renomear deve atualizar todas as referências e preservar a ordem. Excluir exige reparo ou bloqueio claro. Verificar desfazer, refazer e reabrir em Vitest.
+- [x] **11. Corrigir o grafo.** Depois de 8, em `model/registry.ts`, `edit.ts` e `references.ts`, representar destinos de casos e padrão. No exemplo original esperar zero órfãos. Renomear deve atualizar todas as referências e preservar a ordem. Excluir exige reparo ou bloqueio claro. Verificar desfazer, refazer e reabrir em Vitest.
 - [ ] **12. Cobrir os tipos do servidor.** Depois de 11, aplicar 050 sobre 007 em fatias por família de nós. Começar por switch e aprovação, depois corpos de coleção e laço, continuação e operações de estado. Comparar registro, schema, capacidades e permissões. Impedir criação de formas legadas recusadas e preservar documentos antigos.
 - [ ] **13. Corrigir a seleção de scripts.** Depois de 1, unificar paginação e invalidação entre `ScriptPicker` e `features/scripts/queries.ts`. Verificar o 201º script, uma versão pronta atrás de 50 builds falhos, atualização depois de publicar e troca de namespace. Distinguir ausência, página incompleta e permissão negada.
 - [ ] **14. Alinhar linguagens.** Depois de 1, alterar os testes de `languages.ts` e `CreateScriptDialog` conforme requisito 050-019. Testar criação nas cinco linguagens e execução com e sem o runner correspondente. Não confundir a disponibilidade do SDK Rust com suporte a scripts Rust.
@@ -36,7 +50,7 @@ Esta lista organiza trabalho futuro. Os números abaixo indicam a ordem local e 
 
 ## Etapa 3 · editar código no nó
 
-- [ ] **15. Fechar a corrida de revisão.** Depois de 1, em 005, escrever o contrato aditivo para teste e publicação. Com barreira entre leitura e POST, simular gravação por segundo autor e exigir conflito sem criar job indevido. Levar a revisão até a transação, guardar a revisão testada e validar compatibilidade. Rodar `contract_rest_inline_code_sandbox` e `integration_inline_code_sandbox`.
+- [x] **15. Fechar a corrida de revisão.** Depois de 1, em 005, escrever o contrato aditivo para teste e publicação. Com barreira entre leitura e POST, simular gravação por segundo autor e exigir conflito sem criar job indevido. Levar a revisão até a transação, guardar a revisão testada e validar compatibilidade. Rodar `contract_rest_inline_code_sandbox` e `integration_inline_code_sandbox`.
 - [ ] **16. Vincular o artefato à origem.** Depois de 13 e 15, definir como o editor resolve script e versão dentro do namespace. Testar dois scripts com o mesmo artefato, origem antiga desconhecida e ausência de acesso ao código. O runtime continua usando o digest imutável.
 - [ ] **17. Incorporar Monaco.** Depois de 11, 14 e 16, reutilizar o editor no inspetor. Testar edição de cópia, salvamento concorrente, troca de nó, navegação por teclado, descarte e restauração. Verificar que fechar o painel encerra consultas e descarta modelos. Comparar o carregamento e a interação do grafo com o relatório de Studio.
 - [ ] **18. Testar e aplicar ao nó.** Depois de 17, reaproveitar o runner, o painel de teste e o acompanhamento de build. Confirmar que somente uma versão pronta muda o vínculo. Simular timeout, falta de imagem, erro de compilação, falha ao salvar e perda da resposta. Rodar `fault_inline_code_sandbox`, `integration_inline_code_sandbox_containers` e a jornada do Studio.
@@ -77,4 +91,4 @@ cargo test -p sagat-tests --test e2e_workflow_studio --locked -- --ignored journ
 SAGAT_PERF_REPORT="$(mktemp)" SAGAT_PERF_SCENARIOS=step_transitions_per_second bash tests/performance/scalability-ha/run.sh
 ```
 
-No candidato, repetir a conformidade sem o filtro de cenário, seguir `sdks/AGENTS.md`, `frontend/AGENTS.md`, `docs/test-strategy.md` e a lista completa de release no commit exato. Estes são passos futuros.
+No candidato, repetir a conformidade sem o filtro de cenário, seguir `sdks/AGENTS.md`, `frontend/AGENTS.md`, `docs/test-strategy.md` e a lista completa de release no commit exato. A execução parcial está registrada nas [evidências](evidence.md).
