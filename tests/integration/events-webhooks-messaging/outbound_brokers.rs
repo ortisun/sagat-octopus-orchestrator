@@ -155,6 +155,53 @@ impl BrokerGuard for SlowGuard {
     }
 }
 
+/// Allows the name `localhost`, at its IPv4 addresses, and refuses every other host. The test Kafka
+/// advertises its broker as `127.0.0.1:<port>`, so a client given `localhost:<port>` reaches the
+/// bootstrap server and is then sent to a broker this guard refuses (ADR-0157).
+#[derive(Clone, Copy)]
+pub(crate) struct OnlyLocalhost;
+
+impl BrokerGuard for OnlyLocalhost {
+    async fn resolve(
+        &self,
+        _: sagat_domain::identity::TenantId,
+        _: sagat_domain::identity::NamespaceId,
+        server: &sagat_domain::connectors::Server,
+    ) -> Result<Vec<std::net::SocketAddr>, sagat_infra_connectors::guard::ResolveFailure> {
+        if server.host() != "localhost" {
+            return Err(sagat_infra_connectors::guard::ResolveFailure::Denied);
+        }
+        Ok(tokio::net::lookup_host(("localhost", server.port()))
+            .await
+            .map_err(|_| sagat_infra_connectors::guard::ResolveFailure::Network)?
+            .filter(std::net::SocketAddr::is_ipv4)
+            .collect())
+    }
+
+    async fn admits(
+        &self,
+        _: sagat_domain::identity::TenantId,
+        _: sagat_domain::identity::NamespaceId,
+        server: &sagat_domain::connectors::Server,
+        _: &[std::net::SocketAddr],
+    ) -> Result<(), sagat_infra_connectors::guard::ResolveFailure> {
+        if server.host() == "localhost" {
+            Ok(())
+        } else {
+            Err(sagat_infra_connectors::guard::ResolveFailure::Denied)
+        }
+    }
+
+    async fn permits(
+        &self,
+        _: sagat_domain::identity::TenantId,
+        _: sagat_domain::identity::NamespaceId,
+        servers: &[sagat_domain::connectors::Server],
+    ) -> bool {
+        servers.iter().all(|server| server.host() == "localhost")
+    }
+}
+
 async fn store_broker(
     world: &World,
     name: &str,
@@ -831,4 +878,38 @@ async fn nats_kafka_and_sqs_acknowledge_real_publishes_with_stable_delivery_meta
         message.contains("real-1"),
         "missing published body: {message}"
     );
+}
+
+/// ADR-0157: the guard judges every broker a Kafka client connects to, and not only the bootstrap
+/// servers it was given. The test Kafka advertises `127.0.0.1`; the destination names `localhost`.
+#[tokio::test]
+async fn a_broker_the_kafka_cluster_advertises_is_judged_by_the_guard() {
+    let world = world().await;
+    let kafka = brokers::kafka().await;
+    kafka.create_topic("advertised", 1).await;
+    let (_, port) = kafka.bootstrap.rsplit_once(':').expect("host:port");
+    let destination = BrokerDestination::kafka(&[format!("localhost:{port}")], "advertised")
+        .expect("Kafka destination");
+    let request = request(&world, destination, "0199d6f3-9ec3-7f10-b50a-31e7801370b7");
+
+    // The bootstrap server is allowed and answers; the broker it advertises is refused.
+    let guarded = Publisher::with_parts(
+        OnlyLocalhost,
+        Clients::with_factory(world.store.clone(), OpenFactory),
+    );
+    assert_eq!(
+        guarded.publish(&request).await,
+        Err(BrokerFailure::Denied),
+        "the advertised broker 127.0.0.1 is not allowed by the guard"
+    );
+
+    // The same publish succeeds when every broker is allowed: the refusal above is the guard's.
+    let open = Publisher::with_parts(
+        Unguarded,
+        Clients::with_factory(world.store.clone(), OpenFactory),
+    );
+    open.publish(&request)
+        .await
+        .expect("published when the advertised broker is allowed");
+    drop(kafka);
 }

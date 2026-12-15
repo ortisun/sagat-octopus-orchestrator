@@ -22,13 +22,17 @@
 //! Addresses the process does not know (the other members of the platform's NATS cluster, a pod
 //! address behind a service) are not covered: the network of the engine must still be restricted.
 //!
+//! The Kafka library connects to the bootstrap servers and then to every broker the cluster
+//! advertises. Each of those connections goes through the relay of its client (`relay.rs`,
+//! ADR-0157), which judges the host asked for with [`BrokerGuard::resolve`] and dials only the
+//! addresses it returned; an open connection is judged again every minute with
+//! [`BrokerGuard::admits`]; at the first refusal the client is no longer used.
+//!
+//! The lookup of a broker's name is bounded to 10 seconds, after the name was judged (so a refusal
+//! by name and its audit record are never cut); a slower answer is a retryable network failure. It
+//! applies to every broker kind.
+//!
 //! Limits (G76):
-//! - Kafka. The bootstrap servers are checked here, platform addresses included, but the Kafka
-//!   library resolves their names again when it connects, and then connects to the brokers the
-//!   cluster advertises (its advertised listeners), which nobody checks. A tenant's Kafka cluster
-//!   can therefore lead the library to any address the engine can reach; the default policy of a
-//!   namespace, which allows nothing, and a restricted network of the engine are what stand in the
-//!   way.
 //! - SQS. A destination's queue host is checked here by name, then the guarded HTTP client resolves
 //!   it again under the namespace policy only, which does not know the platform's addresses; an SQS
 //!   connector never comes here at all. Webhooks are the same: the HTTP client alone decides.
@@ -98,6 +102,8 @@ pub trait BrokerGuard: Send + Sync {
 /// How long the resolved addresses of the platform's own names are used before they are looked up
 /// again.
 const PLATFORM_REFRESH: Duration = Duration::from_secs(30);
+/// How long the lookup of a broker's name may take before it counts as a network failure.
+const LOOKUP_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long one lookup of a platform name may take.
 const PLATFORM_LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
 /// How long a check waits for the first refresh to end: longer than one lookup, so a check made at
@@ -484,10 +490,15 @@ impl<S: EgressStore> BrokerGuard for PolicyGuard<S> {
         server: &Server,
     ) -> Result<Vec<SocketAddr>, ResolveFailure> {
         let policy = self.name_allowed(tenant, namespace, server).await?;
-        let addresses: Vec<_> = tokio::net::lookup_host((server.host(), server.port()))
-            .await
-            .map_err(|_| ResolveFailure::Network)?
-            .collect();
+        // The name was judged (and a refusal audited) above; only the tenant's DNS is bounded here.
+        let addresses: Vec<_> = tokio::time::timeout(
+            LOOKUP_TIMEOUT,
+            tokio::net::lookup_host((server.host(), server.port())),
+        )
+        .await
+        .map_err(|_| ResolveFailure::Network)?
+        .map_err(|_| ResolveFailure::Network)?
+        .collect();
         if addresses.is_empty() {
             return Err(ResolveFailure::Network);
         }

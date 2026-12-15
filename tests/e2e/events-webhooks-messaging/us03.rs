@@ -527,6 +527,7 @@ async fn us03_kafka_a_paced_batch_longer_than_the_lease_keeps_renewing_it() {
     let reader = tokio::spawn(sagat_infra_connectors::kafka::run_with(
         ingest,
         Arc::new(p.api.executions.clone()),
+        &sagat_infra_connectors::guard::Unguarded,
         Credentials::none(),
         "replica-a".to_owned(),
         stop,

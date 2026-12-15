@@ -877,6 +877,7 @@ async fn a_password_is_not_sent_over_a_connection_without_tls() {
         sagat_infra_connectors::kafka::run(
             Arc::new(ingest(&w, &kafka)),
             Arc::new(w.store.clone()),
+            &sagat_infra_connectors::guard::Unguarded,
             sasl,
             "replica-a".to_owned(),
             stop.clone(),
@@ -1021,4 +1022,50 @@ async fn a_full_log_budget_preserves_connector_progress_and_explicit_error_trunc
     .await
     .expect("connector");
     assert_eq!(row, (2, None, false));
+}
+
+/// ADR-0157: a reader whose cluster advertises a broker the guard refuses stops and says why. It
+/// does not wait for ever on the connection the library would otherwise retry with no end. The test
+/// Kafka advertises `127.0.0.1`; the connector names `localhost`, which the guard allows.
+#[tokio::test]
+async fn a_kafka_reader_stops_when_the_cluster_advertises_a_broker_the_guard_refuses() {
+    use sagat_infra_connectors::credentials::Credentials;
+    use sagat_infra_connectors::nats::Stopped;
+    let w = world().await;
+    let kafka = crate::support::brokers::kafka().await;
+    kafka.create_topic("advertised", 1).await;
+    let (_, port) = kafka.bootstrap.rsplit_once(':').expect("host:port");
+    let connector = stored_connector(
+        &w,
+        "kafka-advertised",
+        ConnectorSettings::kafka(
+            &[format!("localhost:{port}")],
+            "advertised",
+            StartFrom::Earliest,
+        )
+        .expect("settings"),
+    )
+    .await;
+    let (_keep, stop) = tokio::sync::watch::channel(false);
+    let stopped = tokio::time::timeout(
+        Duration::from_secs(60),
+        sagat_infra_connectors::kafka::run(
+            Arc::new(ingest(&w, &connector)),
+            Arc::new(w.store.clone()),
+            &crate::outbound_brokers::OnlyLocalhost,
+            Credentials::none(),
+            "replica-a".to_owned(),
+            stop,
+        ),
+    )
+    .await
+    .expect("the reader stops; it does not retry the refused broker for ever");
+    assert!(
+        matches!(
+            stopped,
+            Stopped::Failed(why) if why == sagat_infra_connectors::kafka::ADVERTISED_BROKER_REFUSED
+        ),
+        "{stopped:?}"
+    );
+    drop(kafka);
 }
