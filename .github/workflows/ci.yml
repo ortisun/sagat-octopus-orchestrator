@@ -352,6 +352,19 @@ jobs:
             python3 scripts/check-migration-order.py --head HEAD
           fi
 
+  # The worker-protocol minor the server offers (PROTOCOL_MINOR) is the one sdks/SPEC.md states, every
+  # *_PROTOCOL_MINOR constant has a row in its register, and a minor defined above the offered one has the compile-time
+  # assertion that stops a build offering it (a check of the plan of versions of 2026-12-12). It reads text only, so it
+  # runs for every pull request and every release push: a change to the constant alone, or to the document alone, is
+  # checked like a change to both.
+  offered-minor:
+    name: offered worker-protocol minor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: the offered minor is the one the SDK specification states
+        run: python3 scripts/check-offered-minor.py
+
   architecture:
     name: architecture rules
     needs: changes
