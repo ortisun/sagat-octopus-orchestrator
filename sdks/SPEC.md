@@ -334,8 +334,8 @@ pools, max_inflight, protocol_version}}`:
 - Protocol `1.7` adds step logs (design 041): `AppendStepLogs`, the `StepLogPolicy` of `RegisterWorkerResponse`
   (field 4, sent only when `1.7` or later is accepted; `enabled` is false when the deployment switch or the
   namespace's `step_log_attempt_records` turned capture off) and the `StepLogCarry` of `CompleteStep` and `FailStep`
-  (field 13). The server offers `1.7` to an ordinary worker on a store that proves the scoped, database and step-log
-  paths; a database-runner or runner identity is served at most `1.6`, since its batches are always refused. A host
+  (field 13). A server that offers `1.7` offers it to an ordinary worker on a store that proves the scoped, database and
+  step-log paths (this build offers at most `1.6` until it reads the carry of a final report, Task 041-36); a database-runner or runner identity is served at most `1.6`, since its batches are always refused. A host
   that accepted `1.7` and does not capture yet sends no batch and no carry, which the contract allows. `1.7` includes
   `1.6`.
 - Protocol `1.8` adds delivery acknowledgement (Architecture decision 0099): a lease the server marked provisional
@@ -729,9 +729,9 @@ secret references. SQL parsing, permission checks, connection/credential pinning
 execution and unknown-write handling are server responsibilities. Writes have no
 automatic retry. Ordinary SDK workers keep negotiating the scoped-identity minor 1.5 (or
 older) until their step-log capture is built; only the dedicated managed executor offers 1.6, which carries
-`ResolveDatabase` and is a superset of 1.5. Since the server offers 1.7 (step logs, design 041 task T041-7),
-an ordinary worker that offers 1.7 or later is served at 1.7, which carries 1.6's `ResolveDatabase` on the
-wire: such a worker never calls it, and the server refuses it to any caller that does not own the managed
+`ResolveDatabase` and is a superset of 1.5. This build offers at most 1.6, so an ordinary worker that offers 1.6 or
+later is served at 1.6; a server that offers 1.7 (step logs, design 041) serves such a worker at 1.7. Either minor
+carries `ResolveDatabase` on the wire: an ordinary worker never calls it, and the server refuses it to any caller that does not own the managed
 executor and its live capability (an admin token holds `database:execute`, so for admin the refusal rests on
 that ownership). The server rejects unsupported IR before execution.
 
@@ -841,6 +841,14 @@ where the language can express one. The shared scenario is `collection-operators
   | 1.9 | Activity timeouts (`TaskLease.heartbeat_timeout_ms` and `heartbeat_from_handler`, `FailStepRequest.next_retry_delay_ms`) | design 045 (named; taken when its contract merges) |
   | 1.10 to 1.12 | Deployment identity and dispatch facts; heartbeat checkpoints; `DetachStep` | draft 019 (named; the next free minors when its contract merges) |
   | next | Design 044's workflow tasks (Architecture decision 0109), draft 031's codec minor (`TaskLease.payload_plan` field 25, `WorkerCapabilities.payload_codec` field 7) and drafts 020, 021, 023, 024, 025, 026, 032 and 035 each name a minor; each takes the next free one when its contract merges, and a host of a later minor carries 1.7, the 1.8 host procedure and 1.9 | |
+
+  **The minor this server offers is `1.6`** (`PROTOCOL_MINOR` in `crates/application/src/worker.rs`). A minor above
+  it may be defined, with its own `*_PROTOCOL_MINOR` constant, before the server reads everything it carries; until
+  then a compile-time assertion `PROTOCOL_MINOR < <that constant>` stops a build that would offer it. The change that
+  offers it removes that assertion, raises `PROTOCOL_MINOR` and updates this line in the same commit.
+  `scripts/check-offered-minor.py` fails a pull request when this line and the constant differ, when a
+  `*_PROTOCOL_MINOR` constant has no row in this register, when a constant above the offered minor has no such
+  assertion, or when this document says that the server or this build offers another minor.
 
 ## 10. Observability and safety
 
