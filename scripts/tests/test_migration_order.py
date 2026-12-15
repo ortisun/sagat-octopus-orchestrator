@@ -157,6 +157,7 @@ class Hotfix(unittest.TestCase):
         settings = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
                     "-c", "tag.gpgSign=false"]
         run = lambda *a: subprocess.run(["git", "-C", str(self.root), *settings, *a], check=True, capture_output=True)
+        self.git = run
         run("init", "-q")
         run("add", ".")
         run("commit", "-q", "-m", "hotfix")
@@ -193,6 +194,24 @@ class Hotfix(unittest.TestCase):
         self.assertEqual(self.status(unreleased="0.3.2"), {20270207000100: {20270207000100}})
         self.assertIsInstance(self.status(unreleased="0.3.3")[20270207000100], str)
 
+    def test_a_release_the_head_holds_in_full_is_a_reference_even_when_describe_does_not_reach_it(self):
+        # v0.3.2 adds a migration the working tree does not hold: only v0.3.1 is held in full
+        extra_up = self.migrations / "20270301000000_extra.up.sql"
+        extra_down = self.migrations / "20270301000000_extra.down.sql"
+        extra_up.write_text("SELECT 1;\n")
+        extra_down.write_text("SELECT 1;\n")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "0.3.2")
+        self.git("tag", "v0.3.2")
+        extra_up.unlink()
+        extra_down.unlink()
+        head = MODULE.parse(MODULE.files_at(MODULE.WORKTREE))[0]
+        self.assertEqual(MODULE.merged_releases(head), ["v0.3.1"])
+        # describe reaches v0.3.2; v0.3.1 is added as held in full, and the base comes last
+        self.assertEqual(MODULE.references_for(head, MODULE.WORKTREE, None, "origin/develop"),
+                         ["v0.3.2", "v0.3.1", "origin/develop"])
+        self.assertEqual(MODULE.references_for(head, MODULE.WORKTREE, "v0.3.2", None), ["v0.3.2"])
+
     def test_a_file_with_lone_carriage_returns_has_no_header_as_for_migrate(self):
         self.up.write_bytes(b"-- no-transaction\r-- hotfix: 0.3.1\rCREATE INDEX CONCURRENTLY i ON t (c);\r")
         self.assertEqual(self.status(), {})
@@ -213,13 +232,12 @@ class Hotfix(unittest.TestCase):
 
 
 class Workflow(unittest.TestCase):
-    def test_ci_names_the_hotfix_release_only_on_a_hotfix_branch_into_main_and_on_main(self):
+    def test_ci_reads_the_hotfix_release_from_the_event(self):
         workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
         block = re.search(r"(?ms)^  migration-order:\n(.*?)(?=^  [a-z0-9-]+:\n|\Z)", workflow).group(1)
-        self.assertIn('[ "$BASE_REF" = main ] && [[ "$HEAD_REF" =~ ^hotfix/', block)
-        self.assertIn('[[ "$GITHUB_REF" =~ ^refs/heads/hotfix/', block)
-        self.assertIn('[ "$GITHUB_REF" = refs/heads/main ]', block)
-        self.assertEqual(block.count("--hotfix-release"), 1)
+        self.assertIn("arguments=(--head HEAD --hotfix-release-from-ci)", block)
+        self.assertNotRegex(block, r"--hotfix-release(?!-from-ci)")
+
 
     def test_every_pull_request_and_every_release_push_runs_the_check(self):
         """The job waits for no selection and has no gate: a migration added on any pull request is checked against
@@ -231,9 +249,42 @@ class Workflow(unittest.TestCase):
         body = block.group(1)
         self.assertNotRegex(body, r"(?m)^    (if|needs):")
         self.assertIn("fetch-depth: 0", body)
-        self.assertIn("arguments=(--head HEAD)", body)
+        self.assertIn("arguments=(--head HEAD --hotfix-release-from-ci)", body)
         self.assertIn('if [ "$GITHUB_EVENT_NAME" = pull_request ]; then\n            arguments+=(--base "$(git rev-parse HEAD^1)")', body)
         self.assertIn('python3 scripts/check-migration-order.py "${arguments[@]}"', body)
+
+
+
+class HotfixReleaseForCi(unittest.TestCase):
+    """The hotfix release being made, read from the CI event: only from a hotfix branch into main, and on main."""
+
+    def release(self, event, ref=None, head_ref=None, base_ref=None):
+        return MODULE.hotfix_release_for_ci(event, ref, head_ref, base_ref, lambda: "0.3.0")
+
+    def test_events(self):
+        cases = [
+            (("pull_request", None, "hotfix/0.3.1", "main"), "0.3.1"),
+            (("pull_request", None, "hotfix/0.3.1", "develop"), None),
+            (("pull_request", None, "hotfix/0.3.1", "release/0.4.0"), None),
+            (("pull_request", None, "feature/hotfix/0.3.1", "main"), None),
+            (("pull_request", None, "hotfix/0.3.1-x", "main"), None),
+            (("pull_request", None, "release/0.3.0", "main"), None),
+            (("push", "refs/heads/hotfix/0.3.2"), "0.3.2"),
+            (("push", "refs/heads/main"), "0.3.0"),
+            (("push", "refs/heads/release/0.3.0"), None),
+            (("push", "refs/heads/develop"), None),
+            (("push", "refs/tags/v0.3.1"), None),
+            (("workflow_dispatch", "refs/heads/main"), None),
+        ]
+        for arguments, expected in cases:
+            self.assertEqual(self.release(*arguments), expected, arguments)
+
+    def test_the_workspace_version_is_read_only_on_main(self):
+        def fail():
+            raise AssertionError("read the workspace version")
+
+        self.assertIsNone(MODULE.hotfix_release_for_ci("pull_request", None, "feature/x", "develop", fail))
+        self.assertIsNone(MODULE.hotfix_release_for_ci("push", "refs/heads/hotfix/x", None, None, fail))
 
 
 if __name__ == "__main__":

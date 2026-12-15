@@ -9,7 +9,9 @@ applied version is missing from the binary.
 The checks, for the migrations in crates/infra-postgres/migrations:
 
 1. In the tree: every version has one name, and both its `.up.sql` and its `.down.sql`; no other file but README.md.
-2. Against the last release tag (`v*` reachable from the head) and, with `--base`, against the base of a pull request:
+2. Against the last release tag (`v*` reachable from the head), every other release tag `vX.Y.Z` whose migrations the
+   head holds in full (a hotfix merged forward whose tag `git describe` does not reach), and, with `--base`, against the
+   base of a pull request:
    - every migration the reference holds is still there, with the same name and the same up migration;
    - every migration the reference does not hold sorts above the newest one it holds, except a hotfix merged forward
      (design 053, Requirement 053-009);
@@ -17,7 +19,8 @@ The checks, for the migrations in crates/infra-postgres/migrations:
 3. The hotfix header is the line `-- hotfix: X.Y.Z`, first in the up file, or second after sqlx's `-- no-transaction`.
    `migrate` exempts a migration that carries it from its refusal of a pending version below the newest applied one,
    so the header is proved: both files are identical to the ones at tag `vX.Y.Z`, or, before that tag exists, `X.Y.Z`
-   is the release CI names with `--hotfix-release` (only on a hotfix branch and on `main`). A header that does not
+   is the release CI names with `--hotfix-release`, or that `--hotfix-release-from-ci` reads from the event (only on a
+   hotfix branch and on `main`). A header that does not
    name a version is an error. A proved file may sort below the newest migration of a reference only when that
    migration is not part of its release: a hotfix merged forward into `develop`, never the hotfix being made.
 
@@ -27,6 +30,7 @@ Usage:
     python3 scripts/check-migration-order.py --head HEAD --base HEAD^1   # CI, on the merge commit of a pull request
 """
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -204,6 +208,63 @@ def hotfix_status(revision, migrations, unreleased=None):
     return status, errors
 
 
+RELEASE_TAG = re.compile(r"\Av[0-9]+\.[0-9]+\.[0-9]+\Z")
+HOTFIX_BRANCH = re.compile(r"\Ahotfix/([0-9]+\.[0-9]+\.[0-9]+)\Z")
+
+
+def hotfix_release_for_ci(event, ref, head_ref, base_ref, main_version):
+    """The hotfix release being made, as CI may name it: a pull request from hotfix/X.Y.Z into main, a push to
+    hotfix/X.Y.Z, or a push to main (protected, so its workspace version, `main_version()`, is reviewed). None for
+    anything else: a pull request into develop or a release branch, a release branch, a tag, a manual run."""
+    if event == "pull_request":
+        named = HOTFIX_BRANCH.match(head_ref or "")
+        return named[1] if named and base_ref == "main" else None
+    if event == "push" and (ref or "").startswith("refs/heads/"):
+        branch = ref[len("refs/heads/"):]
+        named = HOTFIX_BRANCH.match(branch)
+        if named:
+            return named[1]
+        if branch == "main":
+            return main_version()
+    return None
+
+
+def workspace_version():
+    """The version every release file states, or the error of scripts/release-version.sh."""
+    found = subprocess.run(["bash", str(ROOT / "scripts" / "release-version.sh")], capture_output=True, text=True)
+    if found.returncode != 0:
+        raise SystemExit(f"migration order: scripts/release-version.sh failed: {found.stdout}{found.stderr}")
+    return found.stdout.strip()
+
+
+def merged_releases(head):
+    """The release tags `vX.Y.Z` whose migrations `head` holds in full, under the same names."""
+    merged = []
+    for tag in sorted(git("tag", "--list", "v*").split()):
+        if not RELEASE_TAG.match(tag):
+            continue
+        released, _ = parse(files_at(tag))
+        if released and all(head.get(v) is not None and head[v].name == m.name for v, m in released.items()):
+            merged.append(tag)
+    return merged
+
+
+def references_for(head, revision, release, base):
+    """What `head` (the migrations of `revision`) is compared with: `release`, or the last release tag and every other
+    release whose migrations it holds in full; then `base`."""
+    references = []
+    if release:
+        references.append(release)
+    else:
+        last = last_release_tag(revision)
+        if last:
+            references.append(last)
+        references.extend(tag for tag in merged_releases(head) if tag not in references)
+    if base:
+        references.append(base)
+    return references
+
+
 def last_release_tag(head):
     """The newest `v*` tag reachable from the head. When the head is a commit that a tag names (CI on the push of a
     tag), the tag before it: comparing a release with itself proves nothing."""
@@ -224,22 +285,31 @@ def main(argv=None):
     parser.add_argument("--release", help="the release tag to compare with (default: the last v* tag of the head)")
     parser.add_argument(
         "--hotfix-release",
-        help="X.Y.Z, the hotfix release being made, whose tag does not exist yet; CI passes it only on hotfix/X.Y.Z "
-        "and on main",
+        help="X.Y.Z, the hotfix release being made, whose tag does not exist yet",
+    )
+    parser.add_argument(
+        "--hotfix-release-from-ci",
+        action="store_true",
+        help="read the hotfix release being made from GITHUB_EVENT_NAME, GITHUB_REF, GITHUB_HEAD_REF, GITHUB_BASE_REF",
     )
     arguments = parser.parse_args(argv)
 
+    unreleased = arguments.hotfix_release
+    if arguments.hotfix_release_from_ci:
+        unreleased = hotfix_release_for_ci(
+            os.environ.get("GITHUB_EVENT_NAME"),
+            os.environ.get("GITHUB_REF"),
+            os.environ.get("GITHUB_HEAD_REF"),
+            os.environ.get("GITHUB_BASE_REF"),
+            workspace_version,
+        )
+        print(f"migration order: the hotfix release being made: {unreleased or 'none'}")
     head, errors = parse(files_at(arguments.head))
-    hotfixes, unreadable = hotfix_status(arguments.head, head, arguments.hotfix_release)
+    hotfixes, unreadable = hotfix_status(arguments.head, head, unreleased)
     errors.extend(unreadable)
-    references = []
-    release = arguments.release or last_release_tag(arguments.head)
-    if release:
-        references.append(release)
-    else:
+    references = references_for(head, arguments.head, arguments.release, arguments.base)
+    if not references or references[0] == arguments.base:
         print("migration order: no release tag is reachable from the head; only the base is compared")
-    if arguments.base:
-        references.append(arguments.base)
     for reference in references:
         # A reference with defects of its own is not this change's fault: compare with the part that parses.
         migrations, _ = parse(files_at(reference))
