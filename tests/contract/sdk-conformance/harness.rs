@@ -10,6 +10,8 @@ mod control;
 mod database;
 #[path = "normalize.rs"]
 mod normalize;
+#[path = "released.rs"]
+mod released;
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -30,6 +32,7 @@ use crate::support::worker::{
     HUMAN, NAMESPACE, Platform, RunningEngine, TENANT, engine_env, platform_with,
 };
 use normalize::{Normalizer, compared, first_difference};
+use released::Allowances;
 
 /// (name used in `SAGAT_SDK_LANGS`, directory under `sdks/`)
 const LANGUAGES: [(&str, &str); 6] = [
@@ -1204,6 +1207,7 @@ async fn play(
     path: &Path,
     langs: &[(&'static str, PathBuf)],
     bless: bool,
+    allowances: &mut Allowances,
     out_dir: &Path,
 ) -> Outcome {
     let scenario: Value = serde_json::from_slice(&std::fs::read(path).expect("read the scenario"))
@@ -1293,14 +1297,15 @@ async fn play(
                 .ok()
                 .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
             {
-                Some(expected) if expected == sorted_for_golden(&first) => {}
                 Some(expected) => {
-                    let at =
-                        first_difference(&expected, &sorted_for_golden(&first)).unwrap_or_default();
-                    failures.push(format!(
-                        "{name}: the documents the builders write differ from {} at {at}",
-                        golden.display()
-                    ));
+                    let written = sorted_for_golden(&first);
+                    let expected = allowances.documents(&name, expected, &written);
+                    if let Some(at) = first_difference(&expected, &written) {
+                        failures.push(format!(
+                            "{name}: the documents the builders write differ from {} at {at}",
+                            golden.display()
+                        ));
+                    }
                 }
                 None => failures.push(format!(
                     "{name}: {} does not exist (SAGAT_SDK_BLESS=1 writes it)",
@@ -1471,6 +1476,7 @@ async fn play(
             {
                 Some(expected) => {
                     for (lang, doc) in &results {
+                        let expected = allowances.result(&name, expected.clone(), doc);
                         if doc != &expected {
                             let at = first_difference(&expected, doc).unwrap_or_default();
                             failures.push(format!(
@@ -1505,10 +1511,13 @@ pub struct Selection {
 }
 
 impl Selection {
-    /// Everything the environment asks for: `SAGAT_SDK_SCENARIO`, `SAGAT_SDK_LANGS`, `SAGAT_SDK_BLESS`.
+    /// Everything the environment asks for: `SAGAT_SDK_SCENARIO` (a comma separated list), `SAGAT_SDK_LANGS`,
+    /// `SAGAT_SDK_BLESS`.
     pub fn from_env() -> Self {
         Self {
-            scenarios: std::env::var("SAGAT_SDK_SCENARIO").ok().map(|w| vec![w]),
+            scenarios: std::env::var("SAGAT_SDK_SCENARIO")
+                .ok()
+                .map(|list| list.split(',').map(|name| name.trim().to_owned()).collect()),
             languages: None,
             bless: std::env::var("SAGAT_SDK_BLESS").is_ok(),
         }
@@ -1688,6 +1697,11 @@ pub async fn conform(selection: &Selection) -> Suite {
     }
 
     let bless = selection.bless;
+    let mut allowances = Allowances::from_env(&suite());
+    assert!(
+        !(bless && allowances.are_of_a_release()),
+        "the SDKs of a release never bless the golden files"
+    );
     let out_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("target")
@@ -1699,7 +1713,7 @@ pub async fn conform(selection: &Selection) -> Suite {
         .collect();
     files.sort();
     let mut played = Vec::new();
-    let mut count = 0;
+    let mut names: Vec<String> = Vec::new();
     for file in files {
         let stem = file
             .file_stem()
@@ -1714,17 +1728,24 @@ pub async fn conform(selection: &Selection) -> Suite {
             continue;
         }
         println!("--- {stem} ({} languages)", langs.len());
-        let outcome = play(&file, &langs, bless, &out_dir).await;
-        count += 1;
+        let outcome = play(&file, &langs, bless, &mut allowances, &out_dir).await;
+        names.push(stem);
         for failure in &outcome.failures {
             println!("FAIL {failure}");
         }
         failures.extend(outcome.failures);
         played.extend(outcome.played);
     }
-    if count == 0 {
+    if names.is_empty() {
         failures.push("no scenario was played".to_owned());
     }
+    // A name that matches no file would be a scenario nobody played and nobody missed.
+    for wanted in selection.scenarios.iter().flatten() {
+        if !names.contains(wanted) {
+            failures.push(format!("there is no scenario named {wanted:?}"));
+        }
+    }
+    failures.extend(allowances.stale(&names));
     Suite { failures, played }
 }
 

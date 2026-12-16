@@ -1,0 +1,30 @@
+{
+  "release": "v0.2.0",
+  "absentFields": [
+    {
+      "field": "failureCode",
+      "scenarios": [
+        "collection-blob-source",
+        "collection-compensation",
+        "collection-fail-fast-drain",
+        "collection-limits",
+        "database-connections",
+        "failures-and-retries",
+        "loop-compensation",
+        "loop-semantics",
+        "saga-compensation",
+        "serialization",
+        "switch-builders",
+        "workflow-instance-limits"
+      ],
+      "reason": "The run an SDK returns gained failureCode after 0.2.0 (commit 47d103d06). An SDK of 0.2.0 ignores the field and returns the rest of the run."
+    }
+  ],
+  "otherDocuments": [
+    {
+      "scenario": "state-operation-builders",
+      "workflow": "retained-update",
+      "reason": "The update option reapplyOnReset was added after 0.2.0 with the reset of a run. The builders of 0.2.0 have no such option and write the update without it."
+    }
+  ]
+}

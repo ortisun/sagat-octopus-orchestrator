@@ -9,7 +9,7 @@ an SDK does, not how it is written. `sdks/SPEC.md` is the behaviour; this file i
 ```text
 cargo test -p sagat-tests --test sdk_conformance -- --ignored --nocapture
 SAGAT_SDK_LANGS=go,python cargo test -p sagat-tests --test sdk_conformance -- --ignored        # some languages
-SAGAT_SDK_SCENARIO=run-lifecycle cargo test -p sagat-tests --test sdk_conformance -- --ignored # one scenario
+SAGAT_SDK_SCENARIO=run-lifecycle cargo test -p sagat-tests --test sdk_conformance -- --ignored # one scenario, or a comma separated list
 SAGAT_SDK_BLESS=1 …                                                              # write expected/ (review the diff!)
 SAGAT_SDK_REUSE=1 …                                                              # do not rebuild the SDKs
 ```
@@ -24,12 +24,35 @@ The five ordinary SDK workers consume typed results and never execute managed SQ
 Independent assertions check precise values, target effects and safe failure codes
 before goldens can be blessed. The CI SDK job builds the executable first.
 
-Prior-release compatibility may set `SAGAT_SDK_SOURCE_ROOT` to an absolute directory containing
-an exact archived release's `sdks/` tree. The clients and their checked-in prepare/run scripts then
-come from that directory; the real server, scenarios, normalization and reviewed goldens remain
-current. Record the source release commit and include its canonical contracts alongside the archived
-SDKs, because their preparation scripts synchronize shared protocol/catalog files. A previous client's
-successful run is separate from current-client conformance; it does not bless new goldens.
+## The SDKs of the last release
+
+A worker of the last release stays connected while the servers are upgraded, and its owner upgrades it later. So for
+every release CI builds the SDKs of the last release from its tag and plays, against the server of this checkout,
+every scenario that the release had:
+
+```text
+CARGO_TARGET_DIR=/absolute/target scripts/test-released-sdk-compat.sh          # the last release
+scripts/test-released-sdk-compat.sh --plan                                     # what would be played
+```
+
+The server, the scenarios, the normalization and the golden files are those of this checkout; only the SDKs, their
+runners and the contracts they copy are the release's. A golden file therefore shows what today's SDKs return, and an
+SDK of the release can lack what was added after it. `released/<tag>.json` declares each such addition with its reason:
+
+- `absentFields`: a field of `observations`, what the SDK returned to its caller, that the release does not know. Only
+  its absence is allowed, only in the scenarios listed. Another value is a difference, and so is the same field
+  missing from what the server holds.
+- `otherDocuments`: a workflow that uses an option the builders of the release do not have.
+
+Every other difference fails, and so does an allowance that its scenarios did not need. Before adding one, show that
+the SDK of the release loses nothing it had: a field that changed its meaning, or a status it cannot read, is a
+breaking change and goes to the release notes and to the owner, not to this file.
+
+The comparison assumes that Docker and the host agree on the time. A Docker virtual machine whose clock is a second
+or more away moves deadlines and the order of runs, and the SDKs of this checkout fail in the same way there.
+
+The harness reads `SAGAT_SDK_SOURCE_ROOT` (the absolute path of the release's `sdks/`) and `SAGAT_SDK_RELEASE` (its
+tag), which the script sets. Such a run never writes golden files.
 
 ## Protocol compatibility
 

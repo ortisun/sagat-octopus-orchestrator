@@ -289,6 +289,48 @@ jobs:
             ${{ runner.temp }}/sagat-release-upgrade-*/outcome-*/*.json
           if-no-files-found: error
 
+  # A worker of the last release stays connected while the servers are upgraded, so its SDKs, built from their tag, play
+  # against the server of this commit every conformance scenario that the release had. What they may lack is declared
+  # in tests/contract/sdk-conformance/released/ (a check of the plan of versions of 2026-12-12). For a release only: it
+  # builds and plays five SDKs.
+  released-sdks:
+    name: SDKs of the last release against this server
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The SDKs are built from the last release tag.
+          fetch-depth: 0
+      - run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.25"
+          # There is no go.sum in the root of the repository, and the one that counts is in the archived release.
+          cache: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: the scenarios of the last release, played by its SDKs
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
+        run: bash scripts/test-released-sdk-compat.sh
+
   native-runners:
     name: native Go and Java (${{ matrix.os }})
     needs: changes
