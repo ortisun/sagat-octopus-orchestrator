@@ -68,7 +68,8 @@ def only_declared_fields(name, then, now, declared):
     if "observations" not in then or "observations" not in now:
         return False
     now["observations"] = without_new_fields(now["observations"], then["observations"], fields)
-    return then == now
+    # Compared as text: to Python false equals 0, and 1 equals 1.0.
+    return json.dumps(then, sort_keys=True) == json.dumps(now, sort_keys=True)
 
 
 def check(then, now, declared, release):

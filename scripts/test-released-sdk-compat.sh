@@ -57,8 +57,6 @@ if [[ -z "${CARGO_TARGET_DIR:-}" || "${CARGO_TARGET_DIR}" != /* ]]; then
   echo "CARGO_TARGET_DIR must name an absolute target folder" >&2
   exit 2
 fi
-python3 scripts/check-released-scenarios.py --release "${release}"
-
 work="$(mktemp -d "${TMPDIR:-/tmp}/sagat-released-sdks.XXXXXX")"
 trap 'rm -rf "${work}"' EXIT
 mkdir "${work}/source"

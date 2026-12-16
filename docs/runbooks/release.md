@@ -37,6 +37,10 @@ Each archive holds the binary and `LICENSE`. Every file has a **build provenance
    objectives (RPO 0, failover ≤ 5 min, restore ≤ 1 h; [disaster-recovery.md](disaster-recovery.md)),
    writes `SHA256SUMS`, attests every file and creates the release titled `v<version>` with the
    notes of step 2. Nothing is published when any job fails.
+5. After a hotfix is merged forward into `develop`, its tag is the last release there, and the changes already declared
+   for the release before it must be declared for it. Copy `tests/contract/sdk-conformance/released/<previous tag>.json`
+   to the name of the new tag, change its `release`, and follow what `python3 scripts/check-released-scenarios.py` says.
+   After a release from `develop` there is nothing to declare yet: the file of the new tag starts with the first change.
 
 A pull request that changes `.github/workflows/release.yml`, `scripts/package-sdks.sh` or
 `scripts/release-version.sh` runs every build job and stops before attesting and publishing.

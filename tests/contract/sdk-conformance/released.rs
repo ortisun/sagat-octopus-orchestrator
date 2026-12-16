@@ -44,10 +44,16 @@ struct AbsentOption {
     reason: String,
 }
 
+impl AbsentOption {
+    fn name(&self) -> String {
+        format!("{} of {}", self.option, self.workflow)
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Allowances {
     file: Option<File>,
-    /// (scenario, field or option) of every allowance that was needed.
+    /// (scenario, field or option of a workflow) of every allowance that was needed.
     used: BTreeSet<(String, String)>,
 }
 
@@ -121,8 +127,7 @@ impl Allowances {
                 needed = true;
             }
             if needed {
-                self.used
-                    .insert((scenario.to_owned(), allowance.option.clone()));
+                self.used.insert((scenario.to_owned(), allowance.name()));
             }
         }
         expected
@@ -167,7 +172,7 @@ fn declared(file: &File) -> Vec<(String, String)> {
     let options = file
         .absent_options
         .iter()
-        .map(|allowance| (allowance.scenario.clone(), allowance.option.clone()));
+        .map(|allowance| (allowance.scenario.clone(), allowance.name()));
     fields.chain(options).collect()
 }
 
@@ -318,6 +323,24 @@ mod tests {
         assert!(stale[0].contains("in other"), "{stale:?}");
         // The builders scenario was not played, so nothing is known about its allowance.
         assert!(allowances.stale(&["failures".to_owned()]).is_empty());
+    }
+
+    #[test]
+    fn an_option_one_workflow_needs_does_not_hide_that_another_does_not() {
+        let mut allowances = allowances();
+        let file = allowances.file.as_mut().expect("file");
+        file.absent_options.push(AbsentOption {
+            option: "added".to_owned(),
+            scenario: "builders".to_owned(),
+            workflow: "plain".to_owned(),
+            reason: "added later".to_owned(),
+        });
+        let golden = built(json!({"added": true}), json!({"n": 1}));
+        let written = built(json!({}), json!({"n": 1}));
+        allowances.documents("builders", golden, &written);
+        let stale = allowances.stale(&["builders".to_owned()]);
+        assert_eq!(stale.len(), 1, "{stale:?}");
+        assert!(stale[0].contains("added of plain"), "{stale:?}");
     }
 
     #[test]

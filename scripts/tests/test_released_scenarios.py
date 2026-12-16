@@ -68,6 +68,13 @@ class Fields(unittest.TestCase):
         then, now = {GOLDEN: golden()}, {GOLDEN: golden("STALE_REVISION", failureCode="NO_STOCK")}
         self.assertEqual(len(run(then, now, absentFields=FIELD)), 1)
 
+    def test_a_value_that_changed_its_type_is_a_change(self):
+        for before, after in ((False, 0), (1, 1.0)):
+            with self.subTest(before=before, after=after):
+                then = {GOLDEN: golden(paused=before)}
+                now = {GOLDEN: golden(paused=after, failureCode="NO_STOCK")}
+                self.assertEqual(len(run(then, now, absentFields=FIELD)), 1)
+
     def test_a_declared_field_that_changed_its_value_is_a_change(self):
         then, now = {GOLDEN: golden(failureCode="NO_STOCK")}, {GOLDEN: golden(failureCode="SOLD_OUT")}
         self.assertEqual(len(run(then, now, absentFields=FIELD)), 1)
