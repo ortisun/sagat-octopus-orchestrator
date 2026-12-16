@@ -5,6 +5,10 @@
 mod support;
 
 mod constraints;
+// `LOST` is read by the tests of crates/infra-postgres, which include this file.
+#[allow(dead_code)]
+mod downs;
+mod downs_with_data;
 mod flows;
 mod least_privilege;
 mod migrations;

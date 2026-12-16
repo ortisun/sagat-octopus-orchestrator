@@ -83,8 +83,20 @@ control-plane serve              # runtime role
   `main`, where the file must still sort above every migration of the release it patches.
 - **Stop:** `SIGTERM` stops accepting connections and drains for `SAGAT_SHUTDOWN_GRACE_SECS`
   (default 30). Set the orchestrator's termination grace period higher than that.
-- **Rollback of a migration:** each migration has a `.down.sql`. Take a backup first (section 6);
-  down migrations drop data.
+- **Rollback of a migration:** each migration has a `.down.sql`. Stop every process and take a backup first
+  (section 6). As the database owner, undo one migration at a time, the newest first, and in the same transaction
+  remove its own row from `_sqlx_migrations`: with the row left behind, `migrate` takes the migration for applied.
+
+  ```sh
+  psql "$OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 --single-transaction \
+    -f <version>_<name>.down.sql \
+    -c "DELETE FROM _sqlx_migrations WHERE version = <version>"
+  ```
+
+  The down of a migration added after 0.2.0 refuses while rows exist that the older schema cannot hold. It says which,
+  with SQLSTATE `55000`, and changes nothing. The newer migrations undone before it stay undone, and no build runs on a
+  schema in between: run `migrate` to go forward again, or restore the backup. The downs of 0.2.0 and earlier may drop
+  data without refusing.
 
 ## 3. Create the first tenant
 
