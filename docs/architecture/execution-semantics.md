@@ -126,3 +126,24 @@ replacement commits. The test `session_replacement_revalidates_the_token_and_low
 exercises that ordering; mixed unary/stream and concurrent service-instance tests exercise the cap.
 No transaction or ordinary request permit spans an idle receive wait. Response-body cancellation
 never immediately requeues a committed lease: expiry/reaping and fencing remain authoritative.
+
+### Dispatch under contention
+
+[Design 052](../designs/052-hot-path-dispatch.md) and [Architecture decision 0133](../adr/ADR-0133-a-poll-ends-after-a-run-of-contended-probes-and-starts-spread-by-its-process-under-contention.md)
+define two independent execution engine settings. Both default to off. Changing them requires
+restarting the engine. Neither changes the authority of a lease or any stored state.
+
+- `SAGAT_POLL_BOUND=true` stops a walk with eligible work left after eight contended probes.
+  The poll makes one more scan excluding the runs it probed, ahead of each SQL limit. The second
+  walk starts with a new count and the same turn. A lease resets the count. Refusals and errors
+  leave the count alone. The capacity guard's ineligible sample comes last and never triggers a
+  new scan. A failed second scan still delivers leases already committed.
+- `SAGAT_POLL_SPREAD=true` rotates the window by the process's position among live engines.
+  Each heartbeat refreshes the position on the registry pool. Missing or stale membership gives
+  zero offset. Only namespaces with contention in the past second rotate. Simultaneous polls
+  share a decision for up to one second. At most 10,000 recent namespaces are retained.
+- Count `worker_poll_bounded_total` once per stopped poll, `worker_poll_refetched_total` once
+  per second scan and `worker_poll_spread_total` once per poll using a nonzero process offset.
+  These counters have no labels. Compare them with the fetched, probed, opened and leased stages
+  of `worker_claim_candidates_total` before changing a deployment. Keep both settings off until
+  the measurements required by success criteria 052-005 and 052-008 are available.

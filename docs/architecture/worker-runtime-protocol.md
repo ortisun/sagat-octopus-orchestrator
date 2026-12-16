@@ -171,3 +171,12 @@ database clock sampled after acquisition. Expiry during the wait refuses owner a
 including heartbeat renewal. It preserves the current dedicated role, binding, namespace,
 protocol and lease checks; session renewal remains a separate operation. See the
 [managed executor contract](../../specs/017-database-connections/contracts/managed-executor.md).
+
+### Retrying a bounded claim
+
+When the execution engine enables `SAGAT_POLL_BOUND`, an empty unary response after the
+contention limit with untried work carries `retry_after_ms = 50`. Each process sends at most
+one such short hint per authenticated worker session per idle interval. Other empty responses
+keep the configured idle hint. A stream can retry an empty bounded claim once after 50 ms before
+resuming the idle wait. Every retry passes the usual authorization, admission and lease checks.
+A response with leases always carries zero. See [dispatch under contention](execution-semantics.md#dispatch-under-contention).
