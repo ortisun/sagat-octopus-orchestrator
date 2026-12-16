@@ -101,6 +101,14 @@ class Workflow(unittest.TestCase):
         self.assertIn("run: bash scripts/test-released-sdk-compat.sh\n", job)
         self.assertNotIn("continue-on-error", job)
 
+    def test_a_refused_download_of_maven_is_tried_again_before_the_sdks_are_built(self):
+        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+        for name, build in (("sdks", "./mvnw -q verify"), ("released-sdks", "test-released-sdk-compat.sh")):
+            with self.subTest(job=name):
+                job = re.search(rf"(?ms)^  {name}:\n(.*?)(?=^  [a-z0-9-]+:\n)", workflow).group(1)
+                self.assertLess(0, job.find("if ./mvnw --version; then exit 0; fi"))
+                self.assertLess(job.find("if ./mvnw --version; then exit 0; fi"), job.rfind(build))
+
 
 if __name__ == "__main__":
     unittest.main()

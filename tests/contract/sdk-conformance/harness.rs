@@ -1654,7 +1654,14 @@ fn may_bless(of_a_release: bool, other_sources: bool) -> bool {
 }
 
 /// What makes a run fail although every scenario it played conforms.
-fn not_as_asked(wanted: &[String], played: &[String], allowances: &Allowances) -> Vec<String> {
+///
+/// `conforms` says that none failed: a scenario that stopped early needed no allowance and proves nothing about it.
+fn not_as_asked(
+    wanted: &[String],
+    played: &[String],
+    allowances: &Allowances,
+    conforms: bool,
+) -> Vec<String> {
     let mut failures = Vec::new();
     if played.is_empty() {
         failures.push("no scenario was played".to_owned());
@@ -1663,7 +1670,9 @@ fn not_as_asked(wanted: &[String], played: &[String], allowances: &Allowances) -
     for name in wanted.iter().filter(|name| !played.contains(name)) {
         failures.push(format!("there is no scenario named {name:?}"));
     }
-    failures.extend(allowances.stale(played));
+    if conforms {
+        failures.extend(allowances.stale(played));
+    }
     failures
 }
 
@@ -1671,15 +1680,22 @@ fn not_as_asked(wanted: &[String], played: &[String], allowances: &Allowances) -
 fn a_run_fails_when_it_did_not_play_what_was_asked_or_an_allowance_was_not_needed() {
     let names = |list: &[&str]| list.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
     let none = Allowances::default();
-    assert!(not_as_asked(&[], &names(&["blobs"]), &none).is_empty());
-    assert!(not_as_asked(&names(&["blobs"]), &names(&["blobs"]), &none).is_empty());
-    assert_eq!(not_as_asked(&[], &[], &none), ["no scenario was played"]);
+    assert!(not_as_asked(&[], &names(&["blobs"]), &none, true).is_empty());
+    assert!(not_as_asked(&names(&["blobs"]), &names(&["blobs"]), &none, true).is_empty());
     assert_eq!(
-        not_as_asked(&names(&["blobs", "blob"]), &names(&["blobs"]), &none),
+        not_as_asked(&[], &[], &none, true),
+        ["no scenario was played"]
+    );
+    assert_eq!(
+        not_as_asked(&names(&["blobs", "blob"]), &names(&["blobs"]), &none, true),
         ["there is no scenario named \"blob\""]
     );
     let unused = released::unused_allowance("blobs");
-    assert_eq!(not_as_asked(&[], &names(&["blobs"]), &unused).len(), 1);
+    assert_eq!(
+        not_as_asked(&[], &names(&["blobs"]), &unused, true).len(),
+        1
+    );
+    assert!(not_as_asked(&[], &names(&["blobs"]), &unused, false).is_empty());
 }
 
 #[test]
@@ -1735,6 +1751,13 @@ pub async fn conform(selection: &Selection) -> Suite {
                 Err(e) => failures.push(format!("{lang}: prepare failed: {e}")),
             }
         }
+        // Every scenario needs every SDK: without one, each would fail for this reason and hide it.
+        if !failures.is_empty() {
+            return Suite {
+                failures,
+                played: Vec::new(),
+            };
+        }
     }
 
     let bless = selection.bless;
@@ -1778,8 +1801,9 @@ pub async fn conform(selection: &Selection) -> Suite {
         failures.extend(outcome.failures);
         played.extend(outcome.played);
     }
+    let conforms = failures.is_empty();
     let wanted = selection.scenarios.as_deref().unwrap_or_default();
-    failures.extend(not_as_asked(wanted, &names, &allowances));
+    failures.extend(not_as_asked(wanted, &names, &allowances, conforms));
     Suite { failures, played }
 }
 

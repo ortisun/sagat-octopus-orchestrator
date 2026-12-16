@@ -326,6 +326,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # Maven Central refuses the wrapper's download now and then, and one refusal failed the whole job. The wrapper
+      # checks the file against the SHA-256 pinned in maven-wrapper.properties, whichever attempt brings it, and the
+      # SDK of the last release finds the same version already there.
+      - name: Maven of the wrapper, tried four times
+        working-directory: sdks/java
+        run: |
+          for pause in 15 45 120 0; do
+            if ./mvnw --version; then exit 0; fi
+            sleep "$pause"
+          done
+          exit 1
       - name: the scenarios of the last release, played by its SDKs
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
@@ -504,6 +515,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # Maven Central refuses the wrapper's download now and then, and one refusal failed the whole job. The wrapper
+      # checks the file against the SHA-256 pinned in maven-wrapper.properties, whichever attempt brings it, and the
+      # SDK of the last release finds the same version already there.
+      - name: Maven of the wrapper, tried four times
+        working-directory: sdks/java
+        run: |
+          for pause in 15 45 120 0; do
+            if ./mvnw --version; then exit 0; fi
+            sleep "$pause"
+          done
+          exit 1
       # The unit tests of each SDK run offline against fakes; the commands are the ones in its README.
       # An SDK's unit tests run when its files changed; every SDK is prepared when a suite that plays them all is
       # selected (the conformance suite needs the six toolchains) and for a release.
