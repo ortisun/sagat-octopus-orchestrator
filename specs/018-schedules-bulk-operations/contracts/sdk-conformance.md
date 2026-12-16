@@ -73,3 +73,13 @@ scenario that waits on them without the setting would only time out.
 A scenario runs only against a server that implements its routes; a server that does not answers
 `NOT_FOUND` with reason `ROUTE_NOT_FOUND` (canonical `Error.details` rule), and the harness records the
 scenario as skipped with that evidence, never as passed.
+
+### Manual actions and clock skew
+
+The shared API fixture must synchronize its schedule clock to PostgreSQL before
+serving requests, as the control plane does. Both schedule management and firing
+use that clock. A trigger that starts a run records the admission time from the
+database. A later manual trigger skipped for overlap records its decision on the
+same time base. The recent actions in `schedules-operate` must show the skip first.
+Keep the returned order when comparing the six clients. Normalizing the timestamp
+strings must preserve which action started a run.

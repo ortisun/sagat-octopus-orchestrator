@@ -469,6 +469,12 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
     let signer =
         Signer::from_pkcs8(&Signer::generate_pkcs8().expect("a signing key")).expect("a signer");
     let script_key = signer.public_key();
+    // Keep the decision timestamps of skipped actions on the same clock as run admission.
+    let schedule_clock = sagat_infra_postgres::DatabaseClock::new(api_pool.clone(), SystemClock);
+    schedule_clock
+        .sync()
+        .await
+        .expect("synchronize the schedule clock");
     let mut governance = GovState::new(
         state.clone(),
         sagat_application::api_admission::ApiAdmissionService::new(executions.clone(), SystemClock),
@@ -493,7 +499,7 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
         sagat_application::schedules::ScheduleService::new(
             sagat_infra_postgres::PgScheduleStore::new(api_pool.clone()),
             sagat_infra_ir::schedule_calendar::SpecCalendar,
-            SystemClock,
+            schedule_clock.clone(),
             sagat_domain::schedules::Ceilings::default(),
         )
         .with_run_inputs(
@@ -505,7 +511,7 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
         sagat_application::schedule_firing::ScheduleFiring::new(
             sagat_infra_postgres::PgScheduleStore::new(api_pool.clone()),
             sagat_infra_ir::schedule_calendar::SpecCalendar,
-            SystemClock,
+            schedule_clock,
             sagat_infra_postgres::PgIdentityStore::new(api_pool.clone()),
             sagat_application::runs::RunService::new(
                 executions.clone(),
