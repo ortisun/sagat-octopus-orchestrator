@@ -527,3 +527,67 @@ fn a_second_round_after_contention_probes_once_per_lease_in_each_of_two_instance
         ))
     });
 }
+
+/// Model a rolling upgrade. The session is registered on a scoped engine and polls a
+/// root-only replica sharing its database. Only a transaction counts as a probe.
+fn mixed_version_poll(protocol: &str, wanted: u32, expected_fetched: u64) {
+    use sagat_application::{
+        clock::SystemClock,
+        entropy::SystemEntropy,
+        execution::Engine,
+        worker::{Capabilities, WorkerService, WorkerSettings},
+    };
+    use sagat_infra_ir::JsonEvaluator;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime");
+    let (telemetry, recorder) =
+        sagat_telemetry::Metrics::detached(std::time::Duration::from_secs(60));
+    metrics::with_local_recorder(&recorder, || {
+        runtime.block_on(async {
+        let w = world().await;
+        w.bind_everything(&w.worker).await;
+        let newer = WorkerService::new(
+            w.store.clone().with_scoped_worker_protocol(), SystemClock,
+            Engine::new(JsonEvaluator), SystemEntropy, WorkerSettings::default(),
+        );
+        let session = newer.register(&w.worker, "payments", "mixed-version", &Capabilities {
+            activities: vec!["act.a".to_owned()], languages: vec!["rust".to_owned()],
+            pools: Vec::new(), max_inflight: 8, protocol_version: protocol.to_owned(),
+        }).await.expect("register");
+        assert_eq!(session.accepted_protocol_version,protocol);
+        let workflow = one_activity(&w,"behind-compensation").await;
+        let source = w.start(workflow,&json!({})).await;
+        // The owner fixture builds nine older scoped candidates, each at a distinct path.
+        let copied = sqlx::query(
+            "INSERT INTO steps SELECT (jsonb_populate_record(NULL::steps, to_jsonb(s) || jsonb_build_object( \
+             'step_id', gen_random_uuid()::text, 'kind', 'COMPENSATION', 'node', 'a~c', \
+             'instance_path_nodes', jsonb_build_array('items'), \
+             'instance_path_indices', jsonb_build_array(i)))).* \
+             FROM steps s CROSS JOIN generate_series(0,8) AS i \
+             WHERE s.tenant_id=$1 AND s.run_id=$2 AND s.node='a' AND cardinality(s.instance_path_nodes)=0"
+        ).bind(w.admin.tenant_id().as_uuid()).bind(source.as_uuid()).execute(&w.db.pool).await.expect("copy scoped rows");
+        assert_eq!(copied.rows_affected(),9);
+        sqlx::query("UPDATE steps SET status='SUCCEEDED', routed=true WHERE tenant_id=$1 AND run_id=$2 AND cardinality(instance_path_nodes)=0")
+            .bind(w.admin.tenant_id().as_uuid()).bind(source.as_uuid()).execute(&w.db.pool).await.expect("hide source root");
+        let forward = w.start(workflow,&json!({})).await;
+        let tasks = w.workers.poll(&w.worker,session.worker_id,session.session_token.expose(),wanted,None).await.expect("older engine");
+        assert_eq!(tasks.len(),1);
+        assert_eq!(tasks[0].run_id,forward);
+        assert_eq!(claim_stage(&telemetry,"fetched"),expected_fetched);
+        assert_eq!(claim_stage(&telemetry,"probed"),1);
+        assert_eq!(claim_stage(&telemetry,"opened"),1);
+    })
+    });
+}
+
+#[test]
+fn a_minor_four_session_reaches_its_forward_work_behind_nine_scoped_compensations() {
+    mixed_version_poll("1.4", 1, 1);
+}
+
+#[test]
+fn probed_counts_only_a_begun_claim_transaction() {
+    mixed_version_poll("1.5", 3, 10);
+}
