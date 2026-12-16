@@ -133,7 +133,8 @@ never immediately requeues a committed lease: expiry/reaping and fencing remain 
 define two independent execution engine settings. Both default to off. Changing them requires
 restarting the engine. Neither changes the authority of a lease or any stored state.
 
-- `SAGAT_POLL_BOUND=true` stops a walk with eligible work left after eight contended probes.
+- `SAGAT_POLL_BOUND` is the number of consecutive contended probes before the walk
+  stops with eligible work left. Zero disables the bound. Use eight in the experiment.
   The poll makes one more scan excluding the runs it probed, ahead of each SQL limit. The second
   walk starts with a new count and the same turn. A lease resets the count. Refusals and errors
   leave the count alone. The capacity guard's ineligible sample comes last and never triggers a
@@ -144,6 +145,10 @@ restarting the engine. Neither changes the authority of a lease or any stored st
   share a decision for up to one second. At most 10,000 recent namespaces are retained.
 - Count `worker_poll_bounded_total` once per stopped poll, `worker_poll_refetched_total` once
   per second scan and `worker_poll_spread_total` once per poll using a nonzero process offset.
+  `worker_poll_statements_total` counts the two identity lookups per successful gRPC
+  authentication, each worker session statement and each candidate scan. It excludes transaction
+  control, the separate per-run claim and incomplete authentication attempts. Use
+  `pg_stat_statements` for the end-to-end cost including claims.
   These counters have no labels. Compare them with the fetched, probed, opened and leased stages
   of `worker_claim_candidates_total` before changing a deployment. Keep both settings off until
   the measurements required by success criteria 052-005 and 052-008 are available.

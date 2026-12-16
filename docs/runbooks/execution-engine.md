@@ -263,3 +263,16 @@ Reproduce the happy and failure cases with
 large REST upload to worker read, unused-object privacy, cross-scope refusal, schema rejection,
 concurrent duplicate start, audit rollback, deadline/version-independent replay, rerun/child reuse,
 inline body limits and expired staging cleanup.
+
+### Measuring worker contention
+
+Leave `SAGAT_POLL_BOUND=0` and `SAGAT_POLL_SPREAD=false` on normal deployments.
+In a test deployment try `SAGAT_POLL_BOUND=8` alone, then reset it to zero before
+trying `SAGAT_POLL_SPREAD=true`. The engine reads both settings on startup.
+The spread needs a heartbeat and a contended poll before it can affect the next round.
+
+Compare the rate of `worker_claim_candidates_total{stage="probed"}` with the rate
+of `worker_claim_candidates_total{stage="leased"}` over the same interval.
+An empty interval has no ratio. Check the number of scans and the time from ready
+to lease as well. Roll back by restoring the defaults and restarting the engine.
+Existing leases and versions stay valid. See [dispatch under contention](../architecture/execution-semantics.md#dispatch-under-contention).
