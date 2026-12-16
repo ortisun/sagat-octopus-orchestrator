@@ -6177,6 +6177,7 @@ dependencies = [
  "sagat-sandbox-runner",
  "sagat-scheduler",
  "sagat-telemetry",
+ "serde",
  "serde-saphyr",
  "serde_json",
  "sha2 0.11.1",
