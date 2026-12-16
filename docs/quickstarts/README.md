@@ -1,3 +1,11 @@
+---
+title: "Quickstart: a workflow running in minutes"
+type: index
+area: quickstarts
+date: 2026-10-11
+summary: "From nothing to a two-step workflow that runs, that you can watch in the Studio, and that you can serve with an SDK in your language."
+---
+
 # Quickstart: a workflow running in minutes
 
 From nothing to a two-step workflow that runs, that you can watch in the Studio, and that you can serve with an SDK

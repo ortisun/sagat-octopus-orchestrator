@@ -1,5 +1,5 @@
 # cargo-audit policy. Every ignore needs a written justification in
-# specs/001-platform-foundation/research.md and must be revisited when it can be removed.
+# docs/specs/001-platform-foundation/research.md and must be revisited when it can be removed.
 #
 # Every entry below was checked again on 2026-12-12 (research.md, gap G710) and says the date by
 # which it is looked at again; an entry past its date is a task, not a permission.

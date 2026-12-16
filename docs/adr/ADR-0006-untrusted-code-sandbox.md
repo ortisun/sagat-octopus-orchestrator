@@ -1,4 +1,13 @@
-# ADR-0006 — Scripts as untrusted execution
+---
+title: "Architecture decision 0006: Scripts as untrusted execution"
+type: decision
+area: architecture
+number: 0006
+status: accepted
+date: 2026-10-07
+---
+
+# Architecture decision 0006: Scripts as untrusted execution
 
 Status: **Accepted for initial design** | Date: 2026-10-07
 

@@ -1,28 +1,61 @@
 ---
 name: verify
-description: Run the pre-merge checklist (format, clippy, architecture, agent config, the right test suites, runtime-role sweep, contracts and generated files, per-SDK lints) and report real results. Use before declaring work done, before opening a pull request, or after merging branches.
-when_to_use: "done?; ready for PR; run the gates; verify the merge; what does CI check"
+description: Run the checklist that says a change is ready - formatting, lints, architecture rules, document check, the tests the change can affect, the same suites as the least-privilege database role, and the extra checks of contracts, SDKs, the Studio and migrations - and report what each command printed. Use before saying work is done, before opening a pull request, and on the merged tree after merging branches.
+when_to_use: "is it done; ready for a pull request; run the checks; verify the merge; what does CI check; run the gates"
 ---
 
-Evidence over assertion (AGENTS.md rules 12 and 17). Run what applies to the change, report each command with its real result, and stop at the first red to explain it. Use a private `CARGO_TARGET_DIR`, check `df -h`, and never run more than two heavy builds at once.
+# Verify a change
 
-## Always
-1. `cargo fmt --check`
-2. `cargo clippy --workspace --all-targets --locked -- -D warnings`
-3. `python3 scripts/check-architecture.py && python3 scripts/check-agent-config.py && python3 scripts/check-design-docs.py`
-4. The suites of every crate and feature you touched: `cargo test -p sagat-tests --test <kind>_<feature>`; also `integration_platform_foundation` (it holds the runtime-privilege audit) and `integration_security_multitenancy` when you touched SQL, permissions or an API.
-5. The same suites with `SAGAT_TEST_AS_RUNTIME_ROLE=1`. (Not `integration_scalability_ha`: it probes owner-only operations on purpose.)
+A result is reported only if it was seen. Run the checks, read what they print, and report
+each one. A check that could not run is reported as not run, with the reason.
 
-## When the change touches
-- **An API or contract** (`openapi.yaml`, `workflow.schema.json`, proto, AsyncAPI): `contract_developer_experience` (bless docs only after reading the diff), `contract_rest_*`, the baselines and compatibility tests, `cd frontend/apps/studio && npm run api && npm run check:api`, and the ajv check CI runs on `workflow.schema.json` (`--strict=false`). New operations need a body in the cross-tenant battery (`body_of`) and a marker (`x-planned` / `x-implemented`).
-- **A new error code or definition problem**: help in `apps/cli/src/diagnostics.rs` and a section in `docs/quickstarts/errors.md` with the same sentence; `cargo test -p sagat-cli`.
-- **An SDK or a scenario**: every SDK check in `sdks/AGENTS.md`, then the conformance scenarios without bless.
-- **The Studio**: `frontend/AGENTS.md`.
-- **A migration**: `/migration`.
-- **A decision** hard to reverse: `/adr`.
+## 1. Run what CI will run
 
-## Whole workspace
-`RUST_TEST_THREADS=2 cargo test --workspace --locked --no-fail-fast` runs every suite, and it is what a release runs in CI together with the lints and the other checks. A pull request runs in CI only the unit tests of the changed packages and of their dependents and the integration suites that were themselves changed (`python3 scripts/select-test-targets.py --base <sha>` prints which, and why), so nothing in CI covers the lints or a suite you did not touch: run the ones you affect yourself. A merge into `develop` starts no CI (OD-2026-11-05-1), so after you merge a stack, this checklist on the merged tree is the only check `develop` gets before a release. On this machine run it with the Docker daemon of the project (`DOCKER_HOST=unix://$HOME/.colima/sagat-remaining/docker.sock`) or failures will be environmental; say so rather than trusting or ignoring them.
+```sh
+scripts/verify.sh                  # the lints and tests CI selects for this branch against origin/develop
+scripts/verify.sh --runtime-role   # the same, and the suites again as the role sagat_app
+scripts/verify.sh --all            # everything a release runs (hours; only before a release or after merging a stack)
+scripts/verify.sh --no-tests       # formatting, lints and the two checkers
+```
 
-## Report
-List: command, result (counts), anything skipped and why, anything flaky and its cause. Tick a task in the design doc (or in `tasks.md` of a feature not yet converted) only for what the output proves.
+The script checks the free disk, builds into a target folder outside the repository, prints one
+line for each check and keeps a log of each. It does not stop at the first failure.
+
+The suites of `sagat-tests` start their own PostgreSQL in Docker. On a machine whose Docker
+daemon is shared or stopped they fail for that reason alone: say "not run, no Docker", never
+"passed" and never "flaky".
+
+## 2. Add what the change needs
+
+| The change touches | Also run |
+|---|---|
+| SQL, a permission or an HTTP operation | `integration_platform_foundation` (the privilege audit) and `integration_security_multitenancy`, both again with `SAGAT_TEST_AS_RUNTIME_ROLE=1` |
+| `contracts/` (OpenAPI, the worker protocol, the events, the schema of the workflow document) | `contract_developer_experience`, the `contract_rest_*` suites, `(cd frontend/apps/studio && npm run api && npm run check:api)`. A new operation needs a body in the cross-tenant battery and its marker. The pinned baseline of the OpenAPI document is never rewritten. |
+| A new error code | the help in `apps/cli/src/diagnostics.rs` and the section in `docs/quickstarts/errors.md`, same sentence; `cargo test -p sagat-cli` |
+| An SDK or a conformance scenario | every check in `sdks/AGENTS.md`, then the scenario without the switch that rewrites its golden file |
+| The Rust SDK's dependencies | its four lock files move together: the root, `sdks/rust`, its conformance crate and its consumer crate |
+| The Studio | `frontend/AGENTS.md` |
+| A migration | `/migration` |
+
+A golden or generated file is rewritten only after reading the diff; then the test runs again
+without the switch.
+
+## 3. When a check fails
+
+1.  Read the first error in its log, not the last line.
+2.  Reproduce it alone: `cargo test -p <package> --test <target> -- <test name> --exact --nocapture`.
+3.  A test that fails once in several runs has a cause: a race, a shared port, a full disk
+    (`ENOSPC` in the Docker machine: rerun only the names in the `failures:` block, in a fresh
+    process, and report both runs). Find it. Do not retry until green and do not delete it.
+4.  A build that hangs is killed by its process id (`pgrep -fl rustc`), never by pattern.
+
+## 4. Report
+
+For each check: the command, the result with its counts, and how long it took. Then what was
+not run and why, and anything that failed once and passed on a rerun, with its cause. Tick a
+step of the plan only for what this output proves.
+
+After merging more than one branch into `develop`, run the checklist on the merged tree: a
+merge into `develop` starts no CI, so this is the only check it gets before a release.
+
+When you finish, remove your target folder (`rm -rf "$CARGO_TARGET_DIR"`), and only yours.

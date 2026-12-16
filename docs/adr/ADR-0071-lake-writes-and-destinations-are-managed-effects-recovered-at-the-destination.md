@@ -1,39 +1,48 @@
-# ADR-0071: Lake writes and step-output destinations are managed effects recovered at the destination
+---
+title: "Architecture decision 0071: Lake writes and step-output destinations are managed effects recovered at the destination"
+type: decision
+area: architecture
+number: 0071
+status: accepted
+date: 2026-11-02
+---
+
+# Architecture decision 0071: Lake writes and step-output destinations are managed effects recovered at the destination
 
 **Status:** Accepted (2026-11-02)
 **Decided by:** agent proposal (2026-10-27, `/speckit-plan` of feature 035, revised after independent
 architecture and security reviews the same day); accepted by the owner on 2026-11-02 ("Aceitar
-(Recomendado)", `docs/owner-decisions.md`, 2026-11-02, item 1). The scope it serves is the owner's
-(`docs/owner-decisions.md`, 2026-10-27, items 1–11). Acceptance lets the code tasks of feature 035
+(Recomendado)", `docs/project/owner-decisions.md`, 2026-11-02, item 1). The scope it serves is the owner's
+(`docs/project/owner-decisions.md`, 2026-10-27, items 1–11). Acceptance lets the code tasks of feature 035
 start; it does not close the constitution-V conditions below, which still gate the end of increment I1.
 **Refines / supersedes:**
-- **Refines [ADR-0035](ADR-0035-database-connections-and-managed-execution.md):** new connection kinds;
+- **Refines [Architecture decision 0035](ADR-0035-database-connections-and-managed-execution.md):** new connection kinds;
   an egress ceiling on every kind; a second, profile-bound deployment of the managed executor;
   ClickHouse and object-storage writers.
-- **Refines [ADR-0013](ADR-0013-scripts-run-in-containers-the-control-plane-never-touches.md):** a
+- **Refines [Architecture decision 0013](ADR-0013-scripts-run-in-containers-the-control-plane-never-touches.md):** a
   `lake` container profile that runs pinned platform code (not tenant code), mounts an attempt
   directory and one Unix socket, and may open sockets only to that relay. The sandbox runner of a lake
   deployment serves only `lake` containers and may serve several tenants, since each attempt has its
   own container and UID; tenant-dedicated lake pools remain a deployment option (009 pools by trust
-  level). ADR-0013's request for evidence before a container gains a network path other than the
-  supervisor is met by T-isolation and SC-035-009 before this ADR is accepted.
-- **Refines [ADR-0010](ADR-0010-compensations-are-derived-steps.md):** a third derived node kind,
+  level). Architecture decision 0013's request for evidence before a container gains a network path other than the
+  supervisor is met by T-isolation and Success criterion 035-009 before this ADR is accepted.
+- **Refines [Architecture decision 0010](ADR-0010-compensations-are-derived-steps.md):** a third derived node kind,
   destinations, which, unlike compensation and reconciliation nodes, sit *in* the forward graph
   between the source and its successors; broker-stream destination nodes run no activity (the engine
   settles them); a reserved revert activity is admitted as a compensation.
-- **Refines [ADR-0025](ADR-0025-outbound-brokers-share-the-durable-delivery-pipeline.md):** targeted
+- **Refines [Architecture decision 0025](ADR-0025-outbound-brokers-share-the-durable-delivery-pipeline.md):** targeted
   `STEP_OUTPUT` deliveries on dedicated subscriptions, a payload by reference, and an outbox hint from
   the delivery worker's settle transaction.
-- **Refines [ADR-0036](ADR-0036-integrated-scoped-managed-and-classified-execution.md) decision 5:** the
+- **Refines [Architecture decision 0036](ADR-0036-integrated-scoped-managed-and-classified-execution.md) decision 5:** the
   permission catalog grows by one entry, `database:browse` (written as 48 to 49; develop held 52 on
-  2026-11-02, so 52 to 53, research.md D035-071).
-- **Refines ADR-0036 decision 6 and [ADR-0033](ADR-0033-payload-values-are-classified-per-field.md):**
+  2026-11-02, so 52 to 53, research.md Decision 035-071).
+- **Refines Architecture decision 0036 decision 6 and [Architecture decision 0033](ADR-0033-payload-values-are-classified-per-field.md):**
   `x-sagat-classification` annotations are accepted on the reserved `sagat.database.*` nodes, but only
   as egress annotations (never as disclosure carriers); and at egress, and only there, a written
   field's level is the stricter of the level inherited from its source and the annotated one. That is
   a bounded use of the source level, not general taint tracking; disclosure policies are unchanged.
 
-Leaves unchanged ADR-0036 decision 3 (root-only managed execution, applied to the new nodes). Extends the Delivery
+Leaves unchanged Architecture decision 0036 decision 3 (root-only managed execution, applied to the new nodes). Extends the Delivery
 Constraints' technology baseline with a platform-owned Python runtime confined to sandbox containers
 of the lake deployment.
 
@@ -87,7 +96,7 @@ Facts (035 `research.md`, Phase 0 and review round 1, checked 2026-10-27):
    lake runner over the authenticated relay socket, so credentials never transit the sandbox runner.
 3. **Egress.** The container's only route MUST be an authenticated Unix socket to a relay owned by
    the runner. The relay MUST allow only endpoints declared on the pinned connection (or derived from
-   its storage type and region), and MUST apply ADR-0035's destination policy to every resolved
+   its storage type and region), and MUST apply Architecture decision 0035's destination policy to every resolved
    address. The runtime MUST drop catalog-supplied configuration outside a closed allowlist, and MUST
    NOT use ambient credential chains.
 4. **Commits.** Every Iceberg commit MUST carry the step's effect key in the summary of each snapshot
@@ -98,7 +107,7 @@ Facts (035 `research.md`, Phase 0 and review round 1, checked 2026-10-27):
    as nodes `<source>~d.<name>` in the source's saga region, scheduled by the transaction that accepts
    the source's completion. Failure policies MUST NOT reopen a terminal step.
 6. **Broker streams.** Broker-stream destinations MUST take inline sources only. They MUST store
-   record data as run content and insert ADR-0025 delivery envelopes in that same transaction, and the
+   record data as run content and insert Architecture decision 0025 delivery envelopes in that same transaction, and the
    scheduler shard owner MUST settle them from the delivery rows.
 7. **Recovery rules.** Every destination kind MUST declare its recovery rule (lookup, constraint-backed
    key, effect-key object name with a records checksum, deduplication token with both windows proven,
@@ -125,7 +134,7 @@ Facts (035 `research.md`, Phase 0 and review round 1, checked 2026-10-27):
 5. **Destination writes as a side table drained by a new scheduler loop.** Avoids touching the graph,
    but needs its own leases, recovery, UI and readiness rules; derived nodes reuse all of them.
 6. **The delivery worker completing destination steps directly.** One transaction fewer, but it
-   bypasses the shard owner's fencing (ADR-0020) and widens what ADR-0025's delivery worker commits.
+   bypasses the shard owner's fencing (Architecture decision 0020) and widens what Architecture decision 0025's delivery worker commits.
 
 ## Consequences
 
@@ -153,11 +162,11 @@ profile. Connections and subscriptions of the new kinds stay as inert, paused re
 
 ## Evidence
 
-- 035 [spec](../../specs/035-iceberg-write-steps/spec.md).
-- [research](../../specs/035-iceberg-write-steps/research.md): D035-026..069, with sources and dates,
+- 035 [spec](../specs/035-iceberg-write-steps/spec.md).
+- [research](../specs/035-iceberg-write-steps/research.md): Decision 035-026..069, with sources and dates,
   and the review findings.
-- [plan](../../specs/035-iceberg-write-steps/plan.md): transaction boundaries and the failure matrix.
-- [contracts](../../specs/035-iceberg-write-steps/contracts/).
+- [plan](../specs/035-iceberg-write-steps/design.md): transaction boundaries and the failure matrix.
+- [contracts](../specs/035-iceberg-write-steps/contracts/).
 
-No measurement exists yet. The planned evidence is SC-035-003, SC-035-006, SC-035-009, SC-035-013 and
+No measurement exists yet. The planned evidence is Success criterion 035-003, Success criterion 035-006, Success criterion 035-009, Success criterion 035-013 and
 the T-isolation spike.

@@ -4,7 +4,7 @@
 
 use std::error::Error;
 
-const CONTRACTS: &str = "../../specs/001-platform-foundation/contracts";
+const CONTRACTS: &str = "../../contracts";
 
 fn main() -> Result<(), Box<dyn Error>> {
     let proto = format!("{CONTRACTS}/worker.proto");

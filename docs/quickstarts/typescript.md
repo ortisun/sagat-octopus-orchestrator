@@ -1,3 +1,11 @@
+---
+title: "TypeScript quickstart"
+type: tutorial
+area: quickstarts
+date: 2026-10-11
+summary: "The hello-world workflow (templates/hello-world: greeting.compose, then greeting.deliver) served and started with the TypeScript SDK, in one file."
+---
+
 # TypeScript quickstart
 
 The hello-world workflow ([`templates/hello-world`](../../templates/hello-world/workflow.json): `greeting.compose`, then

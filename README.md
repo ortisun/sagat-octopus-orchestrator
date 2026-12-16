@@ -14,7 +14,7 @@ connectors integrate external systems. External effects are **at-least-once**: u
 and reconciliation for operations such as payments.
 
 **Version:** [0.2.0](docs/releases/0.2.0.md). **License:** [MIT](LICENSE). **Implementation and validation status:**
-[requirement traceability](docs/traceability.md). This README documents the source checkout; it does
+[requirement traceability](docs/project/traceability.md). This README documents the source checkout; it does
 not assume that application images, CLI binaries or SDK packages have been published to a registry.
 Studio labels and project documentation are in English.
 
@@ -245,7 +245,7 @@ The [workflow runbook](docs/runbooks/workflow-primitives.md) documents the restr
 subsets for collections, loops, approval, switch, Query/Update and continuation chains. General
 nesting and large-workload acceptance remain pending; declaration limits are not production
 capacity guarantees. See [ADR-0040](docs/adr/ADR-0040-release-checkpoints-preserve-incomplete-feature-boundaries.md)
-and the [open feature tasks](specs/014-workflow-primitives/tasks.md). Runnable examples use the current API.
+and the [open feature tasks](docs/specs/014-workflow-primitives/plan.md). Runnable examples use the current API.
 
 ## Configure integrations
 
@@ -610,7 +610,7 @@ scripts/smoke-compose.sh
 ```
 
 It still needs available host ports. Stop a local stack first or assign unused ports through its
-`ENV_FILE`/exported settings. See [test strategy](docs/test-strategy.md),
+`ENV_FILE`/exported settings. See [test strategy](docs/contributing/testing.md),
 [SDK conformance](docs/runbooks/sdks.md) and the per-feature `quickstart.md` files for security,
 crash/recovery, broker, performance and disaster-recovery suites.
 
@@ -655,7 +655,7 @@ Further procedures: [control plane](docs/runbooks/control-plane.md),
 [security/governance](docs/runbooks/security-governance.md), [events](docs/runbooks/events.md),
 [Studio](docs/runbooks/studio.md), [alerts](docs/runbooks/alerts.md),
 [workflow primitives](docs/runbooks/workflow-primitives.md) and
-[SDK compatibility](docs/sdk-compatibility.md).
+[SDK compatibility](docs/reference/sdk-compatibility.md).
 
 ## Repository and operational scripts
 
@@ -673,19 +673,20 @@ infra/docker/                 Development Compose, Dockerfile, PostgreSQL initia
 infra/helm/                   Kubernetes chart and deployment values
 infra/observability/           Collector, Prometheus, Grafana and alert configuration
 infra/dr/                     Disaster-recovery drill and journal verification
-scripts/                      Repository validation and SDK packaging tools
-specs/NNN-slug/               Contracts, evidence and registers of each feature (and the spec, plan and tasks of features not yet converted)
-docs/designs/                 Design docs (EGM): plan, tasks and approval record of a feature or a cross-cutting change
-docs/                         Architecture, ADRs, engineering guide, references, quickstarts and runbooks
+scripts/                      Checks, test selection and SDK packaging tools
+contracts/                    The platform's wire contracts: OpenAPI, the worker protocol, the workflow schema, events
+docs/                         Quickstarts, guides, reference, runbooks, architecture, decisions and the project's state
+docs/specs/<number>-<name>/   One folder for each feature: its specification, design, plan, contracts and evidence
+docs/architecture/principles.md   The principles every change obeys
 .claude/                      Agent skills, read-only reviewer subagents, hooks and shared settings
 AGENTS.md, CLAUDE.md          Rules and commands for coding agents (CLAUDE.md imports AGENTS.md)
-docs/constitution.md          Architecture and delivery principles
 ```
 
 | Script | Purpose and side effects |
 |---|---|
+| `scripts/verify.sh` | Runs what a pull request's CI runs for the files a branch changed; builds in a private target folder |
 | `scripts/check-architecture.py` | Checks crate dependency/layer rules; uses Cargo metadata |
-| `scripts/check-agent-config.py` | Checks the agent instruction files, skills, subagents, hooks and ADR headers for size, links and consistency; read-only |
+| `scripts/check-docs.py` | Checks links, folder indexes and generated pages under `docs/`; `--write` regenerates the index of the features and the timeline |
 | `scripts/smoke-compose.sh` | Builds and tests an isolated Compose project; removes only its own project/volumes |
 | `scripts/package-sdks.sh` | Builds SDK distribution artifacts into `target/sdk-packages` by default; requires all packaging toolchains and an empty output directory; does not publish packages |
 | `tests/e2e/scalability-ha/kubernetes/run.sh` | Creates a disposable kind cluster and checks product/KEDA behavior |
@@ -709,7 +710,7 @@ engine is a privileged boundary and belongs on dedicated infrastructure. Publish
 mutate in place, and running workflows are not automatically migrated. Throughput numbers are
 measured workloads, not universal capacity guarantees.
 
-Current limitations and evidence belong in [traceability](docs/traceability.md), each feature's
+Current limitations and evidence belong in [traceability](docs/project/traceability.md), each feature's
 `research.md`/`quickstart.md`, and [performance reports](tests/performance/reports). In particular,
 a passing disposable cluster test does not establish production capacity or disaster recovery for
 your deployment. Validate backups, broker access, OIDC, worker behavior and network policy in your
@@ -719,7 +720,7 @@ Start with [architecture](docs/architecture/overview.md),
 [execution semantics](docs/architecture/execution-semantics.md), [ADRs](docs/adr) and
 [AGENTS.md](AGENTS.md). Contributions use **Gitflow** and **Conventional Commits**: work on feature or
 bugfix branches from `develop`, never commit directly to `main`/`develop`, and include real validation
-evidence. Read the [constitution](docs/constitution.md) and the active feature's design doc (or, for a feature not yet
-converted, its spec, plan and tasks) before implementation. Feature numbers are shared by every branch: take the next
-one from `python3 scripts/next-feature-id.py`. The design cycle is in [AGENTS.md](AGENTS.md).
-How the project uses specification-driven development, records architecture decisions and directs coding agents is in the [engineering guide](docs/engineering/README.md).
+evidence. Read the [principles](docs/architecture/principles.md) and the feature's specification, design and plan in
+`docs/specs/` before implementation. Feature numbers are shared by every branch: take the next one from
+`python3 scripts/next-feature-id.py`. How a feature is specified, how a page is written and how the project is
+tested are in [contributing](docs/contributing/README.md); the rules for coding agents are in [AGENTS.md](AGENTS.md).

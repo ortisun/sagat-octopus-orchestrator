@@ -1,246 +1,504 @@
-# Unreleased integration changes
+---
+title: "Changes since 0.2.0, not released yet"
+type: reference
+area: releases
+date: 2026-12-12
+summary: "What develop holds that 0.2.0 does not, checked against the code; it becomes the notes of 0.3.0."
+---
 
-These changes are on the project completion feature branch. This is not a published release.
-Final compatibility, fault, canary, performance and workspace gates remain in the feature tasks.
+# Changes since 0.2.0, not released yet
 
-## Security: a tenant's broker connection can no longer be led to the platform's own services (G76)
+This page lists what `develop` holds that the published 0.2.0 does not. It becomes the notes of 0.3.0 when that release
+is cut. It is not a release: 0.3.0 leaves only once the items in
+[what blocks the next release](../project/roadmap.md#what-blocks-the-next-release) are closed and the whole stack has
+passed on the release commit. No release gate has run on the code described here.
 
-- NATS connectors and NATS broker destinations now connect only to the addresses the egress check approved. The server
-  name is resolved once, the addresses are checked, and the client dials those addresses; it no longer looks the name up
-  a second time (where a changed DNS answer could point it at a private address nobody checked), and it no longer
-  follows the other servers a NATS server advertises (`connect_urls`), so a tenant's server cannot send the client to
-  the platform's broker. A server name that does not resolve is skipped when another one does; a refused one fails the
-  connection.
-- TLS to a tenant's NATS server is still verified against the configured host name, but **no SNI is sent** any more:
-  the NATS library takes the TLS name from the address it dials and offers no setting to change it. A tenant NATS
-  endpoint that routes connections by SNI no longer works.
-- NATS over TLS now trusts the Mozilla root bundle compiled into the engine (as Kafka and Redis already did) instead of
-  the operating system's store. A tenant NATS server with a certificate from a private authority added to the engine's
-  image no longer verifies. The library still reads the operating system's store on every TLS connection and fails the
-  connection if reading it reports an error, although it no longer trusts it.
-- A running NATS consumer is checked again through the egress guard on its reconnections (at most once a second, however
-  often it reconnects) and every minute. The addresses it is connected to are judged again as they are, without a DNS
-  lookup, against the namespace's current policy and the platform's addresses; then its server names are resolved
-  again. It stops, and the supervisor starts it again with its usual pause, when the policy no longer allows its server
-  names or an address it dialled, or when a server now resolves elsewhere. A server name that stops resolving is not by
-  itself a reason to stop, since the addresses in use are still judged. A consumer whose connection is lost and cannot be had again within ten attempts also stops: about
-  a second against an address that refuses connections, up to about a minute against one that drops them (each attempt
-  may wait the five-second connection timeout).
-- The broker guard refuses the platform's own services whatever a namespace's egress policy allows: the database
-  (including a host given as `?host=` or `?hostaddr=`), the internal NATS or Redis transport, the OpenBao secret store,
-  the object store endpoint and the telemetry collector the engine is configured with. They are refused by host name,
-  by literal address (also written inside an IPv6 address, as NAT64 or 6to4), and by every address their names last
-  resolved to. The names are looked up every 30 seconds in the background, and each answer replaces the previous one; a
-  slow lookup holds no delivery. This applies to NATS and Kafka connectors and to NATS, Kafka and Redis broker
-  destinations. A refusal is audited as `egress.denied` with the code `NOT_ALLOWLISTED`.
-- **Until every one of those names has resolved once** (up to three seconds at startup, and for as long as a name has
-  never resolved), a broker connection to an address that is not public is refused as a retryable network failure,
-  because it may be one of the platform's: deliveries are retried and consumers start again later. A name that resolved
-  once and later fails keeps its last answer, which stays refused. A misconfigured platform host name that never
-  resolves therefore stops every connection to private addresses: the engine logs the host and sets the gauge
-  `connector_guard_platform_hosts_unresolved`; fix the configuration.
-- A public endpoint the platform shares with other services (a hosted object store, a hosted telemetry collector)
-  refuses every tenant broker that resolves to the same address, for as long as the platform is configured with it.
-- The addresses of RFC 8215's local-use NAT64 prefix `64:ff9b:1::/48` are never reached, whatever a policy allows. An
-  IPv6 policy rule written for an IPv4 range, such as `::ffff:10.0.0.0/104`, covers nothing: an IPv4 address carried in
-  an IPv6 one is judged as IPv4, so write the IPv4 rule (`10.0.0.0/8`).
-- What remains: addresses the engine is not configured with (the other members of the platform's NATS cluster, a pod
-  address behind a service) are not known to the guard. A Kafka client still resolves its bootstrap names again and
-  connects to the brokers the cluster advertises, which nobody checks. SQS destinations are checked by name only: the
-  HTTP client then resolves the queue host again under the namespace policy, which does not know the platform's
-  addresses, and SQS connectors and webhooks use that HTTP client alone. Restrict the network of the engine as well.
+Every statement below was checked against the code of `develop` at `66d051725` on 2026-12-12.
 
-## Workers: leases no host received are withdrawn (feature 006, ADR-0098)
+## At a glance
 
-- A lease the engine committed and never handed to a host goes back to `READY` with its attempt unspent, recorded as the new
-  journal event `step.lease_withdrawn`, once the operator records the requirement `lease-withdrawal-v1` with the new
-  generic command `control-plane capability-activate lease-withdrawal-v1 --operator NAME --expect-live N` (owner role).
-  Until then nothing changes. The requirement cannot be removed once a journal holds the event; `SAGAT_LEASE_WITHDRAWAL=off`
-  on an engine stops new withdrawals. `docs/runbooks/lease-withdrawal.md`.
-- Migration `20270208000200_lease_withdrawal_floor` builds a partial index on `run_events` under a SHARE lock (journal
-  writes wait for it); on a large journal build it `CONCURRENTLY` first (the recipe is in the runbook, "Before upgrading").
-- The six SDKs hand a lease they will not run back with `TASK_NOT_STARTED` only on a session of worker protocol 1.8 or
-  later; below it, as before, the lease lapses. A handler that raises `TASK_NOT_STARTED` is reported as `WORKER_ERROR`.
-- A release that carries this without its follow-up (the requests of ADR-0099, decision D006-090) cannot be the build a
-  protocol 1.8 build rolls back to (gap G006-032).
+| Area | State | Switch and its default |
+|---|---|---|
+| Uncertain external effects wait for a person (feature 037) | on, **breaking** | none |
+| Every run input is checked against its schema (design 043) | on, **breaking** | `SAGAT_RUN_INPUT_VALIDATION=enforce` |
+| Every control plane and engine registers in the instance registry before it serves (feature 018) | on, **breaking** | none |
+| Capability calls refused while the instance registry is silent (feature 006) | on, **breaking** | none |
+| Tenant broker connections pinned to checked addresses (NATS, Kafka and Redis) | on, **breaking** for NATS SNI, private certificate authorities and Kafka advertised brokers | none |
+| Schedules (feature 018) | on | `SAGAT_SCHEDULES_ENABLED=true` |
+| Automatic handover of the cron triggers (feature 018) | on | `SAGAT_SCHEDULES_AUTO_HANDOVER=true`, Helm `schedules.autoHandover.enabled: true` |
+| Business ids, start delay, signal-with-start and update-with-start (feature 018) | on | none |
+| Reset of a run to a point (feature 018) | routes served | reapply `SAGAT_RESET_REAPPLY_ENABLED=false`, cancel of an open source `SAGAT_RESET_CANCEL_SOURCE_ENABLED=false` |
+| Batch operations (feature 018) | off | `SAGAT_BATCHES_ENABLED=false` on the control plane (routes) and the engine (jobs) |
+| Root collections and loops (feature 014) | on | none |
+| Collection operators (design 042) | off | `SAGAT_COLLECTION_OPERATORS_ENABLED=false` |
+| Redis Streams as the hint transport (feature 033) | opt-in | `SAGAT_EVENT_TRANSPORT` (NATS when unset and `SAGAT_NATS_URL` is set); Redis callbacks `SAGAT_REDIS_CALLBACKS_ENABLED=false` |
+| Rust SDK (feature 034) | new package | none |
+| Lake and Iceberg connections (feature 035) | off | `SAGAT_LAKE_ENABLED=false` |
+| Step logs (design 041) | storage built, off; protocol 1.7 not offered | `SAGAT_STEP_LOGS_ENABLED=false` |
+| Withdrawal of leases no host received (feature 006) | dormant until an operator activates it | `SAGAT_LEASE_WITHDRAWAL=on` |
+| Claim and transition cost (design 038) | on, internal | none |
 
-## Breaking: every run input is checked against its version's schema (design 043)
+The server still offers worker protocol 1.6, as 0.2.0 did. The six SDKs offer 1.5 by default.
 
-From 0.3.0 the input of every run is checked against the `inputSchema` of the version the run pins, before the run is
-created (ADR-0090, OD-2026-11-14-2). An input the schema refuses is `422 VALIDATION_FAILED` with `details.reason`
-`RUN_INPUT_INVALID`, `details.field` and `details.rule`, where it used to be accepted. The six SDKs expose `field` and
-`rule` beside `reason`, and the CLI and the Studio show them.
+## Breaking changes
+
+1. **Uncertain external effects wait for a person** (feature 037).
+   [Details](#uncertain-external-effects-wait-for-a-person-feature-037).
+2. **A run input the schema of its version refuses is `422`**, where it used to be accepted (design 043).
+   [Details](#every-run-input-is-checked-against-its-schema-design-043).
+3. **Every control plane and engine registers in an instance registry and serves only while it lets it**; secrets,
+   database credentials and blobs are refused while an engine's heartbeats are late (features 018 and 006).
+   [Details](#the-instance-registry-features-018-and-006).
+4. **Schedules are on, and the cron triggers are handed over automatically.** `helm upgrade` with the values of 0.2
+   fails at render until the handover job has its Secret or is switched off.
+   [Details](#the-cron-triggers-are-handed-over-automatically-feature-018-architecture-decision-0091).
+5. **NATS connections of a tenant send no SNI and trust only the Mozilla roots.**
+   [Details](#security-a-tenants-broker-connection-can-no-longer-be-led-to-the-platforms-own-services).
+6. **A namespace's egress policy must allow every broker its Kafka cluster advertises**, not only the bootstrap hosts,
+   and a Kafka cluster can no longer be reached at an IPv6 literal.
+   [Details](#security-a-tenants-broker-connection-can-no-longer-be-led-to-the-platforms-own-services).
+7. **`helm upgrade` fails at render when `nats.url` is set without `nats.credentialsSecret`**: the platform's broker
+   must take only clients with credentials. [Details](#security-a-tenants-broker-connection-can-no-longer-be-led-to-the-platforms-own-services).
+
+No REST path was removed. 26 were added; 5 of them are only planned in the contract and not served (the step-log
+routes of design 041 and the catalog browse of feature 035).
+
+## Uncertain external effects wait for a person (feature 037)
+
+New decisions follow principle III. Journals written by 0.1 and 0.2 still replay unchanged, and in-flight runs continue
+after an in-place upgrade. Only what the engine decides from now on changes:
+
+- An attempt whose outcome is unknown (lost lease, `ATTEMPT_TIMEOUT`, `OUTCOME_UNKNOWN`) waits for review in **any**
+  activity. `highRisk` no longer changes this.
+- A lookup that answers `not_applied` no longer retries the original. The step waits with `RECONCILIATION_NOT_FINAL`
+  until a person settles it.
+- `RETRY_STEP` on a step whose outcome is unknown returns `409` with `details.reason` `OUTCOME_UNRESOLVED` for every
+  role, administrators included. Use `RESOLVE_STEP` after checking with the provider.
+- A compensation is planned only for an effect that succeeded. Defensive compensation of an unknown effect is gone.
+- Cancellation and deadlines keep a pending review instead of giving it up. `COMPENSATION_FAILED` waits for independent
+  compensations to settle.
+- A successful scoped report whose output cannot be stored is kept as `STORAGE_QUOTA_EXCEEDED` instead of
+  `RUN_DATA_LIMIT`.
+
+A worker stopped before its in-flight activities end now creates review items. Drain workers before a restart
+([scaling runbook](../runbooks/scaling.md#draining-workers-before-a-restart)). Provider qualification for uncertain
+effects is not built. See [sagas](../runbooks/sagas.md) and
+[Architecture decision 0076](../adr/ADR-0076-compensation-failure-and-uncertain-effects.md).
+
+## Every run input is checked against its schema (design 043)
+
+The input of every run is checked against the `inputSchema` of the version the run pins, before the run is created
+([Architecture decision 0090](../adr/ADR-0090-every-run-input-is-checked-against-its-pinned-version-schema-before-the-run-is-created.md),
+Owner decision 2026-11-14-2). An input the schema refuses is `422 VALIDATION_FAILED` with `details.reason`
+`RUN_INPUT_INVALID`, `details.field` and `details.rule`. The six SDKs expose `field` and `rule` beside `reason`, and the
+CLI and the Studio show them.
 
 - An `inputSchema` must stay within a documented subset of JSON Schema. A schema outside it refuses every start of its
   version (`RUN_INPUT_SCHEMA_UNUSABLE`), and publication refuses a new one in `enforce` mode. Run
   `control-plane input-schema-inventory` before the upgrade to list the versions at risk; a superseded version that
-  nothing starts any more is only counted, and `--all` lists it too. A document whose schema cannot be pre-checked now
+  nothing starts any more is only counted, and `--all` lists it too. A document whose schema cannot be checked in time
   (the validator's four permits busy for 5 s) is answered a retryable `503`.
 - **Runs in progress can fail** at the step that creates a child (`CHILD_INPUT_INVALID`) or continues
-  (`CONTINUATION_INPUT_INVALID`) when that new run's input does not match its version's schema (OD-2026-11-14-9, an
-  accepted deviation from constitution principle IV).
+  (`CONTINUATION_INPUT_INVALID`) when that new run's input does not match its version's schema (Owner decision
+  2026-11-14-9, an accepted deviation from principle IV).
 - Triggers on a version whose schema describes a manual input rather than the event envelope `{event, data}` stop
   starting runs: each refused event is a delivery without a run and an audit record `run.input_refused`.
 - Schedule actions whose input the target version refuses are recorded `INPUT_INVALID`, are not retried, and pause the
   schedule when `pauseOnFailure` is set; trigger-now answers `422`.
-- `SAGAT_RUN_INPUT_VALIDATION=report` admits refused inputs while callers are fixed; set it in every manifest **before
-  migrating**, then go back to `enforce` and record the requirement `run-input-validation-v1`. The
-  [runbook](../runbooks/run-input-validation.md) has the steps.
+- `SAGAT_RUN_INPUT_VALIDATION=report` admits refused inputs while callers are fixed. Set it in every manifest **before
+  migrating**, then go back to `enforce`. A control plane or engine lists the capability `run-input-validation-v1` only
+  in `enforce`. Once every one does, record the requirement with
+  `control-plane capability-activate run-input-validation-v1 --operator NAME --expect-live N`: from then on a process
+  started in `report` keeps its gate closed. A 0.2.x binary does not register and is not stopped by it, so stop every
+  one first. The [runbook](../runbooks/run-input-validation.md) has the steps.
 
-## Breaking: uncertain external effects wait for a person (feature 037)
+## The instance registry (features 018 and 006)
 
-New decisions follow Constitution 2.0.0, principle III. Journals written by v0.1 and v0.2 still
-replay unchanged, and in-flight runs continue after an in-place upgrade. Only what the engine
-decides from now on changes:
+Every control plane and engine now registers in the instance registry (migration `20270113000000_instance_registry`)
+before it serves, announces what its binary can do, and beats every 10 seconds. It serves only while its gate is open:
 
-- An attempt whose outcome is unknown (lost lease, `ATTEMPT_TIMEOUT`, `OUTCOME_UNKNOWN`) waits for
-  review in **any** activity. `highRisk` no longer changes this behavior.
-- A lookup that answers `not_applied` no longer retries the original. The step waits with
-  `RECONCILIATION_NOT_FINAL` until a person settles it.
-- `RETRY_STEP` on a step whose outcome is unknown returns 409 with `details.reason`
-  `OUTCOME_UNRESOLVED` for every role, administrators included. Use `RESOLVE_STEP` after checking
-  with the provider.
-- A compensation is planned only for an effect that succeeded. Defensive compensation of an
-  unknown effect is gone; provider qualification for it is future work (US04).
-- Cancellation and deadlines keep a pending review instead of giving it up.
-  `COMPENSATION_FAILED` waits for independent compensations to settle.
-- A successful scoped report whose output cannot be stored is kept as `STORAGE_QUOTA_EXCEEDED`
-  instead of `RUN_DATA_LIMIT`.
+- If the registry cannot be reached at start, or refuses the process, the process does not serve and asks again every
+  second.
+- While the gate is closed, every REST call but the liveness probe is `503`, with `details.reason`
+  `BINARY_CAPABILITY_MISSING` when the platform requires a capability this binary lacks. `/ready` fails while the gate
+  is closed, and also when the last successful beat is more than 30 seconds old. Point readiness alerts at this.
+- A heartbeat that fails because the database cannot be reached keeps the process serving. Any other failure that
+  lasts longer than 30 seconds (a lock or statement timeout, a permission or function error) closes the gate until a
+  beat succeeds.
 
-Workers that are stopped before their in-flight activities end now create review items. Drain
-workers before a restart ([scaling runbook](../runbooks/scaling.md#draining-workers-before-a-restart)).
+See [the instance registry runbook](../runbooks/instance-registry.md).
 
-## Schedules are on by default (feature 018, OD-2026-11-13-8)
+### Capability calls stop while the registry is silent (feature 006)
 
-`SAGAT_SCHEDULES_ENABLED` now defaults to `true` in the control plane and the engine (and in the development stack and the Helm chart, value
-`schedules.enabled`): a deployment that sets nothing serves the schedule routes and runs the schedule pass. Upgrade in this order: migrate, then
-the execution engines, then the control planes (OD-2026-11-14-3). **An explicit `SAGAT_SCHEDULES_ENABLED=false` kept from 0.2 keeps schedules off**,
-and after the handover of the cron triggers such an engine is refused at registration: remove the line, or keep it on purpose
-([schedules runbook](../runbooks/schedules.md#2-turning-it-on-and-off)). Batch operations and the two reset switches stay off by default.
+An engine now serves `ResolveSecrets`, `ResolveDatabase`, `ReadBlob` and `WriteBlob` only while its last successful
+heartbeat to the instance registry, or its registration, started at most 25 seconds ago. Past that, and from the start
+of the process until its first beat is decided, those calls are answered gRPC `UNAVAILABLE` with
+`x-sagat-error: REGISTRY_SILENT` and `retry-after-ms: 1000`; claims, heartbeats and reports keep flowing while the
+gate is open. A beat made while an operator's change of requirements is in progress does not renew the window. The refusals
+are counted in `worker_capability_calls_refused_total{method, reason="REGISTRY_SILENT"}`.
 
-## The cron triggers are handed over automatically after a deployment (feature 018, ADR-0091, D2248)
+There is no switch. A worker whose first task needs a secret right after an engine starts can meet the refusal. None
+of the six SDKs names this reason, so it reaches the handler as an ordinary `UNAVAILABLE`. See
+[the instance registry runbook](../runbooks/instance-registry.md#3-while-it-runs).
 
-**The handover of the cron triggers from the legacy cron pass to the schedule pass is automatic.** A one-shot job of the deployment (the compose
-service `schedule-trigger-handover`, the Helm Job `<release>-schedule-trigger-handover-<revision>`) runs `control-plane schedule-trigger-handover
---auto` as the narrow role `sagat_handover` and hands over once the database finds, in three rounds 15 s apart and no sooner than ten minutes after
-the job began, that every engine seen in the last ten minutes lists `schedules-v1`, the live engines hold still (at least `--min-live`), no engine
-below 0.3.0 is seen in the scheduler memberships, the reconciliation made no trigger schedule in the last ten minutes, a control plane is live and no
-cron trigger lacks its schedule ([schedules runbook](../runbooks/schedules.md#62-the-handover-step-by-step)).
+## Security: a tenant's broker connection can no longer be led to the platform's own services
 
-- **How to see that it happened:** `trigger_schedule_handover_mode{mode="AUTOMATIC"}` is 1 in every engine; the log line `the cron triggers were
-  handed over to the schedule pass` (mode, epoch, engines, the count of tenants); `SELECT state, changed_mode, changed_at FROM
-  schedule_trigger_handover`; every tenant that had a cron trigger has the audit record `schedule.trigger_handover`. While it waits,
-  `trigger_schedule_handover_blocked{reason}` says why ([6.3](../runbooks/schedules.md#63-why-a-handover-is-blocked)).
-- **It is one-way:** there is no command back, the schema `down` refuses once it happened, and no engine below 0.3.0 may run after it (it would
-  ignore a pause).
-- **What to do:** give `migrate` `SAGAT_HANDOVER_PASSWORD` (it creates and grants `sagat_handover` at every run and sets its login from a SCRAM
-  verifier while the state is `LEGACY`), or create the login once; in Helm put `DATABASE_URL` (without the password) and `SAGAT_HANDOVER_PASSWORD`
-  in the Secret `schedules.autoHandover.databaseSecret`. After the handover retire the role (`--retire-role`, `schedules.autoHandover.retireRole`,
-  `SAGAT_HANDOVER_RETIRE_ROLE`, or `ALTER ROLE sagat_handover NOLOGIN PASSWORD NULL`), **then switch the job off
-  (`schedules.autoHandover.enabled: false`, `SAGAT_SCHEDULES_AUTO_HANDOVER=false`)**, and only then delete the Secret: a later release would
-  otherwise run a job that cannot log in. Give `migrate` `SAGAT_HANDOVER_MIN_LIVE` (the engine's replicas or the autoscaler's minimum), the
-  floor the job counts live engines with.
-- **`helm upgrade` with the values of 0.2 fails at render** until `schedules.autoHandover.databaseSecret` names the Secret or the job is
-  switched off: the job is on by default and the chart requires its Secret (fail-closed; architecture review of 2026-11-15, m6). A role
-  that may create in a schema is refused its grants and its login: on a database first made before PostgreSQL 15 run
-  `REVOKE CREATE ON SCHEMA public FROM PUBLIC` first (security review of 2026-11-15). The schema `down` of the release leaves the role's
-  login to you (`ALTER ROLE sagat_handover NOLOGIN PASSWORD NULL`, D2306).
-- **To keep it manual:** `schedules.autoHandover.enabled: false` (or `schedules.autoHandover: false`) in Helm, `SAGAT_SCHEDULES_AUTO_HANDOVER=false`
-  in compose; then hand over with `--apply` as before.
-- **What is accepted:** an engine binary below the registry release that never registers keeps its legacy pass and ignores a pause (G2005); a
-  control plane below 0.3.0 that publishes after the handover loses that trigger's first ticks until the reconciliation plans it (G2020); a backfill
-  over ticks the legacy pass started more than seven days ago starts a second run (G2021). **An engine with `SAGAT_SCHEDULES_ENABLED=false` holds the
-  handover** (it lists no `schedules-v1`).
+This closes Gap 76 of feature 004 for NATS and Kafka (see "What remains" below for what it does not cover).
+
+- NATS connectors and NATS broker destinations now connect only to the addresses the egress check approved. The server
+  name is resolved once, the addresses are checked, and the client dials those addresses. It no longer looks the name
+  up a second time, where a changed DNS answer could point it at an address nobody checked. It no longer follows the
+  other servers a NATS server advertises (`connect_urls`), so a tenant's server cannot send the client to the
+  platform's broker. A server name that does not resolve is skipped when another one does; a refused one fails the
+  connection.
+- TLS to a tenant's NATS server is still verified against the configured host name, but **no SNI is sent**: the NATS
+  library takes the TLS name from the address it dials and offers no setting to change it. A tenant NATS endpoint that
+  routes connections by SNI no longer works.
+- NATS over TLS now trusts the Mozilla root bundle compiled into the engine, as Kafka and Redis already did, instead of
+  the operating system's store. A tenant NATS server with a certificate from a private authority added to the engine's
+  image no longer verifies. The library still reads the operating system's store on every TLS connection and fails the
+  connection if reading it reports an error, although it no longer trusts it.
+- A running NATS consumer is checked again on its reconnections (at most once a second) and every minute. The addresses
+  it is connected to are judged again, without a DNS lookup, against the namespace's current policy and the platform's
+  addresses; then its server names are resolved again. It stops, and the supervisor starts it again with its usual
+  pause, when the policy no longer allows its server names or an address it dialled, or when a server now resolves
+  elsewhere. A consumer whose connection is lost and cannot be had again within ten attempts also stops.
+- The broker guard refuses the platform's own services whatever a namespace's egress policy allows: the database
+  (including a host given as `?host=` or `?hostaddr=`), the internal NATS or Redis transport, the OpenBao secret store,
+  the object store endpoint and the telemetry collector the engine is configured with. They are refused by host name,
+  by literal address (also written inside an IPv6 address, as NAT64 or 6to4), and by every address their names last
+  resolved to. The names are looked up every 30 seconds in the background. This applies to NATS and Kafka connectors
+  and to NATS, Kafka and Redis broker destinations. A refusal is audited as `egress.denied` with the code
+  `NOT_ALLOWLISTED`.
+- **Until every one of those names has resolved once**, a broker connection to an address that is not public is
+  refused as a retryable network failure, because it may be one of the platform's. A misconfigured platform host name
+  that never resolves therefore stops every connection to private addresses: the engine logs the host and sets the
+  gauge `connector_guard_platform_hosts_unresolved`.
+- A public endpoint the platform shares with other services (a hosted object store, a hosted telemetry collector)
+  refuses every tenant broker that resolves to the same address.
+- The addresses of the local-use NAT64 prefix `64:ff9b:1::/48` (RFC 8215) are never reached. An IPv6 policy rule
+  written for an IPv4 range, such as `::ffff:10.0.0.0/104`, covers nothing: write the IPv4 rule (`10.0.0.0/8`).
+- **Every Kafka connection is judged** (Architecture decision 0157). Kafka connectors and Kafka broker destinations
+  connect through a relay inside the engine. It judges each broker the client asks for, the bootstrap servers and every
+  broker the cluster advertises, and dials only the addresses the guard approved, with no second lookup.
+  - **The policy must allow every advertised broker.** A namespace's egress policy must now allow every broker the
+    cluster advertises, by name or by address, and not only the bootstrap hosts. A cluster that advertises a host
+    outside the policy stops working after the upgrade.
+  - **A refusal stops the client.** A consumer stops with "the egress policy of the namespace does not allow a broker
+    the Kafka cluster advertises", and a publish fails as denied.
+  - **Open connections are judged again every minute.** A policy that narrows takes effect within a minute, and a
+    connection idle for five minutes is closed.
+  - **No IPv6 literals.** A Kafka cluster can no longer be reached at an IPv6 literal, whether bootstrap or advertised:
+    use names.
+  - **A new counter.** Refusals are counted by `connector_relay_refusals_total{kind="KAFKA", when}`.
+- **DNS lookups of broker names are bounded.** For every broker kind, a DNS answer for a broker's name that takes
+  longer than 10 seconds is a retryable network failure.
+- **The chart requires NATS credentials.** It refuses to render when `nats.url` is set without
+  `nats.credentialsSecret` (a Secret with the key `nats.creds`), because the platform's own broker must take only
+  clients with credentials. Create the Secret and set the value before `helm upgrade`; a deployment without NATS
+  (`nats.url` empty) is not affected.
+- What remains:
+  - Addresses the engine is not configured with (the other members of the platform's NATS cluster, a pod behind a
+    service) are not known to the guard.
+  - SQS destinations are checked by name only.
+  - A Kafka broker that never answers is retried with no end, as before.
+
+  Restrict the network of the engine as well. See [the events runbook](../runbooks/events.md).
+
+## Schedules are on by default (feature 018, Owner decision 2026-11-13-8)
+
+Schedules are namespace resources. They can be created, revised, deleted, paused, resumed, triggered on demand and
+backfilled under overlap and catch-up policies, and runs record which schedule started them.
+
+`SAGAT_SCHEDULES_ENABLED` defaults to `true` in the control plane and the engine, in the development stack and in the
+Helm chart (value `schedules.enabled`). A deployment that sets nothing serves the schedule routes and runs the schedule
+pass. **An explicit `SAGAT_SCHEDULES_ENABLED=false` keeps schedules off**, and after the handover of the cron triggers
+such an engine is refused at registration: remove the line, or keep it on purpose
+([schedules runbook](../runbooks/schedules.md#2-turning-it-on-and-off)).
+
+## The cron triggers are handed over automatically (feature 018, Architecture decision 0091)
+
+The handover of the cron triggers from the legacy cron pass to the schedule pass is automatic
+([Architecture decision 0091](../adr/ADR-0091-a-one-shot-job-hands-the-cron-triggers-over-after-a-deployment.md),
+Decision 2248). A one-shot job of the deployment (the compose service `schedule-trigger-handover`, the Helm Job named
+`<release>-schedule-trigger-handover-<revision>` cut to 52 characters and followed by `-` and 10 hexadecimal digits) runs `control-plane schedule-trigger-handover --auto` as the narrow
+role `sagat_handover`. It hands over once the database finds, in three rounds 15 s apart and no sooner than ten minutes
+after the job began, that:
+
+- every engine seen in the last ten minutes lists `schedules-v1`;
+- the live engines hold still, and there are at least `--min-live` of them;
+- no engine below 0.3.0 is seen in the scheduler memberships;
+- the reconciliation made no trigger schedule in the last ten minutes;
+- a control plane is live;
+- no cron trigger lacks its schedule.
+
+The steps are in [the schedules runbook](../runbooks/schedules.md#62-the-handover-step-by-step).
+
+- **How to see that it happened:** `trigger_schedule_handover_mode{mode="AUTOMATIC"}` is 1 in every engine; the log
+  line `the cron triggers were handed over to the schedule pass`; `SELECT state, changed_mode, changed_at FROM
+  schedule_trigger_handover`; every tenant that had a cron trigger has the audit record `schedule.trigger_handover`.
+  While it waits, `trigger_schedule_handover_blocked{reason}` says why
+  ([6.3](../runbooks/schedules.md#63-why-a-handover-is-blocked)).
+- **It is one-way:** there is no command back, the schema `down` refuses once it happened, and no engine below 0.3.0
+  may run after it, because it would ignore a pause.
+- **What to do:** give `migrate` `SAGAT_HANDOVER_PASSWORD` (it creates and grants `sagat_handover` at every run and sets
+  its login from a SCRAM verifier while the state is `LEGACY`), or create the login once. In Helm put `DATABASE_URL`
+  (without the password) and `SAGAT_HANDOVER_PASSWORD` in the Secret `schedules.autoHandover.databaseSecret`. Give
+  `migrate` `SAGAT_HANDOVER_MIN_LIVE` (the engine's replicas or the autoscaler's minimum). After the handover, retire
+  the role (`--retire-role`, `schedules.autoHandover.retireRole`, `SAGAT_HANDOVER_RETIRE_ROLE`, or
+  `ALTER ROLE sagat_handover NOLOGIN PASSWORD NULL`), **then switch the job off**, and only then delete the Secret: a
+  later release would otherwise run a job that cannot log in.
+- **`helm upgrade` with the values of 0.2 fails at render** with `schedules.autoHandover.databaseSecret is required
+  while the automatic handover is on` until that value names the Secret or the job is switched off. A role that may
+  create in a schema is refused its grants and its login: on a database first made before PostgreSQL 15 run
+  `REVOKE CREATE ON SCHEMA public FROM PUBLIC` first. The schema `down` leaves the role's login to you (Decision 2306).
+- **To keep it manual:** `schedules.autoHandover.enabled: false` in Helm, `SAGAT_SCHEDULES_AUTO_HANDOVER=false` in
+  compose; then hand over with `--apply`.
+- **What is accepted:** an engine binary below the registry release that never registers keeps its legacy pass and
+  ignores a pause (Gap 2005). A control plane below 0.3.0 that publishes after the handover loses that trigger's first
+  ticks until the reconciliation plans it (Gap 2020). A backfill over ticks the legacy pass started more than seven days
+  ago starts a second run (Gap 2021). **An engine with `SAGAT_SCHEDULES_ENABLED=false` holds the handover**, because it
+  lists no `schedules-v1`.
 
 ## Schedules: the business-id prefix of an action (feature 018)
 
-An action of a schedule may name a business-id prefix with a conflict and a reuse policy; each run it starts is bound to `<prefix>-<nominal time>`, and a
-held id is the recorded decision of the time (`BUSINESS_ID_CONFLICT`, or `ALREADY_ACTED` naming the holder). A batch selector by `businessIdPrefix` selects runs.
-Two things change for an operator: **upgrade the execution engines before the first schedule with a prefix is written** (an older engine fires it with no
-business id and says nothing: [schedules runbook](../runbooks/schedules.md#11-the-business-id-of-the-runs-of-a-schedule-fr-018-016)), and **a policy with no prefix is now
-a `422 SCHEDULE_SPEC_INVALID`** where it was accepted and dropped. Schedules that waited under a `remainingActions` limit for a manual action and were left with no next
-time by an older build are not repaired by the upgrade: pause and resume them (G2092).
+An action of a schedule may name a business-id prefix with a conflict and a reuse policy. Each run it starts is bound
+to `<prefix>-<nominal time>`, and a held id is the recorded decision of the time (`BUSINESS_ID_CONFLICT`, or
+`ALREADY_ACTED` naming the holder). A policy with no prefix is `422 SCHEDULE_SPEC_INVALID`. A batch selector by
+`businessIdPrefix` selects runs
+([schedules runbook](../runbooks/schedules.md#11-the-business-id-of-the-runs-of-a-schedule-fr-018-016)).
 
-## Audit: business-id conflicts (feature 018)
+## Business ids, start delay and the with-start calls (feature 018)
 
-A start refused `409` because its business id is held (`BUSINESS_ID_IN_USE`, `BUSINESS_ID_REUSE_REJECTED`), and the decision of a schedule
-that finds its id held, now write the audit action `business_id.conflict` with that closed reason and never the id
-([business-ids runbook](../runbooks/business-ids.md#5-reading-the-refusals)). A consumer of the audit trail that lists the actions it knows
-meets one more.
+A run may carry a business id with a conflict and a reuse policy, and
+`GET /namespaces/{namespaceId}/business-ids/{businessId}` reads who holds one. `POST /runs/signal-with-start` and
+`POST /runs/update-with-start` start a run or reach the one that holds the id. A start may be delayed. These routes are
+served with no switch ([business-ids runbook](../runbooks/business-ids.md)).
 
-## Batch operations: the effect on a run and the record of its item are one transaction (feature 018)
+A start refused `409` because its business id is held (`BUSINESS_ID_IN_USE`, `BUSINESS_ID_REUSE_REJECTED`), and the
+decision of a schedule that finds its id held, write the audit action `business_id.conflict` with that closed reason
+and never the id ([reading the refusals](../runbooks/business-ids.md#5-reading-the-refusals)).
 
-Each item of a batch job now records its outcome in the run's own transaction, after the effect (O1951, OD-2026-11-13-2): a crash
-leaves the effect and the record both or neither, and a cancel of the job or a lease lost after the engine looked rolls the
-effect back instead of letting one more through ([batch runbook](../runbooks/batch-operations.md#1-what-a-job-is-and-what-it-promises)).
-An engine of this version still records an effect that an older engine applied without its record. Upgrade every engine before a
-cancel of a job is relied on to stop an item in flight: an older engine keeps the two transactions.
+## Audit: new actions
 
-## Batch operations: a selection that keeps failing ends the job (feature 018)
+A consumer of the audit trail that lists the actions it knows meets these new ones: `run.input_refused`,
+`business_id.conflict`, `run.reset`, `run.reset_requested`, `run.collection_chain_failed`; the schedule actions
+`schedule.created`, `schedule.updated`, `schedule.deleted`, `schedule.paused`, `schedule.resumed`,
+`schedule.auto_paused`, `schedule.triggered`, `schedule.backfill_requested`, `schedule.backfill_cancelled` and
+`schedule.input_disclosed`; `schedule.trigger_handover`, which the database writes; and, while batch operations are on,
+`batch.created`, `batch.cancelled` and `batch.finished`. `crates/domain/src/audit.rs` also names actions of features that
+are off or not served (the lake, step logs, capacity).
 
-A batch job whose selection round fails (a statement over its ten-second timeout on a selector that reaches most of a namespace, a deadlock, a
-persistent database error) used to be tried again at every poll, for ever, with nothing to tell the person who made it. The failure is now counted
-in the job (`batch_jobs.selection_failures`, migration `20270116000000_batch_selection_failures`): the job waits 5 s, doubling to 5 min, between rounds,
-survives ten failed rounds in a row, and **the eleventh ends it `FAILED` with `failureReason: SELECTION_FAILED`**, about 25 minutes after the first
-failure. A round that picks resets the count. Nothing changes in the API (the reason was in the contract), and the read of a job gains no field. For an
-operator: **apply the migration before the engines that count** (an older engine keeps retrying as before; during a rolling deploy a job that is still selecting can
-fail up to ten rounds early, because an older engine does not reset the count), watch `batch_selection_failures_total{outcome}` and the new alert
-`SagatBatchSelectionFailed`, which fires when a job ended this way and is not silenced by other jobs running (a burst of them means the database, not the selectors;
-[batch runbook](../runbooks/batch-operations.md#51-a-selection-that-keeps-failing-selection_failed-g2093)), and know that the `down` of the migration refuses only while a job
-that is still selecting has failed rounds on record. A cancel now brings the slot of the job back to the database's clock (a service whose clock ran ahead made a cancel wait),
-and the error of a selection round is logged as its SQLSTATE and not as text.
+## Reset of a run to a point (feature 018)
 
-## Batch operations: finished jobs and their items are purged after their retention (feature 018)
+The routes `GET /runs/{runId}/reset-points`, `POST /runs/{runId}/reset-previews`, `GET|POST /runs/{runId}/resets` and
+`GET /runs/{runId}/resets/{resetId}` are served with no switch. A reset starts a new run from a point of the source's
+journal.
 
-Until now nothing removed a batch job or its items: the plan, the migration and the runbook said they were kept for 30 days (at most 90), `expiresAt` was
-stamped on every job and nothing acted on it, so `batch_jobs` and `batch_items` only grew (G2317). The migration `20270119000000_batch_purge` adds one bounded
-database function, `batch_jobs_purge`, which the housekeeping of every engine now calls: a job that has **finished** (`COMPLETED`, `CANCELLED`, `FAILED`), whose
-`expiresAt` has passed and which ended **at least 14 days ago** goes with its items; a job that has not finished, or is inside its window, never does. The service
-now stamps a window of at least 14 days (it was one day, and nothing used it; the default stays 30 and the ceiling 90). A purged job answers `404` like an id that never
-existed. `expiresAt` means "not removed before", not "removed at": a job that ended after its own window is kept for 14 days after it ended, so it outlives its window and, for a
-90-day job that ends late, the 90 days (an owner question, O1958, is pending). **What a purge does not remove is the payload of a `SIGNAL` or `UPDATE` job**: it stays in `payloads`
-and stays charged to the tenant, until feature 020's registry collects it (G2325); the job's own selector and reason are given back. There is no new route, setting, SDK surface or OpenAPI change. For an operator: **apply the migration before the engines that purge** (an engine with the
-purge against an older schema warns `could not purge batch jobs` with `sqlstate=42883` and counts `batch_purge_failures_total`, and nothing else is affected);
-**the first housekeeping pass after the upgrade removes the whole backlog** of jobs that ended more than their window ago (up to about 100,000 rows a pass, in calls
-of at most 5,000 rows), so expect `batch_purged_total{kind}` to climb and `batch_items` to shrink over several passes (a pass calls the function again while a call used its bounds, up to 100 calls or 20 seconds);
-the new alert `SagatBatchPurgeFailing` fires when a call failed in the last hour, and a failure at every pass means the job with the oldest window cannot be removed and **blocks the purge of every other
-tenant's jobs** until it is fixed (runbook section 6.1, G2323); the index the function reads takes a short `SHARE`
-lock on `batch_jobs` while it is built (build it `CONCURRENTLY` first on a large table: the migration finds it, the runbook has the recipe); the rollback drops the function and the index and loses no job
-([batch runbook](../runbooks/batch-operations.md#6-how-long-a-job-is-kept-and-how-it-goes)).
+- Points exist only at the root of a run: `run.started` and the completions of root steps, children, collections and
+  loops. An event below the root, an unfinished collection or loop, and a set of event kinds such as compensation and
+  chain events block every later point, which is refused `422 VALIDATION_FAILED` with `details.reason`
+  `RESET_POINT_NOT_ELIGIBLE`. A child run, a run with an origin and a run with chain events cannot be reset
+  (`RESET_NOT_SUPPORTED_FOR_SOURCE`).
+- Delivering signals and updates again is off (`SAGAT_RESET_REAPPLY_ENABLED=false`; a request for it is
+  `RESET_REAPPLY_NOT_AVAILABLE`). Resetting a run that has not ended is off (`SAGAT_RESET_CANCEL_SOURCE_ENABLED=false`;
+  `RESET_CANCEL_SOURCE_NOT_AVAILABLE`); without it, such a source is `409` `RESET_SOURCE_NOT_TERMINAL`.
 
-## Breaking: event detail values require an explicit reveal
+See [the run reset runbook](../runbooks/run-reset.md).
 
-`getInboxEvent` omits `data` by default. `getConnectorDeadLetter` omits `body` and `headers` by
-default. Their structural metadata remains available to authorized event readers.
-`listConnectorDeadLetters` never returns body or header values.
+## Batch operations, built and off (feature 018)
 
-Detail values require `reveal=pii`, `event:read`, current `payload:read-internal`, and a payload
-reveal grant in that namespace. Admin also needs an explicit grant. Every successful reveal is
-audited before values are returned; responses are private and non-cacheable. Clients must handle
-the absent value fields and must not treat a saved grant as a broader role permission.
+Batch jobs that act on a selection of runs (cancel, signal, update, rerun, retry a step, pause, resume, mark for manual
+review, repin) are built and off. The routes are mounted when the control plane has `SAGAT_BATCHES_ENABLED=true`; jobs run only on
+engines that have it too, so set it on the engines first. When they are on:
 
-See [the events runbook](../runbooks/events.md) and
-[payload classification](../runbooks/payload-classification.md).
+- Each item records its outcome in the run's own transaction, after the effect (Owner question 1951, Owner decision
+  2026-11-13-2). A crash leaves the effect and the record both or neither, and a cancel of the job or a lease lost after
+  the engine looked rolls the effect back
+  ([batch runbook](../runbooks/batch-operations.md#1-what-a-job-is-and-what-it-promises)).
+- A job whose selection keeps failing waits 5 s, doubling to 5 min, between rounds, survives ten failed rounds in a row,
+  and **the eleventh ends it `FAILED` with `failureReason: SELECTION_FAILED`**, about 25 minutes after the first failure.
+  Watch `batch_selection_failures_total{outcome}` and the alert `SagatBatchSelectionFailed`
+  ([5.1](../runbooks/batch-operations.md#51-a-selection-that-keeps-failing-selection_failed-g2093)).
+- A job that has finished, whose `expiresAt` has passed and which ended at least 14 days ago is purged with its items
+  by the housekeeping of every engine. The window is at least 14 days (default 30, ceiling 90). `expiresAt` means "not
+  removed before", not "removed at" (Owner question 1958 is open). The payload of a `SIGNAL` or `UPDATE` job stays in
+  `payloads`, charged to the tenant, until feature 020's registry collects it (Gap 2325). A purge that fails at every
+  pass blocks the purge of every other tenant's jobs until it is fixed (Gap 2323); the alert is
+  `SagatBatchPurgeFailing` ([6](../runbooks/batch-operations.md#6-how-long-a-job-is-kept-and-how-it-goes)).
 
-## Classified workflow values
+## Root collections and loops (feature 014)
 
-New workflow versions pin classification interpretation rules 1. Existing versions remain at
-rules 0 and disclose no values through the new endpoint. Values use the pinned carrier's schema;
-`secret` is never disclosed. Workflow input, workflow result and eligible journal outputs use the
-explicit payload disclosure operation; existing structural inspection retains its purpose.
+`forEach` collections, loops, approval, `switch`, declared Query and Update, and the restricted continue-as-new are
+released for root, unnested use. A collection body may start at, or route to, a condition, switch, timer or `waitEvent`
+node; such an entry runs in the scheduler and takes no worker lease. A scoped event wait reads the captured `item`,
+`index` and local outputs, may use `lookbackMs`, and drains and compensates the collection on an unhandled timeout. An
+`iteration_concurrency` policy of zero stops new admission and lets accepted work finish.
 
-## Combined worker protocol
+| Limit | Value | Source |
+|---|---|---|
+| `maxItems` of a collection | published 1,000; validation accepts 1 to 10,000 | Owner decisions 2026-11-04-5 and 2026-11-13-1 |
+| `maxIterations` of a loop | published 1,000; validation accepts 1 to 10,000 | the same |
+| `maxConcurrency` of a collection | 1 to 256, bounded by the tenant's `iteration_concurrency` quota | `crates/domain/src/workflow.rs` |
+| Nesting of collections | refused | feature 039 |
 
-The integrated protocol is 1.6: scoped identity was introduced in 1.5 and managed database
-capabilities in 1.6. Ordinary workers retain the documented feature gates. Do not reuse the
-standalone unreleased 017 migration numbering against an existing integration database; preserve
-backups and follow ADR-0036's checksum refusal policy.
+The 1,000 values ship without the acceptance run on a separate database host (Task 014-042). Nesting, triggers inside
+collection bodies, and children and approvals inside them are not in this release. The ChildRoot capacity guard is
+built and has no caller in the binaries. See [workflow primitives](../runbooks/workflow-primitives.md).
 
-## Step logs: built, and not offered yet
+## Collection operators, built and off (design 042)
 
-The storage of step logs (design 041) is in this release, switched off. The server offers worker protocol 1.6 at most:
-1.7, which carries the lines a step writes, is not offered until the server reads the logs a worker sends with its final
-report and the routes that read, tail and delete them exist. `SAGAT_STEP_LOGS_ENABLED` is false by default, and turning
-it on stores nothing while no session speaks 1.7. `GET /v1/version` reports `workerProtocol.maximum` as `1.6`. The step-log
-tables and quotas are created and stay empty. No cost figure is given for capture: the measurement of the built path
-(task T041-9) has not run.
+The collection operators are built and stay off until `SAGAT_COLLECTION_OPERATORS_ENABLED=true`. The stream operators of
+design 042 are not built.
+
+## Redis Streams (feature 033)
+
+To send the internal `task.ready` and `run.finished` hints through Redis instead of NATS, set
+`SAGAT_EVENT_TRANSPORT=redis` and `SAGAT_REDIS_URL`. Optional settings are `SAGAT_REDIS_STREAM` (default
+`sagat:v1:events`), `SAGAT_REDIS_STREAM_MAXLEN` (default 100,000) and `SAGAT_REDIS_TIMEOUT_SECS` (default 5). TLS is
+required outside development. If `SAGAT_EVENT_TRANSPORT` is unset, the NATS configuration applies as in 0.2, and
+setting `SAGAT_REDIS_URL` as well is refused at start; with `nats` or `none` the Redis URL is ignored, and `none`
+publishes no hints. PostgreSQL stays the authority and workers
+still claim over gRPC. Redis may append a duplicate entry, so deduplicate by `message-id`. Changing the transport is a
+cold cutover; mixed NATS and Redis dispatchers are not supported.
+
+Redis callback destinations (`kind: "REDIS"` on broker subscriptions) are off until
+`SAGAT_REDIS_CALLBACKS_ENABLED=true` (Helm `redis.callbacksEnabled`). Set it only after every old control plane and
+engine is upgraded or stopped. See [events](../runbooks/events.md#redis-streams-v03) and
+[Architecture decision 0069](../adr/ADR-0069-redis-streams-share-outbox-and-delivery-authority.md).
+
+## Rust SDK (feature 034)
+
+The Rust SDK is an official SDK: typed REST clients, a Tokio worker host, workflow builders that emit the canonical IR,
+and secret, blob, scoped and compensation capabilities. It runs the shared conformance and fault suites with the other
+five. See [SDK packaging](../runbooks/sdk-packaging.md) and
+[Architecture decision 0070](../adr/ADR-0070-rust-sdk-shares-the-canonical-sdk-contract.md).
+
+## Lake and Iceberg connections, built and off (feature 035)
+
+The lake is off unless `SAGAT_LAKE_ENABLED=true` is set on the control plane and on the process that serves the worker
+gRPC. While it is off, publishing a workflow that holds an Iceberg write is refused with `LAKE_DISABLED`. While it is
+on, an administrator can save an Iceberg connection (REST catalog over S3-compatible storage), create its OpenBao
+secrets in the Studio, and probe it with `sagat.database.lake.probe` on a database runner configured with a `lake`
+section.
+
+Writing to a table from a workflow is not usable. The six SDKs nevertheless expose `IcebergWrite` builders; treat them
+as experimental. Catalog browsing is in the contract as planned and has no route. See
+[the Iceberg connection guide](../guides/iceberg-connections.md) and
+[the database runner](../runbooks/database-runner.md).
+
+## Step logs, built and not offered (design 041)
+
+The storage of step logs is in this release, switched off. The server offers worker protocol 1.6 at most. Protocol
+1.7, which carries the lines a step writes, is not offered until the server reads the logs a worker sends with its
+final report and the routes that read, tail and delete them exist. `SAGAT_STEP_LOGS_ENABLED` is false by default, and
+turning it on stores nothing while no session speaks 1.7. The step-log tables and quotas are created and stay empty.
+No cost figure is given for capture: the measurement of the built path (Task 041-9) has not run. See
+[the step-logs runbook](../runbooks/step-logs.md#9-the-deployment-switch-and-protocol-17).
+
+## Leases no host received can be withdrawn (feature 006, Architecture decision 0098)
+
+- A lease the engine committed and never handed to a host can go back to `READY` with its attempt unspent, recorded as
+  the journal event `step.lease_withdrawn`. Nothing changes until the operator records the requirement
+  `lease-withdrawal-v1` with `control-plane capability-activate lease-withdrawal-v1 --operator NAME --expect-live N`
+  (owner role). The requirement cannot be removed once a journal holds the event. `SAGAT_LEASE_WITHDRAWAL=off` on an
+  engine stops new withdrawals by that engine; its leases lapse as before. See
+  [the lease withdrawal runbook](../runbooks/lease-withdrawal.md).
+- In this release a lease is withdrawn only when the engine never sent it. A host hands a lease back with
+  `TASK_NOT_STARTED` only on a session of protocol 1.8, which this server does not offer; below it, a handler that
+  raises `TASK_NOT_STARTED` is reported as `WORKER_ERROR`.
+- Migrations `20270208000200_lease_withdrawal_floor` and `20270211000150_lease_withdrawal_v2_floor` build partial
+  indexes on `run_events` under a `SHARE` lock, so journal writes wait for them. On a large journal build them
+  `CONCURRENTLY` first; both migrations use `IF NOT EXISTS` (the recipe is in the runbook, "Before upgrading").
+- A release that carries withdrawal without the protocol 1.8 follow-up of
+  [Architecture decision 0099](../adr/ADR-0099-a-lease-of-protocol-1-8-is-provisional-until-its-host-acknowledges-it-and-a-provisional-lease-that-expires-is-withdrawn.md)
+  cannot be the build that a protocol 1.8 build rolls back to (Gap 006-032).
+
+## Claim and transition cost (design 038)
+
+Worker reports and claims no longer serialise on advisory-lock mutexes. A poll stops at the first candidate the session
+cannot take, skips projection loads and rewrites that change nothing, and tries the shared window from a per-session
+offset. A test counts the statements, transactions and rows a lease and a completion cost, so that a change cannot
+raise them unnoticed. No throughput figure is claimed for this release.
+
+## Dependencies
+
+Advisories in the Rust and npm dependencies were taken or assessed again on 2026-12-12 (Gap 710 of feature 001).
+`serde_json` 1.0.157 is taken on 2026-12-21 under the two-week rule (Decisions 138 and 700). CI now audits the four lock
+files of the Rust SDK. One crate was added: `async-socks5` 0.6.0, the SOCKS5 client the Kafka library uses to reach the
+relay (Architecture decision 0157).
+
+## Worker protocol and SDK versions
+
+- The server offers worker protocol **1.6**, as 0.2.0 did. Root work needs at least 1.4, scoped work 1.5, and database
+  runners 1.6. `GET /v1/version` reports `workerProtocol.maximum` as `1.6`.
+- The six SDKs offer 1.5 by default. Their code for the hand-back of protocol 1.8 is present and never runs against
+  this server.
+- Workers and clients built with the 0.2.0 SDKs go on working against this server and can be upgraded later. CI plays
+  the 60 conformance scenarios of 0.2.0 with its five SDKs. They do not return the new `failureCode` of a run, and their
+  builders have no `reapplyOnReset`. They meet the breaking changes above like any client, above all runs in
+  `MANUAL_REVIEW` where 0.2.0 retried. See
+  [SDK compatibility](../reference/sdk-compatibility.md#the-sdks-of-the-last-release-against-the-server-being-released).
+- Package versions on `develop` today: the Rust SDK is 0.3.0; the workspace, the TypeScript, Go, Python, .NET and Java
+  SDKs, the Studio and the Helm chart are 0.2.0. They move together to 0.3.0 at the release cut.
+
+## Upgrade
+
+Follow the stopped upgrade of 0.2.0:
+
+1. Back up, and test the upgrade on a restored copy.
+2. Stop admissions and every writer.
+3. Run the migrations once, as the database owner.
+4. Start the execution engines, then the control planes (Owner decision 2026-11-14-3), then workers, readers and the
+   Studio.
+5. Resume admissions.
+
+Do not run 0.2 and 0.3 engines side by side, and drain workers first. The cases above that name an older engine or
+control plane (Gaps 2005 and 2020) describe what goes wrong if one is left running.
+
+### Migrations
+
+43 migrations were added, from `20261221000000` to `20270211000300`, each with a down file. Each runs in one
+transaction, none builds an index `CONCURRENTLY`, and none sets `lock_timeout` for its own statements. On a large
+database, schedule the migration in the stopped window and time it on the restored copy first. These take locks on the
+busiest tables:
+
+| Migration | Table | What it does |
+|---|---|---|
+| `20261221000000_collection_control_entry` | `collection_iterations` | adds checks validated at once, a full scan |
+| `20261223000000_event_lookback_cursor` | `steps` | builds a partial index |
+| `20261226000000_capacity_transfer_receipts` | `steps` | builds an index |
+| `20261230000200_schedule_run_provenance` | `runs` | adds four columns, three checks, an index and a trigger |
+| `20270103000000_business_ids` | `runs` | creates `business_ids`; adds a column, a check, an index and a trigger; recreates the quota trigger |
+| `20270104000000_start_delay` | `runs` | adds a column, a check, an index and a trigger |
+| `20270106000000_run_reset_sequence` | `runs` | adds a column, a check and a trigger |
+| `20270208000200_lease_withdrawal_floor` | `run_events` | builds a partial index (`IF NOT EXISTS`) |
+| `20270211000150_lease_withdrawal_v2_floor` | `run_events` | builds a partial index (`IF NOT EXISTS`) |
+
+The four migrations on `runs` hold `ACCESS EXCLUSIVE` on `runs`, which blocks reads as well as writes, from their first
+`ADD COLUMN` to their commit, through the validation scans and the index builds. They add each check `NOT VALID` and
+validate it in the same transaction, so the scan does not shorten the lock. The comment in `20261230000200` says the check never
+takes the long lock of a full scan under an exclusive lock; that is wrong as the migration runs, and merged migrations
+are not edited. Two more migrations do the same on `schedules` and on
+`operation_update_receipts`. `20270110000000_step_credential_roles` drops and rebuilds the primary key of
+`step_database_credentials`.
+
+29 of the 43 down files refuse while data depends on them. The runbooks give the order to follow.
+
+`migrate` now refuses a pending migration whose version is below the newest one the database holds. It fails with
+`migration <version> is older than the latest applied migration <newest>` and applies nothing. Before, it applied the
+older migration after the newer one. An upgrade from 0.2.0 never meets this: every migration of this release sorts
+above those of 0.2.0. A database that a branch build migrated can meet it; the
+[control plane runbook](../runbooks/control-plane.md) gives the remedy. The one exception is a hotfix migration merged
+forward from a release branch: its first line, or its second after `-- no-transaction`, is `-- hotfix: X.Y.Z`, and CI
+checks that it is identical to the file at tag `vX.Y.Z` (design 053, Requirement 053-009).
+
+## Not in this release
+
+- Nested collections and the capacity program they need (feature 039).
+- The raised ceilings of 10,000 items and iterations, and their acceptance run.
+- Flow control (feature 022), elastic scaling (036), the OCSF event standard (040) and workflow as code (044): their
+  documents are merged, their code is not.
+- Worker protocol 1.7 (step logs) and 1.8 (delivery acknowledgement).
+- Iceberg writes, catalog browsing and lake destinations.
+- Provider qualification for uncertain effects (feature 037).

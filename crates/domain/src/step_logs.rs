@@ -1,7 +1,7 @@
 //! Step logs (feature 041, ADR-0084): the lines an activity writes to the SDK's logger, stored per
 //! attempt beside the journal, never execution state.
 //!
-//! This module holds the closed sets of `specs/041-step-logs/data-model.md` §1, the bounds of a batch
+//! This module holds the closed sets of `docs/specs/041-step-logs/data-model.md` §1, the bounds of a batch
 //! (`validate_batch`, design section 2, P4) and of a carry (`validate_carry`, section 2a, C2), the canonical form of
 //! a line's fields (data-model.md §5) and `plan_batch`, the pure rule that removes duplicates, counts gaps, applies the
 //! attempt and tenant allowances, keeps a carry's order guard and decides the marker, the drops by reason

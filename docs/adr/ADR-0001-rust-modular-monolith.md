@@ -1,4 +1,13 @@
-# ADR-0001 — Rust and modular monolith
+---
+title: "Architecture decision 0001: Rust and modular monolith"
+type: decision
+area: architecture
+number: 0001
+status: accepted
+date: 2026-10-07
+---
+
+# Architecture decision 0001: Rust and modular monolith
 
 Status: **Accepted for initial design** | Date: 2026-10-07
 

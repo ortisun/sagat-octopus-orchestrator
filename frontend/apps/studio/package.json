@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "api": "openapi-typescript ../../../specs/001-platform-foundation/contracts/openapi.yaml -o src/api/schema.d.ts",
+    "api": "openapi-typescript ../../../contracts/openapi.yaml -o src/api/schema.d.ts",
     "check:api": "node scripts/check-api.mjs"
   },
   "dependencies": {

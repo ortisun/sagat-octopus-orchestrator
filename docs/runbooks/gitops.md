@@ -1,15 +1,23 @@
+---
+title: "GitOps, versions, approvals, promotion and rollback"
+type: runbook
+area: runbooks
+date: 2026-10-11
+summary: "For the people who publish workflows and the people who answer for what runs in production."
+---
+
 # GitOps, versions, approvals, promotion and rollback
 
 For the people who publish workflows and the people who answer for what runs in production. A **version** is a
 workflow document as published: it never changes. What moves is the **pointer** to the version new runs use, and
 the right to publish into a namespace. Runs already started keep the version they started on, whatever moves.
-Design: [ADR-0018](../adr/ADR-0018-publishing-is-one-transaction-the-pointer-has-a-history-and-an-approval-is-of-a-document.md).
-Evidence, reviews and what is not built: `specs/011-gitops-versioning/quickstart.md` and `research.md` (D183–D205, G193–G214).
+Design: [Architecture decision 0018](../adr/ADR-0018-publishing-is-one-transaction-the-pointer-has-a-history-and-an-approval-is-of-a-document.md).
+Evidence, reviews and what is not built: `docs/specs/011-gitops-versioning/quickstart.md` and `research.md` (Decision 183–Decision 205, Gap 193–Gap 214).
 
 ## The manifest
 
 A file kept in Git next to the documents it lists (JSON or YAML; the schema is
-`specs/011-gitops-versioning/contracts/manifest.schema.json`):
+`docs/specs/011-gitops-versioning/contracts/manifest.schema.json`):
 
 ```yaml
 apiVersion: sagat-octopus-orchestrator.io/v1
@@ -27,7 +35,7 @@ manifest does not list is left alone.
 
 ## The command line
 
-`cargo build -p sagat-cli --release` builds `target/release/sagat` (not packaged yet: G203). It speaks only the
+`cargo build -p sagat-cli --release` builds `target/release/sagat` (not packaged yet: Gap 203). It speaks only the
 public REST API.
 
 ```sh
@@ -88,10 +96,10 @@ with a reason, audited).
   one open request per workflow.
 - The approvals are counted again when the request is published, against the policy in force then. If an
   administrator raised the policy after the approvals, `NOT_ENOUGH_APPROVALS` asks for the extra ones.
-- A person decides once. Two accounts of one human are two people (G207). Neither the person who opened the request nor
+- A person decides once. Two accounts of one human are two people (Gap 207). Neither the person who opened the request nor
   the last person to save the draft (`editedBy` in the request) may decide it. The platform knows no more than that last
   person: for a namespace published from a pipeline, review in Git is the control and the approval here is a second one
-  (G210).
+  (Gap 210).
 
 ## Promotion
 
@@ -105,7 +113,7 @@ a namespace that does not ask publishes at once (`PUBLISHED`), one that does get
 | `DRAFT_HAS_CHANGES` | the workflow in the target has a draft with changes nobody published | publish or discard them there, then promote again; it is never overwritten |
 | `BREAKING_CHANGE` | the document breaks callers or emitters of what the target runs now | read the codes; `--accept-breaking` if intended |
 | a secret | the document names a secret the target does not have | create it in the target first |
-| `UNKNOWN_SCRIPT` | the document pins a script artifact the target tenant does not have | build it first (G199) |
+| `UNKNOWN_SCRIPT` | the document pins a script artifact the target tenant does not have | build it first (Gap 199) |
 | `REQUEST_OPEN` | a request is open for this workflow in the target | the tool publishes it if it has its approvals, and says so if it has not |
 
 The history of the target says where each version came from (`sagat history`).
@@ -121,7 +129,7 @@ were deciding, and as `BREAKING_CHANGE` if going there would break callers or em
 
 **Git still holds the document you came from.** The next `sagat publish` of that manifest would activate it again
 (`diff` says so: "this is the document of v3, published before"). A rollback is the emergency; the fix is the
-revert in Git. A rollback is not subject to the approvals of the namespace (G196): the permission and the history are
+revert in Git. A rollback is not subject to the approvals of the namespace (Gap 196): the permission and the history are
 the control.
 
 ## Reading what happened
@@ -167,5 +175,5 @@ is a pipeline that needs `--accept-breaking` or a fix in the document; `ACTIVE_V
 
 ## What is not here
 
-No retention of artifacts or of the history (G193, G194), no Studio screens (G198), no scripts in the manifest (G199),
-no policy by workflow (G200), no packaged binary (G203), no token exchange (G204). See `research.md`.
+No retention of artifacts or of the history (Gap 193, Gap 194), no Studio screens (Gap 198), no scripts in the manifest (Gap 199),
+no policy by workflow (Gap 200), no packaged binary (Gap 203), no token exchange (Gap 204). See `research.md`.

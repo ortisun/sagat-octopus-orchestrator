@@ -1,3 +1,11 @@
+---
+title: "Ad hoc PostgreSQL executions and connection probes"
+type: guide
+area: guides
+date: 2026-10-17
+summary: "A saved namespace connection can be used by a published SDK/Studio workflow, an ad hoc step, an ad hoc workflow, or a fixed connection probe."
+---
+
 # Ad hoc PostgreSQL executions and connection probes
 
 A saved namespace connection can be used by a published SDK/Studio workflow, an ad hoc step, an

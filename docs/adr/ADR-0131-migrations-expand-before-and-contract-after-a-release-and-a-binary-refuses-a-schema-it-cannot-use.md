@@ -1,8 +1,17 @@
-# ADR-0131: Migrations expand before a release and contract after it, and a binary refuses a schema it cannot use
+---
+title: "Architecture decision 0131: Migrations expand before a release and contract after it, and a binary refuses a schema it cannot use"
+type: decision
+area: architecture
+number: 0131
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0131: Migrations expand before a release and contract after it, and a binary refuses a schema it cannot use
 
 **Status:** Accepted (2026-11-26, with design 053's approval)
-**Decided by:** agent proposal (design 053, split from design 048); accepted by delegate (OD-2026-11-24-4) once design 053's review was complete (its approval reports and Owner decisions 2026-11-24-521 to 2026-11-24-524)
-**Refines / supersedes:** refines [ADR-0082](ADR-0082-the-instance-registry-records-requirements-only-for-the-operator-and-a-refused-process-stays-up-with-a-closed-gate.md) (the registry's gate also closes on a schema the binary cannot use; its census gates new behaviour, which each capability fences; a removal drains in two phases, the second only after every live process has applied the first; the heartbeat records the epoch a process has applied; a capability's writes are fenced in the database); amends the "Enforced by" line of [ADR-0132](ADR-0132-the-journal-is-partitioned-by-the-month-a-run-was-created-and-a-run-owns-its-payloads.md): `journal-buckets-v1` cannot be removed once a dated run exists, by its drain check, and needs no fence, since every release a rollback can reach processes dated runs; there is no permanent flag (design 049's Task 049-20); replaces the stopped upgrade of `docs/runbooks/scaling.md` section 3 for upgrades from 0.3.0 on (0.3.0 as N-1); supersedes nothing
+**Decided by:** agent proposal (design 053, split from design 048); accepted by delegate (Owner decision 2026-11-24-4) once design 053's review was complete (its approval reports and Owner decisions 2026-11-24-521 to 2026-11-24-524)
+**Refines / supersedes:** refines [Architecture decision 0082](ADR-0082-the-instance-registry-records-requirements-only-for-the-operator-and-a-refused-process-stays-up-with-a-closed-gate.md) (the registry's gate also closes on a schema the binary cannot use; its census gates new behaviour, which each capability fences; a removal drains in two phases, the second only after every live process has applied the first; the heartbeat records the epoch a process has applied; a capability's writes are fenced in the database); amends the "Enforced by" line of [Architecture decision 0132](ADR-0132-the-journal-is-partitioned-by-the-month-a-run-was-created-and-a-run-owns-its-payloads.md): `journal-buckets-v1` cannot be removed once a dated run exists, by its drain check, and needs no fence, since every release a rollback can reach processes dated runs; there is no permanent flag (design 049's Task 049-20); replaces the stopped upgrade of `docs/runbooks/scaling.md` section 3 for upgrades from 0.3.0 on (0.3.0 as N-1); supersedes nothing
 **Enforced by (pending until built):** `scripts/check-migrations.py` and its negative fixtures, the merge-base checks and the catalog test of every definer function (Task 053-2); the schema-check tests as the runtime role and the architecture check of entry points (Task 053-3); `migrate`'s bounded-retry, recorded-index and no-process tests, with `concurrent_runners_do_not_corrupt_or_fail` kept (Task 053-4); the descriptor test `every_capability_has_a_descriptor_naming_its_fence_or_its_reason`, the two-phase tests, the barrier tests of a paused beat and of a use in flight among them, and the registry tests that change with the runtime role's new functions (`the_runtime_role_reads_the_registry_and_calls_its_four_functions_only`, which then lists six: registration, the two heartbeats, deregistration, `instance_heartbeat_applied` and `sagat_schema_missing`, beside design 048's own additions; the runtime-privilege audit) (Task 053-5); `scripts/test-mixed-writers.py` and the forward-merge check of hotfixes in the release workflow (Task 053-6)
 
 ## Context
@@ -30,7 +39,7 @@ writers together.
    `NOT NULL` column, or replaced or dropped function, trigger, policy or view that an earlier migration created; a definer function
    pins its search path and is revoked from public. The lint parses each statement with PostgreSQL's own parser. A
    waiver is a header naming the rule and the reason.
-3. The `migrate` command MUST confirm the database as ADR-0130's one-run commands do (the suites run the loop without
+3. The `migrate` command MUST confirm the database as Architecture decision 0130's one-run commands do (the suites run the loop without
    it), hold sqlx's migration lock, apply migrations
    one by one, retry a lock or statement timeout and a failed concurrent index a bounded number of times and then stop
    naming what failed, record a concurrent index only once it is valid, and index a partitioned table only by the
@@ -38,7 +47,7 @@ writers together.
    suites run the same loop.
 4. Every entry point that opens the database, except `migrate`, MUST ask the database which of the migrations it was
    built with are not applied, and while any is missing close its serving gate (`SCHEMA_TOO_OLD`), write nothing but its
-   registry rows and the release of its shards, register only the capabilities the schema knows, and answer `UNAVAILABLE` as ADR-0130 does; the
+   registry rows and the release of its shards, register only the capabilities the schema knows, and answer `UNAVAILABLE` as Architecture decision 0130 does; the
    gate reopens within one heartbeat once the schema is right. The functions a binary calls before its migrations keep
    their names and signatures from the release before it.
 5. A change that writes state release N-1 cannot process MUST be behind a registry capability, required of every kind

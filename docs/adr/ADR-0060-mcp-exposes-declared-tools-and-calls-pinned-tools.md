@@ -1,20 +1,29 @@
-# ADR-0060: The MCP server exposes only declared tools through a classified result projection, and the MCP client calls only pinned tools of registered servers
+---
+title: "Architecture decision 0060: The MCP server exposes only declared tools through a classified result projection, and the MCP client calls only pinned tools of registered servers"
+type: decision
+area: architecture
+number: 0060
+status: accepted
+date: 2026-11-26
+---
+
+# Architecture decision 0060: The MCP server exposes only declared tools through a classified result projection, and the MCP client calls only pinned tools of registered servers
 
 **Status:** Accepted (2026-11-26, delegate, Owner decision 2026-11-24-4)
 **Decided by:** agent proposal (2026-10-26, revised 2026-10-27 after the independent architecture and
 security reviews); accepted on 2026-11-26 by the agent preparing feature 025 for build, under the owner's
 delegation (Owner decision 2026-11-24-4), recorded as Owner decision 2026-11-26-124; revised the same day
 against `develop` (`3f22b612`) after an independent audit of the feature 025 set; revised on 2026-11-27
-after the security review of that date (`specs/025-ai-agents-mcp/reviews/2026-11-27-security.md`,
+after the security review of that date (`docs/specs/025-ai-agents-mcp/reviews/2026-11-27-security.md`,
 Decision 025-016), which tightened decisions 1, 2, 4, 6 and 7 and left their direction unchanged.
-**Refines / supersedes:** Applies the ADR-0031 declared-disclosure pattern, ADR-0033 levels, the
+**Refines / supersedes:** Applies the Architecture decision 0031 declared-disclosure pattern, Architecture decision 0033 levels, the
 `EgressCeiling` of Architecture decision 0071 decision 8 and the `pii`-egress rule decided for Owner
 question 1081 to a new surface; adds a row to the run-input gate of design 043 (Architecture decisions
-0090 and 0092); refines ADR-0026 (a new inbound credential profile for MCP) and ADR-0035 (egress and
+0090 and 0092); refines Architecture decision 0026 (a new inbound credential profile for MCP) and Architecture decision 0035 (egress and
 credential rules for a third managed executor, via Architecture decision 0059). Supersedes none.
 **Enforced by:** planned, not yet existing: MCP conformance tests with independent client libraries at
 revisions 2026-07-28 and 2025-11-25 and the security battery under
-`tests/{contract,integration}/ai-agents-mcp/` named in `specs/025-ai-agents-mcp/tasks.md` (default-empty
+`tests/{contract,integration}/ai-agents-mcp/` named in `docs/specs/025-ai-agents-mcp/plan.md` (default-empty
 list, audience binding, query-token refusal, foreign-exposure opacity, projection classification,
 snapshot drift refusal, egress denial, single-audience tokens, `tasks/get` re-authorization, argument
 ceilings and canaries, the run-input gate's answers); the extension of the restricted-dependent rules
@@ -28,7 +37,7 @@ tools published by others. Both directions cross a trust boundary that is easy t
 to change once clients depend on it:
 
 - A tool result is handed to a model, which is a disclosure to whatever the client does with it.
-  ADR-0031 already decided that results leave only by declaration; ADR-0033 decides per field who may
+  Architecture decision 0031 already decided that results leave only by declaration; Architecture decision 0033 decides per field who may
   see a value.
 - The MCP authorization specification (2026-07-28) makes a server an OAuth 2.1 resource server that
   MUST validate the token audience (RFC 8707), MUST publish Protected Resource Metadata (RFC 9728),
@@ -55,7 +64,7 @@ to change once clients depend on it:
    effective level is above the declared level and no `secret` field, and be returned only to a caller
    holding the rights of that level; otherwise the call is refused before admission. A field's
    effective level is the one the target version recorded at publication: the stricter of its
-   annotation and the level it inherits from the agent and child outputs it is drawn from (ADR-0059
+   annotation and the level it inherits from the agent and child outputs it is drawn from (Architecture decision 0059
    decision 7), so an annotation cannot relabel a model-written value. Every disclosed result is
    audited.
 3. **Tokens are audience-bound and travel in the header.** The server MUST accept only bearer tokens in
@@ -95,7 +104,7 @@ to change once clients depend on it:
    without approval only when its pinned snapshot states it read-only; untrusted annotations only ever
    tighten that rule. A server revision MUST
    declare `maxArgumentClassification`; publication MUST refuse an `mcp` tool whose server ceiling is
-   below the agent's transcript level (ADR-0059 decision 7), because the model can copy anything in its
+   below the agent's transcript level (Architecture decision 0059 decision 7), because the model can copy anything in its
    transcript into arguments. The ceiling is the domain's `EgressCeiling`. A `pii` ceiling follows the
    uniform rule decided for Owner question 1081 (Decision 1617 of feature 020, applied by Owner decision
    2026-11-26-120: set by a reveal-grant holder, rechecked per call, revocation pauses the server, each
@@ -122,7 +131,7 @@ to change once clients depend on it:
 ## Considered options
 
 1. **Declared exposures and pinned snapshots (chosen)** — explicit, auditable disclosure and review;
-   matches ADR-0031 and the MCP authorization rules.
+   matches Architecture decision 0031 and the MCP authorization rules.
 2. **Expose every published workflow automatically** — no setup, but discloses results nobody declared
    and turns every publication into an MCP change.
 3. **Token in the server URL** — works with clients lacking OAuth, but leaks through logs, proxies and
@@ -150,8 +159,8 @@ to change once clients depend on it:
 
 None yet: accepted as a design, not as an implementation. Required before the implementation is
 declared done: the MCP conformance and security tests listed in
-[tasks.md](../../specs/025-ai-agents-mcp/tasks.md), the contracts
-[mcp-server.md](../../specs/025-ai-agents-mcp/contracts/mcp-server.md) and
-[mcp-client.md](../../specs/025-ai-agents-mcp/contracts/mcp-client.md), and decisions D1289,
-D1296, D1301–D1306, D1316, D1317, D1637, D1638, D025-001, D025-006, D025-008 and D025-016 and gap G025-001 in
-[research.md](../../specs/025-ai-agents-mcp/research.md).
+[tasks.md](../specs/025-ai-agents-mcp/plan.md), the contracts
+[mcp-server.md](../specs/025-ai-agents-mcp/contracts/mcp-server.md) and
+[mcp-client.md](../specs/025-ai-agents-mcp/contracts/mcp-client.md), and Decision 1289,
+Decision 1296, Decision 1301–Decision 1306, Decision 1316, Decision 1317, Decision 1637, Decision 1638, Decision 025-001, Decision 025-006, Decision 025-008 and Decision 025-016 and Gap 025-001 in
+[research.md](../specs/025-ai-agents-mcp/research.md).

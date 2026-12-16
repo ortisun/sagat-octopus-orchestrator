@@ -1,7 +1,16 @@
-# ADR-0070 — Rust shares the canonical SDK contract
+---
+title: "Architecture decision 0070: Rust shares the canonical SDK contract"
+type: decision
+area: architecture
+number: 0070
+status: accepted
+date: 2026-10-27
+---
+
+# Architecture decision 0070: Rust shares the canonical SDK contract
 
 Status: accepted for implementation after owner request2026-10-27; feature034, release0.3.
-Extends ADR-0007/0015/0029 and current feature014/016/017 wire contracts.
+Extends Architecture decision 0007/0015/0029 and current feature014/016/017 wire contracts.
 
 Add Rust as the sixth official SDK, with async REST client, Tokio worker host and declarative
 workflow builders. Generate/check the same canonical gRPC protocol and closed error catalog.

@@ -1,7 +1,16 @@
-# ADR-0142: A federated person is a member linked to external identities; provisioning and groups arrive as durable rows, and a claim never authorizes by itself
+---
+title: "Architecture decision 0142: A federated person is a member linked to external identities; provisioning and groups arrive as durable rows, and a claim never authorizes by itself"
+type: decision
+area: architecture
+number: 0142
+status: accepted
+date: 2026-11-26
+---
 
-**Status:** Accepted (2026-11-26, OD-2026-11-26-909)
-**Decided by:** agent proposal (design 013, 2026-11-24), accepted with design 013's approval under Owner decision 2026-11-24-4 (OD-2026-11-26-909)
+# Architecture decision 0142: A federated person is a member linked to external identities; provisioning and groups arrive as durable rows, and a claim never authorizes by itself
+
+**Status:** Accepted (2026-11-26, Owner decision 2026-11-26-909)
+**Decided by:** agent proposal (design 013, 2026-11-24), accepted with design 013's approval under Owner decision 2026-11-24-4 (Owner decision 2026-11-26-909)
 **Refines / supersedes:** refines Architecture decision 0064 (feature 029: identity-provider groups join the evaluator through the group-source contract, amended by design 013; SCIM is the source in 0.3.0) and the feature 009 membership model (one built-in role per membership); supersedes none
 **Enforced by:** planned in design 013 and not existing yet: `tests/integration/federated-login/identities.rs` (two connections asserting the same e-mail address create two members unless the person links them in their own sign-in; a connection cannot assert a subject that another connection or the deployment issuer owns); `tests/integration/federated-login/groups.rs` (a group claim confers nothing; a SCIM group confers nothing until an assignment names it; a SCIM group change applies on the next request); the property test of the role mapping (order of groups and rules does not change the result; the highest role wins; a pinned role is never changed)
 
@@ -10,7 +19,7 @@
 The platform's identity is a membership `(tenant, subject, role)`. Feature 029 adds groups, custom roles and folders,
 and refused claim-based groups: "Token group or role claims MUST NOT confer any permission", because a claim cannot be
 revoked before the token expires and is not visible to an administrator. It wrote a contract a future source must meet
-(`specs/029-custom-roles-folders/contracts/group-source.md`). Feature 016 recorded that there is no supported way to
+(`docs/specs/029-custom-roles-folders/contracts/group-source.md`). Feature 016 recorded that there is no supported way to
 add a member (Gap 290).
 
 Design 013 brings people from each organization's identity provider, by sign-in (OIDC, SAML) and by provisioning
@@ -79,5 +88,5 @@ they leave.
 ## Evidence
 
 The membership model is read from `crates/infra-postgres/migrations/20261008000000_identity.up.sql` and
-`crates/application/src/identity.rs`; the contract from `specs/029-custom-roles-folders/contracts/group-source.md`, on
+`crates/application/src/identity.rs`; the contract from `docs/specs/029-custom-roles-folders/contracts/group-source.md`, on
 `develop` at 2026-11-24. The planned tests are listed under **Enforced by**; none exists yet.
