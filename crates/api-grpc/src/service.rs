@@ -688,6 +688,8 @@ where
             .then(|| trace.trace_id().to_string());
         observe(&self.core, "PollTasks", trace, async {
             let auth = self.authenticate(&request).await?;
+            // Tenant and membership lookups on successful bearer authentication.
+            metrics::counter!("worker_poll_statements_total").increment(2);
             let message = request.get_ref();
             let worker = worker_id(&message.worker_id)?;
             let max_tasks = u32::try_from(message.max_tasks)
@@ -712,8 +714,8 @@ where
             };
             let claim = self.withdrawals.spawn(async move {
                 let _slot = slot;
-                let tasks = workers
-                    .poll_bounded(
+                let window = workers
+                    .poll_window(
                         &principal,
                         worker,
                         &session_token,
@@ -723,15 +725,17 @@ where
                         &watch,
                     )
                     .await?;
+                let tasks = window.tasks;
                 let leases = PendingLeases::of(principal.tenant_id(), &tasks, &sink);
-                Ok::<_, AppError>((tasks, leases))
+                Ok::<_, AppError>((tasks, leases, window.deferred))
             });
-            let (tasks, leases) = claim
+            let (tasks, leases, deferred) = claim
                 .await
                 .map_err(|_| Status::internal("the claim of the poll failed"))?
                 .map_err(app)?;
             let retry_after_ms = if tasks.is_empty() {
-                i32::try_from(self.workers.settings().idle_retry.as_millis()).unwrap_or(i32::MAX)
+                i32::try_from(self.workers.unary_retry(worker, deferred).as_millis())
+                    .unwrap_or(i32::MAX)
             } else {
                 0
             };
@@ -765,6 +769,8 @@ where
             let bearer = self.bearer(&request)?.to_owned();
             let connection = capped_connection(&request);
             let auth = self.authenticate(&request).await?;
+            // Tenant and membership lookups on successful bearer authentication.
+            metrics::counter!("worker_poll_statements_total").increment(2);
             self.workers
                 .stream_session(&auth.session.principal, worker, &message.session_token)
                 .await
@@ -827,6 +833,7 @@ where
             // on the tracker a graceful shutdown waits for, so that a claim in progress and its withdrawal end before
             // the pool closes (decision D006-036)
             let producer = self.withdrawals.spawn(async move {
+                let mut short_retry = false;
                 let mut credit = max_tasks;
                 let mut bytes_left = sagat_application::worker::MAX_POLL_BYTES;
                 loop {
@@ -944,11 +951,12 @@ where
                             }
                         }
                     };
+                    metrics::counter!("worker_poll_statements_total").increment(2);
                     // The claim is never cut off: it commits one transaction per run, and a claim dropped between two
                     // commits would lose the leases it had committed (decision D006-002). The store's statement and
                     // lock timeouts bound it; what it returns past the window goes to the withdrawal below.
                     let claimed = workers
-                        .poll_bounded(
+                        .poll_window(
                             &authenticated.session.principal,
                             worker,
                             &session_token,
@@ -958,8 +966,8 @@ where
                             &watch,
                         )
                         .await;
-                    let tasks = match claimed {
-                        Ok(tasks) => tasks,
+                    let window = match claimed {
+                        Ok(window) => window,
                         Err(error) => {
                             // The role may have been lowered since the stream opened: the
                             // refusal is a denial like any other, but this task is outside the
@@ -999,6 +1007,8 @@ where
                     };
                     drop(authenticated);
                     drop(claim_ticket);
+                    let tasks = window.tasks;
+                    short_retry = tasks.is_empty() && window.deferred && !short_retry;
                     if tasks.is_empty() {
                         drop(place);
                         metrics::counter!(
@@ -1010,7 +1020,7 @@ where
                             biased;
                             () = stopped.cancelled() => break,
                             () = tokio::time::sleep_until(
-                                (tokio::time::Instant::now() + idle_retry).min(producer_end),
+                                (tokio::time::Instant::now() + if short_retry { Duration::from_millis(50) } else { idle_retry }).min(producer_end),
                             ) => {}
                         }
                         continue;

@@ -252,3 +252,278 @@ async fn k_in_flight(telemetry: &sagat_telemetry::Metrics, k: usize) {
         "one probe and one opened run per lease"
     );
 }
+
+fn counter(telemetry: &sagat_telemetry::Metrics, name: &str) -> u64 {
+    telemetry
+        .render()
+        .lines()
+        .find_map(|line| {
+            let (key, value) = line.split_once(' ')?;
+            (key == name).then(|| value.parse().expect("integer counter"))
+        })
+        .unwrap_or_default()
+}
+
+fn measured_walk(locked: usize, total: usize, expected_probes: u64) {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime");
+    let (telemetry, recorder) =
+        sagat_telemetry::Metrics::detached(std::time::Duration::from_secs(60));
+    metrics::with_local_recorder(&recorder, || {
+        runtime.block_on(async {
+            let mut w = world().await;
+            w.workers = w.workers.with_poll_bound(8);
+            let workflow = one_activity(&w, "bounded-contention").await;
+            let session = w.session(&["act.a"]).await;
+            let mut runs = Vec::new();
+            for _ in 0..total {
+                runs.push(w.start(workflow, &json!({})).await);
+            }
+            let mut held = w.db.pool.begin().await.expect("barrier");
+            for run in &runs[..locked] {
+                sqlx::query("SELECT id FROM runs WHERE id = $1 FOR UPDATE")
+                    .bind(run.as_uuid())
+                    .fetch_one(&mut *held)
+                    .await
+                    .expect("hold run");
+            }
+            let tasks = w.poll(&session, 5).await;
+            let probes = claim_stage(&telemetry, "probed");
+            eprintln!(
+                "held={locked} total={total} probes={probes} leases={}",
+                tasks.len()
+            );
+            assert_eq!(probes, expected_probes);
+            assert_eq!(
+                counter(&telemetry, "worker_poll_statements_total"),
+                5,
+                "session and two scans"
+            );
+            assert_eq!(counter(&telemetry, "worker_poll_bounded_total"), 1);
+            assert_eq!(counter(&telemetry, "worker_poll_refetched_total"), 1);
+            if locked == 8 {
+                assert_eq!(tasks.len(), 1);
+                assert_eq!(tasks[0].run_id, runs[locked]);
+            } else {
+                assert!(tasks.is_empty());
+            }
+            held.rollback().await.expect("release barrier");
+            assert_eq!(w.poll(&session, 1).await[0].run_id, runs[0]);
+        })
+    });
+}
+
+#[test]
+fn a_poll_stops_after_eight_probes_that_met_contention() {
+    measured_walk(20, 21, 16);
+}
+
+#[test]
+fn the_second_fetch_skips_the_runs_the_first_probed() {
+    measured_walk(8, 9, 9);
+}
+
+#[tokio::test]
+async fn a_third_round_after_a_spread_one_stays_spread() {
+    use sagat_application::instances::{InstanceKind, Member};
+    use sagat_infra_postgres::PgInstanceStore;
+    let w = world().await;
+    let replica = w.replica().await;
+    let engine = |id| {
+        Member::new(
+            PgInstanceStore::new(replica.execution_pool.clone()),
+            uuid::Uuid::from_u128(id),
+            InstanceKind::ExecutionEngine,
+            "0.3.0",
+            &[],
+            None,
+        )
+    };
+    let first = engine(1);
+    let second = engine(2);
+    first.register().await.expect("first member");
+    second.register().await.expect("second member");
+    let workers = replica.workers.with_poll_spread(second.poll_rank());
+    second.beat().await.expect("heartbeat");
+    let workflow = one_activity(&w, "spread-rounds").await;
+    let session = w.session(&["act.a"]).await;
+    let mut runs = Vec::new();
+    for _ in 0..5 {
+        runs.push(w.start(workflow, &json!({})).await);
+    }
+    let mut held = w.db.pool.begin().await.expect("barrier");
+    sqlx::query("SELECT id FROM runs WHERE id = $1 FOR UPDATE")
+        .bind(runs[0].as_uuid())
+        .fetch_one(&mut *held)
+        .await
+        .expect("hold oldest");
+    let poll = || {
+        workers.poll(
+            &session.principal,
+            session.worker_id,
+            &session.token,
+            1,
+            None,
+        )
+    };
+    assert_eq!(poll().await.expect("first poll")[0].run_id, runs[1]);
+    held.rollback().await.expect("release oldest");
+    assert_eq!(poll().await.expect("spread")[0].run_id, runs[3]);
+    assert_eq!(poll().await.expect("still spread")[0].run_id, runs[2]);
+    assert_eq!(w.poll(&session, 1).await[0].run_id, runs[0]);
+}
+
+#[tokio::test]
+async fn two_bounded_unary_polls_in_a_row_answer_fifty_then_idle_retry() {
+    use crate::support::{
+        api::Options,
+        worker::{platform_with, single_ir},
+    };
+    let options = Options {
+        worker: sagat_application::worker::WorkerSettings {
+            poll_bound: 8,
+            idle_retry: std::time::Duration::from_secs(30),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let p = platform_with(options).await;
+    let workflow = p
+        .publish("fast-retry", &single_ir("fast-retry", None))
+        .await;
+    let mut worker = p.worker("fast-poller").await;
+    worker.register(&["act.a"]).await;
+    for _ in 0..18 {
+        p.start(&workflow, &json!({})).await;
+    }
+    let mut held = p.api.db.pool.begin().await.expect("barrier");
+    let locked = sqlx::query("SELECT id FROM runs FOR UPDATE")
+        .fetch_all(&mut *held)
+        .await
+        .expect("hold every candidate");
+    assert_eq!(locked.len(), 18);
+    for expected in [50, 30_000] {
+        let request = worker.req(worker.poll_message(5));
+        let answer = worker
+            .client
+            .poll_tasks(request)
+            .await
+            .expect("poll")
+            .into_inner();
+        assert!(answer.tasks.is_empty());
+        assert_eq!(answer.retry_after_ms, expected);
+    }
+    held.rollback().await.expect("release barrier");
+    let request = worker.req(worker.poll_message(5));
+    let answer = worker
+        .client
+        .poll_tasks(request)
+        .await
+        .expect("poll")
+        .into_inner();
+    assert_eq!(answer.tasks.len(), 5);
+    assert_eq!(answer.retry_after_ms, 0);
+}
+
+/// Hold the first engine's lease before commit so both scans see the same oldest run.
+#[derive(Default)]
+struct HoldLease {
+    entered: tokio::sync::Notify,
+    release: tokio::sync::Notify,
+}
+
+impl sagat_application::worker::ClaimWatch for HoldLease {
+    fn consumer_gone(&self) -> bool {
+        false
+    }
+
+    fn before_commit(
+        &self,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + '_>> {
+        Box::pin(async {
+            self.entered.notify_one();
+            self.release.notified().await;
+        })
+    }
+}
+
+#[test]
+fn a_second_round_after_contention_probes_once_per_lease_in_each_of_two_instances() {
+    use crate::support::bounded::{LIFECYCLE_LIMIT, within};
+    use sagat_application::{
+        instances::{InstanceKind, Member},
+        worker::MAX_POLL_BYTES,
+    };
+    use sagat_infra_postgres::PgInstanceStore;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime");
+    let (telemetry, recorder) =
+        sagat_telemetry::Metrics::detached(std::time::Duration::from_secs(60));
+    metrics::with_local_recorder(&recorder, || {
+        runtime.block_on(within(
+            "two replicas granting leases",
+            LIFECYCLE_LIMIT,
+            async {
+                let w = world().await;
+                let replica = w.replica().await;
+                let engine = |id| {
+                    Member::new(
+                        PgInstanceStore::new(replica.execution_pool.clone()),
+                        uuid::Uuid::from_u128(id),
+                        InstanceKind::ExecutionEngine,
+                        "0.3.0",
+                        &[],
+                        None,
+                    )
+                };
+                let first = engine(1);
+                let second = engine(2);
+                first.register().await.expect("member");
+                second.register().await.expect("member");
+                let left = w.workers.clone().with_poll_spread(first.poll_rank());
+                let right = replica.workers.with_poll_spread(second.poll_rank());
+                first.beat().await.expect("heartbeat");
+                second.beat().await.expect("heartbeat");
+                let workflow = one_activity(&w, "two-ready-pollers").await;
+                let a = w.session(&["act.a"]).await;
+                let b = w.session(&["act.a"]).await;
+                for _ in 0..6 {
+                    w.start(workflow, &json!({})).await;
+                }
+                for expected in [3, 2] {
+                    let before = claim_stage(&telemetry, "probed");
+                    let barrier = HoldLease::default();
+                    let poll = left.poll_bounded(
+                        &a.principal,
+                        a.worker_id,
+                        &a.token,
+                        1,
+                        MAX_POLL_BYTES,
+                        None,
+                        &barrier,
+                    );
+                    tokio::pin!(poll);
+                    tokio::select! {
+                        () = barrier.entered.notified() => {}
+                        result = &mut poll => panic!("first lease missed the barrier: {result:?}"),
+                    }
+                    let other = right
+                        .poll(&b.principal, b.worker_id, &b.token, 1, None)
+                        .await
+                        .expect("right");
+                    barrier.release.notify_one();
+                    let holder = poll.await.expect("left");
+                    assert_eq!((holder.len(), other.len()), (1, 1));
+                    assert_ne!(holder[0].run_id, other[0].run_id);
+                    let probes = claim_stage(&telemetry, "probed") - before;
+                    assert_eq!(probes, expected);
+                }
+                assert_eq!(counter(&telemetry, "worker_poll_spread_total"), 1);
+            },
+        ))
+    });
+}

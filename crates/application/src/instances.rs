@@ -293,6 +293,11 @@ pub trait InstanceStore: Send + Sync {
         token: &InstanceToken,
     ) -> impl Future<Output = Result<Heartbeat, StoreError>> + Send;
 
+    /// Live engine identifiers in registry order. Stores without a registry cannot spread polls.
+    fn live_engines(&self) -> impl Future<Output = Result<Vec<Uuid>, StoreError>> + Send {
+        std::future::ready(Ok(Vec::new()))
+    }
+
     /// Deletes the instance's own row (a clean stop). Whether it was there for this token.
     fn deregister(
         &self,
@@ -617,6 +622,27 @@ pub enum Beat {
     Refused,
 }
 
+/// A process-local hint, refreshed only on a heartbeat. It never grants a lease.
+#[derive(Debug, Default)]
+pub struct PollRank(Mutex<Option<(Instant, usize, usize)>>);
+
+impl PollRank {
+    pub(crate) fn update(&self, started: Instant, id: Uuid, live: &[Uuid]) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = live
+            .binary_search(&id)
+            .ok()
+            .map(|rank| (started, rank, live.len()));
+    }
+
+    pub(crate) fn current(&self, now: Instant) -> Option<(usize, usize)> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .filter(|(start, _, _)| now.saturating_duration_since(*start) < LIVENESS)
+            .map(|(_, rank, count)| (rank, count))
+    }
+}
+
 /// A process's membership of the registry: it registers before serving, beats while it serves, and leaves.
 #[derive(Debug)]
 pub struct Member<S> {
@@ -630,6 +656,7 @@ pub struct Member<S> {
     gate: Arc<ServingGate>,
     /// Whether the gate keeps the recorded requirements for the features that ask it ([`ServingGate::requires`]).
     keeps_requirements: bool,
+    poll_rank: std::sync::OnceLock<Arc<PollRank>>,
     /// The clocks the capability decision is measured on.
     clock: MemberClock,
 }
@@ -700,8 +727,15 @@ impl<S: InstanceStore> Member<S> {
             scheduler_owner,
             gate: Arc::new(gate),
             keeps_requirements: false,
+            poll_rank: std::sync::OnceLock::new(),
             clock: MemberClock::default(),
         }
+    }
+
+    /// Subscribe the worker service to rank updates. Other processes pay no discovery query.
+    #[must_use]
+    pub fn poll_rank(&self) -> Arc<PollRank> {
+        Arc::clone(self.poll_rank.get_or_init(Arc::default))
     }
 
     /// Measures the capability decision on `clock` (a test's paused runtime).
@@ -833,6 +867,18 @@ impl<S: InstanceStore> Member<S> {
         let beat = self.decide(&heartbeat, started, wall).await;
         if beat.is_ok() {
             self.refresh_kept().await;
+        }
+        if let Some(rank) = self.poll_rank.get() {
+            // Do not let a failed optimization change the heartbeat or the serving gate.
+            let live = if heartbeat.found && beat.is_ok() {
+                self.store.live_engines().await.unwrap_or_else(|error| {
+                    tracing::warn!(%error, "poll rank unavailable, using the original scan order");
+                    Vec::new()
+                })
+            } else {
+                Vec::new()
+            };
+            rank.update(started, self.instance, &live);
         }
         self.observe(Instant::now());
         beat

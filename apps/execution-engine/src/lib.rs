@@ -207,6 +207,9 @@ pub async fn serve(
         &capabilities::capabilities(engine),
         Some(placement.owner().to_owned()),
     );
+    if engine.worker.poll_spread {
+        workers = workers.with_poll_spread(member.poll_rank());
+    }
     let gate = Arc::clone(member.gate());
     // The candidates of a pass are acted on at the same time, each on a connection of its own, and the
     // keeper needs one to renew the leases: never as many at once as the pool has.

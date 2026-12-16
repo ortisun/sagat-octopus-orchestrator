@@ -524,6 +524,8 @@ impl EngineConfig {
                     u64::try_from(worker_defaults.idle_retry.as_millis()).unwrap_or(500),
                 )?,
             )?),
+            poll_spread: flag_or(get, "SAGAT_POLL_SPREAD", worker_defaults.poll_spread)?,
+            poll_bound: optional(get, "SAGAT_POLL_BOUND", worker_defaults.poll_bound)?,
             step_logs_enabled: flag_or(
                 get,
                 "SAGAT_STEP_LOGS_ENABLED",

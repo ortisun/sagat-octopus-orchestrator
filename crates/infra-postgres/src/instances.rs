@@ -334,6 +334,16 @@ impl InstanceStore for PgInstanceStore {
         })
     }
 
+    async fn live_engines(&self) -> Result<Vec<Uuid>, StoreError> {
+        sqlx::query_scalar(
+            "SELECT instance_id FROM serving_instances WHERE kind = 'EXECUTION_ENGINE' \
+             AND last_seen > statement_timestamp() - interval '30 seconds' ORDER BY instance_id",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(registry_error)
+    }
+
     async fn deregister(&self, instance: Uuid, token: &InstanceToken) -> Result<bool, StoreError> {
         sqlx::query_scalar("SELECT instance_deregister($1, $2)")
             .bind(instance)

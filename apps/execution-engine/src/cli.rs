@@ -84,6 +84,8 @@ ENVIRONMENT (serve):
                                       stop it being leased; 0 turns the breaker off [5]
     SAGAT_COMPENSATION_BREAKER_OPEN_SECS      how long it stays open, then one probe [30]
     SAGAT_COMPENSATION_BREAKER_MAX_OPEN_SECS  longest it stays open (doubles per failure) [300]
+    SAGAT_POLL_SPREAD                 spread contended polls          [false]
+    SAGAT_POLL_BOUND                  contended probes, 0 disables    [0]
     SAGAT_POLL_IDLE_RETRY_MS          retry hint when nothing is ready [500]
     SAGAT_SCHEDULER_INTERVAL_MS       pause between idle scheduler ticks [500]
     SAGAT_SCHEDULER_BATCH             candidates per pass per tick (1-5000) [200]
