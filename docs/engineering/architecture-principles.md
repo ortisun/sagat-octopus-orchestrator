@@ -21,6 +21,8 @@ An architectural rule that nothing checks is a wish. Each row is a rule and what
 | One transaction per transition (state, scheduling, timers, outbox) | fault tests with an injected failure per statement |
 | Contracts only grow | `*.baseline.json` + compatibility tests; OpenAPI/AsyncAPI/proto/IR schema lint in CI `contracts` |
 | A step an isolated runner executes is *managed* by its kind (SQL or lake), never by having a SQL operation: the worker paths ask `Node::managed_kind` (035, D035-134) | `crates/application/tests/managed_kind_sites.rs` (source-text check of `worker.rs` and `worker/`, not a call-graph proof; its own tests prove it sees the narrow question however it is laid out) |
+| A poll defers contended runs without trying a run twice on its second scan | `integration_claim_transition_efficiency`, `the_second_fetch_skips_the_runs_the_first_probed` and `a_poll_stops_after_eight_probes_that_met_contention` |
+| A spread round keeps the lease authority in PostgreSQL and the oldest-first order for a lone uncontended poll | `integration_claim_transition_efficiency`, `a_second_round_after_contention_probes_once_per_lease_in_each_of_two_instances`, `one_poller_per_instance_stays_spread_within_a_second_of_contention` and `a_lone_poll_is_served_oldest_first` |
 | Six SDKs, one semantics | `tests/contract/sdk-conformance` (every scenario, six languages) |
 | Tenant boundary: another tenant's resource is a missing one | `tests/contract/security-multitenancy/rest/battery.rs` over every operation |
 | Observability vocabulary is closed and low-cardinality | telemetry tests (`observability.rs`, `approval_telemetry.rs`), metrics enums |

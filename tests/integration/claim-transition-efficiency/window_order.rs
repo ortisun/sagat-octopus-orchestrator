@@ -2,7 +2,7 @@
 //! tries them oldest first; polls in flight together start at different points of the same window.
 //! No candidate is removed from any poll's window.
 
-use crate::support::engine::{World, activity, document, world};
+use crate::support::engine::{Workers, World, activity, document, world};
 use serde_json::json;
 
 async fn one_activity(w: &World, name: &str) -> sagat_domain::definition::WorkflowId {
@@ -427,7 +427,7 @@ async fn two_bounded_unary_polls_in_a_row_answer_fifty_then_idle_retry() {
     assert_eq!(answer.retry_after_ms, 0);
 }
 
-/// Hold the first engine's lease before commit so both scans see the same oldest run.
+/// Hold leases before commit so every poll sees the same candidate window.
 #[derive(Default)]
 struct HoldLease {
     entered: tokio::sync::Notify,
@@ -449,14 +449,48 @@ impl sagat_application::worker::ClaimWatch for HoldLease {
     }
 }
 
+async fn registered_engines(w: &World, spread: bool) -> (Workers, Workers) {
+    use sagat_application::instances::{InstanceKind, Member};
+    use sagat_infra_postgres::PgInstanceStore;
+    let replica = w.replica().await;
+    let engine = |id| {
+        Member::new(
+            PgInstanceStore::new(replica.execution_pool.clone()),
+            uuid::Uuid::from_u128(id),
+            InstanceKind::ExecutionEngine,
+            "0.3.0",
+            &[],
+            None,
+        )
+    };
+    let first = engine(1);
+    let second = engine(2);
+    first.register().await.expect("member");
+    second.register().await.expect("member");
+    if !spread {
+        return (w.workers.clone(), replica.workers);
+    }
+    let left = w.workers.clone().with_poll_spread(first.poll_rank());
+    let right = replica.workers.with_poll_spread(second.poll_rank());
+    first.beat().await.expect("heartbeat");
+    second.beat().await.expect("heartbeat");
+
+    (left, right)
+}
+
+#[test]
+fn unspread_polls_revisit_the_other_engines_held_runs() {
+    four_polls(false);
+}
+
 #[test]
 fn a_second_round_after_contention_probes_once_per_lease_in_each_of_two_instances() {
+    four_polls(true);
+}
+
+fn four_polls(spread: bool) {
     use crate::support::bounded::{LIFECYCLE_LIMIT, within};
-    use sagat_application::{
-        instances::{InstanceKind, Member},
-        worker::MAX_POLL_BYTES,
-    };
-    use sagat_infra_postgres::PgInstanceStore;
+    use sagat_application::worker::MAX_POLL_BYTES;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -469,25 +503,99 @@ fn a_second_round_after_contention_probes_once_per_lease_in_each_of_two_instance
             LIFECYCLE_LIMIT,
             async {
                 let w = world().await;
-                let replica = w.replica().await;
-                let engine = |id| {
-                    Member::new(
-                        PgInstanceStore::new(replica.execution_pool.clone()),
-                        uuid::Uuid::from_u128(id),
-                        InstanceKind::ExecutionEngine,
-                        "0.3.0",
-                        &[],
+                let (left, right) = registered_engines(&w, spread).await;
+                let workflow = one_activity(&w, "four-ready-pollers").await;
+                let warmup = w
+                    .publish(document("seed-contention", "b", vec![activity("b")]))
+                    .await
+                    .0;
+                let busy = w.start(warmup, &json!({})).await;
+                let seed = w.session(&["act.b"]).await;
+                let mut sessions = Vec::new();
+                let mut runs = Vec::new();
+                let mut barriers = Vec::new();
+                for _ in 0..4 {
+                    runs.push(w.start(workflow, &json!({})).await);
+                    sessions.push(w.session(&["act.a"]).await);
+                    barriers.push(HoldLease::default());
+                }
+                // Both engines meet the same locked run. The lock stays held while
+                // they serve another activity in this namespace on a full window.
+                let mut held = w.db.pool.begin().await.expect("barrier");
+                sqlx::query("SELECT id FROM runs WHERE id = $1 FOR UPDATE")
+                    .bind(busy.as_uuid())
+                    .fetch_one(&mut *held)
+                    .await
+                    .expect("hold seed");
+                for engine in [&left, &right] {
+                    assert!(
+                        engine
+                            .poll(&seed.principal, seed.worker_id, &seed.token, 1, None)
+                            .await
+                            .expect("seed")
+                            .is_empty()
+                    );
+                }
+                assert_eq!(claim_stage(&telemetry, "probed"), 2);
+                let mut polls = Vec::new();
+                for ((session, barrier), engine) in sessions
+                    .iter()
+                    .zip(&barriers)
+                    .zip([&left, &left, &right, &right])
+                {
+                    let mut poll = Box::pin(engine.poll_bounded(
+                        &session.principal,
+                        session.worker_id,
+                        &session.token,
+                        1,
+                        MAX_POLL_BYTES,
                         None,
-                    )
-                };
-                let first = engine(1);
-                let second = engine(2);
-                first.register().await.expect("member");
-                second.register().await.expect("member");
-                let left = w.workers.clone().with_poll_spread(first.poll_rank());
-                let right = replica.workers.with_poll_spread(second.poll_rank());
-                first.beat().await.expect("heartbeat");
-                second.beat().await.expect("heartbeat");
+                        barrier,
+                    ));
+                    tokio::select! {
+                        () = barrier.entered.notified() => {}
+                        result = &mut poll => panic!("lease missed the barrier: {result:?}"),
+                    }
+                    polls.push(poll);
+                }
+                for (index, ((poll, barrier), run)) in
+                    polls.into_iter().zip(&barriers).zip(runs).enumerate()
+                {
+                    let before = claim_stage(&telemetry, "probed");
+                    barrier.release.notify_one();
+                    let tasks = poll.await.expect("lease");
+                    assert_eq!(tasks.len(), 1);
+                    assert_eq!(tasks[0].run_id, run);
+                    let expected = if !spread && index >= 2 { 3 } else { 1 };
+                    assert_eq!(claim_stage(&telemetry, "probed") - before, expected);
+                }
+                assert_eq!(
+                    counter(&telemetry, "worker_poll_spread_total"),
+                    if spread { 2 } else { 0 }
+                );
+                held.rollback().await.expect("unlock");
+            },
+        ))
+    });
+}
+
+#[test]
+fn one_poller_per_instance_stays_spread_within_a_second_of_contention() {
+    use crate::support::bounded::{LIFECYCLE_LIMIT, within};
+    use sagat_application::worker::MAX_POLL_BYTES;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime");
+    let (telemetry, recorder) =
+        sagat_telemetry::Metrics::detached(std::time::Duration::from_secs(60));
+    metrics::with_local_recorder(&recorder, || {
+        runtime.block_on(within(
+            "two replicas granting leases",
+            LIFECYCLE_LIMIT,
+            async {
+                let w = world().await;
+                let (left, right) = registered_engines(&w, true).await;
                 let workflow = one_activity(&w, "two-ready-pollers").await;
                 let a = w.session(&["act.a"]).await;
                 let b = w.session(&["act.a"]).await;
