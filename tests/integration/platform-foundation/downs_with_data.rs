@@ -140,6 +140,27 @@ async fn allowed(conn: &mut PgConnection) -> BTreeMap<(String, String), BTreeSet
     found
 }
 
+/// Every column with its type, default and nullability, and every constraint. A constraint that the older schema had not
+/// validated may come back validated or not.
+async fn shape(conn: &mut PgConnection) -> BTreeSet<String> {
+    sqlx::query_scalar::<_, String>(
+        "SELECT c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) \
+                || ' ' || coalesce(pg_get_expr(d.adbin, d.adrelid), '-') || ' not null: ' || a.attnotnull \
+           FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid \
+           LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
+          WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') \
+            AND a.attnum > 0 AND NOT a.attisdropped \
+         UNION ALL \
+         SELECT conrelid::regclass || '.' || conname || ' ' || replace(pg_get_constraintdef(oid), ' NOT VALID', '') \
+           FROM pg_constraint WHERE connamespace = 'public'::regnamespace AND conrelid <> 0",
+    )
+    .fetch_all(conn)
+    .await
+    .expect("the shape of the schema")
+    .into_iter()
+    .collect()
+}
+
 #[tokio::test]
 async fn every_guard_of_a_down_refuses_for_each_row_it_protects_and_for_nothing_else() {
     let db = fresh_db().await;
@@ -155,10 +176,12 @@ async fn every_guard_of_a_down_refuses_for_each_row_it_protects_and_for_nothing_
     ups.sort_by_key(|m| m.version);
     let mut before = BTreeMap::new();
     let mut existed = BTreeSet::new();
+    let mut shape_before = BTreeSet::new();
     let mut new_values = 0;
     for up in ups {
         if downs.contains_key(&up.version) {
             before = allowed(&mut conn).await;
+            shape_before = shape(&mut conn).await;
             existed = sqlx::query_scalar::<_, String>(
                 "SELECT tablename::text FROM pg_tables WHERE schemaname = 'public'",
             )
@@ -200,10 +223,15 @@ async fn every_guard_of_a_down_refuses_for_each_row_it_protects_and_for_nothing_
             }
         }
 
-        // Nothing is stored yet, so nothing is refused.
+        // Nothing is stored yet, so nothing is refused, and the columns and constraints are as they were.
         let mut tx = conn.begin().await.expect("begin");
         if let Err(error) = execute(&mut tx, down.clone()).await {
             wrong.push(format!("{version} refuses on an empty database: {error}"));
+        } else {
+            let after = shape(&mut tx).await;
+            for line in shape_before.symmetric_difference(&after) {
+                wrong.push(format!("{version}: the down does not restore {line}"));
+            }
         }
         tx.rollback().await.expect("rollback");
 
@@ -223,6 +251,17 @@ async fn every_guard_of_a_down_refuses_for_each_row_it_protects_and_for_nothing_
                 wrong.push(format!(
                     "{version} refuses an ordinary row of {table}: {error}"
                 ));
+            } else {
+                let count = format!("SELECT count(*) FROM {table}");
+                let left: i64 = sqlx::query_scalar(AssertSqlSafe(count))
+                    .fetch_one(&mut *tx)
+                    .await
+                    .expect("the table");
+                if left != 1 {
+                    wrong.push(format!(
+                        "{version} leaves {left} rows of {table}, not the ordinary one"
+                    ));
+                }
             }
             tx.rollback().await.expect("rollback");
         }

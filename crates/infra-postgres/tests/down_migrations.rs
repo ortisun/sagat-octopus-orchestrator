@@ -90,14 +90,10 @@ fn what_a_down_does_to_stored_rows_is_protected_in_every_row_or_explained() {
                 unexplained.push(format!("{version} drops {what}, its guard does not protect every row, and UNGUARDED does not say what becomes of it"));
             }
         }
-        // A statement on a table that the guard reads is run with rows by `downs_with_data`.
         for (verb, table) in statements {
-            let read = conditions
-                .iter()
-                .any(|condition| reads(condition).0 == table);
             let what = format!("{verb} {table}");
-            if !read && !explained.remove(&(version, what.clone())) {
-                unexplained.push(format!("{version} has {what}, its guard does not read the table, and UNGUARDED does not say what becomes of its rows"));
+            if !protects(&conditions, &table) && !explained.remove(&(version, what.clone())) {
+                unexplained.push(format!("{version} has {what}, its guard does not protect every row, and UNGUARDED does not say what becomes of the others"));
             }
         }
     }
@@ -132,7 +128,7 @@ fn the_readers_of_a_down_see_its_guard_and_what_it_does() {
                 RAISE EXCEPTION 'kept'; END IF; END $guard$; DO $g$ BEGIN REVOKE x; END $g$; \
                 CREATE FUNCTION f() RETURNS void AS $$ BEGIN DELETE FROM z; IF EXISTS (SELECT 1 FROM z) THEN RAISE EXCEPTION 'no'; END IF; END $$; \
                 DROP TABLE a, public.c CASCADE; ALTER TABLE t DROP COLUMN one, DROP IF EXISTS two, DROP CONSTRAINT k, ALTER x DROP NOT NULL; \
-                DELETE FROM d; TRUNCATE e; UPDATE g SET h = 1; ALTER TABLE i ALTER j SET NOT NULL; \
+                DELETE FROM d; TRUNCATE e, e2; UPDATE g SET h = 1; DROP SEQUENCE s; SELECT w(1); GRANT EXECUTE ON FUNCTION f TO x; ALTER TABLE i ALTER j SET NOT NULL; \
                 ALTER TABLE k ADD CONSTRAINT l CHECK (m > 0); ALTER TABLE n ALTER o TYPE integer; CREATE UNIQUE INDEX p ON q (r);";
     assert_eq!(
         conditions(&guard(down)),
@@ -153,8 +149,11 @@ fn the_readers_of_a_down_see_its_guard_and_what_it_does() {
             "ALTER i",
             "ALTER k",
             "ALTER n",
+            "CALL SELECT w(",
             "DELETE d",
+            "SEQUENCE s",
             "TRUNCATE e",
+            "TRUNCATE e2",
             "UNIQUE q",
             "UPDATE g"
         ]
@@ -174,6 +173,10 @@ fn a_guard_that_covers_some_rows_does_not_protect_the_rest() {
     assert!(protects(&guard("SELECT 1 FROM a WHERE b <> 0"), "a.b"));
     assert!(!protects(
         &guard("SELECT 1 FROM a WHERE state = 'OPEN' AND b <> 0"),
+        "a.b"
+    ));
+    assert!(!protects(
+        &guard("SELECT 1 FROM a WHERE b <> 0\nand state = 'OPEN'"),
         "a.b"
     ));
     assert!(!protects(

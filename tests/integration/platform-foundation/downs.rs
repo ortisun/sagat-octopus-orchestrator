@@ -411,6 +411,9 @@ pub enum Fate {
 
 use Fate::{Lost, Safe};
 
+/// Compared on 2026-12-16 before and after each migration: its checks differ only by these values.
+const ONLY_NEW_VALUES: &str = "the older check refuses only the values this migration added, and the guard names each of them";
+
 /// Each table, `table.column`, or statement with its table (`UPDATE t`) that a guard does not protect in every row.
 pub const UNGUARDED: &[(i64, &str, Fate)] = &[
     (
@@ -556,6 +559,150 @@ pub const UNGUARDED: &[(i64, &str, Fate)] = &[
             "that an operator turned the step-log limit off; it is on again after the next migrate",
         ),
     ),
+    (
+        20_261_221_000_000,
+        "ALTER collection_iterations",
+        Safe(
+            "activity and outbox_id are null only with entry_dispatch SCHEDULER, which the guard refuses",
+        ),
+    ),
+    (
+        20_261_222_000_000,
+        "ALTER tenant_collection_policies",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_261_224_000_000,
+        "ALTER webhook_subscriptions",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_261_230_000_100,
+        "ALTER quota_ceilings",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_261_230_000_100,
+        "ALTER quota_limits",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_102_000_000,
+        "ALTER quota_ceilings",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_102_000_000,
+        "ALTER quota_limits",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_108_000_000,
+        "ALTER quota_ceilings",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_108_000_000,
+        "ALTER quota_limits",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_201_000_000,
+        "ALTER quota_ceilings",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_201_000_000,
+        "ALTER quota_limits",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_108_000_000,
+        "ALTER run_resets",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_115_000_000,
+        "ALTER run_resets",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_110_000_000,
+        "ALTER step_database_credentials",
+        Safe(
+            "the key loses secret_role, and the guard refuses any role but primary, so no two rows meet",
+        ),
+    ),
+    (
+        20_270_118_000_000,
+        "ALTER platform_requirement_history",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_118_000_000,
+        "ALTER platform_requirements",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_118_000_000,
+        "ALTER serving_instances",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_208_000_000,
+        "ALTER platform_requirement_history",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_208_000_000,
+        "ALTER platform_requirements",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_208_000_000,
+        "ALTER serving_instances",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_211_000_100,
+        "ALTER platform_requirement_history",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_211_000_100,
+        "ALTER platform_requirements",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_211_000_100,
+        "ALTER serving_instances",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_118_000_000,
+        "ALTER schedule_actions",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_210_000_000,
+        "SEQUENCE step_log_quota_refills_ended_seq",
+        Safe("a counter that only a metric reads, and the metric accepts that it starts again"),
+    ),
+    (
+        20_270_210_000_000,
+        "SEQUENCE step_log_quota_refills_idle_seq",
+        Safe("a counter that only a metric reads, and the metric accepts that it starts again"),
+    ),
+    (
+        20_270_210_000_000,
+        "SEQUENCE step_log_quota_refills_reclaim_seq",
+        Safe("a counter that only a metric reads, and the metric accepts that it starts again"),
+    ),
+    (
+        20_270_210_000_000,
+        "SEQUENCE step_log_quota_refills_refill_seq",
+        Safe("a counter that only a metric reads, and the metric accepts that it starts again"),
+    ),
 ];
 
 /// The downs that have no guard and nothing to say in `UNGUARDED`: they touch no stored row.
@@ -644,6 +791,7 @@ pub fn reads(condition: &str) -> (String, bool) {
 /// Whether the guard refuses for every row that has something in `what`: the table in any row, or the column in any row
 /// where it is not what the older schema means (`IS NOT NULL` or `<>`, with nothing that narrows it).
 pub fn protects(conditions: &[String], what: &str) -> bool {
+    let narrowed = Regex::new(r"(?i)\bAND\b").expect("regex");
     let (table, column) = what
         .split_once('.')
         .map_or((what, None), |(t, c)| (t, Some(c)));
@@ -654,7 +802,7 @@ pub fn protects(conditions: &[String], what: &str) -> bool {
                 || column.is_some_and(|column| {
                     let any =
                         Regex::new(&format!(r"\b{column}\s+(?:IS NOT NULL|<>)")).expect("regex");
-                    any.is_match(condition) && !condition.contains(" AND ")
+                    any.is_match(condition) && !narrowed.is_match(condition)
                 }))
     })
 }
@@ -671,6 +819,11 @@ pub fn touched(down: &str) -> (BTreeSet<String>, BTreeSet<(String, String)>) {
             found.get(0).expect("match").start(),
             found.get(0).expect("match").end(),
         );
+        assert!(
+            !text[from..body].contains(';'),
+            "only a dollar-quoted function body is read: {}",
+            &text[from..body]
+        );
         let end = text[body..].find(&found[1]).expect("a closed function") + body + found[1].len();
         text.replace_range(from..end, "");
     }
@@ -682,11 +835,14 @@ pub fn touched(down: &str) -> (BTreeSet<String>, BTreeSet<(String, String)>) {
     let column = Regex::new(r"(?i)\bDROP\s+(?:COLUMN\s+)?(?:IF EXISTS\s+)?(\w+)").expect("regex");
     let strict = Regex::new(r"(?i)\bSET NOT NULL|\bTYPE\b|\bADD\s+(?:CONSTRAINT\s+\w+\s+)?(?:PRIMARY|UNIQUE|CHECK|FOREIGN|EXCLUDE)").expect("regex");
     let writes = Regex::new(
-        r"(?i)(?:\A|[;()]|\bTHEN|\bELSE|\bBEGIN|\bLOOP)\s*(DELETE FROM|TRUNCATE(?:\s+TABLE)?|UPDATE|INSERT INTO)\s+(?:ONLY\s+)?([\w.]+)",
+        r"(?i)(?:\A|[;()]|\bTHEN|\bELSE|\bBEGIN|\bLOOP)\s*(DELETE FROM|TRUNCATE(?:\s+TABLE)?|UPDATE|INSERT INTO)\s+(?:ONLY\s+)?([\w.]+(?:\s*,\s*[\w.]+)*)",
     )
     .expect("regex");
     let unique =
         Regex::new(r"(?is)\bCREATE UNIQUE INDEX\b.*?\bON\s+(?:ONLY\s+)?([\w.]+)").expect("regex");
+
+    let sequence = Regex::new(r"(?i)\bDROP SEQUENCE\s+(?:IF EXISTS\s+)?([^;]+);").expect("regex");
+    let unread = Regex::new(r"(?i)\bMERGE\s+INTO\s+\S+|\bEXECUTE\s+(?:format|'|\w+\s*(?:;|\|\||USING))|\b(?:PERFORM|CALL)\s+\w+|\bSELECT\s+[\w.]+\s*\(").expect("regex");
 
     let mut dropped = BTreeSet::new();
     let mut statements = BTreeSet::new();
@@ -713,7 +869,19 @@ pub fn touched(down: &str) -> (BTreeSet<String>, BTreeSet<(String, String)>) {
             .next()
             .unwrap_or_default()
             .to_uppercase();
-        statements.insert((verb, plain(&found[2])));
+        for name in found[2].split(',') {
+            statements.insert((verb.clone(), plain(name)));
+        }
+    }
+    for found in sequence.captures_iter(&text) {
+        for name in found[1].split(',') {
+            statements.insert(("SEQUENCE".to_owned(), plain(name)));
+        }
+    }
+    // These can change any row, and which ones cannot be read here.
+    for found in unread.find_iter(&text) {
+        let words: Vec<_> = found.as_str().split_whitespace().collect();
+        statements.insert(("CALL".to_owned(), words.join(" ")));
     }
     for found in unique.captures_iter(&text) {
         statements.insert(("UNIQUE".to_owned(), plain(&found[1])));
