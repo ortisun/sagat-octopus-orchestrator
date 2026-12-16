@@ -5,6 +5,10 @@
 mod support;
 
 mod constraints;
+// Part of it is read only by the tests of crates/infra-postgres, which include this file.
+#[allow(dead_code)]
+mod downs;
+mod downs_with_data;
 mod flows;
 mod least_privilege;
 mod migrations;

@@ -74,7 +74,7 @@ control-plane serve              # runtime role
   meets this holds a migration that no release or `develop` build carries below that version:
   most often a branch build migrated it. Every later build is refused too, because it carries
   the lower version as well. Take that build's migration out with its own `.down.sql` (see
-  Rollback of a migration below), or restore the backup taken before it, then run `migrate`.
+  [Rolling a migration back](#rolling-a-migration-back)), or restore the backup taken before it, then run `migrate`.
   Never apply the older migration by hand, and never delete its row from `_sqlx_migrations`.
   One exception is allowed: a hotfix migration merged forward from a release, whose first
   line (or second, after `-- no-transaction`) is `-- hotfix: X.Y.Z`, may be applied below a
@@ -83,8 +83,46 @@ control-plane serve              # runtime role
   `main`, where the file must still sort above every migration of the release it patches.
 - **Stop:** `SIGTERM` stops accepting connections and drains for `SAGAT_SHUTDOWN_GRACE_SECS`
   (default 30). Set the orchestrator's termination grace period higher than that.
-- **Rollback of a migration:** each migration has a `.down.sql`. Take a backup first (section 6);
-  down migrations drop data.
+- **Rollback of a migration:** each migration has a `.down.sql`; see below.
+
+### Rolling a migration back
+
+1. Stop every process, and take a backup (section 6).
+2. Thirty seconds after the last process stopped, remove as the database owner the registrations that killed processes
+   left behind. Only a clean stop removes its own, and some downs refuse while one is there. A database of 0.2.0 has no
+   such table: skip this step there.
+
+   ```sql
+   DELETE FROM serving_instances WHERE last_seen < clock_timestamp() - interval '30 seconds';
+   ```
+
+3. Read what a rollback loses, below, and note the values you want back.
+4. Undo one migration at a time, the newest first, with the `.down.sql` of the build that applied it. The command also
+   removes the migration's row from `_sqlx_migrations`, in the same transaction: with the row left behind, `migrate`
+   takes the migration for applied. It changes nothing when the version is not the newest one applied.
+
+   ```sh
+   version=<version>
+   psql "$OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 --single-transaction \
+     -c "DO 'BEGIN DELETE FROM _sqlx_migrations WHERE version = $version AND version = (SELECT max(version) FROM _sqlx_migrations); IF NOT FOUND THEN RAISE EXCEPTION ''$version is not the newest applied migration''; END IF; END'" \
+     -f "$version"_*.down.sql
+   ```
+
+The down of a migration added after 0.2.0 refuses while rows exist that the older schema cannot hold. It says which, with
+SQLSTATE `55000`, and changes nothing. The newer migrations undone before it stay undone, and no build runs on a schema
+in between: run `migrate`, with the environment it had before, to go forward again, or restore the backup. The downs of
+0.2.0 and earlier may drop data without refusing.
+
+#### What a rollback loses
+
+These go without a refusal, and going forward again does not bring them back:
+
+| Migration | Data | What is lost |
+|---|---|---|
+| `20270116000000` | `batch_jobs.selection_failures` | How many selection rounds failed in a batch job that ended. Its state and its reason stay. |
+| `20270117000000` | `schedule_trigger_handover_floor` | The least number of live engines a handover needs. `migrate` writes it again only when `SAGAT_HANDOVER_MIN_LIVE` is set; without it a later handover may go ahead with fewer engines. Note it: `SELECT min_live FROM schedule_trigger_handover_floor`. |
+| `20270210000000` | `step_log_streams` | That the log of an attempt expired, was deleted or had lines dropped, once its lines are gone: the run then shows no log at all. Only where step logs were on (`SAGAT_STEP_LOGS_ENABLED`). Count them: `SELECT count(*) FROM step_log_streams`. |
+| `20270210000000` | `quota_accounting_control.step_log_enforcement_enabled` | That an operator turned the step-log limit off: it is on again after `migrate`. Note it: `SELECT step_log_enforcement_enabled FROM quota_accounting_control`. If it was `false`, set it again as the owner: `UPDATE quota_accounting_control SET step_log_enforcement_enabled = false`. |
 
 ## 3. Create the first tenant
 
