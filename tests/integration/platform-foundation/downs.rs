@@ -30,7 +30,11 @@ const CASES: &[Case] = &[
     (
         20_261_221_000_000,
         "collection_iterations",
-        &[("entry_dispatch", "'SCHEDULER'")],
+        &[
+            ("entry_dispatch", "'SCHEDULER'"),
+            ("activity", "NULL"),
+            ("outbox_id", "NULL"),
+        ],
     ),
     (
         20_261_221_000_000,
@@ -48,7 +52,11 @@ const CASES: &[Case] = &[
     (
         20_261_224_000_000,
         "webhook_subscriptions",
-        &[("destination_kind", "'REDIS'")],
+        &[
+            ("destination_kind", "'REDIS'"),
+            ("url", "NULL"),
+            ("secret_name", "NULL"),
+        ],
     ),
     (20_261_226_000_000, "capacity_group_transfer_receipts", &[]),
     (20_261_230_000_000, "schedules", &[]),
@@ -91,7 +99,11 @@ const CASES: &[Case] = &[
         "run_events",
         &[("event_type", "'run.start_released'")],
     ),
-    (20_270_105_000_000, "operation_update_receipts", &[]),
+    (
+        20_270_105_000_000,
+        "operation_update_receipts",
+        &[("arguments_digest", "decode(repeat('00', 32), 'hex')")],
+    ),
     (
         20_270_106_000_000,
         "runs",
@@ -154,7 +166,11 @@ const CASES: &[Case] = &[
     (20_270_111_000_000, "step_lease_blobs", &[]),
     (20_270_113_000_000, "platform_requirements", &[]),
     (20_270_113_000_000, "platform_requirement_history", &[]),
-    (20_270_113_000_000, "serving_instances", &[]),
+    (
+        20_270_113_000_000,
+        "serving_instances",
+        &[("last_seen", "now()")],
+    ),
     (20_270_114_000_000, "schedule_trigger_handover", &[]),
     (
         20_270_115_000_000,
@@ -252,8 +268,9 @@ const RESOURCES: &[(i64, &[&str])] = &[
     ),
 ];
 
-/// The columns that make a row of a table valid, where the value by type (`by_type`) does not. A column that the
-/// table does not have yet at some version is left out there.
+/// The columns of an ordinary row of a table, where the value by type (`by_type`) is not one: the older schema accepts
+/// it, so no down may refuse it unless its guard protects the whole table. A column that the table does not have yet at
+/// some version is left out there.
 pub const VALID: &[(&str, &[(&str, &str)])] = &[
     (
         "batch_jobs",
@@ -276,6 +293,8 @@ pub const VALID: &[(&str, &[(&str, &str)])] = &[
         "collection_iterations",
         &[
             ("entry_dispatch", "'ACTIVITY'"),
+            ("activity", "'work'"),
+            ("outbox_id", "gen_random_uuid()"),
             ("lifecycle", "'ADMITTED'"),
             ("slot_held", "true"),
             ("entry_path_nodes", "ARRAY['each']"),
@@ -292,7 +311,6 @@ pub const VALID: &[(&str, &[(&str, &str)])] = &[
             ("result_size_bytes", "1"),
             ("after_state_revision", "2"),
             ("outbox_id", "gen_random_uuid()"),
-            ("arguments_digest", "decode(repeat('00', 32), 'hex')"),
         ],
     ),
     (
@@ -359,115 +377,202 @@ pub const VALID: &[(&str, &[(&str, &str)])] = &[
         ],
     ),
     ("schedules", &[("origin", "'API'"), ("state", "'ACTIVE'")]),
-    ("serving_instances", &[("kind", "'EXECUTION_ENGINE'")]),
+    (
+        "serving_instances",
+        &[
+            ("kind", "'EXECUTION_ENGINE'"),
+            ("last_seen", "now() - interval '1 hour'"),
+        ],
+    ),
+    ("run_events", &[("event_type", "'run.started'")]),
+    ("quota_limits", &[("resource", "'active_runs'")]),
+    ("quota_ceilings", &[("resource", "'active_runs'")]),
     ("step_log_lines", &[("level", "'info'"), ("kind", "'line'")]),
     (
         "webhook_subscriptions",
         &[
             ("name", "'callback'"),
+            ("destination_kind", "'WEBHOOK'"),
+            ("url", "'https://callback.invalid'"),
+            ("secret_name", "'callback'"),
             ("kinds", "ARRAY['run.finished']"),
             ("timeout_ms", "1000"),
         ],
     ),
 ];
 
-/// What a down drops although its guard does not name it, and why that loses nothing an older binary or a person needs.
-pub const LOST: &[(i64, &str, &str)] = &[
+/// What becomes of data that a down drops or rewrites and that its guard does not protect in every row.
+pub enum Fate {
+    /// Nothing an older binary or a person needs is lost, for this reason.
+    Safe(&'static str),
+    /// This is lost. The runbook (docs/runbooks/control-plane.md, "What a rollback loses") names it.
+    Lost(&'static str),
+}
+
+use Fate::{Lost, Safe};
+
+/// Each table, `table.column`, or statement with its table (`UPDATE t`) that a guard does not protect in every row.
+pub const UNGUARDED: &[(i64, &str, Fate)] = &[
+    (
+        20_261_221_000_000,
+        "collection_iterations.entry_dispatch",
+        Safe(
+            "the guard names SCHEDULER, and the only other value is the one the older schema means",
+        ),
+    ),
+    (
+        20_261_230_000_000,
+        "schedule_trigger_handover",
+        Safe(
+            "the guard refuses once handed over; until then the one row says that nothing happened",
+        ),
+    ),
     (
         20_261_230_000_200,
         "runs.schedule_revision",
-        "set only with schedule_id, which the guard names",
+        Safe("a check sets it only with schedule_id, which the guard protects"),
     ),
     (
         20_261_230_000_200,
         "runs.schedule_action_kind",
-        "set only with schedule_id, which the guard names",
+        Safe("a check sets it only with schedule_id, which the guard protects"),
     ),
     (
         20_261_230_000_200,
         "runs.schedule_nominal_at",
-        "set only with schedule_id, which the guard names",
+        Safe("a check sets it only with schedule_id, which the guard protects"),
     ),
     (
         20_261_230_001_000,
         "schedules.recovery_acts",
-        "set only with recovery_until, which the guard names",
+        Safe("a check sets it only with recovery_until, which the guard protects"),
     ),
     (
         20_261_230_002_000,
         "schedules.actions_purged_at",
-        "when the purge last visited a schedule; the next purge visits it again",
+        Safe("when the purge last visited a schedule; the next purge visits it again"),
+    ),
+    (
+        20_270_108_000_000,
+        "run_resets.acknowledged_reexecution",
+        Safe("the guard refuses while one is true, and false is what the older schema means"),
     ),
     (
         20_270_113_000_000,
         "platform_requirement_epoch",
-        "a counter of changes to the requirements, and the guard refuses while one or its history exists",
+        Safe(
+            "a counter of changes to the requirements, and the guard refuses while one or its history exists",
+        ),
+    ),
+    (
+        20_270_113_000_000,
+        "serving_instances",
+        Safe("the registration of a process that stopped; a process registers when it starts"),
     ),
     (
         20_270_114_000_000,
         "schedule_trigger_handover.changed_db_role",
-        "set only when handed over, which the guard names",
+        Safe("a check sets it only when handed over, which the guard protects"),
+    ),
+    (
+        20_270_116_000_000,
+        "batch_jobs.selection_failures",
+        Lost(
+            "how many selection rounds failed in a batch job that ended; its state and its reason stay",
+        ),
     ),
     (
         20_270_117_000_000,
         "schedule_trigger_handover_floor",
-        "a setting that migrate writes again",
+        Lost(
+            "the least number of live engines a handover needs, unless the next migrate has SAGAT_HANDOVER_MIN_LIVE",
+        ),
     ),
     (
         20_270_117_000_000,
         "schedule_trigger_handover_attempts",
-        "the progress of a handover that did not happen; the job starts again",
+        Safe("the progress of a handover that did not happen; the job starts again"),
     ),
     (
         20_270_117_000_000,
         "schedule_trigger_handover_retirement",
-        "recorded only after the handover, which the guard names",
+        Safe("recorded only after the handover, which the guard protects"),
     ),
     (
         20_270_117_000_000,
         "schedule_trigger_handover_tenants",
-        "recorded only by the handover, which the guard names",
+        Safe("recorded only by the handover, which the guard protects"),
     ),
     (
         20_270_117_000_000,
         "schedule_trigger_handover_census",
-        "recorded only by the handover, which the guard names",
+        Safe("recorded only by the handover, which the guard protects"),
     ),
     (
         20_270_117_000_000,
         "schedules.reconciled_at",
-        "when a schedule was last compared with its trigger; the next pass compares it again",
+        Safe(
+            "when the reconciliation last changed a schedule; only the waiting period of a handover reads it, and that starts again",
+        ),
     ),
     (
         20_270_117_000_000,
         "schedule_trigger_handover.changed_epoch",
-        "set only when handed over, which the guard names",
+        Safe("a check sets it only when handed over, which the guard protects"),
     ),
     (
         20_270_210_000_000,
         "step_log_streams",
-        "the heading of step_log_lines, which the guard names; alone it holds no line",
+        Lost(
+            "that the log of an attempt expired, was deleted or had lines dropped, once its lines are gone",
+        ),
     ),
     (
         20_270_210_000_000,
         "step_log_quota_leases",
-        "bytes reserved for lines being written; nothing writes during a rollback",
+        Safe(
+            "the down adds the bytes used to tenant_retained_usage first; the rest is only reserved",
+        ),
+    ),
+    (
+        20_270_210_000_000,
+        "UPDATE tenant_retained_usage",
+        Safe("it adds the bytes used in the leases before they are dropped"),
     ),
     (
         20_270_210_000_000,
         "tenant_retained_usage.step_log_leased_bytes",
-        "the sum of those reservations",
+        Safe("the sum of the reservations, and nothing is being written during a rollback"),
     ),
     (
         20_270_210_000_000,
         "quota_transaction_deltas.step_log_delta",
-        "applied and emptied inside one transaction",
+        Safe("applied and emptied inside one transaction"),
     ),
     (
         20_270_210_000_000,
         "quota_accounting_control.step_log_enforcement_enabled",
-        "a setting of the accounting that goes with the tables",
+        Lost(
+            "that an operator turned the step-log limit off; it is on again after the next migrate",
+        ),
     ),
+];
+
+/// The downs that have no guard and nothing to say in `UNGUARDED`: they touch no stored row.
+pub const NOTHING_STORED: &[(i64, &str)] = &[
+    (20_261_223_000_000, "an index"),
+    (20_261_225_000_000, "an index"),
+    (20_261_231_000_000, "indexes"),
+    (20_270_112_000_000, "a grant"),
+    (20_270_118_000_100, "a constraint stays valid"),
+    (20_270_119_000_000, "a function"),
+    (20_270_201_000_100, "constraints stay valid"),
+    (20_270_208_000_100, "constraints stay valid"),
+    (20_270_208_000_200, "functions and an index"),
+    (20_270_210_000_100, "constraints stay valid"),
+    (20_270_211_000_000, "functions"),
+    (20_270_211_000_200, "constraints stay valid"),
+    (20_270_211_000_300, "a function"),
 ];
 
 /// The downs after 0.2.0, without comments, by version.
@@ -525,26 +630,95 @@ pub fn conditions(guard: &str) -> Vec<String> {
         .collect()
 }
 
-/// The tables and the `table.column`s a down drops.
-pub fn dropped(down: &str) -> BTreeSet<String> {
+/// The table a condition reads, and whether it holds for every row of it.
+pub fn reads(condition: &str) -> (String, bool) {
+    let from =
+        Regex::new(r"(?i)\bFROM\s+(?:public\.)?(\w+)(\s+\w+)?\s*(\bWHERE\b)?").expect("regex");
+    let found = from.captures(condition).expect("a condition reads a table");
+    (
+        found[1].to_owned(),
+        !condition.to_uppercase().contains("WHERE"),
+    )
+}
+
+/// Whether the guard refuses for every row that has something in `what`: the table in any row, or the column in any row
+/// where it is not what the older schema means (`IS NOT NULL` or `<>`, with nothing that narrows it).
+pub fn protects(conditions: &[String], what: &str) -> bool {
+    let (table, column) = what
+        .split_once('.')
+        .map_or((what, None), |(t, c)| (t, Some(c)));
+    conditions.iter().any(|condition| {
+        let (read, every_row) = reads(condition);
+        read == table
+            && (every_row
+                || column.is_some_and(|column| {
+                    let any =
+                        Regex::new(&format!(r"\b{column}\s+(?:IS NOT NULL|<>)")).expect("regex");
+                    any.is_match(condition) && !condition.contains(" AND ")
+                }))
+    })
+}
+
+/// What a down does to stored rows: the tables and the `table.column`s it drops, and the statements that change rows or
+/// that fail on rows the older schema does not accept, as the statement and its table. The bodies of the functions it
+/// restores do nothing yet.
+pub fn touched(down: &str) -> (BTreeSet<String>, BTreeSet<(String, String)>) {
+    let opening = Regex::new(r"(?is)\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\b.*?\bAS\s+(\$\w*\$)")
+        .expect("regex");
+    let mut text = down.to_owned();
+    while let Some(found) = opening.captures(&text) {
+        let (from, body) = (
+            found.get(0).expect("match").start(),
+            found.get(0).expect("match").end(),
+        );
+        let end = text[body..].find(&found[1]).expect("a closed function") + body + found[1].len();
+        text.replace_range(from..end, "");
+    }
+    let plain = |name: &str| name.trim().trim_start_matches("public.").to_owned();
     let table = Regex::new(r"(?i)\bDROP TABLE\s+(?:IF EXISTS\s+)?([^;]+);").expect("regex");
     let altered =
-        Regex::new(r"(?is)\bALTER TABLE\s+(?:ONLY\s+)?([\w.]+)\s+([^;]*);").expect("regex");
-    let column = Regex::new(r"(?i)\bDROP COLUMN\s+(?:IF EXISTS\s+)?(\w+)").expect("regex");
-    let plain = |name: &str| name.trim().trim_start_matches("public.").to_owned();
-    let tables = table.captures_iter(down).flat_map(|found| {
-        found[1]
-            .split(',')
-            .map(|name| plain(name.split_whitespace().next().unwrap_or_default()))
-            .collect::<Vec<_>>()
-    });
-    let columns = altered.captures_iter(down).flat_map(|found| {
-        column
-            .captures_iter(&found[2])
-            .map(|dropped| format!("{}.{}", plain(&found[1]), &dropped[1]))
-            .collect::<Vec<_>>()
-    });
-    tables.chain(columns).collect()
+        Regex::new(r"(?is)\bALTER TABLE\s+(?:IF EXISTS\s+)?(?:ONLY\s+)?([\w.]+)\s+([^;]*);")
+            .expect("regex");
+    let column = Regex::new(r"(?i)\bDROP\s+(?:COLUMN\s+)?(?:IF EXISTS\s+)?(\w+)").expect("regex");
+    let strict = Regex::new(r"(?i)\bSET NOT NULL|\bTYPE\b|\bADD\s+(?:CONSTRAINT\s+\w+\s+)?(?:PRIMARY|UNIQUE|CHECK|FOREIGN|EXCLUDE)").expect("regex");
+    let writes = Regex::new(
+        r"(?i)(?:\A|[;()]|\bTHEN|\bELSE|\bBEGIN|\bLOOP)\s*(DELETE FROM|TRUNCATE(?:\s+TABLE)?|UPDATE|INSERT INTO)\s+(?:ONLY\s+)?([\w.]+)",
+    )
+    .expect("regex");
+    let unique =
+        Regex::new(r"(?is)\bCREATE UNIQUE INDEX\b.*?\bON\s+(?:ONLY\s+)?([\w.]+)").expect("regex");
+
+    let mut dropped = BTreeSet::new();
+    let mut statements = BTreeSet::new();
+    for found in table.captures_iter(&text) {
+        for name in found[1].split(',') {
+            dropped.insert(plain(name.split_whitespace().next().unwrap_or_default()));
+        }
+    }
+    for found in altered.captures_iter(&text) {
+        for name in column.captures_iter(&found[2]) {
+            let kind = name[1].to_uppercase();
+            if !["CONSTRAINT", "NOT", "DEFAULT", "EXPRESSION", "IDENTITY"].contains(&kind.as_str())
+            {
+                dropped.insert(format!("{}.{}", plain(&found[1]), &name[1]));
+            }
+        }
+        if strict.is_match(&found[2]) {
+            statements.insert(("ALTER".to_owned(), plain(&found[1])));
+        }
+    }
+    for found in writes.captures_iter(&text) {
+        let verb = found[1]
+            .split_whitespace()
+            .next()
+            .unwrap_or_default()
+            .to_uppercase();
+        statements.insert((verb, plain(&found[2])));
+    }
+    for found in unique.captures_iter(&text) {
+        statements.insert(("UNIQUE".to_owned(), plain(&found[1])));
+    }
+    (dropped, statements)
 }
 
 /// The same for the rows of `CASES` and `RESOURCES` together.

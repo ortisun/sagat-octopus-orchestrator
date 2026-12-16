@@ -4,23 +4,45 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
 use std::collections::BTreeSet;
-
-use regex::Regex;
+use std::path::Path;
 
 #[path = "../../../tests/integration/platform-foundation/downs.rs"]
 #[allow(dead_code)]
 mod downs;
 
-use downs::{LOST, cases, conditions, downs as all, dropped, guard};
+use downs::{
+    Fate, NOTHING_STORED, UNGUARDED, cases, conditions, downs as all, guard, protects, reads,
+    touched,
+};
+
+#[test]
+fn every_down_is_declared() {
+    let guarded: BTreeSet<i64> = cases().iter().map(|(version, _, _)| *version).collect();
+    let said: BTreeSet<i64> = UNGUARDED.iter().map(|(version, _, _)| *version).collect();
+    let nothing: BTreeSet<i64> = NOTHING_STORED.iter().map(|(version, _)| *version).collect();
+    let versions: BTreeSet<i64> = all().into_keys().collect();
+    for version in &versions {
+        let stored = guarded.contains(version) || said.contains(version);
+        assert!(
+            stored != nothing.contains(version),
+            "{version}: declare it in CASES or UNGUARDED, or else in NOTHING_STORED"
+        );
+    }
+    for version in guarded.iter().chain(&said).chain(&nothing) {
+        assert!(
+            versions.contains(version),
+            "{version} is declared and is no migration after 0.2.0"
+        );
+    }
+}
 
 #[test]
 fn every_table_a_guard_reads_has_a_row_that_proves_it() {
-    let from = Regex::new(r"(?i)\bFROM\s+(?:public\.)?(\w+)").expect("regex");
     let cases = cases();
     let mut missing = Vec::new();
     for (version, down) in all() {
         for condition in conditions(&guard(&down)) {
-            let table = from.captures(&condition).expect("a table")[1].to_owned();
+            let (table, _) = reads(&condition);
             if !cases
                 .iter()
                 .any(|(of, name, _)| *of == version && *name == table)
@@ -49,48 +71,113 @@ fn every_refusal_of_a_down_has_the_code_an_operator_and_a_test_can_read() {
 }
 
 #[test]
-fn everything_a_down_drops_is_protected_by_its_guard_or_said_to_be_no_loss() {
+fn what_a_down_does_to_stored_rows_is_protected_in_every_row_or_explained() {
     let mut unexplained = Vec::new();
-    let mut explained: BTreeSet<(i64, String)> = LOST
+    let mut explained: BTreeSet<(i64, String)> = UNGUARDED
         .iter()
         .map(|(version, what, _)| (*version, (*what).to_owned()))
         .collect();
     assert_eq!(
         explained.len(),
-        LOST.len(),
-        "an entry of LOST is there twice"
+        UNGUARDED.len(),
+        "an entry of UNGUARDED is there twice"
     );
     for (version, down) in all() {
-        let guard = guard(&down);
-        for what in dropped(&down) {
-            let name = what.rsplit('.').next().unwrap_or_default();
-            let named = Regex::new(&format!(r"\b{name}\b"))
-                .expect("regex")
-                .is_match(&guard);
-            if !named && !explained.remove(&(version, what.clone())) {
-                unexplained.push(format!(
-                    "{version} drops {what}: its guard does not name it, and LOST does not say why"
-                ));
+        let conditions = conditions(&guard(&down));
+        let (dropped, statements) = touched(&down);
+        for what in dropped {
+            if !protects(&conditions, &what) && !explained.remove(&(version, what.clone())) {
+                unexplained.push(format!("{version} drops {what}, its guard does not protect every row, and UNGUARDED does not say what becomes of it"));
+            }
+        }
+        // A statement on a table that the guard reads is run with rows by `downs_with_data`.
+        for (verb, table) in statements {
+            let read = conditions
+                .iter()
+                .any(|condition| reads(condition).0 == table);
+            let what = format!("{verb} {table}");
+            if !read && !explained.remove(&(version, what.clone())) {
+                unexplained.push(format!("{version} has {what}, its guard does not read the table, and UNGUARDED does not say what becomes of its rows"));
             }
         }
     }
     assert!(unexplained.is_empty(), "{}", unexplained.join("\n"));
     assert!(
         explained.is_empty(),
-        "entries of LOST that nothing needs: {explained:?}"
+        "entries of UNGUARDED that nothing needs: {explained:?}"
     );
 }
 
 #[test]
-fn the_readers_of_a_down_see_its_guard_and_what_it_drops() {
+fn the_runbook_names_everything_a_rollback_loses() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/runbooks/control-plane.md");
+    let runbook = std::fs::read_to_string(path).expect("the runbook");
+    for (version, what, fate) in UNGUARDED {
+        match fate {
+            Fate::Safe(reason) => assert!(!reason.is_empty(), "{version} {what}"),
+            Fate::Lost(_) => {
+                let row = format!("| `{version}` | `{what}` |");
+                assert!(
+                    runbook.contains(&row),
+                    "{row} is not in \"What a rollback loses\""
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_readers_of_a_down_see_its_guard_and_what_it_does() {
     let down = "DO $guard$ BEGIN IF EXISTS (SELECT 1 FROM a WHERE f(b) IN ('x')) OR EXISTS (SELECT 1 FROM c) THEN \
                 RAISE EXCEPTION 'kept'; END IF; END $guard$; DO $g$ BEGIN REVOKE x; END $g$; \
-                CREATE FUNCTION f() AS $$ BEGIN IF EXISTS (SELECT 1 FROM z) THEN RAISE EXCEPTION 'no'; END IF; END $$; \
-                DROP TABLE a, public.c CASCADE; ALTER TABLE t DROP COLUMN one, DROP COLUMN IF EXISTS two;";
+                CREATE FUNCTION f() RETURNS void AS $$ BEGIN DELETE FROM z; IF EXISTS (SELECT 1 FROM z) THEN RAISE EXCEPTION 'no'; END IF; END $$; \
+                DROP TABLE a, public.c CASCADE; ALTER TABLE t DROP COLUMN one, DROP IF EXISTS two, DROP CONSTRAINT k, ALTER x DROP NOT NULL; \
+                DELETE FROM d; TRUNCATE e; UPDATE g SET h = 1; ALTER TABLE i ALTER j SET NOT NULL; \
+                ALTER TABLE k ADD CONSTRAINT l CHECK (m > 0); ALTER TABLE n ALTER o TYPE integer; CREATE UNIQUE INDEX p ON q (r);";
     assert_eq!(
         conditions(&guard(down)),
         ["SELECT 1 FROM a WHERE f(b) IN ('x')", "SELECT 1 FROM c"]
     );
-    let names: Vec<String> = dropped(down).into_iter().collect();
-    assert_eq!(names, ["a", "c", "t.one", "t.two"]);
+    let (dropped, statements) = touched(down);
+    assert_eq!(
+        dropped.into_iter().collect::<Vec<_>>(),
+        ["a", "c", "t.one", "t.two"]
+    );
+    let statements: Vec<String> = statements
+        .into_iter()
+        .map(|(verb, table)| format!("{verb} {table}"))
+        .collect();
+    assert_eq!(
+        statements,
+        [
+            "ALTER i",
+            "ALTER k",
+            "ALTER n",
+            "DELETE d",
+            "TRUNCATE e",
+            "UNIQUE q",
+            "UPDATE g"
+        ]
+    );
+}
+
+#[test]
+fn a_guard_that_covers_some_rows_does_not_protect_the_rest() {
+    let guard = |text: &str| vec![text.to_owned()];
+    assert!(protects(&guard("SELECT 1 FROM a"), "a"));
+    assert!(protects(&guard("SELECT 1 FROM a"), "a.b"));
+    assert!(!protects(&guard("SELECT 1 FROM a WHERE seen > now()"), "a"));
+    assert!(protects(
+        &guard("SELECT 1 FROM a WHERE b IS NOT NULL"),
+        "a.b"
+    ));
+    assert!(protects(&guard("SELECT 1 FROM a WHERE b <> 0"), "a.b"));
+    assert!(!protects(
+        &guard("SELECT 1 FROM a WHERE state = 'OPEN' AND b <> 0"),
+        "a.b"
+    ));
+    assert!(!protects(
+        &guard("SELECT 1 FROM other WHERE b IS NOT NULL"),
+        "a.b"
+    ));
 }

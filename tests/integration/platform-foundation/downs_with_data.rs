@@ -9,7 +9,7 @@ use regex::Regex;
 use sagat_infra_postgres::MIGRATOR;
 use sqlx::{AssertSqlSafe, Connection, PgConnection, Row as _};
 
-use crate::downs::{VALID, cases, conditions, downs, guard};
+use crate::downs::{VALID, cases, conditions, downs, guard, reads};
 use crate::support::fresh_db;
 
 /// A value for a column that has no default, by its type.
@@ -154,10 +154,19 @@ async fn every_guard_of_a_down_refuses_for_each_row_it_protects_and_for_nothing_
         .collect();
     ups.sort_by_key(|m| m.version);
     let mut before = BTreeMap::new();
+    let mut existed = BTreeSet::new();
     let mut new_values = 0;
     for up in ups {
         if downs.contains_key(&up.version) {
             before = allowed(&mut conn).await;
+            existed = sqlx::query_scalar::<_, String>(
+                "SELECT tablename::text FROM pg_tables WHERE schemaname = 'public'",
+            )
+            .fetch_all(&mut *conn)
+            .await
+            .expect("tables")
+            .into_iter()
+            .collect();
         }
         execute(&mut conn, up.sql.as_str().to_owned())
             .await
@@ -166,18 +175,27 @@ async fn every_guard_of_a_down_refuses_for_each_row_it_protects_and_for_nothing_
             continue;
         };
         let version = up.version;
-        let guard = guard(down);
-        let conditions = conditions(&guard);
+        let conditions = conditions(&guard(down));
 
-        // A value that the older check refuses makes the down fail without saying why, unless the guard names it.
-        for (column, values) in allowed(&mut conn).await {
-            for value in before
-                .get(&column)
-                .map_or_else(Vec::new, |old| values.difference(old).collect())
-            {
+        // A value that the older check refuses needs a row of that table with it: the down is then seen to refuse it.
+        for ((table, column), values) in allowed(&mut conn).await {
+            let Some(old) = before.get(&(table.clone(), column.clone())) else {
+                continue;
+            };
+            for value in values.difference(old) {
                 new_values += 1;
-                if !guard.contains(&format!("'{value}'")) {
-                    wrong.push(format!("{version} allows {value} in {column:?}, and the guard of its down does not name it"));
+                let quoted = format!("'{value}'");
+                let written = cases.iter().any(|(of, name, columns)| {
+                    *of == version
+                        && *name == table
+                        && columns
+                            .iter()
+                            .any(|(c, v)| *c == column && v.contains(&quoted))
+                });
+                if !written {
+                    wrong.push(format!(
+                        "{version} allows {value} in {table}.{column}, and no case writes it there"
+                    ));
                 }
             }
         }
@@ -188,6 +206,26 @@ async fn every_guard_of_a_down_refuses_for_each_row_it_protects_and_for_nothing_
             wrong.push(format!("{version} refuses on an empty database: {error}"));
         }
         tx.rollback().await.expect("rollback");
+
+        // An ordinary row of a table that was there before is not refused, whatever the guard says of the table. The
+        // handover table has its one row already.
+        let tables: BTreeSet<String> = conditions
+            .iter()
+            .map(|condition| reads(condition).0)
+            .filter(|table| table != "schedule_trigger_handover")
+            .filter(|table| existed.contains(table))
+            .collect();
+        for table in tables {
+            let mut tx = conn.begin().await.expect("begin");
+            if let Err(error) = write(&mut tx, &table, &[]).await {
+                wrong.push(format!("{version}: the ordinary row is not valid: {error}"));
+            } else if let Err(error) = execute(&mut tx, down.clone()).await {
+                wrong.push(format!(
+                    "{version} refuses an ordinary row of {table}: {error}"
+                ));
+            }
+            tx.rollback().await.expect("rollback");
+        }
 
         let mut alone = BTreeSet::new();
         for (_, table, columns) in cases.iter().filter(|(of, _, _)| *of == version) {
