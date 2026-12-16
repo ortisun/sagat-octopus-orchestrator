@@ -10,6 +10,8 @@ mod control;
 mod database;
 #[path = "normalize.rs"]
 mod normalize;
+#[path = "released.rs"]
+mod released;
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -30,6 +32,7 @@ use crate::support::worker::{
     HUMAN, NAMESPACE, Platform, RunningEngine, TENANT, engine_env, platform_with,
 };
 use normalize::{Normalizer, compared, first_difference};
+use released::Allowances;
 
 /// (name used in `SAGAT_SDK_LANGS`, directory under `sdks/`)
 const LANGUAGES: [(&str, &str); 6] = [
@@ -1204,6 +1207,7 @@ async fn play(
     path: &Path,
     langs: &[(&'static str, PathBuf)],
     bless: bool,
+    allowances: &mut Allowances,
     out_dir: &Path,
 ) -> Outcome {
     let scenario: Value = serde_json::from_slice(&std::fs::read(path).expect("read the scenario"))
@@ -1293,14 +1297,15 @@ async fn play(
                 .ok()
                 .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
             {
-                Some(expected) if expected == sorted_for_golden(&first) => {}
                 Some(expected) => {
-                    let at =
-                        first_difference(&expected, &sorted_for_golden(&first)).unwrap_or_default();
-                    failures.push(format!(
-                        "{name}: the documents the builders write differ from {} at {at}",
-                        golden.display()
-                    ));
+                    let written = sorted_for_golden(&first);
+                    let expected = allowances.documents(&name, expected, &written);
+                    if let Some(at) = first_difference(&expected, &written) {
+                        failures.push(format!(
+                            "{name}: the documents the builders write differ from {} at {at}",
+                            golden.display()
+                        ));
+                    }
                 }
                 None => failures.push(format!(
                     "{name}: {} does not exist (SAGAT_SDK_BLESS=1 writes it)",
@@ -1471,6 +1476,7 @@ async fn play(
             {
                 Some(expected) => {
                     for (lang, doc) in &results {
+                        let expected = allowances.result(&name, expected.clone(), doc);
                         if doc != &expected {
                             let at = first_difference(&expected, doc).unwrap_or_default();
                             failures.push(format!(
@@ -1505,10 +1511,13 @@ pub struct Selection {
 }
 
 impl Selection {
-    /// Everything the environment asks for: `SAGAT_SDK_SCENARIO`, `SAGAT_SDK_LANGS`, `SAGAT_SDK_BLESS`.
+    /// Everything the environment asks for: `SAGAT_SDK_SCENARIO` (a comma separated list), `SAGAT_SDK_LANGS`,
+    /// `SAGAT_SDK_BLESS`.
     pub fn from_env() -> Self {
         Self {
-            scenarios: std::env::var("SAGAT_SDK_SCENARIO").ok().map(|w| vec![w]),
+            scenarios: std::env::var("SAGAT_SDK_SCENARIO")
+                .ok()
+                .map(|list| list.split(',').map(|name| name.trim().to_owned()).collect()),
             languages: None,
             bless: std::env::var("SAGAT_SDK_BLESS").is_ok(),
         }
@@ -1639,6 +1648,63 @@ static PREPARED: tokio::sync::Mutex<std::collections::BTreeSet<&'static str>> =
 /// running side by side would perturb each other's timing (tests of a process run in parallel threads).
 static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+/// Golden files are written by the SDKs of this checkout only, never by those of a release or of another folder.
+fn may_bless(of_a_release: bool, other_sources: bool) -> bool {
+    !of_a_release && !other_sources
+}
+
+/// What makes a run fail although every scenario it played conforms.
+///
+/// `conforms` says that none failed: a scenario that stopped early needed no allowance and proves nothing about it.
+fn not_as_asked(
+    wanted: &[String],
+    played: &[String],
+    allowances: &Allowances,
+    conforms: bool,
+) -> Vec<String> {
+    let mut failures = Vec::new();
+    if played.is_empty() {
+        failures.push("no scenario was played".to_owned());
+    }
+    // A name that matches no file would be a scenario nobody played and nobody missed.
+    for name in wanted.iter().filter(|name| !played.contains(name)) {
+        failures.push(format!("there is no scenario named {name:?}"));
+    }
+    if conforms {
+        failures.extend(allowances.stale(played));
+    }
+    failures
+}
+
+#[test]
+fn a_run_fails_when_it_did_not_play_what_was_asked_or_an_allowance_was_not_needed() {
+    let names = |list: &[&str]| list.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+    let none = Allowances::default();
+    assert!(not_as_asked(&[], &names(&["blobs"]), &none, true).is_empty());
+    assert!(not_as_asked(&names(&["blobs"]), &names(&["blobs"]), &none, true).is_empty());
+    assert_eq!(
+        not_as_asked(&[], &[], &none, true),
+        ["no scenario was played"]
+    );
+    assert_eq!(
+        not_as_asked(&names(&["blobs", "blob"]), &names(&["blobs"]), &none, true),
+        ["there is no scenario named \"blob\""]
+    );
+    let unused = released::unused_allowance("blobs");
+    assert_eq!(
+        not_as_asked(&[], &names(&["blobs"]), &unused, true).len(),
+        1
+    );
+    assert!(not_as_asked(&[], &names(&["blobs"]), &unused, false).is_empty());
+}
+
+#[test]
+fn only_the_sdks_of_this_checkout_write_golden_files() {
+    assert!(may_bless(false, false));
+    assert!(!may_bless(true, false));
+    assert!(!may_bless(false, true));
+}
+
 pub async fn conform(selection: &Selection) -> Suite {
     let _alone = ONE_AT_A_TIME.lock().await;
     let _database = crate::support::hold_server();
@@ -1685,9 +1751,22 @@ pub async fn conform(selection: &Selection) -> Suite {
                 Err(e) => failures.push(format!("{lang}: prepare failed: {e}")),
             }
         }
+        // Every scenario needs every SDK: without one, each would fail for this reason and hide it.
+        if !failures.is_empty() {
+            return Suite {
+                failures,
+                played: Vec::new(),
+            };
+        }
     }
 
     let bless = selection.bless;
+    let mut allowances = Allowances::from_env(&suite());
+    let other_sources = std::env::var_os("SAGAT_SDK_SOURCE_ROOT").is_some();
+    assert!(
+        !bless || may_bless(allowances.are_of_a_release(), other_sources),
+        "only the SDKs of this checkout write golden files"
+    );
     let out_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("target")
@@ -1699,7 +1778,7 @@ pub async fn conform(selection: &Selection) -> Suite {
         .collect();
     files.sort();
     let mut played = Vec::new();
-    let mut count = 0;
+    let mut names: Vec<String> = Vec::new();
     for file in files {
         let stem = file
             .file_stem()
@@ -1714,17 +1793,17 @@ pub async fn conform(selection: &Selection) -> Suite {
             continue;
         }
         println!("--- {stem} ({} languages)", langs.len());
-        let outcome = play(&file, &langs, bless, &out_dir).await;
-        count += 1;
+        let outcome = play(&file, &langs, bless, &mut allowances, &out_dir).await;
+        names.push(stem);
         for failure in &outcome.failures {
             println!("FAIL {failure}");
         }
         failures.extend(outcome.failures);
         played.extend(outcome.played);
     }
-    if count == 0 {
-        failures.push("no scenario was played".to_owned());
-    }
+    let conforms = failures.is_empty();
+    let wanted = selection.scenarios.as_deref().unwrap_or_default();
+    failures.extend(not_as_asked(wanted, &names, &allowances, conforms));
     Suite { failures, played }
 }
 

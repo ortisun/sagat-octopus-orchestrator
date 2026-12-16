@@ -434,6 +434,11 @@ relay (Architecture decision 0157).
   runners 1.6. `GET /v1/version` reports `workerProtocol.maximum` as `1.6`.
 - The six SDKs offer 1.5 by default. Their code for the hand-back of protocol 1.8 is present and never runs against
   this server.
+- Workers and clients built with the 0.2.0 SDKs go on working against this server and can be upgraded later. CI plays
+  the 60 conformance scenarios of 0.2.0 with its five SDKs. They do not return the new `failureCode` of a run, and their
+  builders have no `reapplyOnReset`. They meet the breaking changes above like any client, above all runs in
+  `MANUAL_REVIEW` where 0.2.0 retried. See
+  [SDK compatibility](../reference/sdk-compatibility.md#the-sdks-of-the-last-release-against-the-server-being-released).
 - Package versions on `develop` today: the Rust SDK is 0.3.0; the workspace, the TypeScript, Go, Python, .NET and Java
   SDKs, the Studio and the Helm chart are 0.2.0. They move together to 0.3.0 at the release cut.
 

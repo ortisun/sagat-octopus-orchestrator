@@ -67,6 +67,7 @@ sagat-infra-secrets.workspace = true
 sagat-sandbox-runner.workspace = true
 sagat-scheduler.workspace = true
 sagat-telemetry.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.11"
 serde-saphyr = "2.0"

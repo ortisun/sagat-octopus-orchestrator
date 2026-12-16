@@ -211,8 +211,11 @@ repairs that need the owner's own hands are marked so in "What waits on the owne
 - **Release notes**: every switch that turned on by default since the last tag is named in the
   notes; the notes of a version name that version. Done: `scripts/check-release-notes.py` (#321,
   on every pull request), which also checks that the `--help` defaults of a switch agree.
-- **Down migrations with data**, and **a mixed fleet**: an SDK of the last release against the
-  candidate server.
+- **A mixed fleet**: an SDK of the last release against the candidate server. Done (#323): for a release,
+  `scripts/test-released-sdk-compat.sh` plays every scenario the last release had with its own SDKs, and
+  `scripts/check-released-scenarios.py`, on every pull request, refuses an undeclared change to those scenarios
+  and their expected results. Engines of two releases on one database are Task 053-6 of design 053.
+- **Down migrations with data**: open.
 
 ### Security exit checklist of every release
 
@@ -272,6 +275,7 @@ repairs that need the owner's own hands are marked so in "What waits on the owne
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | The mixed-fleet check is done (#323): the five SDKs of 0.2.0 pass its 60 scenarios against the current server. One check to add is left, the down migrations with data. |
 | 2026-12-15 | The chart check (#316) and the Kafka advertised brokers (#319) closed. Four of the checks to add are done: migration order (#315, and the refusal in `migrate`, #322), protocol against the last tag (#317), offered minor (#318) and release notes (#321). The conformance scenario of schedules waits for the backfill to finish (#320). |
 | 2026-12-12 | Adopted by the owner (Owner decision 2026-12-12-1). The plan of versions redone by six reviewers on the real state of each feature: what blocks the next release, eight trains up to 1.0, the versioning policy, the checks to add and the security exit checklist. The notes of the earlier 0.4.0 move to `docs/releases/earlier-numbering/`. |
 | 2026-12-11 | Rewritten around the order of work of the comparison. The earlier table of gates for each feature is in the history of this file. |
