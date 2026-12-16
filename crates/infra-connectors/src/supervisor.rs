@@ -280,7 +280,9 @@ where
                 crate::nats::run(Arc::clone(ingest), &self.guard, credentials, quit).await
             }
             ConnectorKind::Kafka => {
-                // A library opens its own sockets: the policy is applied before it does.
+                // The bootstrap servers are judged here, so a policy that refuses them says so at
+                // once; every connection the library opens afterwards, to the brokers the cluster
+                // advertises as well, goes through the relay, which judges it again (ADR-0157).
                 if !self
                     .guard
                     .permits(
@@ -297,6 +299,7 @@ where
                 crate::kafka::run(
                     Arc::clone(ingest),
                     Arc::clone(&self.runtime),
+                    &self.guard,
                     credentials,
                     self.holder.clone(),
                     quit,

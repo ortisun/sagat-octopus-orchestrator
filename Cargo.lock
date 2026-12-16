@@ -504,6 +504,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "async-socks5"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8da2537846e16b96d2972ee52a3b355663872a1a687ce6d57a3b6f6b6a181c89"
+dependencies = [
+ "thiserror 1.0.69",
+ "tokio",
+]
+
+[[package]]
 name = "async-stream"
 version = "0.3.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5264,6 +5274,7 @@ dependencies = [
 name = "rskafka"
 version = "0.6.0"
 dependencies = [
+ "async-socks5",
  "bytes",
  "chrono",
  "crc32c",
@@ -5834,6 +5845,7 @@ name = "sagat-infra-connectors"
 version = "0.2.0"
 dependencies = [
  "async-nats",
+ "async-socks5",
  "aws-credential-types",
  "aws-sigv4",
  "chrono",

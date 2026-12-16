@@ -383,6 +383,11 @@
       "op": "awaitSchedule"
     },
     {
+      "id": "backfill-done",
+      "ok": true,
+      "op": "awaitBackfill"
+    },
+    {
       "id": "backfill-actions",
       "ok": true,
       "op": "scheduleActions",

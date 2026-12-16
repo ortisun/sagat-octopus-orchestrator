@@ -25,7 +25,7 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 metrics.workspace = true
 quick-xml = "0.42"
 reqwest.workspace = true
-rskafka = { version = "0.6", default-features = false, features = ["compression-gzip", "compression-lz4", "compression-snappy", "compression-zstd", "transport-tls"] }
+rskafka = { version = "0.6", default-features = false, features = ["compression-gzip", "compression-lz4", "compression-snappy", "compression-zstd", "transport-socks5", "transport-tls"] }
 rustls.workspace = true
 sagat-application.workspace = true
 sagat-domain.workspace = true
@@ -33,12 +33,14 @@ sagat-infra-egress.workspace = true
 serde_json.workspace = true
 time.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["time", "rt", "sync", "macros"] }
+tokio = { workspace = true, features = ["time", "rt", "sync", "macros", "net", "io-util"] }
 tracing.workspace = true
 url = "2"
 uuid.workspace = true
 webpki-roots = "1"
 
 [dev-dependencies]
+# The SOCKS5 client rskafka uses, to drive the relay in its tests.
+async-socks5 = "0.6"
 rcgen = "0.13"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "io-util", "net"] }

@@ -17,6 +17,7 @@ use sagat_domain::outbound::{BrokerDestination, TargetUrl};
 
 use crate::credentials::Credentials;
 use crate::guard::{BrokerGuard, PlatformEndpoints, PolicyGuard};
+use crate::relay::{Owner, relayed};
 use crate::webhook::{ClientFactory, Clients, Guarded};
 
 const MAX_PAYLOAD_BYTES: usize = 256 * 1024;
@@ -288,11 +289,12 @@ where
             }
             builder = builder.sasl_config(sasl);
         }
-        if servers.iter().any(Server::tls) {
+        let tls = servers.iter().any(Server::tls);
+        if tls {
             builder = builder.tls_config(crate::kafka::tls());
         }
         let delivery_id = header(request, "delivery-id").ok_or(BrokerFailure::Rejected)?;
-        let operation = async {
+        let operation = |builder: ClientBuilder| async move {
             let client = builder.build().await.map_err(|_| BrokerFailure::Network)?;
             let topic_info = client
                 .list_topics()
@@ -335,9 +337,23 @@ where
                 .map_err(|_| BrokerFailure::Rejected)?;
             Ok(())
         };
-        tokio::time::timeout(request.timeout, operation)
+        // Every connection the client opens, to the brokers the cluster advertises as well, is
+        // judged by the guard in the relay; at the first refusal the publish is denied (ADR-0157).
+        let owner = Owner {
+            tenant: request.tenant_id,
+            namespace: request.namespace_id,
+            tls,
+        };
+        let relayed = relayed(&self.guard, owner, |proxy, mut refusal| async move {
+            refusal
+                .unless(operation(builder.socks5_proxy(proxy)))
+                .await
+                .unwrap_or(Err(BrokerFailure::Denied))
+        });
+        tokio::time::timeout(request.timeout, relayed)
             .await
             .map_err(|_| BrokerFailure::Timeout)?
+            .map_err(|_| BrokerFailure::Network)?
     }
 
     async fn sqs(

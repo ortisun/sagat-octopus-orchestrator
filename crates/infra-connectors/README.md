@@ -11,7 +11,7 @@ sagat-infra-connectors adapts inbound/outbound brokers, Redis and guarded webhoo
 
 ## Invariants
 
-- Broker acknowledgement follows durable admission/checkpoint decisions and publication remains at least once. Kafka advertised listeners retain the documented guard gap. [src/ingest.rs:Ingest::judge] [src/ingest.rs:Outcome::done] [src/publish.rs:publish] [src/guard.rs:BrokerGuard]
+- Broker acknowledgement follows durable admission/checkpoint decisions and publication remains at least once. Every Kafka connection, to the bootstrap servers and to each advertised broker, goes through a relay that the broker guard judges (ADR-0157). [src/ingest.rs:Ingest::judge] [src/ingest.rs:Outcome::done] [src/publish.rs:publish] [src/guard.rs:BrokerGuard]
 
 ## Side Effects
 

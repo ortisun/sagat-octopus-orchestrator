@@ -1,6 +1,10 @@
 //! Migration behaviour: idempotent, reversible, safe under concurrent runners (FR-001-004, US03).
 
-use sagat_infra_postgres::{MIGRATOR, migrate};
+use std::borrow::Cow;
+
+use sagat_infra_postgres::{MIGRATOR, apply_in_order, migrate};
+use sqlx::migrate::{Migrate, MigrateError, Migration, MigrationType, Migrator};
+use sqlx::{AssertSqlSafe, SqlSafeStr};
 
 use crate::support::{fresh_db, migrated_db};
 
@@ -171,6 +175,283 @@ async fn concurrent_runners_do_not_corrupt_or_fail() {
         .await
         .expect("count");
     assert_eq!(applied, forward_migrations(), "applied once");
+}
+
+/// A migrator of the given versions, each a statement that records its version in `migration_order_probe` (the first
+/// creates the table), so that a test sees which ones ran. `hotfix` versions start with the header of a hotfix merged
+/// forward, and `broken` versions hold a statement PostgreSQL refuses.
+fn probe_of(versions: &[i64], hotfix: &[i64], broken: &[i64]) -> Migrator {
+    let migrations: Vec<Migration> = versions
+        .iter()
+        .map(|&version| {
+            let mut sql = if version == versions[0] {
+                format!(
+                    "CREATE TABLE migration_order_probe (version bigint); INSERT INTO migration_order_probe VALUES ({version})"
+                )
+            } else {
+                format!("INSERT INTO migration_order_probe VALUES ({version})")
+            };
+            if broken.contains(&version) {
+                sql = "INSERT INTO no_such_table VALUES (1)".to_owned();
+            }
+            if hotfix.contains(&version) {
+                sql = format!("-- hotfix: 0.3.1\n{sql}");
+            }
+            Migration::new(
+                version,
+                Cow::Owned(format!("probe {version}")),
+                MigrationType::Simple,
+                AssertSqlSafe(sql).into_sql_str(),
+                false,
+            )
+        })
+        .collect();
+    Migrator {
+        migrations: Cow::Owned(migrations),
+        ..Migrator::DEFAULT
+    }
+}
+
+fn probe(versions: &[i64]) -> Migrator {
+    probe_of(versions, &[], &[])
+}
+
+async fn probed(pool: &sqlx::PgPool) -> Vec<i64> {
+    sqlx::query_scalar("SELECT version FROM migration_order_probe ORDER BY version")
+        .fetch_all(pool)
+        .await
+        .expect("probe")
+}
+
+/// The advisory locks held, or waited for, in this test's database (`pg_locks` covers the whole server, where the
+/// other tests have databases of their own).
+async fn advisory_locks(pool: &sqlx::PgPool, granted: bool) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted = $1 \
+         AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+    )
+    .bind(granted)
+    .fetch_one(pool)
+    .await
+    .expect("locks")
+}
+
+/// Waits, up to ten seconds, until the advisory locks of this database are `count` held ones: a closed session frees
+/// its locks as its server process exits, a moment after the client returned.
+async fn until_held(pool: &sqlx::PgPool, count: i64) {
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        let held = advisory_locks(pool, true).await;
+        if held == count {
+            return;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "{held} migration locks held, expected {count}"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+}
+
+#[tokio::test]
+async fn a_pending_migration_below_the_newest_applied_one_is_refused_and_nothing_is_applied() {
+    // A build whose branch held versions 1 and 3 migrated the database; a build that also holds 2, which the database
+    // never ran, and a later 4 comes next. sqlx alone would apply 2 after 3, and then 4.
+    let db = fresh_db().await;
+    apply_in_order(&probe(&[1, 3]), &db.pool)
+        .await
+        .expect("1 and 3 apply");
+
+    let error = apply_in_order(&probe(&[1, 2, 3, 4]), &db.pool)
+        .await
+        .expect_err("2 is below the newest applied version, 3");
+    assert!(
+        matches!(error, MigrateError::VersionTooOld(2, 3)),
+        "refused naming 2 and 3, got: {error}"
+    );
+    assert_eq!(
+        probed(&db.pool).await,
+        [1, 3],
+        "the refused run applied nothing, not even 4"
+    );
+    until_held(&db.pool, 0).await;
+
+    apply_in_order(&probe(&[1, 3, 4]), &db.pool)
+        .await
+        .expect("a build in order migrates");
+    until_held(&db.pool, 0).await;
+}
+
+#[tokio::test]
+async fn a_hotfix_merged_forward_is_applied_below_a_newer_migration() {
+    // Design 053, Requirement 053-009: release 0.3.1 added 2 after develop had applied 3 to this database.
+    let db = fresh_db().await;
+    apply_in_order(&probe(&[1, 3]), &db.pool)
+        .await
+        .expect("1 and 3 apply");
+    apply_in_order(&probe_of(&[1, 2, 3], &[2], &[]), &db.pool)
+        .await
+        .expect("the hotfix applies");
+    assert_eq!(probed(&db.pool).await, [1, 2, 3]);
+}
+
+#[tokio::test]
+async fn an_applied_version_the_binary_lacks_is_reported_before_the_order() {
+    // The database holds 3, which this build of 1 and 2 does not know: sqlx's VersionMissing, as before, and not a
+    // refusal of 2 for its order.
+    let db = fresh_db().await;
+    apply_in_order(&probe(&[1, 3]), &db.pool)
+        .await
+        .expect("1 and 3 apply");
+    let error = apply_in_order(&probe(&[1, 2]), &db.pool)
+        .await
+        .expect_err("3 is missing from the binary");
+    assert!(
+        matches!(error, MigrateError::VersionMissing(3)),
+        "got: {error}"
+    );
+}
+
+#[tokio::test]
+async fn an_applied_version_the_binary_lacks_is_reported_before_the_order_even_below_others() {
+    // The database holds 1, 3 and 5; this build holds 1, 2 and 3. 5 is missing from it, which sqlx reports first,
+    // before 2 could be refused for its order below 3.
+    let db = fresh_db().await;
+    apply_in_order(&probe(&[1, 3, 5]), &db.pool)
+        .await
+        .expect("1, 3 and 5 apply");
+    let error = apply_in_order(&probe(&[1, 2, 3]), &db.pool)
+        .await
+        .expect_err("5 is missing from the binary");
+    assert!(
+        matches!(error, MigrateError::VersionMissing(5)),
+        "got: {error}"
+    );
+}
+
+#[tokio::test]
+async fn a_hotfix_without_a_transaction_carries_its_header_on_the_second_line() {
+    let db = fresh_db().await;
+    apply_in_order(&probe(&[1, 3]), &db.pool)
+        .await
+        .expect("1 and 3 apply");
+    let mut migrator = probe(&[1, 2, 3]);
+    migrator.migrations.to_mut()[1] = Migration::new(
+        2,
+        Cow::Borrowed("probe 2"),
+        MigrationType::Simple,
+        "-- no-transaction\n-- hotfix: 0.3.1\nINSERT INTO migration_order_probe VALUES (2)"
+            .into_sql_str(),
+        true,
+    );
+    apply_in_order(&migrator, &db.pool)
+        .await
+        .expect("the hotfix applies");
+    assert_eq!(probed(&db.pool).await, [1, 2, 3]);
+}
+
+#[tokio::test]
+async fn a_changed_migration_is_reported_before_the_order() {
+    // Version 1 changed since the database applied it, and 2 is below the applied 3: sqlx's VersionMismatch comes first.
+    let db = fresh_db().await;
+    apply_in_order(&probe(&[1, 3]), &db.pool)
+        .await
+        .expect("1 and 3 apply");
+    let mut changed = probe(&[1, 2, 3]);
+    changed.migrations.to_mut()[0] = Migration::new(
+        1,
+        Cow::Borrowed("probe 1"),
+        MigrationType::Simple,
+        "CREATE TABLE migration_order_probe (version bigint)".into_sql_str(),
+        false,
+    );
+    let error = apply_in_order(&changed, &db.pool)
+        .await
+        .expect_err("1 changed");
+    assert!(
+        matches!(error, MigrateError::VersionMismatch(1)),
+        "got: {error}"
+    );
+}
+
+#[tokio::test]
+async fn a_dirty_version_is_reported_before_the_order() {
+    // The row of version 4 says `success = false`, which sqlx 0.9 never writes on PostgreSQL but another tool or a hand
+    // edit can, and 2 is below the applied 3: sqlx's Dirty comes first, naming what to repair.
+    let db = fresh_db().await;
+    apply_in_order(&probe(&[1, 3]), &db.pool)
+        .await
+        .expect("1 and 3 apply");
+    let migrator = probe(&[1, 2, 3, 4]);
+    let four = migrator.iter().find(|m| m.version == 4).expect("version 4");
+    sqlx::query(
+        "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) \
+         VALUES (4, 'probe 4', false, $1, 0)",
+    )
+    .bind(four.checksum.as_ref())
+    .execute(&db.pool)
+    .await
+    .expect("a dirty row");
+    let error = apply_in_order(&migrator, &db.pool)
+        .await
+        .expect_err("4 is dirty");
+    assert!(matches!(error, MigrateError::Dirty(4)), "got: {error}");
+}
+
+#[tokio::test]
+async fn a_failed_migration_leaves_no_lock_held() {
+    // sqlx's run fails inside the second hold of the lock; closing the connection frees both.
+    let db = fresh_db().await;
+    let error = apply_in_order(&probe_of(&[1, 2], &[], &[2]), &db.pool)
+        .await
+        .expect_err("2 fails");
+    assert!(
+        matches!(error, MigrateError::ExecuteMigration(_, 2)),
+        "got: {error}"
+    );
+    until_held(&db.pool, 0).await;
+}
+
+#[tokio::test]
+async fn the_order_is_checked_under_the_lock_another_runner_holds() {
+    // Another build holds the migration lock and applies 3 while this one, which also holds 2, waits for it: the check
+    // must see 3, so it has to run after the wait, under the lock.
+    let db = fresh_db().await;
+    let migrator = probe(&[1, 2, 3]);
+    apply_in_order(&probe(&[1]), &db.pool)
+        .await
+        .expect("1 applies");
+
+    let mut holder = db.pool.acquire().await.expect("connection");
+    holder.lock().await.expect("lock");
+    let waiting = {
+        let pool = db.pool.clone();
+        tokio::spawn(async move { apply_in_order(&probe(&[1, 2, 3]), &pool).await })
+    };
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+    while advisory_locks(&db.pool, false).await == 0 {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the second runner never waited for the lock"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let three = migrator.iter().find(|m| m.version == 3).expect("version 3");
+    holder
+        .apply(&migrator.table_name, three)
+        .await
+        .expect("the other build applies 3");
+    holder.unlock().await.expect("unlock");
+
+    let error = waiting
+        .await
+        .expect("join")
+        .expect_err("2 is below 3, applied while the runner waited");
+    assert!(
+        matches!(error, MigrateError::VersionTooOld(2, 3)),
+        "got: {error}"
+    );
+    assert_eq!(probed(&db.pool).await, [1, 3]);
 }
 
 #[tokio::test]
