@@ -4,18 +4,18 @@
 
 Esta lista registra a campanha de implementação. Os números abaixo indicam a ordem local e não reservam identificadores oficiais. Antes de implementar, reconciliar o desenho e as tarefas da feature, escrever o contrato e observar o teste falhar pelo motivo esperado. Cada item termina com comando, resultado e commit anexados à tarefa oficial. Desdobrar uma tarefa por SDK, tipo de nó ou migração quando aplicável.
 
-## Situação do candidato 032ca6a48
+## Situação do candidato 9744d9107
 
 Leia o [registro de execução](evidence.md) para conferir testes, commits e limites. Os itens assinalados têm evidência no candidato. Os demais podem conter partes implementadas.
 
 | Itens | Resultado e condição que falta |
 |---|---|
-| 1–3 | Base local conciliada com as quatro correções selecionadas. A verificação de versões passou nas 117 migrações. Ainda é preciso comparar versões e checksums instalados nos destinos, integrar as linhas de trabalho restantes e ensaiar a recuperação conjunta dos serviços. A restauração do PostgreSQL e os sete perfis de atualização passaram. |
-| 4–7 | Correções de histórico, auditoria e revogação integradas. O contrato e os cenários de segurança passaram. Ainda falta fechar o inventário dos artefatos distribuídos e validar a compatibilidade de consumidores externos que usavam hashes. |
+| 1–3 | Base local conciliada com as quatro correções selecionadas. Integração de `origin/develop` até `4311f03c4`. A ordem das 117 migrações e os 29 testes de migração passaram. Ainda é preciso comparar versões e checksums instalados nos destinos, integrar as linhas de trabalho restantes e ensaiar a recuperação conjunta dos serviços. A restauração do PostgreSQL e os sete perfis de atualização passaram. |
+| 4–7 | Correções de histórico, auditoria e revogação integradas. O contrato e os cenários de segurança passaram. A auditoria de permissões passou nos 48 testes sem ampliar os acessos. Ainda falta fechar o inventário dos artefatos distribuídos e validar a compatibilidade de consumidores externos que usavam hashes. |
 | 8–12 | Os quatro exemplos dos SDKs preservam campos desconhecidos e ordem no Studio. As rotas de switch e aprovação são editáveis. A edição de corpos de coleção e laço, continuação e estado ainda não tem cobertura equivalente. |
 | 13–18 | Paginação, cinco linguagens, revisão no servidor, cópia, teste, publicação e aplicação no nó estão implementados. Ainda falta comprovar execução nos cinco runners, identificação persistente da origem ao reabrir, desempenho do editor em grafos grandes e a jornada com uma execução antiga simultânea. |
-| 19–22 | Cenários operacionais e troca local de digest nos seis SDKs. Faltam edições gerais de etapas e conexões, cobertura completa de retentativas por iteração, execução avulsa e replay determinístico. Sem escrita remota de definições nem ativação de protocolo. |
-| 23–26 | Medição local e correção de seleção por versão. Faltam carga aberta com isolamento por tenant, rotação entre processos, notificação após commit, calibração estatística e repetições em CI. |
+| 19–22 | Cenários operacionais e troca local de digest nos seis SDKs. Os três cenários de agendamento passaram nas seis linguagens com o relógio do PostgreSQL. Faltam edições gerais de etapas e conexões, cobertura completa de retentativas por iteração, execução avulsa e replay determinístico. Sem escrita remota de definições nem ativação de protocolo. |
+| 23–26 | Seleção por versão corrigida. Limite de sondagens e rotação entre duas réplicas testados e desligados por padrão. Faltam carga aberta com isolamento por tenant, aviso após commit, calibração estatística e repetições em CI. |
 | 27–28 | Jornadas e perfis de atualização registrados em evidências. Permanecem pendentes a bateria integral do workspace, a demonstração combinada com falha e recuperação e o ensaio completo de reversão. |
 
 ## Etapa 1 · base comum e segurança

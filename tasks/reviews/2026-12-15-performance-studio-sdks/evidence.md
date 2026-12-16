@@ -1,6 +1,8 @@
 # Resultado da integração de autoria
 
-**Candidato de execução** `032ca6a48`, na branch `feature/050-integrated-authoring`, com base em `origin/develop` no commit `e8d500190`. [Plano](plan.md) · [Lista de aceite](todo.md) · [Medição inicial](baseline.md)
+**Primeira medição** `032ca6a48`, na branch `feature/050-integrated-authoring`, com base em `origin/develop` no commit `e8d500190`. [Plano](plan.md) · [Lista de aceite](todo.md) · [Medição inicial](baseline.md)
+
+[Candidato atualizado e medições de contenção](#despacho-com-duas-réplicas) · `9744d9107`
 
 ## O que já funciona em conjunto
 
@@ -108,3 +110,28 @@ O candidato ficou abaixo de 1.000 transições por segundo. Houve melhora de tax
 Aplicar as migrações antes do servidor e atualizar o Studio por último. Drenar escritores de grants antigos antes de depender da proteção contra revogação concorrente. A migração de 016 usa `20270221000000` para deixar a numeração proposta por 045 disponível. O conflito da linha de trabalho 041 com a migração de auditoria continua exigindo conciliação antes de integrar 041. Não renumerar versões já instaladas. Em uma reversão, preservar a coluna de revisão enquanto houver resultados com essa evidência.
 
 Não há autorização de release nesta campanha. A checklist mantém em aberto as partes sem evidência, inclusive as integrações de outras linhas de trabalho e os testes que dependem de CI. O roteiro de ativação precisa confirmar a versão de cada banco de destino.
+
+
+## Despacho com duas réplicas
+
+O candidato `9744d9107` incorpora `origin/develop` até `4311f03c4` pelo merge local `55a5ce570`. A implementação `c49922e44` separa dois controles no motor Rust. O limite interrompe uma sequência de disputas e busca outra janela uma vez, excluindo as execuções já sondadas antes de aplicar os limites de SQL. A rotação usa a ordem dos motores ativos no PostgreSQL e só atua após disputa no mesmo tenant e namespace. O banco continua decidindo cada concessão.
+
+| Ensaio com PostgreSQL descartável e papel `sagat_app` | Resultado |
+|---|---|
+| Quatro workers, dois por réplica, quatro tarefas, transações presas por barreiras até todos chegarem à concessão | Sem rotação, cada worker fez 1, 1, 3 e 3 sondagens, respectivamente. Com rotação, os inícios das réplicas ficaram nas posições 0 e 2 e cada worker fez uma sondagem. As quatro tarefas foram concedidas uma vez em cada cenário. Testes de controle e de rotação em `07d6a6c7b`. |
+| Vinte execuções bloqueadas no início da fila, janela de vinte, limite de oito | Antes da mudança houve 20 sondagens. Com o limite houve 16, oito por busca. Ambas as respostas ficaram vazias. Uma nova tentativa curta por sessão evita repetir imediatamente a mesma disputa. |
+| Oito bloqueios e uma nona execução livre | A segunda busca encontrou a nona execução. O teste de tempo separado em `9744d9107` mediu 74,807 ms desde a entrada no poll até a entrega, incluindo as duas buscas. É uma observação local com Colima. |
+| Cliente 1.4 e nove compensações com escopo, depois cliente 1.5 e réplica antiga | No primeiro caso apenas a raiz elegível foi selecionada. No segundo, dez candidatos foram lidos e uma transação de concessão foi contada. Testes em `9aab80e7b`. |
+
+Esses testes medem a disputa controlada. A redução de oito para quatro sondagens não estima a taxa de transições por segundo. A tabela da primeira medição continua descrevendo o candidato anterior. Faltam as cinco repetições em ambiente controlado, carga de chegada fixa com dois e oito workers por réplica e a variação de `pg_stat_statements` por concessão. A notificação após commit continua pendente.
+
+### Verificações da continuação
+
+- `SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --locked -p sagat-tests --test integration_claim_transition_efficiency -- window_order work_budget` passou nos 26 casos selecionados. O teste de tempo ficou separado e passou com o [comando do guia do motor](../../../docs/runbooks/execution-engine.md#check-progress-behind-locked-runs).
+- Com o mesmo papel, `integration_workflow_primitives` passou nos quatro casos de capacidade e compatibilidade. `integration_platform_foundation` passou em 29 testes de migração e nos 48 de `runtime_privileges::`. A correção `d98a94072` verifica as três colunas do registro e as três consultas completas de candidatos. O banco negou a leitura de `token_hash` e da tabela inteira. Nenhuma permissão foi adicionada.
+- `integration_events_webhooks_messaging` passou nos 15 testes selecionados de conectores e Kafka. Passaram também 47 testes de `sagat-infra-connectors`, 46 de configuração do motor, nove de ordem e contadores e 22 do serviço gRPC.
+- `SAGAT_SDK_SCENARIO=<cenário> cargo test --locked -p sagat-tests --test sdk_conformance -- --ignored --nocapture` passou para `schedules-operate`, `schedules-crud` e `schedules-overlap` em TypeScript, Go, Python, C#, Java e Rust. O primeiro ensaio de operação inverteu a ordem de duas ações nas seis linguagens. O serviço de teste usava a hora da máquina para a ação ignorada e a do PostgreSQL para a iniciada. A correção `34ad0eb59` usa o relógio sincronizado do servidor. Os resultados esperados permaneceram intactos. Os quatro testes de `integration_schedules_bulk_operations run_provenance::` passaram.
+- Os 58 testes de `test_migration_order`, `test_offered_minor`, `test_release_notes` e `test_protocol_against_release` passaram. A conferência de ordem comparou 117 migrações com `v0.1.0`, `v0.2.0` e `origin/develop`. O protocolo oferecido continua em 1.6.
+- `cargo fmt --check` e Clippy com `-D warnings` nos pacotes e alvos afetados passaram. A dependência vendorizada `rskafka` emitiu 14 avisos. A suíte completa do workspace e a publicação ficam fora desta verificação dirigida.
+
+Para reverter o experimento, restaurar `SAGAT_POLL_BOUND=0` e `SAGAT_POLL_SPREAD=false` e reiniciar o motor. São os valores de fábrica. Não há migração associada a esses controles.
