@@ -52,10 +52,6 @@ class Plan(unittest.TestCase):
         self.assertIn("scenarios: " + ",".join(names) + "\n", result.stdout)
         self.assertIn("): typescript,go,python,dotnet,java\n", result.stdout)
 
-    def test_a_scenario_the_release_had_is_still_here(self):
-        names = git("ls-tree", "--name-only", f"v0.2.0:{SCENARIOS}").split()
-        self.assertEqual([name for name in names if not (ROOT / SCENARIOS / name).exists()], [])
-
     def test_the_last_release_is_the_default_and_a_tag_on_the_head_is_not_its_own_last_release(self):
         with tempfile.TemporaryDirectory() as folder:
             root, script = repository(folder)
@@ -64,6 +60,19 @@ class Plan(unittest.TestCase):
             result = run("--plan", script=script)
             self.assertIn("SDKs of v0.2.0 ", result.stdout)
             self.assertIn("): go,python\nscenarios: go,python\n", result.stdout)
+
+    def test_a_pre_release_is_not_the_last_release(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, script = repository(folder)
+            git("commit", "-q", "--allow-empty", "-m", "candidate", root=root)
+            git("tag", "v0.3.0-rc.1", root=root)
+            git("commit", "-q", "--allow-empty", "-m", "after", root=root)
+            self.assertIn("SDKs of v0.2.0 ", run("--plan", script=script).stdout)
+
+    def test_an_sdk_the_release_does_not_have_is_an_error_and_not_skipped(self):
+        result = run("--plan", "v0.2.0", SAGAT_SDK_LANGS="go,rust")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("v0.2.0 has no rust SDK", result.stderr)
 
     def test_the_environment_narrows_what_is_played(self):
         result = run("--plan", "v0.2.0", SAGAT_SDK_SCENARIO="blobs", SAGAT_SDK_LANGS="go")
@@ -74,6 +83,13 @@ class Plan(unittest.TestCase):
         result = run("v0.2.0")
         self.assertEqual(result.returncode, 2)
         self.assertIn("CARGO_TARGET_DIR", result.stderr)
+
+
+class Conformance(unittest.TestCase):
+    def test_the_script_names_the_conformance_test_that_exists(self):
+        name = re.search(r"(?m)^readonly test_name=(\w+)$", SCRIPT.read_text()).group(1)
+        suite = (ROOT / "tests" / "contract" / "sdk-conformance" / "main.rs").read_text()
+        self.assertRegex(suite, rf"#\[ignore[^\n]*\]\nfn {name}\(\)")
 
 
 class Workflow(unittest.TestCase):

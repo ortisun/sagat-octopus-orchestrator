@@ -19,7 +19,10 @@ pub struct File {
     #[serde(default)]
     absent_fields: Vec<AbsentField>,
     #[serde(default)]
-    other_documents: Vec<OtherDocument>,
+    absent_options: Vec<AbsentOption>,
+    /// Read by `scripts/check-released-scenarios.py`, which compares the files themselves.
+    #[serde(default)]
+    changed_files: Value,
 }
 
 /// A field of the observations (what the SDK returned to the caller) that the release does not know.
@@ -31,10 +34,11 @@ struct AbsentField {
     reason: String,
 }
 
-/// A workflow that the builders of the release write differently, because it uses an option added after it.
+/// An option of one workflow that the builders of the release do not have, and leave out of the document.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct OtherDocument {
+struct AbsentOption {
+    option: String,
     scenario: String,
     workflow: String,
     reason: String,
@@ -43,7 +47,7 @@ struct OtherDocument {
 #[derive(Debug, Default)]
 pub struct Allowances {
     file: Option<File>,
-    /// (scenario, field or workflow) of every allowance that was needed.
+    /// (scenario, field or option) of every allowance that was needed.
     used: BTreeSet<(String, String)>,
 }
 
@@ -92,28 +96,33 @@ impl Allowances {
         expected
     }
 
-    /// The golden documents, with the allowed workflows as the builders of the release write them.
+    /// The golden documents, without the allowed options that the builders did not write.
     pub fn documents(&mut self, scenario: &str, mut expected: Value, written: &Value) -> Value {
-        for allowance in self.file.iter().flat_map(|file| &file.other_documents) {
+        for allowance in self.file.iter().flat_map(|file| &file.absent_options) {
             if allowance.scenario != scenario {
                 continue;
             }
-            for part in ["workflows", "canonical"] {
-                let (Some(golden), Some(found)) = (
-                    expected
-                        .get_mut(part)
-                        .and_then(|documents| documents.get_mut(&allowance.workflow)),
-                    written
-                        .get(part)
-                        .and_then(|documents| documents.get(&allowance.workflow)),
-                ) else {
-                    continue;
-                };
-                if golden != found {
-                    *golden = found.clone();
-                    self.used
-                        .insert((scenario.to_owned(), allowance.workflow.clone()));
-                }
+            let pointer = |part: &str| format!("/{part}/{}", allowance.workflow);
+            let mut needed = false;
+            if let (Some(golden), Some(found)) = (
+                expected.pointer_mut(&pointer("workflows")),
+                written.pointer(&pointer("workflows")),
+            ) {
+                needed |= remove_absent(golden, found, &allowance.option);
+            }
+            // The canonical text is compared byte for byte, so the option is removed from the text too.
+            if let (Some(golden), Some(found)) = (
+                expected.pointer_mut(&pointer("canonical")),
+                written.pointer(&pointer("canonical")),
+            ) && let (Some(mut document), Some(other)) = (parsed(golden), parsed(found))
+                && remove_absent(&mut document, &other, &allowance.option)
+            {
+                *golden = Value::String(super::canonical(&document));
+                needed = true;
+            }
+            if needed {
+                self.used
+                    .insert((scenario.to_owned(), allowance.option.clone()));
             }
         }
         expected
@@ -144,6 +153,10 @@ fn read(path: &Path) -> File {
     serde_json::from_slice(&bytes).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
+fn parsed(text: &Value) -> Option<Value> {
+    serde_json::from_str(text.as_str()?).ok()
+}
+
 fn declared(file: &File) -> Vec<(String, String)> {
     let fields = file.absent_fields.iter().flat_map(|allowance| {
         allowance
@@ -151,11 +164,11 @@ fn declared(file: &File) -> Vec<(String, String)> {
             .iter()
             .map(|scenario| (scenario.clone(), allowance.field.clone()))
     });
-    let documents = file
-        .other_documents
+    let options = file
+        .absent_options
         .iter()
-        .map(|allowance| (allowance.scenario.clone(), allowance.workflow.clone()));
-    fields.chain(documents).collect()
+        .map(|allowance| (allowance.scenario.clone(), allowance.option.clone()));
+    fields.chain(options).collect()
 }
 
 /// Removes `field` from every object of `expected` whose counterpart in `actual` has no such field. A field that
@@ -181,6 +194,18 @@ fn remove_absent(expected: &mut Value, actual: &Value, field: &str) -> bool {
     }
 }
 
+/// An allowance for `scenario` that nothing has needed.
+#[cfg(test)]
+pub fn unused_allowance(scenario: &str) -> Allowances {
+    let mut file = File::default();
+    file.absent_fields.push(AbsentField {
+        field: "added".to_owned(),
+        scenarios: BTreeSet::from([scenario.to_owned()]),
+        reason: "added later".to_owned(),
+    });
+    Allowances::of(file)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,7 +216,7 @@ mod tests {
             serde_json::from_value(json!({
                 "release": "v0.2.0",
                 "absentFields": [{"field": "failureCode", "scenarios": ["failures", "other"], "reason": "added later"}],
-                "otherDocuments": [{"scenario": "builders", "workflow": "new-option", "reason": "added later"}],
+                "absentOptions": [{"option": "added", "scenario": "builders", "workflow": "new-option", "reason": "added later"}],
             }))
             .expect("allowances"),
         )
@@ -238,22 +263,42 @@ mod tests {
         assert_eq!(allowances().result("unlisted", golden(), &actual), golden());
     }
 
+    fn built(new_option: Value, plain: Value) -> Value {
+        json!({
+            "workflows": {"new-option": new_option, "plain": plain},
+            "canonical": {
+                "new-option": super::super::canonical(&new_option),
+                "plain": super::super::canonical(&plain),
+            },
+        })
+    }
+
     #[test]
-    fn only_the_allowed_workflow_may_be_written_differently() {
-        let golden = json!({
-            "workflows": {"new-option": {"option": true}, "plain": {"n": 1}},
-            "canonical": {"new-option": "{\"option\":true}", "plain": "{\"n\":1}"},
-        });
-        let written = json!({
-            "workflows": {"new-option": {}, "plain": {"n": 2}},
-            "canonical": {"new-option": "{}", "plain": "{\"n\":2}"},
-        });
+    fn an_option_the_builders_do_not_have_is_not_asked_of_them() {
+        let golden = built(json!({"a": 1, "added": true, "z": 2}), json!({"n": 1}));
+        let written = built(json!({"a": 1, "z": 2}), json!({"n": 1}));
+        let mut allowances = allowances();
+        assert_eq!(allowances.documents("builders", golden, &written), written);
+        assert!(allowances.stale(&["builders".to_owned()]).is_empty());
+    }
+
+    #[test]
+    fn another_difference_in_the_same_workflow_still_differs() {
+        let golden = built(json!({"a": 1, "added": true, "z": 2}), json!({"n": 1}));
+        let written = built(json!({"a": 1, "z": 3}), json!({"n": 1}));
+        assert_eq!(
+            allowances().documents("builders", golden, &written),
+            built(json!({"a": 1, "z": 2}), json!({"n": 1}))
+        );
+    }
+
+    #[test]
+    fn the_option_is_asked_in_every_other_workflow_and_scenario() {
+        let golden = built(json!({"added": true}), json!({"added": true}));
+        let written = built(json!({}), json!({}));
         assert_eq!(
             allowances().documents("builders", golden.clone(), &written),
-            json!({
-                "workflows": {"new-option": {}, "plain": {"n": 1}},
-                "canonical": {"new-option": "{}", "plain": "{\"n\":1}"},
-            })
+            built(json!({}), json!({"added": true}))
         );
         assert_eq!(
             allowances().documents("unlisted", golden.clone(), &written),
@@ -299,7 +344,7 @@ mod tests {
                 assert!(found.exists(), "{what}: there is no scenario {scenario}");
             }
             let reasons = file.absent_fields.iter().map(|a| &a.reason);
-            for reason in reasons.chain(file.other_documents.iter().map(|a| &a.reason)) {
+            for reason in reasons.chain(file.absent_options.iter().map(|a| &a.reason)) {
                 assert!(!reason.trim().is_empty(), "{}", path.display());
             }
             count += 1;

@@ -1648,6 +1648,47 @@ static PREPARED: tokio::sync::Mutex<std::collections::BTreeSet<&'static str>> =
 /// running side by side would perturb each other's timing (tests of a process run in parallel threads).
 static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+/// Golden files are written by the SDKs of this checkout only, never by those of a release or of another folder.
+fn may_bless(of_a_release: bool, other_sources: bool) -> bool {
+    !of_a_release && !other_sources
+}
+
+/// What makes a run fail although every scenario it played conforms.
+fn not_as_asked(wanted: &[String], played: &[String], allowances: &Allowances) -> Vec<String> {
+    let mut failures = Vec::new();
+    if played.is_empty() {
+        failures.push("no scenario was played".to_owned());
+    }
+    // A name that matches no file would be a scenario nobody played and nobody missed.
+    for name in wanted.iter().filter(|name| !played.contains(name)) {
+        failures.push(format!("there is no scenario named {name:?}"));
+    }
+    failures.extend(allowances.stale(played));
+    failures
+}
+
+#[test]
+fn a_run_fails_when_it_did_not_play_what_was_asked_or_an_allowance_was_not_needed() {
+    let names = |list: &[&str]| list.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+    let none = Allowances::default();
+    assert!(not_as_asked(&[], &names(&["blobs"]), &none).is_empty());
+    assert!(not_as_asked(&names(&["blobs"]), &names(&["blobs"]), &none).is_empty());
+    assert_eq!(not_as_asked(&[], &[], &none), ["no scenario was played"]);
+    assert_eq!(
+        not_as_asked(&names(&["blobs", "blob"]), &names(&["blobs"]), &none),
+        ["there is no scenario named \"blob\""]
+    );
+    let unused = released::unused_allowance("blobs");
+    assert_eq!(not_as_asked(&[], &names(&["blobs"]), &unused).len(), 1);
+}
+
+#[test]
+fn only_the_sdks_of_this_checkout_write_golden_files() {
+    assert!(may_bless(false, false));
+    assert!(!may_bless(true, false));
+    assert!(!may_bless(false, true));
+}
+
 pub async fn conform(selection: &Selection) -> Suite {
     let _alone = ONE_AT_A_TIME.lock().await;
     let _database = crate::support::hold_server();
@@ -1698,9 +1739,10 @@ pub async fn conform(selection: &Selection) -> Suite {
 
     let bless = selection.bless;
     let mut allowances = Allowances::from_env(&suite());
+    let other_sources = std::env::var_os("SAGAT_SDK_SOURCE_ROOT").is_some();
     assert!(
-        !(bless && allowances.are_of_a_release()),
-        "the SDKs of a release never bless the golden files"
+        !bless || may_bless(allowances.are_of_a_release(), other_sources),
+        "only the SDKs of this checkout write golden files"
     );
     let out_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
@@ -1736,16 +1778,8 @@ pub async fn conform(selection: &Selection) -> Suite {
         failures.extend(outcome.failures);
         played.extend(outcome.played);
     }
-    if names.is_empty() {
-        failures.push("no scenario was played".to_owned());
-    }
-    // A name that matches no file would be a scenario nobody played and nobody missed.
-    for wanted in selection.scenarios.iter().flatten() {
-        if !names.contains(wanted) {
-            failures.push(format!("there is no scenario named {wanted:?}"));
-        }
-    }
-    failures.extend(allowances.stale(&names));
+    let wanted = selection.scenarios.as_deref().unwrap_or_default();
+    failures.extend(not_as_asked(wanted, &names, &allowances));
     Suite { failures, played }
 }
 

@@ -294,7 +294,13 @@ only differences allowed are additions the older SDK cannot know, each declared 
 `tests/contract/sdk-conformance/released/<tag>.json`; the rules are in the
 [conformance suite's README](../tests/contract/sdk-conformance/README.md#the-sdks-of-the-last-release).
 
-For 0.2.0 two additions are declared. The run an SDK returns has no `failureCode`, and the builders have no
+Those goldens can change with the server, and an older SDK that only passes the answer on would still agree with them.
+So every scenario and golden file of the release that changed is declared there too, with its reason, and
+`scripts/check-released-scenarios.py` refuses an undeclared change on every pull request.
+
+For 0.2.0 the declared changes are the breaking ones of the release notes: uncertain effects wait for a person
+(feature 037), and publication refuses an `inputSchema` outside the documented subset (design 043). Two additions are
+declared. The run an SDK returns has no `failureCode`, and the builders have no
 `reapplyOnReset` on an update. The five SDKs of 0.2.0 play 60 scenarios.
 
 This covers SDK workers and clients of the last release. It does not cover engines of two releases writing to one
@@ -305,7 +311,7 @@ database, which is Task 053-6 of [design 053](designs/053-rolling-upgrades.md).
 Released SDK source commit `6ede1c7849c4ac5a209c08da8ad25294fbdd7795` passed the reviewed current
 `run-lifecycle` scenario in TypeScript, Go, Python, C# and Java against the real current platform,
 without blessing: one aggregate / five languages, 145.91 s. These are clients compiled from the
-actual tagged source and its own shared contracts. `scripts/test-released-sdk-compat.sh v0.1.0` archives
+actual tagged source and its own shared contracts. `SAGAT_SDK_SCENARIO=run-lifecycle scripts/test-released-sdk-compat.sh v0.1.0` archives
 those inputs and selects them through `SAGAT_SDK_SOURCE_ROOT`; current scenarios/goldens and server
 semantics are retained. This focused old-client proof does not close T014-041's complete current
 primitive/runtime matrix. Full source identity, commands, manifests, process upgrade and old Studio

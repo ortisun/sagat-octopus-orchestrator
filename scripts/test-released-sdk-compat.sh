@@ -14,10 +14,12 @@ if [[ "${1:-}" == --plan ]]; then
 fi
 release="${1:-}"
 if [[ -z "${release}" ]]; then
-  describe=(git describe --tags --abbrev=0 --match 'v[0-9]*')
+  # Not a pre-release (v0.3.0-rc.1): workers run the release before it.
+  describe=(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*')
+  tags_of_head="$(git tag --points-at HEAD)"
   while IFS= read -r tag; do
     if [[ -n "${tag}" ]]; then describe+=(--exclude "${tag}"); fi
-  done < <(git tag --points-at HEAD)
+  done <<<"${tags_of_head}"
   if ! release="$("${describe[@]}" HEAD 2>/dev/null)"; then
     echo "no v* tag is reachable from HEAD (is the history fetched?)" >&2
     exit 2
@@ -40,6 +42,13 @@ if [[ -z "${scenarios}" || ${#languages[@]} -eq 0 ]]; then
   exit 2
 fi
 all_languages="$(IFS=,; echo "${languages[*]}")"
+IFS=, read -ra requested <<<"${SAGAT_SDK_LANGS:-${all_languages}}"
+for language in "${requested[@]}"; do
+  if [[ ",${all_languages}," != *",${language},"* ]]; then
+    echo "${release} has no ${language} SDK (it has ${all_languages})" >&2
+    exit 2
+  fi
+done
 echo "SDKs of ${release} (${release_commit}): ${SAGAT_SDK_LANGS:-${all_languages}}"
 echo "scenarios: ${SAGAT_SDK_SCENARIO:-${scenarios}}"
 if "${plan}"; then exit 0; fi
@@ -48,20 +57,33 @@ if [[ -z "${CARGO_TARGET_DIR:-}" || "${CARGO_TARGET_DIR}" != /* ]]; then
   echo "CARGO_TARGET_DIR must name an absolute target folder" >&2
   exit 2
 fi
-source_root="$(mktemp -d "${TMPDIR:-/tmp}/sagat-released-sdks.XXXXXX")"
-trap 'rm -rf "${source_root}"' EXIT
+python3 scripts/check-released-scenarios.py --release "${release}"
+
+work="$(mktemp -d "${TMPDIR:-/tmp}/sagat-released-sdks.XXXXXX")"
+trap 'rm -rf "${work}"' EXIT
+mkdir "${work}/source"
 # The preparation scripts of the SDKs copy the shared protocol and catalogue from the contracts of their release.
 paths=(sdks)
 for path in specs/001-platform-foundation/contracts contracts; do
   if git cat-file -e "${release_commit}:${path}" 2>/dev/null; then paths+=("${path}"); fi
 done
-git archive "${release_commit}" "${paths[@]}" | tar -x -C "${source_root}"
+git archive "${release_commit}" "${paths[@]}" | tar -x -C "${work}/source"
 
+readonly test_name=every_sdk_conforms_to_every_scenario
+conformance=(cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --exact "${test_name}")
 cargo build -p sagat-database-runner --bin database-runner --locked
+# A filter that matches no test passes, so the test must be there.
+listed="$("${conformance[@]}" --list)"
+if [[ "${listed}" != *"${test_name}: test"* ]]; then
+  echo "the conformance test ${test_name} does not exist" >&2
+  exit 1
+fi
+# The Rust SDK builds outside its sources and apart from the server's target folder.
 env -u SAGAT_SDK_REUSE -u SAGAT_SDK_BLESS \
   SAGAT_SDK_RELEASE="${release}" \
-  SAGAT_SDK_SOURCE_ROOT="${source_root}/sdks" \
+  SAGAT_SDK_SOURCE_ROOT="${work}/source/sdks" \
   SAGAT_SDK_LANGS="${SAGAT_SDK_LANGS:-${all_languages}}" \
   SAGAT_SDK_SCENARIO="${SAGAT_SDK_SCENARIO:-${scenarios}}" \
+  SAGAT_RUST_SDK_TARGET_DIR="${SAGAT_RUST_SDK_TARGET_DIR:-${work}/rust-target}" \
   RUST_MIN_STACK="${RUST_MIN_STACK:-16777216}" \
-  cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture every_sdk_conforms_to_every_scenario
+  "${conformance[@]}" --nocapture

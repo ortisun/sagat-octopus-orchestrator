@@ -42,11 +42,18 @@ SDK of the release can lack what was added after it. `released/<tag>.json` decla
 - `absentFields`: a field of `observations`, what the SDK returned to its caller, that the release does not know. Only
   its absence is allowed, only in the scenarios listed. Another value is a difference, and so is the same field
   missing from what the server holds.
-- `otherDocuments`: a workflow that uses an option the builders of the release do not have.
+- `absentOptions`: an option of one workflow that the builders of the release do not have. Only that option may be
+  missing from the document and from its canonical text.
 
 Every other difference fails, and so does an allowance that its scenarios did not need. Before adding one, show that
 the SDK of the release loses nothing it had: a field that changed its meaning, or a status it cannot read, is a
-breaking change and goes to the release notes and to the owner, not to this file.
+breaking change and goes to the release notes and to the owner.
+
+Playing the scenarios cannot show a change that the golden files followed: an SDK that passes on what the server says
+agrees with the new golden file, while a worker that relied on the old answer is broken. So `changedFiles` lists every
+scenario and golden file the release had that is different now, with the reason and the git blob id of today's file.
+`scripts/check-released-scenarios.py` checks it on every pull request; a later change to a listed file has another id
+and is declared again. A golden result that differs only by its `absentFields` needs no entry.
 
 The comparison assumes that Docker and the host agree on the time. A Docker virtual machine whose clock is a second
 or more away moves deadlines and the order of runs, and the SDKs of this checkout fail in the same way there.

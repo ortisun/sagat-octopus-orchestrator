@@ -424,6 +424,20 @@ jobs:
       - name: the notes name every switch turned on since the last release
         run: python3 scripts/check-release-notes.py
 
+  # A scenario or golden file of the conformance suite that the last release had and that a change alters is a change a
+  # worker of that release can meet: it is declared with its reason in tests/contract/sdk-conformance/released/. It
+  # compares files only, so it runs for every pull request and every release push.
+  released-scenarios:
+    name: changes to released behaviour are declared
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The last release tag must be readable.
+          fetch-depth: 0
+      - name: every changed scenario and golden file of the last release is declared
+        run: python3 scripts/check-released-scenarios.py
+
   architecture:
     name: architecture rules
     needs: changes
