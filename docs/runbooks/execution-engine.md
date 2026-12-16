@@ -276,3 +276,15 @@ of `worker_claim_candidates_total{stage="leased"}` over the same interval.
 An empty interval has no ratio. Check the number of scans and the time from ready
 to lease as well. Roll back by restoring the defaults and restarting the engine.
 Existing leases and versions stay valid. See [dispatch under contention](../architecture/execution-semantics.md#dispatch-under-contention).
+
+#### Check progress behind locked runs
+
+On a quiet machine with the repository's disposable PostgreSQL, run the latency check
+separately from the parallel work-budget suite. It holds the first eight runs locked
+and times one poll from entry to delivery of the ninth run. The limit is 100 ms.
+The timer excludes fixture setup and includes both scans and the committed lease.
+This checks progress for a static backlog. It does not estimate sustained throughput.
+
+```sh
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --locked -p sagat-tests --test integration_claim_transition_efficiency -- a_static_backlog_behind_eight_locked_runs_is_leased_within_one_hundred_milliseconds --ignored --nocapture --test-threads=1
+```

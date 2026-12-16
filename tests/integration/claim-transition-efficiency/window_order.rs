@@ -264,7 +264,7 @@ fn counter(telemetry: &sagat_telemetry::Metrics, name: &str) -> u64 {
         .unwrap_or_default()
 }
 
-fn measured_walk(locked: usize, total: usize, expected_probes: u64) {
+fn measured_walk(locked: usize, total: usize, expected_probes: u64) -> std::time::Duration {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -289,7 +289,9 @@ fn measured_walk(locked: usize, total: usize, expected_probes: u64) {
                     .await
                     .expect("hold run");
             }
+            let started = std::time::Instant::now();
             let tasks = w.poll(&session, 5).await;
+            let elapsed = started.elapsed();
             let probes = claim_stage(&telemetry, "probed");
             eprintln!(
                 "held={locked} total={total} probes={probes} leases={}",
@@ -311,8 +313,20 @@ fn measured_walk(locked: usize, total: usize, expected_probes: u64) {
             }
             held.rollback().await.expect("release barrier");
             assert_eq!(w.poll(&session, 1).await[0].run_id, runs[0]);
+            elapsed
         })
-    });
+    })
+}
+
+#[test]
+#[ignore = "wall-clock check on a quiet host, see the execution engine runbook"]
+fn a_static_backlog_behind_eight_locked_runs_is_leased_within_one_hundred_milliseconds() {
+    let elapsed = measured_walk(8, 9, 9);
+    eprintln!("locked=8 leased=1 poll_duration={elapsed:?}");
+    assert!(
+        elapsed <= std::time::Duration::from_millis(100),
+        "{elapsed:?}"
+    );
 }
 
 #[test]
