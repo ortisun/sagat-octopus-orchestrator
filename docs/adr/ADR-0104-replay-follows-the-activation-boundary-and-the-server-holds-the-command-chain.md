@@ -1,8 +1,17 @@
-# ADR-0104: Replay follows the activation window of the journal, pending work is derived from the journal, and the server holds a command chain over data the worker is not sent
+---
+title: "Architecture decision 0104: Replay follows the activation window of the journal, pending work is derived from the journal, and the server holds a command chain over data the worker is not sent"
+type: decision
+area: architecture
+number: 0104
+status: proposed
+date: 2026-11-24
+---
+
+# Architecture decision 0104: Replay follows the activation window of the journal, pending work is derived from the journal, and the server holds a command chain over data the worker is not sent
 
 **Status:** Proposed
-**Decided by:** agent (Claude Code, design 044), under the owner's delegation (OD-2026-11-20-6, OD-2026-11-24-4); no person has reviewed it
-**Refines / supersedes:** refines ADR-0103; none superseded
+**Decided by:** agent (Claude Code, design 044), under the owner's delegation (Owner decision 2026-11-20-6, Owner decision 2026-11-24-4); no person has reviewed it
+**Refines / supersedes:** refines Architecture decision 0103; none superseded
 **Enforced by:** `integration_workflow_as_code::activation_window::live_and_replayed_activations_are_equal` (generated interleavings against PostgreSQL with barriers); `is_visible_and_is_waking_cover_every_event_kind_and_origin`; `pending_is_true_exactly_when_a_waking_event_follows_the_last_completed_start`; `every_journal_writer_wakes_a_code_run_in_its_transaction`; `the_reconciler_repairs_a_pending_run_from_the_journal`; `the_reconcilers_waking_kinds_equal_is_waking`; `a_completion_below_the_window_reviews_as_nondeterminism_risk`; `a_deferred_command_re_emitted_with_another_body_is_a_chain_mismatch`; `a_completion_with_a_foreign_command_chain_puts_the_run_under_review`; `a_changed_activity_input_on_replay_is_a_chain_mismatch`; `the_chain_of_the_golden_commands_is_the_golden_hash`; the conformance scenarios `code-nondeterminism` and `code-signal-at-return` (design 044, Tasks 044-4, 044-5, 044-9, 044-11, 044-26)
 **Required before acceptance:** the fault tests of design 044 Tasks 044-9 and 044-28
 

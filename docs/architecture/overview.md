@@ -1,3 +1,11 @@
+---
+title: "System architecture — overview"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "The diagram is logical: workers claim and report through the worker API, whose application services own persistence in the orchestration database."
+---
+
 # System architecture — overview
 
 ## Context and boundaries
@@ -48,7 +56,7 @@ The diagram is **logical**: workers claim and report through the worker API, who
 1. A published `WorkflowVersion` is immutable and a Run's pin names a single version at any moment (a procedural run changes it only by a verified move, constitution principle IV).
 2. A step command (`step_id`, `attempt`) is accepted once per generation/fencing token.
 3. A RUNNING→WAITING transition persists the subscription/timer in the same transaction.
-4. The selected NATS/Redis transport carries hints/references, never the sole record of a task. Redelivery is normal; the worker API grants execution authority (ADR-0069).
+4. The selected NATS/Redis transport carries hints/references, never the sole record of a task. Redelivery is normal; the worker API grants execution authority (Architecture decision 0069).
 5. A reconciliation loop re-emits outbox and detects READY tasks without delivery.
 6. Runtime DAG is event-projected; the definition graph is a blueprint and may omit branches not taken.
 
@@ -62,11 +70,11 @@ Domain rules live in `crates/domain`, use cases in `crates/application`, schedul
 `crates/scheduler`, and adapters in the `api-*`, `infra-*` and `telemetry` crates. The adapters
 include PostgreSQL, managed databases, blobs, NATS/Redis transports, connectors, egress, secrets, expressions, IR,
 sandbox and schema validation. Saga coordination and event rules remain domain/application
-code, not separate `saga` or `events` crates (ADR-0010, ADR-0012).
+code, not separate `saga` or `events` crates (Architecture decision 0010, Architecture decision 0012).
 
 `frontend/apps/studio` contains the UI. The six SDKs live under `sdks/{typescript,go,python,dotnet,java,rust}`;
 the Rust SDK has its own manifest and is not one of the server workspace members.
-The gRPC build consumes [worker.proto](../../specs/001-platform-foundation/contracts/worker.proto).
+The gRPC build consumes [worker.proto](../../contracts/worker.proto).
 Infrastructure lives in `infra/docker` and `infra/helm`; validation suites live under `tests`.
 
 Earlier plans used `apps/worker-supervisor`, separate saga/event/script-registry crates and a

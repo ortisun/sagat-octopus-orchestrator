@@ -3,13 +3,14 @@
 
 Usage: python3 scripts/next-feature-id.py [--root DIR]
 
-The number is the highest NNN found plus one, among the directories specs/NNN-* and the
-files or directories docs/designs/NNN-* of the working tree and of every ref under
-refs/heads/ and refs/remotes/origin/. A number of 1000 or more is ignored with a warning.
+The number is the highest NNN found plus one, among the directories docs/specs/NNN-* of the
+working tree and of every ref under refs/heads/ and refs/remotes/origin/. A branch cut before
+the documents moved keeps its features in specs/NNN-* and docs/designs/NNN-*, so those two
+places are read as well. A number of 1000 or more is ignored with a warning.
 A warning goes to standard error when the last `git fetch` is missing or older than a day,
 because numbers taken on branches that were never fetched are invisible.
 
-It prints the number only: D, G, O and ADR numbers are not allocated here.
+It prints the number only: the number of an architecture decision is not allocated here.
 Exit codes: 0 number printed; 1 no number left below 1000; 2 not a git repository or git failed.
 """
 import argparse
@@ -21,7 +22,7 @@ import time
 
 LEADING_NUMBER = re.compile(r"^([0-9]{1,6})-")
 PRINTABLE_REF = re.compile(r"^[A-Za-z0-9._/-]{1,80}$")
-TREE_DIRS = ("specs", "docs/designs")
+TREE_DIRS = ("docs/specs", "specs", "docs/designs")
 STALE_AFTER_SECONDS = 86400
 
 
@@ -59,7 +60,7 @@ def refs(root):
 
 
 def tree_names(root, commit):
-    out = git(root, "ls-tree", "-z", "--name-only", commit, "--", "specs/", "docs/designs/").stdout
+    out = git(root, "ls-tree", "-z", "--name-only", commit, "--", *(f"{rel}/" for rel in TREE_DIRS)).stdout
     for entry in out.split("\0"):
         if entry:
             yield entry.rsplit("/", 1)[-1]

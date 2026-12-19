@@ -1,49 +1,64 @@
-# Repository verification and packaging scripts
+# scripts
 
-## Overview
+Checks, test selection, packaging and compatibility tests that are run from the repository
+root. Each script says in its first lines what it needs and what it writes.
 
-Architecture/configuration/vendor fitness checks, version consistency, SDK packaging and disposable Compose smoke verification. Test-only scripts are outside this contract inventory.
+## Checks
 
-## Interface
+| Script | What it does | Run by |
+|---|---|---|
+| `verify.sh` | Runs on this machine what CI will run for the branch, and prints one line for each check. Builds in a private target folder outside the repository. `--all` runs what a release runs. | you, before a pull request |
+| `check-architecture.py` | Fails when a crate depends on a layer it must not know, when the domain imports an infrastructure crate, or when a migration grants the runtime role a privilege it must not hold. | CI, every pull request |
+| `check-docs.py` | Reports dead links, pages missing from their folder's index and generated pages out of date under `docs/`. `--write` regenerates `docs/specs/README.md` and `docs/project/timeline.md`; `--strict` fails on an error. | CI, every pull request |
+| `check-migration-order.py` | Fails when a PostgreSQL migration would not apply in order to an upgraded database: two migrations share a version, one lacks its down, or, against the last release tag and the base of a pull request, a migration they hold was removed, renamed or had its up changed, or a new one sorts below the newest they hold. The one exception is a hotfix merged forward: a migration whose first line (or second, after `-- no-transaction`) is `-- hotfix: X.Y.Z` and which is identical to the file at tag `vX.Y.Z` (design 053, Requirement 053-009). | CI, every pull request and release push |
+| `check-offered-minor.py` | Fails when `PROTOCOL_MINOR`, the worker-protocol minor the server offers, differs from the one `sdks/SPEC.md` states, when a `*_PROTOCOL_MINOR` constant has no row in its register, or when a minor defined above the offered one has no compile-time assertion that stops a build offering it. | CI, every pull request and release push |
+| `check-release-notes.py` | Fails when the release notes being written do not name, by its variable, a switch that the `--help` of a binary lists as on by default now and that was absent or off at the last release tag; when a switch is on in one binary and off in another; or when the help states a default the code does not use. See [What the notes must say](../docs/releases/README.md#what-the-notes-must-say). | CI, every pull request and release push |
+| `check-released-scenarios.py` | Fails when a conformance scenario or golden file that the last release had is different now and `tests/contract/sdk-conformance/released/<tag>.json` does not declare it with a reason. See [The SDKs of the last release](../tests/contract/sdk-conformance/README.md#the-sdks-of-the-last-release). | CI, every pull request and release push |
+| `check-protocol-against-release.py` | Runs `buf breaking` on `worker.proto` against the one of the last release tag, so a change that breaks wire compatibility fails even when the baseline was regenerated. | CI, the contracts job of a release |
+| `check-vendor.py` | Fails unless the vendored Kafka client equals its registry source apart from the one reviewed override. | CI, the full run of a release |
+| `check-upgrade-boundary.py` | Reads the upgrade tests for the boundaries they declare, before the released producer is compiled. A lexical check, not a proof. | CI, the full run of a release |
+| `check-capacity-activation.py` | Fails when production code calls the capacity lease producers that are still switched off. Temporary: it goes when that work is activated. | CI, the full run of a release |
 
-- `check-agent-config.py [repo-root]` validates agent configuration and documentation links; `check-architecture.py [--metadata FILE]` checks crate layers/dependencies/cycles. [check-agent-config.py:check] [check-architecture.py:main]
-- `check-design-docs.py [--root DIR]` checks the design docs under `docs/designs` (sections, status, task ids, evidence, owner gates, the approval record, the body rule against the reviewed commit) and the constitution's principle hashes; `egm-tree-hash.py <plugin-dir>` prints the content hash of an installed EGM plugin; `next-feature-id.py [--root DIR]` prints the next free feature number. [check-design-docs.py:main] [check-design-docs.py:Checker] [egm-tree-hash.py:tree_hash] [next-feature-id.py:main]
-- `select-test-targets.py --base <sha>` decides what CI runs: the packages whose unit tests run (the changed ones and their dependents), the SDKs, the Studio and the scripts, and the `sagat-tests` targets that were themselves changed (plus the hot-path budget, `integration_claim_transition_efficiency`, when the PostgreSQL adapter or the claim and command path changes; the step-log suites of design 041, `integration_step_logs` with the budget and the fitness tests of `contract_platform_foundation` or with `sdk_conformance`, when the server's step-log code, the report path that stores a carry, the worker protocol or an SDK's capture code changes; and the contract suites and packages that read a changed contract file), or everything for a release (a merge into `develop` starts no run, so it is never asked about a push to `develop`); it prints why and writes `full`, `crates`, `sdks`, `frontend`, `scripts`, `lake`, `targets`, `any`, `all` and `shards` (the selected suites spread over parallel CI jobs by their measured durations in `integration-suite-durations.toml`) to `$GITHUB_OUTPUT`. [select-test-targets.py:main] [select-test-targets.py:scope] [select-test-targets.py:plan_shards]
-- `check-docs-first.py --base <rev> [--head <rev>]` fails a pull request whose own commits change behaviour code (`crates/`, `apps/`, `sdks/`, `runners/`, `frontend/apps/`, `infra/`, migrations) and no file under `docs/` or `specs/`, unless each such commit carries `Docs: none, <reason>`; it prints every exemption, warns when code came before the first document, and judges only commits whose tree contains the script (constitution 4.7.0, Documentation first). [check-docs-first.py:main] [check-docs-first.py:judge]
-- `check-plain-words.py --base <rev> [--head <rev>] [--all]` refuses abbreviations (such as "rule R8", "architecture B1", "slice S5", "mutation W3", "UT") in the Markdown lines under `docs/` and `specs/` and the code-comment lines that a pull request's own commits add; `--all` reads every line instead, for measuring and for the sweep; after `docs/governance/identifier-scheme.md` says `Sweep: done` it also refuses the old identifier forms (constitution 4.7.0, Words in full). [check-plain-words.py:main] [check-plain-words.py:findings]
-- `check-migration-order.py [--head REV] [--base REV] [--release TAG]` checks that the PostgreSQL migrations apply in order to an upgraded database: every version has one name and both its up and its down; against the last `v*` release tag, every other release tag whose migrations the head holds in full, and the base of a pull request, no migration they hold is removed, renamed or has its up changed, and every new one sorts above the newest they hold, except a hotfix merged forward; a new migration that carries the hotfix header (`-- hotfix: X.Y.Z`, first or after `-- no-transaction`) must be identical to the one at tag `vX.Y.Z`, or, before that tag exists, name the release CI passes as `--hotfix-release` on `hotfix/X.Y.Z` and `main`; it sorts below a reference's newest only when that newest is not part of its release (design 053, Requirement 053-009). The head defaults to the working tree; CI runs it on every pull request and release push. [check-migration-order.py:parse] [check-migration-order.py:compare]
-- `check-protocol-against-release.py [--buf PATH] [--release TAG]` runs `buf breaking` on `worker.proto` against the one of the last `v*` release tag, found by name outside `sdks/` in both trees; exit 1 on a breaking change, 2 when the protocol or the tag cannot be found. [check-protocol-against-release.py:main]
-- `check-vendor.py` verifies the exact upstream snapshot and reviewed manifest override. `release-version.sh` prints the product version after checking workspace, SDK packaging and Studio declarations. [check-vendor.py:verify] [release-version.sh:workspace]
-- `package-sdks.sh [output-directory]` builds six-language artifacts and consumers; `package-rust-sdk.sh <output-directory>` packages committed Rust SDK source and runs an extracted-artifact consumer. [package-sdks.sh:SDK_VERSION] [package-rust-sdk.sh:output_dir]
-- `check-docs-index.py [--root DIR]` keeps `docs/` in order: every folder has a `README.md` index that links every file and folder in it (review reports excepted), `docs/README.md` links every folder, and no relative link of an index points nowhere. [check-docs-index.py:check] [check-docs-index.py:main]
-- `check-offered-minor.py [--root DIR]` checks that `PROTOCOL_MINOR`, the worker-protocol minor the server offers, is the one `sdks/SPEC.md` states in its register of minors; that every `*_PROTOCOL_MINOR` constant under `crates/` has a row there; that a constant above the offered minor has the compile-time assertion that stops a build offering it; and that the document says nowhere else that the server offers another minor. CI runs it on every pull request and release push. [check-offered-minor.py:check]
-- `check-release-notes.py [--release TAG]` checks the release notes being written (`docs/releases/unreleased.md`, or `docs/releases/X.Y.Z.md` once the workspace version is raised) against the last `v*` tag: they name every switch that the `--help` of a binary under `apps/` lists as on by default now and that was absent or not on at the tag; a switch is on in every binary that lists it, or off in every one; the help states the default of a switch the code reads through `flag` or `flag_or`; and the notes of each version name it in their first heading. CI runs it on every pull request and release push. [check-release-notes.py:check]
-- `check-released-scenarios.py [--release TAG]` checks that every conformance scenario and golden file the last release had and that is different now is declared, with its reason and the blob id of today's file, in `tests/contract/sdk-conformance/released/<TAG>.json`. CI runs it on every pull request and release push. [check-released-scenarios.py:check]
-- `test-released-sdk-compat.sh [--plan] [TAG]` builds the SDKs of a release (by default the last `v*` tag) from the tag and plays against the server of this checkout every conformance scenario the release had; the only differences allowed are those declared in `tests/contract/sdk-conformance/released/<TAG>.json`. It needs Docker, the SDK toolchains and an absolute `CARGO_TARGET_DIR`; CI runs it for a release (job `released-sdks`). [test-released-sdk-compat.sh:release_commit]
-- `smoke-compose.sh` supports `ENV_FILE`, optional `SAGAT_BIN` and `SAGAT_SMOKE_BROWSER` for isolated stack and user-journey checks. [smoke-compose.sh:ENV_FILE] [smoke-compose.sh:SAGAT_BIN] [smoke-compose.sh:SAGAT_SMOKE_BROWSER]
+## Test selection
 
-## Invariants
+| Script | What it does |
+|---|---|
+| `select-test-targets.py` | Decides what CI runs: on a pull request, the tests of what the change touches; on a release, everything. `verify.sh` asks it the same question. |
+| `next-feature-id.py` | Prints the next free feature number, read from every branch. |
 
-- Architecture checks enforce domain dependency allow/deny lists, inward layer dependencies and no workspace cycles. Agent checks enforce instruction/skill budgets, read-only reviewer allowlists, hooks, ADR identity and links. [check-architecture.py:DOMAIN_ALLOWED] [check-architecture.py:ALLOWED_LAYER_DEPS] [check-agent-config.py:check]
-- Vendor validation requires exactly 84 upstream files with recorded hashes, forbids symlinks/special files and permits only the reviewed zstd manifest substitution. [check-vendor.py:FILE_COUNT] [check-vendor.py:verify]
-- Packaging refuses conflicting output/working directories; Rust packaging requires clean committed SDK source and an external absolute Cargo target directory. Cleanup removes only directories created by that invocation. [package-sdks.sh:cleanup] [package-rust-sdk.sh:CARGO_TARGET_DIR]
-- Compose smoke reads environment data without sourcing it and owns a PID-scoped project. Version consistency requires matching semver declarations. [smoke-compose.sh:env_value] [smoke-compose.sh:PROJECT] [release-version.sh:workspace]
+## Packaging and release
 
-## Side Effects
+| Script | What it does |
+|---|---|
+| `release-version.sh` | Prints the product version and fails unless the Cargo workspace, the SDK packaging and the Studio agree. |
+| `package-sdks.sh` | Builds the distribution artifacts of the SDKs into an empty folder. Publishes nothing. |
+| `package-rust-sdk.sh` | Builds the Rust SDK crate, then compiles and runs a consumer of the packaged artifact. |
+| `smoke-compose.sh` | Builds the image, starts its own Compose project, checks the first day end to end, and removes only what it started. |
 
-- Fitness checks read files, hash contents and print results; architecture checking can invoke Cargo metadata. [check-agent-config.py:main] [check-vendor.py:main] [check-architecture.py:load]
-- Packaging invokes language build/package/install tools, writes distribution artifacts, provenance/checksums and temporary consumer/cache directories. Compose smoke builds images, starts services, applies migrations/seeds, optionally runs workflows/browser journeys, then removes its own project and volumes. [package-sdks.sh:SHA256SUMS] [package-rust-sdk.sh:RUST_SDK_PROVENANCE] [smoke-compose.sh:cleanup]
+## Compatibility with released versions
 
-## Verification
+These build an old release from its tag and run it against the current code. They need the
+toolchains of that release and a private target folder. CI calls the two marked so, on a
+release; the others are run by hand when the code they cover changes.
 
-Run from the repository root:
+| Script | What it proves |
+|---|---|
+| `test-release-upgrade-profile.py` | An upgrade from the last release with runs in flight (called by CI on a release). |
+| `test-released-sdk-compat.sh [--plan] [TAG]` | The SDKs of a release (by default the last one) play, against the current server, every conformance scenario that release had; only what `tests/contract/sdk-conformance/released/<TAG>.json` declares may differ (called by CI on a release). |
+| `test-payload-classification-compat.sh` | Processes of version 0.1.0 read what the current code writes for classified payloads. |
+| `test-payload-classification-surfaces.sh` | HTTP bodies are the same as before payload classification. |
+| `test-payload-classification-process-faults.sh` | Classified payloads survive a real process crash. |
+| `test-legacy-collection-output-view.sh` | The current reader reads collection output written by an older writer. |
+| `test-legacy-collection-inflight-report-v1.sh` | Reports of a collection in flight from an older version are ordered correctly. |
+
+## One-off tools
+
+| Script | What it does |
+|---|---|
+| `migrate-docs.py` | Moved the documents into their present layout on 2026-12-11. It stays so that a branch cut before that day can run it before merging `develop`; see the `merge-develop` skill. Remove it when no such branch is left. |
+
+The tests of the Python scripts are in `scripts/tests/`:
 
 ```sh
-python3 scripts/check-architecture.py
-python3 scripts/check-agent-config.py
-python3 scripts/check-design-docs.py
-python3 scripts/check-vendor.py
-bash scripts/release-version.sh
+python3 -m unittest discover -s scripts/tests
 ```
-
-Commands are verification entry points, not results from this documentation pass. Use the repository resource profile in [AGENTS.md](../AGENTS.md) for Cargo builds; integration/drill commands need their declared services and tools.

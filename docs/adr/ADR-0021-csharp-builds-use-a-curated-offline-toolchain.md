@@ -1,13 +1,22 @@
-# ADR-0021 — C# builds use a curated offline toolchain and signed binary artifacts
+---
+title: "Architecture decision 0021: C# builds use a curated offline toolchain and signed binary artifacts"
+type: decision
+area: architecture
+number: 0021
+status: accepted
+date: 2026-10-11
+---
+
+# Architecture decision 0021: C# builds use a curated offline toolchain and signed binary artifacts
 
 Status: **Accepted; implementation verified** | Date: 2026-10-11 | Feature: 005
 
-Supersedes only ADR-0013's refusal of C# and its blanket refusal of dependencies for C#.
-The isolation, signing, tenant, lease and host-call boundaries of ADR-0013 remain in force.
+Supersedes only Architecture decision 0013's refusal of C# and its blanket refusal of dependencies for C#.
+The isolation, signing, tenant, lease and host-call boundaries of Architecture decision 0013 remain in force.
 
 ## Context
 
-US03 and T005-018–022/029 require Roslyn compilation and execution with allowed NuGet references.
+US03 and Task 005-018–022/029 require Roslyn compilation and execution with allowed NuGet references.
 The existing artifact format carries text files, and the existing dependency policy refuses every
 package. Merely enabling the language or compiling against framework references would not meet
 that acceptance scenario. Restoring an author's project would also execute a much broader build
@@ -81,4 +90,4 @@ production SLO; full repository CI remains a merge gate.
 
 - [Microsoft: AssemblyLoadContext provides no security features](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.loader.assemblyloadcontext).
 - [NuGet: package content resource and SHA-512 hashes](https://learn.microsoft.com/en-us/nuget/api/package-base-address-resource).
-- ADR-0006, ADR-0013 and `specs/005-inline-code-sandbox/spec.md`.
+- Architecture decision 0006, Architecture decision 0013 and `docs/specs/005-inline-code-sandbox/spec.md`.

@@ -1,4 +1,13 @@
-# ADR-0007 — Common SDK protocol
+---
+title: "Architecture decision 0007: Common SDK protocol"
+type: decision
+area: architecture
+number: 0007
+status: accepted
+date: 2026-10-07
+---
+
+# Architecture decision 0007: Common SDK protocol
 
 Status: **Accepted for initial design** | Date: 2026-10-07
 

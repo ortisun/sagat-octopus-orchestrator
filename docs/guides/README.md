@@ -1,3 +1,11 @@
+---
+title: "Guides"
+type: index
+area: guides
+date: 2026-11-20
+summary: "Task-oriented guides: each one walks through one capability from start to finish."
+---
+
 # Guides
 
 Task-oriented guides: each one walks through one capability from start to finish. For the first workflow, start with

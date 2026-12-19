@@ -17,7 +17,7 @@ use prost_types::{FileDescriptorSet, ServiceDescriptorProto};
 use serde_json::{Value, json};
 
 fn contracts() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../specs/001-platform-foundation/contracts")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../contracts")
 }
 
 fn current() -> FileDescriptorSet {

@@ -29,7 +29,7 @@ const OLD_FIELDS: [(i32, &str); 12] = [
 ];
 
 fn descriptors() -> FileDescriptorSet {
-    let contracts = repository_root().join("specs/001-platform-foundation/contracts");
+    let contracts = repository_root().join("contracts");
     protox::compile(["worker.proto"], [contracts]).expect("canonical worker.proto compiles")
 }
 

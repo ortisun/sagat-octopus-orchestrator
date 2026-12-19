@@ -105,7 +105,7 @@ struct Row {
 
 fn rows() -> Vec<Row> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../specs/018-schedules-bulk-operations/contracts/errors.md");
+        .join("../docs/specs/018-schedules-bulk-operations/contracts/errors.md");
     let table = std::fs::read_to_string(path).expect("the error contract");
     table
         .lines()
@@ -160,8 +160,7 @@ fn every_reason_the_table_introduces_is_raised_or_waits_on_a_named_task() {
 fn a_raised_reason_has_the_sentence_the_table_says_and_the_openapi_names_it() {
     let rows = rows();
     let openapi = std::fs::read_to_string(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../specs/001-platform-foundation/contracts/openapi.yaml"),
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../contracts/openapi.yaml"),
     )
     .expect("the OpenAPI");
     for reason in RAISED {

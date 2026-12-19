@@ -1,6 +1,15 @@
-# ADR-0018 — Publishing is one transaction, the active pointer has a history that is only added to, and an approval is of a document
+---
+title: "Architecture decision 0018: Publishing is one transaction, the active pointer has a history that is only added to, and an approval is of a document"
+type: decision
+area: architecture
+number: 0018
+status: accepted
+date: 2026-10-11
+---
 
-Status: **Accepted** | Date: 2026-10-11 | Feature: 011 | Builds on ADR-0002 (PostgreSQL is the authority), ADR-0003 (the IR is declarative, and a version is its canonical form with a digest) and ADR-0014 (transactions begin where nothing can cut them off); changes none
+# Architecture decision 0018: Publishing is one transaction, the active pointer has a history that is only added to, and an approval is of a document
+
+Status: **Accepted** | Date: 2026-10-11 | Feature: 011 | Builds on Architecture decision 0002 (PostgreSQL is the authority), Architecture decision 0003 (the IR is declarative, and a version is its canonical form with a digest) and Architecture decision 0014 (transactions begin where nothing can cut them off); changes none
 
 ## Context
 
@@ -39,7 +48,7 @@ authorised it and, for a promotion, the version it came from. The database refus
 truncate it (a trigger, with the error `restrict_violation`), and the runtime role has no more than `SELECT`
 and `INSERT`. The last row of a workflow **is** its pointer. A row is stored strictly after the latest one of
 its workflow, whatever the clock of the replica that made it says, inside the locked transaction: the order of
-the rows is the order in which the pointer moved, and this was a defect, not a refinement (D198). The history
+the rows is the order in which the pointer moved, and this was a defect, not a refinement (Decision 198). The history
 that existed before the migration is rebuilt from the versions, and a pointer that was moved by publishing an
 identical document again is closed with one row that says so.
 
@@ -77,7 +86,7 @@ that document nothing changes. The history of the target says where the version 
 script artifacts its document pins (`workflow_version_scripts`), with a foreign key `ON DELETE RESTRICT`. The
 database refuses to remove an artifact any published version depends on, because a rollback can make any
 published version active again. This is stricter than the specification's "used by active runs" and is the
-guard the specification asks for until a retention policy exists; the policy itself is not built (G193).
+guard the specification asks for until a retention policy exists; the policy itself is not built (Gap 193).
 
 **7. The command line is a client of the public API and nothing more.** `sagat` reads a manifest kept in Git,
 checks every document with the same codec the server uses (same crate: there is no second implementation to
@@ -98,12 +107,12 @@ is answered as it was whatever the pointer says now.
 - A rollback is not subject to the approvals of the namespace. This is deliberate (an emergency needs the
   version that ran last week, which was approved when it was published), and it is also a way around the
   policy for anyone with `version:activate`: the permission is the control, and every use of it is a row of
-  the history and an audit entry (G196).
-- Versions published before a namespace asked for approvals are trusted as they are (G197).
+  the history and an audit entry (Gap 196).
+- Versions published before a namespace asked for approvals are trusted as they are (Gap 197).
 - "Another person" is another subject who did not save the draft last: the platform does not know the author of the
   commit in Git, so for a namespace published from a pipeline review in Git is the control and this is a second one
-  (G210).
-- The history grows for ever (G194), and artifacts pinned by any version stay for ever (G193).
+  (Gap 210).
+- The history grows for ever (Gap 194), and artifacts pinned by any version stay for ever (Gap 193).
 
 ## Alternatives rejected
 
@@ -116,4 +125,4 @@ is answered as it was whatever the pointer says now.
 5. **A promotion that copies a definition as a draft** (5): the proof that the document is the same would be
    left to people.
 6. **A policy per workflow or by pattern**: more expressive and not asked for; one number per namespace is
-   explainable and has a default that is safe (G200).
+   explainable and has a default that is safe (Gap 200).

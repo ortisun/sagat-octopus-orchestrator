@@ -9,7 +9,7 @@ const root = join(here, '..', '..', '..');
 
 writeFileSync(
   join(here, '..', 'proto', 'worker.proto'),
-  readFileSync(join(root, 'specs', '001-platform-foundation', 'contracts', 'worker.proto')),
+  readFileSync(join(root, 'contracts', 'worker.proto')),
 );
 
 const catalog = JSON.parse(readFileSync(join(root, 'sdks', 'error-catalog.json'), 'utf8'));

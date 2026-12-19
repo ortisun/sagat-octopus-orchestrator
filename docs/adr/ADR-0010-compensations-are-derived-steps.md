@@ -1,10 +1,19 @@
-# ADR-0010 — Compensations and reconciliations are derived steps of the definition
+---
+title: "Architecture decision 0010: Compensations and reconciliations are derived steps of the definition"
+type: decision
+area: architecture
+number: 0010
+status: accepted
+date: 2026-10-09
+---
 
-Status: **Accepted** | Date: 2026-10-09 | Builds on ADR-0003, ADR-0004 and ADR-0005; diverges from none.
+# Architecture decision 0010: Compensations and reconciliations are derived steps of the definition
+
+Status: **Accepted** | Date: 2026-10-09 | Builds on Architecture decision 0003, Architecture decision 0004 and Architecture decision 0005; diverges from none.
 
 ## Context
 
-ADR-0005 decides that a compensation plan is persisted per saga, in reverse topological order, with retry and manual review. Feature 003 had to decide *how a compensation runs*: as something the engine does on the side of the forward work, or as forward work. The same question was open for the lookup that finds out whether an uncertain effect happened (ADR-0004: external effects are at-least-once, so an ambiguous attempt must be looked up before it is repeated). `specs/003-sagas-compensations/plan.md` also proposed a `crates/saga` crate for the coordinator.
+Architecture decision 0005 decides that a compensation plan is persisted per saga, in reverse topological order, with retry and manual review. Feature 003 had to decide *how a compensation runs*: as something the engine does on the side of the forward work, or as forward work. The same question was open for the lookup that finds out whether an uncertain effect happened (Architecture decision 0004: external effects are at-least-once, so an ambiguous attempt must be looked up before it is repeated). `docs/specs/003-sagas-compensations/design.md` also proposed a `crates/saga` crate for the coordinator.
 
 ## Decision
 
@@ -25,7 +34,7 @@ ADR-0005 decides that a compensation plan is persisted per saga, in reverse topo
 - The graph contains nodes the author did not write. They are marked (`kind`, `forward`) and absent from workflows without a saga.
 - The reducer grows: the saga rules sit beside the rules for `parallel` and `child`. They are in their own module and have their own test file.
 - A compensation is a step, so a *failed* compensation is a failed step of a run in a state the engine did not have before (`MANUAL_REVIEW`, `COMPENSATING`): old clients meet unknown statuses. The OpenAPI document names them and the change is additive.
-- It is still not a rollback of effects that were settled (ADR-0005): it asks the provider to undo them, and says plainly when that was not possible (`PARTIAL`).
+- It is still not a rollback of effects that were settled (Architecture decision 0005): it asks the provider to undo them, and says plainly when that was not possible (`PARTIAL`).
 
 ## Review criteria
 
@@ -33,6 +42,6 @@ Open a new ADR with benchmark data (`tests/performance/reports/sagas-compensatio
 
 ## Proposed refinement — 2026-11-01
 
-[ADR-0076](ADR-0076-compensation-failure-and-uncertain-effects.md) records owner-approved direction for compensation review, truthful terminal
+[Architecture decision 0076](ADR-0076-compensation-failure-and-uncertain-effects.md) records owner-approved direction for compensation review, truthful terminal
 failure and qualified uncertain-effect recovery. It was accepted on 2026-11-01 for delivery 1 (qualification stays proposed);
 this record is not fully superseded and its historical rationale remains unchanged.

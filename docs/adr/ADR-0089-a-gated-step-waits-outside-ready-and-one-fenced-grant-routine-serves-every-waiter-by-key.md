@@ -1,26 +1,35 @@
-# ADR-0089: A gated step waits outside READY, and one fenced grant routine, driven by key, serves every waiter whatever its gates
+---
+title: "Architecture decision 0089: A gated step waits outside READY, and one fenced grant routine, driven by key, serves every waiter whatever its gates"
+type: decision
+area: architecture
+number: 0089
+status: accepted
+date: 2026-11-13
+---
 
-**Status:** Accepted (2026-11-13, OD-2026-11-13-19: the owner's "Aceitar o ADR-0089")
-**Refined by:** [ADR-0110](ADR-0110-step-timeouts-are-deadlines-on-the-database-clock-and-retry-is-decided-per-failure-code.md) (proposed, design 045): a waiter's deadline becomes the earlier of its gates' and the step's close cutoff, and a waiter past its close cutoff is not eligible (decisions 4 and 5).
-**Decided by:** agent proposal after the architecture, security and correctness reviews of 2026-11-13; accepted by the owner on 2026-11-13 (OD-2026-11-13-19)
-**Refines / supersedes:** supersedes ADR-0056 decision 3 for step permits (a step permit is no longer taken
-at claim) and decision 5 (grant by the waiter's shard owner, strict oldest first); refines ADR-0088
-decisions 3 and 7 (one routine for both gates, the reservation rule) and ADR-0050 decision 9 (the two
-flow-control capabilities are registry capabilities). The rest of ADR-0056 and ADR-0088 stands.
+# Architecture decision 0089: A gated step waits outside READY, and one fenced grant routine, driven by key, serves every waiter whatever its gates
+
+**Status:** Accepted (2026-11-13, Owner decision 2026-11-13-19: the owner's "Aceitar o Architecture decision 0089")
+**Refined by:** [Architecture decision 0110](ADR-0110-step-timeouts-are-deadlines-on-the-database-clock-and-retry-is-decided-per-failure-code.md) (proposed, design 045): a waiter's deadline becomes the earlier of its gates' and the step's close cutoff, and a waiter past its close cutoff is not eligible (decisions 4 and 5).
+**Decided by:** agent proposal after the architecture, security and correctness reviews of 2026-11-13; accepted by the owner on 2026-11-13 (Owner decision 2026-11-13-19)
+**Refines / supersedes:** supersedes Architecture decision 0056 decision 3 for step permits (a step permit is no longer taken
+at claim) and decision 5 (grant by the waiter's shard owner, strict oldest first); refines Architecture decision 0088
+decisions 3 and 7 (one routine for both gates, the reservation rule) and Architecture decision 0050 decision 9 (the two
+flow-control capabilities are registry capabilities). The rest of Architecture decision 0056 and Architecture decision 0088 stands.
 **Enforced by:** proposed checks of feature 022 — the poll-window test (64 permit-blocked steps of one key
-and one step of another, T022-099), one readiness test per readiness source and the journal invariant
-"every readiness of a gated node commits with its grant or its `queued`" in `verify_run` (T022-096), the
-dual-gate starvation and timeout tests (T022-097, T022-098), the mixed-fleet activation test (T022-094),
-the architecture rule that only `PgRunStore::create` inserts a gated run (T022-093) and the hot-path budget
-(T022-076, T022-091). None exists yet; until they do, this rule is review only.
+and one step of another, Task 022-099), one readiness test per readiness source and the journal invariant
+"every readiness of a gated node commits with its grant or its `queued`" in `verify_run` (Task 022-096), the
+dual-gate starvation and timeout tests (Task 022-097, Task 022-098), the mixed-fleet activation test (Task 022-094),
+the architecture rule that only `PgRunStore::create` inserts a gated run (Task 022-093) and the hot-path budget
+(Task 022-076, Task 022-091). None exists yet; until they do, this rule is review only.
 
 ## Context
 
-ADR-0056 (accepted 2026-11-13) takes a step permit in the claim transaction and leaves a step without one
+Architecture decision 0056 (accepted 2026-11-13) takes a step permit in the claim transaction and leaves a step without one
 `READY`. The claim's candidate query (`crates/infra-postgres/src/workers.rs`, `CLAIMABLE` and
 `CLAIMABLE_PATHS`) reads, per activity, the oldest `READY` steps up to `limit.min(64)`. Sixty-four steps of
 one saturated key therefore fill every poll's window and hide every step of another key of the same
-activity, and each poll probes them again: the waste design 038 measured and FR-038-002 forbids. ADR-0088
+activity, and each poll probes them again: the waste design 038 measured and Requirement 038-002 forbids. Architecture decision 0088
 (accepted the same day) already rejected granting a rate slot at claim for this reason.
 
 The reviews found four more facts:
@@ -30,13 +39,13 @@ The reviews found four more facts:
   children), `step.retry_due` from the retry pass (`crates/infra-postgres/src/maintenance.rs`), and
   `step.retry_requested` from an operator (`crates/domain/src/execution/state_effects.rs`). A gate added to
   some callers is bypassed by the others.
-- A run or step may declare both gates. Two routines (ADR-0056's grant and ADR-0088's) each checking one
+- A run or step may declare both gates. Two routines (Architecture decision 0056's grant and Architecture decision 0088's) each checking one
   gate can grant one gate and leave the other waiting, or time out on one gate and leave a waiter row of
   the other behind.
 - Strict oldest-first across shards makes every grant of a key wait for the shard that holds its head;
   with a pass every 500 ms that bounds a key to roughly two grants a second per replica.
-- An engine of an older binary runs no gate at all. ADR-0050 decision 9 requires such a feature to be
-  activated through the instance-capability registry (ADR-0082).
+- An engine of an older binary runs no gate at all. Architecture decision 0050 decision 9 requires such a feature to be
+  activated through the instance-capability registry (Architecture decision 0082).
 
 ## Decision
 
@@ -63,7 +72,7 @@ The reviews found four more facts:
    waiters of that key ahead of it) MUST be granted only when the key's counted holders or grants plus `p`
    are below its own limit. Eligible means not paused, not past its deadline, of a live run, and admitted by
    its own limit. An older waiter refused only by its other gate therefore keeps room reserved; an older
-   waiter refused by its own lower limit does not block (ADR-0056's skip-ahead stands). With feature 019,
+   waiter refused by its own lower limit does not block (Architecture decision 0056's skip-ahead stands). With feature 019,
    positions follow (priority, enqueue instant).
 5. **One timeout routine.** A waiter has one deadline, the earlier of its gates'. At it, one transaction
    MUST journal the `wait_timed_out` of the gate that refuses it then (`rate_limit` first when both do) and
@@ -84,9 +93,9 @@ The reviews found four more facts:
 3. **Guard each readiness caller** — rejected: the next caller added forgets it; the reducer cannot.
 4. **Two routines, one per gate, with a lock order between them** — rejected: half-grants and orphaned
    waiter rows on timeout.
-5. **Strict oldest-first, per waiter shard** (ADR-0056 decision 5 as accepted) — rejected for throughput
+5. **Strict oldest-first, per waiter shard** (Architecture decision 0056 decision 5 as accepted) — rejected for throughput
    and because a dual-gated head blocks its key whichever gate refuses it.
-6. **Drop node-level `concurrency` from 0.3.0** — kept as the fallback the owner may pick (O1169 of
+6. **Drop node-level `concurrency` from 0.3.0** — kept as the fallback the owner may pick (Owner question 1169 of
    feature 022), not chosen: rate limits need the same machinery anyway.
 
 ## Consequences
@@ -105,6 +114,6 @@ The reviews found four more facts:
 ## Evidence
 
 None yet; the tests named under "Enforced by" are required before acceptance of the slice's
-implementation, plus the benchmark of feature 022 SC-022-029 (three engines, one key at 100 a second).
-Spec: `specs/022-flow-control-step-policies/spec.md` FR-022-019, FR-022-044, FR-022-046, FR-022-051..053;
-research: D022-019..023, O1169; reviews: `specs/022-flow-control-step-policies/reviews/2026-11-13/`.
+implementation, plus the benchmark of feature 022 Success criterion 022-029 (three engines, one key at 100 a second).
+Spec: `docs/specs/022-flow-control-step-policies/spec.md` Requirement 022-019, Requirement 022-044, Requirement 022-046, Requirement 022-051..053;
+research: Decision 022-019..023, Owner question 1169; reviews: `docs/specs/022-flow-control-step-policies/reviews/2026-11-13/`.

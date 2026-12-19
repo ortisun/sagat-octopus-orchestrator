@@ -1,9 +1,17 @@
+---
+title: "Runbook: the SDKs (feature 006)"
+type: runbook
+area: runbooks
+date: 2026-10-10
+summary: "What a developer or an operator needs to use the five SDKs (TypeScript, Go, Python, C#, Java) against a platform, to upgrade either side, to read their errors and to release a new version."
+---
+
 # Runbook: the SDKs (feature 006)
 
 What a developer or an operator needs to use the five SDKs (TypeScript, Go, Python, C#, Java) against a
 platform, to upgrade either side, to read their errors and to release a new version. The behaviour of the
 SDKs is `sdks/SPEC.md`; the decision behind versioning and testing is
-[ADR-0015](../adr/ADR-0015-sdks-meet-the-server-by-minor-version-and-are-held-to-one-conformance-suite.md).
+[Architecture decision 0015](../adr/ADR-0015-sdks-meet-the-server-by-minor-version-and-are-held-to-one-conformance-suite.md).
 The commands below were run against this repository; what is **not** built is at the end.
 
 ## 1. What the SDKs are, and are not
