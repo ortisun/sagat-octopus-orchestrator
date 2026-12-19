@@ -40,18 +40,15 @@ function Picker({ api, node, disabled, change }: Props & { api: ScriptsApi }) {
   if (!denied && selected && !options.some((item) => item.id === selected.id)) options.push(selected);
   const scriptId = selected?.id ?? '';
   const { query: versions, items, denied: versionsDenied } = useVersionList(api, scriptId, !!selected && !denied, 50);
-  const ready = items.filter((v) => v.status === 'READY' && v.artifactDigest);
+  const ready = items.filter((v) => v.scriptId === scriptId && v.status === 'READY' && v.artifactDigest);
   // Digests identify builds, not source documents. Never guess a source from a digest match.
   const chosen = ready.find((v) => v.number === number && v.artifactDigest === node['artifactDigest']);
-  const copy = useQuery({
-    queryKey: keys.version(api.namespaceId, scriptId, number ?? 0),
-    queryFn: ({ signal }) => api.version(scriptId, number ?? 0, signal),
-    enabled: canWrite && panel === 'copy' && !!chosen,
-    gcTime: 0,
-  });
   if (denied) return <ErrorState error={scripts.error} what="Loading the scripts" />;
-  const copySource = chosen && copy.data?.status === 'READY' && copy.data.scriptId === scriptId &&
-    copy.data.number === chosen.number && copy.data.artifactDigest === chosen.artifactDigest ? copy.data : undefined;
+  const onCreated = (script: Selection) => {
+    select(script);
+    choose(undefined);
+    show('edit');
+  };
   const apply = (version: Pick<ScriptVersionSummary, 'number' | 'status' | 'artifactDigest' | 'language'>) => {
     if (disabled || version.status !== 'READY' || !version.artifactDigest) return;
     choose(version.number);
@@ -101,9 +98,9 @@ function Picker({ api, node, disabled, change }: Props & { api: ScriptsApi }) {
           </Field>
           {!versionsDenied && versions.hasNextPage ? <Button disabled={versions.isFetching} onClick={() => void versions.fetchNextPage()}>Load older versions</Button> : null}
           {canWrite && chosen ? <Button onClick={() => show('copy')}>Copy version</Button> : null}
-          {canWrite && panel === 'copy' && copy.isFetching ? <p role="status">Reading the selected version…</p> : null}
-          {canWrite && panel === 'copy' && copy.isSuccess && !copySource ? <p role="alert">The build no longer matches this selection. Choose a version again.</p> : null}
-          {canWrite && panel === 'copy' && copy.isError ? <ErrorState error={copy.error} what="Reading the version" onRetry={() => void copy.refetch()} /> : null}
+          {canWrite && chosen && panel === 'copy' ? (
+            <CopyVersion api={api} version={chosen} onClose={() => show(undefined)} onCreated={onCreated} />
+          ) : null}
           {canWrite ? (
             <Dialog open={panel === 'edit'} title={`Edit ${selected.name}`} onClose={() => void close()}>
               <section className="script-editor">
@@ -128,10 +125,40 @@ function Picker({ api, node, disabled, change }: Props & { api: ScriptsApi }) {
         </>
       ) : null}
       {canWrite ? (
-        <CreateScriptDialog api={api} open={panel === 'create' || (panel === 'copy' && !!copySource)}
-          copy={panel === 'copy' ? copySource : undefined} onClose={() => show(undefined)}
-          onCreated={(script) => { select(script); choose(undefined); show('edit'); }} />
+        <CreateScriptDialog api={api} open={panel === 'create'} onClose={() => show(undefined)} onCreated={onCreated} />
       ) : null}
     </div>
+  );
+}
+
+// Keep the source only while copying. Each opening must authorize a fresh read,
+// even when a previous read of this immutable version succeeded.
+function CopyVersion({ api, version, onClose, onCreated }: {
+  api: ScriptsApi;
+  version: ScriptVersionSummary;
+  onClose: () => void;
+  onCreated: (script: Selection) => void;
+}) {
+  const copy = useQuery({
+    queryKey: [...keys.version(api.namespaceId, version.scriptId, version.number), 'copy'],
+    queryFn: ({ signal }) => api.version(version.scriptId, version.number, signal),
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const source = copy.data;
+  if (copy.isSuccess && copy.isFetchedAfterMount && !copy.isFetching && source?.status === 'READY' &&
+      source.scriptId === version.scriptId && source.number === version.number &&
+      source.artifactDigest === version.artifactDigest && source.language === version.language) {
+    return <CreateScriptDialog api={api} open copy={source} onClose={onClose} onCreated={onCreated} />;
+  }
+  return (
+    <>
+      {copy.isError ? <ErrorState error={copy.error} what="Reading the version" onRetry={() => void copy.refetch()} />
+        : copy.isPending || copy.isFetching || !copy.isFetchedAfterMount ? <p role="status">Reading the selected version…</p>
+          : <p role="alert">The build no longer matches this selection. Choose a version again.</p>}
+      <Button onClick={onClose}>Cancel copy</Button>
+    </>
   );
 }
