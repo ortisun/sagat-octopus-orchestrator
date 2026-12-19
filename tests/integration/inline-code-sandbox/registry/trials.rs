@@ -687,3 +687,66 @@ async fn a_save_committing_between_read_and_admission_fences_tests_and_publicati
         );
     }
 }
+
+#[tokio::test]
+async fn studio_starters_require_a_runner_for_their_own_language() {
+    let w = world().await;
+    w.quotas
+        .set(
+            &w.admin,
+            Some(w.namespace.id()),
+            QuotaResource::ScriptJobs,
+            1,
+            &ctx(),
+        )
+        .await
+        .expect("one slot");
+    let languages = [
+        Language::TypeScript,
+        Language::Python,
+        Language::CSharp,
+        Language::Go,
+        Language::Java,
+    ];
+    for language in languages {
+        let source = super::starter::source(language);
+        let spec = super::spec(&format!("double-{}", language.as_str()), language, &source);
+        let script = w
+            .scripts
+            .create(&w.admin, w.namespace.id(), spec, &ctx())
+            .await
+            .expect("create starter");
+        let queued = w
+            .scripts
+            .test(
+                &w.admin,
+                w.namespace.id(),
+                script.id,
+                br#"{"n":21}"#.to_vec(),
+                &ctx(),
+            )
+            .await
+            .expect("test slot is available");
+        let others = languages
+            .into_iter()
+            .filter(|other| *other != language)
+            .collect::<Vec<_>>();
+        assert!(
+            w.runner
+                .claim_test(&w.runner_identity, &others)
+                .await
+                .expect("claim")
+                .is_none(),
+            "{language:?}"
+        );
+        sqlx::query("UPDATE script_test_runs SET deadline_at = clock_timestamp() - interval '1 second' WHERE id = $1")
+            .bind(queued.id.as_uuid()).execute(&w.db.pool).await.expect("age this test");
+        let read = w
+            .scripts
+            .test_run(&w.admin, w.namespace.id(), script.id, queued.id, &ctx())
+            .await
+            .expect("status");
+        assert_eq!(read.status, JobStatus::Failed);
+        assert_eq!(read.failure, Some(Failure::Unavailable));
+    }
+}

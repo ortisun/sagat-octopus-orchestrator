@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderApp } from '../../../test/render';
+import { SAMPLE_SOURCE } from './languages';
 import { keys } from './queries';
 import { ScriptsPage } from './ScriptsPage';
 import { DEVELOPER, NAMESPACE_ID, OTHER_SCRIPT_ID, SCRIPT_ID, VIEWER, aSummary, json, problem, scriptsServer, signedIn, stubStorage } from './testing';
@@ -143,6 +144,19 @@ describe('ScriptsPage: making a script', () => {
     expect(body).toMatchObject({ name: 'send-mail', language: 'python' });
     expect(body.source).toMatch(/def run\(input, octopus\)/);
     expect((posted?.init.headers as Record<string, string>)['Idempotency-Key']).toBeTruthy();
+  });
+
+  it.each(['typescript', 'python', 'csharp', 'go', 'java'] as const)('creates a %s draft with the matching starter', async (language) => {
+    const { server, user } = await open();
+    await user.click(await screen.findByRole('button', { name: 'New script' }));
+    const dialog = screen.getByRole('dialog', { name: 'New script' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'double-input');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Language' }), language);
+    await user.click(within(dialog).getByRole('button', { name: 'Create script' }));
+    await screen.findByText('the editor of a script');
+    const posted = server.callsTo('POST', server.paths.base);
+    expect(posted).toHaveLength(1);
+    expect(JSON.parse(posted[0]?.init.body as string)).toMatchObject({ language, source: SAMPLE_SOURCE[language] });
   });
 
   it('creates a C# script with the isolated runner contract as its starter', async () => {

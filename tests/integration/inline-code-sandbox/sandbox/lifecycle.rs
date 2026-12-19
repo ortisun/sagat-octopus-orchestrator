@@ -139,3 +139,34 @@ async fn every_way_of_exporting_the_entry_point_the_runner_loads_builds_and_a_co
         "{only_a_comment:?}"
     );
 }
+
+async fn check_starter(runner: &sagat_infra_sandbox::DockerSandbox, language: Language) {
+    let source = super::starter::source(language);
+    let outcome = run(runner, language, &source, r#"{"n":21}"#).await;
+    let result: serde_json::Value =
+        serde_json::from_slice(&outcome.result.expect("starter runs")).expect("JSON result");
+    assert_eq!(result.as_object().expect("object").len(), 1);
+    assert_eq!(result["double"].as_f64(), Some(42.0), "{language:?}");
+}
+
+#[tokio::test]
+async fn studio_typescript_and_python_starters_run_unchanged() {
+    let runner = sandbox();
+    for language in [Language::TypeScript, Language::Python] {
+        check_starter(&runner, language).await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the native Go and Java builder and runtime images"]
+async fn studio_go_and_java_starters_run_unchanged() {
+    use sagat_infra_sandbox::{DockerSandbox, GoTarget, Images};
+    let target = match std::env::consts::ARCH {
+        "aarch64" => GoTarget::LinuxArm64,
+        "x86_64" => GoTarget::LinuxAmd64,
+        architecture => panic!("unsupported Go architecture: {architecture}"),
+    };
+    let runner = DockerSandbox::connect_with_go_target(Images::default(), target).expect("engine");
+    check_starter(&runner, Language::Go).await;
+    check_starter(&runner, Language::Java).await;
+}

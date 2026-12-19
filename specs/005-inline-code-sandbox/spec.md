@@ -196,3 +196,22 @@ current revision, leaving the queue, versions and quota unchanged. Requests with
 precondition remain supported. A test stores its source draft revision. Older test results
 without a revision are never proof of testing the current draft. Existing quota, audit,
 redaction and runner restrictions apply. No source or input is added to telemetry.
+
+### Studio starter programs and runner availability
+
+For Requirement 050-019 and Requirement 005-005, a new draft in each supported
+language must use the starter supplied by the Studio. With input `{"n":21}`, its
+isolated build and run must return a single numeric field `double` equal to 42.
+A runner that does not serve that language may never take the test. When no
+matching runner responds by the deadline the test fails as unavailable and
+releases its quota. This is distinct from the server rejecting an unsupported
+language at creation.
+
+Run the starter tests with the repository's sandbox images. Go and Java need
+the native build and runtime images of the native runners job. Run those cases
+explicitly on a host with a matching Go target.
+
+```sh
+cargo test --locked -p sagat-tests --test integration_inline_code_sandbox -- studio_starters
+cargo test --locked -p sagat-tests --test integration_inline_code_sandbox_containers -- studio_ --include-ignored --test-threads=1
+```

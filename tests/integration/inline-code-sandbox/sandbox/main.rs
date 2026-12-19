@@ -6,6 +6,8 @@
 mod csharp;
 mod isolation;
 mod lifecycle;
+#[path = "../starter.rs"]
+mod starter;
 
 use std::sync::Mutex;
 use std::time::Duration;
