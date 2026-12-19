@@ -102,6 +102,17 @@ test('a joined flow cycle is refused as a validation error', () => {
   );
 });
 
+test('an indirect cycle introduced after the first join is refused', () => {
+  const first = flow().step('one', 'a.one');
+  const second = flow().step('two', 'a.two');
+  const third = flow().step('three', 'a.three');
+  const builder = workflow('joined-cycle').saga('root', {}, first);
+  first.saga('first', {}, second);
+  second.saga('second', {}, third);
+  third.saga('third', {}, first);
+  assert.throws(() => builder.build(), (error: unknown) => error instanceof SagatError && error.code === 'VALIDATION_FAILED');
+});
+
 test('a built document owns nested retry values', () => {
   const builder = workflow('owned-build').step('attempt', 'a.attempt', { retry: { maxAttempts: 2 } });
   const first = builder.build();

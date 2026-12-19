@@ -1,7 +1,7 @@
 #![allow(clippy::expect_used)]
 use sagat_octopus_orchestrator_sdk::{
     json,
-    workflow::{Builder, Join, StepOptions, canonical_json},
+    workflow::{Builder, Join, RetryOptions, StepOptions, canonical_json},
 };
 
 #[test]
@@ -29,6 +29,40 @@ fn typed_activity_timer_and_terminal_emit_the_common_ir() {
             ]
         })
     );
+}
+
+#[test]
+fn a_built_document_owns_nested_retry_values() {
+    let workflow = Builder::new("owned-build");
+    workflow.step(
+        "attempt",
+        "a.attempt",
+        StepOptions {
+            retry: Some(RetryOptions {
+                max_attempts: Some(2),
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    );
+    let mut first = workflow.build().expect("first document");
+    first["nodes"][0]["retry"]["maxAttempts"] = json!(9);
+    let second = workflow.build().expect("second document");
+    assert_eq!(second["nodes"][0]["retry"]["maxAttempts"], 2);
+}
+
+#[test]
+fn an_indirect_cycle_is_a_validation_error() {
+    let first = Builder::flow();
+    let second = Builder::flow();
+    let third = Builder::flow();
+    first.step("one", "a.one", StepOptions::default());
+    second.step("two", "a.two", StepOptions::default());
+    third.step("three", "a.three", StepOptions::default());
+    first.saga("first", &second, Default::default());
+    second.saga("second", &third, Default::default());
+    third.saga("third", &first, Default::default());
+    assert_eq!(first.build().expect_err("cycle").code, "VALIDATION_FAILED");
 }
 
 #[test]

@@ -633,7 +633,7 @@ func (b *Builder) Build() (map[string]any, error) {
 	}
 	// The flows inside are read now, not when they were joined: a step added to a branch or to a saga body
 	// after the join is part of the document, and a mistake in it is raised here.
-	if err := b.joinedErr(); err != nil {
+	if err := b.joinedErr(make(map[*Builder]bool), ""); err != nil {
 		return nil, err
 	}
 	if len(b.nodes) == 0 {
@@ -843,28 +843,35 @@ func (b *Builder) Build() (map[string]any, error) {
 	return clone(document).(map[string]any), nil
 }
 
-// joinedErr is the first mistake in the flows joined to this one, at any depth, as they are now.
-func (b *Builder) joinedErr() error {
-	for _, inner := range b.embedded {
-		if inner.err != nil {
-			return inner.err
-		}
-		if inner.sagaID != "" {
-			for _, n := range inner.nodes {
-				if n["type"] == "end" {
-					return sagat.Invalid("saga %s cannot hold an end node", inner.sagaID)
-				}
+// joinedErr validates live references before flattening. Track only the active
+// path so independent uses of a flow still get the usual node identity checks.
+func (b *Builder) joinedErr(active map[*Builder]bool, saga string) error {
+	if b.err != nil {
+		return b.err
+	}
+	if active[b] {
+		return sagat.Invalid("joined flow cycle is not allowed")
+	}
+	active[b] = true
+	defer delete(active, b)
+
+	if b.sagaID != "" {
+		saga = b.sagaID
+	}
+	if saga != "" {
+		for _, n := range b.nodes {
+			if n["type"] == "end" {
+				return sagat.Invalid("saga %s cannot hold an end node", saga)
 			}
 		}
-		if err := inner.joinedErr(); err != nil {
+	}
+	for _, inner := range b.embedded {
+		if err := inner.joinedErr(active, saga); err != nil {
 			return err
 		}
 	}
 	for _, body := range b.bodies {
-		if body.err != nil {
-			return body.err
-		}
-		if err := body.joinedErr(); err != nil {
+		if err := body.joinedErr(active, ""); err != nil {
 			return err
 		}
 	}

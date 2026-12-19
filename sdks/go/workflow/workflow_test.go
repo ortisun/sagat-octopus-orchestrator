@@ -3,8 +3,11 @@ package workflow_test
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"os/exec"
 	"reflect"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"time"
@@ -425,15 +428,19 @@ func TestTheCanonicalTextSortsKeysAtEveryDepthAndLeavesOutWhitespace(t *testing.
 }
 
 func TestTheDocumentIsACopyTheCallerOwnsAndAnIntegerStaysAnInteger(t *testing.T) {
-	b := workflow.New("copy-flow").Step("a", "act.a", workflow.Timeout(10*time.Minute))
+	b := workflow.New("copy-flow").Step("a", "act.a", workflow.Timeout(10*time.Minute), workflow.Retry(workflow.MaxAttempts(2)))
 	first, err := b.Build()
 	if err != nil {
 		t.Fatal(err)
 	}
 	nodes(t, first)[0].(doc)["activity"] = "tampered"
+	nodes(t, first)[0].(doc)["retry"].(doc)["maxAttempts"] = 99
 	second, _ := b.Build()
 	if nodes(t, second)[0].(doc)["activity"] != "act.a" {
 		t.Error("changing the document changed the builder")
+	}
+	if nodes(t, second)[0].(doc)["retry"].(doc)["maxAttempts"] != int64(2) {
+		t.Error("changing a nested output option changed the builder")
 	}
 	text, _ := b.JSON()
 	if !strings.Contains(text, `"timeoutMs":600000`) || strings.Contains(text, "600000.0") {
@@ -441,6 +448,48 @@ func TestTheDocumentIsACopyTheCallerOwnsAndAnIntegerStaysAnInteger(t *testing.T)
 	}
 	if reflect.TypeOf(nodes(t, second)[0].(doc)["timeoutMs"]).Kind() != reflect.Int64 {
 		t.Error("an integer is an int64")
+	}
+}
+
+func TestAJoinedFlowCycleIsAValidationErrorAtBuild(t *testing.T) {
+	// Limit the child stack so a regression cannot exhaust the test runner's stack.
+	if os.Getenv("SAGAT_JOINED_FLOW_CYCLE_HELPER") == "1" {
+		debug.SetMaxStack(1 << 20)
+		left := workflow.Flow().Step("left", "act.left")
+		middle := workflow.Flow().Step("middle", "act.middle")
+		right := workflow.Flow().Step("right", "act.right")
+		builder := workflow.New("joined-cycle").Parallel(
+			"root", workflow.JoinAll, left, workflow.Flow().Step("other", "act.other"),
+		)
+		left.Parallel("left-split", workflow.JoinAll, middle, workflow.Flow().Step("left-tail", "act.left-tail"))
+		middle.Parallel("middle-split", workflow.JoinAll, right, workflow.Flow().Step("middle-tail", "act.middle-tail"))
+		right.Parallel("right-split", workflow.JoinAll, left, workflow.Flow().Step("right-tail", "act.right-tail"))
+
+		_, err := builder.Build()
+		if !sagat.IsCode(err, sagat.CodeValidationFailed) || !strings.Contains(err.Error(), "joined flow cycle") {
+			t.Fatalf("%v, want VALIDATION_FAILED mentioning joined flow cycle", err)
+		}
+		return
+	}
+
+	command := exec.Command(os.Args[0], "-test.run=^TestAJoinedFlowCycleIsAValidationErrorAtBuild$")
+	command.Env = append(os.Environ(), "SAGAT_JOINED_FLOW_CYCLE_HELPER=1")
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("joined cycle was not a typed validation error: %v\n%s", err, output)
+	}
+}
+
+func TestAnEndAddedToAParallelBranchInsideAJoinedSagaIsRefusedAtBuild(t *testing.T) {
+	branch := workflow.Flow().Step("reserve", "stock.reserve", workflow.CompensateWith("stock.release"))
+	body := workflow.Flow().Parallel(
+		"reserve-all", workflow.JoinAll, branch, workflow.Flow().Step("charge", "pay.charge", workflow.CompensateWith("pay.refund")),
+	)
+	builder := workflow.New("late-nested-saga-end").Saga("tx", body).Step("notify", "order.notify")
+	branch.End("late-end")
+
+	_, err := builder.Build()
+	if !sagat.IsCode(err, sagat.CodeValidationFailed) || !strings.Contains(err.Error(), "end node") {
+		t.Fatalf("%v, want VALIDATION_FAILED mentioning end node", err)
 	}
 }
 

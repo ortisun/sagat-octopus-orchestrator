@@ -164,3 +164,13 @@ actual acceptance is tracked by T034 tasks and is not supplied by this note.
 A saga body is live until build. Recheck the prohibition on end nodes at build, including
 descendants, even after the original join succeeded. Refuse a cyclic composition with
 a validation error. Editing a returned document must leave subsequent builds unchanged.
+
+### Builder regression cases for Task 006-030
+
+Apply [builder isolation and composition](../../sdks/SPEC.md#builder-isolation-and-composition-2026-12-15)
+in each of the six SDKs. A second build after local edits to the first result
+must preserve the original nested options. Cover invalid node identifiers,
+indirect joins back to an ancestor and an end added to a parallel branch inside
+a saga. The refusal code is `VALIDATION_FAILED`. The shared builders scenario
+covers the canonical document and saga composition. Language tests exercise the
+mutable references and the point at which each API can reject an invalid join.

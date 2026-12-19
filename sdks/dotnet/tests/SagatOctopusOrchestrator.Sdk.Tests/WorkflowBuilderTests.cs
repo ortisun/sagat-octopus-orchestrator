@@ -127,6 +127,33 @@ public class WorkflowBuilderTests
     }
 
     [Fact]
+    public void AnIndirectJoinedFlowCycleIsAValidationError()
+    {
+        var first = Workflow.Flow().Step("first", "a.first");
+        var second = Workflow.Flow().Step("second", "a.second");
+        var third = Workflow.Flow().Step("third", "a.third");
+        first.Parallel("first-join", JoinMode.All, second, Workflow.Flow().Step("first-side", "a.first-side"));
+        second.Parallel("second-join", JoinMode.All, third, Workflow.Flow().Step("second-side", "a.second-side"));
+
+        var error = Assert.Throws<SagatException>(() =>
+            third.Parallel("third-join", JoinMode.All, first, Workflow.Flow().Step("third-side", "a.third-side")));
+
+        Assert.Equal(SagatErrorCode.ValidationFailed, error.Code);
+    }
+
+    [Fact]
+    public void ABuiltDocumentOwnsNestedRetryValues()
+    {
+        var builder = Workflow.Create("owned-build")
+            .Step("attempt", "a.attempt", new StepOptions { Retry = new StepRetry { MaxAttempts = 2 } });
+        var firstRetry = builder.Build()["nodes"]!.AsArray()[0]!["retry"]!.AsObject();
+        firstRetry["maxAttempts"] = 9;
+
+        var secondRetry = builder.Build()["nodes"]!.AsArray()[0]!["retry"]!.AsObject();
+        Assert.Equal(2, (int?)secondRetry["maxAttempts"]);
+    }
+
+    [Fact]
     public void WaitForAnEventInvokeAChildDecideAndEnd()
     {
         var document = Workflow.Create("mixed-flow")

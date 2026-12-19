@@ -141,6 +141,31 @@ class WorkflowBuilderTest {
     }
 
     @Test
+    void anIndirectJoinedFlowCycleIsAValidationError() {
+        Flow first = Flow.create().step("first", "a.first");
+        Flow second = Flow.create().step("second", "a.second");
+        Flow third = Flow.create().step("third", "a.third");
+        first.parallel("first-join", Flow.Join.ALL, second, Flow.create().step("first-side", "a.first-side"));
+        second.parallel("second-join", Flow.Join.ALL, third, Flow.create().step("second-side", "a.second-side"));
+
+        SagatException error = assertThrows(SagatException.class, () ->
+                third.parallel("third-join", Flow.Join.ALL, first, Flow.create().step("third-side", "a.third-side")));
+
+        assertEquals(ErrorCode.VALIDATION_FAILED, error.code());
+    }
+
+    @Test
+    void aBuiltDocumentOwnsNestedRetryValues() {
+        WorkflowBuilder builder = workflow("owned-build")
+                .step("attempt", "a.attempt", StepOptions.create().retry(RetryOptions.create().maxAttempts(2)));
+        ObjectNode firstRetry = (ObjectNode) builder.build().path("nodes").get(0).path("retry");
+        firstRetry.put("maxAttempts", 9);
+
+        JsonNode secondRetry = builder.build().path("nodes").get(0).path("retry");
+        same(json("{\"maxAttempts\":2}"), secondRetry);
+    }
+
+    @Test
     void waitForAnEventInvokeAChildDecideAndEnd() {
         JsonNode doc = workflow("mixed-flow")
                 .waitForEvent("paid", WaitForEventOptions.of("payment.confirmed", "input.orderId", 60000).onTimeout("cancel").lookbackMs(1000))

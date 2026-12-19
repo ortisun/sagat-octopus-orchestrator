@@ -937,7 +937,13 @@ implementation acceptance; SDK conformance proves protocol behavior, not a real 
 The rule of section 7 applies again at build time. A flow joined to a saga may grow,
 but an end anywhere inside that saga or a cycle of joined flows fails with
 `VALIDATION_FAILED`. Mutating a document returned by a builder must not affect a later
-build. The canonical representation and the worker protocol are unchanged.
+build. This includes nested options, branch lists and named bodies. Reject a cycle
+as soon as the builder can prove it, at join time or during the build. This also
+applies to indirect cycles that close after a branch is joined. A repeated node id
+may already prove a join invalid. A build must return a typed validation error
+before recursing into an active flow. A saga also checks the branches nested under
+its body for an end added after the join. The canonical representation and the
+worker protocol are unchanged.
 
 ### Local script edits (OD-2026-12-15-1)
 

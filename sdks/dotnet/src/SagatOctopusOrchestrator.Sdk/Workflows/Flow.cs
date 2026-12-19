@@ -462,6 +462,7 @@ public abstract partial class FlowBase<TSelf>
             throw Invalid($"parallel {id} has an empty branch");
         }
 
+        RejectCycle(list);
         var node = new JsonObject
         {
             ["id"] = id,
@@ -495,6 +496,7 @@ public abstract partial class FlowBase<TSelf>
             throw Invalid($"saga {id} cannot hold an end node");
         }
 
+        RejectCycle([body]);
         options ??= new SagaOptions();
         var node = new JsonObject { ["id"] = id, ["type"] = "saga", ["begin"] = (string)body.Nodes[0]["id"]! };
         if (options.OnCompensationFailure is { } failure)
@@ -577,6 +579,34 @@ public abstract partial class FlowBase<TSelf>
         Claim(id);
         nodes.Add(node);
         return (TSelf)this;
+    }
+
+    // Each branch can grow after a join. Walk the current references before
+    // changing this flow because the ids recorded at the earlier join can be stale.
+    private void RejectCycle(IEnumerable<Flow> children)
+    {
+        if (this is not Flow owner)
+        {
+            return;
+        }
+
+        var pending = new Stack<Flow>(children);
+        var seen = new HashSet<Flow>(ReferenceEqualityComparer.Instance);
+        while (pending.TryPop(out var child))
+        {
+            if (ReferenceEquals(owner, child))
+            {
+                throw Invalid("joined flow cycle is not allowed");
+            }
+
+            if (seen.Add(child))
+            {
+                foreach (var (inner, _) in child.embedded)
+                {
+                    pending.Push(inner);
+                }
+            }
+        }
     }
 
     private void Embed(Flow flow, string? sagaId = null)

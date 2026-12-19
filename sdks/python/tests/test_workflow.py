@@ -159,6 +159,17 @@ def test_an_end_added_to_a_saga_body_after_it_was_joined_is_refused_by_build() -
     assert caught.value.code == "VALIDATION_FAILED"
 
 
+def test_an_indirect_joined_flow_cycle_is_a_validation_error() -> None:
+    left = flow().step("left", "act.left")
+    middle = flow().step("middle", "act.middle")
+    right = flow().step("right", "act.right")
+    left.parallel("left-split", "all", [middle, flow().step("left-tail", "act.left-tail")])
+    middle.parallel("middle-split", "all", [right, flow().step("middle-tail", "act.middle-tail")])
+    with pytest.raises(SagatError) as caught:
+        right.parallel("right-split", "all", [left, flow().step("right-tail", "act.right-tail")])
+    assert caught.value.code == "VALIDATION_FAILED"
+
+
 def test_wait_for_an_event_invoke_a_child_decide_and_end() -> None:
     doc = (
         workflow("mixed-flow")
