@@ -38,7 +38,7 @@ export function ScriptsPage() {
       ) : context.state === 'none' ? (
         <Banner tone="info">There is no namespace to hold scripts yet.</Banner>
       ) : (
-        <ScriptList api={context.api} namespace={context.namespace} />
+        <ScriptList key={context.api.namespaceId} api={context.api} namespace={context.namespace} />
       )}
     </section>
   );
@@ -50,8 +50,8 @@ function ScriptList({ api, namespace }: { api: ScriptsApi; namespace: string }) 
   const announce = useAnnounce();
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<ScriptSummary | undefined>(undefined);
-  const list = useScriptList(api, PAGE);
-  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const { query: list, items, denied } = useScriptList(api, PAGE);
+  if (denied) return <ErrorState error={list.error} what="Reading the scripts" />;
 
   return (
     <>

@@ -47,7 +47,7 @@ export function VersionsPanel({ versions, onOpen }: { versions: ReturnType<typeo
           </tbody>
         </table>
       ) : null}
-      {query.hasNextPage ? (
+      {!versions.denied && query.hasNextPage ? (
         <div className="toolbar">
           <Button onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>
             {query.isFetchingNextPage ? 'Loading…' : 'Load older versions'}

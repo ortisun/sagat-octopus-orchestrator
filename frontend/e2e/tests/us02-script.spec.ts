@@ -96,6 +96,8 @@ test('US02 a developer edits the code of a node, tries it in the sandbox, publis
   await expect(inspector.getByLabel('Artifact', { exact: true })).toHaveValue(digest.replace(/\s+/g, ''));
   await build.getByRole('button', { name: 'Use this version' }).click();
   await expect(inspector.getByRole('textbox', { name: 'Artifact' })).toHaveValue(next);
+  await expect(inspector.getByRole('combobox', { name: 'Script', exact: true }).locator('option:checked')).toHaveText('triple-it (typescript)');
+  await expect(inspector.getByRole('combobox', { name: 'Built version' })).toHaveValue('1');
   await expect(page.getByTestId('validation-summary')).toContainText('0 problems', { timeout: 30_000 });
 
   // Publishing works, and what the platform stored pins the digest of the code that was built.

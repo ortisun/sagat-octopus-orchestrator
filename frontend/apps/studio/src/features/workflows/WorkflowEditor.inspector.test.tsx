@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { keys } from '../scripts/queries';
 import { describe, expect, it } from 'vitest';
 import { NS_ID, mountEditor, putsOf, sampleIr } from '../../../test/workflowsHarness';
 import type { Platform } from '../../../test/workflowsHarness';
@@ -265,6 +266,47 @@ describe('script nodes', () => {
 
     expect(screen.getByRole('textbox', { name: 'Artifact' })).toHaveValue(olderDigest);
     expect(platform.calls.some((call) => call.url.includes('before=51'))).toBe(true);
+  });
+
+  it.each(['scripts', 'versions'])('withdraws cached choices when refreshing %s is forbidden', async (resource) => {
+    let denied = false;
+    const forbidden = () => new Response(JSON.stringify({ code: 'FORBIDDEN', message: 'Script access revoked' }),
+      { status: 403, headers: { 'content-type': 'application/json' } });
+    const base = `GET /namespaces/${NS_ID}/scripts`;
+    const { user, app } = await withScriptNode({ behaviour: { extra: {
+      [base]: () => denied && resource === 'scripts' ? forbidden() :
+        { items: [{ id: 'script-1', namespaceId: NS_ID, name: 'normalise', language: 'typescript' }] },
+      [`${base}/script-1/versions`]: () => denied && resource === 'versions' ? forbidden() :
+        { items: [{ id: 'sv-2', scriptId: 'script-1', number: 2, language: 'python', status: 'READY', artifactDigest: digest }] },
+    } } });
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Script' }), await screen.findByRole('option', { name: 'normalise (typescript)' }));
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Built version' }), await screen.findByRole('option', { name: 'v2 · python' }));
+    denied = true;
+    const queryKey = resource === 'scripts' ? keys.list(NS_ID) : keys.versions(NS_ID, 'script-1');
+    await act(async () => app.queries.invalidateQueries({ queryKey }));
+    await screen.findByText(/Script access revoked/);
+    expect(screen.queryByRole('option', { name: 'v2 · python' })).not.toBeInTheDocument();
+    if (resource === 'scripts') expect(screen.queryByRole('option', { name: 'normalise (typescript)' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/no version that built successfully|no scripts yet/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Artifact' })).toHaveValue(digest);
+  });
+
+  it('clears the script and version selection on a namespace change', async () => {
+    const other = '33333333-3333-4333-8333-333333333333';
+    const { user, app } = await withScriptNode({ behaviour: { extra: {
+      ...extra,
+      'GET /namespaces': () => ({ items: [{ id: NS_ID, slug: 'dev' }, { id: other, slug: 'stage' }] }),
+      [`GET /namespaces/${other}/scripts`]: () => ({ items: [{ id: 'script-2', namespaceId: other, name: 'stage-only', language: 'go' }] }),
+    } } });
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Script' }), await screen.findByRole('option', { name: 'normalise (typescript)' }));
+    await screen.findByRole('option', { name: 'v2 · python' });
+    act(() => app.namespace.set('stage'));
+    await user.click(await screen.findByRole('button', { name: 'Add node' }));
+    await user.click(await screen.findByRole('button', { name: 'Script' }));
+    await screen.findByRole('option', { name: 'stage-only (go)' });
+    expect(screen.queryByRole('option', { name: 'normalise (typescript)' })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Script' })).toHaveValue('');
+    expect(screen.queryByRole('combobox', { name: 'Built version' })).not.toBeInTheDocument();
   });
 
   it('still takes a digest typed or pasted', async () => {

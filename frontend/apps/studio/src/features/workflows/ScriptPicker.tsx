@@ -35,11 +35,11 @@ function Picker({ api, node, disabled, change }: Props & { api: ScriptsApi }) {
   const [panel, show] = useState<'edit' | 'create' | 'copy'>();
   const [closeFailed, setCloseFailed] = useState(false);
   const saver = useRef<DraftSaver | null>(null);
-  const scripts = useScriptList(api, 200);
-  const options: Selection[] = scripts.data?.pages.flatMap((page) => page.items) ?? [];
-  if (selected && !options.some((item) => item.id === selected.id)) options.push(selected);
+  const { query: scripts, items: listed, denied } = useScriptList(api, 200);
+  const options: Selection[] = listed;
+  if (!denied && selected && !options.some((item) => item.id === selected.id)) options.push(selected);
   const scriptId = selected?.id ?? '';
-  const { query: versions, items } = useVersionList(api, scriptId, !!selected, 50);
+  const { query: versions, items, denied: versionsDenied } = useVersionList(api, scriptId, !!selected && !denied, 50);
   const ready = items.filter((v) => v.status === 'READY' && v.artifactDigest);
   // Digests identify builds, not source documents. Never guess a source from a digest match.
   const chosen = ready.find((v) => v.number === number && v.artifactDigest === node['artifactDigest']);
@@ -49,6 +49,7 @@ function Picker({ api, node, disabled, change }: Props & { api: ScriptsApi }) {
     enabled: canWrite && panel === 'copy' && !!chosen,
     gcTime: 0,
   });
+  if (denied) return <ErrorState error={scripts.error} what="Loading the scripts" />;
   const copySource = chosen && copy.data?.status === 'READY' && copy.data.scriptId === scriptId &&
     copy.data.number === chosen.number && copy.data.artifactDigest === chosen.artifactDigest ? copy.data : undefined;
   const apply = (version: Pick<ScriptVersionSummary, 'number' | 'status' | 'artifactDigest' | 'language'>) => {
@@ -90,7 +91,7 @@ function Picker({ api, node, disabled, change }: Props & { api: ScriptsApi }) {
               ? versions.hasNextPage ? 'No ready build on these pages.' : 'This script has no version that built successfully.'
               : 'Choosing a ready version pins its digest. The digest alone does not identify the original script.'
           }>
-            <select value={chosen?.number ?? ''} disabled={disabled || versions.isPending} onChange={(event) => {
+            <select value={chosen?.number ?? ''} disabled={disabled || versions.isPending || versionsDenied} onChange={(event) => {
               const version = ready.find((v) => String(v.number) === event.target.value);
               if (version) apply(version);
             }}>
@@ -98,7 +99,7 @@ function Picker({ api, node, disabled, change }: Props & { api: ScriptsApi }) {
               {ready.map((v) => <option key={v.number} value={v.number}>v{v.number} · {v.language}</option>)}
             </select>
           </Field>
-          {versions.hasNextPage ? <Button disabled={versions.isFetching} onClick={() => void versions.fetchNextPage()}>Load older versions</Button> : null}
+          {!versionsDenied && versions.hasNextPage ? <Button disabled={versions.isFetching} onClick={() => void versions.fetchNextPage()}>Load older versions</Button> : null}
           {canWrite && chosen ? <Button onClick={() => show('copy')}>Copy version</Button> : null}
           {canWrite && panel === 'copy' && copy.isFetching ? <p role="status">Reading the selected version…</p> : null}
           {canWrite && panel === 'copy' && copy.isSuccess && !copySource ? <p role="alert">The build no longer matches this selection. Choose a version again.</p> : null}

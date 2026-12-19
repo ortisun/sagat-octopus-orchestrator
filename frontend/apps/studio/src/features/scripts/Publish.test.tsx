@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scriptsConfig } from './config';
 import type { ScriptVersion, ScriptVersionSummary } from './api';
 import type { scriptsServer} from './testing';
-import { DIGEST, DEVELOPER, VIEWER, aRunSummary, aScript, aVersion, aVersionSummary, json, problem, stubStorage } from './testing';
+import { keys } from './queries';
+import { DIGEST, NAMESPACE_ID, SCRIPT_ID, DEVELOPER, VIEWER, aRunSummary, aScript, aVersion, aVersionSummary, json, problem, stubStorage } from './testing';
 import { alerts, openEditor, patchesOf } from './testingEditor';
 import { eventually, jump, manualTime, restoreTime } from './testingTime';
 
@@ -71,6 +72,18 @@ describe('Publishing a version', () => {
   it('says a draft changed after its last test run is not tested', async () => {
     const { dialog } = await openDialog(DEVELOPER, { runs: [aRunSummary({ status: 'SUCCEEDED', createdAt: '2026-10-10T08:00:00Z' })] });
     await eventually(() => expect(dialog).toHaveTextContent('The draft changed after the last test run.'));
+  });
+
+  it('refreshes both script lists and the other version page size after publication', async () => {
+    const { app, server, user, dialog } = await openDialog();
+    const lists = [[...keys.list(NAMESPACE_ID), 50], [...keys.list(NAMESPACE_ID), 200], [...keys.versions(NAMESPACE_ID, SCRIPT_ID), 50]];
+    const unrelated = [...keys.list('another-namespace'), 200];
+    for (const key of [...lists, unrelated]) app.queries.setQueryData(key, { pages: [{ items: [] }], pageParams: [undefined] });
+    publishing(server, [ready()]);
+    await user.click(within(dialog).getByRole('button', { name: 'Publish version' }));
+    await eventually(() => within(dialog).getByText('Ready'));
+    for (const key of lists) expect(app.queries.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(app.queries.getQueryState(unrelated)?.isInvalidated).toBe(false);
   });
 
   it('publishes, follows the build, and then shows the digest to use in a Script node, with a button to copy it', async () => {

@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderApp } from '../../../test/render';
+import { keys } from './queries';
 import { ScriptsPage } from './ScriptsPage';
 import { DEVELOPER, NAMESPACE_ID, OTHER_SCRIPT_ID, SCRIPT_ID, VIEWER, aSummary, json, problem, scriptsServer, signedIn, stubStorage } from './testing';
 
@@ -25,7 +26,7 @@ async function open(permissions: string[] = DEVELOPER, options: Parameters<typeo
     </Routes>,
     { app, path: '/scripts' },
   );
-  return { server, user: userEvent.setup() };
+  return { app, server, user: userEvent.setup() };
 }
 
 describe('ScriptsPage: the list', () => {
@@ -62,6 +63,17 @@ describe('ScriptsPage: the list', () => {
     await open(DEVELOPER, { scripts: [aSummary({ name: '<img src=x onerror=alert(1)>' })] });
     expect(await screen.findByRole('link', { name: '<img src=x onerror=alert(1)>' })).toBeInTheDocument();
     expect(document.querySelector('img')).toBeNull();
+  });
+
+  it('hides earlier pages and the next cursor after access is refused', async () => {
+    const scripts = Array.from({ length: 50 }, (_, i) => aSummary({ id: String(i), name: `report-${i}` }));
+    const { app, server } = await open(DEVELOPER, { scripts });
+    await screen.findByRole('button', { name: 'Load more scripts' });
+    server.override(`GET ${server.paths.base}`, () => json(403, { code: 'FORBIDDEN', message: 'Script access revoked' }));
+    await act(async () => app.queries.invalidateQueries({ queryKey: keys.list(NAMESPACE_ID) }));
+    await screen.findByText(/Script access revoked/);
+    expect(screen.queryByText('report-0')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load more scripts' })).not.toBeInTheDocument();
   });
 
   it('continues after the last name when a page is full', async () => {

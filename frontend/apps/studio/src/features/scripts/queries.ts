@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { isApiError } from '../../api/errors';
 import type { ScriptVersionSummary, ScriptsApi } from './api';
 import { startPolling } from './polling';
 
@@ -13,13 +14,22 @@ export const keys = {
   testRuns: (namespaceId: string, id: string) => ['scripts', namespaceId, 'test-runs', id] as const,
 };
 
+// A failed refresh can leave old pages in the query cache. Access refusals
+// and resources hidden by the platform must withdraw those choices immediately.
+function accessLost(error: unknown): boolean {
+  return isApiError(error) && [401, 403, 404].includes(error.status);
+}
+
 export function useScriptList(api: ScriptsApi, limit: number) {
-  return useInfiniteQuery({
+  const query = useInfiniteQuery({
     queryKey: [...keys.list(api.namespaceId), limit],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) => api.list({ ...(pageParam === undefined ? {} : { after: pageParam }), limit }, signal),
     getNextPageParam: (last) => last.items.length >= limit ? last.items.at(-1)?.name : undefined,
   });
+  const denied = accessLost(query.error);
+  const items = denied ? [] : query.data?.pages.flatMap((page) => page.items) ?? [];
+  return { query, items, denied };
 }
 
 const PAGE = 20;
@@ -38,7 +48,8 @@ export function useVersionList(api: ScriptsApi, scriptId: string, enabled: boole
     getNextPageParam: (last) => (last.items.length >= pageSize ? last.items[last.items.length - 1]?.number : undefined),
     enabled,
   });
-  const items: ScriptVersionSummary[] = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const denied = accessLost(query.error);
+  const items: ScriptVersionSummary[] = !enabled || denied ? [] : query.data?.pages.flatMap((page) => page.items) ?? [];
   const building = items.some((version) => version.status === 'BUILDING');
   const { refetch } = query;
   useEffect(() => {
@@ -55,5 +66,5 @@ export function useVersionList(api: ScriptsApi, scriptId: string, enabled: boole
     });
     return poller.stop;
   }, [building, refetch]);
-  return { query, items, building };
+  return { query, items, building, denied };
 }

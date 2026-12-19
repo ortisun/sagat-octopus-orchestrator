@@ -60,6 +60,7 @@ function PublishBody({ api, scriptId, saver, tested, language, onClose, onApply 
   }, [phase]);
 
   const refresh = () => {
+    void queries.invalidateQueries({ queryKey: keys.list(api.namespaceId) });
     void queries.invalidateQueries({ queryKey: keys.versions(api.namespaceId, scriptId) });
     void queries.invalidateQueries({ queryKey: keys.script(api.namespaceId, scriptId) });
   };
