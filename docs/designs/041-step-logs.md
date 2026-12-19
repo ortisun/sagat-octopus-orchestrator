@@ -2631,9 +2631,8 @@ Slice B, the server stores:
       (`registry_pool_config`, `apps/control-plane/src/registry.rs:53-58`) takes the same name, since it serves the
       same instance; the one-shot processes use `sagat-octopus-orchestrator/<process kind>`: migrate, inventory,
       handover, cleanup, `seed_dev`, `seed_dev_namespace`, `provision_tenant`, `grant_quota_ceiling`,
-      `set_scheduling_weight`, `reseal_secrets` and `capability_activate` (`apps/control-plane/src/lib.rs:171-417`, the pool
-      builders of `apps/control-plane/src/{cleanup.rs,inventory.rs,handover.rs,capability_activation.rs}`; the last one added
-      when the lease withdrawal of feature 006 merged with this design);
+      `set_scheduling_weight` and `reseal_secrets` (`apps/control-plane/src/lib.rs:171-417`, the pool builders of
+      `apps/control-plane/src/{cleanup.rs,inventory.rs,handover.rs}`);
     - the test replicas (`tests/support/engine.rs:756-765`, `replica_with_pool`) name each pool
       `sagat-octopus-orchestrator/<a fresh UUID>`, so that in-process replicas do not share wait slots, and task
       T041-37's setup asserts that every replica's connections show a distinct name in `pg_stat_activity`;
@@ -2737,6 +2736,10 @@ Slice B, the server stores:
   `tests/integration/security-multitenancy/durable_quotas.rs`, `tests/integration/platform-foundation/runtime_privileges.rs`,
   `tests/integration/claim-transition-efficiency/main.rs`, `tests/contract/platform-foundation/step_log_ceiling.rs`, the
   three oracle files of T041-4, `docs/engineering/architecture-principles.md`.
+  Evidence (2026-12-19): Partial. The lease withdrawal work of feature 006 added another one-shot process.
+  In 91cd5f29a, `apps/control-plane/src/capability_activation.rs` names its pool with
+  `PoolName::Process("capability_activate")`. The command `git grep -n 'PoolName::Process' -- apps/control-plane/src/capability_activation.rs`
+  confirms the name at line 295. This check does not cover quota leases or wait slots.
 - [ ] T041-6 The ingest of section 2.
   Builds: `sagat_application::step_logs` (`StepLogIngest`, the pre-checks P1, P2, P4 and P5, the control flow, the
   store's *Q* sent in T1's select list, decision D041-137);
