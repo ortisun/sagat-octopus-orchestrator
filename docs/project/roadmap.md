@@ -215,7 +215,14 @@ repairs that need the owner's own hands are marked so in "What waits on the owne
   `scripts/test-released-sdk-compat.sh` plays every scenario the last release had with its own SDKs, and
   `scripts/check-released-scenarios.py`, on every pull request, refuses an undeclared change to those scenarios
   and their expected results. Engines of two releases on one database are Task 053-6 of design 053.
-- **Down migrations with data**: open.
+- **Down migrations with data**: every down of a migration added since the last release is run with the rows
+  the older schema cannot hold. Done (#325): `downs_with_data` of `integration_platform_foundation` applies the
+  43 migrations one by one and, at each, proves that the down passes on an empty database and restores the schema,
+  and that it refuses, with SQLSTATE `55000`, for each row its guard protects and for no ordinary row.
+  `crates/infra-postgres/tests/down_migrations.rs`, on every pull request that changes `infra-postgres`, refuses a
+  migration that is not declared there. Four pieces of data go without a refusal; the
+  [control plane runbook](../runbooks/control-plane.md#what-a-rollback-loses) names them, and the owner accepted
+  them (Owner decision 2026-12-19-1).
 
 ### Security exit checklist of every release
 
@@ -275,6 +282,7 @@ repairs that need the owner's own hands are marked so in "What waits on the owne
 
 | Date | Change |
 |---|---|
+| 2026-12-19 | The reorganisation of the project merged (#309). The last check to add is done (#325): every down of the 43 migrations added after 0.2.0 is run with data. The owner accepted the four losses of a rollback that the runbook names (Owner decision 2026-12-19-1). |
 | 2026-12-16 | The mixed-fleet check is done (#323): the five SDKs of 0.2.0 pass its 60 scenarios against the current server. One check to add is left, the down migrations with data. |
 | 2026-12-15 | The chart check (#316) and the Kafka advertised brokers (#319) closed. Four of the checks to add are done: migration order (#315, and the refusal in `migrate`, #322), protocol against the last tag (#317), offered minor (#318) and release notes (#321). The conformance scenario of schedules waits for the backfill to finish (#320). |
 | 2026-12-12 | Adopted by the owner (Owner decision 2026-12-12-1). The plan of versions redone by six reviewers on the real state of each feature: what blocks the next release, eight trains up to 1.0, the versioning policy, the checks to add and the security exit checklist. The notes of the earlier 0.4.0 move to `docs/releases/earlier-numbering/`. |

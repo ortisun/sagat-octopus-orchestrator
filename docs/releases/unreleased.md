@@ -483,7 +483,11 @@ are not edited. Two more migrations do the same on `schedules` and on
 `operation_update_receipts`. `20270110000000_step_credential_roles` drops and rebuilds the primary key of
 `step_database_credentials`.
 
-29 of the 43 down files refuse while data depends on them. The runbooks give the order to follow.
+29 of the 43 down files refuse while data depends on them. The runbooks give the order to follow. A rollback to
+0.2.0 loses four things with no refusal: the count of failed selection rounds of a batch job, the least number of
+live engines a schedule handover needs, the record that a step log expired or was deleted, and the switch that
+turns the step-log limit off. ["What a rollback loses"](../runbooks/control-plane.md#what-a-rollback-loses) says what
+to note before you roll back (Owner decision 2026-12-19-1).
 
 `migrate` now refuses a pending migration whose version is below the newest one the database holds. It fails with
 `migration <version> is older than the latest applied migration <newest>` and applies nothing. Before, it applied the

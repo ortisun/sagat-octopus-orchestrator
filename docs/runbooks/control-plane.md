@@ -123,7 +123,8 @@ in between: run `migrate`, with the environment it had before, to go forward aga
 
 #### What a rollback loses
 
-These go without a refusal, and going forward again does not bring them back:
+These go without a refusal, and going forward again does not bring them back. The owner accepted these four for
+release 0.3.0 (Owner decision 2026-12-19-1); a loss that is not in this table needs a guard or the owner's word.
 
 | Migration | Data | What is lost |
 |---|---|---|

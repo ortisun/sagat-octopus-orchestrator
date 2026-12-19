@@ -405,7 +405,8 @@ pub const VALID: &[(&str, &[(&str, &str)])] = &[
 pub enum Fate {
     /// Nothing an older binary or a person needs is lost, for this reason.
     Safe(&'static str),
-    /// This is lost. The runbook (docs/runbooks/control-plane.md, "What a rollback loses") names it.
+    /// This is lost. The runbook (docs/runbooks/control-plane.md, "What a rollback loses") names it. The owner accepted
+    /// the four of release 0.3.0 (Owner decision 2026-12-19-1); a new one is the owner's to accept.
     Lost(&'static str),
 }
 
