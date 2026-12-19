@@ -1,12 +1,21 @@
-# ADR-0032 — Extend the existing workflow IR additively
+---
+title: "Architecture decision 0032: Extend the existing workflow IR additively"
+type: decision
+area: architecture
+number: 0032
+status: accepted
+date: 2026-10-14
+---
 
-Status: **Accepted architecture; implementation and release evidence pending** | Date: 2026-10-14 | Feature: 014 | Supersedes ADR-0030's separate IR v2 allocation and version-based dispatch only; refines ADR-0031's revision wording
+# Architecture decision 0032: Extend the existing workflow IR additively
+
+Status: **Accepted architecture; implementation and release evidence pending** | Date: 2026-10-14 | Feature: 014 | Supersedes Architecture decision 0030's separate IR v2 allocation and version-based dispatch only; refines Architecture decision 0031's revision wording
 
 ## Context
 
 The project is still establishing its first production-ready workflow contract. The user explicitly
 directed this delivery to retain `sagat-octopus-orchestrator.io/v1` rather than introduce another
-public workflow revision. ADR-0030 allocated a separate revision before structured execution had
+public workflow revision. Architecture decision 0030 allocated a separate revision before structured execution had
 been released. Its identity, transaction, compensation, authorization and bounded-evaluation
 decisions remain necessary; a second IR document is not necessary to implement them.
 
@@ -18,7 +27,7 @@ enable it. Existing accepted definitions and stored runs must retain their meani
 ## Decision
 
 1. Keep the only supported workflow `apiVersion` as `sagat-octopus-orchestrator.io/v1` and extend
-   `specs/001-platform-foundation/contracts/workflow.schema.json` in place. Add named `bodies`,
+   `contracts/workflow.schema.json` in place. Add named `bodies`,
    `limits`, declared `state`, `chainPolicy` and the explicit `forEach`, `while`, `repeatUntil`,
    `approval`, `switch`, `return` and `continueAsNew` shapes. No separate v2 schema, endpoint,
    SDK builder family or migration to a new workflow revision is introduced.
@@ -45,9 +54,9 @@ enable it. Existing accepted definitions and stored runs must retain their meani
    negotiation is independent of the workflow `apiVersion` and SDK package versions. All accepted
    older worker minor forms remain supported for eligible root tasks; neither polling nor streaming
    may hand an unrepresentable scoped task to an older worker.
-6. ADR-0030's scoped identities, lifetime admission reserves, compensation dependencies, chain
+6. Architecture decision 0030's scoped identities, lifetime admission reserves, compensation dependencies, chain
    quiescence and chain-before-own-current-run / child-link lock order remain in force for runs
-   using those capabilities. ADR-0031's explicit declared-result disclosure, role grants, closed
+   using those capabilities. Architecture decision 0031's explicit declared-result disclosure, role grants, closed
    result schemas, current authorization on replay and audit requirements apply to additive v1
    Query/Update declarations. Neither policy depends on a second public IR revision.
 7. Preserve the evaluator's effective 1024-byte source, 256-token, depth-16, 64-element literal,
@@ -82,4 +91,4 @@ definitions/root property constraints intact; reject a second workflow `apiVersi
 bounded/closed shapes, legacy unsupported aliases and enabled-capability rejection. Run the
 existing domain/codec suites and contract tests. Before releasing a capability, also prove the
 transaction, replay, fault, tenant, audit, negotiation and five-SDK scenarios required by
-ADR-0030/0031. Acceptance of this decision supplies none of that runtime evidence.
+Architecture decision 0030/0031. Acceptance of this decision supplies none of that runtime evidence.

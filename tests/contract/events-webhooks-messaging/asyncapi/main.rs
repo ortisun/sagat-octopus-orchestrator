@@ -20,11 +20,11 @@ use serde_json::{Value, json};
 
 pub const DOCUMENT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../specs/001-platform-foundation/contracts/events.asyncapi.yaml"
+    "/../contracts/events.asyncapi.yaml"
 );
 pub const BASELINE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../specs/001-platform-foundation/contracts/events.baseline.json"
+    "/../contracts/events.baseline.json"
 );
 
 pub fn load() -> Value {

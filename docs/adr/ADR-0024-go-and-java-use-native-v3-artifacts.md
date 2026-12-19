@@ -1,10 +1,19 @@
-# ADR-0024 — Go and Java use signed v3 artifacts and dedicated trusted hosts
+---
+title: "Architecture decision 0024: Go and Java use signed v3 artifacts and dedicated trusted hosts"
+type: decision
+area: architecture
+number: 0024
+status: accepted
+date: 2026-10-12
+---
+
+# Architecture decision 0024: Go and Java use signed v3 artifacts and dedicated trusted hosts
 
 Status: **Accepted; native ARM64 and AMD64 startup proofs verified** | Date:
 2026-10-12 | Feature: 005
 
-Supersedes only ADR-0013's refusal of Go and Java. The isolation, signing, tenant, lease,
-host-call and execution boundaries of ADR-0013 remain in force. Artifact v1 for TypeScript/Python
+Supersedes only Architecture decision 0013's refusal of Go and Java. The isolation, signing, tenant, lease,
+host-call and execution boundaries of Architecture decision 0013 remain in force. Artifact v1 for TypeScript/Python
 and v2 for C# remain unchanged.
 
 ## Context
@@ -13,7 +22,7 @@ Go and Java need compiled artifacts, but their execution models differ. A Go exe
 one Linux architecture and cannot be started from a `noexec` scratch mount. Java bytecode is portable
 across the runner architectures we use, but accepting a JAR or an author's project would expose more
 names, metadata and build behavior than one inline class needs. Neither language runtime is a security
-boundary; both continue to rely on the container profile established by ADR-0013.
+boundary; both continue to rely on the container profile established by Architecture decision 0013.
 
 The existing worker claim says only `language`, not native target. Advertising one Go language from a
 pool that mixes ARM64 and AMD64 would therefore let a valid artifact reach an incompatible runner.
@@ -117,7 +126,7 @@ was rejected in favor of a pinned, reviewed library.
 - [Oracle Java 17 `javac` options](https://docs.oracle.com/en/java/javase/17/docs/specs/man/javac.html)
 - [Java 17 class-file format](https://docs.oracle.com/javase/specs/jvms/se17/html/jvms-4.html)
 - [Go command build cache](https://pkg.go.dev/cmd/go#hdr-Build_and_test_caching)
-- ADR-0013 and `specs/005-inline-code-sandbox/spec.md`.
+- Architecture decision 0013 and `docs/specs/005-inline-code-sandbox/spec.md`.
 
 Native AMD64 startup and six-sample Go/Java production execution passed on commit `4aeb618` in [CI job 114653433277](https://github.com/ortisun/sagat-octopus-orchestrator/actions/runs/38200759888/job/114653433277), alongside native ARM64 job 114653433252. The CI job also runs the full native host-call and resource suite on subsequent revisions.
 

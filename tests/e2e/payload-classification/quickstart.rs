@@ -14,7 +14,7 @@ const SECRET: &str = "canary-016-secret-value";
 const PERSONAL: &str = "canary-016-pii-value";
 
 fn examples() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/016-payload-classification/examples")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/specs/016-payload-classification/examples")
 }
 
 /// What the walkthrough ran: every `sagat` argument vector and every HTTP request (method and path
@@ -103,7 +103,7 @@ fn shell_words(line: &str) -> Vec<String> {
 fn documented_commands() -> Vec<String> {
     let text = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../specs/016-payload-classification/quickstart.md"),
+            .join("../docs/specs/016-payload-classification/quickstart.md"),
     )
     .expect("quickstart.md");
     let (mut commands, mut pending, mut in_block) = (Vec::new(), String::new(), false);

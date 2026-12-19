@@ -1,13 +1,22 @@
-# ADR-0090: Every run input is checked against its pinned version's schema before the run is created
+---
+title: "Architecture decision 0090: Every run input is checked against its pinned version's schema before the run is created"
+type: decision
+area: architecture
+number: 0090
+status: accepted
+date: 2026-11-14
+---
 
-**Status:** Accepted (2026-11-14, OD-2026-11-14-15); refined by ADR-0092 (accepted 2026-11-16, OD-2026-11-16-4)
-**Decided by:** owner: that every start is validated in 0.3.0 (OD-2026-11-14-2), the mode (OD-2026-11-14-8), runs in progress (OD-2026-11-14-9), with-start (OD-2026-11-14-10), schemas that do not compile (OD-2026-11-14-11) and the supported subset with a validator of the platform (OD-2026-11-14-14). The mechanism is an agent's proposal, revised after four rounds of architecture, security and correctness review of design 043 on 2026-11-14.
-**Refines / supersedes:** none. It makes the `inputSchema` of the IR (feature 001) binding, replaces the blob-only `RunInputChecker`, and adds a capability to the instance registry of ADR-0050 decision 9 and ADR-0082.
+# Architecture decision 0090: Every run input is checked against its pinned version's schema before the run is created
+
+**Status:** Accepted (2026-11-14, Owner decision 2026-11-14-15); refined by Architecture decision 0092 (accepted 2026-11-16, Owner decision 2026-11-16-4)
+**Decided by:** owner: that every start is validated in 0.3.0 (Owner decision 2026-11-14-2), the mode (Owner decision 2026-11-14-8), runs in progress (Owner decision 2026-11-14-9), with-start (Owner decision 2026-11-14-10), schemas that do not compile (Owner decision 2026-11-14-11) and the supported subset with a validator of the platform (Owner decision 2026-11-14-14). The mechanism is an agent's proposal, revised after four rounds of architecture, security and correctness review of design 043 on 2026-11-14.
+**Refines / supersedes:** none. It makes the `inputSchema` of the IR (feature 001) binding, replaces the blob-only `RunInputChecker`, and adds a capability to the instance registry of Architecture decision 0050 decision 9 and Architecture decision 0082.
 **Enforced by:** the type `CheckedRunInput` (its fields and constructor are private to the gate's module, it carries the version id, and `PgRunStore::create` and `continue_evaluated` refuse a mismatch); `scripts/check-architecture.py`, which fails on an `INSERT INTO runs` outside its three places, on `.continue_as_new(` outside tests, on the `test-support` feature outside `[dev-dependencies]`, and on a construction of `CheckedRunInput` outside its module; a rule of `scripts/check-architecture.py` that rejects `jsonschema` under the run-input validator module, with its negative fixture, and a rule that fails when `tokio` becomes a normal dependency of `sagat-application`; the oracle property test of the validator against `jsonschema` and its adversarial budget cases (regression checks, not proofs); the vocabulary test and `control-plane input-schema-inventory`'s test; the backstop tests with a validator double held by a barrier; `no_shipped_manifest_sets_run_input_validation_to_report`; the per-row integration tests and the sentinel test of design 043 (`integration_payload_classification`); the statement budget of `integration_claim_transition_efficiency`.
 
 ## Context
 
-The IR declares `inputSchema` (`specs/001-platform-foundation/contracts/workflow.schema.json:47`), and until now only a
+The IR declares `inputSchema` (`contracts/workflow.schema.json:47`), and until now only a
 start with an uploaded input checked it (`crates/application/src/runs.rs:1673`). Thirteen paths create runs, in the API
 process and in the engine, and many of them have nobody waiting for an answer: triggers, schedule actions, backfills,
 children, continuations, batch items and pending resets. The parsed `WorkflowDefinition` does not hold the schema, and
@@ -18,8 +27,8 @@ will now evaluate on every start. Four review rounds showed that the cost of val
 `referencing` crate decode pointers differently, and value-sized keywords grow with the input. The run input is a classified payload. Design 038 holds the statements of the hot path to a budget.
 
 The owner decided on 2026-11-14 that in release 0.3.0 the input of every run is validated against the target version's
-`inputSchema` through one validator port (OD-2026-11-14-2), and then answered the questions of design 043
-(OD-2026-11-14-8 to -11), and after the fourth review chose a supported subset (OD-2026-11-14-14).
+`inputSchema` through one validator port (Owner decision 2026-11-14-2), and then answered the questions of design 043
+(Owner decision 2026-11-14-8 to -11), and after the fourth review chose a supported subset (Owner decision 2026-11-14-14).
 
 ## Decision
 
@@ -78,7 +87,7 @@ The owner decided on 2026-11-14 that in release 0.3.0 the input of every run is 
    schema.
 10. The mode is `enforce` unless `SAGAT_RUN_INPUT_VALIDATION=report`, parsed strictly. A process MUST list the
     capability `run-input-validation-v1` only in `enforce`. The requirement can be recorded only once every live
-    process lists it (ADR-0082 decision 2); from then on a process started in `report`, or a 0.2.x binary, stays up with
+    process lists it (Architecture decision 0082 decision 2); from then on a process started in `report`, or a 0.2.x binary, stays up with
     a closed gate. An operator who wants `report` for the upgrade sets it before migrating. In `report` mode the audit of
     a reported refusal MUST be written in the transaction that creates the run. No manifest this repository ships MAY
     set `report`.
@@ -89,7 +98,7 @@ The owner decided on 2026-11-14 that in release 0.3.0 the input of every run is 
 ## Considered options
 
 1. **A documented subset validated by a validator of the platform with a work counter, behind a gate in `application`,
-   with a type only the gate builds** — chosen (OD-2026-11-14-14). The bound holds by construction, because the counter
+   with a type only the gate builds** — chosen (Owner decision 2026-11-14-14). The bound holds by construction, because the counter
    counts what the validator does; the static pre-check only checks the vocabulary, the references and their cycles; the
    compiler and six architecture rules keep a new creator from skipping the check, `jsonschema` off the path and the
    runtime out of `application`.
@@ -106,33 +115,33 @@ The owner decided on 2026-11-14 that in release 0.3.0 the input of every run is 
 - A behaviour change for existing users: an input their version's schema refuses now fails, and a trigger on a version
   whose schema describes a manual input rather than the event envelope stops starting runs. The release notes carry a
   warning and a command that lists the versions at risk; `report` mode covers the time to fix callers.
-- **Runs in progress are affected**, an accepted deviation from constitution principle IV (OD-2026-11-14-9): a run
+- **Runs in progress are affected**, an accepted deviation from constitution principle IV (Owner decision 2026-11-14-9): a run
   started before the upgrade can fail at the step that creates a child or continues, when that new run's input does not
   match its version's schema. The release notes say so.
 - `WorkflowDefinition` grows by the schema bytes; the definition cache's byte budget counts them.
 - A validator of the platform to maintain, and a subset narrower than JSON Schema: a published schema that uses a keyword
   outside it (recursion, `patternProperties`, `not`, `if`, `unevaluated*`, a fractional `multipleOf`, `\d` in a pattern)
   refuses every start of its version in `enforce`, until a version within the subset is published. The inventory
-  command lists them before the upgrade; `report` mode covers the time to republish (G043-014 to G043-016).
+  command lists them before the upgrade; `report` mode covers the time to republish (Gap 043-014 to Gap 043-016).
 - A second compiled-schema cache and a permit pool per process, both in `crates/infra-schema`. `crates/application`
   keeps no runtime: the gate is plain async code over the port, and the adapter gains tokio as a normal dependency
-  (option (b) of the architecture review, D043-071). `jsonschema` stays out of the validator, by a rule (D043-074).
+  (option (b) of the architecture review, Decision 043-071). `jsonschema` stays out of the validator, by a rule (Decision 043-074).
 - The subset narrows what `inputSchema` may hold: a schema that 0.2.x published is refused by 0.3.0 publication in
-  `enforce`, recorded in `workflow.schema.json` and `sdks/SPEC.md` (OD-2026-11-14-14).
+  `enforce`, recorded in `workflow.schema.json` and `sdks/SPEC.md` (Owner decision 2026-11-14-14).
 - One migration widens the schedule action outcomes and the registry's capability lists, each added `NOT VALID` and
   then validated; its down migration refuses while a row holds a new value.
 - In `report` mode a reported refusal writes an audit row: one statement on that start.
 - Rolled back by removing the requirement and downgrading the binaries; an old control plane passes an unknown action
-  outcome through in a listing and refuses it as a filter (G043-001).
+  outcome through in a listing and refuses it as a filter (Gap 043-001).
 
 ## Evidence
 
-- Design: `docs/designs/043-run-input-validation.md`; registers: `specs/043-run-input-validation/research.md`
-  (D043-001 to D043-077 at acceptance; the register now runs to D043-163, G043-053 and O043-006; the refinements made
-  while it was built are ADR-0092).
-- Background: G1955 and G2081 in `specs/018-schedules-bulk-operations/research.md`.
+- Design: `docs/specs/043-run-input-validation/design.md`; registers: `docs/specs/043-run-input-validation/research.md`
+  (Decision 043-001 to Decision 043-077 at acceptance; the register now runs to Decision 043-163, Gap 043-053 and Owner question 043-006; the refinements made
+  while it was built are Architecture decision 0092).
+- Background: Gap 1955 and Gap 2081 in `docs/specs/018-schedules-bulk-operations/research.md`.
 - Existing tests this builds on: `crates/infra-schema/tests/annotation_is_inert.rs`;
   `claim_check_schema_validation_refuses_external_refs_without_exposing_payloads` in `crates/infra-schema/src/lib.rs`;
   `no_shipped_manifest_turns_the_reset_switch_on` in `apps/execution-engine/tests/config.rs` (the pattern of rule 10).
-- No benchmark yet (G043-006); the statement budget and the compile counters are the regression checks of rule 4, and
+- No benchmark yet (Gap 043-006); the statement budget and the compile counters are the regression checks of rule 4, and
   the oracle property test and the adversarial budget cases those of rules 5 and 6.

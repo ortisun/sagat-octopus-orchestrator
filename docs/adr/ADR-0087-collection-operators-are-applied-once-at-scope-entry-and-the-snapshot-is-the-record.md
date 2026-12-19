@@ -1,9 +1,18 @@
-# ADR-0087: Collection operators are applied once at scope entry and the snapshot is the record
+---
+title: "Architecture decision 0087: Collection operators are applied once at scope entry and the snapshot is the record"
+type: decision
+area: architecture
+number: 0087
+status: accepted
+date: 2026-11-13
+---
 
-**Status:** Accepted (2026-11-13, OD-2026-11-13-17: the owner's "Aceito tudo"); revised the same day after review, before any code (see Revision)
-**Decided by:** owner, on the agent's proposal (OD-2026-11-13-17, accepting the text of commit df83eed9); the revision of 2026-11-13 is the agent's, answering the architecture, security and correctness reviews, and is put to the owner with the design
-**Refines / supersedes:** refines ADR-0032 (additive IR v1, one capability at a time, the frozen expression limits) and ADR-0030 (bounded expressions, scoped instances); builds on ADR-0003. Supersedes none.
-**Enforced by:** for S0 (built): `crates/domain/tests/operator_chain.rs` (vocabulary, surfaces, ranges, length; property tests), `crates/infra-ir/tests/collection_operators.rs` (the IR contract fixtures, the pinned earlier documents and digest, the refusals by node, stage and operator, the canonical encoding and `the_schema_states_the_domain_rules`), `crates/application/tests/definition_service.rs` (the switch at publication and validation, the replay before the switch), `tests/integration/workflow-primitives/collection_operators_switch.rs` (`parse_stored` with the switch off, the fail-closed entry, activation, rollback, promotion and request replay) and `publication_rejections.rs` (the HTTP refusals). Proposed for S1, not built yet: the property test of the chain (T042-7), one test per ceiling (T042-8), the blob tests with `verify_run` (T042-45), the race and panicking-evaluator tests (T042-48), the no-value-leak test (T042-49), the old-reader test (T042-50), the unchanged-entry test (T042-51), and the six-language scenarios `collection-operators`, `collection-operators-runtime` and `collection-operators-limits` (T042-11); until they exist, those rules are review only.
+# Architecture decision 0087: Collection operators are applied once at scope entry and the snapshot is the record
+
+**Status:** Accepted (2026-11-13, Owner decision 2026-11-13-17: the owner's "Aceito tudo"); revised the same day after review, before any code (see Revision)
+**Decided by:** owner, on the agent's proposal (Owner decision 2026-11-13-17, accepting the text of commit df83eed9); the revision of 2026-11-13 is the agent's, answering the architecture, security and correctness reviews, and is put to the owner with the design
+**Refines / supersedes:** refines Architecture decision 0032 (additive IR v1, one capability at a time, the frozen expression limits) and Architecture decision 0030 (bounded expressions, scoped instances); builds on Architecture decision 0003. Supersedes none.
+**Enforced by:** for S0 (built): `crates/domain/tests/operator_chain.rs` (vocabulary, surfaces, ranges, length; property tests), `crates/infra-ir/tests/collection_operators.rs` (the IR contract fixtures, the pinned earlier documents and digest, the refusals by node, stage and operator, the canonical encoding and `the_schema_states_the_domain_rules`), `crates/application/tests/definition_service.rs` (the switch at publication and validation, the replay before the switch), `tests/integration/workflow-primitives/collection_operators_switch.rs` (`parse_stored` with the switch off, the fail-closed entry, activation, rollback, promotion and request replay) and `publication_rejections.rs` (the HTTP refusals). Proposed for S1, not built yet: the property test of the chain (Task 042-7), one test per ceiling (Task 042-8), the blob tests with `verify_run` (Task 042-45), the race and panicking-evaluator tests (Task 042-48), the no-value-leak test (Task 042-49), the old-reader test (Task 042-50), the unchanged-entry test (Task 042-51), and the six-language scenarios `collection-operators`, `collection-operators-runtime` and `collection-operators-limits` (Task 042-11); until they exist, those rules are review only.
 
 ## Context
 
@@ -16,14 +25,14 @@ digest) that `enter_collection` and the restore check against the stored items. 
 typed code; the collection's `onError` is not taken at entry.
 
 There is no way to drop, project, flatten, deduplicate or group items in the definition. The owner asked for
-reactive-stream operators and decided that release 0.3.0 carries them on collections (design 042, O042-001, O042-002).
+reactive-stream operators and decided that release 0.3.0 carries them on collections (design 042, Owner question 042-001, Owner question 042-002).
 
 The forces:
 
 - **Replay never re-decides.** Membership is read from the snapshot; whatever shapes the list must be what the snapshot
   records.
 - **No code in the engine.** Principle V and AGENTS rule 7 leave only the bounded expression language: deterministic, no
-  clock, no I/O, no object literal, limits frozen by ADR-0032.
+  clock, no I/O, no object literal, limits frozen by Architecture decision 0032.
 - **The present evaluator parses per call.** `JsonEvaluator`'s `environment` (`crates/infra-ir/src/evaluator.rs`, lines
   33-49) parses the run input, the step outputs and the state for every expression evaluated. Per element, that is the
   run's data parsed a thousand times.
@@ -45,7 +54,7 @@ The forces:
    value.
 3. Ceilings MUST be checked while each stage's output is produced and fail at the first crossing with
    `COLLECTION_OPERATOR_BUDGET`: the chain's input at most 1,000 elements (the 0.3.0 published collection ceiling,
-   OD-2026-11-13-1; a blob source is materialised with that bound), each stage's output at most 1,000 elements, one
+   Owner decision 2026-11-13-1; a blob source is materialised with that bound), each stage's output at most 1,000 elements, one
    element at most 256 KiB, one stage's output at most 4 MiB, and the deadline. An expression error, a `filter` value
    that is not a boolean or a `flatMap` value that is not a list MUST fail with `EXPRESSION_ERROR`. After the chain, the
    node's `maxItems` (`ITERATION_LIMIT`) and the inline snapshot ceiling (`RUN_DATA_LIMIT`) apply as today. Every
@@ -97,7 +106,7 @@ The forces:
 
 ## Revision (2026-11-13, after review, before any code)
 
-The owner confirmed this revision on 2026-11-13 (OD-2026-11-13-19: "Confirmar a revisão").
+The owner confirmed this revision on 2026-11-13 (Owner decision 2026-11-13-19: "Confirmar a revisão").
 
 The owner accepted the text of commit df83eed9. The architecture, security and correctness reviews of commit 540154c8
 found that it left memory, bytes and time unbounded, broke the blob-source checks, put the switch where it would make
@@ -108,6 +117,6 @@ record. The reports are in `docs/designs/042-stream-operators.reviews/2026-11-13
 
 ## Evidence
 
-None yet. Design: `docs/designs/042-stream-operators.md` (FR-042-004 to FR-042-012, SC-042-003 to SC-042-005, Technical
-Plan section 3); registers: `specs/042-stream-operators/research.md` (D042-010, D042-016 to D042-028, G042-001,
-G042-008 to G042-010, G042-012 to G042-014).
+None yet. Design: `docs/specs/042-stream-operators/design.md` (Requirement 042-004 to Requirement 042-012, Success criterion 042-003 to Success criterion 042-005, Technical
+Plan section 3); registers: `docs/specs/042-stream-operators/research.md` (Decision 042-010, Decision 042-016 to Decision 042-028, Gap 042-001,
+Gap 042-008 to Gap 042-010, Gap 042-012 to Gap 042-014).

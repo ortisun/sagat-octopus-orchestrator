@@ -1,3 +1,11 @@
+---
+title: "Kubernetes product and KEDA validation"
+type: runbook
+area: runbooks
+date: 2026-10-12
+summary: "This runbook deploys the real Sagat control plane, execution engine, PostgreSQL schema, development identity provider, Python SDK workers, Prometheus, and KEDA into a disposable kind cluster."
+---
+
 # Kubernetes product and KEDA validation
 
 This runbook deploys the real Sagat control plane, execution engine, PostgreSQL schema, development

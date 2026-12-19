@@ -1,3 +1,11 @@
+---
+title: "Worker, leasing and fencing protocol — details"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "RegisterWorker authenticates the machine/namespace identity, negotiates protocolversion, capabilities (activitynames, languages, pools, maxinflight) and returns a session with TTL."
+---
+
 # Worker, leasing and fencing protocol — details
 
 ## Session and capabilities
@@ -29,7 +37,7 @@ for each task:
 - A worker that lost its connection may continue the side effect; a stale token prevents the **internal commit**, but does not undo the side effect. The SDK recommends cancel + idempotency for external APIs.
 - Lease expiry records `LEASE_EXPIRED` and fences the old response. Because every leased Activity is
   external-capable, expiry enters reconciliation/review; it does not by itself release `generation+1`.
-- Polling/backoff avoids busy-looping. Protocol 1.4 already implements `StreamTasks`: `max_tasks` is finite receive credit for the entire call, with an aggregate input budget and bounded receive window. It shares claim semantics with `PollTasks`. Streaming task reception does not add cancellation push; cancellation is returned by `Heartbeat`. The exact framing is in [worker.proto](../../specs/001-platform-foundation/contracts/worker.proto).
+- Polling/backoff avoids busy-looping. Protocol 1.4 already implements `StreamTasks`: `max_tasks` is finite receive credit for the entire call, with an aggregate input budget and bounded receive window. It shares claim semantics with `PollTasks`. Streaming task reception does not add cancellation push; cancellation is returned by `Heartbeat`. The exact framing is in [worker.proto](../../contracts/worker.proto).
 
 ## Failing step
 
@@ -77,14 +85,14 @@ The diagram above illustrates claim and delivery in the same chain; the implemen
 
 ## As implemented (feature 002)
 
-The V1 decision above is what the engine does. The details that the diagrams leave open are fixed by `specs/001-platform-foundation/contracts/worker.proto`, which the Rust server (`crates/api-grpc`) and every SDK are generated from, and by `specs/002-durable-execution/research.md` (D27, D31, D32, D34).
+The V1 decision above is what the engine does. The details that the diagrams leave open are fixed by `contracts/worker.proto`, which the Rust server (`crates/api-grpc`) and every SDK are generated from, and by `docs/specs/002-durable-execution/research.md` (D27, D31, D32, D34).
 
 - **Identity.** Every call carries `authorization: Bearer <jwt>`; the token is verified exactly as for the REST API and the caller must be a member of the tenant with the `worker` role (or `admin`). `RegisterWorker` returns a session token (stored hashed, bound to the identity that opened it, expiring when idle); `PollTasks` needs it. There is one live session per worker name and identity: registering again under the same name replaces the session (the old token stops working, so a worker that reconnects registers again), and an identity holds at most 32 sessions (`RESOURCE_EXHAUSTED` beyond that). `languages` and `pools` take at most 16 entries of 1 to 64 letters, digits or `. _ - : +`.
 - **Connections.** The server closes a connection that sends nothing for 10 s after it is opened (or whose TLS handshake takes longer than 10 s), closes an established one that is silent for 300 s, asks every connection to finish its calls and reconnect after 30 minutes, and lets one address (an IPv6 peer counts as its /64) hold at most 256 connections. A client must therefore treat `UNAVAILABLE` on a connection that was idle as "reconnect and retry", not as an outage, and must not open a connection before it has something to say. Every limit is an environment variable of the engine (`docs/runbooks/execution-engine.md`).
-- **Task identity.** The legacy `task_id` string remains `run/node/generation`, but it is not the complete logical identity for scoped work. Protocol 1.5 adds `instance` (`definition_node_id` plus ordered `instance_path` scope/index segments) and `target_instance` for compensation/reconciliation. A worker must preserve and echo `instance` in heartbeat, completion, failure and secret/blob capability requests that carry it; `target_instance` identifies the forward effect. Scoped work is only offered after capability negotiation supports it. Run/step/task identity, attempt, generation and token remain validated fences. The token is a random 256-bit secret returned in the lease and stored hashed. See [identity messages](../../specs/001-platform-foundation/contracts/worker.proto) and [claim identity](../../crates/application/src/worker.rs).
+- **Task identity.** The legacy `task_id` string remains `run/node/generation`, but it is not the complete logical identity for scoped work. Protocol 1.5 adds `instance` (`definition_node_id` plus ordered `instance_path` scope/index segments) and `target_instance` for compensation/reconciliation. A worker must preserve and echo `instance` in heartbeat, completion, failure and secret/blob capability requests that carry it; `target_instance` identifies the forward effect. Scoped work is only offered after capability negotiation supports it. Run/step/task identity, attempt, generation and token remain validated fences. The token is a random 256-bit secret returned in the lease and stored hashed. See [identity messages](../../contracts/worker.proto) and [claim identity](../../crates/application/src/worker.rs).
 - **Errors.** gRPC status plus a stable code in the `x-sagat-error` trailer: `UNAUTHENTICATED`; `PERMISSION_DENIED` (`FORBIDDEN`); `INVALID_ARGUMENT`; `ABORTED` with `STALE_ATTEMPT` (stop, do not retry) or `IDEMPOTENCY_KEY_REUSED`; `RESOURCE_EXHAUSTED` with `retry-after-ms`; `UNAVAILABLE` (retry with the same key). A report about a run of another tenant is indistinguishable from a stale one.
 - **Idempotency.** `CompleteStep` and `FailStep` take a key (8 to 160 printable ASCII). The same key and report replays the original answer with `already_applied = true`; the same key with a different report is refused. `output_sha256`, when sent, is checked against the bytes received. With a configured blob store, `output_blob_ref` claims an upload from this exact attempt in the completion transaction, mutually exclusive with inline output; an empty inline `output_json` means "no value".
-- **Sizes.** An output or signal payload is at most 256 KiB, and a run retains at most 4 MiB of them (the completion that would exceed it fails the step with `RUN_DATA_LIMIT`, not retried). The serialized task inputs in one `PollTasks` response total at most 8 MiB, checked before granting each lease. A task carries the outputs its run retains; compact JSON numbers can grow during serialization, so a single rendered context above 8 MiB fails its step with non-retryable `RUN_DATA_LIMIT` before any lease reaches a worker. A smaller task that does not fit the remaining response budget stays `READY` without spending an attempt. At most 64 tasks add bounded identifiers, keys and Protobuf framing: **a client must accept messages of at least 16 MiB** (the default of most gRPC libraries is 4 MiB). Only committed leases consume the response budget. A poll is new admission until commit: if a preflight failure would allocate on-error content while the retained-byte quota is full, all tentative claims roll back and READY work waits for capacity. No task token has been exposed. Already-exposed completion/failure reports retain their original idempotency identity across quota-safe terminal recovery; a successful external effect whose result cannot be retained is recorded as `STORAGE_QUOTA_EXCEEDED` without discarding the obligation to reconcile or compensate it (ADR-0027).
+- **Sizes.** An output or signal payload is at most 256 KiB, and a run retains at most 4 MiB of them (the completion that would exceed it fails the step with `RUN_DATA_LIMIT`, not retried). The serialized task inputs in one `PollTasks` response total at most 8 MiB, checked before granting each lease. A task carries the outputs its run retains; compact JSON numbers can grow during serialization, so a single rendered context above 8 MiB fails its step with non-retryable `RUN_DATA_LIMIT` before any lease reaches a worker. A smaller task that does not fit the remaining response budget stays `READY` without spending an attempt. At most 64 tasks add bounded identifiers, keys and Protobuf framing: **a client must accept messages of at least 16 MiB** (the default of most gRPC libraries is 4 MiB). Only committed leases consume the response budget. A poll is new admission until commit: if a preflight failure would allocate on-error content while the retained-byte quota is full, all tentative claims roll back and READY work waits for capacity. No task token has been exposed. Already-exposed completion/failure reports retain their original idempotency identity across quota-safe terminal recovery; a successful external effect whose result cannot be retained is recorded as `STORAGE_QUOTA_EXCEEDED` without discarding the obligation to reconcile or compensate it (Architecture decision 0027).
 - **Session renewal.** Poll renews only a session that is live against the database clock sampled
   after acquiring its row guard. Expiry during that lock wait returns the existing
   `UNAUTHENTICATED` response without extending the session or claiming work; register again.
@@ -129,7 +137,7 @@ unchanged child input or rerun). The usual `input_json` contains its small canon
 descriptor. The worker streams bytes with `ReadBlob`, whose current tenant/namespace lease and
 integrity checks apply. A descriptor-shaped inline JSON value never populates `input_blob_ref`.
 Workflow input schemas validate the descriptor, not the external opaque bytes. See
-[the blob contract](../../specs/002-durable-execution/contracts/blobs.md) for limits and errors.
+[the blob contract](../specs/002-durable-execution/contracts/blobs.md) for limits and errors.
 
 The session stores the minor version actually negotiated at registration. A worker below 1.3 is
 not offered a run whose durable catalog provenance includes a run-input blob or any committed step
@@ -142,7 +150,7 @@ silently become a 1.3-only capability.
 ## Managed database capability (protocol 1.6, feature 017)
 
 The reserved `sagat.database.postgresql` activity is created only by a typed database IR node.
-Registration and claiming require the current `database-runner` machine role and protocol 1.6. Minor 1.5 is the scoped execution identity of feature 014 and keeps its meaning; 1.6 is a superset of 1.5 for ordinary workers (so it is offered only by a store that proves the scoped path), while the database runner, which handles root work only, reaches 1.6 on the database proof alone. A worker that offers 1.4 or 1.5 is served at that version (D600).
+Registration and claiming require the current `database-runner` machine role and protocol 1.6. Minor 1.5 is the scoped execution identity of feature 014 and keeps its meaning; 1.6 is a superset of 1.5 for ordinary workers (so it is offered only by a store that proves the scoped path), while the database runner, which handles root work only, reaches 1.6 on the database proof alone. A worker that offers 1.4 or 1.5 is served at that version (Decision 600).
 This role grants only `worker:execute` and `database:execute`, plus a namespace/activity binding.
 Human administrators and ordinary workers cannot claim or resolve these tasks through a wildcard.
 
@@ -170,4 +178,4 @@ Managed database ownership retains its matching session SHARE guard and checks e
 database clock sampled after acquisition. Expiry during the wait refuses owner authority,
 including heartbeat renewal. It preserves the current dedicated role, binding, namespace,
 protocol and lease checks; session renewal remains a separate operation. See the
-[managed executor contract](../../specs/017-database-connections/contracts/managed-executor.md).
+[managed executor contract](../specs/017-database-connections/contracts/managed-executor.md).

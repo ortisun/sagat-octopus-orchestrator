@@ -7,7 +7,7 @@
 //! have no scalar usage; they narrow each managed attempt.
 //!
 //! The defaults below are the platform's **single default tier**, ratified by the owner on
-//! 2026-10-16 (G42, `docs/owner-decisions.md`); commercial tiers wait for a billing model. They
+//! 2026-10-16 (G42, `docs/project/owner-decisions.md`); commercial tiers wait for a billing model. They
 //! are generous enough not to get in the way of a single tenant and small enough to bound what a
 //! hostile one can make the database hold.
 //!

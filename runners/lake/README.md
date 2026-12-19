@@ -4,7 +4,7 @@
 
 The Python runtime of the Iceberg write steps and destinations (feature 035, D035-026). The Rust lake runner owns the
 lease, the credentials and the only network route; this program owns Iceberg semantics through PyIceberg, inside a
-per-attempt sandbox container (`specs/035-iceberg-write-steps/contracts/lake-runtime.md`).
+per-attempt sandbox container (`docs/specs/035-iceberg-write-steps/contracts/lake-runtime.md`).
 
 This directory holds the image, its lock and its checks (T035-006), the filter of what a catalog sends
 (`config_hygiene.py`), the loopback ports that reach the relay (`forwarder.py`) and the host's side of `sagat.lake.v1`

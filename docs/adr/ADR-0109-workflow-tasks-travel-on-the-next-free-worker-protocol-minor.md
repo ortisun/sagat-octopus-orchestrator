@@ -1,8 +1,17 @@
-# ADR-0109: Workflow tasks, worker queries and replay checks travel on the next free worker-protocol minor, as additive messages
+---
+title: "Architecture decision 0109: Workflow tasks, worker queries and replay checks travel on the next free worker-protocol minor, as additive messages"
+type: decision
+area: architecture
+number: 0109
+status: proposed
+date: 2026-11-24
+---
+
+# Architecture decision 0109: Workflow tasks, worker queries and replay checks travel on the next free worker-protocol minor, as additive messages
 
 **Status:** Proposed
-**Decided by:** agent (Claude Code, design 044), under the owner's delegation (OD-2026-11-20-6, OD-2026-11-24-4) and the register rule of OD-2026-11-15-8; no person has reviewed it
-**Refines / supersedes:** extends ADR-0015 (minor-version negotiation) and ADR-0029 (task streams)
+**Decided by:** agent (Claude Code, design 044), under the owner's delegation (Owner decision 2026-11-20-6, Owner decision 2026-11-24-4) and the register rule of Owner decision 2026-11-15-8; no person has reviewed it
+**Refines / supersedes:** extends Architecture decision 0015 (minor-version negotiation) and Architecture decision 0029 (task streams)
 **Enforced by:** `contract_workflow_as_code::the_worker_protocol_change_is_additive_to_the_baseline` against `worker.baseline.json`; `a_session_below_the_minor_is_never_offered_a_workflow_task`; `a_workflow_task_lease_is_refused_by_every_activity_rpc`; the conformance scenario `protocol-negotiation` extended with a workflow worker (design 044, Tasks 044-2, 044-8)
 
 ## Context
