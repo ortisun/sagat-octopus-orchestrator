@@ -5984,6 +5984,7 @@ name = "sagat-infra-postgres"
 version = "0.2.0"
 dependencies = [
  "metrics",
+ "regex",
  "sagat-application",
  "sagat-domain",
  "sagat-telemetry",

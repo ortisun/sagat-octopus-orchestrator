@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-19 — A rollback from 0.3.0 may lose four things
+
+The downs of the migrations added after 0.2.0 refuse while rows exist that the older schema cannot hold. A test
+(`downs_with_data`, #325) found four pieces of data that a down drops with no refusal and that going forward again
+does not bring back. The owner was asked whether to accept them or to guard them with a new migration, and accepted.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-19-1 | "Aceito": release 0.3.0 leaves with the four losses of a rollback to 0.2.0 that ["What a rollback loses"](../runbooks/control-plane.md#what-a-rollback-loses) names: `batch_jobs.selection_failures` (`20270116000000`), `schedule_trigger_handover_floor` (`20270117000000`), `step_log_streams` and `quota_accounting_control.step_log_enforcement_enabled` (both `20270210000000`). No guard is added for them; the runbook tells the operator what to note before the rollback. The acceptance covers these four only: a later loss needs a guard or a new decision | owner | Decided | docs/runbooks/control-plane.md, tests/integration/platform-foundation/downs.rs, docs/releases/unreleased.md |
+
 ## 2026-12-12 — Releases leave on a six-week train
 
 The owner asked experts to redo the versions of the application ("Quero que os experts, refaçam

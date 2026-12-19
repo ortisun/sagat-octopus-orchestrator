@@ -52,7 +52,7 @@ runs it next to PostgreSQL and NATS, and `scripts/smoke-compose.sh` checks it.
 - **Upgrade:** `migrate` first (additive migrations), then roll the engines. A run that is waiting
   for a timer, an event or a child during the roll continues with the new binary: its state is rows.
 - **Upgrading from a build before feature 009:** after `migrate`, bind your worker identities (`PUT /namespaces/{id}/worker-bindings/{subject}`, see `security-governance.md`) before rolling the engines, or the workers are refused at registration.
-- **Rolling back a migration** drops data (`.down.sql`): back up first.
+- **Rolling back a migration** (`.down.sql`): back up first and follow [Rolling a migration back](control-plane.md#rolling-a-migration-back).
 - **Sagas (feature 003).** `SAGAT_COMPENSATION_BREAKER_THRESHOLD` (5; `0` turns it off), `SAGAT_COMPENSATION_BREAKER_OPEN_SECS` (30) and `SAGAT_COMPENSATION_BREAKER_MAX_OPEN_SECS` (300) set when the compensations of an activity that keeps failing stop being handed out; see [`sagas.md`](sagas.md). Runs in flight when the migration is applied are unaffected.
 
 ## 3. Health and diagnosis
