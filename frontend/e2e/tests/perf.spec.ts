@@ -40,7 +40,7 @@ const FLOOR = {
 const measured: Record<string, unknown> = {};
 
 /** A chain of diamonds: a condition, two steps, and the next condition. `diamonds` of them make 3 × diamonds + 1 nodes. */
-function diamonds(name: string, count: number): Record<string, unknown> {
+function diamonds(name: string, count: number) {
   const nodes: Array<Record<string, unknown>> = [];
   for (let i = 0; i < count; i += 1) {
     const next = i + 1 === count ? 'end' : `c${i + 1}`;
@@ -234,6 +234,79 @@ test('PERF a workflow of 1 000 nodes in the editor: how long it takes to open, w
     }
     expect(r.heapMb ?? 0).toBeLessThanOrEqual(FLOOR.heapMb);
   }
+});
+
+test('PERF inline Monaco on a workflow of 1 000 nodes saves a keyboard edit without changing the pin', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const name = 'bench-inline';
+  const ir = diamonds(name, 333);
+  const digest = `sha256:${'a'.repeat(64)}`;
+  // Replace the first activity. The draft needs no published script or running sandbox.
+  ir.nodes[1] = { id: 'a0', type: 'script', language: 'typescript', artifactDigest: digest, next: 'c1' };
+  const created = await new Api('admin').call<{ id: string }>('POST', '/workflows', { name, ir }, 201);
+  const rounds = [];
+
+  for (let round = 0; round < ROUNDS; round += 1) {
+    const { page, close } = await freshPage(browser, env.tokens.developer);
+    try {
+      const script = `bench-source-${round}`;
+      const marker = `edited${round}`;
+      const inspector = page.getByRole('complementary', { name: 'Inspector' });
+      const selectNode = async () => {
+        await expect(page.locator('.react-flow__node')).toHaveCount(1000, { timeout: 60_000 });
+        await page.locator('.react-flow__node[data-id="a0"]').focus();
+        await page.keyboard.press('Enter');
+        await expect(inspector.getByLabel('Artifact', { exact: true })).toHaveValue(digest);
+      };
+      await goTo(page, `/workflows/${created.body.id}`);
+      await selectNode();
+      await inspector.getByRole('button', { name: 'New script' }).click();
+      const create = page.getByRole('dialog', { name: 'New script' });
+      await create.getByRole('textbox', { name: 'Name' }).fill(script);
+      const editor = page.getByRole('dialog', { name: `Edit ${script}` });
+      const source = editor.getByRole('region', { name: 'Source' });
+      const lines = source.locator('.monaco-editor .view-lines');
+      const start = Date.now();
+      await create.getByRole('button', { name: 'Create script' }).click();
+      await expect(lines).toContainText('export', { timeout: 30_000 });
+      const createToSourceMs = Date.now() - start;
+
+      await source.getByRole('textbox', { name: /^Source of/ }).focus();
+      await page.keyboard.press('End');
+      const typing = Date.now();
+      const [editToSaveMs, editMs] = await Promise.all([
+        page.waitForResponse((r) =>
+          r.request().method() === 'PATCH' && r.url().includes('/scripts/') && r.request().postData()?.includes(marker) === true,
+          { timeout: 30_000 },
+        ).then((response) => {
+          expect(response.ok()).toBe(true);
+          return Date.now() - typing;
+        }),
+        (async () => {
+          await page.keyboard.type(` // ${marker}`);
+          await expect(lines).toContainText(marker);
+          return Date.now() - typing;
+        })(),
+      ]);
+      await expect(editor.getByTestId('save-status')).toHaveText('All changes saved.');
+      await editor.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(page.getByTestId('monaco-host')).toHaveCount(0);
+      await expect(inspector.getByLabel('Artifact', { exact: true })).toHaveValue(digest);
+
+      // Sign-in loads a new document. Authentication and the query cache live only in page memory.
+      await signIn(page, env.tokens.developer);
+      await goTo(page, `/workflows/${created.body.id}`);
+      await selectNode();
+      await inspector.getByRole('combobox', { name: 'Script', exact: true }).selectOption({ label: `${script} (typescript)` });
+      await inspector.getByRole('button', { name: 'Edit script' }).click();
+      await expect(lines).toContainText(marker, { timeout: 30_000 });
+      rounds.push({ createToSourceMs, editMs, editToSaveMs });
+    } finally {
+      await close();
+    }
+  }
+  measured['inline1k'] = { nodes: 1000, rounds };
+  console.log('inline1k', JSON.stringify(measured['inline1k']));
 });
 
 test('PERF a run of about 10 000 nodes: the graph of simplified cards, the table of rows that are windowed, and how smooth they are', async ({ browser }) => {
