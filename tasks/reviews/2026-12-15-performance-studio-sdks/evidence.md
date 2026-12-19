@@ -200,3 +200,14 @@ do
   STUDIO_PERF=1 STUDIO_PERF_OUT="$(mktemp)" SAGAT_STUDIO_REBUILD=0 SAGAT_STUDIO_GREP="$scenario" cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
 done
 ```
+
+### Conciliação com a nova estrutura do projeto
+
+Em `099956592`, o verificador de desenhos aprovados voltou a passar. A descrição do processo de ativação de capacidade, introduzida por `91cd5f29a`, passou para as evidências da tarefa 041-5. A definição aprovada foi preservada.
+
+A simulação `git merge-tree --write-tree --name-only 2b1fd02be 14eb17052` encontrou 20 caminhos em conflito depois de incluir as evidências. A base comum é `4311f03c4`. O trabalho local continua separado de `origin/develop`. A simulação não altera a árvore de trabalho.
+
+- Em `crates/application/src/worker.rs`, preservar os campos `poll_bound` e `poll_spread` e a correção do comentário de `step_logs_enabled`. O valor implementado é `false`. Nenhuma otimização ou capacidade muda de padrão.
+- Conciliar o protocolo do worker, as verificações de arquitetura, as decisões do proprietário e as notas de versão com os caminhos atuais de `docs/`. Preservar a autorização de 15/12 e as condições de publicação.
+- Transportar os registros dos SDKs, Studio, classificação, agendamentos, logs e despacho para os nove documentos conflitantes em `docs/specs/` das features 006, 007, 016, 018, 041, 050 e 052.
+- Incorporar o conteúdo que ainda se aplica dos dois guias do frontend e dos quatro registros antigos de 005, 007, 016 e 041 que o projeto reorganizou. Verificar também os links, contratos e testes que carregam arquivos por caminho.
