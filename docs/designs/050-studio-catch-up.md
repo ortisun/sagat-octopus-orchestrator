@@ -1307,6 +1307,10 @@ primitive goes in a new file of `src/ui/`.
   `a_language_not_built_answer_of_create_is_shown_at_the_picker`; `the_palette_never_calls_a_route_the_person_cannot_call`.
   Verification: `(cd frontend/apps/studio && npm test -- versions settings events scripts CommandPalette)`.
   Refs: Requirement 050-016, Requirement 050-017, Requirement 050-018, Requirement 050-019, Requirement 050-020
+  Evidence (2026-12-19): Partial for Requirement 050-019 in edf6374e4. The five cases of
+  `creates a %s draft with the matching starter` passed. The three Studio starter container tests
+  returned 42 for input 21 in all five languages. `studio_starters_require_a_runner_for_their_own_language`
+  passed with the runtime database role. Other sections of this task remain open.
 - [ ] T050-19 Server builder, before Task 050-13: the journey harness. `tests/e2e/workflow-studio/studio_journeys.rs`
   starts the server with `Options.collection_operators` and the engine with the matching environment, and sets the
   tenant's collection capacity through `PUT /quotas/iteration_concurrency` (a collection admits no iteration while it

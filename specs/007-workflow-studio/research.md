@@ -219,9 +219,9 @@ Offer intuitive authoring and operation of complex processes with a faithful dep
   (apart from loopback HTTP); the browser independently requires a nonzero 32-hex id and applies
   the same URL boundary. No config omits the link while preserving copy, and rendering never
   contacts the tracing tool.
-- **G157 — The code of a script is edited on the Scripts page; a script node pins a build.** The node's inspector does not open the
-  editor (US02-AC01 says "edits code in a node"): what the user story needs, editing the code and having a workflow use the build,
-  is done in two places, with the picker between them (`ScriptPicker`); a link from the node to the editor is not built.
+- **G157 — Inline editing is available from a script node.** The inspector opens the shared draft editor or creates
+  a copy of a selected version. The node keeps its digest until someone applies a ready build. A digest alone cannot
+  establish which source to open after a reload. See [Studio interactions](../../docs/architecture/studio-ux.md).
 - **G158 — The files of the Studio have no request metrics or trace context**: their router is merged after the API's protections
   (D143), on purpose (no credentials, no tenant), and is bounded by its own limits (64 files in flight, a request waits two seconds
   for a place, a minute for a file, 30 s of stall), but the platform's `http_requests` series does not count them. **A trade-off:**

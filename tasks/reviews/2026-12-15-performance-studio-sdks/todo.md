@@ -4,17 +4,17 @@
 
 Esta lista registra a campanha de implementação. Os números abaixo indicam a ordem local e não reservam identificadores oficiais. Antes de implementar, reconciliar o desenho e as tarefas da feature, escrever o contrato e observar o teste falhar pelo motivo esperado. Cada item termina com comando, resultado e commit anexados à tarefa oficial. Desdobrar uma tarefa por SDK, tipo de nó ou migração quando aplicável.
 
-## Situação do candidato 9744d9107
+## Situação do candidato 610f3deb9 · 8 de 28 itens verificados
 
 Leia o [registro de execução](evidence.md) para conferir testes, commits e limites. Os itens assinalados têm evidência no candidato. Os demais podem conter partes implementadas.
 
 | Itens | Resultado e condição que falta |
 |---|---|
-| 1–3 | Base local conciliada com as quatro correções selecionadas. Integração de `origin/develop` até `4311f03c4`. A ordem das 117 migrações e os 29 testes de migração passaram. Ainda é preciso comparar versões e checksums instalados nos destinos, integrar as linhas de trabalho restantes e ensaiar a recuperação conjunta dos serviços. A restauração do PostgreSQL e os sete perfis de atualização passaram. |
+| 1–3 | Base local conciliada com as quatro correções selecionadas. Integração de `origin/develop` até `4311f03c4`. A simulação com `14eb17052` ainda exige conciliar a reorganização do projeto. A ordem das 117 migrações e os 29 testes de migração passaram. Ainda é preciso comparar versões e checksums instalados nos destinos, integrar as linhas de trabalho restantes e ensaiar a recuperação conjunta dos serviços. A restauração do PostgreSQL e os sete perfis de atualização passaram. |
 | 4–7 | Correções de histórico, auditoria e revogação integradas. O contrato e os cenários de segurança passaram. A auditoria de permissões passou nos 48 testes sem ampliar os acessos. Ainda falta fechar o inventário dos artefatos distribuídos e validar a compatibilidade de consumidores externos que usavam hashes. |
-| 8–12 | Os quatro exemplos dos SDKs preservam campos desconhecidos e ordem no Studio. As rotas de switch e aprovação são editáveis. A edição de corpos de coleção e laço, continuação e estado ainda não tem cobertura equivalente. |
-| 13–18 | Paginação, cinco linguagens, revisão no servidor, cópia, teste, publicação e aplicação no nó estão implementados. Ainda falta comprovar execução nos cinco runners, identificação persistente da origem ao reabrir, desempenho do editor em grafos grandes e a jornada com uma execução antiga simultânea. |
-| 19–22 | Cenários operacionais e troca local de digest nos seis SDKs. Os três cenários de agendamento passaram nas seis linguagens com o relógio do PostgreSQL. Faltam edições gerais de etapas e conexões, cobertura completa de retentativas por iteração, execução avulsa e replay determinístico. Sem escrita remota de definições nem ativação de protocolo. |
+| 8–12 | Os quatro exemplos dos SDKs preservam campos desconhecidos e ordem no Studio. Os seis SDKs recusam ciclos indiretos e isolam os documentos retornados. As rotas de switch e aprovação são editáveis. A edição de corpos de coleção e laço, continuação e estado ainda não tem cobertura equivalente. |
+| 13–18 | A seleção respeita paginação e revogação. Os cinco exemplos rodaram em contêineres, com cobertura da falta de runner. Cópia, teste, publicação e aplicação no nó passaram no Chromium. O Monaco foi medido com mil nós. Faltam a origem persistente ao reabrir, a verificação completa de descarte e a jornada com execução antiga simultânea. |
+| 19–22 | A troca local de digest e os cenários operacionais passaram nos seis SDKs. A conformidade foi repetida para construção e classificação. Os três cenários de agendamento passaram nas seis linguagens com o relógio do PostgreSQL. Faltam edições gerais de etapas e conexões, cobertura completa de retentativas por iteração, execução avulsa e replay determinístico. Sem escrita remota de definições nem ativação de protocolo. |
 | 23–26 | Seleção por versão corrigida. Limite de sondagens e rotação entre duas réplicas testados e desligados por padrão. Faltam carga aberta com isolamento por tenant, aviso após commit, calibração estatística e repetições em CI. |
 | 27–28 | Jornadas e perfis de atualização registrados em evidências. Permanecem pendentes a bateria integral do workspace, a demonstração combinada com falha e recuperação e o ensaio completo de reversão. |
 
@@ -37,14 +37,14 @@ Leia o [registro de execução](evidence.md) para conferir testes, commits e lim
 
 - [x] **8. Fixar os exemplos comuns.** Depois de 1, reutilizar `switch-builders`, `approval-builders`, `collection-builders` e `loop-builders` de `tests/contract/sdk-conformance`. Abrir e salvar sem edição deve preservar a semântica, inclusive campos desconhecidos. Conferir com o validador do servidor. Revisar manualmente qualquer diferença em arquivos canônicos.
 - [x] **9. Validar a composição de sagas.** Depois de 8, acrescentar o caso tardio do plano e o controle positivo de uma atividade válida adicionada após a montagem. Exigir erro tipado para fim proibido nas seis linguagens. Preservar o momento de leitura do corpo definido na seção 7 de `sdks/SPEC.md`.
-- [ ] **10. Proteger os builders.** Depois de 8, testar em TypeScript composição circular, mutação da saída e identificadores inválidos. Definir no contrato a independência de cada documento retornado. Validar os mesmos casos nas outras linguagens e rejeitar ciclos sem recursão ilimitada.
+- [x] **10. Proteger os builders.** Depois de 8, testar em TypeScript composição circular, mutação da saída e identificadores inválidos. Definir no contrato a independência de cada documento retornado. Validar os mesmos casos nas outras linguagens e rejeitar ciclos sem recursão ilimitada.
 
 **Ponto de controle** — rodar os testes próprios de cada SDK e a conformidade comum. O mesmo programa aceito gera representação canônica idêntica. Erros de domínio têm o mesmo código.
 
 - [x] **11. Corrigir o grafo.** Depois de 8, em `model/registry.ts`, `edit.ts` e `references.ts`, representar destinos de casos e padrão. No exemplo original esperar zero órfãos. Renomear deve atualizar todas as referências e preservar a ordem. Excluir exige reparo ou bloqueio claro. Verificar desfazer, refazer e reabrir em Vitest.
 - [ ] **12. Cobrir os tipos do servidor.** Depois de 11, aplicar 050 sobre 007 em fatias por família de nós. Começar por switch e aprovação, depois corpos de coleção e laço, continuação e operações de estado. Comparar registro, schema, capacidades e permissões. Impedir criação de formas legadas recusadas e preservar documentos antigos.
-- [ ] **13. Corrigir a seleção de scripts.** Depois de 1, unificar paginação e invalidação entre `ScriptPicker` e `features/scripts/queries.ts`. Verificar o 201º script, uma versão pronta atrás de 50 builds falhos, atualização depois de publicar e troca de namespace. Distinguir ausência, página incompleta e permissão negada.
-- [ ] **14. Alinhar linguagens.** Depois de 1, alterar os testes de `languages.ts` e `CreateScriptDialog` conforme requisito 050-019. Testar criação nas cinco linguagens e execução com e sem o runner correspondente. Não confundir a disponibilidade do SDK Rust com suporte a scripts Rust.
+- [x] **13. Corrigir a seleção de scripts.** Depois de 1, unificar paginação e invalidação entre `ScriptPicker` e `features/scripts/queries.ts`. Verificar o 201º script, uma versão pronta atrás de 50 builds falhos, atualização depois de publicar e troca de namespace. Distinguir ausência, página incompleta e permissão negada.
+- [x] **14. Alinhar linguagens.** Depois de 1, alterar os testes de `languages.ts` e `CreateScriptDialog` conforme requisito 050-019. Testar criação nas cinco linguagens e execução com e sem o runner correspondente. Não confundir a disponibilidade do SDK Rust com suporte a scripts Rust.
 
 **Ponto de controle** — rodar Vitest, `npm run check:api`, verificação de tipos e jornada de navegador. Abrir um workflow vindo de SDK e devolvê-lo sem perder referências.
 

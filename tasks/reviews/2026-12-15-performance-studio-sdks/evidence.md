@@ -2,7 +2,9 @@
 
 **Primeira medição** `032ca6a48`, na branch `feature/050-integrated-authoring`, com base em `origin/develop` no commit `e8d500190`. [Plano](plan.md) · [Lista de aceite](todo.md) · [Medição inicial](baseline.md)
 
-[Candidato atualizado e medições de contenção](#despacho-com-duas-réplicas) · `9744d9107`
+[Autoria e desempenho em 19 de dezembro](#autoria-e-desempenho-em-19-de-dezembro) · `610f3deb9`
+
+[Medições anteriores de contenção](#despacho-com-duas-réplicas) · `9744d9107`
 
 ## O que já funciona em conjunto
 
@@ -135,3 +137,66 @@ Esses testes medem a disputa controlada. A redução de oito para quatro sondage
 - `cargo fmt --check` e Clippy com `-D warnings` nos pacotes e alvos afetados passaram. A dependência vendorizada `rskafka` emitiu 14 avisos. A suíte completa do workspace e a publicação ficam fora desta verificação dirigida.
 
 Para reverter o experimento, restaurar `SAGAT_POLL_BOUND=0` e `SAGAT_POLL_SPREAD=false` e reiniciar o motor. São os valores de fábrica. Não há migração associada a esses controles.
+
+## Autoria e desempenho em 19 de dezembro
+
+A aplicação testada corresponde a `df87a3865`. O teste adicional de desempenho está em `610f3deb9`. A cópia de testes usa as dependências fixadas, os contêineres do projeto e diretórios de compilação privados. Os arquivos JSON mantêm a saída original. Nessa cópia sem diretório Git, o coletor informa `commit: unknown` e `dirty: true`. As medições de carga do sistema são as que o coletor registrou ao terminar cada cenário.
+
+### Construção de workflows nos seis SDKs
+
+Em `b70e3c8e9`, o teste de ciclo indireto em Go reproduziu estouro de pilha em um processo isolado. Outra regressão aceitou um fim adicionado depois da composição em um ramo paralelo dentro de uma saga. A validação agora distingue o caminho ativo de um ramo já percorrido e conserva o contexto da saga. Em C#, a junção de três fluxos aceitava um ciclo porque os identificadores tinham sido capturados antes da última alteração. A junção passa a verificar os fluxos alcançáveis antes de modificar o builder. O contrato exige um erro de validação e independência dos documentos retornados.
+
+| Diretório em `sdks/` | Verificação | Resultado |
+|---|---|---|
+| `go` | `go test -race ./...`, `go vet ./...`, `gofmt -l` nos arquivos alterados | 11 pacotes passaram e nenhum arquivo pendente de formatação |
+| `dotnet` | `dotnet test --no-restore`, `dotnet format --no-restore --verify-no-changes` | 559 testes passaram e formatação válida |
+| `python` | `pytest`, `mypy`, `ruff` com Python 3.14 | 423 testes passaram, 48 arquivos verificados pelo mypy |
+| `java` | `./mvnw -o -q verify` | 307 testes do SDK em 19 relatórios do Surefire, sem erro, falha ou exclusão |
+| `typescript` | `npm test` | 196 testes passaram |
+| `rust` | `cargo test --offline --locked`, `cargo fmt --check`, `cargo clippy --offline --all-targets --locked -- -D warnings` | 180 testes passaram, incluindo dois de documentação. Formatação e Clippy passaram |
+
+Depois de preparar as seis linguagens com `bash sdks/<linguagem>/conformance/prepare.sh`, os dois cenários comuns passaram. Os documentos canônicos permaneceram iguais.
+
+```sh
+for scenario in builders classification
+do
+  SAGAT_SDK_REUSE=1 SAGAT_SDK_SCENARIO="$scenario" cargo test --offline --locked -p sagat-tests --test sdk_conformance -- --ignored --nocapture
+done
+```
+
+### Seleção, cópia e execução no Studio
+
+- Em `0871846a4`, quatro testes detectaram opções antigas após uma negativa de acesso e dados desatualizados depois da publicação. A paginação alcançou o script 201 e uma versão pronta depois de 50 falhas. Os testes cobrem a troca de namespace e a atualização das duas listas após publicar.
+- Em `df87a3865`, dois scripts com o mesmo digest reproduziram a reutilização de código em cache ao reabrir a cópia. A leitura agora exige autorização atual e confere a identificação da versão. O item 16 continua aberto. Depois de reabrir o workflow, o autor ainda precisa escolher a origem explicitamente.
+- Em `edf6374e4`, os testes de criação inicialmente recusaram Go e Java na simulação do Studio. A simulação passou a reconhecer as cinco linguagens. O teste `studio_starters_require_a_runner_for_their_own_language` passou contra PostgreSQL com o papel de execução. Sem runner compatível, cada teste chegou a `Unavailable` e liberou a cota. Os três testes em contêineres executaram os exemplos reais de TypeScript, Python, C#, Go e Java em ARM64. Todos devolveram 42 para a entrada 21. A execução local incluiu explicitamente os testes que exigem imagens nativas.
+- No Studio, 254 testes em 18 arquivos passaram. A verificação de tipos, o lint, a comparação com OpenAPI e o build de produção passaram. A jornada `US02` passou no Chromium em 16,3 segundos, incluindo a troca do digest apenas ao aplicar a versão pronta. A formatação Rust e o Clippy dos dois alvos de integração passaram. Houve avisos preexistentes em `vendor/rskafka`.
+
+```sh
+(cd frontend/apps/studio && npm test -- WorkflowEditor.inspector WorkflowEditor.inline-script scripts/)
+(cd frontend && npm run lint && npm run typecheck && npm run typecheck --workspace @sagat/e2e && npm run check:api)
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --locked --offline -p sagat-tests --test integration_inline_code_sandbox --test integration_inline_code_sandbox_containers -- studio_ --include-ignored --test-threads=1
+SAGAT_STUDIO_GREP=US02 cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
+```
+
+### Mil nós no Chromium
+
+O teste usou o build de produção em um Apple M3 Max com 16 núcleos lógicos e 48 GiB de memória, Darwin 25.6.0 ARM64, Node 26.13.1 e Chromium 153.0.8010.12 sem interface gráfica. Cada cenário abriu três contextos novos. Consulte o [grafo](studio-canvas-2026-12-19.json), a [edição](studio-inline-2026-12-19.json) e a [referência anterior](../../../tests/performance/reports/workflow-studio.md).
+
+| Medida em milissegundos | Rodada 1 | Rodada 2 | Rodada 3 | Mediana |
+|---|---:|---:|---:|---:|
+| Abertura do grafo | 1.009 | 1.034 | 1.011 | 1.011 |
+| Tecla Enter até abrir o inspetor | 169 | 165 | 192 | 169 |
+| Criação do script até o código aparecer no Monaco | 754 | 555 | 740 | 740 |
+| Digitação de um comentário curto até a confirmação visual | 231 | 221 | 230 | 230 |
+| Início da mesma digitação até a resposta da gravação | 1.676 | 1.596 | 1.661 | 1.661 |
+
+A mediana de abertura ficou 33 ms acima da referência de 978 ms. O pior tempo ficou abaixo do limite de 3 segundos. Ao mover o grafo e dar zoom, a mediana por quadro foi 16,7 ms e o maior percentil 95 foi 16,8 ms, dentro dos limites de 33,4 e 50 ms. Nenhum quadro ultrapassou 50 ms. Três rodadas em uma máquina compartilhada não demonstram ganho de desempenho.
+
+A medição do Monaco inclui o tempo de automação e a espera pelo salvamento automático. Na primeira tentativa, recarregar a página encerrou a sessão em memória. O teste agora inicia uma nova sessão e reabre o workflow. Nas três rodadas o texto persistiu, o editor saiu da página ao fechar e o digest permaneceu igual. O cenário não mede a latência de uma tecla isolada nem comprova a liberação de todos os modelos do Monaco.
+
+```sh
+for scenario in 'PERF a workflow' 'PERF inline Monaco'
+do
+  STUDIO_PERF=1 STUDIO_PERF_OUT="$(mktemp)" SAGAT_STUDIO_REBUILD=0 SAGAT_STUDIO_GREP="$scenario" cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
+done
+```
