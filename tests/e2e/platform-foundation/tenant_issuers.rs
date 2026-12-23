@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use reqwest::{Client, StatusCode};
+use sagat_api_grpc::pb::AppendStepLogsRequest;
 use sagat_api_http::RateLimitConfig;
 use sagat_api_http::auth::TenantIssuer;
 use sagat_control_plane::config::{Environment, ProvisionConfig, ServeConfig};
@@ -235,4 +236,32 @@ async fn the_engine_takes_a_worker_of_a_tenants_own_issuer() {
         .await
         .expect_err("an issuer nobody listed");
     assert_eq!(refused.code(), tonic::Code::Unauthenticated);
+}
+
+#[tokio::test]
+async fn a_batch_of_step_logs_never_waits_for_a_tenants_keys() {
+    // Given an engine with one place for batches, and acme's issuer that hangs
+    let p = platform().await;
+    let own = TestIdp::start().await;
+    own.set_mode(Mode::Hang);
+    let list = json!([{ "issuer": issuer("acme"), "jwksUri": own.jwks_url(), "tenant": "acme" }]);
+    let settings = [
+        ("SAGAT_OIDC_TENANT_ISSUERS", &*list.to_string()),
+        ("SAGAT_GRPC_MAX_LOG_CALLS", "1"),
+    ];
+    let engine = RunningEngine::start(engine_env(&p.api.db, &p.api.idp, &settings)).await;
+    let mut worker = p.worker_at(&engine.grpc_url, "wendy").await;
+    let token = workload(&own, "acme", "wendy").build();
+
+    // When a batch of that issuer comes, then it is refused at once and may be sent again: waiting would hold the place
+    // that the batches of every tenant share
+    let batch = worker.req_with_token(AppendStepLogsRequest::default(), &token);
+    let refused = tokio::time::timeout(
+        Duration::from_secs(2),
+        worker.client.append_step_logs(batch),
+    )
+    .await
+    .expect("answered at once")
+    .expect_err("the keys are unknown");
+    assert_eq!(refused.code(), tonic::Code::Unavailable, "{refused}");
 }

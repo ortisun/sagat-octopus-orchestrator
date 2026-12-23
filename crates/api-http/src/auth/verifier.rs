@@ -228,9 +228,20 @@ impl TokenVerifier {
     /// # Errors
     /// See [`AuthError`]. All variants except [`AuthError::Unavailable`] mean "not authenticated".
     pub async fn verify(&self, token: &str) -> Result<VerifiedClaims, AuthError> {
+        self.verify_with(token, true).await
+    }
+
+    /// [`Self::verify`]. With `may_wait` off, a token of a tenant issuer whose keys are not cached is refused as
+    /// [`AuthError::Unavailable`] at once: for a class of calls with few places, which one tenant's issuer that hangs
+    /// would otherwise fill.
+    pub(crate) async fn verify_with(
+        &self,
+        token: &str,
+        may_wait: bool,
+    ) -> Result<VerifiedClaims, AuthError> {
         let (claims, tenant, tenant_issuer) = match self.tenant_issuer_of(token) {
             Some(trusted) => {
-                let claims = trusted.verifier.verify_claims(token).await?;
+                let claims = trusted.verifier.verify_claims(token, may_wait).await?;
                 refuse_unsupported(&claims)?;
                 (
                     claims,
@@ -239,7 +250,7 @@ impl TokenVerifier {
                 )
             }
             None => {
-                let claims = self.verify_claims(token).await?;
+                let claims = self.verify_claims(token, may_wait).await?;
                 let tenant = self.tenant_of(&claims)?;
                 (claims, tenant, None)
             }
@@ -286,13 +297,13 @@ impl TokenVerifier {
     /// # Errors
     /// [`AuthError`] when any required identity claim or signature fails verification.
     pub async fn verify_identity(&self, token: &str) -> Result<String, AuthError> {
-        self.verify_claims(token)
+        self.verify_claims(token, true)
             .await?
             .sub
             .ok_or(AuthError::Invalid(InvalidReason::MissingClaim))
     }
 
-    async fn verify_claims(&self, token: &str) -> Result<Claims, AuthError> {
+    async fn verify_claims(&self, token: &str, may_wait: bool) -> Result<Claims, AuthError> {
         if token.len() > MAX_TOKEN_BYTES {
             return Err(AuthError::Malformed);
         }
@@ -323,10 +334,14 @@ impl TokenVerifier {
             .filter(|k| !k.is_empty() && k.len() <= MAX_KID_BYTES)
             .ok_or(AuthError::Invalid(InvalidReason::MissingKeyId))?;
 
-        let key = self.cache.key_for(kid).await.map_err(|error| match error {
-            JwksError::UnknownKey => AuthError::Invalid(InvalidReason::UnknownKey),
-            JwksError::Unavailable(_) | JwksError::Malformed => AuthError::Unavailable,
-        })?;
+        let key = self
+            .cache
+            .key_for(kid, may_wait)
+            .await
+            .map_err(|error| match error {
+                JwksError::UnknownKey => AuthError::Invalid(InvalidReason::UnknownKey),
+                JwksError::Unavailable(_) | JwksError::Malformed => AuthError::Unavailable,
+            })?;
         // The key dictates the algorithm: an RSA key can never be used to check an ES256 token.
         if key.algorithm != header.alg {
             return Err(AuthError::Invalid(InvalidReason::Algorithm));

@@ -39,6 +39,7 @@ need a content security policy per provider. It is not built. Programs do not us
 7. The request budget of a subject MUST be counted inside its tenant for these tokens.
 8. Issuers that hang MUST NOT take the request slots of other tenants: at most 16 requests wait for the keys of one, and
    at most a quarter of the slots of the process for those of all of them. The rest get `503` at once.
+   A batch of step logs, which has few places of its own, never waits for them.
 9. An issuer whose tokens name too many subjects that are no member MUST be refused before the database is asked. The
    budget is the default budget of a tenant.
 10. With no issuer listed, behaviour MUST NOT change.

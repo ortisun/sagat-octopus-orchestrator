@@ -62,6 +62,7 @@ pub async fn authenticate_bearer<St: Core>(
             subject: state.subject_limiter(),
             tenant: state.tenant_limiter(),
             scope: ("subject", "tenant"),
+            waits_for_tenant_keys: true,
         },
     )
     .await
@@ -73,6 +74,8 @@ pub struct Budgets<'a> {
     pub subject: &'a RateLimiter<String>,
     pub tenant: &'a RateLimiter,
     pub scope: (&'static str, &'static str),
+    /// Whether a call may wait for the keys of a tenant issuer. Off for a class of calls with few places of its own.
+    pub waits_for_tenant_keys: bool,
 }
 
 /// [`authenticate_bearer`] charging `budgets` instead of the state's own: a class of calls that must never spend the
@@ -87,7 +90,10 @@ pub async fn authenticate_bearer_with<St: Core>(
     budgets: Budgets<'_>,
 ) -> Result<Authenticated, ApiError> {
     let (subject_scope, tenant_scope) = budgets.scope;
-    let claims = state.verifier().verify(token).await?;
+    let claims = state
+        .verifier()
+        .verify_with(token, budgets.waits_for_tenant_keys)
+        .await?;
     // First, so that an issuer that invents subjects stops adding them to the table of budgets below.
     if let Err(retry_after) = state.verifier().may_look_up(&claims) {
         metrics::counter!("http_rate_limited_total", "scope" => "tenant_issuer").increment(1);

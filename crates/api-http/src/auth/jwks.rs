@@ -359,12 +359,16 @@ impl JwksCache {
         }
     }
 
-    /// The key for `kid`.
+    /// The key for `kid`. With `may_wait` off, the caller never waits for the keys of a tenant issuer.
     ///
     /// # Errors
     /// [`JwksError::UnknownKey`] when no key matches, [`JwksError::Unavailable`] when keys are
     /// needed but cannot be obtained within the staleness bound (fail closed).
-    pub async fn key_for(&self, kid: &str) -> Result<Arc<VerificationKey>, JwksError> {
+    pub async fn key_for(
+        &self,
+        kid: &str,
+        may_wait: bool,
+    ) -> Result<Arc<VerificationKey>, JwksError> {
         match self.inner.lookup(kid) {
             Lookup::Fresh(key) => return Ok(key),
             Lookup::Stale(key) => {
@@ -376,7 +380,7 @@ impl JwksCache {
 
         // Only a refresh can answer; share one bounded fetch with every other caller in this
         // position, and fall back to whatever the cache can say if refreshing is not allowed.
-        let refresh_failed = self.refresh_and_wait().await;
+        let refresh_failed = self.refresh_and_wait(may_wait).await;
         match self.inner.lookup(kid) {
             Lookup::Fresh(key) | Lookup::Stale(key) => Ok(key),
             Lookup::Unknown if refresh_failed => Err(JwksError::Unavailable(
@@ -394,14 +398,14 @@ impl JwksCache {
 
     /// Refreshes if allowed, waiting for the result. Waiters queue on the gate only, never on the
     /// state, so callers whose key is cached are unaffected.
-    async fn refresh_and_wait(&self) -> bool {
+    async fn refresh_and_wait(&self, may_wait: bool) -> bool {
         if !self.inner.may_refresh() {
             return self.inner.last_attempt_failed();
         }
         let _place = match &self.inner.tenant_bounds {
             None => None,
             Some(bounds) => match (bounds.own.try_acquire(), bounds.all.try_acquire()) {
-                (Ok(own), Ok(all)) => Some((own, all)),
+                (Ok(own), Ok(all)) if may_wait => Some((own, all)),
                 // Nothing is known about the key: the caller answers "unavailable", which is retryable. The fetch still
                 // starts, so that a healthy issuer is ready for the retry even while others hold every place.
                 _ => {
