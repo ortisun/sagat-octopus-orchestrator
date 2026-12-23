@@ -950,6 +950,69 @@ async fn an_operator_can_provision_a_real_tenant_in_production_and_its_admin_can
 /// Iceberg is offered to a connection only by a deployment that has the lake on. Without this, a switch that does
 /// nothing would pass every test of the services on their own.
 #[tokio::test]
+async fn a_workload_of_a_tenants_own_issuer_reaches_that_tenant_and_no_other() {
+    use sagat_api_http::auth::TenantIssuer;
+    use sagat_control_plane::config::ProvisionConfig;
+    use sagat_control_plane::provision_tenant;
+
+    // Given two tenants whose administrators have the same subject, so that only the tenant can tell them apart
+    let db = migrated_db().await;
+    let dev = config(&db, Environment::Dev);
+    for slug in ["acme", "globex"] {
+        let request = ProvisionConfig {
+            tenant_slug: slug.into(),
+            admin_subject: "workload-1".into(),
+        };
+        provision_tenant(&dev, &request).await.expect("provisioned");
+    }
+    // And a control plane that trusts one more issuer, for acme only
+    let (deployment, own) = (TestIdp::start().await, TestIdp::start().await);
+    let issuer = "https://id.test.invalid/t/acme";
+    let mut settings = serve_config(&deployment.jwks_url());
+    settings.auth.tenant_issuers = vec![TenantIssuer {
+        issuer: issuer.into(),
+        jwks_uri: own.jwks_url(),
+        tenant: "acme".into(),
+    }];
+    let api = Running::start(dev, settings).await;
+    let token = |claimed: Option<&str>| {
+        let token = own
+            .token("workload-1", "unused")
+            .without("tenant")
+            .claim("iss", serde_json::json!(issuer))
+            .typ(Some("at+jwt"));
+        match claimed {
+            Some(tenant) => token.claim("tenant", serde_json::json!(tenant)).build(),
+            None => token.build(),
+        }
+    };
+    let context = |token: String| {
+        let request = Client::new()
+            .get(api.url("/auth/context"))
+            .bearer_auth(token);
+        async move {
+            let response = request.send().await.expect("send");
+            let status = response.status().as_u16();
+            (status, response.text().await.expect("body"))
+        }
+    };
+
+    // Then its token reaches acme, whether it names no tenant or names the other one
+    for claimed in [None, Some("globex")] {
+        let (status, body) = context(token(claimed)).await;
+        assert_eq!(status, 200, "{body}");
+        assert!(body.contains("acme") && !body.contains("globex"), "{body}");
+    }
+    // And the deployment issuer still reaches both
+    for slug in ["acme", "globex"] {
+        let (status, body) = context(deployment.token("workload-1", slug).build()).await;
+        assert_eq!(status, 200, "{body}");
+        assert!(body.contains(slug), "{body}");
+    }
+    api.stop().await.expect("clean shutdown");
+}
+
+#[tokio::test]
 async fn the_lake_switch_reaches_the_services_that_publish() {
     use crate::support::engine::document;
     use serde_json::json;

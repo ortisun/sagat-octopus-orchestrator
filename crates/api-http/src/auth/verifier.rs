@@ -7,12 +7,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jsonwebtoken::errors::ErrorKind;
 use jsonwebtoken::{Algorithm, Validation, decode, decode_header};
 use serde::Deserialize;
 
 use super::config::AuthConfig;
-use super::jwks::{JwksCache, JwksError, JwksFetcher};
+use super::jwks::{HttpJwksFetcher, JwksCache, JwksError, JwksFetcher};
 
 /// Tokens larger than this are rejected before any parsing.
 const MAX_TOKEN_BYTES: usize = 8 * 1024;
@@ -37,6 +39,8 @@ pub enum InvalidReason {
     NotYetValid,
     Lifetime,
     TenantClaim,
+    /// A claim that changes what the token means and that this API does not honour (`act`, `cnf`).
+    UnsupportedClaim,
 }
 
 impl InvalidReason {
@@ -56,6 +60,7 @@ impl InvalidReason {
             Self::NotYetValid => "not_yet_valid",
             Self::Lifetime => "lifetime",
             Self::TenantClaim => "tenant_claim",
+            Self::UnsupportedClaim => "unsupported_claim",
         }
     }
 }
@@ -82,6 +87,22 @@ pub struct VerifiedClaims {
     /// When the token expires, in seconds since the Unix epoch. A connection that outlives one
     /// request (a stream) must not outlive the token that opened it.
     pub expires_at: u64,
+    /// Whether an issuer trusted for one tenant only signed the token.
+    pub from_tenant_issuer: bool,
+}
+
+impl VerifiedClaims {
+    /// What the budget per subject is charged to. A subject of a tenant issuer is counted inside its tenant, so that
+    /// one tenant's issuer cannot spend the budget of a subject of another tenant by repeating its name.
+    #[must_use]
+    pub fn budget_key(&self) -> String {
+        if self.from_tenant_issuer {
+            // A slug never holds this separator, so two tenants can never build the same key.
+            format!("{}\u{1f}{}", self.tenant, self.subject)
+        } else {
+            self.subject.clone()
+        }
+    }
 }
 
 /// Presence of `sub`/`exp` is enforced explicitly (not by serde) so that a missing claim is
@@ -95,8 +116,22 @@ struct Claims {
     extra: HashMap<String, serde_json::Value>,
 }
 
-/// Verifies access tokens issued by one OIDC provider.
+/// Only what chooses the verifier of a token. A second `iss` in the payload is an error, never a choice.
+#[derive(Deserialize)]
+struct UnverifiedIssuer {
+    iss: String,
+}
+
+/// The verifier of one tenant issuer, and the tenant every token of it belongs to.
+struct TenantVerifier {
+    verifier: TokenVerifier,
+    tenant: String,
+}
+
+/// Verifies the access tokens of the deployment issuer, and of the issuers trusted for one tenant each.
 pub struct TokenVerifier {
+    /// By exact `iss`. Empty unless the operator configured tenant issuers.
+    tenant_issuers: HashMap<String, TenantVerifier>,
     cache: JwksCache,
     base: Validation,
     issuer: String,
@@ -120,6 +155,8 @@ impl AuthError {
 }
 
 impl TokenVerifier {
+    /// The verifier of the deployment issuer alone, whose keys `fetcher` reads. It trusts no tenant issuer, whatever
+    /// `config` lists: [`TokenVerifier::from_config`] builds those.
     #[must_use]
     pub fn new(fetcher: Arc<dyn JwksFetcher>, config: &AuthConfig) -> Self {
         let mut base = Validation::new(Algorithm::ES256);
@@ -130,6 +167,7 @@ impl TokenVerifier {
         base.validate_nbf = true;
         base.leeway = config.leeway.as_secs();
         Self {
+            tenant_issuers: HashMap::new(),
             cache: JwksCache::new(fetcher, config),
             base,
             issuer: config.issuer.clone(),
@@ -147,13 +185,40 @@ impl TokenVerifier {
         }
     }
 
+    /// Builds the verifier of the deployment issuer and of every tenant issuer, each with its own key cache.
+    ///
+    /// # Errors
+    /// [`JwksError::Unavailable`] when a key URL is not allowed or an HTTP client cannot be built.
+    pub fn from_config(config: &AuthConfig) -> Result<Self, JwksError> {
+        let mut verifier = Self::new(Arc::new(HttpJwksFetcher::new(config)?), config);
+        for item in &config.tenant_issuers {
+            let own = config.for_tenant_issuer(item);
+            let trusted = TenantVerifier {
+                verifier: Self::new(Arc::new(HttpJwksFetcher::new(&own)?), &own),
+                tenant: item.tenant.clone(),
+            };
+            verifier.tenant_issuers.insert(item.issuer.clone(), trusted);
+        }
+        Ok(verifier)
+    }
+
     /// Verifies signature and claims and extracts the caller's identity.
     ///
     /// # Errors
     /// See [`AuthError`]. All variants except [`AuthError::Unavailable`] mean "not authenticated".
     pub async fn verify(&self, token: &str) -> Result<VerifiedClaims, AuthError> {
-        let claims = self.verify_claims(token).await?;
-        let tenant = self.tenant_of(&claims)?;
+        let (claims, tenant, from_tenant_issuer) = match self.tenant_issuer_of(token) {
+            Some(trusted) => {
+                let claims = trusted.verifier.verify_claims(token).await?;
+                refuse_unsupported(&claims)?;
+                (claims, trusted.tenant.clone(), true)
+            }
+            None => {
+                let claims = self.verify_claims(token).await?;
+                let tenant = self.tenant_of(&claims)?;
+                (claims, tenant, false)
+            }
+        };
         Ok(VerifiedClaims {
             subject: claims
                 .sub
@@ -162,6 +227,7 @@ impl TokenVerifier {
             expires_at: claims
                 .exp
                 .ok_or(AuthError::Invalid(InvalidReason::MissingClaim))?,
+            from_tenant_issuer,
         })
     }
 
@@ -259,6 +325,17 @@ impl TokenVerifier {
         Ok(())
     }
 
+    /// The tenant issuer a token names, read before anything is verified. It only chooses whose keys check the token:
+    /// that verifier then requires the same `iss` in the signed claims.
+    fn tenant_issuer_of(&self, token: &str) -> Option<&TenantVerifier> {
+        if self.tenant_issuers.is_empty() || token.len() > MAX_TOKEN_BYTES {
+            return None;
+        }
+        let payload = URL_SAFE_NO_PAD.decode(token.split('.').nth(1)?).ok()?;
+        let named = serde_json::from_slice::<UnverifiedIssuer>(&payload).ok()?;
+        self.tenant_issuers.get(&named.iss)
+    }
+
     fn tenant_of(&self, claims: &Claims) -> Result<String, AuthError> {
         claims
             .extra
@@ -268,6 +345,19 @@ impl TokenVerifier {
             .map(str::to_owned)
             .ok_or(AuthError::Invalid(InvalidReason::TenantClaim))
     }
+}
+
+/// Refuses a token whose meaning this API would lose. `act` says that someone else acts for the subject, which no audit
+/// record here can hold; `cnf` binds the token to a key whose proof this API does not ask for, so that a stolen token
+/// would work.
+fn refuse_unsupported(claims: &Claims) -> Result<(), AuthError> {
+    if ["act", "cnf"]
+        .iter()
+        .any(|name| claims.extra.contains_key(*name))
+    {
+        return Err(AuthError::Invalid(InvalidReason::UnsupportedClaim));
+    }
+    Ok(())
 }
 
 /// The JOSE `typ` as a lowercase media type. RFC 7515 4.1.9: a `typ` without a '/' is read as if

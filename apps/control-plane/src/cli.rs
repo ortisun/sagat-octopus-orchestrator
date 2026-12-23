@@ -395,6 +395,7 @@ ENVIRONMENT (serve):
     SAGAT_OIDC_AUDIENCE               expected token audience (required)
     SAGAT_OIDC_JWKS_URI               signing keys URL, https (required)
     SAGAT_OIDC_TENANT_CLAIM           claim holding the tenant slug   [tenant]
+    SAGAT_OIDC_TENANT_ISSUERS         JSON array of issuers trusted for one tenant each: issuer, jwksUri, tenant [none]
     SAGAT_BIND_ADDR                   listen address                  [127.0.0.1:8080]
     SAGAT_MIGRATE_ON_START            apply migrations before serving, dev only [false]
     SAGAT_REQUEST_TIMEOUT_SECS        request timeout                 [15]

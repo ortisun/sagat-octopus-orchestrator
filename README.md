@@ -149,7 +149,7 @@ arbitrary variable to `.env` does not automatically inject it into a container.
 | Concern | Configuration | What to check |
 |---|---|---|
 | Database | `DATABASE_URL` | Migrations use the owner; API/engine use the least-privilege `sagat_app` role |
-| Identity | `SAGAT_OIDC_ISSUER`, `SAGAT_OIDC_AUDIENCE`, `SAGAT_OIDC_JWKS_URI`, `SAGAT_OIDC_TENANT_CLAIM` | API and engine must trust the same provider and tenant claim |
+| Identity | `SAGAT_OIDC_ISSUER`, `SAGAT_OIDC_AUDIENCE`, `SAGAT_OIDC_JWKS_URI`, `SAGAT_OIDC_TENANT_CLAIM`, optional `SAGAT_OIDC_TENANT_ISSUERS` | API and engine must trust the same providers and tenant claim |
 | Development mode | `SAGAT_ENV=dev` | Required by `seed-dev` and `dev-idp`; never use the development issuer in production |
 | Secret encryption | `SAGAT_SECRETS_KEYS` | Same persistent key ring on API and engine; format `key-id:base64` |
 | Script artifacts | `SAGAT_SCRIPT_SIGNING_KEY` | Persistent Ed25519 signing key on every control-plane replica |

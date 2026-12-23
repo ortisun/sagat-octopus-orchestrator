@@ -152,6 +152,36 @@ SAGAT_PROVISION_TENANT=acme SAGAT_PROVISION_ADMIN=alice@example.com control-plan
   tenant claim (`SAGAT_OIDC_TENANT_CLAIM`, default `tenant`) equals the slug.
 - The administrator's subject is not written to the process log.
 
+### Trust an issuer for one tenant
+
+An identity provider that gives each tenant an issuer of its own, as Hodor does, writes no claim that names the tenant.
+List those issuers in `SAGAT_OIDC_TENANT_ISSUERS`, beside the deployment issuer:
+
+```sh
+SAGAT_OIDC_TENANT_ISSUERS='[{"issuer":"https://id.example.com/t/acme","jwksUri":"https://id.example.com/t/acme/<key set path>","tenant":"acme"}]'
+```
+
+With Helm, fill `oidc.tenantIssuers`. Copy both addresses from the provider's discovery document.
+
+1. Give the API and the engine **the same list**, then restart them. A process without an entry answers that issuer's
+   tokens with `401`.
+2. Let both reach every `jwksUri`, through the network policy too.
+3. Have the issuer put `SAGAT_OIDC_AUDIENCE` in the `aud` of its tokens.
+4. Give the token's `sub` a membership in the tenant. Trusting an issuer grants no role.
+
+What to know before you add one:
+
+- **The tenant comes from this list.** A `tenant` claim in such a token is ignored.
+- **The issuer can sign in as any member of its tenant**, administrators included, because it chooses the `sub`. It can
+  reach no other tenant.
+- Its tokens need the JOSE `typ` `at+jwt`. A token with `act` (someone acting for the subject) or `cnf` (bound to a key)
+  is refused, because this API records no second actor and asks for no proof of the key.
+- At most 64 entries, each issuer once and never the deployment issuer. A wrong list stops the process at start with exit
+  code 2.
+- To withdraw trust, remove the entry and restart every API and engine process. Until then its tokens work.
+
+The reasons are in [Architecture decision 0158](../adr/ADR-0158-the-operator-may-trust-an-issuer-for-exactly-one-tenant.md).
+
 ## 4. Health and diagnosis
 
 | Probe | Meaning | Use for |
@@ -181,6 +211,7 @@ logs for that value to follow one request.
 |---|---|---|
 | `/v1/ready` is `503`, `/v1/health` is `200` | PostgreSQL unreachable, or schema not migrated | Check the database; run `migrate`. Do not restart the API for this |
 | All requests `401` with `UNAUTHENTICATED` | Wrong `SAGAT_OIDC_ISSUER`/`AUDIENCE`, expired or too-old token (`iat` older than the maximum lifetime, 1 h) or the provider rotated keys | Compare the token's `iss`/`aud`/`kid`; check `jwks_refresh_total{outcome}` |
+| `401` for the tokens of one tenant's own issuer | The entry is missing from this process, `iss` differs by a character (a trailing slash counts), or the `sub` has no membership | `auth_failures_total{reason}`: `unknown_key` or `issuer` is the list, `token_type` or `unsupported_claim` is the kind of token. With none of them rising, look at the membership |
 | `401` only for tokens with a new `kid` | JWKS not refreshed yet | Refresh is rate-limited and stale keys keep serving; wait one refresh interval, check `outcome="error"` |
 | Authenticated user gets `404` for a tenant's resource | Resource belongs to another tenant, or does not exist (deliberately the same answer) | Look for `access.denied.cross_tenant` audit rows in the caller's tenant |
 | `429 RATE_LIMITED` | The tenant exceeded `SAGAT_RATE_LIMIT_RPS`/`BURST` (`scope="tenant"`), or one token subject exceeded `SAGAT_SUBJECT_RATE_LIMIT_RPS`/`BURST` (`scope="subject"`, default 20 req/s, burst 40, charged before any database lookup) | The response carries `Retry-After` and `retryable: true`; clients should honour it. A burst of `scope="subject"` from an unknown or non-member subject is a probe or a misconfigured client, not a reason to raise limits. Check `http_rate_limited_total{scope}` before raising anything |

@@ -279,6 +279,13 @@ A start refused `409` because its business id is held (`BUSINESS_ID_IN_USE`, `BU
 decision of a schedule that finds its id held, write the audit action `business_id.conflict` with that closed reason
 and never the id ([reading the refusals](../runbooks/business-ids.md#5-reading-the-refusals)).
 
+## Issuers trusted for one tenant each (feature 013, Architecture decision 0158)
+
+`SAGAT_OIDC_TENANT_ISSUERS`, Helm `oidc.tenantIssuers`, lists issuers beside the deployment issuer, each bound to one
+tenant. The tenant of their tokens comes from the list, never from a claim. Unset, nothing changes. The API and the engine
+need the same list; a 0.2.x process ignores it and refuses those tokens. See
+[the control plane runbook](../runbooks/control-plane.md#trust-an-issuer-for-one-tenant).
+
 ## Audit: new actions
 
 A consumer of the audit trail that lists the actions it knows meets these new ones: `run.input_refused`,

@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-23 — Issuers trusted for one tenant each
+
+The project One needs Hodor's workload tokens to be accepted here. Hodor has one issuer per tenant and writes no tenant
+claim. The owner was asked whether to fix it in this repository by accepting several issuers, each bound to one tenant.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-23-1 | "Pode corrigir": the API and the engine may accept several issuers, each bound to one tenant. The question did not mention that this narrows rules 4 and 10 of Architecture decision 0140 | owner | Built | [Architecture decision 0158](../adr/ADR-0158-the-operator-may-trust-an-issuer-for-exactly-one-tenant.md) |
+| Owner decision 2026-12-23-2 | "Sim aceito": Architecture decision 0158 is accepted. The question said that it makes an exception to Architecture decision 0140 for programs only, and that a listed issuer can act as any member of its tenant, administrators included | owner | Built | [Architecture decision 0158](../adr/ADR-0158-the-operator-may-trust-an-issuer-for-exactly-one-tenant.md) |
+
 ## 2026-12-19 — A rollback from 0.3.0 may lose four things
 
 The downs of the migrations added after 0.2.0 refuse while rows exist that the older schema cannot hold. A test

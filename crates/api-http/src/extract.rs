@@ -91,7 +91,7 @@ pub async fn authenticate_bearer_with<St: Core>(
     // lookups, and a holder of a valid token who is not a member (or names an unknown tenant)
     // would otherwise get them for free, without ever reaching the tenant budget below. Only a
     // token that verified is charged, so an anonymous flood cannot spend anyone's budget.
-    if let Err(retry_after) = budgets.subject.check(claims.subject.clone()) {
+    if let Err(retry_after) = budgets.subject.check(claims.budget_key()) {
         metrics::counter!("http_rate_limited_total", "scope" => subject_scope).increment(1);
         return Err(ApiError::rate_limited(retry_after));
     }

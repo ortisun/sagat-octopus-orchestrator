@@ -1,6 +1,28 @@
 //! Authentication settings.
 
+use std::collections::HashSet;
 use std::time::Duration;
+
+use sagat_domain::identity::Slug;
+use serde::Deserialize;
+
+/// The most tenant issuers one deployment may trust. Each one holds a key cache and an HTTP client.
+pub const MAX_TENANT_ISSUERS: usize = 64;
+const MAX_URL_BYTES: usize = 2048;
+
+/// An issuer the operator trusts for exactly one tenant, beside the deployment issuer (Architecture decision 0158).
+///
+/// The tenant of its tokens is the one named here. No claim of a token can choose another.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TenantIssuer {
+    /// Exact `iss` its tokens carry.
+    pub issuer: String,
+    /// Where it publishes its signing keys.
+    pub jwks_uri: String,
+    /// Slug of the only tenant its tokens can name.
+    pub tenant: String,
+}
 
 /// How tokens are verified. Every field has a safe default except the three identifiers.
 #[derive(Debug, Clone)]
@@ -38,6 +60,8 @@ pub struct AuthConfig {
     pub jwks_min_refresh_interval: Duration,
     /// Allow a plain-`http` `jwks_uri`. For local development and tests only.
     pub allow_insecure_jwks_http: bool,
+    /// Issuers trusted for one tenant each. Empty by default: only `issuer` is trusted.
+    pub tenant_issuers: Vec<TenantIssuer>,
 }
 
 impl AuthConfig {
@@ -59,6 +83,63 @@ impl AuthConfig {
             jwks_max_stale: Duration::from_secs(900),
             jwks_min_refresh_interval: Duration::from_secs(30),
             allow_insecure_jwks_http: false,
+            tenant_issuers: Vec::new(),
         }
     }
+
+    /// Checks the tenant issuers against each other and against the deployment issuer.
+    ///
+    /// # Errors
+    /// A static reason, without configuration values.
+    pub fn check_tenant_issuers(&self) -> Result<(), &'static str> {
+        if self.tenant_issuers.len() > MAX_TENANT_ISSUERS {
+            return Err("at most 64 tenant issuers are allowed");
+        }
+        let mut seen = HashSet::from([self.issuer.as_str()]);
+        for item in &self.tenant_issuers {
+            if Slug::parse(&item.tenant).is_err() {
+                return Err("a tenant issuer must name a tenant by its slug");
+            }
+            for url in [&item.issuer, &item.jwks_uri] {
+                check_url(url, self.allow_insecure_jwks_http)?;
+            }
+            if !seen.insert(&item.issuer) {
+                return Err(
+                    "a tenant issuer must differ from the deployment issuer and from every other one",
+                );
+            }
+        }
+        Ok(())
+    }
+
+    /// The settings that verify the tokens of one tenant issuer. The audience, the clock and the key cache rules are
+    /// the deployment's; the token type is always an access token's, so that an ID token is refused.
+    pub(super) fn for_tenant_issuer(&self, item: &TenantIssuer) -> Self {
+        Self {
+            issuer: item.issuer.clone(),
+            jwks_uri: item.jwks_uri.clone(),
+            required_token_type: Some("at+jwt".to_owned()),
+            tenant_issuers: Vec::new(),
+            ..self.clone()
+        }
+    }
+}
+
+fn check_url(url: &str, allow_http: bool) -> Result<(), &'static str> {
+    const REASON: &str = "a tenant issuer needs HTTPS URLs without credentials, query or fragment";
+    if url.len() > MAX_URL_BYTES {
+        return Err(REASON);
+    }
+    let parsed = reqwest::Url::parse(url).map_err(|_| REASON)?;
+    let scheme_ok = parsed.scheme() == "https" || (allow_http && parsed.scheme() == "http");
+    if !scheme_ok
+        || parsed.host_str().is_none()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err(REASON);
+    }
+    Ok(())
 }
