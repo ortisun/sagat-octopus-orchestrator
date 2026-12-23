@@ -21,6 +21,7 @@ claim. The owner was asked whether to fix it in this repository by accepting sev
 |---|---|---|---|---|
 | Owner decision 2026-12-23-1 | "Pode corrigir": the API and the engine may accept several issuers, each bound to one tenant. The question did not mention that this narrows rules 4 and 10 of Architecture decision 0140 | owner | Built | [Architecture decision 0158](../adr/ADR-0158-the-operator-may-trust-an-issuer-for-exactly-one-tenant.md) |
 | Owner decision 2026-12-23-2 | "Sim aceito": Architecture decision 0158 is accepted. The question said that it makes an exception to Architecture decision 0140 for programs only, and that a listed issuer can act as any member of its tenant, administrators included | owner | Built | [Architecture decision 0158](../adr/ADR-0158-the-operator-may-trust-an-issuer-for-exactly-one-tenant.md) |
+| Owner decision 2026-12-23-3 | "Vamos seguir até terminar", in answer to a message that recommended accepting them and asked to merge: rules 8 and 9 of Architecture decision 0158, added after its acceptance, and two consequences are accepted. A caller without a valid token can find out whether an issuer is listed, and programs without a membership can make the members that use the same issuer wait | owner | Built | [Architecture decision 0158](../adr/ADR-0158-the-operator-may-trust-an-issuer-for-exactly-one-tenant.md) |
 
 ## 2026-12-19 — A rollback from 0.3.0 may lose four things
 

@@ -9,7 +9,7 @@ date: 2026-12-23
 
 # Architecture decision 0158: The operator may trust an issuer for exactly one tenant; its tokens name a subject and never a tenant
 
-Decided by: owner (Owner decision 2026-12-23-2). Drafted by an agent after Owner decision 2026-12-23-1, which asked for the capability.
+Decided by: owner (Owner decisions 2026-12-23-2 and 2026-12-23-3). Drafted by an agent after Owner decision 2026-12-23-1, which asked for the capability.
 Supersedes: nothing. It narrows two rules of [Architecture decision 0140](ADR-0140-the-control-plane-brokers-federated-sign-in-and-issues-short-lived-platform-tokens-the-tenant-comes-from-the-connection.md): rule 4, which refuses every issuer but the deployment's and the platform's, and rule 10, by which the engine verifies the deployment issuer only.
 Enforced by: `tests/contract/platform-foundation/tenant_issuers.rs`, `tests/e2e/platform-foundation/tenant_issuers.rs`, and `tenant_issuers_are_off_unless_every_one_is_well_formed` in `apps/control-plane/tests/config.rs`.
 
