@@ -195,6 +195,31 @@ In the order a team evaluating it would notice:
     rolling upgrade, no second region.
 10. **No public documentation site, and no managed service.**
 
+## Measuring the performance target
+
+The [engineering target](roadmap.md#performance-target) is unverified.
+Compare Sagat separately with Temporal, Windmill and DBOS for each equivalent workload.
+Start with the chain of three activities and the parallel fan-out in
+[design 051](../specs/051-competitive-benchmark/design.md).
+
+The following method is proposed for the comparison. Use the same hardware limits,
+input data, history, latency bounds, security controls, transaction boundaries and durability settings.
+Count a completed workflow with the expected outcome once, including the cost of retries.
+
+| Measure | Proposed comparison for each workload and competitor |
+|---|---|
+| Sustained throughput | Aim for at least 2× the competitor's maximum sustainable rate of equivalent workflows per second. |
+| CPU per operation | At a common rate both products sustain, aim for at least 50% fewer CPU-seconds per completed workflow. |
+| Memory per operation | At that same rate, integrate memory usage over time and divide by completed workflows. Aim for at least 50% fewer GiB-seconds per workflow. |
+
+Include workers, services and the database. Report CPU and memory separately.
+Also report peak memory, database log bytes, tail latency, failures and crash recovery.
+Publish the configurations, raw results and reproduction command, including runs where Sagat misses the target.
+
+Design 051 measures peak memory. Measuring GiB-seconds requires samples throughout the run.
+The proposed method and the DBOS workload adapter still need design work.
+Leave results open where the operations differ or measurements are missing.
+
 ## Checking managed features on a self-hosted installation
 
 For each managed feature, record the provider’s documented behaviour, the infrastructure
@@ -251,6 +276,7 @@ ships something that moves a cell. The assessment of 2026-11-11 that preceded it
 
 | Date | Change |
 |---|---|
+| 2026-12-23 | Propose separate throughput, CPU and memory comparisons for each workload. |
 | 2026-12-23 | Describe how to verify managed capabilities on a self-hosted installation. |
 | 2026-12-23 | Include DBOS and link the open comparisons to the 1.0.0 criteria. |
 | 2026-12-11 | Written from the vendors' documentation and from the code on `develop`. |

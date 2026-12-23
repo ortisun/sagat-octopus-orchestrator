@@ -190,6 +190,18 @@ isolation and transaction boundaries.
 Each slice has a short specification, within the sizes of the standard, that the owner
 approves. The slice is what a train carries; the feature is closed when its last slice ships.
 
+## Performance target
+
+Aim for at least 2× the sustained throughput and 50% lower resource use per equivalent
+operation against each of Temporal, Windmill and DBOS.
+[Owner decision 2026-12-23-6](owner-decisions.md#2026-12-23--throughput-and-resource-use)
+sets an engineering goal. The [functional requirements for 1.0.0](#full-functional-parity-for-100)
+remain unchanged.
+
+The [benchmark design](../specs/051-competitive-benchmark/design.md) covers Sagat,
+Temporal and Windmill. Extending the comparison to DBOS and defining how to measure
+resource savings remain open. See the [proposed measurements](comparison.md#measuring-the-performance-target).
+
 ## How versions are numbered and cut
 
 Proposed by the release engineer and adopted with the plan (Owner decision 2026-12-12-1). The
@@ -315,6 +327,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-23 | Record the engineering target for throughput and resource use. |
 | 2026-12-23 | Include all editions and require self-hosted evidence for every capability. |
 | 2026-12-23 | Require full functional parity with all three products for 1.0.0. |
 | 2026-12-19 | The reorganisation of the project merged (#309). The last check to add is done (#325): every down of the 43 migrations added after 0.2.0 is run with data. The owner accepted the four losses of a rollback that the runbook names (Owner decision 2026-12-19-1). |

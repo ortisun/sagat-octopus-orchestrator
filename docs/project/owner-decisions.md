@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-23 — Throughput and resource use
+
+The owner chose option C as an engineering target.
+
+> Buscar pelo menos 2× a vazão e 50% menos consumo de recursos por operação equivalente.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-23-6 | "C". Aim for at least 2× the throughput and 50% lower resource use per equivalent operation against Temporal, Windmill and DBOS. Verify with reproducible benchmarks that preserve durability, security and transactional consistency. | owner | Target set | [Performance target](roadmap.md#performance-target) |
+
 ## 2026-12-23 — Editions covered by 1.0.0
 
 The owner chose option B on the scope of the comparison.
