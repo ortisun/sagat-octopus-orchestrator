@@ -10,7 +10,7 @@ use jsonwebtoken::jwk::{
     AlgorithmParameters, EllipticCurve, Jwk, JwkSet, KeyAlgorithm, KeyOperations, PublicKeyUse,
 };
 use jsonwebtoken::{Algorithm, DecodingKey};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Semaphore};
 
 use super::config::AuthConfig;
 
@@ -195,8 +195,25 @@ enum Lookup {
     Expired,
 }
 
+/// How many requests may wait for the keys of one tenant issuer, and of all of them together. A waiting request holds a
+/// slot of the whole process, so without a bound a provider that hangs would take the slots of every tenant. The
+/// second bound is a quarter of the slots a control plane has by default.
+const WAITING_PER_TENANT_ISSUER: usize = 16;
+pub(super) const WAITING_FOR_TENANT_ISSUERS: usize = 128;
+
+/// What a tenant issuer's key cache has and the deployment issuer's has not.
+struct TenantBounds {
+    /// Names the provider in the log.
+    tenant: String,
+    own: Semaphore,
+    /// Shared by every tenant issuer of the process: one provider often serves several tenants and fails for all.
+    all: Arc<Semaphore>,
+}
+
 struct Inner {
     fetcher: Arc<dyn JwksFetcher>,
+    /// `None` for the deployment issuer and for webhook senders.
+    tenant_bounds: Option<TenantBounds>,
     ttl: Duration,
     max_stale: Duration,
     min_refresh_interval: Duration,
@@ -238,6 +255,13 @@ impl Inner {
         state.last_attempt.is_none_or(|t| t.elapsed() >= interval)
     }
 
+    /// The tenant whose issuer this is, for the log. Empty for an issuer of the deployment.
+    fn provider(&self) -> &str {
+        self.tenant_bounds
+            .as_ref()
+            .map_or("", |bounds| &bounds.tenant)
+    }
+
     fn last_attempt_failed(&self) -> bool {
         self.state
             .read()
@@ -258,6 +282,7 @@ impl Inner {
                     // A 200 without a single usable key is an incident at the provider, never a
                     // policy: keep whatever good keys we have rather than locking everyone out.
                     tracing::warn!(
+                        tenant = self.provider(),
                         "key provider returned no usable signing keys; keeping the previous keys"
                     );
                     true
@@ -271,7 +296,7 @@ impl Inner {
             }
             Err(error) => {
                 metrics::counter!("jwks_refresh_total", "outcome" => "error").increment(1);
-                tracing::warn!(%error, "JWKS refresh failed");
+                tracing::warn!(%error, tenant = self.provider(), "JWKS refresh failed");
                 true
             }
         };
@@ -294,9 +319,34 @@ pub struct JwksCache {
 impl JwksCache {
     #[must_use]
     pub fn new(fetcher: Arc<dyn JwksFetcher>, config: &AuthConfig) -> Self {
+        Self::build(fetcher, config, None)
+    }
+
+    /// The cache of an issuer trusted for `tenant` only: few requests may wait for its keys, and those beyond the
+    /// bound hear at once that the keys are unavailable. `all` bounds the tenant issuers of the process together.
+    pub(super) fn for_tenant(
+        fetcher: Arc<dyn JwksFetcher>,
+        config: &AuthConfig,
+        tenant: String,
+        all: Arc<Semaphore>,
+    ) -> Self {
+        let bounds = TenantBounds {
+            tenant,
+            own: Semaphore::new(WAITING_PER_TENANT_ISSUER),
+            all,
+        };
+        Self::build(fetcher, config, Some(bounds))
+    }
+
+    fn build(
+        fetcher: Arc<dyn JwksFetcher>,
+        config: &AuthConfig,
+        tenant_bounds: Option<TenantBounds>,
+    ) -> Self {
         Self {
             inner: Arc::new(Inner {
                 fetcher,
+                tenant_bounds,
                 ttl: config.jwks_ttl,
                 max_stale: config.jwks_max_stale,
                 min_refresh_interval: config.jwks_min_refresh_interval,
@@ -345,6 +395,14 @@ impl JwksCache {
         if !self.inner.may_refresh() {
             return self.inner.last_attempt_failed();
         }
+        let _place = match &self.inner.tenant_bounds {
+            None => None,
+            Some(bounds) => match (bounds.own.try_acquire(), bounds.all.try_acquire()) {
+                (Ok(own), Ok(all)) => Some((own, all)),
+                // Nothing is known about the key: the caller answers "unavailable", which is retryable.
+                _ => return true,
+            },
+        };
         let guard = Arc::clone(&self.inner.refresh_gate).lock_owned().await;
         if !self.inner.may_refresh() {
             return self.inner.last_attempt_failed(); // the caller ahead just refreshed (or tried)

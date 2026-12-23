@@ -9,6 +9,7 @@ use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
+use sagat_application::error::AppError;
 use sagat_application::identity::{RequestContext, Session};
 use sagat_telemetry::TraceContext;
 use serde::de::DeserializeOwned;
@@ -95,7 +96,18 @@ pub async fn authenticate_bearer_with<St: Core>(
         metrics::counter!("http_rate_limited_total", "scope" => subject_scope).increment(1);
         return Err(ApiError::rate_limited(retry_after));
     }
-    let session = state.authenticate(&claims.tenant, &claims.subject).await?;
+    if let Err(retry_after) = state.verifier().may_look_up(&claims) {
+        metrics::counter!("http_rate_limited_total", "scope" => "tenant_issuer").increment(1);
+        return Err(ApiError::rate_limited(retry_after));
+    }
+    let session = state
+        .authenticate(&claims.tenant, &claims.subject)
+        .await
+        .inspect_err(|error| {
+            if matches!(error, AppError::Unauthenticated) {
+                state.verifier().was_a_stranger(&claims);
+            }
+        })?;
     // Budget per tenant, charged only to callers that proved who they are: an anonymous flood
     // cannot spend (or be blamed on) a tenant's budget.
     if let Err(retry_after) = budgets.tenant.check(session.principal.tenant_id()) {

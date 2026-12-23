@@ -11,7 +11,7 @@ date: 2026-12-23
 
 Decided by: owner (Owner decision 2026-12-23-2). Drafted by an agent after Owner decision 2026-12-23-1, which asked for the capability.
 Supersedes: nothing. It narrows two rules of [Architecture decision 0140](ADR-0140-the-control-plane-brokers-federated-sign-in-and-issues-short-lived-platform-tokens-the-tenant-comes-from-the-connection.md): rule 4, which refuses every issuer but the deployment's and the platform's, and rule 10, by which the engine verifies the deployment issuer only.
-Enforced by: `tests/contract/platform-foundation/tenant_issuers.rs`, `a_workload_of_a_tenants_own_issuer_reaches_that_tenant_and_no_other` in `tests/e2e/platform-foundation/us03.rs`, and `tenant_issuers_are_off_unless_every_one_is_well_formed` in `apps/control-plane/tests/config.rs`.
+Enforced by: `tests/contract/platform-foundation/tenant_issuers.rs`, `tests/e2e/platform-foundation/tenant_issuers.rs`, and `tenant_issuers_are_off_unless_every_one_is_well_formed` in `apps/control-plane/tests/config.rs`.
 
 ## Context
 
@@ -37,8 +37,12 @@ need a content security policy per provider. It is not built. Programs do not us
 5. A token with `act` or `cnf` MUST be refused until this API can record the actor or check the proof.
 6. The role MUST still come from the membership, read on every request.
 7. The request budget of a subject MUST be counted inside its tenant for these tokens.
-8. With no issuer listed, behaviour MUST NOT change.
-9. This is for programs. People keep signing in as Architecture decision 0140 says. Nothing in a token tells the two apart
+8. An issuer that hangs MUST NOT take the request slots of other tenants: at most 16 requests wait for its keys, and at
+   most 128 for those of all listed issuers together. The rest get `503` at once.
+9. An issuer whose tokens name too many subjects that are no member MUST be refused before the database is asked. The
+   budget is the default budget of a tenant.
+10. With no issuer listed, behaviour MUST NOT change.
+11. This is for programs. People keep signing in as Architecture decision 0140 says. Nothing in a token tells the two apart
    for every provider, so the rule is the operator's to keep and no test enforces it.
 
 ## Options considered
@@ -57,16 +61,23 @@ need a content security policy per provider. It is not built. Programs do not us
 - A program of any provider with one issuer per tenant works without a change to that provider.
 - An issuer can act as any member of its tenant, since it chooses the `sub`. The operator trusts it with that tenant and
   nothing else.
+- The audit trail names the subject and not the issuer. An action of `alice` signed in by the tenant's issuer looks like
+  one of `alice` signed in by the deployment issuer.
+- A caller without a valid token can find out whether an issuer is listed: a forged token of a listed issuer whose keys
+  cannot be read gets `503`, and one of an unlisted issuer gets `401`.
 - A withdrawn issuer works until every process restarts with the new list. An issued token keeps working until it expires,
   at most one hour, as for the deployment issuer.
 - Each issuer costs a key cache and an HTTP client in every process, hence the limit of 64. An installation with more
   tenants of this kind needs the list in the database, which is another decision.
 - An API and an engine with different lists disagree about who is signed in. Nothing detects this.
 - The way back is to remove the setting. No stored data depends on it.
-- When Architecture decision 0140 is built, its platform issuer must also be refused as an entry of this list.
+- When Architecture decision 0140 is built, its platform issuer must also be refused as an entry of this list, and the
+  tokens of a listed issuer must be refused a subject that starts with `federated:`, as rule 3 there asks of the
+  deployment issuer.
 
 ## Evidence
 
 The tests named above cover both directions of a cross-tenant attempt, a key identifier shared by two issuers, an ID token,
-another audience, delegated and key-bound tokens, and an issuer that is down. The behaviour of Hodor was read in its
+another audience, delegated and key-bound tokens, an issuer that is down, one that hangs, one that invents subjects, and a
+worker that registers with the engine. The behaviour of Hodor was read in its
 documentation at commit `250f9e1c`. No Hodor server took part in these tests.

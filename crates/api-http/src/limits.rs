@@ -215,6 +215,17 @@ impl<K: Eq + Hash> RateLimiter<K> {
         }
     }
 
+    /// Whether [`Self::check`] would pass for `key`, without taking a token.
+    ///
+    /// # Errors
+    /// The time after which a token will be available.
+    pub(crate) fn peek(&self, key: &K) -> Result<(), Duration> {
+        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        state.buckets.get(key).map_or(Ok(()), |bucket| {
+            take(&mut bucket.clone(), Instant::now(), self.config)
+        })
+    }
+
     /// Number of keys currently tracked (for tests and diagnostics).
     #[must_use]
     pub fn tracked_keys(&self) -> usize {

@@ -6,6 +6,8 @@ use std::time::Duration;
 use sagat_domain::identity::Slug;
 use serde::Deserialize;
 
+use crate::limits::RateLimitConfig;
+
 /// The most tenant issuers one deployment may trust. Each one holds a key cache and an HTTP client.
 pub const MAX_TENANT_ISSUERS: usize = 64;
 const MAX_URL_BYTES: usize = 2048;
@@ -62,6 +64,9 @@ pub struct AuthConfig {
     pub allow_insecure_jwks_http: bool,
     /// Issuers trusted for one tenant each. Empty by default: only `issuer` is trusted.
     pub tenant_issuers: Vec<TenantIssuer>,
+    /// How many tokens of one tenant issuer may name a subject that is no member of the tenant. Beyond it, that
+    /// issuer's tokens are refused before the database is asked.
+    pub tenant_issuer_strangers: RateLimitConfig,
 }
 
 impl AuthConfig {
@@ -84,6 +89,7 @@ impl AuthConfig {
             jwks_min_refresh_interval: Duration::from_secs(30),
             allow_insecure_jwks_http: false,
             tenant_issuers: Vec::new(),
+            tenant_issuer_strangers: RateLimitConfig::default(),
         }
     }
 

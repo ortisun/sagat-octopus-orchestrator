@@ -185,6 +185,7 @@ async fn the_same_subject_of_two_issuers_does_not_share_a_budget() {
     let mut keys = Vec::new();
     for token in [
         w.deployment.token("same", "acme").build(),
+        w.deployment.token("acme\u{1f}same", "acme").build(),
         workload(&w.acme, ACME).claim("sub", json!("same")).build(),
         workload(&w.globex, GLOBEX)
             .claim("sub", json!("same"))
@@ -194,7 +195,7 @@ async fn the_same_subject_of_two_issuers_does_not_share_a_budget() {
     }
     keys.sort();
     keys.dedup();
-    assert_eq!(keys.len(), 3, "{keys:?}");
+    assert_eq!(keys.len(), 4, "{keys:?}");
 }
 
 #[tokio::test]

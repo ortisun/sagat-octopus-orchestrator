@@ -5,16 +5,18 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jsonwebtoken::errors::ErrorKind;
 use jsonwebtoken::{Algorithm, Validation, decode, decode_header};
 use serde::Deserialize;
+use tokio::sync::Semaphore;
 
 use super::config::AuthConfig;
-use super::jwks::{HttpJwksFetcher, JwksCache, JwksError, JwksFetcher};
+use super::jwks::{HttpJwksFetcher, JwksCache, JwksError, JwksFetcher, WAITING_FOR_TENANT_ISSUERS};
+use crate::limits::RateLimiter;
 
 /// Tokens larger than this are rejected before any parsing.
 const MAX_TOKEN_BYTES: usize = 8 * 1024;
@@ -87,8 +89,8 @@ pub struct VerifiedClaims {
     /// When the token expires, in seconds since the Unix epoch. A connection that outlives one
     /// request (a stream) must not outlive the token that opened it.
     pub expires_at: u64,
-    /// Whether an issuer trusted for one tenant only signed the token.
-    pub from_tenant_issuer: bool,
+    /// The issuer that signed the token, when it is one trusted for a single tenant.
+    pub tenant_issuer: Option<String>,
 }
 
 impl VerifiedClaims {
@@ -96,9 +98,12 @@ impl VerifiedClaims {
     /// one tenant's issuer cannot spend the budget of a subject of another tenant by repeating its name.
     #[must_use]
     pub fn budget_key(&self) -> String {
-        if self.from_tenant_issuer {
+        if self.tenant_issuer.is_some() {
             // A slug never holds this separator, so two tenants can never build the same key.
             format!("{}\u{1f}{}", self.tenant, self.subject)
+        } else if self.subject.contains('\u{1f}') {
+            // No member has such a subject. It gets a key that no tenant issuer's subject can have.
+            format!("\u{1f}{}", self.subject)
         } else {
             self.subject.clone()
         }
@@ -126,6 +131,9 @@ struct UnverifiedIssuer {
 struct TenantVerifier {
     verifier: TokenVerifier,
     tenant: String,
+    /// What this issuer spends on subjects that are no member. The budget per subject cannot bound them: the issuer
+    /// chooses the subjects, and each new one brings a new budget.
+    strangers: RateLimiter<()>,
 }
 
 /// Verifies the access tokens of the deployment issuer, and of the issuers trusted for one tenant each.
@@ -159,6 +167,10 @@ impl TokenVerifier {
     /// `config` lists: [`TokenVerifier::from_config`] builds those.
     #[must_use]
     pub fn new(fetcher: Arc<dyn JwksFetcher>, config: &AuthConfig) -> Self {
+        Self::with_cache(JwksCache::new(fetcher, config), config)
+    }
+
+    fn with_cache(cache: JwksCache, config: &AuthConfig) -> Self {
         let mut base = Validation::new(Algorithm::ES256);
         base.set_issuer(&[&config.issuer]);
         base.set_audience(&[&config.audience]);
@@ -168,7 +180,7 @@ impl TokenVerifier {
         base.leeway = config.leeway.as_secs();
         Self {
             tenant_issuers: HashMap::new(),
-            cache: JwksCache::new(fetcher, config),
+            cache,
             base,
             issuer: config.issuer.clone(),
             // Trimmed because the value usually comes from a mounted file that ends in a newline;
@@ -191,11 +203,19 @@ impl TokenVerifier {
     /// [`JwksError::Unavailable`] when a key URL is not allowed or an HTTP client cannot be built.
     pub fn from_config(config: &AuthConfig) -> Result<Self, JwksError> {
         let mut verifier = Self::new(Arc::new(HttpJwksFetcher::new(config)?), config);
+        let waiting = Arc::new(Semaphore::new(WAITING_FOR_TENANT_ISSUERS));
         for item in &config.tenant_issuers {
             let own = config.for_tenant_issuer(item);
+            let cache = JwksCache::for_tenant(
+                Arc::new(HttpJwksFetcher::new(&own)?),
+                &own,
+                item.tenant.clone(),
+                Arc::clone(&waiting),
+            );
             let trusted = TenantVerifier {
-                verifier: Self::new(Arc::new(HttpJwksFetcher::new(&own)?), &own),
+                verifier: Self::with_cache(cache, &own),
                 tenant: item.tenant.clone(),
+                strangers: RateLimiter::from_valid(config.tenant_issuer_strangers),
             };
             verifier.tenant_issuers.insert(item.issuer.clone(), trusted);
         }
@@ -207,16 +227,20 @@ impl TokenVerifier {
     /// # Errors
     /// See [`AuthError`]. All variants except [`AuthError::Unavailable`] mean "not authenticated".
     pub async fn verify(&self, token: &str) -> Result<VerifiedClaims, AuthError> {
-        let (claims, tenant, from_tenant_issuer) = match self.tenant_issuer_of(token) {
+        let (claims, tenant, tenant_issuer) = match self.tenant_issuer_of(token) {
             Some(trusted) => {
                 let claims = trusted.verifier.verify_claims(token).await?;
                 refuse_unsupported(&claims)?;
-                (claims, trusted.tenant.clone(), true)
+                (
+                    claims,
+                    trusted.tenant.clone(),
+                    Some(trusted.verifier.issuer.clone()),
+                )
             }
             None => {
                 let claims = self.verify_claims(token).await?;
                 let tenant = self.tenant_of(&claims)?;
-                (claims, tenant, false)
+                (claims, tenant, None)
             }
         };
         Ok(VerifiedClaims {
@@ -227,8 +251,32 @@ impl TokenVerifier {
             expires_at: claims
                 .exp
                 .ok_or(AuthError::Invalid(InvalidReason::MissingClaim))?,
-            from_tenant_issuer,
+            tenant_issuer,
         })
+    }
+
+    /// Whether the database may be asked who the caller is. Always, except for an issuer trusted for one tenant that
+    /// named too many subjects that are no member of it.
+    ///
+    /// # Errors
+    /// How long to wait.
+    pub(crate) fn may_look_up(&self, claims: &VerifiedClaims) -> Result<(), Duration> {
+        self.strangers_of(claims)
+            .map_or(Ok(()), |strangers| strangers.peek(&()))
+    }
+
+    /// Records that the caller turned out to be no member.
+    pub(crate) fn was_a_stranger(&self, claims: &VerifiedClaims) {
+        if let Some(strangers) = self.strangers_of(claims) {
+            let _ = strangers.check(());
+        }
+    }
+
+    fn strangers_of(&self, claims: &VerifiedClaims) -> Option<&RateLimiter<()>> {
+        let issuer = claims.tenant_issuer.as_ref()?;
+        self.tenant_issuers
+            .get(issuer)
+            .map(|trusted| &trusted.strangers)
     }
 
     /// Verify an external webhook sender without treating it as a platform member.
