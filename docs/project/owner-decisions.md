@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-23 — Editions covered by 1.0.0
+
+The owner chose option B on the scope of the comparison.
+
+> Todas as funcionalidades, incluindo Enterprise e Cloud, disponibilizadas também em instalação própria.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-23-5 | "B". All features of Temporal, Windmill and DBOS, across free, open-source, Enterprise and Cloud offerings, must also be available in self-hosted Sagat by 1.0.0. | owner | Decided | [Release criteria](roadmap.md#full-functional-parity-for-100) |
+
 ## 2026-12-23 — Full functional parity for 1.0.0
 
 The owner chose between planning parity across releases, requiring it for 1.0.0 and

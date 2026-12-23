@@ -137,9 +137,16 @@ The release stays open while any required capability is missing or unverified.
 A planned date or the end of the 0.9 series cannot close that gap.
 See [Owner decision 2026-12-23-4](owner-decisions.md#2026-12-23--full-functional-parity-for-100).
 
-For each reference product, record the version, edition and date used for comparison.
+All editions count, including free, open-source, Enterprise and Cloud offerings.
+Every capability must also work in a self-hosted Sagat installation.
+See [Owner decision 2026-12-23-5](owner-decisions.md#2026-12-23--editions-covered-by-100).
+
+Record the source, edition and version for each capability. For a continuously updated
+service, record the date and the documented behaviour observed on that date.
 Map each capability to what a user can do in Sagat, the specification and a reproducible
-test on the release candidate. Include failure and recovery where the outcome can change.
+test on a self-hosted release candidate. Include failure and recovery where the outcome can change.
+For a managed feature, document what the provider automates and how the operator obtains
+the same result. A test run only on the provider’s service leaves that capability open.
 A design, a prototype or a disabled preview leaves the capability open.
 
 The comparison must cover at least these cases.
@@ -173,7 +180,7 @@ assigned release. The following groups need a capability-by-capability check.
 - The [DBOS comparison](comparison.md#dbos-workflows). Identify the specifications
   needed for each gap before assigning it to a release.
 
-The owner still decides the reference versions and editions, how to handle later
+The owner still decides the reference versions, comparison dates, treatment of later
 upstream changes and any proposed scope exception. A gap stays open until resolved.
 The [principles](../architecture/principles.md) still govern specification approval,
 isolation and transaction boundaries.
@@ -282,7 +289,7 @@ repairs that need the owner's own hands are marked so in "What waits on the owne
 
 ## What waits on the owner
 
-For 1.0.0, choose the reference versions and editions of Temporal, Windmill and DBOS.
+For 1.0.0, choose the reference versions and comparison dates for Temporal, Windmill and DBOS.
 Decide how to handle capabilities added after that comparison. The release date remains
 open until the scope and the work to prove it are known.
 
@@ -308,6 +315,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-23 | Include all editions and require self-hosted evidence for every capability. |
 | 2026-12-23 | Require full functional parity with all three products for 1.0.0. |
 | 2026-12-19 | The reorganisation of the project merged (#309). The last check to add is done (#325): every down of the 43 migrations added after 0.2.0 is run with data. The owner accepted the four losses of a rollback that the runbook names (Owner decision 2026-12-19-1). |
 | 2026-12-16 | The mixed-fleet check is done (#323): the five SDKs of 0.2.0 pass its 60 scenarios against the current server. One check to add is left, the down migrations with data. |

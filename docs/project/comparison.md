@@ -9,8 +9,9 @@ summary: "How Sagat compares with Temporal, Windmill and DBOS, and what remains 
 # Sagat compared with Temporal, Windmill and DBOS
 
 [Release 1.0.0](roadmap.md#full-functional-parity-for-100) requires full functional parity
-with all three products. The tables cover known gaps. The inventory of versions, editions
-and capabilities is still incomplete.
+with all three products across all editions, including Enterprise and Cloud.
+Every capability must be available in self-hosted Sagat. The tables cover known gaps.
+The inventory of capabilities by edition and version is still incomplete.
 
 The facts about Temporal and Windmill were read from their own documentation, changelogs and
 security advisories on 2026-12-11. Maturity labels and prices change: open the linked page
@@ -194,6 +195,18 @@ In the order a team evaluating it would notice:
     rolling upgrade, no second region.
 10. **No public documentation site, and no managed service.**
 
+## Checking managed features on a self-hosted installation
+
+For each managed feature, record the provider’s documented behaviour, the infrastructure
+the operator must supply and the result of the equivalent test on Sagat.
+These examples describe evidence still needed for the comparison.
+
+| Capability | Evidence from a self-hosted installation |
+|---|---|
+| Identity and access | Revoke group membership and verify that the affected user loses access without affecting another tenant. |
+| Audit export | Export authorised events to an operator-controlled destination and verify that protected values stay hidden. |
+| Regional recovery | Interrupt the primary region, verify that only one writer can commit and measure recovery time and lost work. |
+
 ## DBOS workflows
 
 The [DBOS library](https://docs.dbos.dev/architecture) runs in the application.
@@ -238,5 +251,6 @@ ships something that moves a cell. The assessment of 2026-11-11 that preceded it
 
 | Date | Change |
 |---|---|
+| 2026-12-23 | Describe how to verify managed capabilities on a self-hosted installation. |
 | 2026-12-23 | Include DBOS and link the open comparisons to the 1.0.0 criteria. |
 | 2026-12-11 | Written from the vendors' documentation and from the code on `develop`. |
