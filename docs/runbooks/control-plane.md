@@ -152,6 +152,36 @@ SAGAT_PROVISION_TENANT=acme SAGAT_PROVISION_ADMIN=alice@example.com control-plan
   tenant claim (`SAGAT_OIDC_TENANT_CLAIM`, default `tenant`) equals the slug.
 - The administrator's subject is not written to the process log.
 
+### Trust an issuer for one tenant
+
+An identity provider that gives each tenant an issuer of its own, as Hodor does, writes no claim that names the tenant.
+List those issuers in `SAGAT_OIDC_TENANT_ISSUERS`, beside the deployment issuer:
+
+```sh
+SAGAT_OIDC_TENANT_ISSUERS='[{"issuer":"https://id.example.com/t/acme","jwksUri":"https://id.example.com/t/acme/<key set path>","tenant":"acme"}]'
+```
+
+With Helm, fill `oidc.tenantIssuers`. Copy both addresses from the provider's discovery document.
+
+1. Give the API and the engine **the same list**, then restart them. A process without an entry answers that issuer's
+   tokens with `401`.
+2. Let both reach every `jwksUri`, through the network policy too.
+3. Have the issuer put `SAGAT_OIDC_AUDIENCE` in the `aud` of its tokens.
+4. Give the token's `sub` a membership in the tenant. Trusting an issuer grants no role.
+
+What to know before you add one:
+
+- **The tenant comes from this list.** A `tenant` claim in such a token is ignored.
+- **The issuer can sign in as any member of its tenant**, administrators included, because it chooses the `sub`. It can
+  reach no other tenant.
+- Its tokens need the JOSE `typ` `at+jwt`. A token with `act` (someone acting for the subject) or `cnf` (bound to a key)
+  is refused, because this API records no second actor and asks for no proof of the key.
+- At most 64 entries, each issuer once and never the deployment issuer. A wrong list stops the process at start with exit
+  code 2.
+- To withdraw trust, remove the entry and restart every API and engine process. Until then its tokens work.
+
+The reasons are in [Architecture decision 0158](../adr/ADR-0158-the-operator-may-trust-an-issuer-for-exactly-one-tenant.md).
+
 ## 4. Health and diagnosis
 
 | Probe | Meaning | Use for |
@@ -181,9 +211,11 @@ logs for that value to follow one request.
 |---|---|---|
 | `/v1/ready` is `503`, `/v1/health` is `200` | PostgreSQL unreachable, or schema not migrated | Check the database; run `migrate`. Do not restart the API for this |
 | All requests `401` with `UNAUTHENTICATED` | Wrong `SAGAT_OIDC_ISSUER`/`AUDIENCE`, expired or too-old token (`iat` older than the maximum lifetime, 1 h) or the provider rotated keys | Compare the token's `iss`/`aud`/`kid`; check `jwks_refresh_total{outcome}` |
+| `401` for the tokens of one tenant's own issuer | The entry is missing from this process, `iss` differs by a character (a trailing slash counts), or the `sub` has no membership | `auth_failures_total{reason}`: `unknown_key` or `issuer` is the list, `token_type` or `unsupported_claim` is the kind of token. With none of them rising, look at the membership |
+| `503` only for the tokens of one tenant's own issuer | Its `jwksUri` cannot be read, or hangs. At most 16 requests wait for one issuer, and a quarter of `SAGAT_MAX_IN_FLIGHT` for all; the rest are refused at once | The log line `JWKS refresh failed` names the tenant in `tenant` (empty for the deployment issuer). Test the address from inside the pod, then the network policy. With no such line for this tenant, the issuers of others hold the places: fix those |
 | `401` only for tokens with a new `kid` | JWKS not refreshed yet | Refresh is rate-limited and stale keys keep serving; wait one refresh interval, check `outcome="error"` |
 | Authenticated user gets `404` for a tenant's resource | Resource belongs to another tenant, or does not exist (deliberately the same answer) | Look for `access.denied.cross_tenant` audit rows in the caller's tenant |
-| `429 RATE_LIMITED` | The tenant exceeded `SAGAT_RATE_LIMIT_RPS`/`BURST` (`scope="tenant"`), or one token subject exceeded `SAGAT_SUBJECT_RATE_LIMIT_RPS`/`BURST` (`scope="subject"`, default 20 req/s, burst 40, charged before any database lookup) | The response carries `Retry-After` and `retryable: true`; clients should honour it. A burst of `scope="subject"` from an unknown or non-member subject is a probe or a misconfigured client, not a reason to raise limits. Check `http_rate_limited_total{scope}` before raising anything |
+| `429 RATE_LIMITED` | The tenant exceeded `SAGAT_RATE_LIMIT_RPS`/`BURST` (`scope="tenant"`), or one token subject exceeded `SAGAT_SUBJECT_RATE_LIMIT_RPS`/`BURST` (`scope="subject"`, default 20 req/s, burst 40, charged before any database lookup), or one tenant's own issuer named too many subjects without a membership (`scope="tenant_issuer"`, 100 a second, burst 200; its members are refused too until it refills) | The response carries `Retry-After` and `retryable: true`; clients should honour it. A burst of `scope="subject"` from an unknown or non-member subject is a probe or a misconfigured client, not a reason to raise limits. Check `http_rate_limited_total{scope}` before raising anything |
 | `503` `UNAVAILABLE` on API routes, `/v1/ready` fine | Load shedding: more than `SAGAT_MAX_IN_FLIGHT` requests at once (the response carries `Retry-After`) | `http_load_shed_total`, `db_pool_connections{state="in_use"}`; scale out or raise the pool |
 | `429` right after authenticating, with `http_tenant_concurrency_rejected_total` rising | One tenant already has `SAGAT_MAX_IN_FLIGHT_PER_TENANT` requests in flight (default a quarter of `SAGAT_MAX_IN_FLIGHT`, at least 1): slow or stalled uploads, or slow handlers. The other tenants are unaffected by design | Find the tenant's clients holding requests open; the stalled ones end by themselves after `SAGAT_BODY_IDLE_TIMEOUT_SECS`. Raise the cap only if the tenant's real concurrency needs it |
 | `408` | The request exceeded `SAGAT_REQUEST_TIMEOUT_SECS`, or its body stopped arriving for `SAGAT_BODY_IDLE_TIMEOUT_SECS` (default 5 s between pieces of the body) | Slow database or client; check `http_request_duration_seconds`. A client that trickles one byte at a time is bounded only by the request timeout |
@@ -232,7 +264,7 @@ even when nothing scrapes it (the recorder only expires series while rendering).
 | `audit_denials_total{outcome}` | counter | `dropped` or `failed` means cross-tenant attempts were not recorded |
 | `audit_write_failures_total{action}` | counter | an audit record written after its refusal rolled back (today `business_id.conflict` of a person's start) was lost; the caller still got the refusal (Decision 2221) |
 | `access_denial_audits_total{outcome}` | counter | `failed` means a `403` / `PERMISSION_DENIED` was answered but its audit record was not written (the caller still got the refusal) |
-| `http_rate_limited_total{scope}` | counter | Throttling, by `tenant` or `subject` budget |
+| `http_rate_limited_total{scope}` | counter | Throttling, by `tenant` or `subject` budget, or `tenant_issuer`: an issuer trusted for one tenant named too many subjects that are no member |
 | `http_tenant_concurrency_rejected_total` | counter | A tenant hit its in-flight cap (stalled or slow requests) |
 | `http_load_shed_total` | counter | Overload |
 | `db_pool_connections{state}` | gauge | Pool saturation (`in_use` near `SAGAT_DB_MAX_CONNECTIONS`) |

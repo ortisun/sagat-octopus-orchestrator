@@ -9,6 +9,7 @@ use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
+use sagat_application::error::AppError;
 use sagat_application::identity::{RequestContext, Session};
 use sagat_telemetry::TraceContext;
 use serde::de::DeserializeOwned;
@@ -61,6 +62,7 @@ pub async fn authenticate_bearer<St: Core>(
             subject: state.subject_limiter(),
             tenant: state.tenant_limiter(),
             scope: ("subject", "tenant"),
+            waits_for_tenant_keys: true,
         },
     )
     .await
@@ -72,6 +74,8 @@ pub struct Budgets<'a> {
     pub subject: &'a RateLimiter<String>,
     pub tenant: &'a RateLimiter,
     pub scope: (&'static str, &'static str),
+    /// Whether a call may wait for the keys of a tenant issuer. Off for a class of calls with few places of its own.
+    pub waits_for_tenant_keys: bool,
 }
 
 /// [`authenticate_bearer`] charging `budgets` instead of the state's own: a class of calls that must never spend the
@@ -86,16 +90,31 @@ pub async fn authenticate_bearer_with<St: Core>(
     budgets: Budgets<'_>,
 ) -> Result<Authenticated, ApiError> {
     let (subject_scope, tenant_scope) = budgets.scope;
-    let claims = state.verifier().verify(token).await?;
+    let claims = state
+        .verifier()
+        .verify_with(token, budgets.waits_for_tenant_keys)
+        .await?;
+    // First, so that an issuer that invents subjects stops adding them to the table of budgets below.
+    if let Err(retry_after) = state.verifier().may_look_up(&claims) {
+        metrics::counter!("http_rate_limited_total", "scope" => "tenant_issuer").increment(1);
+        return Err(ApiError::rate_limited(retry_after));
+    }
     // Budget per verified subject, before the database is touched: `authenticate` costs two
     // lookups, and a holder of a valid token who is not a member (or names an unknown tenant)
     // would otherwise get them for free, without ever reaching the tenant budget below. Only a
     // token that verified is charged, so an anonymous flood cannot spend anyone's budget.
-    if let Err(retry_after) = budgets.subject.check(claims.subject.clone()) {
+    if let Err(retry_after) = budgets.subject.check(claims.budget_key()) {
         metrics::counter!("http_rate_limited_total", "scope" => subject_scope).increment(1);
         return Err(ApiError::rate_limited(retry_after));
     }
-    let session = state.authenticate(&claims.tenant, &claims.subject).await?;
+    let session = state
+        .authenticate(&claims.tenant, &claims.subject)
+        .await
+        .inspect_err(|error| {
+            if matches!(error, AppError::Unauthenticated) {
+                state.verifier().was_a_stranger(&claims);
+            }
+        })?;
     // Budget per tenant, charged only to callers that proved who they are: an anonymous flood
     // cannot spend (or be blamed on) a tenant's budget.
     if let Err(retry_after) = budgets.tenant.check(session.principal.tenant_id()) {

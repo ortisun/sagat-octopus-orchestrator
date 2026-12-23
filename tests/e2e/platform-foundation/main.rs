@@ -4,6 +4,7 @@
 #[path = "../../support/mod.rs"]
 mod support;
 
+mod tenant_issuers;
 mod us01;
 mod us02;
 mod us03;

@@ -35,6 +35,10 @@ oidc:
   audience: ""
   jwksUri: ""
   tenantClaim: tenant
+  # Issuers trusted for one tenant each, beside the issuer above. The tenant of their tokens is the one named here,
+  # never a claim. Each entry: {issuer: https://..., jwksUri: https://..., tenant: <slug>}. The network peers of the
+  # provider must let the API and the engine reach every jwksUri.
+  tenantIssuers: []
   # Development clusters may use the repository's HTTP-only dev IdP. The chart refuses this flag
   # outside `environment: dev`; shared environments must keep HTTPS verification.
   allowInsecureJwksHttp: false

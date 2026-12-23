@@ -16,7 +16,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::get;
 use sagat_api_grpc::{WorkerGrpc, serve as serve_grpc, worker_service};
-use sagat_api_http::{AppState, HttpJwksFetcher, TokenVerifier};
+use sagat_api_http::{AppState, TokenVerifier};
 use sagat_application::batch_executor::{BatchExecutor, ExecutorSettings};
 use sagat_application::blobs::BlobService;
 use sagat_application::clock::SystemClock;
@@ -90,8 +90,8 @@ pub async fn serve(
         ));
     }
     // Everything checkable without the database comes first.
-    let fetcher = HttpJwksFetcher::new(&engine.auth).map_err(|e| RunError::Auth(e.to_string()))?;
-    let verifier = TokenVerifier::new(Arc::new(fetcher), &engine.auth);
+    let verifier = TokenVerifier::from_config(&engine.auth, engine.grpc.max_in_flight)
+        .map_err(|e| RunError::Auth(e.to_string()))?;
     // The instance id names this replica's pools before they open, so that its connections, its step-log quota leases
     // and its step-log wait slots are attributable to it in `pg_stat_activity` (design 041, task T041-5).
     let instance = sagat_control_plane::registry::new_instance_id();

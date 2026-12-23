@@ -9,8 +9,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use sagat_api_http::{
-    AppState, ExecState, GovState, HttpJwksFetcher, HttpLimits, ServerConfig, TokenVerifier,
-    protect, router_with_governance_and_approvals,
+    AppState, ExecState, GovState, HttpLimits, ServerConfig, TokenVerifier, protect,
+    router_with_governance_and_approvals,
 };
 use sagat_application::bindings::BindingService;
 use sagat_application::clock::SystemClock;
@@ -608,8 +608,8 @@ pub async fn serve_with_admin(
         sagat_infra_ir::set_reset_reapply(true);
     }
     // Everything that can be checked without the database comes first.
-    let fetcher = HttpJwksFetcher::new(&serve.auth).map_err(|e| RunError::Auth(e.to_string()))?;
-    let verifier = TokenVerifier::new(Arc::new(fetcher), &serve.auth);
+    let verifier = TokenVerifier::from_config(&serve.auth, serve.limits.max_in_flight)
+        .map_err(|e| RunError::Auth(e.to_string()))?;
     if serve.migrate_on_start {
         run_migrations(&config.database).await?;
     }
