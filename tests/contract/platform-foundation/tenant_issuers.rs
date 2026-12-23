@@ -33,7 +33,7 @@ async fn world() -> World {
         trusted(ACME, &acme, "acme"),
         trusted(GLOBEX, &globex, "globex"),
     ];
-    let verifier = TokenVerifier::from_config(&config).expect("a verifier");
+    let verifier = TokenVerifier::from_config(&config, 512).expect("a verifier");
     World {
         deployment,
         acme,

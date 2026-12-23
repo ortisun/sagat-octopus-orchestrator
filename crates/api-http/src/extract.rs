@@ -88,16 +88,17 @@ pub async fn authenticate_bearer_with<St: Core>(
 ) -> Result<Authenticated, ApiError> {
     let (subject_scope, tenant_scope) = budgets.scope;
     let claims = state.verifier().verify(token).await?;
+    // First, so that an issuer that invents subjects stops adding them to the table of budgets below.
+    if let Err(retry_after) = state.verifier().may_look_up(&claims) {
+        metrics::counter!("http_rate_limited_total", "scope" => "tenant_issuer").increment(1);
+        return Err(ApiError::rate_limited(retry_after));
+    }
     // Budget per verified subject, before the database is touched: `authenticate` costs two
     // lookups, and a holder of a valid token who is not a member (or names an unknown tenant)
     // would otherwise get them for free, without ever reaching the tenant budget below. Only a
     // token that verified is charged, so an anonymous flood cannot spend anyone's budget.
     if let Err(retry_after) = budgets.subject.check(claims.budget_key()) {
         metrics::counter!("http_rate_limited_total", "scope" => subject_scope).increment(1);
-        return Err(ApiError::rate_limited(retry_after));
-    }
-    if let Err(retry_after) = state.verifier().may_look_up(&claims) {
-        metrics::counter!("http_rate_limited_total", "scope" => "tenant_issuer").increment(1);
         return Err(ApiError::rate_limited(retry_after));
     }
     let session = state

@@ -195,11 +195,14 @@ enum Lookup {
     Expired,
 }
 
-/// How many requests may wait for the keys of one tenant issuer, and of all of them together. A waiting request holds a
-/// slot of the whole process, so without a bound a provider that hangs would take the slots of every tenant. The
-/// second bound is a quarter of the slots a control plane has by default.
+/// The most requests that may wait for the keys of one tenant issuer.
 const WAITING_PER_TENANT_ISSUER: usize = 16;
-pub(super) const WAITING_FOR_TENANT_ISSUERS: usize = 128;
+
+/// How many of the process's request slots may wait for the keys of tenant issuers, all together. A waiting request
+/// holds a slot, so without this bound providers that hang would take the slots of every tenant.
+pub(super) const fn waiting_for_tenant_issuers(slots: usize) -> usize {
+    slots / 4
+}
 
 /// What a tenant issuer's key cache has and the deployment issuer's has not.
 struct TenantBounds {
@@ -399,8 +402,12 @@ impl JwksCache {
             None => None,
             Some(bounds) => match (bounds.own.try_acquire(), bounds.all.try_acquire()) {
                 (Ok(own), Ok(all)) => Some((own, all)),
-                // Nothing is known about the key: the caller answers "unavailable", which is retryable.
-                _ => return true,
+                // Nothing is known about the key: the caller answers "unavailable", which is retryable. The fetch still
+                // starts, so that a healthy issuer is ready for the retry even while others hold every place.
+                _ => {
+                    self.refresh_in_background();
+                    return true;
+                }
             },
         };
         let guard = Arc::clone(&self.inner.refresh_gate).lock_owned().await;

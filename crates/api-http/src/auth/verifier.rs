@@ -15,7 +15,7 @@ use serde::Deserialize;
 use tokio::sync::Semaphore;
 
 use super::config::AuthConfig;
-use super::jwks::{HttpJwksFetcher, JwksCache, JwksError, JwksFetcher, WAITING_FOR_TENANT_ISSUERS};
+use super::jwks::{HttpJwksFetcher, JwksCache, JwksError, JwksFetcher, waiting_for_tenant_issuers};
 use crate::limits::RateLimiter;
 
 /// Tokens larger than this are rejected before any parsing.
@@ -197,13 +197,14 @@ impl TokenVerifier {
         }
     }
 
-    /// Builds the verifier of the deployment issuer and of every tenant issuer, each with its own key cache.
+    /// Builds the verifier of the deployment issuer and of every tenant issuer, each with its own key cache. `slots` is
+    /// how many requests the process serves at once: tenant issuers that hang may hold a quarter of them.
     ///
     /// # Errors
     /// [`JwksError::Unavailable`] when a key URL is not allowed or an HTTP client cannot be built.
-    pub fn from_config(config: &AuthConfig) -> Result<Self, JwksError> {
+    pub fn from_config(config: &AuthConfig, slots: usize) -> Result<Self, JwksError> {
         let mut verifier = Self::new(Arc::new(HttpJwksFetcher::new(config)?), config);
-        let waiting = Arc::new(Semaphore::new(WAITING_FOR_TENANT_ISSUERS));
+        let waiting = Arc::new(Semaphore::new(waiting_for_tenant_issuers(slots)));
         for item in &config.tenant_issuers {
             let own = config.for_tenant_issuer(item);
             let cache = JwksCache::for_tenant(

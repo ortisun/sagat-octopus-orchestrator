@@ -608,8 +608,8 @@ pub async fn serve_with_admin(
         sagat_infra_ir::set_reset_reapply(true);
     }
     // Everything that can be checked without the database comes first.
-    let verifier =
-        TokenVerifier::from_config(&serve.auth).map_err(|e| RunError::Auth(e.to_string()))?;
+    let verifier = TokenVerifier::from_config(&serve.auth, serve.limits.max_in_flight)
+        .map_err(|e| RunError::Auth(e.to_string()))?;
     if serve.migrate_on_start {
         run_migrations(&config.database).await?;
     }

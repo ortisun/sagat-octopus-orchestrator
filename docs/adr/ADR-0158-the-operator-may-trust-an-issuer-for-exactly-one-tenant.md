@@ -37,8 +37,8 @@ need a content security policy per provider. It is not built. Programs do not us
 5. A token with `act` or `cnf` MUST be refused until this API can record the actor or check the proof.
 6. The role MUST still come from the membership, read on every request.
 7. The request budget of a subject MUST be counted inside its tenant for these tokens.
-8. An issuer that hangs MUST NOT take the request slots of other tenants: at most 16 requests wait for its keys, and at
-   most 128 for those of all listed issuers together. The rest get `503` at once.
+8. Issuers that hang MUST NOT take the request slots of other tenants: at most 16 requests wait for the keys of one, and
+   at most a quarter of the slots of the process for those of all of them. The rest get `503` at once.
 9. An issuer whose tokens name too many subjects that are no member MUST be refused before the database is asked. The
    budget is the default budget of a tenant.
 10. With no issuer listed, behaviour MUST NOT change.
@@ -63,8 +63,11 @@ need a content security policy per provider. It is not built. Programs do not us
   nothing else.
 - The audit trail names the subject and not the issuer. An action of `alice` signed in by the tenant's issuer looks like
   one of `alice` signed in by the deployment issuer.
-- A caller without a valid token can find out whether an issuer is listed: a forged token of a listed issuer whose keys
-  cannot be read gets `503`, and one of an unlisted issuer gets `401`.
+- A caller without a valid token can find out whether an issuer is listed, at any time: by how long a forged token takes
+  to be refused, or by a `503` instead of a `401` when that issuer's keys cannot be read or too many requests wait for
+  keys.
+- Programs without a membership can spend the budget of rule 9. Until it refills, the members that sign in through the
+  same issuer are refused too, workers' heartbeats included. Other tenants, and the deployment issuer, are not affected.
 - A withdrawn issuer works until every process restarts with the new list. An issued token keeps working until it expires,
   at most one hour, as for the deployment issuer.
 - Each issuer costs a key cache and an HTTP client in every process, hence the limit of 64. An installation with more

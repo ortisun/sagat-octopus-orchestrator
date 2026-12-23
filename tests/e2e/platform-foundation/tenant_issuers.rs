@@ -117,26 +117,29 @@ async fn a_workload_of_a_tenants_own_issuer_reaches_that_tenant_and_no_other() {
 }
 
 #[tokio::test]
-async fn an_issuer_that_hangs_leaves_room_for_every_other_tenant() {
+async fn issuers_that_hang_leave_room_for_every_other_tenant() {
+    // Far fewer than the default: the room that is left must follow the operator's setting.
     const SLOTS: usize = 32;
     let w = World::start(|settings| {
         settings.limits.max_in_flight = SLOTS;
         settings.limits.max_in_flight_per_tenant = SLOTS;
     })
     .await;
-    // The deployment issuer's keys are cached. Acme's issuer accepts connections and never answers.
+    // The deployment issuer's keys are cached. Both tenants' issuers accept connections and never answer.
     let globex = w.deployment.token(SUBJECT, "globex").build();
     assert_eq!(w.context(globex.clone()).await.0, 200);
     w.acme.set_mode(Mode::Hang);
+    w.globex.set_mode(Mode::Hang);
 
-    // More requests than the process has slots, all of acme's issuer
+    // More requests than the process has slots, from both issuers
     let mut calls = JoinSet::new();
-    for _ in 0..SLOTS * 2 {
+    for _ in 0..SLOTS {
         calls.spawn(w.context(workload(&w.acme, "acme", SUBJECT).build()));
+        calls.spawn(w.context(workload(&w.globex, "globex", SUBJECT).build()));
     }
-    // Only a few may wait for the keys. The rest hear at once that they should try again.
+    // A quarter of the slots may wait for keys. The rest hear at once that they should try again.
     let answered = tokio::time::timeout(Duration::from_secs(3), async {
-        for _ in 0..SLOTS * 2 - 16 {
+        for _ in 0..SLOTS * 2 - SLOTS / 4 {
             let (status, body) = calls.join_next().await.expect("a call").expect("joined");
             assert_eq!(status, 503, "{body}");
         }
@@ -145,7 +148,7 @@ async fn an_issuer_that_hangs_leaves_room_for_every_other_tenant() {
 
     let (status, body) = w.context(globex.clone()).await;
     assert_eq!(status, 200, "another tenant is refused: {body}");
-    assert!(answered.is_ok(), "too many requests wait for one issuer");
+    assert!(answered.is_ok(), "too many requests wait for keys");
 }
 
 #[tokio::test]
@@ -164,7 +167,14 @@ async fn one_tenants_issuer_cannot_spend_the_budget_of_another_tenants_subject()
 
 #[tokio::test]
 async fn an_issuer_that_invents_subjects_stops_reaching_the_database() {
-    let w = World::start(|settings| settings.auth.tenant_issuer_strangers = ONE).await;
+    let w = World::start(|settings| {
+        settings.subject_rate_limit = ONE;
+        settings.auth.tenant_issuer_strangers = RateLimitConfig {
+            per_second: 0.01,
+            burst: 1.0,
+        };
+    })
+    .await;
 
     let (status, _) = w
         .context(workload(&w.acme, "acme", "stranger-1").build())
@@ -174,6 +184,20 @@ async fn an_issuer_that_invents_subjects_stops_reaching_the_database() {
         .context(workload(&w.acme, "acme", "stranger-2").build())
         .await;
     assert_eq!(status, 429, "a new subject brings no new budget");
+
+    // Not even its members are looked up now, and they do not pay for it with a budget of their own: the answer names
+    // the wait of the issuer's budget, a tenth of the subject's
+    for _ in 0..2 {
+        let response = Client::new()
+            .get(w.api.url("/auth/context"))
+            .bearer_auth(workload(&w.acme, "acme", SUBJECT).build())
+            .send()
+            .await
+            .expect("send");
+        assert_eq!(response.status(), 429);
+        let wait = response.headers()["retry-after"].to_str().expect("text");
+        assert!(wait.parse::<u64>().expect("seconds") <= 100, "{wait}");
+    }
 
     // Another tenant's issuer, and the deployment's, are not affected
     for token in [
