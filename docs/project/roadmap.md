@@ -8,15 +8,10 @@ summary: "What is released, what blocks the next release, the versions up to 1.0
 
 # Roadmap
 
-This page says what comes next and in what order. The state of each feature is in
-[the index of the features](../specs/README.md). The reasons for the order are in
-[the comparison with Temporal and Windmill](comparison.md).
-
-The plan of versions below was redone on 2026-12-12 by six reviewers working apart: two
-auditors of the real state of every feature, a release engineer, a product strategist, the
-architecture reviewer and the security reviewer. The owner adopted it on the same day (Owner
-decision 2026-12-12-1), in place of Owner decision 2026-11-24-1, which had held release 0.3.0
-until every approved feature was built.
+Release 1.0.0 requires full functional parity with Temporal, Windmill and DBOS.
+The [0.x releases](#the-versions) deliver working parts along the way.
+The [comparison](comparison.md) identifies gaps. The [feature index](../specs/README.md)
+tracks the work.
 
 ## What is released
 
@@ -136,25 +131,52 @@ with nothing mounted or offered while it is off. One protocol minor per release 
   topology for availability (048), rolling upgrades proven (053), workflows as code in C#,
   Java and Rust.
 
-### 1.0.0 — the promise
+### Full functional parity for 1.0.0
 
-No new capability. The REST API, the error codes and the command line change only by
-addition, and a deprecation lives at least two minors. The server accepts every worker minor
-from the 1.0 floor. A run started on 1.0 finishes on any 1.x, and a code change that would
-replay differently is refused, never applied silently. Rolling upgrades between minors with a
-tested rollback. Retention keeps storage bounded, the limits are published, and backup and
-restore are drilled. At the current pace, about December 2027.
+The release stays open while any required capability is missing or unverified.
+A planned date or the end of the 0.9 series cannot close that gap.
+See [Owner decision 2026-12-23-4](owner-decisions.md#2026-12-23--full-functional-parity-for-100).
 
-### Cut until a customer asks
+For each reference product, record the version, edition and date used for comparison.
+Map each capability to what a user can do in Sagat, the specification and a reproducible
+test on the release candidate. Include failure and recovery where the outcome can change.
+A design, a prototype or a disabled preview leaves the capability open.
 
-Internal apps (027), data pipelines (024), AI agents as designed (025; a guide and a thin MCP
-server over the public API instead), elastic scaling (036), the trigger operators of 042,
-Iceberg beyond append (035), the scripts in PHP, PowerShell and Rust (023), User story 037-04.
+The comparison must cover at least these cases.
 
-**After 1.0**: client-side encryption (031), a second region (032), calls between namespaces
-(030), nested collections (039), the security-event standard (040), OpenBao as the key
-authority (015), most of 028, the integration hub (047), the rest of 022, and the remaining
-connectors and channels of 021 and 026.
+| Area | What to demonstrate |
+|---|---|
+| Temporal | Recover workflow code from history, deliver early signals, enforce activity timeouts and change worker versions safely. |
+| Windmill | Run scripts with dependencies, build flows and apps, connect resources, handle approvals and operate data pipelines and agents. |
+| DBOS | Run workflows from application code, enqueue work transactionally, recover a database write, resume a stream and fork a workflow. |
+| SDKs | Configure and run workflows through TypeScript, Go, Python, C#, Java and Rust under the shared conformance suite. |
+
+Keep the existing compatibility and operations requirements. The REST API, error codes
+and command line change only by addition. A deprecation lasts at least two minor versions.
+The server accepts every worker minor from the 1.0 floor. A run started on 1.0 finishes
+on any 1.x. The engine refuses a code change that would replay differently.
+Test rolling upgrades and rollback, publish limits, bound storage through retention
+and drill backup and restore.
+
+### Work to map before 1.0.0
+
+Include every capability needed for parity in the 0.x plan, even when it has no
+assigned release. The following groups need a capability-by-capability check.
+
+- Internal apps (027), pipelines (024), agents and MCP (025), elastic scaling (036),
+  trigger operators (042), Iceberg beyond append (035), additional script languages
+  (023) and User story 037-04.
+- Client-side encryption (031), a second region (032), calls between namespaces (030),
+  nested collections (039), security events (040) and key management (015).
+- Developer tooling (028), the integration hub (047), step policies (022) and the
+  remaining connectors and channels (021 and 026).
+- The [DBOS comparison](comparison.md#dbos-workflows). Identify the specifications
+  needed for each gap before assigning it to a release.
+
+The owner still decides the reference versions and editions, how to handle later
+upstream changes and any proposed scope exception. A gap stays open until resolved.
+The [principles](../architecture/principles.md) still govern specification approval,
+isolation and transaction boundaries.
 
 ### Very large features are built in slices
 
@@ -260,6 +282,10 @@ repairs that need the owner's own hands are marked so in "What waits on the owne
 
 ## What waits on the owner
 
+For 1.0.0, choose the reference versions and editions of Temporal, Windmill and DBOS.
+Decide how to handle capabilities added after that comparison. The release date remains
+open until the scope and the work to prove it are known.
+
 1.  **The delegation of Owner decision 2026-11-24-4** ends when 0.3.0 is published, which the
     train brings months nearer. Keep that end, or say what follows it.
 2.  **Merge #309, #292, #304 and #294**, answer Owner question 1958, add the lines of
@@ -282,6 +308,7 @@ repairs that need the owner's own hands are marked so in "What waits on the owne
 
 | Date | Change |
 |---|---|
+| 2026-12-23 | Require full functional parity with all three products for 1.0.0. |
 | 2026-12-19 | The reorganisation of the project merged (#309). The last check to add is done (#325): every down of the 43 migrations added after 0.2.0 is run with data. The owner accepted the four losses of a rollback that the runbook names (Owner decision 2026-12-19-1). |
 | 2026-12-16 | The mixed-fleet check is done (#323): the five SDKs of 0.2.0 pass its 60 scenarios against the current server. One check to add is left, the down migrations with data. |
 | 2026-12-15 | The chart check (#316) and the Kafka advertised brokers (#319) closed. Four of the checks to add are done: migration order (#315, and the refusal in `migrate`, #322), protocol against the last tag (#317), offered minor (#318) and release notes (#321). The conformance scenario of schedules waits for the backfill to finish (#320). |

@@ -12,6 +12,15 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-23 — Full functional parity for 1.0.0
+
+The owner chose between planning parity across releases, requiring it for 1.0.0 and
+prioritising the engine alone. Option B was “Paridade completa obrigatória na 1.0”.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-23-4 | "B". Release 1.0.0 requires full functional parity with Temporal, Windmill and DBOS. This supersedes the 1.0 scope and deferrals in Owner decision 2026-12-12-1 wherever they conflict with parity. The 0.x release plan continues. | owner | Decided | [Release criteria](roadmap.md#full-functional-parity-for-100) |
+
 ## 2026-12-23 — Issuers trusted for one tenant each
 
 The project One needs Hodor's workload tokens to be accepted here. Hodor has one issuer per tenant and writes no tenant

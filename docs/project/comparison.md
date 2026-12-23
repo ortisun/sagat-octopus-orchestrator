@@ -1,17 +1,16 @@
 ---
-title: "Sagat compared with Temporal and Windmill"
+title: "Sagat compared with Temporal, Windmill and DBOS"
 type: reference
 area: project
 date: 2026-12-11
-summary: "What Temporal and Windmill offer today, what Sagat has built, partly built or only specified against each capability, and the order of work that makes Sagat a real alternative to both."
+summary: "How Sagat compares with Temporal, Windmill and DBOS, and what remains to prove before 1.0.0."
 ---
 
-# Sagat compared with Temporal and Windmill
+# Sagat compared with Temporal, Windmill and DBOS
 
-Sagat sets out to be an alternative to two products at once: Temporal, for durable execution
-that survives crashes and deploys, and Windmill, for scripts, flows and triggers that a team
-builds in a browser. This page says where Sagat stands against each, capability by
-capability, and what to build next.
+[Release 1.0.0](roadmap.md#full-functional-parity-for-100) requires full functional parity
+with all three products. The tables cover known gaps. The inventory of versions, editions
+and capabilities is still incomplete.
 
 The facts about Temporal and Windmill were read from their own documentation, changelogs and
 security advisories on 2026-12-11. Maturity labels and prices change: open the linked page
@@ -27,7 +26,7 @@ before quoting one. The state of Sagat is what the code on `develop` showed on t
 | specified | a specification or a design exists; no code |
 | absent | not specified and not built |
 
-## The three products
+## The products
 
 **Temporal** runs workflows written as ordinary code in eight languages and replays their
 history to recover them. Its server is MIT licensed and stores state in Cassandra, PostgreSQL
@@ -45,6 +44,9 @@ database. It is an at-least-once engine by its own description
 community edition is AGPLv3 and is capped at 3 workspaces and 50 users; the broker triggers,
 concurrency limits, autoscaling, OpenTelemetry, SAML and audit export are in the paid edition
 ([pricing](https://www.windmill.dev/pricing)).
+
+**DBOS** runs durable functions from application code. The [DBOS comparison](#dbos-workflows)
+covers the transaction and recovery cases to prove in Sagat.
 
 **Sagat** is one Rust server with PostgreSQL as the only authority, six SDKs held to one
 conformance suite, a declarative workflow document, sagas as a primitive, scripts in a
@@ -192,12 +194,25 @@ In the order a team evaluating it would notice:
     rolling upgrade, no second region.
 10. **No public documentation site, and no managed service.**
 
+## DBOS workflows
+
+The [DBOS library](https://docs.dbos.dev/architecture) runs in the application.
+Sagat clients currently submit work to a service. The following comparisons remain open.
+
+| Capability | What Sagat must demonstrate |
+|---|---|
+| Embedded execution | Run a durable function from the application and document which processes it requires. |
+| [Transactional enqueue](https://docs.dbos.dev/python/tutorials/queue-tutorial) | Roll back the business change and the queued work together. Recover the committed work after a crash. |
+| [Database transactions](https://docs.dbos.dev/golang/tutorials/transaction-tutorial) | Recover a committed business write and its result without repeating the mutation. The current database runner sends an uncertain write to manual review. |
+| [Messages, events and streams](https://docs.dbos.dev/golang/tutorials/workflow-communication) | Reconnect a reader and resume at its saved position. |
+| [Forking](https://docs.dbos.dev/rust/tutorials/workflow-management) | Start a separate execution at a chosen step and preserve the history of its source. |
+
+A transactional database guarantee applies only within the transaction that records the
+effect. External effects still require idempotency or reconciliation.
+
 ## What it takes to compete
 
-The position to aim for is one sentence a buyer can repeat: **Temporal's guarantees and
-Windmill's built-in surface, in one MIT product that needs only PostgreSQL, with tenant
-isolation that is on by default.** Sagat is closest to that where it is already ahead, so the
-order below closes what blocks an evaluation first and widens the surface second.
+This order guides intermediate deliveries. All three comparisons count towards 1.0.0.
 
 | Order | Deliver | Features | Why now |
 |---|---|---|---|
@@ -210,25 +225,8 @@ order below closes what blocks an evaluation first and widens the surface second
 | 7 | The Studio draws everything the engine runs; approvals inbox and forms | 050, 026 | The visual half of the claim |
 | 8 | SAML, SCIM, API keys, custom roles; a reference topology for availability and rolling upgrades | 013, 029, 048, 053 | What a security review and an operations review ask for |
 | 9 | A documentation site, a Rust quickstart, and one migration guide from each competitor | none yet | Nobody adopts what they cannot read |
-| Later | AI agents and MCP, data pipelines, internal apps, calls between namespaces, encryption on the client, a second region | 025, 024, 027, 030, 031, 032 | Each is a product of its own; none decides an evaluation today |
-
-Three things follow from this order.
-
-**Release 0.3.0 holds too much.** The owner decisions of 2026-11-24 put every approved
-feature in 0.3.0. Sixteen pull requests for it are open, fourteen of them drafts, and the
-release branch is more than a thousand commits behind `develop`. Shipping on a train every six
-weeks, starting with what `develop` already holds, would put a usable release in front of
-evaluators months earlier. The owner adopted such a plan up to 1.0 on 2026-12-12; it is in
-[the roadmap](roadmap.md#the-versions).
-
-**Do not chase every feature of both.** Temporal shipped twelve notable things in 2026 and
-Windmill releases more than once a day. Matching both lists is not possible for this team.
-The items under "Later" are where to say no for now.
-
-**Keep what is already better.** The saga primitive, the tenant boundary, the conformance
-suite and the one-database deployment are the reasons to choose Sagat. Each item above must
-keep them: workflows as code run inside the same tenant boundary, and a new trigger delivers
-through the same inbox.
+| Before 1.0 | AI agents and MCP, pipelines, internal apps, calls between namespaces, client encryption and a second region | 025, 024, 027, 030, 031, 032 | Check each against the release scope |
+| Before 1.0 | Embedded workflows, transactional enqueue, database recovery, streams and forks | Mapping pending | Prove the DBOS use cases under failure |
 
 ## How this page is kept
 
@@ -240,4 +238,5 @@ ships something that moves a cell. The assessment of 2026-11-11 that preceded it
 
 | Date | Change |
 |---|---|
+| 2026-12-23 | Include DBOS and link the open comparisons to the 1.0.0 criteria. |
 | 2026-12-11 | Written from the vendors' documentation and from the code on `develop`. |
