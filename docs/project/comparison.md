@@ -235,7 +235,9 @@ These examples describe evidence still needed for the comparison.
 ## DBOS workflows
 
 The [DBOS library](https://docs.dbos.dev/architecture) runs in the application.
-Sagat clients currently submit work to a service. The following comparisons remain open.
+Sagat clients currently submit work to a service.
+The [Embedded mode](roadmap.md#execution-modes) calls for execution inside the application.
+A client that only submits a remote run leaves that comparison open.
 
 | Capability | What Sagat must demonstrate |
 |---|---|
@@ -276,6 +278,7 @@ ships something that moves a cell. The assessment of 2026-11-11 that preceded it
 
 | Date | Change |
 |---|---|
+| 2026-12-23 | Distinguish Embedded execution from remote submission through an SDK. |
 | 2026-12-23 | Propose separate throughput, CPU and memory comparisons for each workload. |
 | 2026-12-23 | Describe how to verify managed capabilities on a self-hosted installation. |
 | 2026-12-23 | Include DBOS and link the open comparisons to the 1.0.0 criteria. |

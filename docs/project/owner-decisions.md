@@ -12,6 +12,15 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-23 — Execution modes
+
+The owner was asked whether to offer all three modes with a shared Rust core,
+durable execution model and SDK contracts, with isolation for third-party code.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-23-7 | "Sim aprovo". Offer Embedded execution in the application, Server orchestration with distributed workers and Automation for managed scripts, integrations and apps. Share the Rust core, durability rules and SDK contracts. Isolate third-party code. | owner | Scope approved | [Execution modes](roadmap.md#execution-modes) |
+
 ## 2026-12-23 — Throughput and resource use
 
 The owner chose option C as an engineering target.

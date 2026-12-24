@@ -165,6 +165,24 @@ on any 1.x. The engine refuses a code change that would replay differently.
 Test rolling upgrades and rollback, publish limits, bound storage through retention
 and drill backup and restore.
 
+### Execution modes
+
+[Owner decision 2026-12-23-7](owner-decisions.md#2026-12-23--execution-modes)
+includes three modes in the 1.0.0 scope. They share the Rust core, durable execution
+rules and SDK contracts. A mode describes where work runs. A graph or a workflow
+function describes what work to do.
+
+| Mode | How the user runs work | What to demonstrate |
+|---|---|---|
+| Embedded | The application hosts durable workflow execution through its SDK. | Stop the application after a committed step. Restart it and resume from durable state. Identify every required process. |
+| Server | A central service coordinates distributed workers. | Replace a worker, reject its stale result and recover the task according to its retry and reconciliation policy. |
+| Automation | The platform manages scripts, integrations and apps. | Run a published script under quotas. Revoke its access to a resource and verify that the next attempt is denied and audited. |
+
+The [technical proposal](../adr/ADR-0159-three-execution-modes-share-one-durable-core.md)
+keeps workflow functions in SDK workers and third-party code in isolation.
+The Embedded design must explain how the application hosts execution while the platform
+retains authority over commits. The process layout and SDK bindings remain open.
+
 ### Work to map before 1.0.0
 
 Include every capability needed for parity in the 0.x plan, even when it has no
@@ -327,6 +345,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-23 | Include Embedded, Server and Automation in the 1.0.0 scope. |
 | 2026-12-23 | Record the engineering target for throughput and resource use. |
 | 2026-12-23 | Include all editions and require self-hosted evidence for every capability. |
 | 2026-12-23 | Require full functional parity with all three products for 1.0.0. |
