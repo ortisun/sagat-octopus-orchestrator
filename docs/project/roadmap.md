@@ -214,6 +214,26 @@ The [existing REST API for clients and Studio](../architecture/sdk-contract.md#w
 remains available. The [technical proposal](../adr/ADR-0160-sdk-bindings-to-the-rust-core.md)
 describes compatibility checks and the work still needed for safe native bindings.
 
+### Hybrid authoring
+
+[Owner decision 2026-12-24-2](owner-decisions.md#2026-12-24--hybrid-workflow-authoring)
+includes hybrid authoring in 1.0.0. An author can combine a graph edited in Studio,
+a JSON or YAML definition, procedural workflow code and isolated inline scripts in
+one workflow. The [authoring model](../architecture/workflow-ir-and-sdk-modes.md#hybrid-authoring)
+describes which parts Studio can edit and how the engine links their histories.
+
+The following evidence is still required.
+
+- Run the planned `code-graph-mixed` scenario in the six SDKs. It covers a code parent,
+  a graph child and a code grandchild under
+  [Requirement 044-018](../specs/044-workflow-as-code/design.md#9-children-continue-as-new-and-mixing).
+- Demonstrate one order workflow end to end. Publish the graph from YAML, open it in
+  Studio and add a script that normalises the order. Have a procedural child request
+  an approval when the order exceeds a limit. Show the result in the parent graph.
+- Restart the SDK worker while approval is pending. Verify that replay preserves
+  the pending request and the recorded script result. Check both histories and
+  confirm that editing the graph preserved the version references.
+
 ### Work to map before 1.0.0
 
 Include every capability needed for parity in the 0.x plan, even when it has no
@@ -376,6 +396,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | Include hybrid workflow authoring and a recovery scenario in the 1.0.0 scope. |
 | 2026-12-24 | Record native and gRPC access to the shared Rust core across the six SDKs. |
 | 2026-12-23 | Include both in-process and local sidecar layouts in Embedded. |
 | 2026-12-23 | Include Embedded, Server and Automation in the 1.0.0 scope. |

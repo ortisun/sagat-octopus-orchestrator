@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-24 — Hybrid workflow authoring
+
+The owner chose option C.
+
+> Híbrido, combinando código, definições declarativas, editor visual e scripts inline no mesmo workflow.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-24-2 | "C". Support hybrid authoring in one workflow. Authors can combine workflow code in the six SDK languages, declarative definitions in JSON or YAML, visual editing in Studio and isolated inline scripts. | owner | Scope approved | [Hybrid authoring](roadmap.md#hybrid-authoring) |
+
 ## 2026-12-24 — SDK integration with the Rust core
 
 The owner chose option C.
