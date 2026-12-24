@@ -198,6 +198,22 @@ The [current principles](../architecture/principles.md#delivery-constraints) req
 broker in production. The design must resolve that constraint for both layouts and
 explain how in-process execution preserves the separation between user code and the engine.
 
+#### SDK integration
+
+[Owner decision 2026-12-24-1](owner-decisions.md#2026-12-24--sdk-integration-with-the-rust-core)
+sets how the six SDKs reach the same Rust core. Each SDK exposes an API natural to
+its language. The common contract defines what a call means.
+
+| Execution layout | Connection to the core | What to demonstrate |
+|---|---|---|
+| Embedded in the application | Native bindings through a foreign function interface (FFI) | Run without a separate service. Reject an incompatible native library before starting work. |
+| Embedded with a local sidecar | gRPC to the local helper | Reconnect after a lost reply and recover the committed outcome. |
+| Server | gRPC to the distributed execution service | Preserve worker compatibility and reject results from expired leases. |
+
+The [existing REST API for clients and Studio](../architecture/sdk-contract.md#wire-protocol)
+remains available. The [technical proposal](../adr/ADR-0160-sdk-bindings-to-the-rust-core.md)
+describes compatibility checks and the work still needed for safe native bindings.
+
 ### Work to map before 1.0.0
 
 Include every capability needed for parity in the 0.x plan, even when it has no
@@ -360,6 +376,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | Record native and gRPC access to the shared Rust core across the six SDKs. |
 | 2026-12-23 | Include both in-process and local sidecar layouts in Embedded. |
 | 2026-12-23 | Include Embedded, Server and Automation in the 1.0.0 scope. |
 | 2026-12-23 | Record the engineering target for throughput and resource use. |

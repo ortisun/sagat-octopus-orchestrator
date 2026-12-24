@@ -57,6 +57,9 @@ The [two Embedded layouts](../project/roadmap.md#embedded-layouts) share a recov
 contract. The specification must identify who validates commands, who owns the
 PostgreSQL transaction and how each SDK binds to the Rust core.
 
+The [SDK integration proposal](ADR-0160-sdk-bindings-to-the-rust-core.md) covers
+native calls inside the application and gRPC across processes.
+
 - **In-process.** The application and SDK run without a separate Sagat process.
   Sharing an address space provides no isolation from application code.
   [Principle IV](../architecture/principles.md#two-models-of-a-workflow) keeps workflow

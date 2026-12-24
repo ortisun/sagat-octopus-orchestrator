@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-24 — SDK integration with the Rust core
+
+The owner chose option C.
+
+> Núcleo Rust compartilhado via FFI no Embedded, gRPC no Sidecar e Server, com APIs idiomáticas em cada linguagem.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-24-1 | "C". Share the Rust core through a foreign function interface (FFI) for in-process Embedded execution. Use gRPC with the local sidecar and in Server mode. Give each language an idiomatic API. | owner | Scope approved | [SDK integration](roadmap.md#sdk-integration) |
+
 ## 2026-12-23 — Embedded layouts
 
 The owner chose option C, “Suportar ambas as alternativas.”
