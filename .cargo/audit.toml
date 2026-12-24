@@ -29,16 +29,6 @@ ignore = [
   # 0.53, pull request #272). Look again by 2027-01-12 (research.md, gap G710).
   "RUSTSEC-2026-0620",
 
-  # serde_json 1.0.154: three advisories of 2026-12-06 (a stack overflow parsing a deeply nested
-  # Value, RawValue from a map skipping validation, a non-UTF-8 error message for a bool map key).
-  # serde_json parses untrusted input on every surface, so these are real, and the fix is taken, not
-  # argued: 1.0.157 was published on 2026-12-07 and passes the two-week rule on 2026-12-21. Take it then
-  # with `cargo update -p serde_json` in the four lock files and delete these entries; no release is cut
-  # before that date (research.md, gap G710 and decision D700).
-  "RUSTSEC-2026-0649",
-  "RUSTSEC-2026-0650",
-  "RUSTSEC-2026-0659",
-
   # Feature 035 independent reader (research.md, gap G035-024 and decision D035-072, owner decision
   # 2026-11-02): `iceberg` 0.10.1 and `iceberg-storage-opendal` 0.10.1 are dev-dependencies of
   # `sagat-tests` ONLY (scripts/check-architecture.py fails if any other package depends on an

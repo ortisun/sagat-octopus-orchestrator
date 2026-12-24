@@ -431,7 +431,7 @@ raise them unnoticed. No throughput figure is claimed for this release.
 ## Dependencies
 
 Advisories in the Rust and npm dependencies were taken or assessed again on 2026-12-12 (Gap 710 of feature 001).
-`serde_json` 1.0.157 is taken on 2026-12-21 under the two-week rule (Decisions 138 and 700). CI now audits the four lock
+`serde_json` is at 1.0.157, which fixes three of them, in the platform and in the Rust SDK. CI now audits the four lock
 files of the Rust SDK. One crate was added: `async-socks5` 0.6.0, the SOCKS5 client the Kafka library uses to reach the
 relay (Architecture decision 0157).
 
