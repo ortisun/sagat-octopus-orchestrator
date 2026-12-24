@@ -10,7 +10,8 @@ date: 2026-12-23
 # Architecture decision 0159: Proposed boundaries for three execution modes on one durable core
 
 Decided by: technical proposal pending review. The owner approved the
-[three modes](../project/owner-decisions.md#2026-12-23--execution-modes).
+[three modes](../project/owner-decisions.md#2026-12-23--execution-modes) and
+[both Embedded layouts](../project/owner-decisions.md#2026-12-23--embedded-layouts) as product scope.
 Supersedes: nothing.
 Enforced by: review only until a shared conformance test exercises all three modes.
 
@@ -52,9 +53,28 @@ gives the worker the right to propose commands. The platform checks and commits 
 
 ## Consequences
 
-The Embedded specification must settle process boundaries, language bindings and
-dependencies, including whether a separate platform service is required. Measure the
-memory, connection and startup costs of each layout. No process layout is approved here.
+The [two Embedded layouts](../project/roadmap.md#embedded-layouts) share a recovery
+contract. The specification must identify who validates commands, who owns the
+PostgreSQL transaction and how each SDK binds to the Rust core.
+
+- **In-process.** The application and SDK run without a separate Sagat process.
+  Sharing an address space provides no isolation from application code.
+  [Principle IV](../architecture/principles.md#two-models-of-a-workflow) keeps workflow
+  functions outside engine processes. The design must demonstrate how it enforces
+  command checks and tenant scope without trusting the application with engine credentials.
+- **Local sidecar.** The additional process runs alongside the application. The design
+  must define local authentication, credential ownership, reconnection and recovery
+  when either process stops. A local connection alone grants no authority.
+
+Both layouts target operation without a broker. The
+[production baseline](../architecture/principles.md#delivery-constraints) currently
+requires one. The design must show how committed work is rediscovered after a restart
+and how notifications and outbox delivery behave without a broker.
+Any departure from the principles requires an owner-approved amendment before implementation.
+This proposal grants no exception for executing untrusted scripts inside the application.
+
+Measure memory, database connections and startup time for each layout. Include the
+sidecar's costs and report each layout separately.
 
 Existing runs keep their version and history. This proposal authorizes no automatic
 migration between modes. A rollout plan must explain how to stop new admissions
@@ -69,3 +89,9 @@ establish the existing boundaries. Cross-mode equivalence remains unverified.
 Run the same logical workflow in each mode. Interrupt it after a commit, redeliver a
 completion and attempt access from another tenant. Compare durable outcomes, side-effect
 receipts and denials. Separately verify that isolated code cannot obtain scheduler credentials.
+
+For Embedded, run the same workflow twice on independent installations, once per layout.
+Stop each process at a barrier between commit and acknowledgement. Restart it and repeat
+the request with the same idempotency key. Verify one committed transition, reject stale
+worker results and recover pending timers and outbox entries. Record ambiguous external
+effects for reconciliation. These tests are pending.

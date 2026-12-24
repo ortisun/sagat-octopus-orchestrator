@@ -241,7 +241,7 @@ A client that only submits a remote run leaves that comparison open.
 
 | Capability | What Sagat must demonstrate |
 |---|---|
-| Embedded execution | Run a durable function from the application and document which processes it requires. |
+| [Embedded execution](roadmap.md#embedded-layouts) | Demonstrate recovery with the application, SDK and PostgreSQL alone. Repeat with a local sidecar and interrupt it independently. |
 | [Transactional enqueue](https://docs.dbos.dev/python/tutorials/queue-tutorial) | Roll back the business change and the queued work together. Recover the committed work after a crash. |
 | [Database transactions](https://docs.dbos.dev/golang/tutorials/transaction-tutorial) | Recover a committed business write and its result without repeating the mutation. The current database runner sends an uncertain write to manual review. |
 | [Messages, events and streams](https://docs.dbos.dev/golang/tutorials/workflow-communication) | Reconnect a reader and resume at its saved position. |
@@ -278,6 +278,7 @@ ships something that moves a cell. The assessment of 2026-11-11 that preceded it
 
 | Date | Change |
 |---|---|
+| 2026-12-23 | Compare both Embedded layouts against the same durable outcome. |
 | 2026-12-23 | Distinguish Embedded execution from remote submission through an SDK. |
 | 2026-12-23 | Propose separate throughput, CPU and memory comparisons for each workload. |
 | 2026-12-23 | Describe how to verify managed capabilities on a self-hosted installation. |

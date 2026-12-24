@@ -180,8 +180,23 @@ function describes what work to do.
 
 The [technical proposal](../adr/ADR-0159-three-execution-modes-share-one-durable-core.md)
 keeps workflow functions in SDK workers and third-party code in isolation.
-The Embedded design must explain how the application hosts execution while the platform
-retains authority over commits. The process layout and SDK bindings remain open.
+
+#### Embedded layouts
+
+[Owner decision 2026-12-23-8](owner-decisions.md#2026-12-23--embedded-layouts)
+includes both layouts in Embedded. Each must work without a central Sagat service.
+The application runs the workflow function through the SDK in both layouts.
+
+| Layout | Required components | What to demonstrate |
+|---|---|---|
+| In-process | Application, SDK and PostgreSQL only | Start without a separate Sagat process. Stop the application after a commit and resume the workflow after restart. |
+| Local sidecar | Application, SDK, a local helper process and PostgreSQL | Stop the sidecar after a commit but before its reply. Reconnect and retry the same request without committing the transition twice. |
+
+Run both tests without a broker. Compare the durable outcomes and include the sidecar in
+resource measurements. Neither layout is verified yet.
+The [current principles](../architecture/principles.md#delivery-constraints) require a
+broker in production. The design must resolve that constraint for both layouts and
+explain how in-process execution preserves the separation between user code and the engine.
 
 ### Work to map before 1.0.0
 
@@ -345,6 +360,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-23 | Include both in-process and local sidecar layouts in Embedded. |
 | 2026-12-23 | Include Embedded, Server and Automation in the 1.0.0 scope. |
 | 2026-12-23 | Record the engineering target for throughput and resource use. |
 | 2026-12-23 | Include all editions and require self-hosted evidence for every capability. |

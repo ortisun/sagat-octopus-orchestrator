@@ -12,6 +12,14 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-23 — Embedded layouts
+
+The owner chose option C, “Suportar ambas as alternativas.”
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-23-8 | "C". Support both Embedded layouts. The in-process layout uses the application, SDK and PostgreSQL with no separate Sagat server. The other adds a local sidecar. | owner | Scope approved | [Embedded layouts](roadmap.md#embedded-layouts) |
+
 ## 2026-12-23 — Execution modes
 
 The owner was asked whether to offer all three modes with a shared Rust core,
