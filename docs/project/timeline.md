@@ -438,3 +438,7 @@ of the pages it lists. It is not edited by hand.
 ## 2026-12-24
 
 *   **Decided.** [Architecture decision 0160: Proposed SDK bindings to the Rust core](../adr/ADR-0160-sdk-bindings-to-the-rust-core.md)
+
+## 2026-12-25
+
+*   **Decided.** [Architecture decision 0161: Proposed optional internal notifications](../adr/ADR-0161-optional-internal-notifications.md)

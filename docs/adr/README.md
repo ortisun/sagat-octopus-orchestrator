@@ -194,3 +194,4 @@ are shared by every branch (rule 1 above), so check the other branches before ta
 | 0158 | [The operator may trust an issuer for exactly one tenant; its tokens name a subject and never a tenant](ADR-0158-the-operator-may-trust-an-issuer-for-exactly-one-tenant.md) | Accepted (2026-12-23, owner, Owner decision 2026-12-23-2) |
 | 0159 | [Proposed boundaries for three execution modes on one durable core](ADR-0159-three-execution-modes-share-one-durable-core.md) | Proposed |
 | 0160 | [Proposed SDK bindings to the Rust core](ADR-0160-sdk-bindings-to-the-rust-core.md) | Proposed |
+| 0161 | [Proposed optional internal notifications](ADR-0161-optional-internal-notifications.md) | Proposed |

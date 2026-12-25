@@ -69,7 +69,8 @@ native calls inside the application and gRPC across processes.
   must define local authentication, credential ownership, reconnection and recovery
   when either process stops. A local connection alone grants no authority.
 
-Both layouts target operation without a broker. The
+The [proposal for optional notifications](ADR-0161-optional-internal-notifications.md)
+covers both layouts and the Server and Automation modes. The
 [production baseline](../architecture/principles.md#delivery-constraints) currently
 requires one. The design must show how committed work is rediscovered after a restart
 and how notifications and outbox delivery behave without a broker.

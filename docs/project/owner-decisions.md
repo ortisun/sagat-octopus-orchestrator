@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-25 — Core dependencies
+
+The owner chose option C.
+
+> PostgreSQL como única dependência obrigatória do núcleo, com NATS e Redis opcionais para aceleração e distribuição.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-3 | "C". PostgreSQL is the only required infrastructure service for the durable core in Embedded, Server and Automation. NATS JetStream and Redis Streams are optional for internal notifications. PostgreSQL remains authoritative. | owner | Scope approved | [Core dependencies](roadmap.md#core-dependencies) |
+
 ## 2026-12-25 — Versioning and GitOps
 
 The owner chose option C.

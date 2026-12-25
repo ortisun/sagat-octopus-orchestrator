@@ -165,6 +165,23 @@ on any 1.x. The engine refuses a code change that would replay differently.
 Test rolling upgrades and rollback, publish limits, bound storage through retention
 and drill backup and restore.
 
+### Core dependencies
+
+[Owner decision 2026-12-25-3](owner-decisions.md#2026-12-25--core-dependencies)
+requires the durable Rust core to run with PostgreSQL as its only infrastructure
+service in Embedded, Server and Automation. Operators may enable NATS JetStream or
+Redis Streams to distribute notifications. PostgreSQL owns execution state and leases.
+An integration still needs its destination. Script isolation and access controls still apply.
+
+For each mode, start without either broker. Stop the engine after a commit and verify
+that workers recover ready tasks, timers and signals. Check that pending internal
+notifications stay bounded and that external deliveries survive. Compare recovery
+and resource use with each broker enabled, including an outage.
+
+The [production baseline](../architecture/principles.md#delivery-constraints) still
+requires a broker. The [proposed amendment](../adr/ADR-0161-optional-internal-notifications.md)
+requires owner approval. Recovery and performance in this configuration remain unverified.
+
 ### Execution modes
 
 [Owner decision 2026-12-23-7](owner-decisions.md#2026-12-23--execution-modes)
@@ -194,9 +211,9 @@ The application runs the workflow function through the SDK in both layouts.
 
 Run both tests without a broker. Compare the durable outcomes and include the sidecar in
 resource measurements. Neither layout is verified yet.
-The [current principles](../architecture/principles.md#delivery-constraints) require a
-broker in production. The design must resolve that constraint for both layouts and
-explain how in-process execution preserves the separation between user code and the engine.
+Both layouts follow the [core dependency requirements](#core-dependencies).
+The design must explain how in-process execution preserves the separation between
+user code and the engine.
 
 #### SDK integration
 
@@ -444,6 +461,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Require the durable core to run on PostgreSQL alone in all three modes and retain optional NATS and Redis notifications. |
 | 2026-12-25 | Keep internal versioning independent of Git and include optional two-way repository synchronisation. |
 | 2026-12-25 | Require two-way editing of supported structures and preservation of complex code blocks. |
 | 2026-12-24 | Include hybrid workflow authoring and a recovery scenario in the 1.0.0 scope. |
