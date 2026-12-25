@@ -245,6 +245,34 @@ The [existing REST API for clients and Studio](../architecture/sdk-contract.md#w
 remains available. The [technical proposal](../adr/ADR-0160-sdk-bindings-to-the-rust-core.md)
 describes compatibility checks and the work still needed for safe native bindings.
 
+### Adaptive worker scaling
+
+[Owner decision 2026-12-25-5](owner-decisions.md#2026-12-25--adaptive-worker-scaling)
+requires workers to adapt to load with or without Kubernetes. The Rust core must
+adjust how many tasks a worker can accept at once, respecting CPU and memory limits,
+tenant quotas and the PostgreSQL connection budget. When the limit drops, stop
+accepting new tasks until capacity is available. Preserve leases for work in progress.
+
+[Architecture decision 0072](../adr/ADR-0072-scaling-decisions-are-deterministic-recorded-and-published-not-applied-by-the-platform.md)
+keeps replica counts and hard resource limits under the deployment environment's
+control. The [Helm chart](../../infra/helm/templates/worker-pools.yaml) already
+supports KEDA scaling on queue depth and age. The local adjustment must also work
+on a single host without a cluster or an external autoscaler.
+
+[Elastic scaling](../specs/036-elastic-scaling/spec.md) places live concurrency
+changes in User story 036-08, after the first delivery. The worker design still
+needs to show how all six SDKs observe the same limits and preserve heartbeats.
+Operator policy management stays separate under Requirement 036-019.
+
+Before closing this work, repeat the same workload on a single host and on Kubernetes.
+
+- Raise load, then constrain CPU and memory separately. Compare throughput, queue
+  delay and peak resource use against fixed concurrency at the same resource limits.
+- Remove telemetry and verify that the worker holds its last safe capacity. Restore
+  telemetry and check that local adjustments and replica changes do not compete.
+- Lower concurrency during a long task. Verify that its lease stays valid, that new
+  claims respect the limit and that the operator can inspect and freeze the policy.
+
 ### Hybrid authoring
 
 [Owner decision 2026-12-24-2](owner-decisions.md#2026-12-24--hybrid-workflow-authoring)
@@ -475,6 +503,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Require adaptive worker concurrency in Rust within CPU and memory limits, with or without Kubernetes. |
 | 2026-12-25 | Default new installations to PostgreSQL alone and recommend optional brokers from measured load. Leave activation to the operator. |
 | 2026-12-25 | Require the durable core to run on PostgreSQL alone in all three modes and retain optional NATS and Redis notifications. |
 | 2026-12-25 | Keep internal versioning independent of Git and include optional two-way repository synchronisation. |

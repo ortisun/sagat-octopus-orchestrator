@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-25 — Adaptive worker scaling
+
+The owner chose option C.
+
+> Escalabilidade adaptativa, com ajuste dinâmico de concorrência em Rust, limites de CPU e memória, suporte a Kubernetes e funcionamento independente dele.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-5 | "C". Use Rust to adjust worker concurrency dynamically within CPU and memory limits. Support deployments with and without Kubernetes. | owner | Scope approved | [Adaptive worker scaling](roadmap.md#adaptive-worker-scaling) |
+
 ## 2026-12-25 — Defaults for new installations
 
 The owner chose option C.
