@@ -116,7 +116,7 @@ Turn telemetry into capacity decisions that an operator declares by configuratio
 - [x] **I. State and retry semantics.** PostgreSQL holds every scaling fact; a decision is recorded with its inputs in one transaction that the evaluator's fence guards (`D1701`). No transition, timer or lease semantics change. The Kafka position and the admission of its events stay one commit (`D1707`). A stale evaluator's decision is refused, never merged.
 - [x] **II. Modular domain, ports and adapters.** `crates/domain/src/scaling/` is pure; ports in `crates/application`; loops in `crates/scheduler`; adapters in `infra-postgres`, `infra-connectors`, the new `infra-signals` and `api-http`. `infra-signals` is an adapter by its `infra-` prefix, so `scripts/check-architecture.py` needs no change and enforces its layer edges (`D1700`).
 - [x] **III. External effects.** No new external effect in the first delivery. Pulled sources are read-only queries. The applier (later) is idempotent by decision identity and at-least-once.
-- [x] **IV. Compatibility.** Additive tables and columns; existing metrics, alerts, settings and the connector API keep their meaning; mixed versions are safe because an engine without the keeper only competes for free partition leases and the fences hold (`D1708`); the SDKs do not change (Owner question 1708). Contract changes are versioned (OpenAPI fragment, JSON Schema).
+- [x] **IV. Compatibility.** Additive tables and columns; existing metrics, alerts, settings and the connector API keep their meaning; mixed versions are safe because an engine without the keeper only competes for free partition leases and the fences hold (`D1708`); the first delivery keeps the SDKs unchanged. Contract changes are versioned (OpenAPI fragment, JSON Schema).
 - [x] **V. Tenant boundary and secrets.** Lag is per namespace and another tenant's connector is a missing one; tenants never write a policy (Owner question 1703). Sources are operator-only, allowlisted, redirect-free, bounded and read-only; credentials are file names resolved at use, never stored (`D1716`, `D1717`). Release-blocking risks named: SSRF through a source destination, cross-tenant lag read, a credential in a record, an operator token reaching the tenant door or the reverse. Each has a security test (Success criterion 036-013, Success criterion 036-018, Success criterion 036-020). The evaluator re-validates every definition against the configuration-only limits at each evaluation, so rows written by a compromised role cannot take a unit past them (`D1732`, Success criterion 036-021). *Reviewed against `checklists/security.md` on 2026-10-28; the spec was amended (Requirement 036-062 to Requirement 036-068).*
 - [x] **VI. Observability and audit.** Traces on evaluation and handover; metrics without high-cardinality labels (`contracts/metrics.md`); platform-scope changes audited in a new append-only trail because the tenant audit needs a tenant (`D1714`); typed errors.
 - [x] **VII. Events are redeliverable.** Acknowledgement after the inbox is unchanged. Backpressure and dead letters are untouched; the new drain states make backpressure and rate limiting visible. Duplicates after a handover are answered by the inbox, as today.
@@ -134,6 +134,17 @@ Complexity Tracking at the end justifies the three costs that need it.
 | 3 | User story 036-08, User story 036-12, User story 036-11 | hot tunables and resource policies; the optional applier; the benchmark on separate machines |
 
 Slices 2 and 3 are listed so that slice 1 leaves them room; their design is not fixed here. What is undecided is marked in [Pending decisions](#pending-decisions-marked-as-such).
+
+### SDK policy access after the first delivery
+
+[Owner decision 2026-12-25-6](../../project/owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks)
+extends Requirement 036-019. Each SDK needs an explicitly configured operator client
+for the [operator API](contracts/operator-scaling.openapi.yaml). Never reuse a workflow
+token or fall back to the tenant endpoint. Each operation uses its existing permission.
+Send dry evaluations to the server so simulations use the same rules as live decisions.
+Preserve typed errors and trace context. The server records mutations and refusals.
+The [shared scenarios](../../project/roadmap.md#scaling-policies-in-the-sdks) must cover
+all six clients before release.
 
 ## Architecture of slice 1
 

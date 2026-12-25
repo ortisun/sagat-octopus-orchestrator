@@ -72,13 +72,15 @@ of Success criterion 036-004 is measured in the first delivery on the environmen
 requirement that serves several stories is delivered with the first of them; the mapping is made at planning,
 and the first delivery must be shippable on its own.
 
-**Delivery map.** *First delivery:* Requirement 036-001 to Requirement 036-003, 005 to 031, 043 to 048, 056 to 068, and Requirement 036-004
-and Requirement 036-032 in part (the signals and roles named in Requirement 036-004; the roles in use). *Later deliveries:*
+**Delivery map.** *First delivery:* Requirement 036-001 to Requirement 036-003, 005 to 018, 020 to 031, 043 to 048, 056 to 068,
+the REST and command line part of Requirement 036-019, and Requirement 036-004 and Requirement 036-032 in part
+(the signals and roles named in Requirement 036-004 and the roles in use). *Later deliveries:*
+the SDK part of Requirement 036-019 before 1.0.0,
 Requirement 036-033 to Requirement 036-037 (User story 036-07 and User story 036-09), Requirement 036-038 and Requirement 036-040 to Requirement 036-042 (User story 036-08), Requirement 036-051 to
 Requirement 036-055 (User story 036-12), and the separate-machine part of Requirement 036-049 (User story 036-11). Requirement 036-049 in the first delivery is the
 lag control loop on the environment available, and Requirement 036-050 is carried by the failure tests of the stories.
 *Success criteria:* first delivery Success criterion 036-001 to 009, 013, 017 to 021 (Success criterion 036-004 on the environment available);
-later Success criterion 036-010 to 012, 014 to 016.
+later Success criterion 036-010 to 012, 014 to 016 and Success criterion 036-022.
 
 **Dependencies.** 001 (foundation), 002 (execution, claim path), 004 (events, inbox and connectors),
 008 (observability), 009 (tenancy, quotas, audit), 010 (shards, pools, packaging and the benchmark harness).
@@ -107,8 +109,9 @@ registers are opened in `research.md` at planning.
   provider (KEDA or another), which scales out and in. Operator-only, bounded and fail-closed (Owner question 1707).
 - Q: Must programmatic access to signals and policies exist in the six official SDKs, or only in the documented
   REST API and the operator command line? →
-  A: Option A — the REST API and the operator command line only. The SDKs do not change in this feature
-  (Owner question 1708).
+  A: The first delivery uses REST and the operator command line (Owner question 1708).
+  [Owner decision 2026-12-25-6](../../project/owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks)
+  adds scaling policy operations to all six SDKs before 1.0.0.
 - Q: What may a tenant do about scaling: only read the lag and decisions of its own connectors, also adjust their
   consumption by hand within its quota, or also define automatic policies for that? →
   A: Option B — read, and adjust the in-flight parallelism and rate limit of its own connectors by hand within its
@@ -641,7 +644,10 @@ make each source fail in turn and verify that the signal becomes unavailable and
   limits of Requirement 036-064 (corrected 2026-11-24, checklist item CHK004); what a tenant can do
   programmatically about scaling is limited to Requirement 036-023. The **management interface** is the
   platform's documented, versioned REST contract, checked by contract tests like the other public contracts,
-  together with the operator command line; the official SDKs do not expose it in this feature (Owner question 1708).
+  together with the operator command line. All six official SDKs MUST expose policy configuration,
+  queries, monitoring, dry evaluation and management through that same operator contract.
+  Requirement 036-020 to Requirement 036-023 and the audit rules of Requirement 036-025 and
+  Requirement 036-065 apply to SDK calls. A simulation MUST NOT apply a decision.
 - **Requirement 036-020**: A policy MUST have exactly one owner: configuration or the management interface. The interface
   MUST NOT silently edit a configuration-owned policy; it MAY add a **time-boxed override** (hold a value, set
   a temporary minimum or maximum, or freeze), which expires by itself and is audited.
@@ -1018,6 +1024,10 @@ make each source fail in turn and verify that the signal becomes unavailable and
 - **Success criterion 036-021**: A policy, source or signal version written outside the management interface that violates a
   ceiling, the database budget or the allowlist is never used by the evaluator, and a condition is raised, in
   100% of the tests.
+- **Success criterion 036-022**: All six SDKs pass the same policy scenarios against the operator API.
+  Compare policy versions, monitoring results, dry evaluations and typed refusals with the REST
+  contract using shared fixtures. Verify that simulations leave live capacity unchanged and that
+  changes and refused requests have the expected audit records.
 
 ## Assumptions
 
@@ -1029,9 +1039,8 @@ make each source fail in turn and verify that the signal becomes unavailable and
   needed only for what the platform cannot see by itself. The first query dialect for an external metrics
   system is chosen at planning; a Prometheus-compatible interface is expected, because the packaged
   autoscaling already reads from one.
-- The SDK client today covers run operations only (start, get, list, cancel, signal, query, update, chains,
-  publishEvent, waitForCompletion) and no platform administration, which is why the management interface does
-  not enter the SDKs (Owner question 1708).
+- The SDKs keep operator access separate from workflow operations. Policy management requires
+  explicit operator credentials and the operator endpoint. A workflow client gains no new authority.
 - Parameters inside a running replica and the assignment of partitions are applied by the platform itself.
 - Kafka positions stay in the platform's database, in the same commit as the admission of the events
   (Architecture decision 0002); the platform does not adopt broker-managed consumer groups (Owner question 1701, recommended default).
@@ -1064,8 +1073,8 @@ make each source fail in turn and verify that the signal becomes unavailable and
   decisions for them to consume. The optional applier is an alternative for operators who want a closed loop,
   limited to the replicas and resources of the platform's own workloads.
 - External signal sources declared by tenants: a tenant publishes custom signals instead (Requirement 036-024).
-- Operations on signals and policies in the six official SDKs (Owner question 1708). A client can be generated from the
-  versioned contract; publishing custom signals from the SDKs is the natural follow-up if a tenant needs it.
+- Publishing custom signal samples and administering external signal sources through the SDKs.
+  Operators can still inspect signal values when monitoring or simulating policies.
 - Predictive or learned scaling; scaling on cost or billing data.
 - Exactly-once effects on external systems.
 - Read replicas and partitioning or archival of the journal (feature 010, Gap 241 and Gap 242; feature 020 covers
@@ -1121,9 +1130,9 @@ Recorded with the recommended default in `research.md` at planning. Feature 036 
   external sources declared by configuration (queued messages, CPU, memory and similar measures) and hands the
   signals and the decisions to the autoscaling provider (KEDA or another). Declaring a source is an operator
   action. Recorded in `docs/project/owner-decisions.md`; specified by Requirement 036-056 to Requirement 036-061 and User story 036-13.
-- **Owner question 1708 — Programmatic access and the SDKs.** *Answered by the owner on 2026-10-28:* the management
-  interface is the documented REST contract and the operator command line; the six official SDKs do not change
-  in this feature. Recorded in `docs/project/owner-decisions.md`; specified by Requirement 036-019.
+- **Owner question 1708 — Programmatic access and the SDKs.** The owner chose REST and the operator
+  command line on 2026-10-28. On 2026-12-25 the owner added policy access through all six SDKs
+  under Requirement 036-019. See the [SDK scope](../../project/roadmap.md#scaling-policies-in-the-sdks).
 - **Owner question 1709 — Delivery order.** *Answered by the owner on 2026-10-28 (option B):* the first delivery is User story 036-01,
   User story 036-02, User story 036-03, User story 036-04, User story 036-05, User story 036-06, User story 036-10 and User story 036-13; User story 036-07, User story 036-09, User story 036-08, User story 036-12 and User story 036-11 follow. Recorded in
   `docs/project/owner-decisions.md`; described in the Context.
@@ -1148,3 +1157,9 @@ between processes and do not make the server's commits cheaper. A single large r
 (feature 010, Gap 254). Read replicas, journal partitioning and archival are the next levers and are not part of
 this feature: since 2026-11-24 they are designs 048 (what a standby may serve), 049 (journal partitioning) and feature
 020 (archival).
+
+## History
+
+| Date | What changed |
+|---|---|
+| 2026-12-25 | Extend Requirement 036-019 to [scaling policy management in all six SDKs](../../project/owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks). |

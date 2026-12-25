@@ -262,7 +262,7 @@ on a single host without a cluster or an external autoscaler.
 [Elastic scaling](../specs/036-elastic-scaling/spec.md) places live concurrency
 changes in User story 036-08, after the first delivery. The worker design still
 needs to show how all six SDKs observe the same limits and preserve heartbeats.
-Operator policy management stays separate under Requirement 036-019.
+[Policy management](#scaling-policies-in-the-sdks) requires operator credentials.
 
 Before closing this work, repeat the same workload on a single host and on Kubernetes.
 
@@ -272,6 +272,30 @@ Before closing this work, repeat the same workload on a single host and on Kuber
   telemetry and check that local adjustments and replica changes do not compete.
 - Lower concurrency during a long task. Verify that its lease stays valid, that new
   claims respect the limit and that the operator can inspect and freeze the policy.
+
+#### Scaling policies in the SDKs
+
+[Owner decision 2026-12-25-6](owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks)
+includes scaling policy management in TypeScript, Go, Python, C#, Java and Rust
+before 1.0.0. Keep REST and the operator command line in the first delivery.
+The SDKs will use the same versioned [operator contract](../specs/036-elastic-scaling/contracts/operator-scaling.openapi.yaml).
+
+| Operator permission | What each SDK must support |
+|---|---|
+| `scaling:read` | Inspect policies and versions, monitor signals, decisions and desired capacity, read the audit trail and simulate a policy without applying it. |
+| `scaling:manage` | Create, replace and delete policies managed through the API and restore a policy version. |
+| `scaling:override` | Create and revoke temporary overrides, including a freeze. |
+
+Use the [separate operator endpoint](../adr/ADR-0074-platform-operators-act-through-their-own-listener-and-outside-data-comes-from-allowlisted-sources.md).
+A workflow or tenant credential grants no platform access. Keep deployment ceilings
+in configuration. The server evaluates simulations and enforces permissions.
+
+Run shared conformance scenarios in all six languages with the same inputs and
+expected results. Check that a simulation leaves capacity and policy history unchanged.
+Compare the returned decision with REST. Check that editing a file-owned policy
+returns `OWNED_BY_CONFIG`, a read-only operator cannot write and a tenant token
+cannot access the operator endpoint. Verify audit records for changes and refusals
+without exposing credentials. These checks are pending.
 
 ### Hybrid authoring
 
@@ -503,6 +527,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Include [scaling policy management in all six SDKs](owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks) with operator permissions and auditing. |
 | 2026-12-25 | Require adaptive worker concurrency in Rust within CPU and memory limits, with or without Kubernetes. |
 | 2026-12-25 | Default new installations to PostgreSQL alone and recommend optional brokers from measured load. Leave activation to the operator. |
 | 2026-12-25 | Require the durable core to run on PostgreSQL alone in all three modes and retain optional NATS and Redis notifications. |
