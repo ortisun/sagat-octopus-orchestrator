@@ -35,6 +35,14 @@ session isolation, dashboard refresh and recovery, policy changes, simulation,
 recommendations and audited interventions. Keep Success criterion 036-024 and Gap 1713
 open until the tests pass against the operator API.
 
+[Owner decision 2026-12-25-9](../../project/owner-decisions.md#2026-12-25--predictive-scaling)
+adds [predictive scaling](design.md#predictive-scaling-after-the-first-delivery)
+after the first delivery. For User story 036-15 and Requirement 036-070, write
+failing replay and fallback tests before adding forecast inputs. Compare the same
+traces under both strategies. Test operator opt-in, API and SDK compatibility and
+the Studio explanation. Keep Success criterion 036-025 open until the measurements
+and failure tests resolve Gap 036-001.
+
 ## Phase 1: Setup
 
 - [ ] Task 036-001 Re-grep `origin/*` and every sibling worktree (`git worktree list`) for the next free migration timestamp, ADR number and D/G/O ids before writing any file. If `20261226000000`, `20261226000100`, `20261226000200`, Architecture decision 0072 to Architecture decision 0074, Decision 1700–Decision 1734, Gap 1700–Gap 1718 or Owner question 1700–Owner question 1710 has been taken by another branch, renumber this feature's files and record it at the top of `docs/specs/036-elastic-scaling/research.md`; never renumber an id that is already published.

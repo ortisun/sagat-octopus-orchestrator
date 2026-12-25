@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-25 — Predictive scaling
+
+The owner chose option C.
+
+> Escalabilidade híbrida, reativa e preditiva, com identificação de padrões históricos, sazonalidade e antecipação de demanda, permitindo ativação automática opcional dentro dos limites configurados.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-9 | "C". Combine reactive scaling with optional forecasts of recurring and seasonal demand. Operators can enable automatic action within configured limits. | owner | Scope approved | [Predictive scaling](roadmap.md#predictive-scaling) |
+
 ## 2026-12-25 — Scaling in Studio
 
 The owner chose option C.

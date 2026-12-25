@@ -183,6 +183,29 @@ Use decision authority and outcome to distinguish advice from enforcement.
 Success criterion 036-024 needs browser tests with the real operator listener.
 The refresh interval and its load cost still need measurements.
 
+### Predictive scaling after the first delivery
+
+[Owner decision 2026-12-25-9](../../project/owner-decisions.md#2026-12-25--predictive-scaling)
+adds Requirement 036-070. [Architecture decision 0072](../../adr/ADR-0072-scaling-decisions-are-deterministic-recorded-and-published-not-applied-by-the-platform.md)
+considered forecasting outside the original scope. Keep its deterministic evaluator,
+single decision writer and separation between deciding and applying capacity.
+
+The proposed Rust forecaster reads bounded, aggregated history outside the evaluation
+loop. It supplies a versioned estimate with the time of issue, horizon, expiry and
+confidence. The evaluator never waits for a forecast. Check live signal availability
+first. With usable signals, calculate reactive demand. A valid forecast may raise
+that demand ahead of a peak. Leave reductions to the reactive policy. Apply the
+[existing limits](contracts/evaluation.md) to the combined demand.
+
+Record the exact forecast used or the reason it was unavailable. Replay uses the
+recorded inputs and policy version without retraining or fetching new history.
+Keep operator data out of tenant views. Extend the configuration schema, operator
+contract, Studio and six SDKs together before enabling the option. The current
+schemas describe reactive policies only.
+
+Success criterion 036-025 requires measured resource budgets, calibration on unseen
+periods and a comparison against reactive behaviour. See [Gap 036-001](research.md#gaps).
+
 ## Architecture of slice 1
 
 ```mermaid

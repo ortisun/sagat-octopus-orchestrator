@@ -99,6 +99,14 @@ Numbering: decisions `D1700`–`D1739`, gaps `G1700`–`G1718`, owner question `
 - **Gap 1717 — The platform audit trail is read through the API and the CLI only.**
 - **Gap 1718 — Credential-in-text detection is a heuristic.** The declaration validator refuses user information in a destination and parameters named like a credential in the query string or the query text (Requirement 036-058); it cannot recognise a secret written as free text, and says so.
 
+- **Gap 036-001 — Forecast quality and overhead remain unmeasured.**
+  [Owner decision 2026-12-25-9](../../project/owner-decisions.md#2026-12-25--predictive-scaling)
+  adds Requirement 036-070. Compare candidate methods with a baseline that repeats
+  the last comparable period. Evaluate successive periods using only earlier data.
+  Report false peaks, missed peaks and lead time alongside the resource costs in
+  Success criterion 036-025. Select the history window, confidence threshold,
+  forecast horizon and resource budgets from these results.
+
 ## Owner questions
 
 - **Owner question 1710 — How does an operator act through the management interface?** The REST API knows only tenant principals; today's operator actions are owner-role commands (`quota-ceiling`, `scheduling-weight`) because "no API call does" raise a ceiling (`security-governance.md`). The specification asks for programmatic operator management (Requirement 036-019, Requirement 036-023). Options:

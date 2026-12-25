@@ -341,6 +341,25 @@ authorisation and evaluation on the server. Success criterion 036-024 requires
 browser tests, including rejected changes and recovery from lost updates.
 This work remains open.
 
+#### Predictive scaling
+
+[Owner decision 2026-12-25-9](owner-decisions.md#2026-12-25--predictive-scaling)
+adds optional forecasting before 1.0.0. The Rust core can use recurring patterns
+and seasonal peaks to prepare capacity ahead of demand. Existing policies remain
+reactive. An operator must explicitly enable automatic use of forecasts. Policy
+limits, freezes and the global switch still apply.
+
+| Available evidence | Expected behaviour |
+|---|---|
+| Current measurements and a reliable forecast | Show the forecast horizon, confidence and expected demand. Apply the policy mode and limits. |
+| Current measurements but insufficient history, low confidence or a failed forecast | Follow the reactive policy and explain why the forecast was ignored. |
+| No usable current measurements | Hold capacity and report the missing data even if a forecast exists. |
+
+[Requirement 036-070](../specs/036-elastic-scaling/spec.md) bounds forecasting work.
+For Success criterion 036-025, compare the hybrid and reactive policies on the same
+workloads. Report queue delay, idle capacity and the CPU, memory and storage used
+by forecasting. The model, thresholds and performance results remain open.
+
 ### Hybrid authoring
 
 [Owner decision 2026-12-24-2](owner-decisions.md#2026-12-24--hybrid-workflow-authoring)
@@ -571,6 +590,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Add [optional predictive scaling](owner-decisions.md#2026-12-25--predictive-scaling) alongside reactive policies. |
 | 2026-12-25 | Add [visual scaling management in Studio](owner-decisions.md#2026-12-25--scaling-in-studio) for authorised operators. |
 | 2026-12-25 | Include [internal, external and SDK-published custom metrics](owner-decisions.md#2026-12-25--scaling-metrics) in scaling decisions. |
 | 2026-12-25 | Include [scaling policy management in all six SDKs](owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks) with operator permissions and auditing. |

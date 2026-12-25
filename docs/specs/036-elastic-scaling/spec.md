@@ -75,13 +75,14 @@ and the first delivery must be shippable on its own.
 **Delivery map.** *First delivery:* Requirement 036-001 to Requirement 036-003, 005 to 018, 020 to 023, 025 to 031, 043 to 048, 056 to 068,
 the REST and command line parts of Requirement 036-019 and Requirement 036-024, and Requirement 036-004 and Requirement 036-032 in part
 (the signals and roles named in Requirement 036-004 and the roles in use). *Later deliveries:*
-the SDK parts of Requirement 036-019 and Requirement 036-024 and the Studio controls of
-Requirement 036-069 (User story 036-14) before 1.0.0,
+the SDK parts of Requirement 036-019 and Requirement 036-024, Studio controls under
+Requirement 036-069 (User story 036-14) and predictive scaling under Requirement 036-070
+(User story 036-15) before 1.0.0,
 Requirement 036-033 to Requirement 036-037 (User story 036-07 and User story 036-09), Requirement 036-038 and Requirement 036-040 to Requirement 036-042 (User story 036-08), Requirement 036-051 to
 Requirement 036-055 (User story 036-12), and the separate-machine part of Requirement 036-049 (User story 036-11). Requirement 036-049 in the first delivery is the
 lag control loop on the environment available, and Requirement 036-050 is carried by the failure tests of the stories.
 *Success criteria:* first delivery Success criterion 036-001 to 009, 013, 017 to 021 (Success criterion 036-004 on the environment available);
-later Success criterion 036-010 to 012, 014 to 016 and 022 to 024.
+later Success criterion 036-010 to 012, 014 to 016 and 022 to 025.
 
 **Dependencies.** 001 (foundation), 002 (execution, claim path), 004 (events, inbox and connectors),
 008 (observability), 009 (tenancy, quotas, audit), 010 (shards, pools, packaging and the benchmark harness).
@@ -532,6 +533,19 @@ policy and intervene from Studio.
 3. An authorised operator can freeze a policy for a stated reason, inspect the audit
    record and revoke the freeze. The dashboard reflects the resulting policy state.
 
+### User story 036-15 — Prepare for recurring demand
+
+[Owner decision 2026-12-25-9](../../project/owner-decisions.md#2026-12-25--predictive-scaling)
+lets an operator prepare workers for predictable peaks. For example, a weekday
+import can create a queue faster than new workers start.
+
+1. Compare a forecast with measured demand in observe mode. Inspect the horizon,
+   confidence and proposed capacity in Studio without changing live capacity.
+2. Enable forecast use in an enforced policy. When a reliable forecast anticipates
+   a peak, request capacity ahead of it within the configured limits.
+3. When the pattern changes and confidence falls below the policy threshold,
+   return to reactive scaling and show the reason in the decision history.
+
 ### Edge Cases
 
 - **More replicas than partitions or shards**: the surplus holds nothing; the ceiling is visible and the
@@ -952,6 +966,19 @@ policy and intervene from Studio.
   Preserve the separate operator identity and the audit rules for changes and refusals.
   A tenant session MUST NOT grant access to platform controls or operator data.
 
+**Predictive scaling**
+
+- **Requirement 036-070**: Policies MUST support optional forecasts from historical
+  demand and seasonal patterns alongside current signals. Existing policies remain
+  reactive. Automatic use requires explicit operator activation and enforce mode
+  under Requirement 036-017. Apply the same ceilings, overrides, freezes, change
+  windows and audit rules as for reactive decisions. Bound CPU time, memory and
+  history retention. A missing, expired, late or low-confidence forecast, insufficient
+  history or an exhausted budget MUST leave the reactive evaluation in control.
+  Without usable current signals, hold capacity and raise the condition required by
+  Requirement 036-043. Record the forecast input, horizon, confidence, version and
+  reason for use or rejection so Requirement 036-027 still holds.
+
 ### Non-functional requirements
 
 - **NFR-036-SEC**: Tenant boundary, least privilege and audit on every scaling operation; no secret, payload
@@ -1070,6 +1097,13 @@ policy and intervene from Studio.
   remove a policy. Match a simulation and recommendation to the server response without
   changing live capacity. Verify an override, its revocation, a freeze and global pause
   and resume against the audit trail. Verify denials for a tenant and a read-only operator.
+- **Success criterion 036-025**: Replay a seasonal load trace in time order using only data
+  available at each decision. Demonstrate advance preparation for a recurring peak and
+  compare queue delay, idle capacity and resource usage with reactive scaling. Test a
+  cold start, an unexpected spike, a missed peak, stale data, weak confidence and a
+  forecast timeout. Verify the reactive result for identical inputs and state when a
+  forecast is rejected. Verify holds without live data, ceilings, freezes, opt-in and
+  deterministic replay of decisions after the forecast version changes.
 
 ## Assumptions
 
@@ -1118,7 +1152,7 @@ policy and intervene from Studio.
   Requirement 036-024 and remains outside the first delivery.
 - Administering external signal sources through the SDKs. Operators configure those sources
   separately and can inspect their values through the SDKs.
-- Predictive or learned scaling; scaling on cost or billing data.
+- Scaling driven by cost or billing data. The configured cost ceiling still applies.
 - Exactly-once effects on external systems.
 - Read replicas and partitioning or archival of the journal (feature 010, Gap 241 and Gap 242; feature 020 covers
   archival): named as future levers, and a limit of this feature's results.
@@ -1204,6 +1238,7 @@ this feature: since 2026-11-24 they are designs 048 (what a standby may serve), 
 
 | Date | What changed |
 |---|---|
+| 2026-12-25 | Include [optional predictive scaling](../../project/owner-decisions.md#2026-12-25--predictive-scaling) under Requirement 036-070. |
 | 2026-12-25 | Include [scaling in Studio](../../project/owner-decisions.md#2026-12-25--scaling-in-studio) under Requirement 036-069. |
 | 2026-12-25 | Extend Requirement 036-024 to [custom metric publication in all six SDKs](../../project/owner-decisions.md#2026-12-25--scaling-metrics). |
 | 2026-12-25 | Extend Requirement 036-019 to [scaling policy management in all six SDKs](../../project/owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks). |
