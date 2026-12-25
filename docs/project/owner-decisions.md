@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-25 — Defaults for new installations
+
+The owner chose option C.
+
+> PostgreSQL sozinho por padrão, com recomendações automáticas de ativação de NATS ou Redis baseadas em métricas de carga, mantendo a decisão com o operador.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-4 | "C". New installations default to PostgreSQL alone for the durable core. Sagat automatically recommends enabling NATS JetStream or Redis Streams based on measured load. Only the operator decides whether to enable a broker. | owner | Scope approved | [Defaults for new installations](roadmap.md#defaults-for-new-installations) |
+
 ## 2026-12-25 — Core dependencies
 
 The owner chose option C.

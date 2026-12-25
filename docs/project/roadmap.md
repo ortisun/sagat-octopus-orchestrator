@@ -182,6 +182,20 @@ The [production baseline](../architecture/principles.md#delivery-constraints) st
 requires a broker. The [proposed amendment](../adr/ADR-0161-optional-internal-notifications.md)
 requires owner approval. Recovery and performance in this configuration remain unverified.
 
+#### Defaults for new installations
+
+[Owner decision 2026-12-25-4](owner-decisions.md#2026-12-25--defaults-for-new-installations)
+sets PostgreSQL alone as the default for the core in all three modes. Sagat will
+automatically recommend enabling NATS JetStream or Redis Streams when load metrics
+support that advice. Show the operator the measurements, observation period and
+reason for the recommendation. Only the operator can enable a broker.
+
+Verify that a fresh installation starts without provisioning a broker and that an
+upgrade preserves the existing transport. Replay sustained load, a short spike and
+a shortage of workers. Check that the advice distinguishes notification delays
+from a lack of workers. Ignoring it must leave the configuration unchanged.
+The thresholds and the benefit of each transport still need measurements.
+
 ### Execution modes
 
 [Owner decision 2026-12-23-7](owner-decisions.md#2026-12-23--execution-modes)
@@ -461,6 +475,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Default new installations to PostgreSQL alone and recommend optional brokers from measured load. Leave activation to the operator. |
 | 2026-12-25 | Require the durable core to run on PostgreSQL alone in all three modes and retain optional NATS and Redis notifications. |
 | 2026-12-25 | Keep internal versioning independent of Git and include optional two-way repository synchronisation. |
 | 2026-12-25 | Require two-way editing of supported structures and preservation of complex code blocks. |
