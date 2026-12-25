@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-25 — Versioning and GitOps
+
+The owner chose option C.
+
+> Versionamento interno imutável com sincronização Git bidirecional opcional, branches, pull requests, comparação de versões e resolução de conflitos.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-2 | "C". Keep immutable published versions in Sagat. Offer optional two-way Git synchronisation with branches, pull requests, version comparisons and conflict resolution. PostgreSQL remains authoritative for execution state. | owner | Scope approved | [Versioning and GitOps](roadmap.md#versioning-and-gitops) |
+
 ## 2026-12-25 — Code and Studio synchronisation
 
 The owner chose option C.

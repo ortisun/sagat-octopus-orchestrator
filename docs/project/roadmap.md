@@ -253,6 +253,35 @@ The following acceptance cases are pending.
   step in Studio. Verify that the function, its reference and its connections survive
   the round trip. A stale edit or an unsupported conversion must leave the original intact.
 
+### Versioning and GitOps
+
+[Owner decision 2026-12-25-2](owner-decisions.md#2026-12-25--versioning-and-gitops)
+keeps Git optional for 1.0.0. Teams can work entirely in Sagat. Drafts are editable
+and published versions are immutable. PostgreSQL remains authoritative for execution
+state. A Git merge, promotion or rollback never switches an existing run to another version.
+
+[Feature 011](../specs/011-gitops-versioning/spec.md) covers the manifest and the
+[CLI commands](../runbooks/gitops.md#the-command-line) for comparing, publishing,
+promoting and rolling back versions. The planned
+[repository synchronisation](../specs/028-developer-tooling/spec.md) covers workflow
+documents first. It is separate from [editing code in Studio](#code-and-studio-synchronisation).
+
+| Path | Expected behaviour under User story 028-05 |
+|---|---|
+| Sagat to Git | A namespace can connect to GitHub or GitLab. Activating a version records an export in the same transaction. By default, the exporter updates a branch per workflow and keeps at most one pull request open. |
+| Git to Sagat | A change on the tracked branch imports a draft with its source commit. Import never publishes. A configured policy can also request publication if the provider confirms required reviews. |
+| Concurrent edits | Under Requirement 028-035, show the last synchronised document, current draft and repository revision. A person chooses `TAKE_REPOSITORY` or `KEEP_DRAFT`. The synchroniser never merges conflicting documents automatically. |
+
+Before closing this work, demonstrate the following cases.
+
+- Publish and roll back without a repository. Resume a suspended run on its original
+  version and verify that a new run uses the selected version.
+- Interrupt the Git provider during activation. Verify that publication succeeds,
+  then restore the provider and check that retrying creates no duplicate pull request.
+- Edit both sides, miss the webhook and let reconciliation detect the conflict.
+  Verify that the draft survives and that a newer commit invalidates the old resolution.
+  Check the audit trail and confirm that no secret values leave the namespace in an export.
+
 ### Work to map before 1.0.0
 
 Include every capability needed for parity in the 0.x plan, even when it has no
@@ -415,6 +444,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Keep internal versioning independent of Git and include optional two-way repository synchronisation. |
 | 2026-12-25 | Require two-way editing of supported structures and preservation of complex code blocks. |
 | 2026-12-24 | Include hybrid workflow authoring and a recovery scenario in the 1.0.0 scope. |
 | 2026-12-24 | Record native and gRPC access to the shared Rust core across the six SDKs. |

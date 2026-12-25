@@ -14,6 +14,16 @@ the right to publish into a namespace. Runs already started keep the version the
 Design: [Architecture decision 0018](../adr/ADR-0018-publishing-is-one-transaction-the-pointer-has-a-history-and-an-approval-is-of-a-document.md).
 Evidence, reviews and what is not built: `docs/specs/011-gitops-versioning/quickstart.md` and `research.md` (Decision 183–Decision 205, Gap 193–Gap 214).
 
+## Working with or without Git
+
+Sagat stores published versions even when no Git repository is configured.
+The CLI reads manifest files from disk. Running `sagat export` writes local files.
+Your team or CI pipeline commits them and opens a pull request.
+
+Automatic [two-way repository synchronisation](../project/roadmap.md#versioning-and-gitops)
+is planned. Today, merging a change in Git does not by itself trigger a Sagat import.
+Check your CI pipeline for any publication commands it runs on merge.
+
 ## The manifest
 
 A file kept in Git next to the documents it lists (JSON or YAML; the schema is
@@ -177,3 +187,9 @@ is a pipeline that needs `--accept-breaking` or a fix in the document; `ACTIVE_V
 
 No retention of artifacts or of the history (Gap 193, Gap 194), no Studio screens (Gap 198), no scripts in the manifest (Gap 199),
 no policy by workflow (Gap 200), no packaged binary (Gap 203), no token exchange (Gap 204). See `research.md`.
+
+## History
+
+| Date | Change |
+|---|---|
+| 2026-12-25 | Distinguish local manifest commands from planned automatic Git synchronisation. |
