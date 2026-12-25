@@ -75,12 +75,13 @@ and the first delivery must be shippable on its own.
 **Delivery map.** *First delivery:* Requirement 036-001 to Requirement 036-003, 005 to 018, 020 to 023, 025 to 031, 043 to 048, 056 to 068,
 the REST and command line parts of Requirement 036-019 and Requirement 036-024, and Requirement 036-004 and Requirement 036-032 in part
 (the signals and roles named in Requirement 036-004 and the roles in use). *Later deliveries:*
-the SDK parts of Requirement 036-019 and Requirement 036-024 before 1.0.0,
+the SDK parts of Requirement 036-019 and Requirement 036-024 and the Studio controls of
+Requirement 036-069 (User story 036-14) before 1.0.0,
 Requirement 036-033 to Requirement 036-037 (User story 036-07 and User story 036-09), Requirement 036-038 and Requirement 036-040 to Requirement 036-042 (User story 036-08), Requirement 036-051 to
 Requirement 036-055 (User story 036-12), and the separate-machine part of Requirement 036-049 (User story 036-11). Requirement 036-049 in the first delivery is the
 lag control loop on the environment available, and Requirement 036-050 is carried by the failure tests of the stories.
 *Success criteria:* first delivery Success criterion 036-001 to 009, 013, 017 to 021 (Success criterion 036-004 on the environment available);
-later Success criterion 036-010 to 012, 014 to 016, 022 and 023.
+later Success criterion 036-010 to 012, 014 to 016 and 022 to 024.
 
 **Dependencies.** 001 (foundation), 002 (execution, claim path), 004 (events, inbox and connectors),
 008 (observability), 009 (tenancy, quotas, audit), 010 (shards, pools, packaging and the benchmark harness).
@@ -518,6 +519,19 @@ make each source fail in turn and verify that the signal becomes unavailable and
 
 ---
 
+### User story 036-14 — Manage scaling in Studio
+
+[Owner decision 2026-12-25-8](../../project/owner-decisions.md#2026-12-25--scaling-in-studio)
+lets a platform operator monitor capacity, understand a recommendation, simulate a
+policy and intervene from Studio.
+
+1. When a queue grows, the dashboard updates without a page reload. The operator can
+   inspect the policy version, measurements and limits behind the recommendation.
+2. A reader can simulate the policy with different samples and see the result without
+   publishing a change. The server refuses a write from that reader.
+3. An authorised operator can freeze a policy for a stated reason, inspect the audit
+   record and revoke the freeze. The dashboard reflects the resulting policy state.
+
 ### Edge Cases
 
 - **More replicas than partitions or shards**: the surplus holds nothing; the ceiling is visible and the
@@ -927,6 +941,17 @@ make each source fail in turn and verify that the signal becomes unavailable and
   configurable) with a typed refusal. The tenant endpoints for lag and consumption fall under the namespace's
   existing request-rate quota.
 
+**Studio**
+
+- **Requirement 036-069**: Studio MUST give platform operators real-time dashboards,
+  policy creation, editing, deletion and version restoration, dry evaluation, decision
+  history, recommendations, temporary overrides, freezes and global scaling controls.
+  Show signal age and availability, capacity sources, policy versions, inputs, limits
+  and reasons. Mark stale views when updates stop. A recommendation MUST NOT apply
+  itself. The operator API MUST enforce permissions, policy ownership and ceilings.
+  Preserve the separate operator identity and the audit rules for changes and refusals.
+  A tenant session MUST NOT grant access to platform controls or operator data.
+
 ### Non-functional requirements
 
 - **NFR-036-SEC**: Tenant boundary, least privilege and audit on every scaling operation; no secret, payload
@@ -1039,6 +1064,12 @@ make each source fail in turn and verify that the signal becomes unavailable and
   invalid lifetimes, oversized requests and excess requests without replacing the valid sample.
   Advance the evaluation clock beyond expiry and verify that the policy ignores the stale sample.
   Check typed errors and audit records for accepted and rejected publications.
+- **Success criterion 036-024**: In browser tests against the operator API, change a signal
+  and observe the dashboard update without a reload. Interrupt updates, check the stale
+  indication, reconnect and compare the view with server state. Create, edit, restore and
+  remove a policy. Match a simulation and recommendation to the server response without
+  changing live capacity. Verify an override, its revocation, a freeze and global pause
+  and resume against the audit trail. Verify denials for a tenant and a read-only operator.
 
 ## Assumptions
 
@@ -1091,8 +1122,6 @@ make each source fail in turn and verify that the signal becomes unavailable and
 - Exactly-once effects on external systems.
 - Read replicas and partitioning or archival of the journal (feature 010, Gap 241 and Gap 242; feature 020 covers
   archival): named as future levers, and a limit of this feature's results.
-- A Studio view of signals, policies and decisions: the management interface and the operator command line
-  come first; the view is a follow-up.
 - Autoscaling of push functions and warm pools of feature 019. Feature 019 was approved for implementation on
   2026-11-11 (Owner decision 2026-11-11-1) and is not built; its own specification also leaves their autoscaling out.
 - Changing the delivery guarantees of any connector, or adopting broker-managed consumer groups.
@@ -1175,5 +1204,6 @@ this feature: since 2026-11-24 they are designs 048 (what a standby may serve), 
 
 | Date | What changed |
 |---|---|
+| 2026-12-25 | Include [scaling in Studio](../../project/owner-decisions.md#2026-12-25--scaling-in-studio) under Requirement 036-069. |
 | 2026-12-25 | Extend Requirement 036-024 to [custom metric publication in all six SDKs](../../project/owner-decisions.md#2026-12-25--scaling-metrics). |
 | 2026-12-25 | Extend Requirement 036-019 to [scaling policy management in all six SDKs](../../project/owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks). |

@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-25 — Scaling in Studio
+
+The owner chose option C.
+
+> Disponibilizar gerenciamento visual completo, dashboards em tempo real, criação de políticas, simulações, histórico de decisões, recomendações e intervenções manuais auditadas.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-8 | "C". Give authorised operators real-time dashboards, visual policy management, simulation, decision history, recommendations and audited manual controls in Studio. | owner | Scope approved | [Scaling in Studio](roadmap.md#scaling-in-studio) |
+
 ## 2026-12-25 — Scaling metrics
 
 The owner chose option C.

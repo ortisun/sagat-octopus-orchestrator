@@ -28,6 +28,13 @@ adds [custom metric publication](design.md#custom-metrics-through-the-sdks) to t
 SDK delivery. Keep Success criterion 036-023 open until all six clients pass the same
 publication, rejection, expiry and audit scenarios against the operator API.
 
+[Owner decision 2026-12-25-8](../../project/owner-decisions.md#2026-12-25--scaling-in-studio)
+adds [Studio operator access](design.md#studio-operator-access) after the first delivery.
+For User story 036-14 and Requirement 036-069, first write failing browser tests for
+session isolation, dashboard refresh and recovery, policy changes, simulation,
+recommendations and audited interventions. Keep Success criterion 036-024 and Gap 1713
+open until the tests pass against the operator API.
+
 ## Phase 1: Setup
 
 - [ ] Task 036-001 Re-grep `origin/*` and every sibling worktree (`git worktree list`) for the next free migration timestamp, ADR number and D/G/O ids before writing any file. If `20261226000000`, `20261226000100`, `20261226000200`, Architecture decision 0072 to Architecture decision 0074, Decision 1700–Decision 1734, Gap 1700–Gap 1718 or Owner question 1700–Owner question 1710 has been taken by another branch, renumber this feature's files and record it at the top of `docs/specs/036-elastic-scaling/research.md`; never renumber an id that is already published.

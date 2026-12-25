@@ -322,6 +322,25 @@ Success criterion 036-023 requires the same tests for all six SDKs. Verify accep
 typed refusals, expiry and audit records for successful and rejected submissions.
 These tests are pending.
 
+#### Scaling in Studio
+
+[Owner decision 2026-12-25-8](owner-decisions.md#2026-12-25--scaling-in-studio)
+adds visual scaling management to Studio before 1.0.0. Operators must be able to
+answer four questions without leaving Studio.
+
+| Question | What Studio must show or allow |
+|---|---|
+| What is happening now? | Real-time dashboards with signal values, freshness and the source of capacity figures. Mark missing data and stale readings. |
+| Why did capacity change? | Decision history with the policy version, inputs, limits, outcome and reason. Distinguish recommendations, desired capacity and observed capacity. |
+| What would this policy do? | Create, edit, restore and remove policies. Simulate with current or supplied samples without changing live capacity. |
+| How can I intervene? | Apply and revoke temporary overrides, freeze a policy or pause automatic scaling. Show the reason, actor and outcome in the audit trail. |
+
+Use a separate operator session. A tenant login grants no administrative access.
+[Requirement 036-069](../specs/036-elastic-scaling/spec.md) keeps validation,
+authorisation and evaluation on the server. Success criterion 036-024 requires
+browser tests, including rejected changes and recovery from lost updates.
+This work remains open.
+
 ### Hybrid authoring
 
 [Owner decision 2026-12-24-2](owner-decisions.md#2026-12-24--hybrid-workflow-authoring)
@@ -552,6 +571,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Add [visual scaling management in Studio](owner-decisions.md#2026-12-25--scaling-in-studio) for authorised operators. |
 | 2026-12-25 | Include [internal, external and SDK-published custom metrics](owner-decisions.md#2026-12-25--scaling-metrics) in scaling decisions. |
 | 2026-12-25 | Include [scaling policy management in all six SDKs](owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks) with operator permissions and auditing. |
 | 2026-12-25 | Require adaptive worker concurrency in Rust within CPU and memory limits, with or without Kubernetes. |

@@ -90,7 +90,9 @@ Numbering: decisions `D1700`–`D1739`, gaps `G1700`–`G1718`, owner question `
 - **Gap 1710 — The division of the event dispatcher and the delivery worker, and the claim path, are slice 2 and depend on the benchmark** (features 010, Gap 243 and Gap 246).
 - **Gap 1711 — The provider's own stabilization and cooldown add to the platform's.** The chart sets the provider's neutral in `platform` mode; whether that is enough is part of the end-to-end test.
 - **Gap 1712 — A connection-budget tunable meets a pool fixed at creation.** Slice 3 decides between a permit semaphore under a hard cap and a rebuilt pool.
-- **Gap 1713 — No Studio view of signals, policies and decisions** (out of scope of the spec); the API and the CLI are the surface.
+- **Gap 1713 — Studio scaling controls remain unverified.** [Owner decision 2026-12-25-8](../../project/owner-decisions.md#2026-12-25--scaling-in-studio)
+  brings the operator view into scope under Requirement 036-069. Close this gap with
+  the browser evidence for Success criterion 036-024.
 - **Gap 1714 — `docs/runbooks/scaling.md:102` says KEDA is not exercised, while Gap 247 is resolved.** Corrected here.
 - **Gap 1715 — Mixed-version behaviour is tested with an old and a new keeper in one process,** not with two released binaries (as feature 010's Gap 255).
 - **Gap 1716 — Policies are per unit and role, not per connector.** A tenant's lag can raise a shared unit; the cost ceiling and the step bound it, and the operator-only record flags dominance.

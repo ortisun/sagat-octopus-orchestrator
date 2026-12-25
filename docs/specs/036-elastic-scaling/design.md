@@ -161,6 +161,28 @@ For Success criterion 036-023, verify the platform audit trail identifies the ac
 signal and outcome for an accepted request. Apply Requirement 036-065 to refusals.
 Use the same fixtures for all SDKs. The tenant endpoint and quota remain under Gap 1700.
 
+### Studio operator access
+
+[Owner decision 2026-12-25-8](../../project/owner-decisions.md#2026-12-25--scaling-in-studio)
+adds Requirement 036-069. Keep the [Studio same-origin rule](../../adr/ADR-0016-the-studio-is-a-same-origin-app-over-the-rest-api-that-follows-runs-by-journal-sequence.md)
+and the [separate operator listener](../../adr/ADR-0074-platform-operators-act-through-their-own-listener-and-outside-data-comes-from-allowlisted-sources.md).
+Serve the operator view and its API together on the operator origin when enabled.
+Keep the operator token in memory. Clear the view and cached data when the session ends.
+Never forward a tenant session or expose the operator API through the tenant listener.
+
+Use the [operator contract](contracts/operator-scaling.openapi.yaml) for each action.
+The server checks `scaling:read` for dashboards, history, audit and dry evaluations,
+`scaling:manage` for policy changes and `scaling:override` for manual controls.
+Preserve configuration ownership, reason fields and expiry. Show typed errors with
+their trace identifiers. The browser never computes capacity or calls the orchestrator.
+
+Refresh from the read endpoints within the token's rate limit. Show when data was
+last received and mark a disconnected view stale. Refetch current state on reconnect.
+Label observed capacity separately from the last desired value or policy minimum.
+Use decision authority and outcome to distinguish advice from enforcement.
+Success criterion 036-024 needs browser tests with the real operator listener.
+The refresh interval and its load cost still need measurements.
+
 ## Architecture of slice 1
 
 ```mermaid
