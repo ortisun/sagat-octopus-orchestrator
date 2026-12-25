@@ -234,6 +234,25 @@ The following evidence is still required.
   the pending request and the recorded script result. Check both histories and
   confirm that editing the graph preserved the version references.
 
+#### Code and Studio synchronisation
+
+[Owner decision 2026-12-25-1](owner-decisions.md#2026-12-25--code-and-studio-synchronisation)
+requires two-way editing for compatible structures in 1.0.0. Studio will keep complex
+procedural logic in dedicated code blocks. The [authoring model](../architecture/workflow-ir-and-sdk-modes.md#editing-code-and-graphs)
+explains the boundary between editable nodes and preserved code.
+
+This work needs a separate authoring specification. Define the supported constructs
+for each of the six SDKs, how edits map back to source and how conflicts are resolved.
+The following acceptance cases are pending.
+
+- **Code to Studio.** Change a supported approval condition in source. Reopen the graph
+  and verify the condition and both outgoing routes.
+- **Studio to code.** Edit the condition visually, export the source and reopen it.
+  Verify the intended change in the source and the same routing for inputs on both sides of the threshold.
+- **Preservation.** Place a complex function between editable steps. Change an adjacent
+  step in Studio. Verify that the function, its reference and its connections survive
+  the round trip. A stale edit or an unsupported conversion must leave the original intact.
+
 ### Work to map before 1.0.0
 
 Include every capability needed for parity in the 0.x plan, even when it has no
@@ -396,6 +415,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Require two-way editing of supported structures and preservation of complex code blocks. |
 | 2026-12-24 | Include hybrid workflow authoring and a recovery scenario in the 1.0.0 scope. |
 | 2026-12-24 | Record native and gRPC access to the shared Rust core across the six SDKs. |
 | 2026-12-23 | Include both in-process and local sidecar layouts in Embedded. |

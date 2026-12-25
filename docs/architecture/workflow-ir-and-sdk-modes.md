@@ -55,6 +55,27 @@ in its journal as `Code-orchestrated`. The source function stays in its SDK lang
 Authors edit an inline script as part of the workflow, but a separate sandbox runs its
 published artifact. The graph references that artifact by digest.
 
+## Editing code and graphs
+
+The [planned synchronisation](../project/roadmap.md#code-and-studio-synchronisation)
+will let authors edit supported structures in source or in Studio. A compatible
+structure has a mapping in both directions that preserves its behaviour.
+
+For example, an order workflow might call a custom risk function and then branch on
+the returned score. Studio could expose the threshold as an editable condition while
+showing the function as one code block. Changing the threshold must leave the function
+source and its connections intact. Editing the threshold in source must update the graph.
+
+The editor must identify which parts it can change. When it cannot preserve a construct,
+it must explain the limitation and leave the original source untouched.
+A procedural block can refer to source held outside Studio. Displaying the block does
+not require running user code in Studio or sending private source to the control plane.
+
+A runtime graph shows the path one execution took. It cannot recover branches that did
+not run. [Design 044](../specs/044-workflow-as-code/design.md#non-goals) covers procedural
+execution and excludes source conversion. Its observed graph cannot serve as the
+editable source for this feature.
+
 ## Compilation pipeline
 
 ```mermaid
@@ -161,4 +182,5 @@ var flow = Workflow.Define("procure-to-pay")
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Explain two-way editing and the boundary around preserved procedural code. |
 | 2026-12-24 | Distinguish current graph authoring from planned composition with procedural workflows. |

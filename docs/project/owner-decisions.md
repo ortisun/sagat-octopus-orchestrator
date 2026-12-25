@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-25 — Code and Studio synchronisation
+
+The owner chose option C.
+
+> Sincronização bidirecional para estruturas compatíveis, preservando código procedural complexo em blocos próprios.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-1 | "C". Synchronise supported structures in both directions between source code and Studio. Preserve complex procedural code in dedicated blocks without losing its logic. | owner | Scope approved | [Code and Studio synchronisation](roadmap.md#code-and-studio-synchronisation) |
+
 ## 2026-12-24 — Hybrid workflow authoring
 
 The owner chose option C.
