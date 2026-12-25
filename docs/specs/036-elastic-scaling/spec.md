@@ -76,13 +76,14 @@ and the first delivery must be shippable on its own.
 the REST and command line parts of Requirement 036-019 and Requirement 036-024, and Requirement 036-004 and Requirement 036-032 in part
 (the signals and roles named in Requirement 036-004 and the roles in use). *Later deliveries:*
 the SDK parts of Requirement 036-019 and Requirement 036-024, Studio controls under
-Requirement 036-069 (User story 036-14) and predictive scaling under Requirement 036-070
-(User story 036-15) before 1.0.0,
+Requirement 036-069 (User story 036-14), predictive scaling under Requirement 036-070
+(User story 036-15) and cost management under Requirement 036-071 (User story 036-16)
+before 1.0.0,
 Requirement 036-033 to Requirement 036-037 (User story 036-07 and User story 036-09), Requirement 036-038 and Requirement 036-040 to Requirement 036-042 (User story 036-08), Requirement 036-051 to
 Requirement 036-055 (User story 036-12), and the separate-machine part of Requirement 036-049 (User story 036-11). Requirement 036-049 in the first delivery is the
 lag control loop on the environment available, and Requirement 036-050 is carried by the failure tests of the stories.
 *Success criteria:* first delivery Success criterion 036-001 to 009, 013, 017 to 021 (Success criterion 036-004 on the environment available);
-later Success criterion 036-010 to 012, 014 to 016 and 022 to 025.
+later Success criterion 036-010 to 012, 014 to 016 and 022 to 026.
 
 **Dependencies.** 001 (foundation), 002 (execution, claim path), 004 (events, inbox and connectors),
 008 (observability), 009 (tenancy, quotas, audit), 010 (shards, pools, packaging and the benchmark harness).
@@ -546,6 +547,19 @@ import can create a queue faster than new workers start.
 3. When the pattern changes and confidence falls below the policy threshold,
    return to reactive scaling and show the reason in the decision history.
 
+### User story 036-16 — Understand and control operating costs
+
+[Owner decision 2026-12-25-10](../../project/owner-decisions.md#2026-12-25--cost-management)
+lets an operator compare the cost of running work with a budget and act on a
+projected overrun, including on self-hosted infrastructure.
+
+1. Set local resource prices and budgets for a tenant, a workflow and a worker pool.
+   Compare usage, estimated spending, remaining budget and projected period total.
+2. When a forecast crosses a configured threshold, inspect the alert, the resources
+   driving the estimate and a recommendation with its performance trade-off.
+3. Review the proposed change without applying it. With explicit automation enabled,
+   inspect the action, its reason and the resulting capacity in the audit trail.
+
 ### Edge Cases
 
 - **More replicas than partitions or shards**: the surplus holds nothing; the ceiling is visible and the
@@ -979,6 +993,19 @@ import can create a queue faster than new workers start.
   Requirement 036-043. Record the forecast input, horizon, confidence, version and
   reason for use or rejection so Requirement 036-027 still holds.
 
+**Cost management**
+
+- **Requirement 036-071**: The platform MUST support monetary budgets per tenant,
+  workflow and worker pool, each with a currency, amount and period. Operators MUST
+  be able to set unit prices without a cloud provider. Report measured usage,
+  estimated spend, forecasts, threshold alerts and recommendations. Explain shared
+  costs and report unpriced usage separately. Never count the same usage twice.
+  Automatic optimisation MUST require explicit activation, respect availability
+  floors, quotas, freezes and safety ceilings, and preserve leases, timers, retries
+  and pending deliveries. Incomplete cost inputs MUST NOT trigger automatic changes.
+  Authorise access by scope, isolate tenant reports and audit budget and policy
+  changes, interventions and refusals.
+
 ### Non-functional requirements
 
 - **NFR-036-SEC**: Tenant boundary, least privilege and audit on every scaling operation; no secret, payload
@@ -1104,6 +1131,12 @@ import can create a queue faster than new workers start.
   forecast timeout. Verify the reactive result for identical inputs and state when a
   forecast is rejected. Verify holds without live data, ceilings, freezes, opt-in and
   deterministic replay of decisions after the forecast version changes.
+- **Success criterion 036-026**: With two tenants sharing a pool, reconcile the three
+  reporting views against a fixed usage and price fixture. Redeliver a usage record,
+  restart, change rates at a period boundary and verify reproducible totals. Verify
+  forecast and actual threshold alerts, tenant isolation and audit records. Compare
+  recommendations with automation disabled and enabled. Verify that missing prices
+  block automatic cost actions and that budget pressure never interrupts leased work.
 
 ## Assumptions
 
@@ -1152,7 +1185,7 @@ import can create a queue faster than new workers start.
   Requirement 036-024 and remains outside the first delivery.
 - Administering external signal sources through the SDKs. Operators configure those sources
   separately and can inspect their values through the SDKs.
-- Scaling driven by cost or billing data. The configured cost ceiling still applies.
+- Issuing invoices or collecting payments. Requirement 036-071 covers operating costs.
 - Exactly-once effects on external systems.
 - Read replicas and partitioning or archival of the journal (feature 010, Gap 241 and Gap 242; feature 020 covers
   archival): named as future levers, and a limit of this feature's results.
@@ -1238,6 +1271,7 @@ this feature: since 2026-11-24 they are designs 048 (what a standby may serve), 
 
 | Date | What changed |
 |---|---|
+| 2026-12-25 | Include [cost management](../../project/owner-decisions.md#2026-12-25--cost-management) under Requirement 036-071. |
 | 2026-12-25 | Include [optional predictive scaling](../../project/owner-decisions.md#2026-12-25--predictive-scaling) under Requirement 036-070. |
 | 2026-12-25 | Include [scaling in Studio](../../project/owner-decisions.md#2026-12-25--scaling-in-studio) under Requirement 036-069. |
 | 2026-12-25 | Extend Requirement 036-024 to [custom metric publication in all six SDKs](../../project/owner-decisions.md#2026-12-25--scaling-metrics). |

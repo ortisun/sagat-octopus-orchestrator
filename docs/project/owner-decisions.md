@@ -12,6 +12,16 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-25 — Cost management
+
+The owner chose option C.
+
+> Implementar gestão completa de custos, com orçamentos por tenant, workflow e worker pool, previsões, alertas, recomendações e políticas automáticas opcionais de otimização.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-10 | "C". Manage budgets for each tenant, workflow and worker pool. Forecast spending, alert on thresholds, recommend savings and allow operators to opt into automatic optimisation. Support configurable rates for self-hosted infrastructure. | owner | Scope approved | [Cost management](roadmap.md#cost-management) |
+
 ## 2026-12-25 — Predictive scaling
 
 The owner chose option C.

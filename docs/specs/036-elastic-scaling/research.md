@@ -107,6 +107,14 @@ Numbering: decisions `D1700`–`D1739`, gaps `G1700`–`G1718`, owner question `
   Success criterion 036-025. Select the history window, confidence threshold,
   forecast horizon and resource budgets from these results.
 
+- **Gap 036-002 — Cost allocation and enforcement.**
+  [Owner decision 2026-12-25-10](../../project/owner-decisions.md#2026-12-25--cost-management)
+  adds Requirement 036-071. Compare ways to allocate idle and shared capacity across
+  tenants, workflows and pools. Document usage units, rounding, timing of late data,
+  currency handling and how overlapping budgets interact. Define which actions an
+  operator can authorise at a threshold. For Success criterion 036-026, compare
+  savings, queue delay, throughput and accounting overhead on the same workload.
+
 ## Owner questions
 
 - **Owner question 1710 — How does an operator act through the management interface?** The REST API knows only tenant principals; today's operator actions are owner-role commands (`quota-ceiling`, `scheduling-weight`) because "no API call does" raise a ceiling (`security-governance.md`). The specification asks for programmatic operator management (Requirement 036-019, Requirement 036-023). Options:

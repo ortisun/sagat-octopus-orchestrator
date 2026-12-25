@@ -206,6 +206,30 @@ schemas describe reactive policies only.
 Success criterion 036-025 requires measured resource budgets, calibration on unseen
 periods and a comparison against reactive behaviour. See [Gap 036-001](research.md#gaps).
 
+### Cost management after the first delivery
+
+[Owner decision 2026-12-25-10](../../project/owner-decisions.md#2026-12-25--cost-management)
+adds Requirement 036-071. Preserve the [existing evaluation rules](contracts/evaluation.md).
+The integer `costCeiling` caps replicas. Monetary budgets need separate, versioned
+contracts for configuration, the operator API, Studio and the six SDKs.
+
+The proposed design records measured quantities once with a stable usage identifier,
+unit, interval and attribution. Price each interval at the rate effective at that time.
+Use exact decimal arithmetic and explicit rounding. Keep currencies separate. Report
+idle and unallocated capacity so each breakdown reconciles to the same total.
+A missing rate means the estimate is incomplete. A price change must preserve the
+ability to reproduce an earlier report.
+
+Keep identifiers in access-controlled accounting records. Preserve the existing
+restrictions on metric labels and scaling decision records. Show the price version,
+forecast period, expected savings and performance trade-off behind a recommendation.
+Use the existing evaluator for authorised capacity changes. Cost processing must
+stay outside the workflow commit path. Preserve reactive operation if pricing fails.
+
+Success criterion 036-026 requires tests with duplicate records, concurrent usage,
+rate changes, missing data and active leases. [Gap 036-002](research.md#gaps) tracks
+allocation and enforcement choices that still need evidence.
+
 ## Architecture of slice 1
 
 ```mermaid

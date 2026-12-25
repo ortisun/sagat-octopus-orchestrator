@@ -360,6 +360,26 @@ For Success criterion 036-025, compare the hybrid and reactive policies on the s
 workloads. Report queue delay, idle capacity and the CPU, memory and storage used
 by forecasting. The model, thresholds and performance results remain open.
 
+#### Cost management
+
+[Owner decision 2026-12-25-10](owner-decisions.md#2026-12-25--cost-management)
+adds cost management before 1.0.0. Operators can configure unit prices for self-hosted
+infrastructure without a cloud account. Keep the existing `costCeiling` replica limit
+separate from monetary budgets.
+
+- Set a budget by tenant, workflow or worker pool with an amount, currency and period.
+- Show measured usage, estimated cost to date and the forecast for the end of the period.
+  Explain how shared capacity was allocated and flag missing prices.
+- Alert on configured thresholds and recommend savings with their expected effect on
+  throughput or queue delay. Automatic optimisation requires explicit operator opt-in.
+
+For example, an hour of work valued at BRL 12 can appear in a tenant report, a
+workflow report and a pool report. The deployment total for that hour is still BRL 12.
+
+[Requirement 036-071](../specs/036-elastic-scaling/spec.md) protects work in progress
+and tenant boundaries. Success criterion 036-026 requires reconciliation of shared
+usage and tests of alerts, forecasts and optional automatic actions. Evidence is pending.
+
 ### Hybrid authoring
 
 [Owner decision 2026-12-24-2](owner-decisions.md#2026-12-24--hybrid-workflow-authoring)
@@ -590,6 +610,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Include [cost management](owner-decisions.md#2026-12-25--cost-management) for tenants, workflows and worker pools. |
 | 2026-12-25 | Add [optional predictive scaling](owner-decisions.md#2026-12-25--predictive-scaling) alongside reactive policies. |
 | 2026-12-25 | Add [visual scaling management in Studio](owner-decisions.md#2026-12-25--scaling-in-studio) for authorised operators. |
 | 2026-12-25 | Include [internal, external and SDK-published custom metrics](owner-decisions.md#2026-12-25--scaling-metrics) in scaling decisions. |
