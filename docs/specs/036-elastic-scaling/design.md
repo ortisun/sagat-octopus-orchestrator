@@ -146,6 +146,21 @@ Preserve typed errors and trace context. The server records mutations and refusa
 The [shared scenarios](../../project/roadmap.md#scaling-policies-in-the-sdks) must cover
 all six clients before release.
 
+### Custom metrics through the SDKs
+
+[Owner decision 2026-12-25-7](../../project/owner-decisions.md#2026-12-25--scaling-metrics)
+extends Requirement 036-024. Each operator client uses `publishScalingSample` on
+`POST /scaling/signals/{name}/samples` with `scaling:publish`. The request carries
+a numeric value and an optional lifetime of 5 to 3600 seconds, defaulting to 60.
+The server checks the declared range and enforces size and rate limits. Preserve
+`VALIDATION_FAILED` with reason `SAMPLE_OUT_OF_RANGE` and the `RATE_LIMITED` error.
+An HTTP 202 response acknowledges the sample. The evaluator decides whether a policy
+uses it. An expired sample is stale and cannot trigger a scaling decision.
+
+For Success criterion 036-023, verify the platform audit trail identifies the actor,
+signal and outcome for an accepted request. Apply Requirement 036-065 to refusals.
+Use the same fixtures for all SDKs. The tenant endpoint and quota remain under Gap 1700.
+
 ## Architecture of slice 1
 
 ```mermaid

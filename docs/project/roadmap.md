@@ -297,6 +297,31 @@ returns `OWNED_BY_CONFIG`, a read-only operator cannot write and a tenant token
 cannot access the operator endpoint. Verify audit records for changes and refusals
 without exposing credentials. These checks are pending.
 
+#### Scaling metrics
+
+[Owner decision 2026-12-25-7](owner-decisions.md#2026-12-25--scaling-metrics)
+includes three sources of scaling data before 1.0.0.
+
+| Source | How the platform obtains a measurement |
+|---|---|
+| Internal | Sagat measures its own work, such as queue depth and the age of ready tasks. |
+| External | Sagat reads an approved source configured by an operator, such as a monitoring service or a broker queue. |
+| Custom | An authorised publisher uses any of the six SDKs to submit a sample for a declared signal, such as the number of orders awaiting processing. |
+
+The [operator contract](../specs/036-elastic-scaling/contracts/operator-scaling.openapi.yaml)
+requires `scaling:publish` to submit samples. This permission grants no authority
+to edit policies. The server checks the value, size, rate and lifetime of each
+submission. Only a policy using a fresh signal can act on it. A missing or expired
+measurement must never count as zero load.
+
+Under [Requirement 036-024](../specs/036-elastic-scaling/spec.md), operators publish
+first. Tenant publication needs a separate permission and quota. A tenant's signal
+can affect capacity only after an operator admits it to a policy and caps its influence.
+
+Success criterion 036-023 requires the same tests for all six SDKs. Verify acceptance,
+typed refusals, expiry and audit records for successful and rejected submissions.
+These tests are pending.
+
 ### Hybrid authoring
 
 [Owner decision 2026-12-24-2](owner-decisions.md#2026-12-24--hybrid-workflow-authoring)
@@ -527,6 +552,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Include [internal, external and SDK-published custom metrics](owner-decisions.md#2026-12-25--scaling-metrics) in scaling decisions. |
 | 2026-12-25 | Include [scaling policy management in all six SDKs](owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks) with operator permissions and auditing. |
 | 2026-12-25 | Require adaptive worker concurrency in Rust within CPU and memory limits, with or without Kubernetes. |
 | 2026-12-25 | Default new installations to PostgreSQL alone and recommend optional brokers from measured load. Leave activation to the operator. |
