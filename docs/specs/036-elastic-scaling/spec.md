@@ -77,13 +77,13 @@ the REST and command line parts of Requirement 036-019 and Requirement 036-024, 
 (the signals and roles named in Requirement 036-004 and the roles in use). *Later deliveries:*
 the SDK parts of Requirement 036-019 and Requirement 036-024, Studio controls under
 Requirement 036-069 (User story 036-14), predictive scaling under Requirement 036-070
-(User story 036-15) and cost management under Requirement 036-071 (User story 036-16)
+(User story 036-15) and cost management under Requirement 036-071 and Requirement 036-072 (User story 036-16)
 before 1.0.0,
 Requirement 036-033 to Requirement 036-037 (User story 036-07 and User story 036-09), Requirement 036-038 and Requirement 036-040 to Requirement 036-042 (User story 036-08), Requirement 036-051 to
 Requirement 036-055 (User story 036-12), and the separate-machine part of Requirement 036-049 (User story 036-11). Requirement 036-049 in the first delivery is the
 lag control loop on the environment available, and Requirement 036-050 is carried by the failure tests of the stories.
 *Success criteria:* first delivery Success criterion 036-001 to 009, 013, 017 to 021 (Success criterion 036-004 on the environment available);
-later Success criterion 036-010 to 012, 014 to 016 and 022 to 026.
+later Success criterion 036-010 to 012, 014 to 016 and 022 to 027.
 
 **Dependencies.** 001 (foundation), 002 (execution, claim path), 004 (events, inbox and connectors),
 008 (observability), 009 (tenancy, quotas, audit), 010 (shards, pools, packaging and the benchmark harness).
@@ -1005,6 +1005,17 @@ projected overrun, including on self-hosted infrastructure.
   and pending deliveries. Incomplete cost inputs MUST NOT trigger automatic changes.
   Authorise access by scope, isolate tenant reports and audit budget and policy
   changes, interventions and refusals.
+- **Requirement 036-072**: Budget thresholds MUST alert by default. Only an explicit
+  operator policy with complete, current usage and prices may restrict work when
+  accrued spending reaches the threshold. Forecasts alone MUST NOT block work.
+  Throttling, deferral and refusal apply only to new independent starts in scope.
+  Preserve accepted runs, child workflows, continuations, signals, approvals, retries,
+  timers, leases, deliveries, cancellation, compensation and reconciliation.
+  A pool policy may release only idle capacity above reservations and availability
+  floors. Apply the strictest applicable admission rule. An operator may exempt
+  critical work from a named budget for a limited time with a reason. Audit grants,
+  expiry, revocation and enforcement. Exceptions cannot bypass security or quotas.
+  Reassess restrictions at period rollover and on authorised policy changes.
 
 ### Non-functional requirements
 
@@ -1137,6 +1148,13 @@ projected overrun, including on self-hosted infrastructure.
   forecast and actual threshold alerts, tenant isolation and audit records. Compare
   recommendations with automation disabled and enabled. Verify that missing prices
   block automatic cost actions and that budget pressure never interrupts leased work.
+- **Success criterion 036-027**: Use a barrier to race two new starts for the last
+  admission slot while another tenant shares the pool. Crash after commit before
+  the reply. Retry the same key and verify one run, one reservation and no duplicate
+  usage. Verify the other tenant's progress and the accepted run's recovery and
+  compensation. Exercise refusal, deferred cancellation, deadline expiry, period
+  rollover and a revoked exception. Verify no automatic restriction for a forecast
+  alone or incomplete prices. Check all six SDKs and the Studio audit trail.
 
 ## Assumptions
 
@@ -1271,6 +1289,7 @@ this feature: since 2026-11-24 they are designs 048 (what a standby may serve), 
 
 | Date | What changed |
 |---|---|
+| 2026-12-25 | Define [budget enforcement](../../project/roadmap.md#budget-enforcement) under Requirement 036-072. |
 | 2026-12-25 | Include [cost management](../../project/owner-decisions.md#2026-12-25--cost-management) under Requirement 036-071. |
 | 2026-12-25 | Include [optional predictive scaling](../../project/owner-decisions.md#2026-12-25--predictive-scaling) under Requirement 036-070. |
 | 2026-12-25 | Include [scaling in Studio](../../project/owner-decisions.md#2026-12-25--scaling-in-studio) under Requirement 036-069. |

@@ -50,6 +50,12 @@ tests for attribution, duplicate usage, prices, alerts, tenant isolation and
 opt-in actions. Measure overhead and queue delay under load. Keep
 Success criterion 036-026 open until the reporting and safety checks pass.
 
+For [budget enforcement](design.md#budget-enforcement), cover Requirement 036-072
+with failing tests for alert deduplication, period changes, overlapping limits,
+critical exceptions and duplicate starts. Use held locks or barriers. Keep
+Success criterion 036-027 open until recovery, shared-pool isolation, SDK conformance and
+operator audit tests pass.
+
 ## Phase 1: Setup
 
 - [ ] Task 036-001 Re-grep `origin/*` and every sibling worktree (`git worktree list`) for the next free migration timestamp, ADR number and D/G/O ids before writing any file. If `20261226000000`, `20261226000100`, `20261226000200`, Architecture decision 0072 to Architecture decision 0074, Decision 1700–Decision 1734, Gap 1700–Gap 1718 or Owner question 1700–Owner question 1710 has been taken by another branch, renumber this feature's files and record it at the top of `docs/specs/036-elastic-scaling/research.md`; never renumber an id that is already published.

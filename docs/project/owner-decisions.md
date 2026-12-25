@@ -12,6 +12,18 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-25 — Expert review and budget enforcement
+
+> Pare de me perguntar e siga o que os experts acharem melhor
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-11 | Use expert judgement for the remaining review choices. Record the rationale and report the outcome without asking for a vote on each option. | owner | Decided | [Implementation priorities](roadmap.md#implementation-priorities) |
+| Owner decision 2026-12-25-12 | Alert by default. Allow explicit, scoped controls on new work when measured spending reaches a budget. Preserve accepted work, recovery and other tenants' reservations. Critical exceptions must expire and be audited. | delegate (Owner decision 2026-12-25-11) | Selected for the design | [Budget enforcement](roadmap.md#budget-enforcement) |
+
+This review instruction does not change the [approval rules](../architecture/principles.md#how-work-is-delivered)
+or authorise a deployment, expenditure or security exception.
+
 ## 2026-12-25 — Cost management
 
 The owner chose option C.

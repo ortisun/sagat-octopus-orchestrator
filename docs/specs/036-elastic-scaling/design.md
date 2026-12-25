@@ -223,12 +223,41 @@ ability to reproduce an earlier report.
 Keep identifiers in access-controlled accounting records. Preserve the existing
 restrictions on metric labels and scaling decision records. Show the price version,
 forecast period, expected savings and performance trade-off behind a recommendation.
-Use the existing evaluator for authorised capacity changes. Cost processing must
-stay outside the workflow commit path. Preserve reactive operation if pricing fails.
+Use the existing evaluator for authorised capacity changes. Usage aggregation and pricing stay
+outside the workflow commit path. Preserve reactive operation if pricing fails.
 
 Success criterion 036-026 requires tests with duplicate records, concurrent usage,
 rate changes, missing data and active leases. [Gap 036-002](research.md#gaps) tracks
 allocation and enforcement choices that still need evidence.
+
+### Budget enforcement
+
+[Delegated decision 2026-12-25-12](../../project/owner-decisions.md#2026-12-25--expert-review-and-budget-enforcement)
+selects the following design for Requirement 036-072. The wire changes are proposals.
+
+1. Authorise the caller first. Resolve idempotency and existing-run outcomes before
+   checking a new start. Return the original accepted result for the same request.
+   Keep `409 IDEMPOTENCY_KEY_REUSED` for a different body with that key.
+2. Check only rules for the new independent run. Read the current version of each
+   applicable budget in a stable order. Refusal takes priority over deferral, then
+   throttling. Commit any required admission reservation with the run and its
+   idempotency record. Release it once on completion or cancellation. A reservation
+   limits concurrent admissions and cannot predict the final price of a run.
+3. For a refusal, propose HTTP 429 with `QUOTA_EXCEEDED`, reason `BUDGET_EXHAUSTED`,
+   `retryable: false` and a trace identifier. Create no run, reservation or success
+   receipt. Keep the [SDK retry rules](../../../sdks/SPEC.md). Never disclose another
+   tenant's costs or the shared pool's budget.
+4. For deferral, propose HTTP 202 with a durable `WAITING` run, its reason and next
+   evaluation time. Hold entry work until the server releases it once. Preserve
+   deadlines, cancellation, active-run quotas and business identifiers. Reassess
+   at the next period or policy change. Never reapply the new-start gate to a
+   recovery, child, continuation or compensation.
+5. Deduplicate alerts by budget, period, threshold and alert type. Show forecast
+   alerts separately from accrued spend. In Studio record the operator, policy
+   version, reason, scope, expiry and outcome. Audit changes and refusals.
+
+Success criterion 036-027 requires proving these outcomes under contention and
+restart. Update the wire contracts, six SDKs and Studio together before rollout.
 
 ## Architecture of slice 1
 

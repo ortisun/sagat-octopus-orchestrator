@@ -111,9 +111,16 @@ Numbering: decisions `D1700`–`D1739`, gaps `G1700`–`G1718`, owner question `
   [Owner decision 2026-12-25-10](../../project/owner-decisions.md#2026-12-25--cost-management)
   adds Requirement 036-071. Compare ways to allocate idle and shared capacity across
   tenants, workflows and pools. Document usage units, rounding, timing of late data,
-  currency handling and how overlapping budgets interact. Define which actions an
-  operator can authorise at a threshold. For Success criterion 036-026, compare
+  currency handling and attribution of work shared across pools. For Success criterion 036-026, compare
   savings, queue delay, throughput and accounting overhead on the same workload.
+
+- **Gap 036-003 — Budget enforcement under contention.**
+  [Delegated decision 2026-12-25-12](../../project/roadmap.md#budget-enforcement)
+  selects scoped policies under Requirement 036-072. Alerts alone cannot contain
+  new demand. A blanket reduction can slow recovery and affect other tenants.
+  Explicit rules on new starts preserve operator control. For Success criterion 036-027
+  measure queue delay, admission overhead and fairness. Verify idle capacity before
+  reducing a pool and prove that a retry cannot reserve capacity twice.
 
 ## Owner questions
 

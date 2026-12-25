@@ -13,6 +13,26 @@ The [0.x releases](#the-versions) deliver working parts along the way.
 The [comparison](comparison.md) identifies gaps. The [feature index](../specs/README.md)
 tracks the work.
 
+## Implementation priorities
+
+Under the [review delegation](owner-decisions.md#2026-12-25--expert-review-and-budget-enforcement),
+prioritise work by the consequences of failure. Keep the release checks below.
+The following are acceptance targets. Recheck them on the integration commit.
+
+| Order | Work | Evidence needed |
+|---|---|---|
+| 1 | Prevent data loss and prove recovery | Edit only a schedule's time and verify the next run retains its input. Crash after a commit, resend the request and verify one transition. Recover ready work after a broker outage and bound the pending outbox without a broker. |
+| 2 | Close gaps in durable execution | Exercise early signals, activity deadlines, stale worker results and replay after a worker upgrade. Test application writes and enqueue together under rollback and restart. Reconcile uncertain external effects. |
+| 3 | Prove the six SDKs and Studio work together | Start one run in Python, use Go and Java activities, signal from C#, observe in TypeScript and compensate in Rust. Test a published script and an approval from the browser with access revoked. |
+| 4 | Measure Rust performance before tuning or automating capacity | Hold arrival rate and total database connections constant. Measure time waiting for locks, database work, bytes per task, queue delay and recovery. Compare equivalent workloads with all three products under the [performance target](#performance-target). |
+| 5 | Introduce automation in stages | Verify reactive scaling first. Compare forecasts with observed demand. Reconcile costs and alerts before enabling any optional financial controls. |
+
+The [schedule editor](../../frontend/apps/studio/src/features/schedules/ScheduleFormPage.tsx)
+can send an empty input when only the interval changes. The API withholds the old
+input and requires an input on replacement. Until the [contract](../../contracts/openapi.yaml)
+can preserve it on the server, require explicit confirmation before replacing it.
+Test the next scheduled run without displaying its original input in Studio.
+
 ## What is released
 
 | Version | Date | What it holds |
@@ -380,6 +400,24 @@ workflow report and a pool report. The deployment total for that hour is still B
 and tenant boundaries. Success criterion 036-026 requires reconciliation of shared
 usage and tests of alerts, forecasts and optional automatic actions. Evidence is pending.
 
+#### Budget enforcement
+
+[Delegated decision 2026-12-25-12](owner-decisions.md#2026-12-25--expert-review-and-budget-enforcement)
+keeps the default useful without risking an outage. A budget is a control on future
+work. Accepted runs and delayed usage reports can take spending beyond the budget.
+
+| Condition | Behaviour |
+|---|---|
+| Default | Alert and recommend. Start with configurable alerts at 80% and 100% of the period budget. Show projected overruns separately. |
+| Forecast alone, incomplete usage or missing prices | Explain the uncertainty. Apply no financial restriction. |
+| Tenant or workflow budget reached | Only with explicit operator policy, limit, defer or refuse new independent starts for that scope. Preserve running work and its recovery. |
+| Shared pool budget reached | Reduce only verified idle capacity above reservations and availability floors. One tenant cannot throttle another. |
+| Critical exception | Require operator authorisation, a reason, scope, expiry and revocation. Retain safety limits and audit the outcome. |
+
+[Requirement 036-072](../specs/036-elastic-scaling/spec.md) covers these controls.
+Success criterion 036-027 requires a shared-pool recovery test and a common SDK
+contract. Neither the controls nor their performance have been verified.
+
 ### Hybrid authoring
 
 [Owner decision 2026-12-24-2](owner-decisions.md#2026-12-24--hybrid-workflow-authoring)
@@ -610,6 +648,7 @@ open until the scope and the work to prove it are known.
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Set [implementation priorities and budget safeguards](owner-decisions.md#2026-12-25--expert-review-and-budget-enforcement) under the review delegation. |
 | 2026-12-25 | Include [cost management](owner-decisions.md#2026-12-25--cost-management) for tenants, workflows and worker pools. |
 | 2026-12-25 | Add [optional predictive scaling](owner-decisions.md#2026-12-25--predictive-scaling) alongside reactive policies. |
 | 2026-12-25 | Add [visual scaling management in Studio](owner-decisions.md#2026-12-25--scaling-in-studio) for authorised operators. |
