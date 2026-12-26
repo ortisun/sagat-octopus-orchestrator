@@ -21,6 +21,9 @@ use sagat_infra_postgres::{PoolConfig, connect};
 
 use super::*;
 
+#[path = "recovery_probe.rs"]
+mod recovery_probe;
+
 fn dir() -> PathBuf {
     PathBuf::from(std::env::var("SAGAT_DR_DIR").expect("SAGAT_DR_DIR names the drill's directory"))
 }
@@ -69,7 +72,9 @@ async fn dr_workload() {
     std::fs::write(dir().join("db"), &w.db.name).expect("name the database");
     let wf = sleeper(&w, "dr-flow").await;
 
-    start_runs(&w, wf, "dr-a", 0, n).await;
+    let key = std::env::var("SAGAT_DR_PROBE_KEY").expect("a disposable key");
+    recovery_probe::seed(&w, wf, &dir(), &key).await;
+    start_runs(&w, wf, "dr-a", 1, n).await;
     progress(&w, n / 3).await;
     signal("a.done");
 
@@ -171,6 +176,12 @@ async fn dr_verify() {
         "restored runs do not replay to their projections"
     );
 
+    if let Ok(key) = std::env::var("SAGAT_DR_PROBE_KEY") {
+        recovery_probe::check(&store, &pool, &dir(), &key)
+            .await
+            .expect("restore test data");
+        println!("external_probe=ok");
+    }
     if let Some(path) = std::env::var_os("SAGAT_DR_ACKED") {
         let rows = std::fs::read_to_string(path).expect("the file of acknowledged runs");
         let acked = acknowledgements(&rows).expect("valid acknowledgement file");

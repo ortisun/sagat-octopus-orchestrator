@@ -9,6 +9,9 @@ verify_report() {
       replay=$0
       verified=substr($1,10)+0
     }
+    /^external_probe=/ {
+      if (mode != "restore" || ++probes != 1 || $0 != "external_probe=ok") invalid=1
+    }
     /^acknowledged=/ {
       if (++counts != 1 || $0 !~ /^acknowledged=[1-9][0-9]* present=[0-9]+ lost=[0-9]+$/) invalid=1
       result=$0
@@ -19,7 +22,7 @@ verify_report() {
     END {
       if (invalid || reports != 1) exit 1
       if (mode == "restore") {
-        if (counts || verified == 0 || verified != expected) exit 1
+        if (probes != 1 || counts || verified == 0 || verified != expected) exit 1
         print replay
       } else {
         if (mode != "synchronous" && mode != "asynchronous") exit 1

@@ -103,6 +103,13 @@ fails the drill. An asynchronous loss is a measurement for this run only.
 
 To drill your own deployment, do the same by hand with your tools and keep the evidence: the digest before and after (`psql -X -At -f infra/dr/journal_digest.sql <database>`), the count and result of `verify_run` for every run (the `dr_verify` test does it for a database URL: `SAGAT_DR_URL=... cargo test -p sagat-tests --test perf_scalability_ha --release -- --ignored dr_verify`), the time from the decision to restore to the first successful `GET /v1/health` through the platform, and one secret opened with the restored key ring. With delivery acknowledgement (Architecture decision 0099), also read `SELECT pg_postmaster_start_time()` before and after your own restore and failover tools: it must change, because a mark of a lease counts only on the server it was written on; after a tool that does not change it (a logical restore into the same running server, a virtual machine reverted with its memory, a storage snapshot rolled back under a running server), stop the engines first and restart PostgreSQL as step 5 of section 7 says.
 
+The drill runs `pg_verifybackup` before recovery. It holds a disposable key
+outside the backup, starts the first run with a blob input, saves the blob
+separately and removes its live copy.
+After recovery it checks the tenant and namespace, decrypts a test value and
+reads the blob through the restored catalog from a fresh directory. A missing
+or failed check blocks the report. Only synthetic data is used.
+
 **What the drill does not cover** (Gap 250, Gap 251): the object store and its replication; the broker; the key ring's escrow; a standby in another zone; the time to fetch a base backup from remote storage; engines reconnecting through *your* address indirection. Add those to yours.
 
 ## 7. After a restore or a failover

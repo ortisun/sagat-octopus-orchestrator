@@ -138,7 +138,9 @@ start "$D1"
 export SAGAT_TEST_DATABASE_URL="postgres://postgres:$PASSWORD@127.0.0.1:$P1/postgres"
 export SAGAT_DR_DIR="$WORK/signals"; mkdir -p "$SAGAT_DR_DIR"
 export SAGAT_DR_RUNS="$RUNS"
-run_test dr_workload > "$WORK/workload.log" 2>&1 &
+unset SAGAT_DR_PROBE_KEY
+probe_key="$(head -c 32 /dev/urandom | base64)"
+SAGAT_DR_PROBE_KEY="$probe_key" run_test dr_workload > "$WORK/workload.log" 2>&1 &
 PIDS+=($!)
 workload=$!
 wait_for() {
@@ -160,6 +162,8 @@ touch "$SAGAT_DR_DIR/backup.started"
 pg_basebackup -h 127.0.0.1 -p "$P1" -U postgres -D "$WORK/base" -Fp -X stream -c fast >/dev/null
 t_backup_done=$(now)
 wait_for b.done
+pg_verifybackup "$WORK/base"
+mv "$SAGAT_DR_DIR/objects" "$WORK/objects-backup"
 log "phase B done; naming the restore point"
 psqlc -p "$P1" -d "$DB" -c "SELECT pg_create_restore_point('drill_target')" >/dev/null
 digest_before=$(psqlc -p "$P1" -d "$DB" -f infra/dr/journal_digest.sql)
@@ -191,6 +195,7 @@ archived_segments=$(find "$ARCH" -type f ! -name '*.history' ! -name '*.backup' 
 log "restoring to drill_target"
 DR="$WORK/restored/data"; mkdir -p "$WORK/restored"
 t0=$(now)
+cp -R "$WORK/objects-backup" "$SAGAT_DR_DIR/recovered-objects"
 cp -R "$WORK/base" "$DR"; chmod 700 "$DR"
 rm -f "$DR/pg_wal/"0000* 2>/dev/null || true
 P2=$(free_port $((P1 + 1)))
@@ -215,7 +220,8 @@ digest_after=$(psqlc -p "$P2" -d "$DB" -f infra/dr/journal_digest.sql)
 t_digest=$(now)
 if [ "$digest_before" = "$digest_after" ]; then identical=yes; else identical=NO; fi
 log "journal digest identical: $identical"
-verify=$(SAGAT_DR_URL="postgres://postgres:$PASSWORD@127.0.0.1:$P2/$DB" run_test dr_verify 2>&1 | verify_report restore "$runs_at_target")
+verify=$(SAGAT_DR_PROBE_KEY="$probe_key" SAGAT_DR_URL="postgres://postgres:$PASSWORD@127.0.0.1:$P2/$DB" run_test dr_verify 2>&1 | verify_report restore "$runs_at_target")
+unset probe_key
 t_verified=$(now)
 pg_ctl -D "$DR" -m fast stop >/dev/null
 
@@ -234,7 +240,8 @@ add "| WAL replay and promotion, until the database answers | $(secs "$t_copied"
 add "| **Time to restore** (copy, replay, promote) | **$(secs "$t0" "$t_up") s** |"
 add "| Journal digest before and after | **$identical** (counts and sha256 of the journal and both audit trails) |"
 add "| Time to compare digests | $(secs "$t_up" "$t_digest") s |"
-add "| Time to check projections | $(secs "$t_digest" "$t_verified") s |"
+add "| Backup manifest, test secret and restored local blob | verified |"
+add "| Time to check projections and test data | $(secs "$t_digest" "$t_verified") s |"
 add "| Replay of every run against its projections | \`${verify:-not run}\` |"
 add "| Discarded by the restore | the $((runs_after - runs_at_target)) runs of phase C: what is written after the point is gone, by definition |"
 add ""

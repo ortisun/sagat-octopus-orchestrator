@@ -21,6 +21,7 @@ on:
       - "scripts/tests/test_release_version.py"
       - "infra/dr/**"
       - "tests/performance/scalability-ha/dr.rs"
+      - "tests/performance/scalability-ha/recovery_probe.rs"
       - "scripts/tests/test_drill.py"
   workflow_dispatch:
 
