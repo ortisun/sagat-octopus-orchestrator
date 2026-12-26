@@ -1160,7 +1160,8 @@ primitive goes in a new file of `src/ui/`.
   passed all three tests. Two tenants saw the same list on each server. Before the change the version
   response lacked the list. `cargo test -p sagat-application --locked --lib capabilities` passed all
   four switch combinations in one test. `cargo check --locked -p sagat-control-plane` passed.
-  The Studio reader and endpoint tests passed four cases. Type checking, lint and `npm run check:api` passed.
+  The Studio reader and endpoint tests passed five cases, including a failed refresh followed by
+  recovery. Type checking, lint and `npm run check:api` passed.
 - [ ] Task 050-4 Server builder: first the probe `every_run_end_cancels_its_pending_approvals`; then
   `ApprovalRequest::may_decide`, called by `decide` (`crates/domain/src/execution/approval.rs`); the port
   `InboxCursorSealer`, its adapter `crates/infra-postgres/src/inbox_cursor.rs`, the table `inbox_cursor_keys` in the
