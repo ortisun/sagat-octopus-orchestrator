@@ -47,10 +47,16 @@ struct Round {
     position: Option<(usize, usize)>,
 }
 
-#[derive(Debug, Default)]
+struct Spread {
+    rank: Arc<PollRank>,
+    recent: Mutex<Contention>,
+    now: Box<dyn Fn() -> Instant + Send + Sync>,
+}
+
+#[derive(Default)]
 pub(super) struct PollsInFlight {
     rounds: Mutex<HashMap<Key, Round>>,
-    spread: Option<(Arc<PollRank>, Mutex<Contention>)>,
+    spread: Option<Spread>,
 }
 
 pub(super) struct PollTurn {
@@ -61,15 +67,26 @@ pub(super) struct PollTurn {
 }
 
 impl PollsInFlight {
-    pub(super) fn spread(rank: Arc<PollRank>) -> Self {
+    pub(super) fn spread(
+        rank: Arc<PollRank>,
+        now: impl Fn() -> Instant + Send + Sync + 'static,
+    ) -> Self {
         Self {
-            spread: Some((rank, Mutex::default())),
+            spread: Some(Spread {
+                rank,
+                recent: Mutex::default(),
+                now: Box::new(now),
+            }),
             ..Self::default()
         }
     }
 
     pub(super) fn enter(self: &Arc<Self>, tenant: TenantId, namespace: NamespaceId) -> PollTurn {
-        self.enter_at((tenant, namespace), Instant::now())
+        let now = self
+            .spread
+            .as_ref()
+            .map_or_else(Instant::now, |spread| (spread.now)());
+        self.enter_at((tenant, namespace), now)
     }
 
     fn enter_at(self: &Arc<Self>, key: Key, now: Instant) -> PollTurn {
@@ -79,7 +96,7 @@ impl PollsInFlight {
             decided: now,
             position: None,
         });
-        if let Some((rank, recent)) = &self.spread
+        if let Some(Spread { rank, recent, .. }) = &self.spread
             && (round.count == 0 || now.saturating_duration_since(round.decided) >= RECENT)
         {
             let mut recent = recent.lock().unwrap_or_else(PoisonError::into_inner);
@@ -104,11 +121,12 @@ impl PollsInFlight {
 
 impl PollTurn {
     pub(super) fn contended(&self) {
-        if let Some((_, recent)) = &self.polls.spread {
-            recent
+        if let Some(spread) = &self.polls.spread {
+            spread
+                .recent
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
-                .record(self.key, Instant::now());
+                .record(self.key, (spread.now)());
         }
     }
 
@@ -256,15 +274,39 @@ mod tests {
     }
 
     #[test]
+    fn contention_expires_at_one_second_even_across_separate_rounds() {
+        let start = Instant::now();
+        let time = Arc::new(Mutex::new(start));
+        let clock = Arc::clone(&time);
+        let rank = Arc::new(PollRank::default());
+        let ids = [1, 2].map(uuid::Uuid::from_u128);
+        rank.update(start, ids[1], &ids);
+        let polls = Arc::new(PollsInFlight::spread(rank, move || *clock.lock().unwrap()));
+        let tenant = TenantId::generate();
+        let namespace = NamespaceId::generate();
+        let turn = polls.enter(tenant, namespace);
+        assert_eq!(turn.position, None);
+        let probe = start + Duration::from_secs(2);
+        *time.lock().unwrap() = probe;
+        turn.contended();
+        drop(turn);
+
+        *time.lock().unwrap() = probe + Duration::from_millis(999);
+        assert_eq!(polls.enter(tenant, namespace).position, Some((1, 2)));
+        *time.lock().unwrap() = probe + Duration::from_secs(1);
+        assert_eq!(polls.enter(tenant, namespace).position, None);
+    }
+
+    #[test]
     fn polls_that_never_drain_decide_again_within_a_second() {
         let now = Instant::now();
         let rank = Arc::new(PollRank::default());
         let ids = [1, 2, 3].map(uuid::Uuid::from_u128);
         rank.update(now, ids[1], &ids);
-        let polls = Arc::new(PollsInFlight::spread(rank));
+        let polls = Arc::new(PollsInFlight::spread(rank, Instant::now));
         let key = (TenantId::generate(), NamespaceId::generate());
         let first = polls.enter_at(key, now);
-        let recent = &polls.spread.as_ref().unwrap().1;
+        let recent = &polls.spread.as_ref().unwrap().recent;
         recent.lock().unwrap().record(key, now + RECENT / 2);
         let second = polls.enter_at(key, now + RECENT / 2);
         assert_eq!(second.position, None);

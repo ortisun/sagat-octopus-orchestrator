@@ -1136,9 +1136,20 @@ where
 
     /// Shares the live engine position from the registry with this service's pollers.
     #[must_use]
-    pub fn with_poll_spread(mut self, rank: Arc<crate::instances::PollRank>) -> Self {
+    pub fn with_poll_spread(self, rank: Arc<crate::instances::PollRank>) -> Self {
+        self.with_poll_spread_clock(rank, std::time::Instant::now)
+    }
+
+    /// Use one monotonic time source for recording contention and choosing the poll offset.
+    /// This clock has no authority over session freshness, lease deadlines or database time.
+    #[must_use]
+    pub fn with_poll_spread_clock(
+        mut self,
+        rank: Arc<crate::instances::PollRank>,
+        now: impl Fn() -> std::time::Instant + Send + Sync + 'static,
+    ) -> Self {
         self.settings.poll_spread = true;
-        self.polls_in_flight = Arc::new(PollsInFlight::spread(rank));
+        self.polls_in_flight = Arc::new(PollsInFlight::spread(rank, now));
         self
     }
 

@@ -359,8 +359,10 @@ async fn a_third_round_after_a_spread_one_stays_spread() {
     let second = engine(2);
     first.register().await.expect("first member");
     second.register().await.expect("second member");
-    let workers = replica.workers.with_poll_spread(second.poll_rank());
+    let rank = second.poll_rank();
     second.beat().await.expect("heartbeat");
+    let now = std::time::Instant::now();
+    let workers = replica.workers.with_poll_spread_clock(rank, move || now);
     let workflow = one_activity(&w, "spread-rounds").await;
     let session = w.session(&["act.a"]).await;
     let mut runs = Vec::new();
@@ -484,12 +486,18 @@ async fn registered_engines(w: &World, spread: bool) -> (Workers, Workers) {
     if !spread {
         return (w.workers.clone(), replica.workers);
     }
-    let left = w.workers.clone().with_poll_spread(first.poll_rank());
-    let right = replica.workers.with_poll_spread(second.poll_rank());
+    let left = first.poll_rank();
+    let right = second.poll_rank();
     first.beat().await.expect("heartbeat");
     second.beat().await.expect("heartbeat");
 
-    (left, right)
+    // The barrier order is the subject of this test. A slow database must not
+    // push the second round outside the contention interval.
+    let now = std::time::Instant::now();
+    (
+        w.workers.clone().with_poll_spread_clock(left, move || now),
+        replica.workers.with_poll_spread_clock(right, move || now),
+    )
 }
 
 #[test]

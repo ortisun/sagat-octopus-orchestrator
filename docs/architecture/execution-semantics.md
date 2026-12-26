@@ -151,6 +151,10 @@ restarting the engine. Neither changes the authority of a lease or any stored st
   Each heartbeat refreshes the position on the registry pool. Missing or stale membership gives
   zero offset. Only namespaces with contention in the past second rotate. Simultaneous polls
   share a decision for up to one second. At most 10,000 recent namespaces are retained.
+  The contention timestamp and the decision use the same monotonic clock. At exactly
+  one second after the last contention the offset expires. The ordering tests control
+  this clock across database calls. Lease deadlines, transactions and the separate
+  latency measurement keep their real clocks.
 - Count `worker_poll_bounded_total` once per stopped poll, `worker_poll_refetched_total` once
   per second scan and `worker_poll_spread_total` once per poll using a nonzero process offset.
   `worker_poll_statements_total` counts the two identity lookups per successful gRPC
