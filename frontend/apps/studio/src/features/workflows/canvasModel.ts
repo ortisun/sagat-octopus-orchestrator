@@ -45,6 +45,7 @@ export interface CardHandle {
 }
 
 export type CardData = {
+  readOnly?: boolean;
   role: 'node' | 'trigger';
   /** The IR id of a node; the label of a trigger. */
   title: string;
@@ -192,6 +193,7 @@ export function layoutInputs(doc: IrDocument, mode: Exclude<CanvasMode, 'list'>)
 }
 
 export interface CanvasOptions {
+  available?: readonly { type: string }[] | undefined;
   direction: Direction;
   mode: Exclude<CanvasMode, 'list'>;
   /** The computed layout. */
@@ -216,6 +218,7 @@ export interface CanvasModel {
 function describe(data: CardData): string {
   const parts = [`${data.typeLabel} ${data.title}`];
   if (data.detail !== '') parts.push(data.detail);
+  if (data.readOnly) parts.push('read only');
   if (data.first) parts.push('first step');
   if (data.problems > 0) parts.push(`${data.problems} ${data.problems === 1 ? 'problem' : 'problems'}`);
   if (data.advice > 0) parts.push(`${data.advice} ${data.advice === 1 ? 'piece of advice' : 'pieces of advice'}`);
@@ -325,6 +328,7 @@ export function buildCanvas(doc: IrDocument, options: CanvasOptions): CanvasMode
       shape: SHAPE[spec?.category ?? 'work'],
       detail: keyField(node),
       handles: cardHandles(node.type),
+      readOnly: options.available !== undefined && !options.available.some(kind => kind.type === node.type),
       first: doc.entrypoint === node.id,
       problems: options.problems.get(node.id) ?? 0,
       advice: options.advice.get(node.id) ?? 0,

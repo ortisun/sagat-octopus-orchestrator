@@ -206,9 +206,10 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
       try {
         store.edit(whole => editGraph(whole, activeBody, before => {
           const next = change(before);
-          const kept = new Map(next.nodes.map(node => [node.id, node]));
+          let kept: Map<string, IrDocument['nodes'][number]> | undefined;
           for (const node of before.nodes) {
             if (kinds.includes(kindOf(node.type)!)) continue;
+            kept ??= new Map(next.nodes.map(n => [n.id, n]));
             const updated = kept.get(node.id);
             if (updated && updated !== node && canonical(updated) !== canonical(node)) {
               throw new EditError('RESERVED_FIELD', 'This edit would change the read-only node ' + node.id + '.');
@@ -675,6 +676,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
                 </Banner>
               ) : null}
               <NodesTable
+                available={kinds}
                 doc={doc}
                 selectedId={selectedId}
                 problems={problemCounts}
@@ -694,6 +696,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
               ) : null}
               {doc.nodes.length === 0 ? <p className="wf-empty-hint">This workflow is empty. Use Add node (Alt+N), or drag a kind from the palette onto the canvas.</p> : null}
               <WorkflowCanvas
+                available={kinds}
                 doc={doc}
                 mode={mode === 'full' ? 'full' : 'simplified'}
                 direction={direction}

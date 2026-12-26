@@ -19,3 +19,16 @@ it('offers lake writes when the current namespace has the driver', async () => {
   await user.click(await screen.findByRole('button', { name: 'Add node' }));
   expect(await screen.findByRole('button', { name: 'Iceberg write' })).toBeInTheDocument();
 });
+
+it('keeps existing Iceberg writes read-only without a driver, including their outgoing links', async () => {
+  const { user } = await mountEditor({ view: 'list', state: { ir: {
+    metadata: { name: 'orders' }, entrypoint: 'lake', nodes: [
+      { id: 'lake', type: 'icebergWrite', mode: 'append', next: 'end' },
+      { id: 'end', type: 'end' },
+    ],
+  } } });
+  await user.click(await screen.findByRole('button', { name: 'Edit lake' }));
+  expect(screen.getByRole('combobox', { name: 'Write mode' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Connect lake…' })).toBeDisabled();
+  expect(screen.getByTestId('row-lake')).toHaveTextContent('Read only');
+});

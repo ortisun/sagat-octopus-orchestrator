@@ -1233,7 +1233,7 @@ primitive goes in a new file of `src/ui/`.
   `cargo test --locked -p sagat-infra-ir` passed 347 tests with one separate performance measurement ignored.
   In the Studio, `a_body_problem_is_placed_in_its_body_even_with_a_colliding_root_id` failed with three
   incorrect root selections and then passed. The panel keeps the path. Opening a body canvas is still Task 050-8.
-- [ ] Task 050-15 Studio builder, after Task 050-6: modify `model/registry.ts`, `features/workflows/AddNode.tsx`
+- [x] Task 050-15 Studio builder, after Task 050-6: modify `model/registry.ts`, `features/workflows/AddNode.tsx`
   (`Palette`, `AddNodeDialog`), `NodeInspector.tsx` and `NodesTable.tsx` (which read today's `runs` flag), create
   `src/api/capabilities.ts`: the registry (`requires`, scope, nested handles, new edge kinds, the
   new kinds of Technical Plan 4), the schema drift test, `useCapabilities`, the palette filtered by capability, legacy
@@ -1246,6 +1246,10 @@ primitive goes in a new file of `src/ui/`.
   `an_unreadable_entry_between_two_nodes_keeps_its_index` (`src/features/workflows/documentIO.test.ts`, fails today);
   `a_body_problem_is_placed_in_its_body_even_with_a_colliding_root_id` (`validationModel.test.ts`).
   Verification: `(cd frontend/apps/studio && npm test -- registry documentIO validationModel Palette && npm run lint && npm run typecheck)`.
+  Evidence (2026-12-26): 86 tests passed with `npm test -- --maxWorkers=1 registry documentIO validationModel
+  Palette.test NodesTable WorkflowAdvanced WorkflowSettings StructuredEditor canvasModel.test WorkflowEditor.canvas`.
+  The disabled write first exposed an enabled connection in the table and no read-only marker on its card.
+  Both regression tests passed, as did `npm run lint` and `npm run typecheck`.
   Refs: Requirement 050-001, Requirement 050-003, Requirement 050-004
 - [x] Task 050-16 Studio builder, after Task 050-15: the body-document adapter `src/model/bodies.ts` (read a body as a
   graph with its `entrypoint`, apply the edit operations of `edit.ts` to it, write it back in place).

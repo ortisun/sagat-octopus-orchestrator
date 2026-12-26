@@ -1,3 +1,4 @@
+import { WorkflowAdvanced } from './WorkflowAdvanced';
 import { forwardRef, useEffect, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { useParams } from 'react-router';
@@ -275,6 +276,7 @@ export const WorkflowSettings = forwardRef(function WorkflowSettings(
           onCommit={(value) => change((d) => setSchema(d, 'outputSchema', value), 'outputSchema')}
         />
       </section>
+      <WorkflowAdvanced doc={doc} disabled={disabled} change={change} />
       <ClassificationReport doc={doc} />
     </div>
   );

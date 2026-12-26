@@ -219,3 +219,15 @@ workflow. A body referenced by multiple owners asks for confirmation before edit
 connections and validation highlights stay within the open graph. Undo and redo follow the
 whole workflow. Saving, conflict handling and publishing always use the complete document.
 Body edits preserve unknown fields, duplicate ids and entries the editor could not read.
+
+### Limits, state and Iceberg writes
+
+Use **Limits and continuation** to lower the instance and depth ceilings and edit the segment
+limit and timeout. In **Declared state**, set an initial expression and schema. Add named queries
+and updates with argument and result schemas. A server without reset support leaves existing
+reapply settings untouched. Only declare a business result that callers may read.
+
+For **Iceberg write**, choose an active lake connection. Enter the namespace as dot-separated
+components and the table name separately. Review the write mode and its options. The structured
+fields use JSON. Invalid input stays in the draft for validation. The server decides which
+tables, operations and record sources the connection permits.

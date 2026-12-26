@@ -1,3 +1,4 @@
+import { IcebergFields } from './IcebergFields';
 import { forwardRef, useId, useState } from 'react';
 import type { Ref } from 'react';
 import { BodyLink, type BodyNavigation } from './BodyLink';
@@ -193,6 +194,7 @@ export const NodeInspector = forwardRef(function NodeInspector(
       <RenameField node={node} disabled={disabled} rename={actions.rename} />
 
       {node.type === 'forEach' && <OperatorStages node={node} disabled={disabled} change={actions.change} />}
+      {node.type === 'icebergWrite' && <IcebergFields node={node} disabled={disabled} change={actions.change} />}
       {node.type === 'database' ? <DatabaseFields node={node} disabled={disabled} change={actions.change} /> : null}
 
       {(spec?.fields ?? []).map((field) => (
