@@ -292,6 +292,12 @@ separately from the parallel work-budget suite. It holds the first eight runs lo
 and times one poll from entry to delivery of the ninth run. The limit is 100 ms.
 The timer excludes fixture setup and includes both scans and the committed lease.
 This checks progress for a static backlog. It does not estimate sustained throughput.
+Also run `a_retry_reaches_the_ready_run_behind_two_contended_walks` and
+`a_bounded_spread_poll_refetches_in_its_own_turn` in the same target.
+The first keeps sixteen run locks held across the retry. The second checks
+the second engine's offset with the bound on. A restart or a different engine
+loses the retry hint. The tests make no fairness guarantee across an
+unbounded set of held locks.
 
 ```sh
 SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --locked -p sagat-tests --test integration_claim_transition_efficiency -- a_static_backlog_behind_eight_locked_runs_is_leased_within_one_hundred_milliseconds --ignored --nocapture --test-threads=1

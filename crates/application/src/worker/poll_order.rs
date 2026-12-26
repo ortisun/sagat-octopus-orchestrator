@@ -6,6 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use sagat_domain::execution::RunId;
 use sagat_domain::identity::{NamespaceId, TenantId};
 
 use crate::instances::PollRank;
@@ -40,6 +41,47 @@ impl Contention {
     }
 }
 
+type SessionKey = (TenantId, NamespaceId, uuid::Uuid);
+
+/// A one-use hint for the second scan only. The first scan always sees the head.
+#[derive(Default)]
+struct DeferredWalks {
+    entries: HashMap<SessionKey, (Instant, Vec<RunId>)>,
+    order: BTreeSet<(Instant, SessionKey)>,
+}
+
+impl DeferredWalks {
+    fn take(&mut self, key: SessionKey, now: Instant, ttl: Duration) -> Vec<RunId> {
+        while let Some(&(when, oldest)) = self.order.first() {
+            if now.saturating_duration_since(when) < ttl {
+                break;
+            }
+            self.order.pop_first();
+            self.entries.remove(&oldest);
+        }
+        let Some((when, runs)) = self.entries.remove(&key) else {
+            return Vec::new();
+        };
+        self.order.remove(&(when, key));
+        runs
+    }
+
+    fn remember(&mut self, key: SessionKey, runs: Vec<RunId>, now: Instant) {
+        if runs.len() > 64 {
+            return;
+        }
+        if let Some((previous, _)) = self.entries.insert(key, (now, runs)) {
+            self.order.remove(&(previous, key));
+        }
+        self.order.insert((now, key));
+        if self.entries.len() > MAX_RECENT
+            && let Some((_, oldest)) = self.order.pop_first()
+        {
+            self.entries.remove(&oldest);
+        }
+    }
+}
+
 #[derive(Debug)]
 struct Round {
     count: usize,
@@ -57,6 +99,7 @@ struct Spread {
 pub(super) struct PollsInFlight {
     rounds: Mutex<HashMap<Key, Round>>,
     spread: Option<Spread>,
+    deferred: Mutex<DeferredWalks>,
 }
 
 pub(super) struct PollTurn {
@@ -82,11 +125,13 @@ impl PollsInFlight {
     }
 
     pub(super) fn enter(self: &Arc<Self>, tenant: TenantId, namespace: NamespaceId) -> PollTurn {
-        let now = self
-            .spread
+        self.enter_at((tenant, namespace), self.now())
+    }
+
+    fn now(&self) -> Instant {
+        self.spread
             .as_ref()
-            .map_or_else(Instant::now, |spread| (spread.now)());
-        self.enter_at((tenant, namespace), now)
+            .map_or_else(Instant::now, |spread| (spread.now)())
     }
 
     fn enter_at(self: &Arc<Self>, key: Key, now: Instant) -> PollTurn {
@@ -120,6 +165,27 @@ impl PollsInFlight {
 }
 
 impl PollTurn {
+    pub(super) fn previous_walk(&self, session: uuid::Uuid, idle: Duration) -> Vec<RunId> {
+        let key = (self.key.0, self.key.1, session);
+        let ttl = idle.saturating_mul(2).max(RECENT);
+        let now = self.polls.now();
+        self.polls
+            .deferred
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take(key, now, ttl)
+    }
+
+    pub(super) fn defer(&self, session: uuid::Uuid, runs: Vec<RunId>) {
+        let key = (self.key.0, self.key.1, session);
+        let now = self.polls.now();
+        self.polls
+            .deferred
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remember(key, runs, now);
+    }
+
     pub(super) fn contended(&self) {
         if let Some(spread) = &self.polls.spread {
             spread
@@ -201,6 +267,47 @@ mod tests {
         let mut turn = polls.enter(TenantId::generate(), NamespaceId::generate());
         turn.ahead = ahead;
         turn.rotate(candidates, wanted);
+    }
+
+    #[test]
+    fn deferred_probes_are_scoped_consumed_and_expire() {
+        let mut hints = DeferredWalks::default();
+        let now = Instant::now();
+        let key = (
+            TenantId::generate(),
+            NamespaceId::generate(),
+            uuid::Uuid::new_v4(),
+        );
+        let run = sagat_domain::execution::RunId::generate();
+        let ttl = Duration::from_secs(1);
+        hints.remember(key, vec![run], now);
+        for other in [
+            (TenantId::generate(), key.1, key.2),
+            (key.0, NamespaceId::generate(), key.2),
+            (key.0, key.1, uuid::Uuid::new_v4()),
+        ] {
+            assert!(hints.take(other, now, ttl).is_empty());
+        }
+        assert_eq!(hints.take(key, now + ttl / 2, ttl), [run]);
+        assert!(hints.take(key, now, ttl).is_empty());
+        hints.remember(key, vec![run], now);
+        assert!(hints.take(key, now + ttl, ttl).is_empty());
+        hints.remember(key, vec![run; 65], now);
+        assert!(hints.take(key, now, ttl).is_empty());
+        for i in 0..=MAX_RECENT {
+            hints.remember(
+                (key.0, key.1, uuid::Uuid::from_u128(i as u128)),
+                vec![run],
+                now,
+            );
+        }
+        assert_eq!(hints.entries.len(), MAX_RECENT);
+        assert_eq!(hints.order.len(), MAX_RECENT);
+        assert!(
+            hints
+                .take((key.0, key.1, uuid::Uuid::nil()), now, ttl)
+                .is_empty()
+        );
     }
 
     #[test]

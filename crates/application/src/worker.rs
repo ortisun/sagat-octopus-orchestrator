@@ -1343,6 +1343,11 @@ where
         let mut sample = Some(refused);
         let mut streak = 0u32;
         let bound = self.settings.poll_bound;
+        let mut contended = if bound == 0 {
+            Vec::new()
+        } else {
+            turn.previous_walk(session.id, self.settings.idle_retry)
+        };
         loop {
             let remaining = wanted as usize - claimed.len();
             if remaining == 0 || bytes >= byte_budget || watch.consumer_gone() {
@@ -1353,6 +1358,13 @@ where
                     metrics::counter!("worker_poll_bounded_total").increment(1);
                     metrics::counter!("worker_poll_refetched_total").increment(1);
                     refreshed = true;
+                    // The first scan kept the original order. Avoid repeating two
+                    // identical contended walks when the same session retries.
+                    for &run in &contended {
+                        if !probed.contains(&run) {
+                            probed.push(run);
+                        }
+                    }
                     match self.scan(session, wanted, &probed).await {
                         Ok(mut next) => {
                             fetched += next.len() as u64;
@@ -1401,6 +1413,9 @@ where
                         streak = 0;
                     } else if eligible && progress.contended {
                         turn.contended();
+                        if bound != 0 && !contended.contains(&run) {
+                            contended.push(run);
+                        }
                         streak = streak.saturating_add(1);
                     }
                     claimed.extend(tasks);
@@ -1424,6 +1439,9 @@ where
             if bound != 0 && eligible && !refreshed && progress.probed != before {
                 probed.push(run);
             }
+        }
+        if deferred && claimed.is_empty() && first_error.is_none() {
+            turn.defer(session.id, contended);
         }
         count_claim(
             fetched,

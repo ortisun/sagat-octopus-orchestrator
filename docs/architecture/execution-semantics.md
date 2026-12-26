@@ -147,6 +147,12 @@ restarting the engine. Neither changes the authority of a lease or any stored st
   walk starts with a new count and the same turn. A lease resets the count. Refusals and errors
   leave the count alone. The capacity guard's ineligible sample comes last and never triggers a
   new scan. A failed second scan still delivers leases already committed.
+  If both walks stopped at the bound without a lease, the next second scan
+  can also skip runs that were contended in those walks. The first scan
+  still sees the oldest work. This short-lived hint belongs to one authenticated
+  session in one tenant and namespace and is consumed once. A successful poll
+  or a fully walked window ends the hint. The cap is 64 run ids per session and
+  10,000 entries per process. See Requirement 052-041 for expiry.
 - `SAGAT_POLL_SPREAD=true` rotates the window by the process's position among live engines.
   Each heartbeat refreshes the position on the registry pool. Missing or stale membership gives
   zero offset. Only namespaces with contention in the past second rotate. Simultaneous polls

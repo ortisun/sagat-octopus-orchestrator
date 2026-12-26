@@ -721,3 +721,91 @@ fn a_minor_four_session_reaches_its_forward_work_behind_nine_scoped_compensation
 fn probed_counts_only_a_begun_claim_transaction() {
     mixed_version_poll("1.5", 3, 10);
 }
+
+#[tokio::test]
+async fn a_retry_reaches_the_ready_run_behind_two_contended_walks() {
+    use sagat_application::worker::{MAX_POLL_BYTES, Unwatched};
+    // Keep expiry out of the lock test. The unit test advances the clock across expiry.
+    let w = crate::support::engine::world_with(sagat_application::worker::WorkerSettings {
+        poll_bound: 8,
+        idle_retry: std::time::Duration::from_secs(60),
+        ..Default::default()
+    })
+    .await;
+    let workflow = one_activity(&w, "deferred-ready").await;
+    let first = w.session(&["act.a"]).await;
+    let other = w.session(&["act.a"]).await;
+    let mut runs = Vec::new();
+    for _ in 0..17 {
+        runs.push(w.start(workflow, &json!({})).await);
+    }
+    let mut held = w.db.pool.begin().await.expect("barrier");
+    for run in &runs[..16] {
+        sqlx::query("SELECT id FROM runs WHERE id = $1 FOR UPDATE")
+            .bind(run.as_uuid())
+            .fetch_one(&mut *held)
+            .await
+            .expect("hold head");
+    }
+    for session in [&first, &other] {
+        let window = w
+            .workers
+            .poll_window(
+                &session.principal,
+                session.worker_id,
+                &session.token,
+                5,
+                MAX_POLL_BYTES,
+                None,
+                &Unwatched,
+            )
+            .await
+            .expect("bounded poll");
+        assert!(
+            window.tasks.is_empty() && window.deferred,
+            "sessions have independent turns"
+        );
+    }
+    let tasks = w.poll(&first, 5).await;
+    assert_eq!(tasks.len(), 1, "retry repeated the first sixteen probes");
+    assert_eq!(tasks[0].run_id, runs[16]);
+    held.rollback().await.expect("release barrier");
+    assert_eq!(w.poll(&first, 1).await[0].run_id, runs[0]);
+}
+
+#[tokio::test]
+async fn a_bounded_spread_poll_refetches_in_its_own_turn() {
+    let w = world().await;
+    let (_, right) = registered_engines(&w, true).await;
+    let right = right.with_poll_bound(8);
+    let workflow = one_activity(&w, "bounded-spread").await;
+    let session = w.session(&["act.a"]).await;
+    let mut runs = Vec::new();
+    for _ in 0..20 {
+        runs.push(w.start(workflow, &json!({})).await);
+    }
+    let mut held = w.db.pool.begin().await.expect("barrier");
+    for run in &runs[..18] {
+        sqlx::query("SELECT id FROM runs WHERE id = $1 FOR UPDATE")
+            .bind(run.as_uuid())
+            .fetch_one(&mut *held)
+            .await
+            .expect("hold runs");
+    }
+    let poll = || {
+        right.poll(
+            &session.principal,
+            session.worker_id,
+            &session.token,
+            5,
+            None,
+        )
+    };
+    assert!(poll().await.expect("observe contention").is_empty());
+    // The next round begins at rank one's offset ten. The second scan
+    // excludes both sets of contended runs, leaving the last two ready.
+    let tasks = poll().await.expect("spread retry");
+    let leased: Vec<_> = tasks.iter().map(|task| task.run_id).collect();
+    assert_eq!(leased, [runs[19], runs[18]]);
+    held.rollback().await.expect("release");
+}

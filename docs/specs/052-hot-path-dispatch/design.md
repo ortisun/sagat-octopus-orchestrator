@@ -108,6 +108,17 @@ From design 038's research (`docs/specs/038-claim-transition-efficiency/research
   retry per process). The bound counts only when untried eligible candidates remain and no other ending applies (the
   session full, the consumer gone, the byte budget, `MAX_CLAIM_FAILURES`); errors count towards `MAX_CLAIM_FAILURES`
   only.
+  For a retry after both walks met the bound and leased nothing, include the
+  contended runs already probed in the same session's previous walks in the
+  second scan's exclusion set. Keep the first scan and both turn calculations
+  unchanged. This lets a lone session reach a seventeenth ready run behind
+  sixteen held locks. The hint lives in the process, keyed by tenant,
+  namespace and authenticated session. Consume it on the next second scan,
+  clear it on progress or exhaustion and expire it after two idle intervals
+  (at least one second). Keep at most 64 run ids per hint and 10,000 hints.
+  Reaching the limit starts a new pass. A discarded hint costs a repeated
+  walk. It cannot grant a lease, bypass an eligibility check or change a
+  stored order.
 - **Requirement 052-042 A spread start under contention, per process.** The polls of a namespace in a process MUST
   start as design 038's turn says, plus, while the namespace is *contended* in the process, an offset of
   `⌊rank × len / n⌋` positions, `len` being the window's length, `n` the number of live execution engines in the
@@ -456,8 +467,15 @@ subject it cannot parse).
   Refs: Requirement 052-052, Requirement 052-053, Requirement 052-054
 - [ ] Task 052-7 Give the in-process transitions scenario its gate configuration (workers end on completions and sleep the SDK's `receive_delay`), a JSON output, and an open-loop mode (runs started at a fixed rate, the maximum sustained rate found by stepping it) in `tests/performance/scalability-ha/`.
   Refs: Requirement 052-030, Success criterion 052-005, Success criterion 052-006
+  Evidence (2026-12-26): Partial at `cf7343b23`. The five `measured_transitions` tests and Clippy passed.
+  The historical matrix is unchanged. The [two local measurements](../../../tasks/reviews/2026-12-15-performance-studio-sdks/evidence.md#medição-de-transições-no-candidato-cf7343b23)
+  verified 3,000 and 5,400 completions respectively. Stepping the rate to find the sustained maximum remains open.
 - [ ] Task 052-8 Write `scripts/throughput-gate.py` with its tests, the selector's `throughput_gate` output with its tests and the `changes` job's output, and a `workflow_dispatch`-only pilot workflow, merged to `develop` before it runs (a dispatched workflow must be on the default branch); run the pilot of 30 A/A′ pairs, A the `develop` commit it is dispatched on and A′ that commit plus a no-op commit on a branch of the pilot's own, and record sd, the false-positive rate and the power at a 15% loss in `tests/performance/reports/throughput-gate.md` and the script's constant.
   Refs: Requirement 052-030
+  Evidence (2026-12-26): Partial at `665103418`. The selector and paired calculations passed
+  `python3 -m unittest scripts.tests.test_throughput_gate scripts.tests.test_select_test_targets`.
+  Both workflow files passed actionlint. The local mutation and revert use synthetic inputs.
+  The 30-pair experiment, measured threshold and automatic enforcement remain pending.
 - [ ] Task 052-9 Measure each server remedy on and off, five benchmark runs each, on the free standard runner, Success criteria 052-005 and 052-006 with two application instances, and record the gain or the removal in `tests/performance/reports/hot-path-dispatch.md` with the runner named; when Success criterion 052-005 is missed, open the queue's design (Open Question 2).
   Refs: Success criterion 052-005, Success criterion 052-006, Success criterion 052-008
 - [ ] Task 052-10 When constitution 5.1.0 merges, check that its CI gates admit the throughput gate as Requirement 052-030 writes it and the chart checker's step on every pull request (Task 052-6), and record the merge commit here.
@@ -501,6 +519,25 @@ integrity checks pass. A timeout, storage failure or invalid setting fails the
 measurement. Do not overwrite an earlier sample. This measures one tenant,
 three external activity nodes with empty results and no script execution.
 It makes no claim about script, multi-tenant or cross-process wake latency.
+
+### Dispatch counters in the open measurement
+
+For matched open runs set `SAGAT_PERF_DISPATCH` to `baseline`, `bound` or
+`spread`. Baseline leaves both experiments off. Bound sets the probe limit
+to eight. Spread uses two live engine members with rank refreshed by real
+heartbeats. Use the same registry and sampling cost for all three. A missing
+setting preserves the original benchmark. These choices apply only to the
+fixture, never to a deployed engine or the paired gate.
+
+Record the difference in calls in `pg_stat_statements` on the test database
+from worker start through drain, including nested statements, run starts,
+completions and registry traffic. Subtract the opening sample query.
+Refuse a reset, eviction or missing lease count. Record counters for eligible
+and refused candidates together, poll statements, bounded polls, second scans
+and spread starts. Divide probes and total statements by committed leases.
+The statement total includes work outside the claim itself. This experiment
+keeps the existing three-activity chain. The single-activity campaign in
+Success criterion 052-005 is a separate comparison.
 
 ### Manual calibration for Task 052-8
 

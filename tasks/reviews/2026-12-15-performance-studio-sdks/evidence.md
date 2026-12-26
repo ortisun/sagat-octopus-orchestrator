@@ -550,3 +550,46 @@ Os controles por linguagem também passaram.
 | .NET | `dotnet test` filtrado para `WorkflowBuilderTests` passou em 85 e para clientes e execuções em 157. `dotnet format --verify-no-changes` passou. |
 | Java | `./mvnw -o -q verify` passou nas duas etapas. |
 | Rust | `cargo test --locked --test builders` passou em 15. No executor, o teste das opções e os dois de ocultação de texto passaram. Formatação e Clippy passaram após formatar uma asserção anterior em `faults/grpc.rs`. |
+
+## Medição de transições no candidato cf7343b23
+
+As duas execuções usaram um Apple M3 Max, 16 núcleos lógicos e 48 GiB, no
+modo de desenvolvimento, com PostgreSQL descartável. Cada uma usou um banco
+novo, um tenant e três atividades com resultado vazio por pedido. A máquina
+estava compartilhada. A carga média no início era 6,76 e 12,70, respectivamente.
+Os registros brutos contêm os tempos em microssegundos, o perfil, o commit,
+as configurações do banco e a distribuição das chegadas e conclusões.
+
+| Amostra | Réplicas e workers | Pedidos | Transições | Tempo até a última confirmação | Taxa observada |
+|---|---|---:|---:|---:|---:|
+| [Fila inicial](gate-2026-12-26.json) | 1 e 16 | 1.000 | 3.000 | 22,249 s | 134,83/s |
+| [Chegada de 10 pedidos/s](open-2026-12-26.json) | 2 e 4 | 1.800 | 5.400 | 180,097 s | 29,98/s |
+
+A verificação de integridade, incluindo diário e replay, passou nas duas.
+Nenhuma sondagem precisou de retentativa por indisponibilidade. Na fila
+inicial, o percentil 99 de uma sondagem completa foi 952,08 ms e o de uma
+confirmação foi 143,66 ms. Na carga aberta foram 1.546,71 ms e 270,01 ms.
+Esses tempos medem chamadas, não o intervalo entre a prontidão e a concessão
+de uma etapa. O atraso do gerador no percentil 99 foi 14,04 ms. O banco
+aceitou os 1.800 pedidos dentro de 180 s. Destes, 1.797 concluíram nesse
+intervalo. Os três restantes aparecem depois do limite nos tempos brutos.
+
+```sh
+samples=$(mktemp -d)
+SAGAT_PERF_TRANSITION_MODE=gate SAGAT_PERF_TRANSITION_JSON="$samples/gate.json" cargo test --offline --locked -p sagat-tests --test perf_scalability_ha -- --ignored --nocapture --exact step_transitions_per_second
+SAGAT_PERF_TRANSITION_MODE=open SAGAT_PERF_START_RATE=10 SAGAT_PERF_TRANSITION_SECONDS=180 SAGAT_PERF_POLLERS_PER_REPLICA=2 SAGAT_PERF_TRANSITION_JSON="$samples/open.json" cargo test --offline --locked -p sagat-tests --test perf_scalability_ha -- --ignored --nocapture --exact step_transitions_per_second
+```
+
+Essa prova valida o instrumento em uma taxa. Não determina a capacidade
+máxima, a diferença entre tenants, a latência de scripts nem o ganho de uma
+otimização. A variação de carga impede comparar as duas configurações como
+uma disputa de desempenho. Os dois experimentos de despacho ficaram
+desligados. O piloto de CI exige compilação de produção.
+
+Em `665103418`, o seletor informa quando uma mudança afeta o caminho medido.
+O piloto é manual, sem escrita remota. A verificação de 92 testes do seletor
+e do cálculo passou, seguida dos cinco testes do cálculo e do piloto. O
+`actionlint` passou nos dois workflows. A mutação de 15%, a reversão e o
+timeout foram simulados nos testes locais. A execução no GitHub exige que o
+workflow chegue à branch padrão e seja disparado sobre `develop`. Não há
+limiar calibrado nem bloqueio automático de pull requests.
