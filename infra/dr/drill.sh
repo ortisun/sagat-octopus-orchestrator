@@ -23,7 +23,9 @@
 # (SAGAT_DR_KEEP=1 keeps them).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-ROOT="$(pwd)"
+# shellcheck source=infra/dr/verify.sh
+source infra/dr/verify.sh
+unset SAGAT_DR_ACKED SAGAT_DR_EXPECT_ZERO_LOSS
 
 find_pgbin() {
   local dir
@@ -35,7 +37,6 @@ find_pgbin() {
 }
 PGBIN="$(find_pgbin)"
 export PATH="$PGBIN:$PATH"
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/sagat-dr-XXXXXX")"
 REPORT="${SAGAT_DR_REPORT:-tests/performance/reports/disaster-recovery.md}"
 # The reference objectives the owner set on 2026-10-16 (docs/runbooks/disaster-recovery.md): a
 # point-in-time restore within an hour and a failover within five minutes, where the failover is
@@ -46,13 +47,18 @@ SHARD_TAKEOVER="${SAGAT_DR_SHARD_TAKEOVER_SECONDS:-15}"
 RUNS="${SAGAT_DR_RUNS:-3000}"
 BASE_PORT="${SAGAT_DR_BASE_PORT:-55460}"
 case "$RUNS$BASE_PORT$RTO_RESTORE$RTO_FAILOVER$SHARD_TAKEOVER" in *[!0-9]*) echo "SAGAT_DR_RUNS, SAGAT_DR_BASE_PORT and the SAGAT_DR_*_SECONDS objectives are numbers" >&2; exit 2;; esac
+if ! [[ "$RUNS" =~ ^[1-9][0-9]*$ ]] || [ "$RUNS" -lt 2 ]; then
+  echo "SAGAT_DR_RUNS must allow at least one run after the restore point" >&2
+  exit 2
+fi
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/sagat-dr-XXXXXX")"
 PIDS=()
 cleanup() {
-  for pid in "${PIDS[@]:-}"; do pkill -P "$pid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true; done
+  for pid in "${PIDS[@]:-}"; do [ -n "$pid" ] || continue; pkill -P "$pid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true; done
   for data in "$WORK"/*/data; do
     [ -f "$data/postmaster.pid" ] && pg_ctl -D "$data" -m immediate stop >/dev/null 2>&1 || true
   done
-  [ "${SAGAT_DR_KEEP:-}" = 1 ] && echo "kept: $WORK" || rm -rf "$WORK"
+  if [ "${SAGAT_DR_KEEP:-}" = 1 ]; then echo "kept: $WORK"; else rm -rf "$WORK"; fi
 }
 trap cleanup EXIT
 
@@ -84,7 +90,7 @@ PY
 }
 now() { perl -MTime::HiRes=time -e 'printf "%.3f\n", time'; }
 log() { echo "[$(date +%H:%M:%S)] $*" >&2; }
-psqlc() { psql -X -At -h 127.0.0.1 -U postgres "$@"; }
+psqlc() { psql -X -v ON_ERROR_STOP=1 -At -h 127.0.0.1 -U postgres "$@"; }
 
 # A cluster with the settings every case shares. $1 name, $2 port, the rest extra settings.
 make_cluster() {
@@ -116,7 +122,7 @@ start() {
 }
 
 run_test() { # $1 test name; the environment carries the rest
-  cargo test -p sagat-tests --test perf_scalability_ha --release -- --ignored --nocapture --exact "dr::$1"
+  cargo test --locked -p sagat-tests --test perf_scalability_ha --release -- --test-threads=2 --ignored --nocapture --exact "dr::$1"
 }
 
 SUMMARY=""
@@ -135,7 +141,17 @@ export SAGAT_DR_RUNS="$RUNS"
 run_test dr_workload > "$WORK/workload.log" 2>&1 &
 PIDS+=($!)
 workload=$!
-wait_for() { local f="$SAGAT_DR_DIR/$1" n=0; until [ -e "$f" ]; do sleep 0.2; n=$((n+1)); [ $n -lt 3000 ] || { echo "timeout waiting for $1" >&2; tail -20 "$WORK/workload.log" >&2; return 1; }; done; }
+wait_for() {
+  local f="$SAGAT_DR_DIR/$1" pid="${2:-$workload}" n=0
+  until [ -e "$f" ]; do
+    if ! kill -0 "$pid" 2>/dev/null || [ "$n" -ge 3000 ]; then
+      echo "Workload exited or timed out before $1" >&2
+      return 1
+    fi
+    sleep 0.2
+    n=$((n+1))
+  done
+}
 wait_for a.done
 DB=$(cat "$SAGAT_DR_DIR/db")
 log "phase A done: database $DB; taking the base backup while phase B runs"
@@ -152,6 +168,10 @@ events_at_target=$(echo "$digest_before" | sed -n 's/^journal_events=//p')
 touch "$SAGAT_DR_DIR/target.set"
 wait_for c.done
 runs_after=$(psqlc -p "$P1" -d "$DB" -c "SELECT count(*) FROM runs")
+if [ "$runs_at_target" != "$((2 * RUNS))" ] || [ "$runs_after" != "$((2 * RUNS + RUNS / 2))" ]; then
+  echo "Unexpected population before or after the restore point" >&2
+  exit 1
+fi
 log "phase C done ($((runs_after - runs_at_target)) runs after the point); the operator's mistake"
 PGOPTIONS="-c client_min_messages=warning" psqlc -p "$P1" -d "$DB" -c "DROP SCHEMA public CASCADE" >/dev/null
 last_wal=$(psqlc -p "$P1" -c "SELECT pg_walfile_name(pg_current_wal_lsn())")
@@ -161,9 +181,12 @@ for _ in $(seq 1 120); do
   [ -n "$archived" ] && [[ ! "$archived" < "$last_wal" ]] && break
   sleep 1
 done
-touch "$SAGAT_DR_DIR/finish"; wait "$workload" 2>/dev/null || true
+[ -n "$archived" ] && [[ ! "$archived" < "$last_wal" ]] || { echo "WAL archive incomplete" >&2; exit 1; }
+touch "$SAGAT_DR_DIR/finish"
+wait "$workload"
+PIDS=()
 pg_ctl -D "$D1" -m immediate stop >/dev/null
-archived_segments=$(ls "$ARCH" | grep -vc '\.history$\|\.backup$' || true)
+archived_segments=$(find "$ARCH" -type f ! -name '*.history' ! -name '*.backup' | wc -l | tr -d ' ')
 
 log "restoring to drill_target"
 DR="$WORK/restored/data"; mkdir -p "$WORK/restored"
@@ -186,12 +209,13 @@ for _ in $(seq 1 600); do
   [ "$(psqlc -p "$P2" -d "$DB" -c 'SELECT pg_is_in_recovery()' 2>/dev/null || echo t)" = f ] && break
   sleep 0.1
 done
+[ "$(psqlc -p "$P2" -d "$DB" -c 'SELECT pg_is_in_recovery()')" = f ] || exit 1
 t_up=$(now)
 digest_after=$(psqlc -p "$P2" -d "$DB" -f infra/dr/journal_digest.sql)
 t_digest=$(now)
 if [ "$digest_before" = "$digest_after" ]; then identical=yes; else identical=NO; fi
 log "journal digest identical: $identical"
-verify=$(SAGAT_DR_URL="postgres://postgres:$PASSWORD@127.0.0.1:$P2/$DB" run_test dr_verify 2>&1 | sed -n 's/^verified=/verified=/p' | head -1)
+verify=$(SAGAT_DR_URL="postgres://postgres:$PASSWORD@127.0.0.1:$P2/$DB" run_test dr_verify 2>&1 | verify_report restore "$runs_at_target")
 t_verified=$(now)
 pg_ctl -D "$DR" -m fast stop >/dev/null
 
@@ -208,7 +232,9 @@ add "| Restored to | the named restore point \`drill_target\`: $runs_at_target r
 add "| Copy of the base backup | $(secs "$t0" "$t_copied") s |"
 add "| WAL replay and promotion, until the database answers | $(secs "$t_copied" "$t_up") s |"
 add "| **Time to restore** (copy, replay, promote) | **$(secs "$t0" "$t_up") s** |"
-add "| Journal digest before and after | **$identical** (counts and sha256 of the journal and of the audit trail) |"
+add "| Journal digest before and after | **$identical** (counts and sha256 of the journal and both audit trails) |"
+add "| Time to compare digests | $(secs "$t_up" "$t_digest") s |"
+add "| Time to check projections | $(secs "$t_digest" "$t_verified") s |"
 add "| Replay of every run against its projections | \`${verify:-not run}\` |"
 add "| Discarded by the restore | the $((runs_after - runs_at_target)) runs of phase C: what is written after the point is gone, by definition |"
 add ""
@@ -226,13 +252,11 @@ add '```'
 [ "$identical" = yes ] || { echo "THE RESTORED JOURNAL DIFFERS" >&2; echo "$SUMMARY"; exit 1; }
 restore_seconds=$(secs "$t0" "$t_up")
 perl -e "exit($restore_seconds <= $RTO_RESTORE ? 0 : 1)" || { echo "THE RESTORE TOOK ${restore_seconds} s, OVER THE ${RTO_RESTORE} s OBJECTIVE" >&2; echo "$SUMMARY"; exit 1; }
-case "$verify" in *"failed=0"*) ;; *) echo "THE RESTORED RUNS DO NOT REPLAY: $verify" >&2; echo "$SUMMARY"; exit 1;; esac
 
 # ----------------------------------------------------------------------------- 2. failover
 failover() { # $1 label, $2 synchronous_standby_names ('' = asynchronous), $3 port offset
   local label="$1" names="$2" off="$3"
-  # (This function runs in a command substitution, where bash does not stop at a failed command: every step
-  # that must not fail says so, or the drill would go on for as long as its waits last.)
+  # Each mode runs in its own subshell with its own workload.
   local pp sp
   pp=$(free_port $((BASE_PORT + off))) || exit 1
   sp=$(free_port $((pp + 1))) || exit 1
@@ -252,57 +276,67 @@ failover() { # $1 label, $2 synchronous_standby_names ('' = asynchronous), $3 po
     [ -n "$(psqlc -p "$pp" -c "SELECT 1 FROM pg_stat_replication WHERE state = 'streaming'")" ] && break
     sleep 0.2
   done
-  local mode; mode=$(psqlc -p "$pp" -c "SELECT sync_state FROM pg_stat_replication LIMIT 1")
+  local mode
+  mode=$(psqlc -p "$pp" -c "SELECT sync_state FROM pg_stat_replication WHERE state = 'streaming'") || exit 1
   log "2/2 failover, standby $label (the primary reports it as: $mode)"
-  echo "$mode" > "$WORK/mode-$label"
+
   export SAGAT_TEST_DATABASE_URL="postgres://postgres:$PASSWORD@127.0.0.1:$pp/postgres"
   export SAGAT_DR_DIR="$WORK/signals-$label"; mkdir -p "$SAGAT_DR_DIR"
   run_test dr_acked_workload > "$WORK/acked-$label.log" 2>&1 &
-  local load=$!; PIDS+=($!)
-  wait_for workload.ready || exit 1
+  local load=$!
+  trap 'if [ -n "$load" ]; then pkill -P "$load" 2>/dev/null || true; kill "$load" 2>/dev/null || true; fi' EXIT
+  wait_for workload.ready "$load" || exit 1
+  # The timed load starts after the first durable start. Check the mode again at the fault.
   sleep 8
-  local pm; pm=$(head -1 "$dp/postmaster.pid")
+  mode=$(psqlc -p "$pp" -c "SELECT sync_state FROM pg_stat_replication WHERE state = 'streaming'") || exit 1
+  case "$label/$mode" in
+    synchronous/sync|asynchronous/async) ;;
+    *) echo "Standby is not streaming in the requested mode" >&2; exit 1 ;;
+  esac
+  [ ! -f "$SAGAT_DR_DIR/workload.done" ] && kill -0 "$load" 2>/dev/null || exit 1
+  local pm
+  pm=$(head -1 "$dp/postmaster.pid") || exit 1
+  [[ "$pm" =~ ^[1-9][0-9]+$ ]] || exit 1
   local children; children=$(pgrep -P "$pm" || true)
   local t_kill; t_kill=$(now)
+  kill -9 "$pm" || exit 1
   # shellcheck disable=SC2086
-  kill -9 "$pm" $children 2>/dev/null || true
+  if [ -n "$children" ]; then kill -9 $children 2>/dev/null || true; fi
   pg_ctl -D "$ds" -w promote >/dev/null || exit 1
   for _ in $(seq 1 600); do
     [ "$(psqlc -p "$sp" -c 'SELECT pg_is_in_recovery()' 2>/dev/null || echo t)" = f ] && break
     sleep 0.05
   done
+  [ "$(psqlc -p "$sp" -c 'SELECT pg_is_in_recovery()')" = f ] || exit 1
   local t_promoted; t_promoted=$(now)
-  touch "$SAGAT_DR_DIR/stop"; wait "$load" 2>/dev/null || true
+  touch "$SAGAT_DR_DIR/stop" || exit 1
+  wait "$load" || exit 1
+  trap - EXIT
+  [ -f "$SAGAT_DR_DIR/workload.done" ] || exit 1
   local db; db=$(cat "$SAGAT_DR_DIR/db")
   local out
   out=$(SAGAT_DR_URL="postgres://postgres:$PASSWORD@127.0.0.1:$sp/$db" SAGAT_DR_ACKED="$SAGAT_DR_DIR/acked" \
-        run_test dr_verify 2>&1 | grep -E '^(verified|acknowledged)=' | tr '\n' ' ')
-  pg_ctl -D "$ds" -m fast stop >/dev/null
+        run_test dr_verify 2>&1 | verify_report "$label") || exit 1
+  pg_ctl -D "$ds" -m fast stop >/dev/null || exit 1
   # (This runs in a subshell, so the row goes to a file the main script reads.)
   echo "| $label | $mode | $(secs "$t_kill" "$t_promoted") s | ${out:-not run} |" >> "$WORK/failover-rows"
   secs "$t_kill" "$t_promoted" > "$WORK/promote-$label"
-  echo "$out"
 }
 add ""
 add "### 2. Failover to a standby (\`kill -9\` of the primary while the platform acknowledges runs)"
 add ""
 add "| Standby | State reported by the primary | Time to promote (RTO of the database) | After the failover |"
 add "|---|---|---:|---|"
-sync_out=$(failover synchronous "FIRST 1 (standby1)" 10)
-async_out=$(failover asynchronous "" 20)
+(failover synchronous "FIRST 1 (standby1)" 10)
+(failover asynchronous "" 20)
 SUMMARY+="$(cat "$WORK/failover-rows")"$'\n'
 add ""
 add "What these rows say, and what they do not:"
 add ""
 add "- The synchronous standby loses nothing, as it must: the primary does not acknowledge a commit before the standby has it, so what the platform acknowledged is there (RPO zero for acknowledged work). The drill fails if that ever stops being true."
-add "- The asynchronous standby lost nothing *here*, on a loopback where it is never behind. That does not show that an asynchronous standby is safe: its RPO is the replication lag at the moment of the loss, which a loopback does not have. Measure the lag on your network (\`pg_stat_replication\`) and treat the loss of the last seconds of acknowledged runs as possible."
+add "- The asynchronous row reports how many acknowledgements were missing in this run. Loss depends on replication lag at the fault. A loopback result does not predict the lag on your network."
 add "- The time to promote is the database's (the kill until the promoted standby answers). The platform's own recovery after it is the keeper's: another replica takes the dead replica's shards when its lease ends (15 s by default) and the passes are idempotent (docs/runbooks/scaling.md); the engine reconnects by itself."
 add ""
-case "$sync_out" in *"lost=0"*) ;; *) echo "A SYNCHRONOUS STANDBY LOST ACKNOWLEDGED RUNS: $sync_out" >&2; echo "$SUMMARY" >> "$REPORT"; exit 1;; esac
-# "Nothing lost" proves RPO 0 only if the platform acknowledged runs and the standby was synchronous.
-case "$sync_out" in *"acknowledged=0 "*|*"acknowledged=0") echo "THE SYNCHRONOUS FAILOVER ACKNOWLEDGED NO RUN: $sync_out" >&2; exit 1;; *"acknowledged="[1-9]*) ;; *) echo "THE SYNCHRONOUS FAILOVER REPORTED NO ACKNOWLEDGED COUNT: $sync_out" >&2; exit 1;; esac
-[ "$(cat "$WORK/mode-synchronous" 2>/dev/null)" = sync ] || { echo "THE STANDBY WAS NOT SYNCHRONOUS WHEN THE PRIMARY WAS KILLED (mode: $(cat "$WORK/mode-synchronous" 2>/dev/null))" >&2; exit 1; }
-case "$sync_out" in *"failed=0"*) ;; *) echo "THE PROMOTED RUNS DO NOT REPLAY: $sync_out" >&2; exit 1;; esac
 promote_seconds=$(cat "$WORK/promote-synchronous")
 perl -e "exit($promote_seconds + $SHARD_TAKEOVER <= $RTO_FAILOVER ? 0 : 1)" || { echo "THE FAILOVER TOOK ${promote_seconds} s + ${SHARD_TAKEOVER} s OF SHARD TAKEOVER, OVER THE ${RTO_FAILOVER} s OBJECTIVE" >&2; exit 1; }
 SUMMARY+=$'\n'"Objectives (owner, 2026-10-16): restore ${restore_seconds} s against ${RTO_RESTORE} s; failover ${promote_seconds} s of promotion + ${SHARD_TAKEOVER} s of shard takeover against ${RTO_FAILOVER} s; RPO 0 on the synchronous standby: met."$'\n'

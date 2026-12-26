@@ -17,7 +17,9 @@ on:
       - "scripts/package-sdks.sh"
       - "scripts/package-rust-sdk.sh"
       - "scripts/release-version.sh"
-      - "infra/dr/drill.sh"
+      - "infra/dr/**"
+      - "tests/performance/scalability-ha/dr.rs"
+      - "scripts/tests/test_drill.py"
   workflow_dispatch:
 
 permissions:
@@ -148,6 +150,7 @@ jobs:
       # Fails when a point-in-time restore takes over an hour, a failover (promotion plus the shard
       # takeover lease) over five minutes, or a synchronous standby loses an acknowledged run
       # (owner decision 2026-10-16, docs/runbooks/disaster-recovery.md).
+      - run: python3 -m unittest scripts.tests.test_drill
       - name: disaster-recovery drill
         env:
           SAGAT_DR_RUNS: "300"
