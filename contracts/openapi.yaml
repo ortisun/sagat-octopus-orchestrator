@@ -8364,7 +8364,7 @@ components:
         backfillId: {type: [string, 'null'], format: uuid}
         summaryCount: {type: [integer, 'null'], minimum: 1, description: 'How many times a COALESCED or MISSED_CATCHUP_WINDOW summary stands for.'}
         summaryLastNominalTime: {type: [string, 'null'], format: date-time}
-        decidedAt: {type: string, format: date-time}
+        decidedAt: {type: string, format: date-time, description: 'Decision time, newest first in recentActions. Manual triggers use the database clock even when no run starts.'}
   responses:
     PayloadTooLarge: {description: 'The body is larger than this endpoint takes', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
     BadRequest: {description: 'A required header is missing or the body is not valid JSON', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}

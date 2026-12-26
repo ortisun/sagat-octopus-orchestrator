@@ -1076,3 +1076,53 @@ print(json.dumps({"apiVersion": "sagat-octopus-orchestrator.io/v1", "kind": "Wor
 
 The run finished in 19 s (`SUCCEEDED`, 257 signals in the journal); `sagat workflow reset-points <run>` lists only the start of the run
 (a wait is not a point), and the preview and the reset of point 1 with `--reapply signals` are `RESET_REAPPLY_TOO_MANY`.
+
+## 2026-12-25 · Retained input and recent decision order
+
+This check covers Requirements 018-010, 018-013, 018-014, 018-016, 018-042 and 043-006.
+The first REST test received 422 when it asked to keep an input. The first refusal test
+revealed the stored field name. Hiding it too early also hid a failure of the generated
+nominal time. The tests now distinguish the two refusals.
+
+The first six-language run passed `schedules-crud`. For `schedules-operate` and
+`schedules-overlap`, the only difference was the order of recent actions. The trigger
+that started a run used database time. An immediate skip used the application clock.
+In `actions::successive_triggers_stay_newest_first_when_the_service_clock_lags_postgres`,
+the first row was `STARTED` before the fix. It is now `SKIPPED_OVERLAP` even with a
+deliberately slow service clock. The expected files are unchanged.
+
+Run the following in a private build directory with the repository test fixtures.
+
+```sh
+cargo test -p sagat-tests --test integration_schedules_bulk_operations --locked -- \
+  keep_input run_input::row_14 rest::a_schedule_goes_through_its_whole_life_over_http \
+  changes::of_two_revisions_from_the_same_revision_exactly_one_wins \
+  actions::successive_triggers actions::a_page waiting_reservation::
+cargo test -p sagat-tests --test fault_schedules_bulk_operations --locked -- \
+  audit_rollback::keep_input audit_rollback::a_schedule_updated_that_dies \
+  firing::a_reply_that_never_arrives firing::a_process_killed_after_any_write_of_a_start_commits \
+  firing::a_replica_with_a_stale_lease \
+  audit_rollback::a_trigger_now_that_is_skipped audit_rollback::a_time_the_pass_skips
+SAGAT_RUST_SDK_TARGET_DIR="${CARGO_TARGET_DIR:?}/sdk" \
+SAGAT_SDK_SCENARIO=schedules-crud,schedules-operate,schedules-overlap \
+  cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
+SAGAT_STUDIO_NO_SANDBOX=1 SAGAT_STUDIO_GREP="SCHEDULES" \
+  cargo test -p sagat-tests --test e2e_workflow_studio --locked -- --ignored journeys --nocapture
+(cd frontend/apps/studio && npm test -- src/features/schedules)
+```
+
+The integration filter passed 17 tests, also 17 with `SAGAT_TEST_AS_RUNTIME_ROLE=1`.
+Three more passed under the filters `actions::the_decisions actions::the_listing`.
+All seven fault tests passed. All three scenarios passed for TypeScript, Go, Python,
+C#, Java and Rust with the same binaries as the first run (`SAGAT_SDK_REUSE=1`).
+All five Chromium journeys and all 145 schedule tests in Studio passed.
+
+The worker received the original nested input with the generated time. A separate
+scheduled run kept the input digest, fired at the new time and skipped the old one.
+Killing the connection after each write in the edit left no partial revision or audit
+record. Retrying produced a single revision and audit record. The browser checked a
+conflict, reopening, a time-only edit and an explicit replacement with `{}`.
+
+The existing SDK scenarios use full replacements and separate platforms per language.
+They do not test the new REST retention option or a single run shared across languages.
+The browser filter covers schedules only.

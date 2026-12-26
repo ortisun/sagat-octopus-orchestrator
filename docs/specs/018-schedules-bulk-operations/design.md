@@ -23,6 +23,13 @@ return only the input root and the generic rule. The existing transaction checks
 writing the immutable revision and audit record. A concurrent update still causes a conflict.
 A client must never substitute an empty object when an older server refuses the instruction.
 
+## Ordering recent actions
+
+For Requirement 018-013, a started run already receives its decision time from PostgreSQL.
+Read the database clock with the locked schedule's counters for decisions without a new run.
+Use that time for `decidedAt`, including the settlement of a buffered trigger. Preserve
+the nominal time, idempotency key, audit payload and paging order. Do not sort in the SDKs.
+
 ## Summary
 
 Add four capabilities on top of the existing run engine, each as a short, keyed, one-transaction

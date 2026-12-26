@@ -321,6 +321,9 @@ engines; assert one run per tick, the 004 input document and key; pause and trig
   computed on read), recent actions (default 10, ≤ 100, with kind, times, outcome, reason, run), tracked
   open runs, buffered count and per-outcome counters. Actions are retained at least for the last 1,000
   or 30 days per schedule, within the hard ceiling.
+  List recent decisions newest first by `decidedAt`. Use PostgreSQL for the decision
+  time whether an action starts a run, waits or is skipped. Clock skew between
+  the service and the database must not reverse two successive decisions.
 - **Requirement 018-014 — Revisions, update, delete.** Updates create immutable revisions; an action uses the
   revision it was decided under; after an update the next time is the first after the update. Delete
   tombstones the schedule, records buffered actions `DROPPED_DELETED`, leaves runs untouched, frees the name.

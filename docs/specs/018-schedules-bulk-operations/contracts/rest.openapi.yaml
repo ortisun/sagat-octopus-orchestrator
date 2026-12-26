@@ -662,7 +662,7 @@ components:
         backfillId: {type: [string, 'null'], format: uuid}
         summaryCount: {type: [integer, 'null'], minimum: 1, description: For COALESCED and MISSED_CATCHUP_WINDOW summaries.}
         summaryLastNominalTime: {type: [string, 'null'], format: date-time}
-        decidedAt: {type: string, format: date-time}
+        decidedAt: {type: string, format: date-time, description: 'Decision time, newest first in recentActions. Manual triggers use the database clock even when no run starts.'}
     ScheduleActionPage:
       type: object
       required: [items]

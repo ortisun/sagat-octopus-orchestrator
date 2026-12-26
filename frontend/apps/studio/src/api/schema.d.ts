@@ -6865,7 +6865,10 @@ export interface components {
             summaryCount?: number | null;
             /** Format: date-time */
             summaryLastNominalTime?: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Decision time, newest first in recentActions. Manual triggers use the database clock even when no run starts.
+             */
             decidedAt: string;
         };
     };
