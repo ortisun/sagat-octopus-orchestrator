@@ -31,6 +31,7 @@ mod dr;
 mod poll_client;
 mod step_log_diag;
 mod step_log_spike;
+mod transition_load;
 #[cfg(test)]
 #[path = "transition_oracle_tests.rs"]
 mod transition_oracle_tests;
@@ -1282,6 +1283,10 @@ async fn refill(
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 #[ignore = "benchmark: run on purpose with --ignored"]
 async fn step_transitions_per_second() {
+    if let Some(mode) = std::env::var_os("SAGAT_PERF_TRANSITION_MODE") {
+        transition_load::run(mode.to_str().expect("UTF-8 transition mode")).await;
+        return;
+    }
     let runs = env_usize("SAGAT_PERF_TRANSITION_RUNS", 3_000);
     let storage_diagnostics = diagnostics::SafeStorageDiagnostics::install();
     let w = Arc::new(world().await);

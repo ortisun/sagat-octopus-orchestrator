@@ -474,6 +474,34 @@ subject it cannot parse).
 - [ ] Task 052-13 Settle the findings left open at the approval (Owner decisions 2026-11-24-527 to 2026-11-24-529), each test first, with Tasks 052-2 to 052-8: (a) the wake's payload is exactly 16 bytes, any other length malformed, dropped and counted, as Requirement 052-054 says, and the Technical Plan's Compatibility paragraph says the same (a later payload takes a new subject version), with `a_long_wake_payload_is_dropped_as_malformed`; (b) a run failure or a timeout of the merge base's scenario against the head fails the gate; only a compile failure is "not comparable", after the head's scenario has been tried on both builds, and then passes only with a reviewer's acknowledgement recorded on the pull request, the residual risk the release benchmark's, with a `scripts/tests/` case where the head's run times out; (c) the spread keeps processes apart while each asks for at most `len / n` and reduces their overlap up to `len`; (d) statements per lease are measured as a `pg_stat_statements` delta over the benchmark run divided by its leases (Task 052-9), beside `worker_poll_statements_total` and the claim transactions' statements; (e) a permit is handed only to a parked stream not already handed one, and the check before the park and the marking as parked are one critical section under the registry's mutex, with a barrier between them; (f) the check-before-park barrier test is also in `integration_claim_transition_efficiency`; (g) a parked stream registers a `std::task::Waker` (or a waiter port `api-grpc` implements), which the registry calls under its mutex, Architecture decision 0092's check unchanged; (h) the Constitution Check's Delivery Constraints row also names the chart checker's step; (i) unit tests in `crates/infra-nats` of the subject's parse, the payload rule, a process's own message and the per-key rate limit, named in Architecture decision 0134's Enforced by; (j) the cross-instance test runs against a broker of the test support that refuses anonymous connections and carries the wake user; the development profile (`environment: dev`) skips the anonymous-connection check; in the chart, the wake is `wake.enabled`, its credentials the secret `nats.wakeCredentialsSecret` mounted as `SAGAT_NATS_WAKE_CREDENTIALS_FILE`, the broker's users the runbook's; (k) `a_commit_between_an_empty_claim_and_the_park_wakes_the_stream` commits between the empty claim and the park, and `a_commit_after_the_scan_before_the_claim_commits_wakes_the_stream` at Requirement 052-051's moment; (l) Requirement 052-054's "the chart's contract test" reads `scripts/check-chart-wake.py`, and Task 052-5 creates `integration_hot_path_wake`, which Task 052-6 extends; (m) CUJ 1 reads "fetches its window again from its turn's position without the runs it probed" and "the contended map"; (n) an error neither counts towards nor resets the run of 8; (o) Architecture decision 0134's Enforced by lists `a_permit_added_while_a_stream_is_parked_is_handed_to_it` under Task 052-5.
   Refs: Requirement 052-030, Requirement 052-041, Requirement 052-042, Requirement 052-051, Requirement 052-054, Success criterion 052-005
 
+### Running the transitions measurement for Task 052-7
+
+The `step_transitions_per_second` test keeps its historical matrix when
+`SAGAT_PERF_TRANSITION_MODE` is absent. For a single verified measurement set
+that variable to `gate` or `open` and set `SAGAT_PERF_TRANSITION_JSON` to a
+new absolute path. Run the test with a fresh disposable database each time.
+
+* `gate` preloads 1,000 runs, then starts 16 workers against one replica.
+  An explicit `SAGAT_PERF_TRANSITION_RUNS` must equal 1,000 in this mode.
+* `open` takes a positive integer `SAGAT_PERF_START_RATE` in runs per
+  second and `SAGAT_PERF_TRANSITION_SECONDS` (default 180). Use two replicas
+  with `SAGAT_PERF_POLLERS_PER_REPLICA` set to 2 or 8 (default 8). The
+  schedule uses the original start instant for every arrival. Limit concurrent
+  submissions and report lateness when the generator cannot keep up.
+  Step the rate across invocations. Compare starts and completed chains by
+  second over three minutes, separately from final drain. A short run checks
+  the fixture only. A growing backlog or late submissions invalidate a claim
+  of sustained throughput.
+
+Both modes stop on three acknowledged completions per run and respect the
+unary retry hint with the Rust SDK's delay and jitter. Measure through the last
+acknowledgement. Preserve logical poll, completion and arrival observations
+without identities or payloads. Write JSON only after the existing transition
+integrity checks pass. A timeout, storage failure or invalid setting fails the
+measurement. Do not overwrite an earlier sample. This measures one tenant,
+three external activity nodes with empty results and no script execution.
+It makes no claim about script, multi-tenant or cross-process wake latency.
+
 ### Verification Plan
 
 Each pull request runs `integration_durable_execution` (also as the runtime role), design
