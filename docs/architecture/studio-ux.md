@@ -48,3 +48,10 @@ WCAG 2.2 AA as a goal, keyboard navigation, contrast, screen reader, labels, alt
 ## Product metrics
 
 Time to first workflow, publish-without-error rate, failures per connector, time to diagnosis, run recovery, top slow steps; instrument without capturing sensitive content.
+
+### Closing the inline script editor
+
+An open script dialog owns the keyboard. A failed save keeps the editor open with its
+unsaved text. Discard restores the last acknowledged revision and closes without a
+second write. Closing releases the Monaco model and source query. Opening another
+node starts from its own authorized draft. No local edit changes a workflow pin.

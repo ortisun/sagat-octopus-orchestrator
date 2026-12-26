@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { env } from '../support/env';
 import { Api } from '../support/platform';
-import { failOnBrowserErrors, signIn } from '../support/studio';
+import { failOnBrowserErrors, goTo, signIn } from '../support/studio';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -101,7 +101,11 @@ test('US02 a developer edits the code of a node, tries it in the sandbox, publis
   await expect(page.getByTestId('validation-summary')).toContainText('0 problems', { timeout: 30_000 });
 
   await expect(page.getByText(/Saved · revision \d+/).first()).toBeVisible({ timeout: 20_000 });
+  // A reload drops the in-memory token. Authenticate again to start with an empty query cache.
   await page.reload();
+  await signIn(page, env.tokens.developer);
+  await goTo(page, `/workflows/${id}`);
+  await page.getByRole('button', { name: 'List', exact: true }).click();
   await page.getByRole('button', { name: 'Edit script_1' }).click();
   await expect(inspector.getByRole('combobox', { name: 'Script', exact: true }).locator('option:checked')).toHaveText('triple-it (typescript)');
   await expect(inspector.getByRole('combobox', { name: 'Built version' })).toHaveValue('1');
