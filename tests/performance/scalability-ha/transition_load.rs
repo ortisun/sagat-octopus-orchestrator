@@ -70,8 +70,8 @@ impl Plan {
 pub(super) struct Completions(AtomicUsize);
 
 impl Completions {
-    pub(super) fn new(runs: usize) -> Self {
-        Self(AtomicUsize::new(3 * runs))
+    pub(super) fn new(transitions: usize) -> Self {
+        Self(AtomicUsize::new(transitions))
     }
     pub(super) fn finished(&self) -> bool {
         self.0.load(Ordering::Relaxed) == 0
@@ -158,6 +158,7 @@ async fn worker(
     api: &Replica,
     session: &Session,
     remaining: &Completions,
+    final_node: &str,
     start: Instant,
 ) -> Result<Measurements, &'static str> {
     let mut progress = WorkerProgress::new();
@@ -190,7 +191,7 @@ async fn worker(
             progress.last_done = Instant::now();
             progress.completes.push(progress.last_done - sent);
             let node = task.instance.node().as_str();
-            if node == "c" {
+            if node == final_node {
                 chain_ends.push(micros(progress.last_done - start));
             }
             progress.completions.push(CompletedTask {
@@ -208,24 +209,37 @@ async fn worker(
     })
 }
 
-async fn measure(plan: &Plan, mode: &str) -> Value {
+async fn measure(plan: &Plan, mode: &str, experiment: Option<String>) -> Value {
     let diagnostics = diagnostics::SafeStorageDiagnostics::install();
     let w = world().await;
     let environment = environment(&w).await;
-    let (wf, _) = w
-        .publish(document(
-            "bench-chain",
-            "a",
-            vec![
-                with(activity("a"), "next", json!("b")),
-                with(activity("b"), "next", json!("c")),
-                activity("c"),
-            ],
-        ))
-        .await;
+    let (nodes, activities, definition): (&[&str], &[&str], _) = if experiment.is_some() {
+        (
+            &["a"],
+            &["act.a"],
+            document("bench-dispatch", "a", vec![activity("a")]),
+        )
+    } else {
+        (
+            CHAIN_NODES,
+            &["act.a", "act.b", "act.c"],
+            document(
+                "bench-chain",
+                "a",
+                vec![
+                    with(activity("a"), "next", json!("b")),
+                    with(activity("b"), "next", json!("c")),
+                    activity("c"),
+                ],
+            ),
+        )
+    };
+    let final_node = *nodes.last().expect("at least one activity");
+    let expected = nodes.len() * plan.runs;
+    let (wf, _) = w.publish(definition).await;
     let mut apis = Vec::new();
     for _ in 0..plan.replicas {
-        apis.push(Arc::new(w.replica_with_pool(API_POOL).await));
+        apis.push(w.replica_with_pool(API_POOL).await);
     }
     let mut ids = Vec::with_capacity(plan.runs);
     if plan.rate.is_none() {
@@ -239,25 +253,38 @@ async fn measure(plan: &Plan, mode: &str) -> Value {
     let principal = w.member("transition-poller", Role::Worker).await;
     let mut sessions = Vec::new();
     for _ in 0..plan.workers {
-        sessions.push(
-            w.session_as(&principal, &["act.a", "act.b", "act.c"], 100)
-                .await,
-        );
+        sessions.push(w.session_as(&principal, activities, 100).await);
     }
 
-    let remaining = Completions::new(plan.runs);
+    let remaining = Completions::new(expected);
+    let dispatch = dispatch::Dispatch::begin(experiment, mode, &w, &mut apis).await;
+    let apis: Vec<_> = apis.into_iter().map(Arc::new).collect();
     diagnostics.reset();
     let start = Instant::now();
-    let work = diagnostics::stop_on_first_error(
-        sessions
-            .iter()
-            .enumerate()
-            .map(|(i, session)| worker(&apis[i % apis.len()], session, &remaining, start)),
-    );
-    let (workers, starts) =
-        tokio::try_join!(work, async { Ok(arrivals(&w, wf, plan, start).await) })
-            .expect("transition worker failed");
+    let work = diagnostics::stop_on_first_error(sessions.iter().enumerate().map(|(i, session)| {
+        worker(
+            &apis[i % apis.len()],
+            session,
+            &remaining,
+            final_node,
+            start,
+        )
+    }));
+    let load = async { tokio::try_join!(work, async { Ok(arrivals(&w, wf, plan, start).await) }) };
+    let (workers, starts) = if let Some(observer) = &dispatch {
+        tokio::select! {
+            result = load => result,
+            () = observer.maintain() => unreachable!(),
+        }
+    } else {
+        load.await
+    }
+    .expect("transition worker failed");
     let wall = start.elapsed();
+    let report = match dispatch {
+        Some(observer) => Some(observer.finish(&w, expected).await),
+        None => None,
+    };
     ids.extend(starts.iter().map(|r| r.run));
     assert_eq!(ids.len(), plan.runs);
     let mut elapsed = Duration::ZERO;
@@ -287,7 +314,7 @@ async fn measure(plan: &Plan, mode: &str) -> Value {
         .unwrap_or_default();
     if let Err(error) = bounded_integrity_oracle(
         INTEGRITY_ORACLE_LIMIT,
-        verify_transition_integrity(&w, &apis, &ids, &completed, deadlocks),
+        verify_transition_integrity(nodes, &w, &apis, &ids, &completed, deadlocks),
     )
     .await
     {
@@ -299,7 +326,7 @@ async fn measure(plan: &Plan, mode: &str) -> Value {
     let late: Vec<_> = starts.iter().map(|s| micros(s.lateness)).collect();
     let accepted = per_second(&submitted, plan.seconds);
     let chains = per_second(&finished, plan.seconds);
-    json!({
+    let mut result = json!({
         "mode":mode, "commit":sh("git", &["rev-parse","HEAD"]), "environment":environment,
         "workers":plan.workers, "replicas":plan.replicas, "tenant_count":1,
         "runs":plan.runs, "transitions":completed.len(),
@@ -310,7 +337,12 @@ async fn measure(plan: &Plan, mode: &str) -> Value {
         "accepted_us":submitted, "arrival_lateness_us":late, "chain_end_us":finished,
         "poll_attempts":attempts,"poll_retries":retries,"empty_polls":empty,
         "logical_poll_us":polls,"complete_us":completes
-    })
+    });
+    if let Some(sample) = report {
+        result["dispatch"] = sample;
+        result["activities_per_run"] = json!(nodes.len());
+    }
+    result
 }
 
 pub(super) async fn run(mode: &str) {
@@ -337,7 +369,7 @@ pub(super) async fn run(mode: &str) {
     let sample = support::bounded::within(
         "transition measurement",
         Duration::from_secs(1800),
-        measure(&plan, mode),
+        measure(&plan, mode, setting("SAGAT_PERF_DISPATCH")),
     )
     .await;
     write_sample(path, &sample).expect("write fresh transition measurement");

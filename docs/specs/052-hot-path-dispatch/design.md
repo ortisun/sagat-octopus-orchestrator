@@ -535,9 +535,12 @@ completions and registry traffic. Subtract the opening sample query.
 Refuse a reset, eviction or missing lease count. Record counters for eligible
 and refused candidates together, poll statements, bounded polls, second scans
 and spread starts. Divide probes and total statements by committed leases.
-The statement total includes work outside the claim itself. This experiment
-keeps the existing three-activity chain. The single-activity campaign in
-Success criterion 052-005 is a separate comparison.
+The statement total includes work outside the claim itself. For all three dispatch
+settings use a single activity, a request for up to 16 tasks per poll and
+exactly one verified completion per run. Check that its step succeeded,
+its journal has one completion and the run replays. The unconfigured
+measurement and paired gate keep the chain of three. Record the number
+of activities to distinguish the two populations.
 
 ### Manual calibration for Task 052-8
 

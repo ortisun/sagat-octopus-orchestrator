@@ -22,9 +22,22 @@ fn duplicate_task_id_is_a_fixed_safe_integrity_failure() {
         },
     ];
 
-    let failure = verify_completion_identities(&[run], &completions)
+    let failure = verify_completion_identities(CHAIN_NODES, &[run], &completions)
         .expect_err("a duplicate TaskId must invalidate the configuration");
     assert_eq!(failure.label(), "duplicate_task_id");
+}
+
+#[test]
+fn dispatch_accepts_only_the_single_activity_in_its_own_measurement() {
+    let run = RunId::generate();
+    let completed = [CompletedTask {
+        task_id: "one".to_owned(),
+        run_id: run,
+        node: "a".to_owned(),
+    }];
+    assert!(verify_completion_identities(&["a"], &[run], &completed).is_ok());
+    assert!(verify_completion_identities(CHAIN_NODES, &[run], &completed).is_err());
+    assert!(verify_completion_identities(&["b"], &[run], &completed).is_err());
 }
 
 #[tokio::test]
@@ -50,7 +63,7 @@ async fn pending_integrity_oracle_returns_a_safe_timeout_failure() {
 
 #[test]
 fn measured_transitions_do_not_stop_after_three_empty_polls() {
-    let progress = transition_load::Completions::new(2);
+    let progress = transition_load::Completions::new(2 * CHAIN_NODES.len());
     for _ in 0..5 {
         progress.acknowledge();
     }
