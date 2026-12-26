@@ -928,7 +928,22 @@ func RepinScript(document map[string]any, stepID, expectedDigest, replacementDig
 		return nil, sagat.Invalid("script needs a sha256 artifact digest")
 	}
 	result := clone(document).(map[string]any)
-	nodes, _ := result["nodes"].([]any)
+	target, err := rootNode(result, stepID)
+	if err != nil {
+		return nil, err
+	}
+	if target["type"] != "script" {
+		return nil, sagat.Invalid("expected one root script node")
+	}
+	if target["artifactDigest"] != expectedDigest {
+		return nil, sagat.Invalid("stale script artifact")
+	}
+	target["artifactDigest"] = replacementDigest
+	return result, nil
+}
+
+func rootNode(document map[string]any, stepID string) (node, error) {
+	nodes, _ := document["nodes"].([]any)
 	var target node
 	for _, raw := range nodes {
 		n, ok := raw.(node)
@@ -936,16 +951,72 @@ func RepinScript(document map[string]any, stepID, expectedDigest, replacementDig
 			continue
 		}
 		if target != nil {
-			return nil, sagat.Invalid("expected one root script node")
+			return nil, sagat.Invalid("expected one root node")
 		}
 		target = n
 	}
-	if target == nil || target["type"] != "script" {
-		return nil, sagat.Invalid("expected one root script node")
+	if target == nil || stepID == "" {
+		return nil, sagat.Invalid("expected one root node")
 	}
-	if target["artifactDigest"] != expectedDigest {
-		return nil, sagat.Invalid("stale script artifact")
+	return target, nil
+}
+
+// ActivityBinding is a snapshot of a linked root activity.
+type ActivityBinding struct {
+	Activity string
+	Next     string
+}
+
+// ReadActivity reads one linked root activity without exposing mutable node data.
+func ReadActivity(document map[string]any, stepID string) (ActivityBinding, error) {
+	n, err := rootNode(document, stepID)
+	if err != nil {
+		return ActivityBinding{}, err
 	}
-	target["artifactDigest"] = replacementDigest
+	activity, _ := n["activity"].(string)
+	next, _ := n["next"].(string)
+	if n["type"] != "activity" || activity == "" || next == "" {
+		return ActivityBinding{}, sagat.Invalid("expected a linked activity")
+	}
+	return ActivityBinding{Activity: activity, Next: next}, nil
+}
+
+// ReplaceActivity changes one activity name in a private copy of the draft.
+func ReplaceActivity(document map[string]any, stepID, expectedActivity, replacementActivity string) (map[string]any, error) {
+	result := clone(document).(map[string]any)
+	n, err := rootNode(result, stepID)
+	if err != nil {
+		return nil, err
+	}
+	if n["type"] != "activity" || expectedActivity == "" || replacementActivity == "" {
+		return nil, sagat.Invalid("expected activity names")
+	}
+	if n["activity"] != expectedActivity {
+		return nil, sagat.Invalid("stale activity")
+	}
+	n["activity"] = replacementActivity
+	return result, nil
+}
+
+// ReconnectStep moves an existing activity or script edge in a private copy of the draft.
+func ReconnectStep(document map[string]any, stepID, expectedNext, replacementNext string) (map[string]any, error) {
+	result := clone(document).(map[string]any)
+	n, err := rootNode(result, stepID)
+	if err != nil {
+		return nil, err
+	}
+	if n["type"] != "activity" && n["type"] != "script" {
+		return nil, sagat.Invalid("expected activity or script")
+	}
+	if expectedNext == "" || n["next"] != expectedNext {
+		return nil, sagat.Invalid("stale successor")
+	}
+	if stepID == replacementNext {
+		return nil, sagat.Invalid("self-link")
+	}
+	if _, err = rootNode(result, replacementNext); err != nil {
+		return nil, err
+	}
+	n["next"] = replacementNext
 	return result, nil
 }

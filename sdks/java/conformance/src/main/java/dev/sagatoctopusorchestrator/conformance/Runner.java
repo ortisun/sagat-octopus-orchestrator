@@ -556,9 +556,22 @@ public final class Runner {
         scenario.path("workflows").properties().forEach(e -> {
             WorkflowBuilder builder = builderOf(e.getValue());
             JsonNode edit = e.getValue().path("repinScript");
-            if (edit.isObject()) {
-                ObjectNode edited = WorkflowBuilder.repinScript(builder.build(), edit.path("stepId").textValue(),
-                        edit.path("expectedDigest").textValue(), edit.path("replacementDigest").textValue());
+            JsonNode activity = e.getValue().path("editActivity");
+            if (edit.isObject() || activity.isObject()) {
+                ObjectNode edited = builder.build();
+                if (activity.isObject()) {
+                    String id = activity.path("stepId").textValue();
+                    String next = activity.path("expectedNext").textValue();
+                    String via = activity.path("via").textValue();
+                    edited = WorkflowBuilder.replaceActivity(edited, id, activity.path("expectedActivity").textValue(),
+                            activity.path("replacementActivity").textValue());
+                    edited = WorkflowBuilder.reconnectStep(edited, id, next, via);
+                    edited = WorkflowBuilder.reconnectStep(edited, id, via, next);
+                }
+                if (edit.isObject()) {
+                    edited = WorkflowBuilder.repinScript(edited, edit.path("stepId").textValue(),
+                            edit.path("expectedDigest").textValue(), edit.path("replacementDigest").textValue());
+                }
                 workflows.set(e.getKey(), edited);
                 canonical.put(e.getKey(), Json.canonical(edited));
                 return;

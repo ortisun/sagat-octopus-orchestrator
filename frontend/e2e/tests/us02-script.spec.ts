@@ -1,4 +1,4 @@
-import { workflow, repinScript, type Json } from '@sagat-octopus-orchestrator/sdk';
+import { workflow, readActivity, replaceActivity, reconnectStep, repinScript, type Json } from '@sagat-octopus-orchestrator/sdk';
 import { startWorker } from '../support/worker';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -133,7 +133,7 @@ async function twoVersions(page: Page, original: string, replacement: string) {
   const name = 'order-pin-journey';
   const document = workflow(name)
     .switch('route', [{ id: 'accepted', when: 'input.accepted', target: 'hold' }], 'done')
-    .step('hold', 'order.reserve')
+    .step('hold', 'order.preview')
     .script('calculate', original, { language: 'typescript' })
     .end('done').build();
   const created = await api.call<{ id: string }>('POST', '/workflows', { name, ir: document }, 201);
@@ -146,6 +146,20 @@ async function twoVersions(page: Page, original: string, replacement: string) {
   await panel.getByLabel('Id', { exact: true }).fill('reserve');
   await panel.getByLabel('Id', { exact: true }).press('Enter');
   await expect(page.getByRole('button', { name: 'Edit reserve' })).toBeVisible();
+  const read = async () => (await api.call<{ ir: Record<string, Json> }>('GET', `/workflows/${id}`, undefined, 200)).body.ir;
+  await expect(page.getByTestId('save-state')).toContainText('Saved · revision');
+  const renamed = await read();
+  const before = readActivity(renamed, 'reserve');
+  expect(before).toEqual({ activity: 'order.preview', next: 'calculate' });
+  const bound = replaceActivity(renamed, 'reserve', before.activity, 'order.reserve');
+  const bypass = reconnectStep(bound, 'reserve', before.next, 'done');
+  await panel.getByRole('textbox', { name: 'Activity', exact: true }).fill('order.reserve');
+  const next = panel.getByRole('combobox', { name: 'Next', exact: true });
+  await next.selectOption('done');
+  await expect.poll(async () => (await read())['nodes']).toEqual(bypass['nodes']);
+  await next.selectOption('calculate');
+  const restored = reconnectStep(bypass, 'reserve', 'done', 'calculate');
+  await expect.poll(async () => (await read())['nodes']).toEqual(restored['nodes']);
   const publish = async (number: number) => {
     await expect(page.getByTestId('save-state')).toContainText('Saved · revision');
     await expect(page.getByTestId('validation-summary')).toContainText('0 problems');
@@ -156,7 +170,6 @@ async function twoVersions(page: Page, original: string, replacement: string) {
     await expect(page.getByText(`Published version ${number}.`).first()).toBeVisible();
   };
   await publish(1);
-  const read = async () => (await api.call<{ ir: Record<string, Json> }>('GET', `/workflows/${id}`, undefined, 200)).body.ir;
   const first = await read();
   expect(first['nodes']).toMatchObject([{ cases: [{ target: 'reserve' }] }, { id: 'reserve' }, { artifactDigest: original }, { id: 'done' }]);
   const seen = new Set<string>();

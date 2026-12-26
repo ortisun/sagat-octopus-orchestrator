@@ -490,3 +490,8 @@ the namespace's execution summaries. No script source or run payload is needed i
 bash sdks/typescript/conformance/prepare.sh
 SAGAT_STUDIO_GREP=US02 cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys
 ```
+
+In the two-version script journey, rename the activity, change its binding
+from `order.preview` to `order.reserve` and temporarily connect it to `done`.
+Compare the saved draft with the TypeScript SDK edits. Reconnect `calculate`
+and compare again before running the two versions.

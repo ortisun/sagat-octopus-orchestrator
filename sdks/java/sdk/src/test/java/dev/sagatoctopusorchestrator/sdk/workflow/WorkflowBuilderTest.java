@@ -32,6 +32,28 @@ class WorkflowBuilderTest {
     }
 
     @Test
+    void localActivityEdits() {
+        ObjectNode doc = workflow("edit-flow").step("a", "old")
+                .script("s", "sha256:" + "a".repeat(64), ScriptOptions.create()).end("end").build();
+        doc.putObject("future").put("v", 1);
+        var before = WorkflowBuilder.readActivity(doc, "a");
+        var changed = WorkflowBuilder.replaceActivity(doc, "a", before.activity(), "new");
+        var moved = WorkflowBuilder.reconnectStep(changed, "a", before.next(), "end");
+        var after = WorkflowBuilder.readActivity(moved, "a");
+        assertEquals("new", after.activity());
+        assertEquals("end", after.next());
+        assertEquals(before, WorkflowBuilder.readActivity(doc, "a"));
+        assertFalse(moved.get("future") == doc.get("future"));
+        refused(() -> WorkflowBuilder.replaceActivity(changed, "a", "old", "new"), "stale");
+        refused(() -> WorkflowBuilder.replaceActivity(doc, "s", "old", "new"), "activity");
+        refused(() -> WorkflowBuilder.reconnectStep(moved, "a", "s", "end"), "stale");
+        doc.withArray("nodes").addObject().put("id", "end");
+        for (String target : List.of("a", "missing", "end")) {
+            refused(() -> WorkflowBuilder.reconnectStep(doc, "a", "s", target), "root|self");
+        }
+    }
+
+    @Test
     void repinIsLocalAndRefusesStaleBindings() {
         String before = "sha256:" + "a".repeat(64);
         String after = "sha256:" + "b".repeat(64);

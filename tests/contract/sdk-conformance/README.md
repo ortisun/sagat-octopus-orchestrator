@@ -26,7 +26,7 @@ before goldens can be blessed. The CI SDK job builds the executable first.
 
 ## Local workflow edits
 
-`authoring-edits` is a build-only scenario for the six current SDKs. Its edited document and
+`authoring-edits` is a build-only scenario for the six current SDKs. It changes the activity name, moves its successor from score to ship and back, and replaces the script digest. Its edited document and
 canonical text must match `classification` exactly. The same scenario checks the reserved
 identifier `item~c`. Keep the local edit instruction and this new rejection out of fixtures
 that ship with older clients.

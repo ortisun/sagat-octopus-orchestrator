@@ -743,3 +743,45 @@ func TestRepinScriptPreservesOtherFieldsAndRefusesStaleBindings(t *testing.T) {
 		t.Fatal("stale script accepted")
 	}
 }
+
+func TestLocalActivityEdits(t *testing.T) {
+	original, err := workflow.New("edit-flow").Step("a", "old").Script("s", "sha256:"+strings.Repeat("a", 64)).End("end").Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	original["future"] = doc{"v": 1}
+	before, err := workflow.ReadActivity(original, "a")
+	if err != nil || before.Activity != "old" || before.Next != "s" {
+		t.Fatalf("read: %v %v", before, err)
+	}
+	changed, err := workflow.ReplaceActivity(original, "a", before.Activity, "new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved, err := workflow.ReconnectStep(changed, "a", before.Next, "end")
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := workflow.ReadActivity(moved, "a")
+	if err != nil || after.Activity != "new" || after.Next != "end" {
+		t.Fatalf("edit: %v %v", after, err)
+	}
+	moved["future"].(doc)["v"] = 2
+	if current, err := workflow.ReadActivity(original, "a"); err != nil || current != before || original["future"].(doc)["v"] != 1 {
+		t.Fatal("input changed")
+	}
+	if _, err := workflow.ReplaceActivity(changed, "a", "old", "new"); !sagat.IsCode(err, sagat.CodeValidationFailed) {
+		t.Fatal("stale activity accepted")
+	}
+	for _, target := range []string{"a", "missing", "end"} {
+		if _, err := workflow.ReconnectStep(moved, "a", "s", target); !sagat.IsCode(err, sagat.CodeValidationFailed) {
+			t.Fatal("stale edge accepted")
+		}
+	}
+	original["nodes"] = append(original["nodes"].([]any), doc{"id": "end"})
+	for _, target := range []string{"a", "missing", "end"} {
+		if _, err := workflow.ReconnectStep(original, "a", "s", target); !sagat.IsCode(err, sagat.CodeValidationFailed) {
+			t.Fatal("invalid target accepted")
+		}
+	}
+}

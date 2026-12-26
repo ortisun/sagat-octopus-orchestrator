@@ -615,21 +615,107 @@ pub fn repin_script(
     if !valid_artifact_digest(expected_digest) || !valid_artifact_digest(replacement_digest) {
         return Err(invalid("script needs a sha256 artifact digest"));
     }
+    let index = root_index(document, step_id)?;
     let mut result = document.clone();
-    let nodes = result
-        .get_mut("nodes")
-        .and_then(Value::as_array_mut)
-        .ok_or_else(|| invalid("expected root nodes"))?;
-    let mut matches = nodes.iter_mut().filter(|node| node["id"] == step_id);
-    let target = matches
-        .next()
-        .ok_or_else(|| invalid("expected one root script node"))?;
-    if matches.next().is_some() || target["type"] != "script" {
+    let target = &mut result["nodes"][index];
+    if target["type"] != "script" {
         return Err(invalid("expected one root script node"));
     }
     if target["artifactDigest"] != expected_digest {
         return Err(invalid("stale script artifact"));
     }
     target["artifactDigest"] = Value::String(replacement_digest.to_owned());
+    Ok(result)
+}
+
+fn root_index(document: &Value, step_id: &str) -> Result<usize, SagatError> {
+    let nodes = document["nodes"]
+        .as_array()
+        .ok_or_else(|| invalid("expected root nodes"))?;
+    let mut matches = nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node["id"] == step_id);
+    let (index, _) = matches
+        .next()
+        .ok_or_else(|| invalid("expected one root node"))?;
+    if step_id.is_empty() || matches.next().is_some() {
+        return Err(invalid("expected one root node"));
+    }
+    Ok(index)
+}
+
+/// A snapshot of a linked root activity.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ActivityBinding {
+    pub activity: String,
+    pub next: String,
+}
+
+/// Read one linked root activity.
+///
+/// # Errors
+/// Returns VALIDATION_FAILED unless exactly one linked activity matches.
+pub fn read_activity(document: &Value, step_id: &str) -> Result<ActivityBinding, SagatError> {
+    let node = &document["nodes"][root_index(document, step_id)?];
+    let activity = node["activity"].as_str().unwrap_or_default();
+    let next = node["next"].as_str().unwrap_or_default();
+    if node["type"] != "activity" || activity.is_empty() || next.is_empty() {
+        return Err(invalid("expected a linked activity"));
+    }
+    Ok(ActivityBinding {
+        activity: activity.to_owned(),
+        next: next.to_owned(),
+    })
+}
+
+/// Change one activity name in a private copy of the draft.
+///
+/// # Errors
+/// Returns VALIDATION_FAILED for invalid names, stale bindings or an invalid selection.
+pub fn replace_activity(
+    document: &Value,
+    step_id: &str,
+    expected_activity: &str,
+    replacement_activity: &str,
+) -> Result<Value, SagatError> {
+    let index = root_index(document, step_id)?;
+    let node = &document["nodes"][index];
+    if node["type"] != "activity" || expected_activity.is_empty() || replacement_activity.is_empty()
+    {
+        return Err(invalid("expected activity names"));
+    }
+    if node["activity"] != expected_activity {
+        return Err(invalid("stale activity"));
+    }
+    let mut result = document.clone();
+    result["nodes"][index]["activity"] = replacement_activity.into();
+    Ok(result)
+}
+
+/// Move one existing activity or script edge in a private copy of the draft.
+///
+/// # Errors
+/// Returns VALIDATION_FAILED for stale edges, self-links or invalid selections.
+pub fn reconnect_step(
+    document: &Value,
+    step_id: &str,
+    expected_next: &str,
+    replacement_next: &str,
+) -> Result<Value, SagatError> {
+    let index = root_index(document, step_id)?;
+    let node = &document["nodes"][index];
+    if node["type"] != "activity" && node["type"] != "script" {
+        return Err(invalid("expected activity or script"));
+    }
+    if expected_next.is_empty() || node["next"] != expected_next {
+        return Err(invalid("stale successor"));
+    }
+    if replacement_next == step_id {
+        return Err(invalid("self-link"));
+    }
+    root_index(document, replacement_next)?;
+    let mut result = document.clone();
+    result["nodes"][index]["next"] = replacement_next.into();
     Ok(result)
 }

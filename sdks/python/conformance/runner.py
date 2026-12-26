@@ -74,7 +74,9 @@ from sagat_octopus_orchestrator import (
     flow,
     format_instant,
     ops,
+    reconnect_step,
     repin_script,
+    replace_activity,
     trace_id_of,
     workflow,
 )
@@ -306,8 +308,17 @@ def build(scenario: Obj) -> Obj:
     canonical: Obj = {}
     for key, definition in (scenario.get("workflows") or {}).items():
         builder = builder_of(definition)
-        if edit := definition.get("repinScript"):
-            edited = repin_script(builder.build(), edit["stepId"], edit["expectedDigest"], edit["replacementDigest"])
+        edit = definition.get("repinScript")
+        activity = definition.get("editActivity")
+        if edit or activity:
+            edited = builder.build()
+            if activity:
+                step = activity["stepId"]
+                edited = replace_activity(edited, step, activity["expectedActivity"], activity["replacementActivity"])
+                edited = reconnect_step(edited, step, activity["expectedNext"], activity["via"])
+                edited = reconnect_step(edited, step, activity["via"], activity["expectedNext"])
+            if edit:
+                edited = repin_script(edited, edit["stepId"], edit["expectedDigest"], edit["replacementDigest"])
             workflows[key] = edited
             canonical[key] = canonical_json(edited)
             continue

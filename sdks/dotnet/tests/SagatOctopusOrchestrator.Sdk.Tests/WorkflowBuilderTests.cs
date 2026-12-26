@@ -11,6 +11,29 @@ public class WorkflowBuilderTests
     private static JsonNode? Nodes(JsonObject document) => document["nodes"];
 
     [Fact]
+    public void LocalActivityEdits()
+    {
+        var doc = Workflow.Create("edit-flow").Step("a", "old").Script("s", "sha256:" + new string('a', 64)).End("end").Build();
+        doc["future"] = new JsonObject { ["v"] = 1 };
+        var before = Workflow.ReadActivity(doc, "a");
+        var changed = Workflow.ReplaceActivity(doc, "a", before.Activity, "new");
+        var moved = Workflow.ReconnectStep(changed, "a", before.Next, "end");
+        var after = Workflow.ReadActivity(moved, "a");
+        Assert.Equal(("new", "end"), (after.Activity, after.Next));
+        Assert.Equal(before, Workflow.ReadActivity(doc, "a"));
+        Assert.NotSame(doc["future"], moved["future"]);
+        Assert.Throws<SagatException>(() => Workflow.ReplaceActivity(changed, "a", "old", "new"));
+        Assert.Throws<SagatException>(() => Workflow.ReplaceActivity(doc, "s", "old", "new"));
+        Assert.Throws<SagatException>(() => Workflow.ReconnectStep(moved, "a", "s", "end"));
+        doc["nodes"]!.AsArray().Add(new JsonObject { ["id"] = "end" });
+        foreach (var target in new[] { "a", "missing", "end" })
+        {
+            var error = Assert.Throws<SagatException>(() => Workflow.ReconnectStep(doc, "a", "s", target));
+            Assert.Equal(SagatErrorCode.ValidationFailed, error.Code);
+        }
+    }
+
+    [Fact]
     public void RepinIsLocalAndRefusesStaleBindings()
     {
         var before = "sha256:" + new string('a', 64);

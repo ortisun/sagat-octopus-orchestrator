@@ -1079,13 +1079,71 @@ def repin_script(
     if not all(isinstance(d, str) and _ARTIFACT_DIGEST.fullmatch(d) for d in (expected_digest, replacement_digest)):
         raise invalid("script needs a sha256 artifact digest")
     result = deepcopy(dict(document))
-    nodes = result.get("nodes")
-    if not isinstance(nodes, list):
-        raise invalid("expected root nodes")
-    matches = [node for node in nodes if isinstance(node, dict) and node.get("id") == step_id]
-    if len(matches) != 1 or matches[0].get("type") != "script":
+    target = _root_node(result, step_id)
+    if target.get("type") != "script":
         raise invalid("expected one root script node")
-    if matches[0].get("artifactDigest") != expected_digest:
+    if target.get("artifactDigest") != expected_digest:
         raise invalid("stale script artifact")
-    matches[0]["artifactDigest"] = replacement_digest
+    target["artifactDigest"] = replacement_digest
+    return result
+
+
+def _root_node(document: Mapping[str, Any], step_id: str) -> dict[str, Any]:
+    nodes = document.get("nodes")
+    if not isinstance(nodes, list) or not isinstance(step_id, str) or not step_id:
+        raise invalid("expected root nodes and a step id")
+    matches = [node for node in nodes if isinstance(node, dict) and node.get("id") == step_id]
+    if len(matches) != 1:
+        raise invalid("expected one root node")
+    return matches[0]
+
+
+@dataclass(frozen=True)
+class ActivityBinding:
+    """A snapshot of a linked root activity."""
+
+    activity: str
+    next: str
+
+
+def read_activity(document: Mapping[str, Any], step_id: str) -> ActivityBinding:
+    """Read one linked root activity without exposing mutable node data."""
+    node = _root_node(document, step_id)
+    activity, successor = node.get("activity"), node.get("next")
+    if node.get("type") != "activity" or not isinstance(activity, str) or not activity:
+        raise invalid("expected a linked activity")
+    if not isinstance(successor, str) or not successor:
+        raise invalid("expected a linked activity")
+    return ActivityBinding(activity, successor)
+
+
+def replace_activity(
+    document: Mapping[str, Any], step_id: str, expected_activity: str, replacement_activity: str
+) -> dict[str, Any]:
+    """Change one activity name in a private copy of the draft."""
+    result = deepcopy(dict(document))
+    node = _root_node(result, step_id)
+    names = (expected_activity, replacement_activity)
+    if node.get("type") != "activity" or not all(isinstance(s, str) and s for s in names):
+        raise invalid("expected activity names")
+    if node.get("activity") != expected_activity:
+        raise invalid("stale activity")
+    node["activity"] = replacement_activity
+    return result
+
+
+def reconnect_step(
+    document: Mapping[str, Any], step_id: str, expected_next: str, replacement_next: str
+) -> dict[str, Any]:
+    """Move an existing activity or script edge in a private copy of the draft."""
+    result = deepcopy(dict(document))
+    node = _root_node(result, step_id)
+    if node.get("type") not in ("activity", "script"):
+        raise invalid("expected activity or script")
+    if not isinstance(expected_next, str) or not expected_next or node.get("next") != expected_next:
+        raise invalid("stale successor")
+    if replacement_next == step_id:
+        raise invalid("self-link")
+    _root_node(result, replacement_next)
+    node["next"] = replacement_next
     return result

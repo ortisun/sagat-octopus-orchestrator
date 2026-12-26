@@ -1,9 +1,16 @@
 {
   "name": "authoring-edits",
-  "description": "Replace a script digest without changing classification or limits and reject reserved node identifiers.",
+  "description": "Edit a linked activity and replace a script digest without changing classification or limits and reject reserved node identifiers.",
   "workflows": {
     "carriers": {
       "name": "classification-carriers",
+      "editActivity": {
+        "stepId": "charge",
+        "expectedActivity": "payments.previous",
+        "replacementActivity": "payments.charge",
+        "expectedNext": "score",
+        "via": "ship"
+      },
       "repinScript": {
         "stepId": "score",
         "expectedDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
@@ -37,7 +44,7 @@
         {
           "op": "step",
           "id": "charge",
-          "activity": "payments.charge",
+          "activity": "payments.previous",
           "options": {
             "outputSchema": {
               "type": "object",

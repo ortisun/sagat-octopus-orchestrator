@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { SagatError, body, canonicalJson, flow, repinScript, workflow } from '../src/index.js';
+import { SagatError, body, canonicalJson, flow, readActivity, reconnectStep, replaceActivity, repinScript, workflow } from '../src/index.js';
 
 test('classified result schemas and workflow limits are preserved by their typed carriers', () => {
   const schema = { type: 'object', 'x-sagat-classification': 'internal', properties: { value: { type: 'string' } } } as const;
@@ -304,5 +304,30 @@ test('repinning is local, preserves other fields, and refuses a stale or ambiguo
     () => repinScript(doc, 'done', before, after),
     () => repinScript(doc, 's', before, 'broken'),
     () => repinScript({ ...doc, nodes: [...nodes, ...nodes] }, 's', before, after),
+  ]) assert.throws(edit, (e: unknown) => e instanceof SagatError && e.code === 'VALIDATION_FAILED');
+});
+
+test('local activity edits check the binding and edge and preserve the document', () => {
+  const doc = workflow('edit-flow').step('a', 'old').script('s', 'sha256:' + 'a'.repeat(64)).end('end').build();
+  doc['future'] = { v: 1 };
+  const before = readActivity(doc, 'a');
+  const changed = replaceActivity(doc, 'a', before.activity, 'new');
+  const moved = reconnectStep(changed, 'a', before.next, 'end');
+  assert.deepEqual(readActivity(moved, 'a'), { activity: 'new', next: 'end' });
+  assert.deepEqual(readActivity(doc, 'a'), { activity: 'old', next: 's' });
+  assert.deepEqual(reconnectStep(moved, 'a', 'end', 's'), changed);
+  assert.notEqual(moved['future'], doc['future']);
+  const nodes = doc['nodes'] as Array<Record<string, string>>;
+  const duplicate = { nodes: [...nodes, { id: 'end' }] };
+  for (const edit of [
+    () => replaceActivity(changed, 'a', 'old', 'new'),
+    () => replaceActivity(doc, 's', 'old', 'new'),
+    () => replaceActivity(doc, 'a', 'old', ''),
+    () => reconnectStep(moved, 'a', 's', 'end'),
+    () => reconnectStep(doc, 'a', 's', 'a'),
+    () => reconnectStep(doc, 'a', 's', 'missing'),
+    () => reconnectStep(duplicate, 'a', 's', 'end'),
+    () => readActivity({ nodes: [...nodes, ...nodes] }, 'a'),
+    () => readActivity({ nodes: [{ id: 'a', type: 'activity', activity: 1, next: 's' }] }, 'a'),
   ]) assert.throws(edit, (e: unknown) => e instanceof SagatError && e.code === 'VALIDATION_FAILED');
 });

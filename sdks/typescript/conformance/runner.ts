@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import {
-  ActivityFailure, BlobOutput, SDK_VERSION, SagatClient, SagatError, WorkerHost, body, canonicalJson, flow, ops, reconcile, repinScript, workflow,
+  ActivityFailure, BlobOutput, SDK_VERSION, SagatClient, SagatError, WorkerHost, body, canonicalJson, flow, ops, reconcile, reconnectStep, replaceActivity, repinScript, workflow,
   type ActivityContext, type CollectionOptions, type Operator, type BatchJob, type Body, type Flow, type Reset, type Run, type Schedule,
   type ScheduleBackfill, type StateDefinition, type UpdateWithStartReceipt, type WorkflowBuilder,
 } from '../src/index.js';
@@ -115,8 +115,16 @@ function build(scenario: Obj): Obj {
   for (const [key, definition] of Object.entries<Obj>(scenario['workflows'] ?? {})) {
     const builder = builderOf(definition);
     const edit = definition['repinScript'];
-    if (edit) {
-      const edited = repinScript(builder.build(), edit.stepId, edit.expectedDigest, edit.replacementDigest);
+    const activity = definition['editActivity'];
+    if (edit || activity) {
+      let edited = builder.build();
+      if (activity) {
+        const { stepId, expectedActivity, replacementActivity, expectedNext, via } = activity;
+        edited = replaceActivity(edited, stepId, expectedActivity, replacementActivity);
+        edited = reconnectStep(edited, stepId, expectedNext, via);
+        edited = reconnectStep(edited, stepId, via, expectedNext);
+      }
+      if (edit) edited = repinScript(edited, edit.stepId, edit.expectedDigest, edit.replacementDigest);
       workflows[key] = edited;
       canonical[key] = canonicalJson(edited);
       continue;

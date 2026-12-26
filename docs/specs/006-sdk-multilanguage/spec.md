@@ -184,3 +184,13 @@ indirect joins back to an ancestor and an end added to a parallel branch inside
 a saga. The refusal code is `VALIDATION_FAILED`. The shared builders scenario
 covers the canonical document and saga composition. Language tests exercise the
 mutable references and the point at which each API can reject an invalid join.
+
+### Local activity edits for Task 006-030
+
+The six SDKs read the activity and successor of a linked root activity from a
+workflow document. Editors can replace its activity name or reconnect one root
+activity or script under the [local edit contract](../../../sdks/SPEC.md#local-activity-edits).
+An edit checks the expected field before returning a new document. The shared
+`authoring-edits` case must retain schemas, classifications and limits byte
+for byte after canonicalization. Studio must save the same node changes. The
+platform still owns graph validation, approval, publication and tenant checks.

@@ -298,3 +298,33 @@ fn repin_is_local_and_refuses_stale_bindings() {
     assert_eq!(updated["nodes"][0]["artifactDigest"], new);
     assert!(repin_script(&updated, "s", &old, &new).is_err());
 }
+
+#[test]
+fn local_activity_edits() {
+    use sagat_octopus_orchestrator_sdk::workflow::{
+        read_activity, reconnect_step, replace_activity,
+    };
+    let doc = json!({"nodes":[{"id":"a","type":"activity","activity":"old","next":"s"},{"id":"s","type":"script","next":"end"},{"id":"end","type":"end"}],"future":{"v":1}});
+    let before = read_activity(&doc, "a").unwrap();
+    let changed = replace_activity(&doc, "a", &before.activity, "new").unwrap();
+    let mut moved = reconnect_step(&changed, "a", &before.next, "end").unwrap();
+    let after = read_activity(&moved, "a").unwrap();
+    assert_eq!(
+        (after.activity.as_str(), after.next.as_str()),
+        ("new", "end")
+    );
+    assert_eq!(read_activity(&doc, "a").unwrap(), before);
+    moved["future"]["v"] = json!(2);
+    assert_eq!(doc["future"]["v"], 1);
+    assert!(replace_activity(&changed, "a", "old", "new").is_err());
+    assert!(replace_activity(&doc, "s", "old", "new").is_err());
+    assert!(reconnect_step(&moved, "a", "s", "end").is_err());
+    let mut duplicate = doc.clone();
+    duplicate["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"end"}));
+    for target in ["a", "missing", "end"] {
+        assert!(reconnect_step(&duplicate, "a", "s", target).is_err());
+    }
+}

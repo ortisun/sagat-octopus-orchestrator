@@ -794,12 +794,57 @@ export function repinScript(document: Record<string, Json>, stepId: string, expe
     throw invalid('script needs a sha256 artifact digest');
   }
   const result = copyJson(document);
-  const nodes = result['nodes'];
-  const matches = Array.isArray(nodes) ? nodes.filter((node): node is Node =>
-    node !== null && typeof node === 'object' && !Array.isArray(node) && node['id'] === stepId) : [];
-  const target = matches[0];
-  if (matches.length !== 1 || target?.['type'] !== 'script') throw invalid('expected one root script node');
+  const target = rootNode(result, stepId);
+  if (target['type'] !== 'script') throw invalid('expected one root script node');
   if (target['artifactDigest'] !== expectedDigest) throw invalid('stale script artifact');
   target['artifactDigest'] = replacementDigest;
+  return result;
+}
+
+function nonempty(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function rootNode(document: Node, stepId: string): Node {
+  const nodes = document['nodes'];
+  const matches = Array.isArray(nodes) ? nodes.filter((node): node is Node =>
+    node !== null && typeof node === 'object' && !Array.isArray(node) && node['id'] === stepId) : [];
+  if (!nonempty(stepId) || matches.length !== 1 || !matches[0]) throw invalid('expected one root node');
+  return matches[0];
+}
+
+export interface ActivityBinding {
+  readonly activity: string;
+  readonly next: string;
+}
+
+/** Read one linked root activity without exposing mutable node data. */
+export function readActivity(document: Node, stepId: string): ActivityBinding {
+  const { type, activity, next } = rootNode(document, stepId);
+  if (type !== 'activity' || !nonempty(activity) || !nonempty(next)) throw invalid('expected a linked activity');
+  return { activity, next };
+}
+
+/** Change one activity name in a private copy of the draft. */
+export function replaceActivity(document: Node, stepId: string, expectedActivity: string, replacementActivity: string): Node {
+  const result = copyJson(document);
+  const node = rootNode(result, stepId);
+  if (node['type'] !== 'activity' || !nonempty(expectedActivity) || !nonempty(replacementActivity)) {
+    throw invalid('expected activity names');
+  }
+  if (node['activity'] !== expectedActivity) throw invalid('stale activity');
+  node['activity'] = replacementActivity;
+  return result;
+}
+
+/** Move one existing activity or script edge. Full graph validation belongs to the platform. */
+export function reconnectStep(document: Node, stepId: string, expectedNext: string, replacementNext: string): Node {
+  const result = copyJson(document);
+  const node = rootNode(result, stepId);
+  if (node['type'] !== 'activity' && node['type'] !== 'script') throw invalid('expected activity or script');
+  if (!nonempty(expectedNext) || node['next'] !== expectedNext) throw invalid('stale successor');
+  if (stepId === replacementNext) throw invalid('self-link');
+  rootNode(result, replacementNext);
+  node['next'] = replacementNext;
   return result;
 }

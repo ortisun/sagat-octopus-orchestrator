@@ -496,3 +496,32 @@ def test_repin_returns_an_independent_document_and_refuses_stale_bindings() -> N
     with pytest.raises(SagatError) as caught:
         repin_script(updated, "s", old, new)
     assert caught.value.code == "VALIDATION_FAILED"
+
+
+def test_local_activity_edits() -> None:
+    from sagat_octopus_orchestrator import read_activity, reconnect_step, replace_activity
+
+    doc = workflow("edit-flow").step("a", "old").script("s", "sha256:" + "a" * 64).end("end").build()
+    doc["future"] = {"v": 1}
+    before = read_activity(doc, "a")
+    changed = replace_activity(doc, "a", before.activity, "new")
+    moved = reconnect_step(changed, "a", before.next, "end")
+    assert read_activity(moved, "a").activity == "new"
+    assert read_activity(moved, "a").next == "end"
+    moved["future"]["v"] = 2
+    assert doc["future"]["v"] == changed["future"]["v"] == 1
+    assert (before.activity, before.next) == ("old", "s")
+    assert read_activity(doc, "a") == before
+    edits: list[Callable[[], object]] = [
+        lambda: replace_activity(changed, "a", "old", "new"),
+        lambda: replace_activity(doc, "s", "old", "new"),
+        lambda: reconnect_step(moved, "a", "s", "end"),
+        lambda: reconnect_step(doc, "a", "s", "a"),
+        lambda: reconnect_step(doc, "a", "s", "missing"),
+        lambda: reconnect_step({"nodes": [*doc["nodes"], {"id": "end"}]}, "a", "s", "end"),
+        lambda: read_activity({"nodes": doc["nodes"] * 2}, "a"),
+    ]
+    for edit in edits:
+        with pytest.raises(SagatError) as caught:
+            edit()
+        assert caught.value.code == "VALIDATION_FAILED"

@@ -13,10 +13,27 @@ internal static class BuildMode
         foreach (var (key, definition) in scenario["workflows"]?.AsObject() ?? [])
         {
             var builder = BuilderOf(definition!.AsObject());
-            if (definition!["repinScript"] is JsonObject edit)
+            var edit = definition!["repinScript"] as JsonObject;
+            var activity = definition["editActivity"] as JsonObject;
+            if (edit is not null || activity is not null)
             {
-                var edited = Workflow.RepinScript(builder.Build(), (string)edit["stepId"]!,
-                    (string)edit["expectedDigest"]!, (string)edit["replacementDigest"]!);
+                var edited = builder.Build();
+                if (activity is not null)
+                {
+                    var id = (string)activity["stepId"]!;
+                    var next = (string)activity["expectedNext"]!;
+                    var via = (string)activity["via"]!;
+                    edited = Workflow.ReplaceActivity(edited, id, (string)activity["expectedActivity"]!, (string)activity["replacementActivity"]!);
+                    edited = Workflow.ReconnectStep(edited, id, next, via);
+                    edited = Workflow.ReconnectStep(edited, id, via, next);
+                }
+
+                if (edit is not null)
+                {
+                    edited = Workflow.RepinScript(edited, (string)edit["stepId"]!,
+                        (string)edit["expectedDigest"]!, (string)edit["replacementDigest"]!);
+                }
+
                 workflows[key] = edited;
                 canonical[key] = CanonicalJson.Write(edited);
                 continue;

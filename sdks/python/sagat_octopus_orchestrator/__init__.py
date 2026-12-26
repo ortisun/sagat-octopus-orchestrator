@@ -117,6 +117,7 @@ from .worker import (
     run_blocking,
 )
 from .workflow import (
+    ActivityBinding,
     ApprovalPolicy,
     Body,
     DisclosurePolicy,
@@ -129,7 +130,10 @@ from .workflow import (
     WorkflowBuilder,
     body,
     flow,
+    read_activity,
+    reconnect_step,
     repin_script,
+    replace_activity,
     workflow,
 )
 
@@ -142,6 +146,7 @@ __all__ = [
     "PROTOCOL_VERSION",
     "SDK_VERSION",
     "TERMINAL_STATUSES",
+    "ActivityBinding",
     "ActivityContext",
     "ActivityFailure",
     "ActivityHandler",
@@ -269,8 +274,11 @@ __all__ = [
     "new_traceparent",
     "ops",
     "parse_instant",
+    "read_activity",
+    "reconnect_step",
     "remediation_of",
     "repin_script",
+    "replace_activity",
     "retryable_by_default",
     "run_blocking",
     "to_run",

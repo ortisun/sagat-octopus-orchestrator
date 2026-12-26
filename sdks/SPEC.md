@@ -965,3 +965,42 @@ performs no network call and confers no publication rights.
 | Java | `WorkflowBuilder.repinScript` |
 | .NET | `Workflow.RepinScript` |
 | Rust | `workflow::repin_script` |
+
+### Local activity edits
+
+Given a workflow JSON document, select exactly one entry in its top-level
+`nodes` array by string id. Only nonempty string arguments and field values
+are accepted. Keep names and ids case sensitive.
+
+* `readActivity(document, stepId)` returns a typed snapshot of a linked
+  activity with two strings, `activity` and `next`.
+* `replaceActivity(document, stepId, expectedActivity, replacementActivity)`
+  changes only the `activity` name of an activity matching the expected name.
+* `reconnectStep(document, stepId, expectedNext, replacementNext)` changes
+  only the existing `next` of an activity or script matching the expected
+  successor. The new id must select one other node in the same array.
+
+Both edits return independent copies, preserving order, unknown fields,
+classification and named bodies. Missing, ambiguous, wrong-kind, malformed or
+stale selections and direct self-links yield `VALIDATION_FAILED`. For a diff,
+compare the original and returned documents. Local guards check the selected
+fields only. Validate the whole graph in the platform before publication,
+including reachability and cycles. These calls do no I/O, grant no access,
+and never change a published version.
+
+| SDK | Read | Replace | Reconnect |
+|---|---|---|---|
+| TypeScript | `readActivity` | `replaceActivity` | `reconnectStep` |
+| Python | `read_activity` | `replace_activity` | `reconnect_step` |
+| Go | `workflow.ReadActivity` | `workflow.ReplaceActivity` | `workflow.ReconnectStep` |
+| Java | `WorkflowBuilder.readActivity` | `WorkflowBuilder.replaceActivity` | `WorkflowBuilder.reconnectStep` |
+| .NET | `Workflow.ReadActivity` | `Workflow.ReplaceActivity` | `Workflow.ReconnectStep` |
+| Rust | `workflow::read_activity` | `workflow::replace_activity` | `workflow::reconnect_step` |
+
+```ts
+import { readActivity, replaceActivity, reconnectStep } from '@sagat-octopus-orchestrator/sdk';
+
+const before = readActivity(document, 'charge');
+const renamed = replaceActivity(document, 'charge', before.activity, 'payments.charge');
+const draft = reconnectStep(renamed, 'charge', before.next, 'score');
+```
