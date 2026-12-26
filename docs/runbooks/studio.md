@@ -20,6 +20,20 @@ platform's own, a diff against the active version before publishing), **Runs** (
 live; the operator's decisions) and **Scripts** (a code editor, the sandbox test, publishing a version). It keeps no data of its own: it
 reads and writes what the API already offers.
 
+### Check which workflow fields the server accepts
+
+Call `GET /v1/version` with an authenticated session. The response lists the serving replica's
+workflow capabilities. Every tenant sees the same names. The list grants no permission.
+During an upgrade, check the switches on every replica before relying on a name.
+
+| Capability | Field enabled for publication |
+|---|---|
+| `workflow.collection-operators` | Operator stages on a `forEach` node |
+| `workflow.reset-reapply` | `reapplyOnReset` on a declared Update |
+
+If the list is absent, treat both names as unavailable. Ignore unknown names. Keep existing
+values when editing an older draft. Validation and publication still check the document on the server.
+
 ## 2. Serving it
 
 Build once (`npm ci --ignore-scripts && npm run build` in `frontend/`; the output is `frontend/apps/studio/dist`) and point the control plane at it:

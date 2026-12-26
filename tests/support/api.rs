@@ -15,6 +15,7 @@ use sagat_api_http::{
 };
 use sagat_application::bindings::BindingService;
 use sagat_application::blobs::{BlobBackend, BlobLimits, BlobService};
+use sagat_application::capabilities::{CapabilitySwitches, advertised_capabilities};
 use sagat_application::clock::SystemClock;
 use sagat_application::connectors::ConnectorService;
 use sagat_application::definitions::{Applied, DefinitionService, Idempotency};
@@ -451,6 +452,10 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
     );
     let mut state = AppState::with_rate_limit(service, verifier, options.rate_limit)
         .expect("valid budget")
+        .with_capabilities(advertised_capabilities(&CapabilitySwitches {
+            collection_operators: options.collection_operators,
+            reset_reapply: sagat_infra_ir::reset_reapply_enabled(),
+        }))
         .with_subject_rate_limit(options.subject_rate_limit)
         .expect("valid subject budget");
     if let Some(gate) = &options.serving_gate {

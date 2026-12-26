@@ -1147,7 +1147,7 @@ primitive goes in a new file of `src/ui/`.
   `cargo test -p sagat-tests --test contract_iceberg_writes --test contract_payload_classification`;
   `(cd frontend/apps/studio && npm run check:api)`; the docs checks.
   Refs: Requirement 050-002, Requirement 050-010, Requirement 050-011, Requirement 050-013
-- [ ] Task 050-3 Server builder: `AdvertisedCapability` (its two names) and `advertised_capabilities` in
+- [x] Task 050-3 Server builder: `AdvertisedCapability` (its two names) and `advertised_capabilities` in
   `crates/application/src/capabilities.rs`; the `AppState` field and `platform_version` on both routers; the control
   plane and the harness call the function.
   Red tests: `capabilities_follow_the_switches_a_server_was_started_with` and `a_reader_ignores_an_unknown_capability`
@@ -1156,6 +1156,11 @@ primitive goes in a new file of `src/ui/`.
   Verification: `cargo test -p sagat-application capabilities`;
   `cargo test -p sagat-tests --test contract_rest_workflow_studio capabilities`.
   Refs: Requirement 050-002
+  Evidence (2026-12-26): `cargo test -p sagat-tests --test contract_rest_workflow_studio --locked capabilities`
+  passed all three tests. Two tenants saw the same list on each server. Before the change the version
+  response lacked the list. `cargo test -p sagat-application --locked --lib capabilities` passed all
+  four switch combinations in one test. `cargo check --locked -p sagat-control-plane` passed.
+  The Studio reader and endpoint tests passed four cases. Type checking, lint and `npm run check:api` passed.
 - [ ] Task 050-4 Server builder: first the probe `every_run_end_cancels_its_pending_approvals`; then
   `ApprovalRequest::may_decide`, called by `decide` (`crates/domain/src/execution/approval.rs`); the port
   `InboxCursorSealer`, its adapter `crates/infra-postgres/src/inbox_cursor.rs`, the table `inbox_cursor_keys` in the

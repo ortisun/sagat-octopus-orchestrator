@@ -73,6 +73,7 @@ pub struct VersionBody {
     pub version: &'static str,
     /// The REST API the client is talking to (the path prefix).
     pub api_version: &'static str,
+    pub capabilities: Vec<&'static str>,
     /// The lowest and highest worker protocol the platform speaks.
     pub worker_protocol: ProtocolRange,
 }

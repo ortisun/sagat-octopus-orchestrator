@@ -78,6 +78,7 @@ async function collectPages<T>(load: (cursor: string | undefined) => Promise<Pag
 /** The operations of the API that the Studio uses, with the shapes of the contract. */
 export function endpoints(api: ApiClient) {
   return {
+    platformVersion: (signal?: AbortSignal) => api.get<Schemas['PlatformVersion']>('/version', { signal }),
     authContext: (signal?: AbortSignal) => api.get<AuthContext>('/auth/context', { signal }),
     workspaces: (signal?: AbortSignal) => collectPages((cursor) => api.get<Schemas['WorkspacePage']>('/workspaces', { query: { limit: 200, cursor }, signal })),
     createNamespace: (workspace: string, body: Schemas['CreateNamespaceRequest']) => api.post<NamespaceResource>(path`/workspaces/${workspace}/namespaces`, { body }),

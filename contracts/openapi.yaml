@@ -5136,6 +5136,15 @@ components:
         service: {type: string, const: sagat-octopus-orchestrator}
         version: {type: string, description: 'The build, as `control-plane version` prints it.'}
         apiVersion: {type: string, const: v1}
+        capabilities:
+          type: array
+          description: >-
+            Workflow capabilities enabled for publication on this replica, common to all tenants.
+            Ignore unknown names. Older servers may omit this list, which means no advertised capabilities.
+          maxItems: 128
+          uniqueItems: true
+          items: {type: string, pattern: '^[a-z]+(\.[a-z0-9-]+)+$'}
+          x-known-values: [workflow.collection-operators, workflow.reset-reapply]
         workerProtocol:
           type: object
           required: [minimum, maximum]

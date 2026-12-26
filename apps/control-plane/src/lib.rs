@@ -13,6 +13,7 @@ use sagat_api_http::{
     router_with_governance_and_approvals,
 };
 use sagat_application::bindings::BindingService;
+use sagat_application::capabilities::{CapabilitySwitches, advertised_capabilities};
 use sagat_application::clock::SystemClock;
 use sagat_application::connectors::ConnectorService;
 use sagat_application::definitions::{DefinitionService, IrCodec};
@@ -657,6 +658,10 @@ pub async fn serve_with_admin(
     // budget that could panic or never admit a request.
     let state = AppState::with_rate_limit(service, verifier, serve.rate_limit)
         .map_err(|e| config::rate_limit_error(config::TENANT_RATE_VARS, e))?
+        .with_capabilities(advertised_capabilities(&CapabilitySwitches {
+            collection_operators: serve.collection_operators_enabled,
+            reset_reapply: sagat_infra_ir::reset_reapply_enabled(),
+        }))
         .with_subject_rate_limit(serve.subject_rate_limit)
         .map_err(|e| config::rate_limit_error(config::SUBJECT_RATE_VARS, e))?
         .with_serving_gate(Arc::clone(member.gate()));

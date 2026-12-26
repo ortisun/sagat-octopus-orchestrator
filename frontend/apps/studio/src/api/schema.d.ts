@@ -3543,6 +3543,8 @@ export interface components {
             version: string;
             /** @constant */
             apiVersion: "v1";
+            /** @description Workflow capabilities enabled for publication on this replica, common to all tenants. Ignore unknown names. Older servers may omit this list, which means no advertised capabilities. */
+            capabilities?: string[];
             workerProtocol: {
                 minimum: string;
                 maximum: string;
