@@ -30,7 +30,7 @@ root. Each script says in its first lines what it needs and what it writes.
 
 | Script | What it does |
 |---|---|
-| `release-version.sh` | Prints the product version and fails unless the Cargo workspace, the SDK packaging and the Studio agree. |
+| `release-version.sh` | Prints the development version and reports drift. Use `--release` to require agreement across all six SDKs, the Studio, the chart, the lake runner and both API documents. |
 | `package-sdks.sh` | Builds the distribution artifacts of the SDKs into an empty folder. Publishes nothing. |
 | `package-rust-sdk.sh` | Builds the Rust SDK crate, then compiles and runs a consumer of the packaged artifact. |
 | `smoke-compose.sh` | Builds the image, starts its own Compose project, checks the first day end to end, and removes only what it started. |
