@@ -248,3 +248,7 @@ previous artifact until the author explicitly selects a ready version. A workflo
 have no recorded origin for its digest, so require explicit selection of the source
 rather than guessing among identical builds. Editing a shared draft requires write
 permission, and a build still requires publish permission.
+
+On reopen the [Studio authoring hint](../../architecture/studio-ux.md#workflow-builder)
+may restore a script and its ready version from authorized summaries. Older workflows,
+inaccessible scripts and changed builds require a choice. The hint grants no access.

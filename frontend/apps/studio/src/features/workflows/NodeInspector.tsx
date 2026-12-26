@@ -14,6 +14,7 @@ import type { Change } from './fields';
 import { DatabaseFields } from './DatabaseFields';
 import { ApprovalPolicy, SwitchCases } from './RouteFields';
 import { OperatorStages } from './OperatorStages';
+import { originOf, withOrigin } from '../../model/scriptOrigin';
 import { ScriptPicker } from './ScriptPicker';
 
 export interface NodeNote {
@@ -22,6 +23,7 @@ export interface NodeNote {
 }
 
 export interface InspectorActions {
+  body?: string | undefined;
   bodies?: BodyNavigation;
   replaceLegacy?: (type: string) => void;
   change: Change;
@@ -199,11 +201,14 @@ export const NodeInspector = forwardRef(function NodeInspector(
 
       {(spec?.fields ?? []).map((field) => (
         <div key={field.name}>
-          {node.type === 'script' && field.name === 'artifactDigest' ? <ScriptPicker node={node} disabled={disabled} change={actions.change} /> : null}
+          {node.type === 'script' && field.name === 'artifactDigest' ? <ScriptPicker body={actions.body} origin={originOf(doc, actions.body, node.id)} node={node} disabled={disabled} change={actions.change} /> : null}
           {field.name === 'body' && actions.bodies ?
             <BodyLink nav={actions.bodies} name={typeof node['body'] === 'string' ? node['body'] : ''} disabled={disabled}
               set={value => actions.change(d => setField(d, node.id, 'body', value), node.id + ':body')} />
-            : <FieldEditor spec={field} node={node} disabled={disabled} change={actions.change} />}
+            : <FieldEditor spec={field} node={node} disabled={disabled}
+              change={node.type === 'script' && ['artifactDigest', 'language'].includes(field.name)
+                ? (edit, key) => actions.change(d => withOrigin(edit(d), actions.body, node.id, undefined), key)
+                : actions.change} />}
         </div>
       ))}
 

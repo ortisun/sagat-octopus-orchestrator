@@ -44,8 +44,9 @@ export function editGraph(root: IrDocument, name: string | undefined, edit: (doc
   const body = bodyOf(root, name);
   if (!body) return root;
   const { doc, extras } = openDraft(body);
-  const next = edit(doc);
-  if (next === doc) return root;
+  const graph = { ...doc, metadata: root.metadata, triggers: [] };
+  const next = edit(graph);
+  if (next === graph) return root;
   const updated = { ...body, entrypoint: next.entrypoint, nodes: toWire(next, extras)['nodes'] };
-  return { ...root, bodies: { ...bodiesOf(root), [name]: updated } };
+  return { ...root, metadata: next.metadata, bodies: { ...bodiesOf(root), [name]: updated } };
 }

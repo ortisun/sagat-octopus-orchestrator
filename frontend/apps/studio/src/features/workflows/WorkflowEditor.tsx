@@ -6,6 +6,7 @@ import type { Workflow, WorkflowVersion } from '../../api/types';
 import { useIceberg } from './useIceberg';
 import { useApp, useCan } from '../../app/context';
 import { EditError, connect, redirectLinks, removeNode, renameNode, setEntrypoint } from '../../model/edit';
+import { moveOrigin, withOrigin } from '../../model/scriptOrigin';
 import { advise } from '../../model/advice';
 import { bodiesOf, bodyOf, bodyOwners, createBody, editGraph, graphOf } from '../../model/bodies';
 import { inBody, nodeIdsOf } from './validationModel';
@@ -259,7 +260,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
           const removed = removeNode(d, id);
           cleared = removed.cleared.length;
           reading = removed.dangling.length;
-          return removed.doc;
+          return withOrigin(removed.doc, activeBody, id, undefined);
         },
         { select: null },
       );
@@ -269,12 +270,12 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
         if (showList) tableHeading.current?.focus();
       }
     },
-    [apply, say, showList, currentGraph],
+    [apply, say, showList, currentGraph, activeBody],
   );
 
   const renameTo = useCallback(
     (from: string, to: string): string | undefined => {
-      const reason = apply((d) => renameNode(d, from, to), { select: to });
+      const reason = apply((d) => moveOrigin(renameNode(d, from, to), activeBody, from, to), { select: to });
       if (reason === undefined) {
         setManual((previous) => {
           const at = previous.get(from);
@@ -287,7 +288,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
       }
       return reason;
     },
-    [apply, say, setManual],
+    [apply, say, setManual, activeBody],
   );
 
   const connectNodes = useCallback(
@@ -732,7 +733,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
               disabled={!canWrite}
               notes={notes}
               available={kinds.includes(kindOf(selectedNode.type)!)}
-              actions={{ bodies: bodyNavigation, change, rename: renameTo, setFirst, remove: deleteNode, replaceLegacy: type => {
+              actions={{ body: activeBody, bodies: bodyNavigation, change, rename: renameTo, setFirst, remove: deleteNode, replaceLegacy: type => {
                 const added = insertNode(currentGraph(), type);
                 apply(() => redirectLinks(added.doc, selectedNode.id, added.id), { select: added.id });
               } }}

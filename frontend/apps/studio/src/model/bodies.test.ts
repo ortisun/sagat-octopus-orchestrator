@@ -32,3 +32,17 @@ it('uses the submitted positions and links only the active body', () => {
   const view = viewOf({ valid: false, warnings: [], problems: paths.map(path => ({ path, nodeId: 'same', severity: 'error', code: 'EXPRESSION', message: 'Invalid' })) }, ['same']);
   expect(inBody(view, 'line', nodeIdsOf(line)).problems.map(p => p.nodeId)).toEqual(['out', undefined, undefined, undefined]);
 });
+
+it('keeps root and body script origins separate across rename, manual edit and deletion', async () => {
+  const { withOrigin, moveOrigin, originOf } = await import('./scriptOrigin');
+  const value = '7.' + 'a'.repeat(64);
+  const scoped = editGraph(withOrigin(root, undefined, 'same', value), 'line', d =>
+    withOrigin(d, 'line', 'same', '3.' + 'b'.repeat(64)));
+  const moved = editGraph(scoped, 'line', d => moveOrigin(renameNode(d, 'same', 'other'), 'line', 'same', 'other'));
+  expect(originOf(moved, undefined, 'same')).toBe(value);
+  expect(originOf(moved, 'line', 'same')).toBeUndefined();
+  expect(originOf(moved, 'line', 'other')).toBe('3.' + 'b'.repeat(64));
+  expect(bodyOf(moved, 'line')).not.toHaveProperty('metadata');
+  const erased = editGraph(moved, 'line', d => withOrigin(d, 'line', 'other', undefined));
+  expect(erased.metadata.labels).toEqual({ 'studio.script.v1//same': value });
+});

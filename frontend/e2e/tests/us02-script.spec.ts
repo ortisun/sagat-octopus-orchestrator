@@ -100,6 +100,13 @@ test('US02 a developer edits the code of a node, tries it in the sandbox, publis
   await expect(inspector.getByRole('combobox', { name: 'Built version' })).toHaveValue('1');
   await expect(page.getByTestId('validation-summary')).toContainText('0 problems', { timeout: 30_000 });
 
+  await expect(page.getByText(/Saved · revision \d+/).first()).toBeVisible({ timeout: 20_000 });
+  await page.reload();
+  await page.getByRole('button', { name: 'Edit script_1' }).click();
+  await expect(inspector.getByRole('combobox', { name: 'Script', exact: true }).locator('option:checked')).toHaveText('triple-it (typescript)');
+  await expect(inspector.getByRole('combobox', { name: 'Built version' })).toHaveValue('1');
+  await expect(inspector.getByRole('textbox', { name: 'Artifact' })).toHaveValue(next);
+
   // Publishing works, and what the platform stored pins the digest of the code that was built.
   await page.getByRole('button', { name: 'Publish…' }).click();
   await page.getByRole('dialog', { name: 'Publish workflow' }).getByRole('button', { name: 'Publish', exact: true }).click();
