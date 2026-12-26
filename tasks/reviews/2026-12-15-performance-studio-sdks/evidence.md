@@ -10,15 +10,17 @@
 
 [Consolidação da base em 26 de dezembro](#consolidação-da-base-em-26-de-dezembro) · `f084bf46c`
 
+[Corpos, scripts e versões no Studio](#corpos-scripts-e-versões-no-studio) · 26/12/2026
+
 ## O que já funciona em conjunto
 
 Uma pessoa pode criar um script no inspetor de um nó, abrir um rascunho compartilhado ou copiar uma versão pronta para outro script. O editor carrega Monaco sob demanda, salva o rascunho e usa o runner isolado para executar o teste. Escolher uma versão pronta ou usar **Use this version** troca o digest do nó. Editar o rascunho ou fechar o editor conserva o vínculo anterior. A criação de uma cópia preserva os limites e a política de rede da versão de origem. O servidor continua verificando o acesso e as cotas.
 
-Um digest antigo não identifica um único script. O inspetor pede uma seleção explícita de script e versão dentro do namespace. Isso evita escolher a origem errada quando dois scripts produzem o mesmo artefato. A origem não fica persistida no documento. Para editar sem alterar o rascunho compartilhado, escolha o script e a versão vinculada, clique em **Copy version** e dê um nome à cópia.
+Ao aplicar uma versão pronta, o Studio salva em `metadata.labels` uma referência de autoria para aquele nó e corpo. Ela contém o número da versão e uma impressão digital, sem o código, o nome ou o identificador do script em texto aberto. O inspetor só restaura uma combinação que aparece nas listas autorizadas do namespace e confere versão, linguagem e digest. Uma versão antiga pode exigir carregar mais páginas. Sem referência válida, o autor escolhe a origem. Abrir o código e fazer uma cópia exigem nova leitura autorizada.
 
 O Studio envia a revisão que salvou ao testar e publicar. Quando outra pessoa altera o código entre a leitura e a admissão do trabalho, o servidor devolve conflito. O teste concorrente mantém o lock até observar a espera no PostgreSQL e verifica a ausência de novos testes e versões. Clientes antigos ainda podem enviar a requisição sem revisão. Resultados anteriores à migração não comprovam qual revisão foi testada.
 
-Os seis SDKs podem trocar localmente o artefato de um script no nível principal do documento. É preciso informar o digest anterior e o novo. Uma seleção ambígua, um digest inválido ou uma versão anterior divergente interrompem a operação. O caso compartilhado `classification` troca o artefato da etapa `score` e exige a representação canônica original, inclusive as classificações. A operação não cria uma versão no servidor. [Contrato](../../../sdks/SPEC.md#local-script-edits-od-2026-12-15-1)
+Os seis SDKs podem trocar localmente o artefato de um script no nível principal do documento. É preciso informar o digest anterior e o novo. Uma seleção ambígua, um digest inválido ou uma versão anterior divergente interrompem a operação. O caso compartilhado `authoring-edits` troca o artefato da etapa `score` e exige a representação canônica original, inclusive as classificações. A operação não cria uma versão no servidor. [Contrato](../../../sdks/SPEC.md#local-script-edits-od-2026-12-15-1)
 
 Exemplo em TypeScript com os dois digests obtidos de versões prontas da mesma linguagem.
 
@@ -171,7 +173,7 @@ done
 ### Seleção, cópia e execução no Studio
 
 - Em `0871846a4`, quatro testes detectaram opções antigas após uma negativa de acesso e dados desatualizados depois da publicação. A paginação alcançou o script 201 e uma versão pronta depois de 50 falhas. Os testes cobrem a troca de namespace e a atualização das duas listas após publicar.
-- Em `df87a3865`, dois scripts com o mesmo digest reproduziram a reutilização de código em cache ao reabrir a cópia. A leitura agora exige autorização atual e confere a identificação da versão. O item 16 continua aberto. Depois de reabrir o workflow, o autor ainda precisa escolher a origem explicitamente.
+- Em `df87a3865`, dois scripts com o mesmo digest reproduziram a reutilização de código em cache ao reabrir a cópia. A leitura agora exige autorização atual e confere a identificação da versão. Naquela revisão, depois de reabrir o workflow, o autor ainda precisava escolher a origem explicitamente.
 - Em `edf6374e4`, os testes de criação inicialmente recusaram Go e Java na simulação do Studio. A simulação passou a reconhecer as cinco linguagens. O teste `studio_starters_require_a_runner_for_their_own_language` passou contra PostgreSQL com o papel de execução. Sem runner compatível, cada teste chegou a `Unavailable` e liberou a cota. Os três testes em contêineres executaram os exemplos reais de TypeScript, Python, C#, Go e Java em ARM64. Todos devolveram 42 para a entrada 21. A execução local incluiu explicitamente os testes que exigem imagens nativas.
 - No Studio, 254 testes em 18 arquivos passaram. A verificação de tipos, o lint, a comparação com OpenAPI e o build de produção passaram. A jornada `US02` passou no Chromium em 16,3 segundos, incluindo a troca do digest apenas ao aplicar a versão pronta. A formatação Rust e o Clippy dos dois alvos de integração passaram. Houve avisos preexistentes em `vendor/rskafka`.
 
@@ -269,8 +271,7 @@ Em `f986def35`, o teste `waits for a fresh draft, cancels a pending read on clos
 reteve a resposta e reproduziu a abertura de uma revisão anterior. A correção exige a leitura atual
 e confere o identificador e o namespace antes de iniciar o editor. O teste também confirmou o
 cancelamento ao fechar, a rejeição das duas origens erradas e a nova abertura com a revisão atual.
-A escolha de origem ao reabrir o workflow continua explícita. O item 16 ainda exige
-metadados de autoria persistentes com controle de acesso.
+Naquele candidato, a escolha da origem ainda era explícita. A persistência entrou em `3f861fcb4`.
 
 No Studio, 260 testes de 20 arquivos passaram. O lint dos arquivos alterados, a comparação com o
 OpenAPI e a verificação de tipos do Studio e das jornadas passaram.
@@ -393,3 +394,108 @@ SAGAT_SDK_SCENARIO=builders,classification bash scripts/test-released-sdk-compat
 A bateria de scripts não foi repetida por inteiro após a correção. Foi repetido o módulo
 afetado, incluindo o teste que havia falhado. Continuam pendentes a medição em máquina
 ociosa, os demais cenários da versão anterior e os ensaios completos de atualização e reversão.
+
+## Corpos, scripts e versões no Studio
+
+A paleta cobre os 19 tipos da raiz e os 14 dos corpos, com teste de divergência contra o
+schema. O editor preserva entradas ilegíveis e impede a alteração de nós legados ou sem
+capacidade. A substituição de um nó legado redireciona a entrada e os links na mesma
+operação de desfazer. Os corpos compartilham o histórico do workflow. Uma mudança em corpo
+compartilhado exige confirmação. Os commits são `7190ef74b`, `53560ee7f`, `4acab037d` e
+`3accfe7a6`. O inspetor mostra os problemas da validação atual junto aos campos.
+
+Com `3f861fcb4` e `810f56c08`, o teste `ScriptOrigin.test.tsx` comprova a seleção entre dois
+scripts e duas versões de digest igual. Antes, selecionar a segunda origem não gravava nada.
+Os casos cobrem também troca de namespace, permissão ausente, mudança de linguagem ou de
+digest e ausência da referência. `InlineLifecycle.test.tsx` exercita o componente real do
+Monaco com a interface da biblioteca simulada. Após recusa da gravação, o descarte libera
+o modelo, remove a consulta de código e devolve o foco ao botão. Abrir outro nó pelo
+teclado carrega o texto correspondente, sem gravar o workflow.
+
+Em `36158fe6c`, a perda da resposta ao iniciar teste ou publicação provoca consulta ao
+histórico, sem repetição automática. A API de teste pode criar outro trabalho se o autor
+reenviar o pedido. Os quatro testes novos primeiro falharam. Depois, passaram 49 casos
+com `npm test -- --maxWorkers=1 scripts/Publish.test scripts/TestRun.test WorkflowEditor.inline-script ScriptOrigin`.
+
+### Jornadas e falhas
+
+Com PostgreSQL e contêineres descartáveis, o primeiro ensaio teve três sucessos e duas
+falhas. O servidor recusou o gatilho manual em coleção. A jornada agora remove esse
+gatilho explicitamente e monta uma atividade seguida de retorno. A recarga encerrou a
+sessão em memória. O teste voltou a autenticar o autor e conferiu a seleção salva. As
+cinco jornadas passaram no Chromium. Mais três passaram no mesmo build sem sandbox.
+Publicaram um laço de cada tipo com corpo compartilhado, uma continuação limitada e
+um switch com as três saídas de aprovação. O teste com Iceberg cobre o seletor com
+conexões simuladas. A publicação com catálogo real permanece na tarefa 050-13.
+
+```sh
+SAGAT_STUDIO_GREP='US01|US02' cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
+SAGAT_STUDIO_REBUILD=0 SAGAT_STUDIO_NO_SANDBOX=1 SAGAT_STUDIO_GREP='US01 publishes' cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
+SAGAT_TEST_AS_RUNTIME_ROLE=1 RUST_TEST_THREADS=1 cargo test --offline --locked -p sagat-tests --test fault_inline_code_sandbox --test integration_inline_code_sandbox_containers --test integration_inline_code_sandbox --no-fail-fast -- --include-ignored 'loss::' 'engine::' 'races::' 'lifecycle::' 'studio_starters_require' 'a_cpu_burn_is_stopped'
+```
+
+O último comando passou nos 12 testes de falha, em um teste de indisponibilidade do
+runner por linguagem e nos nove testes selecionados de contêineres. Incluem perda do
+runner, cancelamento, falha na compilação, limite de tempo e exemplos das cinco linguagens.
+
+### Mil nós no candidato 810f56c08
+
+[Resultados brutos e ambiente](studio-2026-12-26.json). Três contextos novos no Chromium
+153, Apple M3 Max, 16 núcleos, carga média de um minuto de 10,8. Os dois cenários passaram.
+A mediana de abertura foi 1.048 ms, ante 1.011 ms no dia 19. A pior latência p95 por quadro
+foi 16,8 ms. O pico de heap observado foi 117 MB. A criação até o Monaco mostrar o código
+levou 549 ms na mediana, ante 740 ms. Digitar um comentário até a confirmação visual
+levou 237 ms e até a resposta do salvamento, 1.592 ms. Esses tempos incluem automação e
+espera da gravação. Três rodadas em máquina compartilhada não demonstram ganho no motor.
+
+```sh
+STUDIO_PERF=1 STUDIO_PERF_OUT="$(mktemp)" SAGAT_STUDIO_REBUILD=0 SAGAT_STUDIO_NO_SANDBOX=1 SAGAT_STUDIO_GREP='PERF a workflow|PERF inline Monaco' cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
+```
+
+### Verificações do conjunto integrado
+
+Em `36158fe6c`, o comando abaixo passou nos 634 testes de 56 arquivos do Studio.
+A comparação encontrou os mesmos tipos no OpenAPI e no cliente. O pacote das jornadas
+também passou na verificação de tipos.
+
+```sh
+(cd frontend/apps/studio && npm run typecheck && npm run lint && npm run check:api && npm test -- --maxWorkers=1 src/features/workflows/ src/model/ src/features/scripts/ src/api/capabilities.test.tsx)
+(cd frontend && npm run typecheck --workspace @sagat/e2e)
+```
+
+Em `9bdebb1ea`, a indisponibilidade de imagem foi reproduzida separadamente. O mesmo pedido de compilação
+válido não produziu `BuildFailure::Unavailable` com a imagem disponível. Com a imagem
+ausente e o registro inacessível no endereço de loopback, o erro foi o esperado.
+Passou um teste com o comando abaixo.
+
+```sh
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --locked --offline -p sagat-tests --test fault_inline_code_sandbox missing_typescript_image
+```
+
+### Dois pedidos com versões fixadas
+
+No candidato `0792a1638`, passaram as oito jornadas em 51,2 segundos de Chromium. O alvo Rust
+terminou em 57,03 segundos. O SDK TypeScript criou o documento com um switch, uma atividade
+e um script. O Studio renomeou o destino do switch e publicou a primeira versão. O worker
+foi parado antes de admitir o primeiro pedido. Com a atividade pronta, a segunda publicação
+trocou o script e o teste comparou os nós com a saída de `repinScript`. Depois de admitir o
+segundo pedido e reiniciar o worker, ambos terminaram com sucesso. Cada pedido manteve o
+`versionId` esperado. O histórico de execuções do sandbox confirmou o digest e o nó
+`calculate` de cada um. O teste observa duas chaves distintas de idempotência da atividade.
+Não simula perda de aviso nem prova efeitos externos únicos.
+
+O primeiro ensaio ficou em `RUNNING`. O laço do teste atendia somente builds e testes de
+código. O teste passou a usar o serviço de produção do runner e aguardar sua finalização.
+Em seguida corrigi duas premissas da asserção. O campo `run.version` conta eventos e não
+identifica a definição. A ordem da lista de versões também não identifica o pedido.
+
+```sh
+SAGAT_STUDIO_REBUILD=0 SAGAT_STUDIO_GREP='US01|US02' cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
+cargo clippy --no-deps --locked --offline -p sagat-tests --test e2e_workflow_studio --test fault_inline_code_sandbox -- -D warnings
+rustfmt --check --edition 2024 tests/fault/inline-code-sandbox/engine.rs tests/e2e/workflow-studio/studio_journeys.rs
+```
+
+O build de produção usado foi recompilado após a mudança em `36158fe6c`. O Clippy dos
+dois alvos e a formatação passaram. O verificador de arquitetura passou em 25 crates.
+A verificação estrita dos documentos encontrou 505 páginas, zero erros e 45 notas.
+A campanha mantém os limites de publicação, o protocolo 1.6 e as opções de despacho anteriores.

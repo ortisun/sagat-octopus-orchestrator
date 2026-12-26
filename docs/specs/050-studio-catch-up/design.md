@@ -1359,13 +1359,12 @@ primitive goes in a new file of `src/ui/`.
   and one publication per kind in a publishable shape; axe in three themes and reflow at 320 pixels on every new page.
   Verification: `cargo test -p sagat-tests --test e2e_workflow_studio --locked -- --ignored journeys`, with its result
   recorded.
-  Partial evidence (2026-12-26): `SAGAT_STUDIO_GREP='US01|US02' cargo test --offline --locked -p sagat-tests
-  --test e2e_workflow_studio -- --ignored journeys --nocapture` passed five Chromium journeys, including
-  a collection with an activity and a return and a script reopened after a fresh sign-in.
-  Three more journeys passed with `SAGAT_STUDIO_GREP='US01 publishes'`, the same Studio build and the sandbox
-  disabled. They published a shared body for both loop kinds, a bounded continuation and a switch with approval.
+  Partial evidence (2026-12-26): five Chromium journeys passed, including a collection with an activity and a return
+  and a script reopened after a fresh sign-in. Three more journeys passed with the same build and the sandbox
+  disabled. See the [commands and results](../../../tasks/reviews/2026-12-15-performance-studio-sdks/evidence.md#jornadas-e-falhas). They published a shared body for both loop kinds, a bounded continuation and a switch with approval.
   The first collection attempt had a manual trigger and the server refused it. The journey now removes the
-  trigger explicitly. Lake publication and the other journeys remain open.
+  trigger explicitly. All eight passed together with the production runner in `0792a1638`.
+  Lake publication and the other journeys remain open.
   Refs: Requirement 050-006, Requirement 050-009, Requirement 050-012, Requirement 050-014, Requirement 050-016, Requirement 050-018, Requirement 050-022
 - [ ] Task 050-14 Server builder, with the Studio builder's browser part: the performance journey. A new target
   `perf_studio_catch_up` (`tests/performance/studio-catch-up/main.rs`) seeds 10,000 pending approvals and a run of
