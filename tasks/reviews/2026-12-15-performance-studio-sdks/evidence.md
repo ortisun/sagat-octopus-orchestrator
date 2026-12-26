@@ -647,3 +647,77 @@ do
   SAGAT_PERF_TRANSITION_MODE=open SAGAT_PERF_DISPATCH="$mode" SAGAT_PERF_START_RATE=12 SAGAT_PERF_TRANSITION_SECONDS=2 SAGAT_PERF_POLLERS_PER_REPLICA=2 SAGAT_PERF_TRANSITION_JSON="$samples/$mode.json" cargo test --offline --locked -p sagat-tests --test perf_scalability_ha -- --ignored --nocapture --exact step_transitions_per_second
 done
 ```
+
+## Verificação do conjunto em f200305c1
+
+A integração local em `feature/050-integrated-authoring` preservou os arquivos
+da árvore testada. O verificador de arquitetura aceitou os 25 crates.
+`python3 scripts/check-docs.py --strict` examinou 505 páginas, com zero erros
+e 45 observações anteriores. `git diff --check f1cc83d55..HEAD` e o
+`actionlint` dos dois workflows passaram. Os seis testes selecionados do
+cálculo de vazão e do seletor também passaram.
+
+A compilação local do SDK TypeScript, os 87 testes de cliente, operações
+e workflows e os tipos das jornadas passaram. A árvore de trabalho recebeu
+apenas a dependência ausente `lossless-json` 4.3.2 em `frontend/node_modules`,
+copiada da instalação privada feita com o arquivo de versões fixadas.
+Os arquivos de dependências do projeto permaneceram iguais.
+
+```sh
+(cd sdks/typescript && npm run build && node --test dist/test/client.test.js dist/test/workflow.test.js dist/test/operations.test.js)
+(cd frontend && npm run typecheck --workspace @sagat/e2e)
+python3 -m unittest scripts.tests.test_throughput_gate scripts.tests.test_select_test_targets.Scope.test_throughput_gate_follows_the_budget_and_its_measurement
+actionlint .github/workflows/ci.yml .github/workflows/throughput-pilot.yml
+```
+
+### Inventário da auditoria entre tenants
+
+A revisão do item 5 incluiu `3e08ac5e2`, `2de6d6f0c` e `0901f1618`.
+A busca `rg -n CrossTenantAccessDenied -g '*.rs'` encontrou 11 ocorrências
+em quatro arquivos. O único arquivo de produção é
+`crates/domain/src/audit.rs`. Ele declara a ação, o nome armazenado, a
+exclusão dos registros antigos e o método que identifica a tentativa
+interna. Os outros três arquivos testam o domínio, scripts e eventos.
+
+| Caminho | Verificação |
+|---|---|
+| `crates/application/src/tenant_boundary.rs` | As consultas passam por `deny_unresolved`, `deny_unresolved_among` ou `deny_unless_own`. O domínio prepara a mesma ação `access.denied.not_found` sem identificador para as duas ausências. |
+| `crates/infra-postgres/src/operations.rs` | A consulta do tenant exclui a ação antiga por `WITHHELD_FROM_TENANT`. |
+| `crates/infra-postgres/src/security_audit.rs` | O escritor interno recebe a tentativa confirmada em outro tenant. Há limites de gravação e deduplicação. O contador `cross_tenant_probes_total` é atualizado antes dos limites. |
+| `scripts/check-architecture.py` | Impede criar essas ações por caminhos paralelos. |
+
+Os 12 testes do verificador, os dois testes de aplicação e a comparação
+dos registros no domínio passaram. A validação de banco usa o papel da
+aplicação e confere a trilha restrita por uma conexão de observação.
+
+```sh
+python3 -m unittest scripts.tests.test_check_architecture.OneWayOfAuditingALookupAcrossTheTenantBoundary
+cargo test --offline --locked -p sagat-domain --test audit -- the_tenant_record_of_a_foreign_and_a_missing_identifier_is_the_same
+cargo test --offline --locked -p sagat-application --lib -- tenant_boundary::
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --offline --locked -p sagat-tests --test integration_security_multitenancy -- foreign_namespace a_404_that_hides_a_foreign_resource
+```
+
+Os cinco testes de integração selecionados passaram em 180,39 s. A
+consulta devolveu 404 e gravou uma tentativa na trilha da plataforma.
+Os testes de vínculos, saída de rede, quotas e segredos conferiram os
+respectivos registros. A bateria anterior de 131 testes está na
+[tabela de verificações](#evidência-executada). Resta ensaiar a atualização
+conjunta do item 3 antes de fechar a integração do item 5.
+
+### Reaplicação e reversão em banco descartável
+
+O verificador comparou 117 migrações com `v0.2.0`, `v0.1.0` e
+`origin/develop`. A última é `20270221000000`. Os 35 testes dos dois
+verificadores passaram. Os três testes de banco passaram em 35,18 s.
+Uma migração alterada gerou `VersionMismatch`. A instalação vazia aceitou
+uma segunda aplicação sem repetir versões. Em outro banco descartável, a
+reversão até zero e a reaplicação restauraram a estrutura verificada pelo
+teste. Esse ensaio não mede recuperação de dados a partir de um backup.
+Nenhum banco de destino foi acessado.
+
+```sh
+python3 scripts/check-migration-order.py --base origin/develop
+python3 scripts/check-upgrade-boundary.py
+python3 -m unittest scripts.tests.test_migration_order scripts.tests.test_upgrade_boundary
+SAGAT_TEST_AS_RUNTIME_ROLE=1 RUST_TEST_THREADS=1 cargo test --offline --locked -p sagat-tests --test integration_platform_foundation -- applying_migrations_twice_is_a_no_op a_changed_migration_is_reported_before_the_order rollback_removes_everything_and_forward_restores_it
+```
