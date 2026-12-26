@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use sagat_application::definitions::{IrError, IrIssue};
+use sagat_application::definitions::{BodyLocation, IrError, IrIssue};
 use sagat_domain::execution::ApprovalPolicy;
 use sagat_domain::identity::Slug;
 use sagat_domain::identity::{Role, Subject};
@@ -505,62 +505,77 @@ fn kind_of(
     })
 }
 
-fn nodes(raw_nodes: &[Value], at: &str, structured: bool) -> Result<Vec<Node>, IrError> {
-    let mut nodes = Vec::with_capacity(raw_nodes.len());
-    for (index, raw) in raw_nodes.iter().enumerate() {
-        let at = format!("{at}/{index}");
-        let node = raw
-            .as_object()
-            .ok_or_else(|| issue(at.clone(), "expected an object"))?;
-        let id = text(node, "id", &at)?;
-        let kind = text(node, "type", &at)?;
-        let unsupported = if structured {
-            unsupported_structured(kind)
-        } else {
-            unsupported(kind)
-        };
-        if let Some(reason) = unsupported {
-            return Err(IrError::Unsupported {
-                node: id.chars().take(64).collect(),
-                kind: kind.to_owned(),
-                reason,
-            });
-        }
-        if node.contains_key("destinations") {
-            return Err(IrError::Unsupported {
-                node: id.chars().take(64).collect(),
-                kind: "destinations".to_owned(),
-                reason: DESTINATIONS_NOT_ENABLED,
-            });
-        }
-        let id = node_id(id, &format!("{at}/id"))?;
-        let mut built = if kind == "database" {
-            Node::database(id, crate::database::operation(node, &at)?)
-        } else if kind == "icebergWrite" {
-            Node::iceberg(id, crate::lake::write(node, &at)?)
-        } else if kind == "icebergProbe" {
-            // Only a private document reaches here: the public schema refuses the type before conversion (ADR-0080).
-            Node::lake_probe(id, crate::lake::probe(node, &at)?)
-        } else {
-            let kind = kind_of(node, kind, &at, &id, structured)?;
-            Node::new(id, kind)
-        };
-        if let Some(next) = reference(node, "next", &at)? {
-            built = built.with_next(next);
-        }
-        if let Some(on_error) = reference(node, "onError", &at)? {
-            built = built.with_on_error(on_error);
-        }
-        if node.contains_key("timeoutMs") {
-            built = built.with_timeout(millis(node, "timeoutMs", &at)?);
-        }
-        let effect = effect(node, &at)?;
-        if effect != EffectPolicy::NONE {
-            built = built.with_effect(effect);
-        }
-        nodes.push(built);
+fn nodes(
+    raw_nodes: &[Value],
+    at: &str,
+    structured: bool,
+    body: Option<&str>,
+) -> Result<Vec<Node>, IrError> {
+    raw_nodes
+        .iter()
+        .enumerate()
+        .map(|(index, raw)| {
+            build_node(raw, format!("{at}/{index}"), structured).map_err(|error| match body {
+                Some(name) => error.in_body(name, Some(index)),
+                None => error,
+            })
+        })
+        .collect()
+}
+
+fn build_node(raw: &Value, at: String, structured: bool) -> Result<Node, IrError> {
+    let node = raw
+        .as_object()
+        .ok_or_else(|| issue(at.clone(), "expected an object"))?;
+    let id = text(node, "id", &at)?;
+    let kind = text(node, "type", &at)?;
+    let unsupported = if structured {
+        unsupported_structured(kind)
+    } else {
+        unsupported(kind)
+    };
+    if let Some(reason) = unsupported {
+        return Err(IrError::Unsupported {
+            body: None,
+            node: id.chars().take(64).collect(),
+            kind: kind.to_owned(),
+            reason,
+        });
     }
-    Ok(nodes)
+    if node.contains_key("destinations") {
+        return Err(IrError::Unsupported {
+            body: None,
+            node: id.chars().take(64).collect(),
+            kind: "destinations".to_owned(),
+            reason: DESTINATIONS_NOT_ENABLED,
+        });
+    }
+    let id = node_id(id, &format!("{at}/id"))?;
+    let mut built = if kind == "database" {
+        Node::database(id, crate::database::operation(node, &at)?)
+    } else if kind == "icebergWrite" {
+        Node::iceberg(id, crate::lake::write(node, &at)?)
+    } else if kind == "icebergProbe" {
+        // Only a private document reaches here: the public schema refuses the type before conversion (ADR-0080).
+        Node::lake_probe(id, crate::lake::probe(node, &at)?)
+    } else {
+        let kind = kind_of(node, kind, &at, &id, structured)?;
+        Node::new(id, kind)
+    };
+    if let Some(next) = reference(node, "next", &at)? {
+        built = built.with_next(next);
+    }
+    if let Some(on_error) = reference(node, "onError", &at)? {
+        built = built.with_on_error(on_error);
+    }
+    if node.contains_key("timeoutMs") {
+        built = built.with_timeout(millis(node, "timeoutMs", &at)?);
+    }
+    let effect = effect(node, &at)?;
+    if effect != EffectPolicy::NONE {
+        built = built.with_effect(effect);
+    }
+    Ok(built)
 }
 
 fn identity(document: &Value) -> Result<(Slug, NodeId), IrError> {
@@ -581,7 +596,7 @@ fn root_nodes(document: &Value, structured: bool) -> Result<Vec<Node>, IrError> 
         .get("nodes")
         .and_then(Value::as_array)
         .ok_or_else(|| issue("/nodes".into(), "expected an array"))?;
-    nodes(raw, "/nodes", structured)
+    nodes(raw, "/nodes", structured, None)
 }
 
 pub(crate) fn definition(document: &Value) -> Result<WorkflowDefinition, IrError> {
@@ -612,6 +627,7 @@ fn root_graph_definition(document: &Value) -> Result<WorkflowDefinition, IrError
             .find(|node| matches!(node.kind(), NodeKind::Parallel { .. }))
     {
         return Err(IrError::Unsupported {
+            body: None,
             node: parallel.id().as_str().into(),
             kind: "parallel".into(),
             reason: "approval and parallel execution are not enabled together",
@@ -734,10 +750,11 @@ fn is_collection_body(body: &sagat_domain::workflow::BodyDefinition) -> bool {
 /// dependency before it looks at the body's shape.
 fn approval_in_a_body(document: &Value) -> Option<IrError> {
     let bodies = document.get("bodies")?.as_object()?;
-    bodies.values().find_map(|body| {
-        body.get("nodes")?.as_array()?.iter().find_map(|node| {
+    bodies.iter().find_map(|(name, body)| {
+        body.get("nodes")?.as_array()?.iter().enumerate().find_map(|(index, node)| {
             (node.get("type").and_then(Value::as_str) == Some("approval")).then(|| {
                 IrError::Pending {
+                    body: Some(BodyLocation::boxed(name, Some(index))),
                     node: node
                         .get("id")
                         .and_then(Value::as_str)
@@ -790,6 +807,7 @@ pub(crate) fn published_collection_definition(
             && !source_activities.contains(node.id())
     }) {
         return Err(IrError::Unsupported {
+            body: None,
             node: node.id().as_str().to_owned(),
             kind: node.kind().label().to_owned(),
             reason: "the public collection subset is a collection chain ending at end",
@@ -824,6 +842,7 @@ pub(crate) fn published_collection_definition(
         )
     }) {
         return Err(IrError::Unsupported {
+            body: None,
             node: node.id().as_str().to_owned(),
             kind: node.kind().label().to_owned(),
             reason: "this combination with a collection is not enabled by the runtime",
@@ -832,6 +851,7 @@ pub(crate) fn published_collection_definition(
     for body in definition.bodies() {
         if !referenced_bodies.contains(&body.name()) {
             return Err(IrError::Unsupported {
+                body: Some(BodyLocation::boxed(body.name().as_str(), None)),
                 node: body.name().as_str().to_owned(),
                 kind: "body".to_owned(),
                 reason: "published collection bodies must be referenced by a collection owner",
@@ -839,6 +859,7 @@ pub(crate) fn published_collection_definition(
         }
         if !is_collection_body(body) {
             return Err(IrError::Unsupported {
+                body: Some(BodyLocation::boxed(body.name().as_str(), None)),
                 node: body.name().as_str().to_owned(),
                 kind: "body".to_owned(),
                 reason: "the runtime supports a collection body of one to eight activities/conditions/switches/timers/event waits with local routes and one return",
@@ -872,6 +893,7 @@ fn collection_source_activities(
             || node.database_operation().is_some()
         {
             return Err(IrError::Unsupported {
+                body: None,
                 node: node.id().as_str().to_owned(),
                 kind: node.kind().label().to_owned(),
                 reason: "collection source activities have no onError edge, compensation, reconciliation, effect policy or managed database operation",
@@ -906,6 +928,7 @@ fn loop_recovery_activities(
 ) -> Result<std::collections::BTreeSet<NodeId>, IrError> {
     let unsupported =
         |node: &sagat_domain::workflow::Node, reason: &'static str| IrError::Unsupported {
+            body: None,
             node: node.id().as_str().to_owned(),
             kind: node.kind().label().to_owned(),
             reason,
@@ -1007,6 +1030,7 @@ pub(crate) fn published_loop_definition(document: &Value) -> Result<WorkflowDefi
         _ => true,
     }) {
         return Err(IrError::Unsupported {
+            body: None,
             node: node.id().as_str().to_owned(),
             kind: node.kind().label().to_owned(),
             reason: "the public loop subset is a loop chain ending at end, plus the activities a loop's onError edge recovers with",
@@ -1028,6 +1052,7 @@ pub(crate) fn published_loop_definition(document: &Value) -> Result<WorkflowDefi
     for body in definition.bodies() {
         if !referenced_bodies.contains(&body.name()) {
             return Err(IrError::Unsupported {
+                body: Some(BodyLocation::boxed(body.name().as_str(), None)),
                 node: body.name().as_str().to_owned(),
                 kind: "body".to_owned(),
                 reason: "published loop bodies must be referenced by a loop owner",
@@ -1035,6 +1060,7 @@ pub(crate) fn published_loop_definition(document: &Value) -> Result<WorkflowDefi
         }
         if !is_activity_chain(body, MAX_BODY_CHAIN) {
             return Err(IrError::Unsupported {
+                body: Some(BodyLocation::boxed(body.name().as_str(), None)),
                 node: body.name().as_str().to_owned(),
                 kind: "body".to_owned(),
                 reason: "the runtime supports a loop body of one to eight activities in sequence followed by one return",
@@ -1117,7 +1143,7 @@ fn structured_definition_with_policy(
                 .get("nodes")
                 .and_then(Value::as_array)
                 .ok_or_else(|| issue(format!("{at}/nodes"), "expected an array"))?;
-            let nodes = nodes(raw_nodes, &format!("{at}/nodes"), true)?;
+            let nodes = nodes(raw_nodes, &format!("{at}/nodes"), true, Some(body_name))?;
             bodies.push(
                 BodyDefinition::new(name.clone(), entrypoint, nodes).map_err(
                     |error| match error {
@@ -1126,7 +1152,21 @@ fn structured_definition_with_policy(
                             from,
                             to,
                         },
-                        other => IrError::Invalid(other),
+                        other => {
+                            let duplicate = matches!(other, WorkflowError::DuplicateNode(_));
+                            let error = IrError::Invalid(other);
+                            let index = error.body_node_id().and_then(|id| {
+                                raw_nodes
+                                    .iter()
+                                    .enumerate()
+                                    .filter(|(_, node)| {
+                                        node.get("id").and_then(Value::as_str) == Some(id.as_str())
+                                    })
+                                    .nth(usize::from(duplicate))
+                                    .map(|(index, _)| index)
+                            });
+                            error.in_body(body_name, index)
+                        }
                     },
                 )?,
             );

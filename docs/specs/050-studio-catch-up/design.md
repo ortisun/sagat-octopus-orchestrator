@@ -671,7 +671,12 @@ it is given the index map the conversion builds from the raw document), `publish
 `/bodies/{name}` pointer), and `DefinitionService::refused_collection_operator_node`
 (`crates/application/src/definitions.rs`), which works on the converted definition and is given the index map the
 codec returns with it. The `IrError` variants they raise gain an optional body scope (the name,
-and the index when the problem is about a node); `problems_of` writes the pointer when the scope is set and keeps
+and the index when the problem is about a node). Indices follow the submitted array, even when the runtime
+visits nodes in a different order. A duplicate points to the repeated occurrence. A missing or extra return
+belongs to the whole body. The schema checks the return count before graph conversion. Its
+`SCHEMA` code stays the same and its pointer names the body. For a graph error that names a node,
+the node id stays available to existing clients. These positions are validation
+metadata only and never contribute to the artifact digest. In particular, `problems_of` writes the pointer when the scope is set and keeps
 `nodeId` as today. In `validationModel.ts`, `resolveNodeId` reads a `/bodies/{name}/nodes/{i}` pointer before `nodeId`,
 so a colliding root id never wins, and places a `/bodies/{name}` pointer on the body itself; no field is added. The codec reports its first
 structural refusal only, so a draft with two refused combinations shows the second after the first is fixed. As feature 014's remaining tasks and design 039 widen the subset during the release, the
@@ -1214,13 +1219,20 @@ primitive goes in a new file of `src/ui/`.
   `cargo test -p sagat-tests --test integration_studio_catch_up --test contract_rest_workflow_studio`, and again with
   `SAGAT_TEST_AS_RUNTIME_ROLE=1`.
   Refs: Requirement 050-011
-- [ ] Task 050-6 Server builder: the body scope on the `IrError` variants of Technical Plan 4 and the
+- [x] Task 050-6 Server builder: the body scope on the `IrError` variants of Technical Plan 4 and the
   `/bodies/{name}/nodes/{index}` pointer in `problems_of`.
   Red tests: `a_body_problem_names_its_body_and_index`, `a_body_problem_keeps_its_node_id` and
   `a_body_without_its_return_is_placed_in_the_body_even_when_its_entrypoint_id_is_a_root_id` (`crates/application`
   unit tests of `definitions.rs`).
   Verification: `cargo test -p sagat-application definitions`; `cargo test -p sagat-infra-ir`.
   Refs: Requirement 050-003
+  Evidence (2026-12-26): `cargo test --locked -p sagat-application --lib definitions` passed the three
+  named tests. In the codec, `body_locations_follow_the_document_even_when_node_ids_collide` and
+  `body_locations_report_a_missing_return_at_the_body` first returned no pointer and the array pointer
+  respectively. Both passed after the change, together with `body_locations_cover_graph_errors_and_prechecks`.
+  `cargo test --locked -p sagat-infra-ir` passed 347 tests with one separate performance measurement ignored.
+  In the Studio, `a_body_problem_is_placed_in_its_body_even_with_a_colliding_root_id` failed with three
+  incorrect root selections and then passed. The panel keeps the path. Opening a body canvas is still Task 050-8.
 - [ ] Task 050-15 Studio builder, after Task 050-6: modify `model/registry.ts`, `features/workflows/AddNode.tsx`
   (`Palette`, `AddNodeDialog`), `NodeInspector.tsx` and `NodesTable.tsx` (which read today's `runs` flag), create
   `src/api/capabilities.ts`: the registry (`requires`, scope, nested handles, new edge kinds, the

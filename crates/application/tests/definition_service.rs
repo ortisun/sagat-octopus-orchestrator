@@ -576,6 +576,7 @@ impl FakeCodec {
         let mut digest = [0u8; 32];
         digest[0] = u8::try_from(document.len() % 251).expect("small");
         ParsedDefinition {
+            body_positions: Default::default(),
             definition,
             canonical: document.to_vec(),
             digest: Digest::new(digest),
@@ -627,6 +628,7 @@ impl FakeCodec {
         let mut digest = [0u8; 32];
         digest[0] = u8::try_from(document.len() % 251).expect("small");
         ParsedDefinition {
+            body_positions: Default::default(),
             definition,
             canonical: document.to_vec(),
             digest: Digest::new(digest),
@@ -709,6 +711,7 @@ impl IrCodec for FakeCodec {
         let mut digest = [0u8; 32];
         digest[0] = u8::try_from(document.len() % 251).expect("small");
         Ok(ParsedDefinition {
+            body_positions: Default::default(),
             definition,
             canonical: document.to_vec(),
             digest: Digest::new(digest),
@@ -1392,6 +1395,7 @@ async fn publishing_needs_definition_publish() {
 #[tokio::test]
 async fn an_unpublishable_document_is_reported_and_nothing_is_stored() {
     let invalid = IrError::Unsupported {
+        body: None,
         node: "n".into(),
         kind: "saga".into(),
         reason: "later",
@@ -1837,6 +1841,7 @@ fn every_error_of_the_codec_maps_to_a_stable_code_that_says_where() {
         ),
         (
             IrError::Unsupported {
+                body: None,
                 node: "h".into(),
                 kind: "humanApproval".into(),
                 reason: "later",
@@ -1845,6 +1850,7 @@ fn every_error_of_the_codec_maps_to_a_stable_code_that_says_where() {
         ),
         (
             IrError::Expression {
+                body: None,
                 node: "c".into(),
                 field: "expression",
                 message: "bad".into(),
@@ -2261,7 +2267,7 @@ async fn a_collection_chain_is_refused_at_publication_while_collection_operators
             .await;
         match result {
             Err(AppError::InvalidDefinition(error)) => assert!(
-                matches!(*error, IrError::CollectionOperatorsDisabled { ref node } if node == "lines"),
+                matches!(*error, IrError::CollectionOperatorsDisabled { ref node, .. } if node == "lines"),
                 "{error:?}"
             ),
             other => panic!("expected COLLECTION_OPERATORS_DISABLED, got {other:?}"),

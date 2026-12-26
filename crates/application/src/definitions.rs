@@ -119,6 +119,35 @@ impl OperatorRefusal {
     }
 }
 
+/// Location in the submitted document, before the domain orders nodes by identifier.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BodyLocation {
+    pub name: String,
+    pub index: Option<usize>,
+}
+
+impl BodyLocation {
+    #[must_use]
+    pub fn boxed(name: &str, index: Option<usize>) -> Box<Self> {
+        Box::new(Self {
+            name: name.to_owned(),
+            index,
+        })
+    }
+
+    fn pointer(&self) -> String {
+        let name = self.name.replace('~', "~0").replace('/', "~1");
+        match self.index {
+            Some(index) => format!("/bodies/{name}/nodes/{index}"),
+            None => format!("/bodies/{name}"),
+        }
+    }
+}
+
+/// Positions are for validation only. They never change a version's canonical bytes.
+pub type BodyPositions =
+    std::collections::BTreeMap<String, std::collections::BTreeMap<String, usize>>;
+
 /// Why a workflow document cannot be published.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum IrError {
@@ -133,6 +162,7 @@ pub enum IrError {
     /// A node kind that exists in the schema but that this version of the engine does not run.
     #[error("node '{node}' is a '{kind}', which is not supported yet: {reason}")]
     Unsupported {
+        body: Option<Box<BodyLocation>>,
         node: String,
         kind: String,
         reason: &'static str,
@@ -143,6 +173,7 @@ pub enum IrError {
     /// from a missing feature.
     #[error("node '{node}' is a '{kind}', which waits for {dependency}: {reason}")]
     Pending {
+        body: Option<Box<BodyLocation>>,
         node: String,
         kind: String,
         /// The closed name of the missing prerequisite (`SCOPED_COMPENSATION`).
@@ -166,6 +197,7 @@ pub enum IrError {
     /// the operator, never a value of a run; `operator` is the name the document wrote, clipped.
     #[error("node '{node}', operators[{stage}] ('{operator}'): {message}")]
     Operator {
+        body: Option<Box<BodyLocation>>,
         node: String,
         stage: usize,
         operator: String,
@@ -178,7 +210,10 @@ pub enum IrError {
     #[error(
         "node '{node}' is a collection with operators, and this deployment has not enabled collection operators"
     )]
-    CollectionOperatorsDisabled { node: String },
+    CollectionOperatorsDisabled {
+        node: String,
+        body: Option<Box<BodyLocation>>,
+    },
     #[error("declaration '{field}' is not supported yet: {reason}")]
     UnsupportedDeclaration {
         field: &'static str,
@@ -186,6 +221,11 @@ pub enum IrError {
     },
     #[error("{0}")]
     Invalid(WorkflowError),
+    #[error("{rule}")]
+    InvalidBody {
+        location: Box<BodyLocation>,
+        rule: WorkflowError,
+    },
     /// Unlike an ordinary missing root target, this edge leaves its named body's closed graph.
     #[error("body '{body}': node '{from}' references '{to}' outside its declared body")]
     EscapingBodyEdge {
@@ -195,6 +235,7 @@ pub enum IrError {
     },
     #[error("node '{node}', field '{field}': {message}")]
     Expression {
+        body: Option<Box<BodyLocation>>,
         node: String,
         field: &'static str,
         message: String,
@@ -217,6 +258,41 @@ pub enum IrError {
     /// panicked (design 043, D043-177, D043-186): transient, the document is not judged; the caller sends it again (`503`).
     #[error("the run-input validator is busy; send the document again")]
     ValidatorBusy,
+}
+
+impl IrError {
+    /// Attach the original position without replacing a more precise schema pointer.
+    #[must_use]
+    pub fn in_body(mut self, name: &str, index: Option<usize>) -> Self {
+        match &mut self {
+            Self::Unsupported { body, .. }
+            | Self::Pending { body, .. }
+            | Self::Operator { body, .. }
+            | Self::Expression { body, .. }
+            | Self::CollectionOperatorsDisabled { body, .. } => {
+                *body = Some(BodyLocation::boxed(name, index))
+            }
+            _ => {}
+        }
+        if let Self::Invalid(rule) = self {
+            Self::InvalidBody {
+                rule,
+                location: BodyLocation::boxed(name, index),
+            }
+        } else {
+            self
+        }
+    }
+
+    /// Find the offending identifier in the original array after graph validation.
+    #[must_use]
+    pub fn body_node_id(&self) -> Option<String> {
+        match self {
+            Self::Invalid(rule) => graph_rule(rule).1,
+            Self::Operator { node, .. } | Self::Expression { node, .. } => Some(node.clone()),
+            _ => None,
+        }
+    }
 }
 
 fn input_schema_message(issue: sagat_domain::workflow::InputSchemaIssue, keyword: &str) -> String {
@@ -288,7 +364,7 @@ pub struct Problem {
     pub message: String,
     /// The node the problem is about, when a rule names one.
     pub node: Option<String>,
-    /// A JSON pointer into the document, for a schema problem.
+    /// A JSON pointer into the document, including the scope of a body problem.
     pub path: Option<String>,
 }
 
@@ -352,7 +428,7 @@ fn lake_refusal_message(node: &str, refusal: &sagat_domain::database::LakeRefusa
 /// The problems that make `error` unpublishable, one per thing wrong that the codec found.
 #[must_use]
 pub fn problems_of(error: &IrError) -> Vec<Problem> {
-    match error {
+    let mut problems = match error {
         IrError::TooLarge => vec![Problem::error("DOCUMENT_TOO_LARGE", error.to_string())],
         IrError::Malformed => vec![Problem::error("DOCUMENT_MALFORMED", error.to_string())],
         IrError::Classification(findings) => {
@@ -387,20 +463,16 @@ pub fn problems_of(error: &IrError) -> Vec<Problem> {
             vec![Problem::error("LAKE_DISABLED", error.to_string()).at_node(node.clone())]
         }
         IrError::LakeWriteRefused { node, refusal } => lake_refusal_problems(node, refusal),
-        // As for an expression, the message names the stage: `path` is a pointer into the document, and the codec knows
-        // the node by its id.
         IrError::Operator { node, .. } => {
             vec![Problem::error("INVALID_OPERATOR", error.to_string()).at_node(node.clone())]
         }
-        IrError::CollectionOperatorsDisabled { node } => vec![
+        IrError::CollectionOperatorsDisabled { node, .. } => vec![
             Problem::error("COLLECTION_OPERATORS_DISABLED", error.to_string())
                 .at_node(node.clone()),
         ],
         IrError::UnsupportedDeclaration { field, .. } => {
             vec![Problem::error("UNSUPPORTED_NODE", error.to_string()).at_path(format!("/{field}"))]
         }
-        // The message names the field: a `path` is a pointer into the document, and the codec knows the
-        // node by its id, not where it stands in the list.
         IrError::Expression { node, .. } => {
             vec![Problem::error("EXPRESSION", error.to_string()).at_node(node.clone())]
         }
@@ -410,7 +482,7 @@ pub fn problems_of(error: &IrError) -> Vec<Problem> {
             vec![Problem::error(issue.as_str(), error.to_string()).at_path(path.clone())]
         }
         IrError::ValidatorBusy => vec![Problem::error("VALIDATOR_BUSY", error.to_string())],
-        IrError::Invalid(rule) => {
+        IrError::Invalid(rule) | IrError::InvalidBody { rule, .. } => {
             let (code, node) = graph_rule(rule);
             let problem = Problem::error(code, rule.to_string());
             vec![match node {
@@ -423,7 +495,22 @@ pub fn problems_of(error: &IrError) -> Vec<Problem> {
                 .at_node(from.to_string())
                 .at_path(format!("/bodies/{body}")),
         ],
+    };
+    let location = match error {
+        IrError::Unsupported { body, .. }
+        | IrError::Pending { body, .. }
+        | IrError::Operator { body, .. }
+        | IrError::Expression { body, .. }
+        | IrError::CollectionOperatorsDisabled { body, .. } => body.as_ref(),
+        IrError::InvalidBody { location, .. } => Some(location),
+        _ => None,
+    };
+    if let Some(location) = location {
+        for problem in &mut problems {
+            problem.path = Some(location.pointer());
+        }
     }
+    problems
 }
 
 /// The stable code of a graph rule and the node it names, if it names one.
@@ -544,6 +631,7 @@ pub enum DiffRef {
 /// A validated workflow document.
 #[derive(Debug, Clone)]
 pub struct ParsedDefinition {
+    pub body_positions: BodyPositions,
     pub definition: WorkflowDefinition,
     /// The canonical JSON the digest is computed over; this is what a version stores.
     pub canonical: Vec<u8>,
@@ -992,17 +1080,19 @@ impl<S: DefinitionStore, C: Clock, X: IrCodec> DefinitionService<S, C, X> {
 
     /// The first collection with a chain that this deployment may not publish, if there is one: in the root graph or in a
     /// body.
-    fn refused_collection_operator_node<'a>(
-        &self,
-        definition: &'a WorkflowDefinition,
-    ) -> Option<&'a NodeId> {
+    fn refused_collection_operator_node(&self, parsed: &ParsedDefinition) -> Option<IrError> {
         if self.collection_operators_enabled {
             return None;
         }
+        let definition = &parsed.definition;
         definition
             .nodes()
-            .chain(definition.bodies().flat_map(|body| body.nodes()))
-            .find(|node| {
+            .map(|node| (None, node))
+            .chain(definition.bodies().flat_map(|body| {
+                body.nodes()
+                    .map(move |node| (Some(body.name().as_str()), node))
+            }))
+            .find_map(|(body, node)| {
                 matches!(
                     node.kind(),
                     sagat_domain::workflow::NodeKind::ForEach {
@@ -1010,8 +1100,23 @@ impl<S: DefinitionStore, C: Clock, X: IrCodec> DefinitionService<S, C, X> {
                         ..
                     }
                 )
+                .then(|| {
+                    let id = node.id().as_str();
+                    IrError::CollectionOperatorsDisabled {
+                        node: id.to_owned(),
+                        body: body.map(|name| {
+                            BodyLocation::boxed(
+                                name,
+                                parsed
+                                    .body_positions
+                                    .get(name)
+                                    .and_then(|nodes| nodes.get(id))
+                                    .copied(),
+                            )
+                        }),
+                    }
+                })
             })
-            .map(sagat_domain::workflow::Node::id)
     }
 
     /// The first Iceberg write of a definition that this deployment may not publish, if there is one.
@@ -1267,12 +1372,8 @@ impl<S: DefinitionStore, C: Clock, X: IrCodec> DefinitionService<S, C, X> {
                 },
             )));
         }
-        if let Some(node) = self.refused_collection_operator_node(&parsed.definition) {
-            return Err(AppError::InvalidDefinition(Box::new(
-                IrError::CollectionOperatorsDisabled {
-                    node: node.as_str().to_owned(),
-                },
-            )));
+        if let Some(error) = self.refused_collection_operator_node(&parsed) {
+            return Err(AppError::InvalidDefinition(Box::new(error)));
         }
         self.check_secrets(principal, &record, &parsed.definition, ctx)
             .await?;
@@ -1512,10 +1613,8 @@ impl<S: DefinitionStore, C: Clock, X: IrCodec> DefinitionService<S, C, X> {
                 node: node.as_str().to_owned(),
             }));
         }
-        if let Some(node) = self.refused_collection_operator_node(&parsed.definition) {
-            problems.extend(problems_of(&IrError::CollectionOperatorsDisabled {
-                node: node.as_str().to_owned(),
-            }));
+        if let Some(error) = self.refused_collection_operator_node(&parsed) {
+            problems.extend(problems_of(&error));
         }
         match self
             .store
@@ -1920,4 +2019,49 @@ fn paginate<T>(mut rows: Vec<T>, limit: u32, id_of: impl Fn(&T) -> String) -> Pa
 #[must_use]
 pub fn warnings_text(warnings: &[DefinitionWarning]) -> Vec<String> {
     warnings.iter().map(ToString::to_string).collect()
+}
+
+#[cfg(test)]
+mod body_problems {
+    use super::*;
+
+    fn problem() -> Problem {
+        problems_of(
+            &IrError::Expression {
+                node: "shared".into(),
+                body: None,
+                field: "result",
+                message: "invalid expression".into(),
+            }
+            .in_body("iteration", Some(3)),
+        )
+        .remove(0)
+    }
+
+    #[test]
+    fn a_body_problem_names_its_body_and_index() {
+        assert_eq!(problem().path.as_deref(), Some("/bodies/iteration/nodes/3"));
+    }
+
+    #[test]
+    fn a_body_problem_keeps_its_node_id() {
+        assert_eq!(problem().node.as_deref(), Some("shared"));
+        assert_eq!(problem().code, "EXPRESSION");
+    }
+
+    #[test]
+    fn a_body_without_its_return_is_placed_in_the_body_even_when_its_entrypoint_id_is_a_root_id() {
+        let Ok(node) = NodeId::parse("shared") else {
+            unreachable!()
+        };
+        let error = IrError::Invalid(WorkflowError::InvalidScope {
+            node,
+            reason: "a body needs exactly one return",
+        })
+        .in_body("iteration", None);
+        let problem = &problems_of(&error)[0];
+        assert_eq!(problem.path.as_deref(), Some("/bodies/iteration"));
+        assert_eq!(problem.node.as_deref(), Some("shared"));
+        assert_eq!(problem.code, "INVALID_SCOPE");
+    }
 }

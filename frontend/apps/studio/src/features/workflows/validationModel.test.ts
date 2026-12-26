@@ -4,6 +4,19 @@ import { countsByNode, nodeIdsOf, resolveNodeId, summaryLine, viewOf } from './v
 describe('validation model', () => {
   const ids = ['check', 'pay', undefined, 'done'];
 
+  it('a_body_problem_is_placed_in_its_body_even_with_a_colliding_root_id', () => {
+    const paths = ['/bodies/line', '/bodies/line/nodes/1', '/bodies/line/nodes/1/result'];
+    const view = viewOf({
+      valid: false,
+      problems: paths.map((path) => ({ severity: 'error', code: 'EXPRESSION', message: 'bad expression', nodeId: 'pay', path })),
+      warnings: [],
+    }, ids);
+    expect(view.problems.map((item) => item.path)).toEqual(paths);
+    expect(view.problems.map((item) => item.nodeId)).toEqual([undefined, undefined, undefined]);
+    expect(countsByNode(view.problems).size).toBe(0);
+    expect(resolveNodeId({ nodeId: 'pay', path: '/bodiesOther/line' }, ids)).toBe('pay');
+  });
+
   it('takes the node a problem names', () => {
     expect(resolveNodeId({ nodeId: 'pay', path: '/nodes/0/x' }, ids)).toBe('pay');
   });

@@ -19,6 +19,8 @@ const NODE_POINTER = /^\/nodes\/(\d{1,6})(?:\/|$)/;
 
 /** The node a problem is about: the one the platform names, else the one at `/nodes/N` of the document that was checked. */
 export function resolveNodeId(problem: Pick<DefinitionProblem, 'nodeId' | 'path'>, nodeIds: readonly (string | undefined)[]): string | undefined {
+  // The root canvas must never select a namesake from inside a body. The panel keeps the full path.
+  if (typeof problem.path === 'string' && problem.path.startsWith('/bodies/')) return undefined;
   if (typeof problem.nodeId === 'string' && problem.nodeId !== '') return problem.nodeId;
   const match = typeof problem.path === 'string' ? NODE_POINTER.exec(problem.path) : null;
   return match?.[1] === undefined ? undefined : nodeIds[Number(match[1])];

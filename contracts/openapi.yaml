@@ -5655,7 +5655,7 @@ components:
         code: {type: string, description: 'Stable, upper snake case: SCHEMA, DOCUMENT_TOO_LARGE, DOCUMENT_MALFORMED, UNSUPPORTED_NODE, EXPRESSION, NAME_MISMATCH, UNKNOWN_SCRIPT, SECRET_UNAVAILABLE, CYCLE, UNREACHABLE, UNKNOWN_TARGET, UNKNOWN_ENTRYPOINT, DUPLICATE_NODE, and the other graph rules. Classification uses CLASSIFICATION_INVALID_LEVEL, CLASSIFICATION_LOOSENED, CLASSIFICATION_UNSUPPORTED_KEYWORD, CLASSIFICATION_UNRESOLVED_REF, CLASSIFICATION_NOT_APPLICABLE and CLASSIFICATION_TOO_COMPLEX errors, plus the CLASSIFICATION_INHERITED_OPEN warning; other warnings include COMPENSATION_OUTSIDE_SAGA and RECURSIVE_CHILD.'}
         message: {type: string, description: 'Safe: never holds a value of the document beyond a clipped fragment.'}
         nodeId: {type: [string, 'null'], description: 'The node the problem is about, when a rule names one.'}
-        path: {type: [string, 'null'], description: 'A JSON pointer into the document, for a schema problem.'}
+        path: {type: [string, 'null'], description: 'A JSON pointer into the submitted document. A body path takes precedence over nodeId and uses the original node index.'}
     ClassificationReportEntry:
       type: object
       additionalProperties: false

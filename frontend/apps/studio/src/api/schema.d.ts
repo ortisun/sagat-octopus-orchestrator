@@ -4116,7 +4116,7 @@ export interface components {
             message: string;
             /** @description The node the problem is about, when a rule names one. */
             nodeId?: string | null;
-            /** @description A JSON pointer into the document, for a schema problem. */
+            /** @description A JSON pointer into the submitted document. A body path takes precedence over nodeId and uses the original node index. */
             path?: string | null;
         };
         ClassificationReportEntry: {

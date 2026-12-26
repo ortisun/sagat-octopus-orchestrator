@@ -352,6 +352,7 @@ pub(crate) fn compiled_expression(
 ) -> Result<Expression, IrError> {
     let expression = Expression::parse(source).map_err(|error| issue(&node, error.to_string()))?;
     let compiled = Compiled::compile(expression.as_str()).map_err(|error| IrError::Expression {
+        body: None,
         node: node.clone(),
         field,
         message: error.to_string(),
@@ -362,6 +363,7 @@ pub(crate) fn compiled_expression(
         .find(|variable| !allowed.contains(&variable.as_str()))
     {
         return Err(IrError::Expression {
+            body: None,
             node,
             field,
             message: format!("variable `{variable}` is unavailable in this operation"),

@@ -196,6 +196,7 @@ const fn variant(error: &IrError) -> &'static str {
         IrError::CollectionOperatorsDisabled { .. } => "CollectionOperatorsDisabled",
         IrError::UnsupportedDeclaration { .. } => "UnsupportedDeclaration",
         IrError::Invalid(_) => "Invalid",
+        IrError::InvalidBody { .. } => "InvalidBody",
         IrError::EscapingBodyEdge { .. } => "EscapingBodyEdge",
         IrError::Expression { .. } => "Expression",
         IrError::NameMismatch { .. } => "NameMismatch",
@@ -270,6 +271,7 @@ fn refusal(document: &Value) -> (String, usize, String, OperatorRefusal, String)
                 operator,
                 refusal,
                 message,
+                ..
             }) => {
                 assert_eq!(node, "prices", "the error names the node");
                 (node, stage, operator, refusal, message)

@@ -913,6 +913,7 @@ fn node_kinds_without_an_engine_are_refused_with_the_reason() {
                 node,
                 kind: found,
                 reason,
+                ..
             }) => {
                 assert_eq!((node.as_str(), found.as_str()), ("c", kind));
                 assert!(reason.contains(feature), "{kind}: {reason}");
@@ -1668,6 +1669,7 @@ fn an_approval_in_a_collection_or_loop_body_waits_for_scoped_compensation() {
                 kind,
                 dependency,
                 reason,
+                ..
             }) => {
                 assert_eq!(
                     (node.as_str(), kind.as_str(), dependency),
@@ -1678,4 +1680,77 @@ fn an_approval_in_a_collection_or_loop_body_waits_for_scoped_compensation() {
             other => panic!("expected the pending dependency, got {other:?}"),
         }
     }
+}
+
+fn body_document(nodes: Value) -> Value {
+    let mut doc = minimal(
+        json!([
+            {"id":"lines","type":"forEach","items":"input.items","body":"line","result":"bodyResult","maxItems":2,"maxConcurrency":1,"next":"done"},
+            {"id":"done","type":"end"}
+        ]),
+        "lines",
+    );
+    doc["bodies"] = json!({"line":{"entrypoint":"done","nodes":nodes}});
+    doc
+}
+
+#[test]
+fn body_locations_follow_the_document_even_when_node_ids_collide() {
+    use sagat_application::definitions::problems_of;
+    let work = json!({"id":"done","type":"activity","activity":"line.process","next":"answer"});
+    let bad = json!({"id":"answer","type":"return","result":"input["});
+    let doc = body_document(json!([work, bad]));
+    let problems = problems_of(&parse(&doc).expect_err("bad expression"));
+    assert_eq!(problems[0].code, "EXPRESSION");
+    assert_eq!(problems[0].node.as_deref(), Some("answer"));
+    assert_eq!(problems[0].path.as_deref(), Some("/bodies/line/nodes/1"));
+}
+
+#[test]
+fn body_locations_report_a_missing_return_at_the_body() {
+    use sagat_application::definitions::problems_of;
+    let doc = body_document(json!([activity("done")]));
+    let problems = problems_of(&parse(&doc).expect_err("no return"));
+    assert_eq!(problems[0].code, "SCHEMA");
+    assert_eq!(problems[0].node, None);
+    assert_eq!(problems[0].path.as_deref(), Some("/bodies/line"));
+}
+
+#[test]
+fn body_locations_cover_graph_errors_and_prechecks() {
+    use sagat_application::definitions::problems_of;
+    let work = json!({"id":"done","type":"activity","activity":"line.process","next":"answer"});
+    let end = json!({"id":"answer","type":"return","result":"input"});
+    let gate = json!({"id":"gate","type":"approval","policy":{"roles":["operator"]},"timeoutMs":60_000,
+        "onApprove":"done","onReject":"done","onExpire":"done"});
+    let operator = json!({"id":"nested","type":"forEach","operators":[{"debounce":{"quietMs":1000,"maxWaitMs":5000}}]});
+    for (nodes, code, node, path) in [
+        (
+            json!([work, work, end]),
+            "DUPLICATE_NODE",
+            "done",
+            "/bodies/line/nodes/1",
+        ),
+        (
+            json!([work, gate, end]),
+            "UNSUPPORTED_NODE",
+            "gate",
+            "/bodies/line/nodes/1",
+        ),
+        (
+            json!([work, end, operator]),
+            "INVALID_OPERATOR",
+            "nested",
+            "/bodies/line/nodes/2",
+        ),
+    ] {
+        let problems = problems_of(&parse(&body_document(nodes)).expect_err("invalid body"));
+        assert_eq!(problems[0].code, code, "{problems:?}");
+        assert_eq!(problems[0].node.as_deref(), Some(node));
+        assert_eq!(problems[0].path.as_deref(), Some(path));
+    }
+    let mut doc = body_document(json!([end]));
+    doc["bodies"]["line"]["entrypoint"] = json!("answer");
+    let problems = problems_of(&parse(&doc).expect_err("unsupported shape"));
+    assert_eq!(problems[0].path.as_deref(), Some("/bodies/line"));
 }

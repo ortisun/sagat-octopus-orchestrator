@@ -1238,7 +1238,7 @@ fn definition_details(error: &IrError) -> Value {
             json!({ "reason": "EXPRESSION", "node": node, "field": field })
         }
         IrError::LakeDisabled { node } => json!({ "reason": "LAKE_DISABLED", "node": node }),
-        IrError::CollectionOperatorsDisabled { node } => {
+        IrError::CollectionOperatorsDisabled { node, .. } => {
             json!({ "reason": "COLLECTION_OPERATORS_DISABLED", "node": node })
         }
         IrError::Operator {
@@ -1277,6 +1277,7 @@ fn definition_details(error: &IrError) -> Value {
         IrError::EscapingBodyEdge { body, from, .. } => {
             json!({ "reason": "INVALID_SCOPE", "body": body.as_str(), "node": from.as_str() })
         }
+        IrError::InvalidBody { rule, .. } => definition_details(&IrError::Invalid(rule.clone())),
         IrError::Invalid(WorkflowError::IcebergNodeNotRoot) => {
             json!({ "reason": "ICEBERG_NODE_NOT_ROOT" })
         }
