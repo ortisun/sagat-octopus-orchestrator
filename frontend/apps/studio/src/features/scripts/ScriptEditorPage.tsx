@@ -81,13 +81,14 @@ interface Embedded {
 }
 
 export function ScriptDraftEditor({ api, scriptId, embedded }: { api: ScriptsApi; scriptId: string; embedded?: Embedded }) {
-  // The editor starts from the platform's draft as it is now and keeps its own copy from then on: a
-  // cached answer from an earlier visit would carry an old revision, so nothing is kept after the page.
+  // DraftSaver takes its initial revision only once. Wait for a read on this visit even
+  // when another observer has kept a cached copy of the draft alive.
   const query = useQuery({
     queryKey: keys.script(api.namespaceId, scriptId),
     queryFn: ({ signal }) => api.get(scriptId, signal),
     gcTime: 0,
     staleTime: 0,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -106,12 +107,20 @@ export function ScriptDraftEditor({ api, scriptId, embedded }: { api: ScriptsApi
       </>
     );
   }
-  if (query.data === undefined) {
+  if (query.data === undefined || !query.isFetchedAfterMount) {
     return (
       <>
         <h1 id="script-title">Script</h1>
         <p role="status">Loading the script…</p>
       </>
+    );
+  }
+  if (query.data.id !== scriptId || query.data.namespaceId !== api.namespaceId) {
+    return (
+      <Banner tone="warn">
+        The draft does not match the selected script or namespace.
+        <Button onClick={() => void query.refetch()}>Try again</Button>
+      </Banner>
     );
   }
   return <Editor key={query.data.id} api={api} script={query.data} embedded={embedded} />;

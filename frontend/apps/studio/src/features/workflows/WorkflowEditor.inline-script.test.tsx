@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { ALL_PERMISSIONS, NS_ID, mountEditor, putsOf, sampleIr } from '../../../test/workflowsHarness';
+import { keys } from '../scripts/queries';
+import { ALL_PERMISSIONS, NS_ID, gate, mountEditor, putsOf, sampleIr } from '../../../test/workflowsHarness';
 import { DIGEST, OTHER_SCRIPT_ID, SCRIPT_ID, aScript, aSummary, aVersion, aVersionSummary, json } from '../scripts/testing';
 
 vi.mock('../scripts/editorModule', () => ({ loadEditor: () => Promise.reject(new Error('no Monaco in jsdom')) }));
@@ -44,6 +45,58 @@ describe('editing the script selected by a workflow node', () => {
     expect(screen.queryByRole('dialog', { name: 'Copy version' })).not.toBeInTheDocument();
     expect(platform.calls.filter((c) => c.url.endsWith('/versions/4')).map((c) => c.url)).toEqual([`/v1${route}`, `/v1${route}`]);
     expect(screen.getByRole('textbox', { name: 'Artifact' })).toHaveValue(DIGEST);
+  });
+
+  it('waits for a fresh draft, cancels a pending read on close and refuses the wrong origin', async () => {
+    const ir = sampleIr();
+    ir['nodes'] = [{ id: 'pay', type: 'script', artifactDigest: DIGEST, language: 'typescript' }];
+    ir['entrypoint'] = 'pay';
+    const draft = aScript({ id: SCRIPT_ID, namespaceId: NS_ID, name: 'monthly' });
+    const base = `/namespaces/${NS_ID}/scripts`;
+    const hold = gate<void>();
+    let signal: AbortSignal | null | undefined;
+    let response = draft;
+    const { user, app, platform } = await mountEditor({
+      view: 'list', state: { ir }, permissions: [...ALL_PERMISSIONS, 'script:write'],
+      behaviour: { extra: {
+        [`GET ${base}`]: () => ({ items: [aSummary(draft)] }),
+        [`GET ${base}/${SCRIPT_ID}`]: () => response,
+        [`GET ${base}/${SCRIPT_ID}/versions`]: () => ({ items: [] }),
+        [`GET ${base}/${SCRIPT_ID}/test-runs`]: () => ({ items: [] }),
+      } },
+      wrapFetch: (inner) => async (url, init) => {
+        const answer = await inner(url, init);
+        if (typeof url === 'string' && url.endsWith(`${base}/${SCRIPT_ID}`)) {
+          signal = init?.signal;
+          await hold.opened;
+        }
+        return answer;
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Edit pay' }));
+    await screen.findByRole('option', { name: 'monthly (typescript)' });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Script' }), SCRIPT_ID);
+    app.queries.setQueryData(keys.script(NS_ID, SCRIPT_ID), { ...draft, source: 'old revision' });
+    const edit = () => user.click(screen.getByRole('button', { name: 'Edit script' }));
+    await edit();
+    await waitFor(() => expect(signal).toBeDefined());
+    const dialog = await screen.findByRole('dialog', { name: 'Edit monthly' });
+    expect(within(dialog).queryByRole('textbox', { name: /^Source of/ })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(signal?.aborted).toBe(true));
+    hold.release();
+
+    for (const wrong of [{ ...draft, id: OTHER_SCRIPT_ID }, { ...draft, namespaceId: OTHER_SCRIPT_ID }]) {
+      response = wrong;
+      await edit();
+      await screen.findByText(/does not match the selected script or namespace/);
+      expect(screen.queryByRole('textbox', { name: /^Source of/ })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+    }
+    response = { ...draft, source: 'fresh revision', revision: draft.revision + 1 };
+    await edit();
+    expect(await screen.findByRole('textbox', { name: /^Source of/ })).toHaveValue('fresh revision');
+    expect(putsOf(platform)).toHaveLength(0);
   });
 
   it('opens its real source in an editor and closing without applying preserves the pinned artifact', async () => {
