@@ -211,3 +211,11 @@ capability leaves existing stages intact. The names of bodies and the ids of ste
 A legacy node remains in place until its author deletes it. Its replacement starts with the
 new kind's defaults. Incoming links and the first step move to the replacement. Check its fields
 and outgoing links before deleting the old node. Undo reverts the replacement in one action.
+
+### Body navigation and saving
+
+In the inspector, select or create a named body, then open it. The breadcrumb returns to the
+workflow. A body referenced by multiple owners asks for confirmation before editing. Renames,
+connections and validation highlights stay within the open graph. Undo and redo follow the
+whole workflow. Saving, conflict handling and publishing always use the complete document.
+Body edits preserve unknown fields, duplicate ids and entries the editor could not read.

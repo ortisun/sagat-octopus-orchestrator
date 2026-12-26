@@ -105,10 +105,16 @@ export function renameNode(doc: IrDocument, from: string, to: string): IrDocumen
   if (from === to) return doc;
   if (!NODE_ID.test(to)) throw new EditError('BAD_ID', 'An id is 1 to 64 letters, digits, dots, dashes or underscores, and starts with a letter or a digit.');
   if (doc.nodes.some((n) => n.id === to)) throw new EditError('ID_TAKEN', `There is already a node "${to}".`);
+  return redirectLinks(doc, from, to, true);
+}
+
+/** Rewire incoming handles alone for a legacy replacement. Expressions still name the original. */
+export function redirectLinks(doc: IrDocument, from: string, to: string, renameNodeAndReads = false): IrDocument {
   const rename = (value: unknown): unknown => (value === from ? to : value);
   const nodes = doc.nodes.map((n) => {
+    if (!renameNodeAndReads && n.id === from) return n;
     let next: IrNode = n.id === from ? { ...n, id: to } : n;
-    if (n.type === 'switch' && Array.isArray(n['cases'])) {
+    if (n.type === 'switch' && Array.isArray(n['cases']) && n['cases'].some((item: unknown) => isObject(item) && item['target'] === from)) {
       next = { ...next, cases: n['cases'].map((item: unknown) => isObject(item) && item['target'] === from ? { ...item, target: to } : item) };
     }
     for (const link of linksOf(n)) {
@@ -116,6 +122,7 @@ export function renameNode(doc: IrDocument, from: string, to: string): IrDocumen
       const value = next[link.field];
       next = { ...next, [link.field]: Array.isArray(value) ? value.map(rename) : to };
     }
+    if (!renameNodeAndReads) return next;
     // The expressions that read the output of the step read the output of the renamed one.
     for (const { field, template, value, parameterIndex, caseIndex } of expressionFields(next)) {
       const renamed = renameStepReference(value, from, to, template);

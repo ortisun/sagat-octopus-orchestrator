@@ -61,3 +61,14 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 export function summaryLine(problems: number, warnings: number, advice: number): string {
   return [plural(problems, 'problem', 'problems'), plural(warnings, 'warning', 'warnings'), plural(advice, 'piece of advice', 'pieces of advice')].join(' · ');
 }
+
+/** The validation panel keeps the full report. Only nodes on the open canvas get a link. */
+export function inBody(view: ValidationView, name: string, ids: readonly (string | undefined)[]): ValidationView {
+  const prefix = '/bodies/' + name.replaceAll('~', '~0').replaceAll('/', '~1');
+  const locate = (p: ProblemView): ProblemView => {
+    const path = p.path?.startsWith(prefix + '/') ? p.path.slice(prefix.length) : '';
+    const match = NODE_POINTER.exec(path);
+    return { ...p, nodeId: match?.[1] === undefined ? undefined : ids[Number(match[1])] };
+  };
+  return { ...view, problems: view.problems.map(locate), warnings: view.warnings.map(locate) };
+}

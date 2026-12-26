@@ -1,6 +1,7 @@
 import { forwardRef, useId, useState } from 'react';
 import type { Ref } from 'react';
-import { connect, disconnect } from '../../model/edit';
+import { BodyLink, type BodyNavigation } from './BodyLink';
+import { connect, disconnect, setField } from '../../model/edit';
 import type { IrDocument, IrNode } from '../../model/ir';
 import { kindOf } from '../../model/registry';
 import type { HandleSpec } from '../../model/registry';
@@ -11,6 +12,7 @@ import { FieldEditor } from './fields';
 import type { Change } from './fields';
 import { DatabaseFields } from './DatabaseFields';
 import { ApprovalPolicy, SwitchCases } from './RouteFields';
+import { OperatorStages } from './OperatorStages';
 import { ScriptPicker } from './ScriptPicker';
 
 export interface NodeNote {
@@ -19,6 +21,8 @@ export interface NodeNote {
 }
 
 export interface InspectorActions {
+  bodies?: BodyNavigation;
+  replaceLegacy?: (type: string) => void;
   change: Change;
   /** Returns the reason it was refused, or nothing. */
   rename: (from: string, to: string) => string | undefined;
@@ -162,10 +166,11 @@ function ListLink({ doc, node, handle, disabled, change }: { doc: IrDocument; no
 
 /** The inspector of the selected node: its id, its fields, where it leads, and what is wrong with it. */
 export const NodeInspector = forwardRef(function NodeInspector(
-  { doc, node, disabled, notes, actions }: { doc: IrDocument; node: IrNode; disabled: boolean; notes: readonly NodeNote[]; actions: InspectorActions },
+  { doc, node, disabled: readOnly, available = true, notes, actions }: { available?: boolean; doc: IrDocument; node: IrNode; disabled: boolean; notes: readonly NodeNote[]; actions: InspectorActions },
   ref: Ref<HTMLHeadingElement>,
 ) {
   const spec = kindOf(node.type);
+  const disabled = readOnly || !available;
   const first = doc.entrypoint === node.id;
   return (
     <div className="wf-inspector-body">
@@ -177,17 +182,26 @@ export const NodeInspector = forwardRef(function NodeInspector(
       ) : (
         <Banner tone="warn">This kind of node ({node.type}) is not one this Studio knows. It is kept as it is and cannot be edited here.</Banner>
       )}
-      {spec && !spec.runs ? <Banner tone="warn">The platform cannot run this node yet; you can draw it but not publish it.</Banner> : null}
+      {!available && spec && <Banner tone="warn">{spec.runs ? 'This server or graph does not enable this kind of node.' : 'The platform no longer runs this kind of node.'}</Banner>}
+      {!available && <details><summary>Original values</summary><pre>{JSON.stringify(node, null, 2)}</pre></details>}
+      {!readOnly && spec && !spec.runs && actions.replaceLegacy && <Button onClick={() => actions.replaceLegacy?.(node.type === 'foreach' ? 'forEach' : 'approval')}>
+        {node.type === 'foreach' ? 'Add a For each here' : 'Add an Approval here'}
+      </Button>}
+      {!readOnly && !available && <Button variant="danger" onClick={() => actions.remove(node.id)}>Delete node</Button>}
 
       {node.type === 'approval' ? <ApprovalPolicy node={node} disabled={disabled} change={actions.change} /> : null}
       <RenameField node={node} disabled={disabled} rename={actions.rename} />
 
+      {node.type === 'forEach' && <OperatorStages node={node} disabled={disabled} change={actions.change} />}
       {node.type === 'database' ? <DatabaseFields node={node} disabled={disabled} change={actions.change} /> : null}
 
       {(spec?.fields ?? []).map((field) => (
         <div key={field.name}>
           {node.type === 'script' && field.name === 'artifactDigest' ? <ScriptPicker node={node} disabled={disabled} change={actions.change} /> : null}
-          <FieldEditor spec={field} node={node} disabled={disabled} change={actions.change} />
+          {field.name === 'body' && actions.bodies ?
+            <BodyLink nav={actions.bodies} name={typeof node['body'] === 'string' ? node['body'] : ''} disabled={disabled}
+              set={value => actions.change(d => setField(d, node.id, 'body', value), node.id + ':body')} />
+            : <FieldEditor spec={field} node={node} disabled={disabled} change={actions.change} />}
         </div>
       ))}
 

@@ -695,7 +695,7 @@ Today every operation of `model/edit.ts` works on the root document, and `readDo
 untouched; a body-document adapter (`model/bodies.ts`, Task 050-16) reads a body as a graph of its own (its nodes and
 its `entrypoint`), applies the same edit operations to it, and writes it back in place, so the body canvas reuses the
 root editor. The capability list is read by one hook, `useCapabilities` in `src/api/capabilities.ts` (query key
-`['version']`, the Studio's first call of `GET /version`).
+`['platform', 'version']`, the Studio's first call of `GET /version`).
 
 **Bodies.** The document's `bodies` map is listed in a side panel. A loop's `body` field picks a body by name or
 creates one. Opening a body replaces the canvas with the body's graph and shows a breadcrumb (`orders` › `lines`
@@ -1247,12 +1247,16 @@ primitive goes in a new file of `src/ui/`.
   `a_body_problem_is_placed_in_its_body_even_with_a_colliding_root_id` (`validationModel.test.ts`).
   Verification: `(cd frontend/apps/studio && npm test -- registry documentIO validationModel Palette && npm run lint && npm run typecheck)`.
   Refs: Requirement 050-001, Requirement 050-003, Requirement 050-004
-- [ ] Task 050-16 Studio builder, after Task 050-15: the body-document adapter `src/model/bodies.ts` (read a body as a
+- [x] Task 050-16 Studio builder, after Task 050-15: the body-document adapter `src/model/bodies.ts` (read a body as a
   graph with its `entrypoint`, apply the edit operations of `edit.ts` to it, write it back in place).
   Red tests: `an_edit_inside_a_body_changes_only_that_body`, `a_body_entrypoint_moves_with_its_node`,
   `an_unreadable_entry_in_a_body_keeps_its_index` (`src/model/bodies.test.ts`).
   Guard: `a_duplicate_id_entry_in_a_body_keeps_its_index` (passes today, since bodies are carried untouched).
   Verification: `(cd frontend/apps/studio && npm test -- bodies)`.
+  Evidence (2026-12-26): `npm test -- --maxWorkers=1 model/bodies documentIO StructuredEditor` passed
+  16 tests, including the four cases above. The inspector tests first failed because neither body action
+  existed. The rename check now locates the return by id. A preserved duplicate becomes readable when its
+  former namesake takes a different id.
   Refs: Requirement 050-004, Requirement 050-007
 - [ ] Task 050-7 Studio builder, after Task 050-15: the inspectors of `switch`, `approval`, `forEach` (with the stage
   list), `while`, `repeatUntil`, `return`, `continueAsNew`, `icebergWrite`; the workflow settings for `state`,
