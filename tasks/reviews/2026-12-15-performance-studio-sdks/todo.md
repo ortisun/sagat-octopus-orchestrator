@@ -4,13 +4,13 @@
 
 Esta lista registra a campanha de implementação. Os números abaixo indicam a ordem local e não reservam identificadores oficiais. Antes de implementar, reconciliar o desenho e as tarefas da feature, escrever o contrato e observar o teste falhar pelo motivo esperado. Cada item termina com comando, resultado e commit anexados à tarefa oficial. Desdobrar uma tarefa por SDK, tipo de nó ou migração quando aplicável.
 
-## Situação do candidato 610f3deb9 · 8 de 28 itens verificados
+## Situação do candidato f084bf46c · 9 de 28 itens verificados
 
 Leia o [registro de execução](evidence.md) para conferir testes, commits e limites. Os itens assinalados têm evidência no candidato. Os demais podem conter partes implementadas.
 
 | Itens | Resultado e condição que falta |
 |---|---|
-| 1–3 | Base local conciliada com as quatro correções selecionadas. Integração de `origin/develop` até `4311f03c4`. A simulação com `14eb17052` ainda exige conciliar a reorganização do projeto. A ordem das 117 migrações e os 29 testes de migração passaram. Ainda é preciso comparar versões e checksums instalados nos destinos, integrar as linhas de trabalho restantes e ensaiar a recuperação conjunta dos serviços. A restauração do PostgreSQL e os sete perfis de atualização passaram. |
+| 1–3 | Base local conciliada com `origin/develop` até `07b7a9cc7`. Os 21 conflitos foram resolvidos em `f084bf46c`, mantendo a decisão de 12/12. A ordem das 117 migrações e os 29 testes do verificador passaram. Faltam comparar versões e checksums nos destinos e ensaiar a recuperação conjunta dos serviços. Os sete perfis de atualização anteriores estão documentados. |
 | 4–7 | Correções de histórico, auditoria e revogação integradas. O contrato e os cenários de segurança passaram. A auditoria de permissões passou nos 48 testes sem ampliar os acessos. Ainda falta fechar o inventário dos artefatos distribuídos e validar a compatibilidade de consumidores externos que usavam hashes. |
 | 8–12 | Os quatro exemplos dos SDKs preservam campos desconhecidos e ordem no Studio. Os seis SDKs recusam ciclos indiretos e isolam os documentos retornados. As rotas de switch e aprovação são editáveis. A edição de corpos de coleção e laço, continuação e estado ainda não tem cobertura equivalente. |
 | 13–18 | A seleção respeita paginação e revogação. Os cinco exemplos rodaram em contêineres, com cobertura da falta de runner. Cópia, teste, publicação e aplicação no nó passaram no Chromium. O Monaco foi medido com mil nós. Faltam a origem persistente ao reabrir, a verificação completa de descarte e a jornada com execução antiga simultânea. |
@@ -20,7 +20,7 @@ Leia o [registro de execução](evidence.md) para conferir testes, commits e lim
 
 ## Etapa 1 · base comum e segurança
 
-- [ ] **1. Consolidar a base.** Conferir `git worktree list`, branches e diferenças desde `66d051725`. Conciliar a decisão de 12/12 e os caminhos de `feature/project-revamp` antes de mover documentos. Registrar o commit candidato e a origem de cada correção. Preservar mudanças locais de 016, 022 e 041. Verificar a lista com `git status --short --branch` em cada área envolvida.
+- [x] **1. Consolidar a base.** Conferir `git worktree list`, branches e diferenças desde `66d051725`. Conciliar a decisão de 12/12 e os caminhos de `feature/project-revamp` antes de mover documentos. Registrar o commit candidato e a origem de cada correção. Preservar mudanças locais de 016, 022 e 041. Verificar a lista com `git status --short --branch` em cada área envolvida.
 - [ ] **2. Impedir migrações duplicadas.** Depois de 1, criar teste do verificador em `scripts/tests` com os três pares do plano, uma versão antiga e um par incompleto. Provar que o verificador falha com cada conflito e passa no conjunto saneado. Conferir a sequência efetivamente aplicada nos bancos de destino.
 - [ ] **3. Ensaiar migrações.** Depois de 2, revisar separadamente as faixas de 016, 022, 041, 045, entrega e auditoria em `crates/infra-postgres/migrations`. Validar instalação vazia, atualização de 0.2.x com execuções abertas, reaplicação e recuperação por restauração. Executar `integration_platform_foundation` e os testes de upgrade de `integration_workflow_primitives`.
 

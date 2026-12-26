@@ -6,6 +6,8 @@
 
 [Medições anteriores de contenção](#despacho-com-duas-réplicas) · `9744d9107`
 
+[Consolidação da base em 26 de dezembro](#consolidação-da-base-em-26-de-dezembro) · `f084bf46c`
+
 ## O que já funciona em conjunto
 
 Uma pessoa pode criar um script no inspetor de um nó, abrir um rascunho compartilhado ou copiar uma versão pronta para outro script. O editor carrega Monaco sob demanda, salva o rascunho e usa o runner isolado para executar o teste. Escolher uma versão pronta ou usar **Use this version** troca o digest do nó. Editar o rascunho ou fechar o editor conserva o vínculo anterior. A criação de uma cópia preserva os limites e a política de rede da versão de origem. O servidor continua verificando o acesso e as cotas.
@@ -211,3 +213,29 @@ A simulação `git merge-tree --write-tree --name-only 2b1fd02be 14eb17052` enco
 - Conciliar o protocolo do worker, as verificações de arquitetura, as decisões do proprietário e as notas de versão com os caminhos atuais de `docs/`. Preservar a autorização de 15/12 e as condições de publicação.
 - Transportar os registros dos SDKs, Studio, classificação, agendamentos, logs e despacho para os nove documentos conflitantes em `docs/specs/` das features 006, 007, 016, 018, 041, 050 e 052.
 - Incorporar o conteúdo que ainda se aplica dos dois guias do frontend e dos quatro registros antigos de 005, 007, 016 e 041 que o projeto reorganizou. Verificar também os links, contratos e testes que carregam arquivos por caminho.
+
+## Consolidação da base em 26 de dezembro
+
+O merge local `f084bf46c` reúne `5e319e119` e o novo `origin/develop` em `07b7a9cc7`. O comando
+`git rev-list --left-right --count 07b7a9cc7...f084bf46c` devolveu `0 45`.
+Os 21 conflitos foram resolvidos. O único arquivo Rust em conflito, `worker.rs`, mantém os dois
+ajustes de sondagem e documenta que a captura de logs está desligada por padrão.
+O [registro de decisões](../../../docs/project/owner-decisions.md) preserva o plano de versões
+de 12/12 e a aprovação de 15/12. A integração mantém o limite de protocolo em 1.6.
+O histórico das quatro correções está em [O que foi integrado](#o-que-foi-integrado).
+
+Antes do merge, `git diff --shortstat 66d051725..HEAD` indicou 311 arquivos alterados na branch
+de autoria e a mesma comparação com `origin/develop` indicou 2.886. A consulta de branches e
+`git worktree list`, seguida de `git status -sb` por área, identificou 26 áreas. Havia edições locais
+nas branches de revogação de acesso, controle de vazão de 022, armazenamento de 041 e captura Java
+de 041. A conciliação ocorreu em uma área temporária própria, sem usar essas edições. A tabela
+de migrações das notas de versão agora inclui as três migrações adicionais.
+
+| Verificação no candidato | Resultado |
+|---|---|
+| `git diff --check 07b7a9cc7..f084bf46c` | Sem erros nas alterações da campanha |
+| `python3 scripts/check-architecture.py` | 25 pacotes e nenhuma violação |
+| `python3 scripts/check-docs.py --strict` | 505 páginas, zero erros e 45 avisos |
+| `python3 scripts/check-migration-order.py --base origin/develop` | 117 migrações, última `20270221000000`, comparadas com `v0.1.0`, `v0.2.0` e a base |
+| `python3 -m unittest scripts.tests.test_migration_order` | 29 testes passaram |
+| `cd frontend && npm run check:api` | Tipos iguais ao contrato em `contracts/openapi.yaml` |
