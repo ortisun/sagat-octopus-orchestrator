@@ -1,3 +1,4 @@
+import { submissionUnconfirmed } from './api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAnnounce } from '../../ui/Announcer';
 import type { ScriptTestRun, ScriptsApi } from './api';
@@ -20,6 +21,7 @@ export type TestPhase =
   | 'expired'
   /** Not run: the draft could not be saved first. */
   | 'blocked'
+  | 'unconfirmed'
   /** Asking, or looking, failed. */
   | 'failed';
 
@@ -123,15 +125,18 @@ export function useTestRun({ api, scriptId, flush, timeoutMs, onFinished }: Test
       try {
         const run = await api.startTestRun(scriptId, input, undefined, saved);
         if (!alive.current) return;
+        if (!run || run.scriptId !== scriptId || !run.id) throw new Error('Unconfirmed script test run');
         announce('Test run queued.');
         watch(run);
       } catch (error) {
         if (!alive.current) return;
-        setState({ phase: 'failed', run: undefined, error, waitedMs: undefined });
-        announce('The test run could not be started.');
+        const uncertain = submissionUnconfirmed(error);
+        setState({ phase: uncertain ? 'unconfirmed' : 'failed', run: undefined, error, waitedMs: undefined });
+        if (uncertain) onFinished?.();
+        announce(uncertain ? 'The test run could not be confirmed.' : 'The test run could not be started.');
       }
     },
-    [api, scriptId, flush, watch, announce],
+    [api, scriptId, flush, watch, announce, onFinished],
   );
 
   /** Shows a run of the history (and watches it if it has not ended). */

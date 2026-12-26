@@ -1,3 +1,4 @@
+import { isApiError } from '../../api/errors';
 import type { ApiClient } from '../../api/client';
 import { path } from '../../api/client';
 import type { components } from '../../api/schema';
@@ -72,3 +73,9 @@ export function scriptsApi(client: ApiClient, namespaceId: string) {
 }
 
 export type ScriptsApi = ReturnType<typeof scriptsApi>;
+
+/** A lost response says nothing about whether the server committed the request. */
+export function submissionUnconfirmed(error: unknown): boolean {
+  return !isApiError(error) || error.status === 0 || error.status === 408 ||
+    error.status >= 500 || (error.status >= 200 && error.status < 300);
+}

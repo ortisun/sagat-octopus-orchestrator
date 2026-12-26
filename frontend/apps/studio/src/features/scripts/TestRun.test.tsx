@@ -341,3 +341,17 @@ describe('Try it in the sandbox: earlier runs', () => {
     expect(box.value).toContain('"double"');
   });
 });
+
+it('refreshes the history when the response is lost and never resubmits the test automatically', async () => {
+  const { server } = await openEditor();
+  const path = server.paths.one + '/test-runs';
+  const user = userEvent.setup({ delay: null });
+  const button = await runButton();
+  const before = server.callsTo('GET', path).length;
+  server.override('POST ' + path, () => { throw new TypeError('response lost'); });
+  await user.click(button);
+  await eventually(() => expect(alerts()).toContain('Check Earlier test runs before starting another'));
+  await eventually(() => expect(server.callsTo('GET', path).length).toBeGreaterThan(before));
+  await jump(10_000);
+  expect(server.callsTo('POST', path)).toHaveLength(1);
+});

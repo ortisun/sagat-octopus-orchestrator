@@ -55,3 +55,13 @@ An open script dialog owns the keyboard. A failed save keeps the editor open wit
 unsaved text. Discard restores the last acknowledged revision and closes without a
 second write. Closing releases the Monaco model and source query. Opening another
 node starts from its own authorized draft. No local edit changes a workflow pin.
+
+### Unconfirmed script requests
+
+Before publishing, compare both identifiers and the saved revision on the fresh read.
+A failure at this point sends no publication request. For an interrupted test or publication
+request, the platform may already have queued the job. Tell the author to check earlier
+test runs or versions and refresh that list. Do not automatically resubmit, guess a result
+from the latest entry or change the workflow pin. A retry initiated by the author can create
+a new job. An explicit refusal such as a revision conflict stays a refusal. Only the response
+for the requested script and build number can make a version available for application.

@@ -323,3 +323,32 @@ describe('Limits', () => {
     expect(screen.getByText(/The Studio does not change them/)).toBeInTheDocument();
   });
 });
+
+it('refreshes versions after a lost publication response without publishing again', async () => {
+  const { server, user, dialog } = await openDialog();
+  const versions = server.paths.one + '/versions';
+  const before = server.callsTo('GET', versions).length;
+  server.override('POST ' + versions, () => { throw new TypeError('response lost'); });
+  await user.click(within(dialog).getByRole('button', { name: 'Publish version' }));
+  await eventually(() => expect(dialog).toHaveTextContent('Check Versions before publishing again'));
+  await eventually(() => expect(server.callsTo('GET', versions).length).toBeGreaterThan(before));
+  expect(server.callsTo('POST', versions)).toHaveLength(1);
+});
+
+it('does not publish after a preflight read from the wrong namespace', async () => {
+  const { server, user, dialog } = await openDialog();
+  server.override('GET ' + server.paths.one, () => aScript({ namespaceId: SCRIPT_ID }));
+  await user.click(within(dialog).getByRole('button', { name: 'Publish version' }));
+  await eventually(() => expect(dialog).toHaveTextContent('The draft belongs to a different script or namespace'));
+  expect(server.callsTo('POST', server.paths.one + '/versions')).toHaveLength(0);
+});
+
+it('rejects a ready build for a different version number when polling', async () => {
+  const { server, user, dialog } = await openDialog();
+  publishing(server, [building(1), ready(2)]);
+  await user.click(within(dialog).getByRole('button', { name: 'Publish version' }));
+  await jump(1000);
+  await jump(1000);
+  await eventually(() => expect(dialog).toHaveTextContent('The build does not match this request'));
+  expect(within(dialog).queryByText('Ready')).toBeNull();
+});

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { isApiError } from '../../api/errors';
+import { submissionUnconfirmed } from './api';
+import { ApiError, isApiError } from '../../api/errors';
 import { useAnnounce } from '../../ui/Announcer';
 import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
@@ -80,7 +81,13 @@ function PublishBody({ api, scriptId, saver, tested, language, onClose, onApply 
     }
     setPhase('building');
     poller.current = startPolling<ScriptVersion>({
-      fetch: (signal) => api.version(scriptId, first.number, signal),
+      fetch: async signal => {
+        const current = await api.version(scriptId, first.number, signal);
+        if (current?.scriptId !== scriptId || current.number !== first.number || current.id !== first.id || current.language !== first.language) {
+          throw new ApiError({ code: 'INTERNAL', status: 200, message: 'The build does not match this request. Check Versions.' });
+        }
+        return current;
+      },
       isDone: (current) => isVersionFinal(current.status),
       onValue: (current) => {
         if (alive.current) setVersion(current);
@@ -114,9 +121,15 @@ function PublishBody({ api, scriptId, saver, tested, language, onClose, onApply 
       return;
     }
     setPhase('asking');
+    let submitted = false;
     try {
       const current = await api.get(scriptId);
       if (!alive.current) return;
+      if (current?.id !== scriptId || current.namespaceId !== api.namespaceId || current.language !== language) {
+        setMessage('The draft belongs to a different script or namespace. Nothing was published.');
+        setPhase('review');
+        return;
+      }
       if (current.revision !== saver.getSnapshot().revision) {
         // Someone else saved in between: publishing would publish their draft, not this one.
         saver.reportConflict(current.revision);
@@ -124,8 +137,12 @@ function PublishBody({ api, scriptId, saver, tested, language, onClose, onApply 
         setMessage('Someone else changed the draft after you last saved. Nothing was published; decide what to do with the two copies first.');
         return;
       }
+      submitted = true;
       const result = await api.publish(scriptId, undefined, current.revision);
       if (!alive.current) return;
+      if (result?.version?.scriptId !== scriptId || result.version.language !== language || !result.version.number) {
+        throw new Error('Unconfirmed script publication');
+      }
       setCreated(result.created);
       // The list of versions shows the new one (building) at once and follows it by itself.
       refresh();
@@ -134,7 +151,10 @@ function PublishBody({ api, scriptId, saver, tested, language, onClose, onApply 
       if (!alive.current) return;
       setError(failure);
       setPhase('review');
-      if (isApiError(failure) && failure.status === 409) setMessage('The draft changed while it was being published. Nothing new was published.');
+      if (submitted && submissionUnconfirmed(failure)) {
+        refresh();
+        setMessage('The build may already be queued. Check Versions before publishing again.');
+      } else if (isApiError(failure) && failure.status === 409) setMessage('The draft changed while it was being published. Nothing new was published.');
     }
   };
 

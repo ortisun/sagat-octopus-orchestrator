@@ -87,6 +87,9 @@ export function TryPanel({ script, inputSchemaText, inputText, onInputText, test
         </Banner>
       ) : null}
       {test.state.phase === 'loading' ? <p role="status">Loading the test run…</p> : null}
+      {test.state.phase === 'unconfirmed' && <Banner tone="warn">
+        The test may already be queued. Check Earlier test runs before starting another.
+      </Banner>}
       {test.state.phase === 'failed' ? <ErrorState error={test.state.error} what="The test run" /> : null}
       {test.state.run ? (
         <TestRunResult
