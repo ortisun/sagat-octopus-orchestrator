@@ -128,14 +128,12 @@ async fn the_studio_journeys_pass_in_a_real_browser() {
     } else {
         let lab = lab_with(options).await;
         let runner = std::sync::Arc::clone(&lab.runner);
-        let pump = tokio::spawn(async move {
-            loop {
-                let _ = runner.build_once().await;
-                let _ = runner.test_once().await;
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
-        });
-        (lab.p, Some(pump))
+        // US02 runs published workflows as well as building and trying scripts.
+        let (stop, stopping) = tokio::sync::oneshot::channel::<()>();
+        let pump = tokio::spawn(runner.serve(async move {
+            let _ = stopping.await;
+        }));
+        (lab.p, Some((stop, pump)))
     };
     let platform = &platform;
     for (subject, role) in [
@@ -217,8 +215,12 @@ async fn the_studio_journeys_pass_in_a_real_browser() {
     .await
     .expect("the journeys finish within 90 minutes")
     .expect("playwright ran");
-    if let Some(pump) = pump {
-        pump.abort();
+    if let Some((stop, pump)) = pump {
+        let _ = stop.send(());
+        tokio::time::timeout(Duration::from_secs(30), pump)
+            .await
+            .expect("the sandbox runner drains")
+            .expect("the sandbox runner stays healthy");
     }
     assert!(
         finished.status.success(),

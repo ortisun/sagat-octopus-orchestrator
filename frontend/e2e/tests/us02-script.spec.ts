@@ -1,3 +1,5 @@
+import { workflow, repinScript, type Json } from '@sagat-octopus-orchestrator/sdk';
+import { startWorker } from '../support/worker';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { env } from '../support/env';
@@ -117,10 +119,86 @@ test('US02 a developer edits the code of a node, tries it in the sandbox, publis
   await expect(page.getByText('Published version 1.').first()).toBeVisible();
   const stored = (await api.call<{ ir: { nodes: Array<{ type: string; artifactDigest?: string }> } }>('GET', `/workflows/${id}`, undefined, 200)).body;
   expect(stored.ir.nodes.find((n) => n.type === 'script')?.artifactDigest).toBe(next);
+  await twoVersions(page, digest.replace(/\s+/g, ''), next);
   expect(problems).toEqual([]);
 });
 
 async function addEnd(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Add node' }).click();
   await page.getByRole('dialog', { name: 'Add a node' }).getByRole('button', { name: 'End', exact: true }).click();
+}
+
+async function twoVersions(page: Page, original: string, replacement: string) {
+  const api = new Api();
+  const name = 'order-pin-journey';
+  const document = workflow(name)
+    .switch('route', [{ id: 'accepted', when: 'input.accepted', target: 'hold' }], 'done')
+    .step('hold', 'order.reserve')
+    .script('calculate', original, { language: 'typescript' })
+    .end('done').build();
+  const created = await api.call<{ id: string }>('POST', '/workflows', { name, ir: document }, 201);
+  const id = created.body.id;
+  await goTo(page, `/workflows/${id}`);
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Inspector' });
+  await page.getByRole('button', { name: 'Edit hold' }).click();
+  await panel.getByLabel('Id', { exact: true }).fill('reserve');
+  await panel.getByLabel('Id', { exact: true }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Edit reserve' })).toBeVisible();
+  const publish = async (number: number) => {
+    await expect(page.getByTestId('save-state')).toContainText('Saved · revision');
+    await expect(page.getByTestId('validation-summary')).toContainText('0 problems');
+    const publishButton = page.getByRole('button', { name: 'Publish…' });
+    await expect(publishButton).toBeEnabled();
+    await publishButton.click();
+    await page.getByRole('dialog', { name: 'Publish workflow' }).getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByText(`Published version ${number}.`).first()).toBeVisible();
+  };
+  await publish(1);
+  const read = async () => (await api.call<{ ir: Record<string, Json> }>('GET', `/workflows/${id}`, undefined, 200)).body.ir;
+  const first = await read();
+  expect(first['nodes']).toMatchObject([{ cases: [{ target: 'reserve' }] }, { id: 'reserve' }, { artifactDigest: original }, { id: 'done' }]);
+  const seen = new Set<string>();
+  const worker = () => startWorker('order-pin-worker', {
+    'order.reserve': (_input, ctx) => {
+      seen.add(ctx.idempotencyKey);
+      return { n: 21 };
+    },
+  });
+  const initial = await worker();
+  await initial.stop();
+  const input = { accepted: true, n: 21 };
+  const a = await api.start(id, input);
+  await expect.poll(async () => (await api.graph(a)).nodes.find(n => n.id === 'reserve')?.status).toBe('READY');
+
+  await page.getByRole('button', { name: 'Edit calculate' }).click();
+  await panel.getByLabel('Script', { exact: true }).selectOption({ label: 'triple-it (typescript)' });
+  await panel.getByLabel('Built version').selectOption({ label: 'v1 · typescript' });
+  await expect(panel.getByLabel('Artifact', { exact: true })).toHaveValue(replacement);
+  await publish(2);
+  const second = await read();
+  expect(second['nodes']).toEqual(repinScript(first, 'calculate', original, replacement)['nodes']);
+  type Version = { versionNumber: number; versionId: string };
+  const versions = (await api.call<{ items: Version[] }>('GET', `/workflows/${id}/versions`, undefined, 200)).body.items;
+  expect(versions.map(v => v.versionNumber).sort((a, b) => a - b)).toEqual([1, 2]);
+  const b = await api.start(id, input);
+  const restarted = await worker();
+  try {
+    const ns = process.env['STUDIO_NAMESPACE_ID'];
+    expect(ns).toBeTruthy();
+    for (const [run, number, digest] of [[a, 1, original], [b, 2, replacement]] as const) {
+      await expect.poll(async () => (await api.run(run)).status, { timeout: 20_000 }).toBe('SUCCEEDED');
+      const completed = await api.call<{ versionId: string }>('GET', `/runs/${run}`, undefined, 200);
+      expect(completed.body.versionId).toBe(versions.find(v => v.versionNumber === number)!.versionId);
+      type Summary = { runId: string; artifactDigest: string; status: string; node: string };
+      const executions = await api.call<{ items: Summary[] }>('GET', `/namespaces/${ns}/script-executions?digest=${encodeURIComponent(digest)}`, undefined, 200);
+      expect(executions.body.items.filter(item => item.runId === run)).toMatchObject([
+        { artifactDigest: digest, status: 'SUCCEEDED', node: 'calculate' },
+      ]);
+    }
+    expect(seen.size).toBe(2);
+  } finally {
+    await restarted.stop();
+  }
 }
