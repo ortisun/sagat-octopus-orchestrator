@@ -168,9 +168,11 @@ repairs that need the owner's own hands are marked so in "What waits on the owne
 
 - **One number for every artifact**: the server, the chart, the six SDKs, the Studio, the
   OpenAPI and AsyncAPI documents. One tag `vX.Y.Z` and the Go module tag `sdks/go/vX.Y.Z`.
-  `develop` carries the last released number; the release branch raises it. Today the Rust SDK
-  says 0.3.0 and the others 0.2.0, and the scripts that check versions skip the Rust SDK, the
-  chart, the two API documents and the lake runner.
+  The release branch raises the version from the last released number on `develop`.
+  Run `bash scripts/release-version.sh --release` before cutting a tag. This checks
+  the distribution manifests, including the chart, both API documents and the lake
+  runner. The development check reports the Rust SDK and AsyncAPI at 0.3.0 while
+  the workspace is at 0.2.0. The release check rejects those differences.
 - **The protocol minor is its own counter**, taken when its contract merges. A reservation is
   not a promise, and a minor is never reused once a tagged build has spoken it. Every release
   states the minor the server serves and the minor each SDK offers.

@@ -721,3 +721,79 @@ python3 scripts/check-upgrade-boundary.py
 python3 -m unittest scripts.tests.test_migration_order scripts.tests.test_upgrade_boundary
 SAGAT_TEST_AS_RUNTIME_ROLE=1 RUST_TEST_THREADS=1 cargo test --offline --locked -p sagat-tests --test integration_platform_foundation -- applying_migrations_twice_is_a_no_op a_changed_migration_is_reported_before_the_order rollback_removes_everything_and_forward_restores_it
 ```
+
+## Pacotes e compatibilidade em 26 de dezembro
+
+Em `c5a3980b3`, `bash scripts/package-sdks.sh "$DESTINO_TEMPORARIO"`
+gerou pacotes locais e executou com sucesso um consumidor limpo por SDK.
+Os [13 hashes do ensaio](sdk-packages-2026-12-26.sha256) passaram em
+`shasum -a 256 -c SHA256SUMS` no diretório gerado. Incluem os pacotes,
+a procedência da biblioteca Rust e as notas. O ambiente .NET emitiu um
+aviso de verificação das cargas de trabalho. Seu consumidor passou.
+Não houve distribuição.
+
+O pacote Rust saiu com 0.3.0 e os outros cinco com 0.2.0. O contrato
+`contracts/events.asyncapi.yaml` também declara 0.3.0. Em `d55917439`,
+`bash scripts/release-version.sh --release` recusou exatamente essas duas
+diferenças, com código 1. A verificação de desenvolvimento informa as
+divergências e devolve 0.2.0. A numeração conjunta cabe ao corte da versão.
+
+No mesmo candidato de empacotamento, o comando
+`bash scripts/test-payload-classification-compat.sh` passou no teste
+`compat::actual_v0_1_0_processes_survive_the_additive_upgrade` em 10,74 s.
+O ensaio usou o servidor, o motor e o Studio extraídos de `v0.1.0`
+(`6ede1c784`), Chromium e PostgreSQL descartável. Ainda falta o aceite
+dos consumidores externos das referências de histórico.
+
+| Controle | Resultado local |
+|---|---|
+| `cargo audit --deny warnings` com `--file` nos quatro arquivos Cargo.lock do fluxo de entrega | Passaram o workspace, o SDK Rust, a conformidade e o consumidor com as exceções de `.cargo/audit.toml`. |
+| `npm audit --omit=dev --audit-level=moderate --json` | Nenhuma ocorrência reportada nas dependências de produção do frontend e do SDK TypeScript. |
+| `python3 scripts/check-protocol-against-release.py` com Buf 1.76.0 | Protocolo compatível com `v0.2.0`. |
+| `python3 scripts/check-offered-minor.py` | Oito constantes conferidas. A oferta continua em 1.6. |
+| `python3 scripts/check-released-scenarios.py` e `python3 scripts/check-release-notes.py` | Mudanças declaradas nos 174 arquivos verificados e notas em dia. |
+| `helm lint infra/helm -f infra/helm/examples/ha.yaml` | Um chart passou. O Helm recomenda um ícone. |
+
+Essas auditorias cobrem os arquivos indicados e as exceções do repositório.
+A distribuição final continua sujeita à [lista de segurança da entrega](../../../docs/project/roadmap.md#security-exit-checklist-of-every-release).
+
+## Recuperação e falhas em 26 de dezembro
+
+Em `ca1905025`, os testes de falha rodaram com o papel de execução.
+Passaram os seis casos de `fault_failover` e os cinco de
+`fault_scalability_ha`. Incluem perda de conexões com o PostgreSQL,
+falhas de workers, indisponibilidade do broker e réplicas de versões
+distintas. As verificações anteriores aceitavam uma reprodução com erro
+na promoção assíncrona e ignoravam alterações em campos do histórico.
+O relatório agora exige evidência completa e a comparação inclui as duas
+trilhas de auditoria.
+
+Em `b1d1ba965`, passaram os três testes de recuperação em PostgreSQL.
+O teste `recovery_requires_both_the_key_and_the_object` recusou outra chave
+e um arquivo ausente. Com a chave e o arquivo restaurado leu a entrada
+da primeira execução. O Clippy do alvo passou com avisos da dependência
+vendorizada `rskafka`. Os 45 testes Python de versão, relatório, ordem de
+migrações e atualização passaram. ShellCheck e actionlint passaram.
+
+```sh
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --offline --locked -p sagat-tests --test fault_failover --test fault_scalability_ha --no-fail-fast
+cargo test --offline --locked -p sagat-tests --test perf_scalability_ha -- dr::recovery_
+cargo clippy --offline --locked --no-deps -p sagat-tests --test perf_scalability_ha -- -D warnings
+python3 -m unittest scripts.tests.test_release_version scripts.tests.test_migration_order scripts.tests.test_drill scripts.tests.test_upgrade_boundary
+shellcheck infra/dr/drill.sh infra/dr/verify.sh
+actionlint .github/workflows/release.yml
+```
+
+Com PostgreSQL 18.7 em uma máquina, `bash infra/dr/drill.sh` em
+`b1d1ba965` verificou o manifesto do backup e restaurou 6.000 execuções
+e 25.996 eventos em 11,8 s. As 1.500 execuções posteriores ao ponto de
+restauração foram descartadas como previsto. O [relatório do ensaio](recovery-2026-12-26.md)
+separa a cópia e a promoção do tempo de verificar o histórico, as projeções,
+o segredo e o arquivo. As duas trilhas de auditoria coincidiram.
+
+A promoção síncrona levou 0,4 s e preservou 2.420 de 2.420 confirmações.
+A assíncrona levou 0,3 s e preservou 2.734 de 2.734 nessa rodada. Atraso de
+replicação pode causar perda assíncrona. O tempo de retomada das partições
+é uma parcela configurada no cálculo. O ensaio usa chave efêmera e
+armazenamento de arquivos local. Faltam a restauração de chaves sob
+custódia e a de objetos remotos na topologia de destino.
