@@ -6,6 +6,8 @@
 
 [Medições anteriores de contenção](#despacho-com-duas-réplicas) · `9744d9107`
 
+[Capacidades, editor e despacho](#capacidades-editor-e-despacho) · `c2cb27309`
+
 [Consolidação da base em 26 de dezembro](#consolidação-da-base-em-26-de-dezembro) · `f084bf46c`
 
 ## O que já funciona em conjunto
@@ -239,3 +241,155 @@ de migrações das notas de versão agora inclui as três migrações adicionais
 | `python3 scripts/check-migration-order.py --base origin/develop` | 117 migrações, última `20270221000000`, comparadas com `v0.1.0`, `v0.2.0` e a base |
 | `python3 -m unittest scripts.tests.test_migration_order` | 29 testes passaram |
 | `cd frontend && npm run check:api` | Tipos iguais ao contrato em `contracts/openapi.yaml` |
+
+## Capacidades, editor e despacho
+
+### Capacidades de publicação
+
+Em `0e06ed531`, `GET /v1/version` passou a informar `workflow.collection-operators` e
+`workflow.reset-reapply` quando a réplica aceita os respectivos campos na publicação. O primeiro
+nome segue a configuração do serviço de definições. O segundo segue o valor efetivo do leitor de
+documentos de workflow. A lista é comum aos tenants e não concede acesso. A resposta anterior
+omitia a lista e falhou no novo teste.
+
+Os três testes de contrato passaram, inclusive o acesso por dois tenants. Um teste de aplicação
+cobriu as quatro combinações dos dois ajustes. Em `6b8b78f40`, o leitor do Studio passou pelo
+cenário de acesso, falha de atualização com `503` e recuperação. O leitor considera as duas capacidades
+indisponíveis durante a falha. A ligação desse leitor aos controles da paleta e do inspetor continua aberta no item 12.
+
+```sh
+cargo test --locked -p sagat-tests --test contract_rest_workflow_studio capabilities
+cargo test --locked -p sagat-application --lib capabilities
+cargo check --locked -p sagat-control-plane
+```
+
+### Editor compartilhado
+
+Em `f986def35`, o teste `waits for a fresh draft, cancels a pending read on close and refuses the wrong origin`
+reteve a resposta e reproduziu a abertura de uma revisão anterior. A correção exige a leitura atual
+e confere o identificador e o namespace antes de iniciar o editor. O teste também confirmou o
+cancelamento ao fechar, a rejeição das duas origens erradas e a nova abertura com a revisão atual.
+A escolha de origem ao reabrir o workflow continua explícita. O item 16 ainda exige
+metadados de autoria persistentes com controle de acesso.
+
+No Studio, 260 testes de 20 arquivos passaram. O lint dos arquivos alterados, a comparação com o
+OpenAPI e a verificação de tipos do Studio e das jornadas passaram.
+
+```sh
+cd frontend/apps/studio
+npm run typecheck
+npm run check:api
+npm test -- --maxWorkers=2 WorkflowEditor.inspector WorkflowEditor.inline-script scripts/ src/api/capabilities.test.tsx src/api/endpoints.test.ts
+```
+
+A jornada US02 passou no Chromium em 20,2 segundos. O teste executou o código no ambiente
+isolado, copiou a versão no inspetor e mudou o resultado de 42 para 63. O nó manteve o artefato
+anterior até o usuário escolher a versão pronta. A leitura do workflow pela API confirmou o
+novo digest após a publicação. Não houve erros no navegador.
+
+```sh
+bash sdks/typescript/conformance/prepare.sh
+(cd frontend && npm run typecheck --workspace @sagat/e2e)
+SAGAT_STUDIO_GREP=US02 cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
+```
+
+### Rotação entre réplicas
+
+A primeira execução teve 24 sucessos, duas falhas e uma medição ignorada. Sob carga na máquina
+compartilhada, uma réplica precisou de três sondagens em vez de uma e a outra perdeu a rotação
+esperada na terceira rodada. Os testes deixavam a passagem do tempo entre chamadas ao PostgreSQL
+decidir se a contenção ainda valia.
+
+Em `a4b296427`, as barreiras continuam no banco real. Os casos de ordenação fixam o instante usado
+para registrar a contenção e decidir a rotação. A produção usa o relógio monotônico do sistema.
+O teste de fronteira confirma a rotação aos 999 ms e a expiração aos 1.000 ms. O prazo das
+concessões, a ordem sem disputa e os padrões de configuração permanecem iguais.
+
+Passaram os oito testes unitários e os quatro casos de integração direcionados. Na repetição dos
+dois grupos com o papel `sagat_app`, 26 testes passaram e um foi ignorado. A medição de 100 ms
+exige uma máquina ociosa e continua separada. Não houve nova medição de vazão.
+
+```sh
+cargo test --offline --locked -p sagat-application --lib worker::poll_order
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --offline --locked -p sagat-tests --test integration_claim_transition_efficiency -- work_budget window_order
+cargo fmt --all -- --check
+cargo clippy --offline --locked --no-deps -p sagat-application -p sagat-api-http -p sagat-control-plane --lib -- -D warnings
+```
+
+A formatação e o Clippy acima passaram. A primeira tentativa de `bash scripts/verify.sh --no-tests`
+parou com 16 GiB livres. Quando o espaço superou o mínimo de 20 GiB, passaram formatação,
+Clippy, arquitetura e documentos. Dos 346 testes dos scripts, houve 344 sucessos, uma falha
+na comparação com os cenários da versão anterior e um teste opcional de falha do Compose
+ignorado. A correção e sua verificação estão descritas abaixo. O conjunto completo de integração
+e a lista de release continuam pendentes.
+
+### Erros dentro de laços e coleções
+
+Antes de `c2cb27309`, a expressão inválida ficava sem caminho e a falta de retorno apontava para
+a lista de nós. Os dois casos falharam em `body_locations`. No Studio, três erros internos
+apareceram no nó principal de mesmo nome. O caminho do corpo agora tem prioridade sobre o
+identificador na seleção da tela principal. O painel conserva o caminho e o editor visual de
+corpos segue aberto no item 12.
+
+O teste `a_body_problem_is_placed_in_its_body_even_with_a_colliding_root_id` passou, junto com
+os demais casos do editor e da validação. Foram 180 testes em nove arquivos, com sobreposição
+com a bateria anterior. A verificação de tipos, o lint dos dois arquivos e a comparação com
+o OpenAPI passaram.
+
+```sh
+cd frontend/apps/studio
+npm test -- --maxWorkers=2 validationModel.test.ts WorkflowEditor ValidationPanel
+npm run typecheck
+npm run check:api
+```
+
+A aplicação passou nos três testes de localização, nos 50 do serviço e nos dois da resposta HTTP.
+Os 347 testes do conversor passaram, com uma medição de desempenho ignorada. O Clippy detectou
+o aumento do tamanho do erro. O escopo opcional agora usa um ponteiro e a nova execução passou.
+A integração com o papel `sagat_app` passou em 14 testes.
+
+```sh
+cargo test --offline --locked -p sagat-application --lib definitions
+cargo test --offline --locked -p sagat-application --test definition_service
+cargo test --offline --locked -p sagat-api-http --test collection_operator_errors
+cargo test --offline --locked -p sagat-infra-ir --no-fail-fast
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --offline --locked -p sagat-tests --test integration_workflow_primitives -- chain_handoff collection_operators_switch
+cargo clippy --offline --locked -p sagat-application -p sagat-infra-ir -p sagat-api-http -p sagat-tests --all-targets -- -D warnings
+```
+
+### Compatibilidade dos SDKs
+
+O verificador recusou três arquivos modificados dos cenários da versão 0.2.0. O cenário
+`builders` exigia uma rejeição nova e `classification` exigia a operação de troca de digest.
+Em `e7e582798`, os casos comuns voltaram aos arquivos de `07b7a9cc7`. O cenário separado `authoring-edits`
+mantém as duas verificações nos clientes atuais. O documento e o texto canônico esperados
+coincidem com os de `classification`. Nenhuma exceção de compatibilidade foi adicionada.
+
+`python3 -m unittest scripts.tests.test_released_scenarios` passou nos 14 casos, inclusive
+`test_the_repository_passes`. A comparação cobriu 174 arquivos de `v0.2.0`.
+
+O primeiro teste de comparação de documentos encontrou 140 documentos com 27 coleções, em vez
+de 139 com 27. Conferi a nova entrada e atualizei a contagem. O teste
+`every_earlier_document_still_decodes_and_encodes_byte_for_byte` passou sem excluir documentos.
+
+O registro de cenários passou. Na execução de 111,59 segundos, os seis SDKs passaram em
+`authoring-edits`, `builders` e `classification`. O primeiro e o último validam a construção
+local. Somente `builders` inclui a fase de servidor.
+
+```sh
+cargo test --offline --locked -p sagat-tests --test sdk_conformance every_scenario_declares_phases_with_reviewed_expected_documents
+SAGAT_SDK_SCENARIO=authoring-edits,builders,classification cargo test --offline --locked -p sagat-tests --test sdk_conformance -- --ignored --nocapture
+```
+
+O comando abaixo extraiu os SDKs de `v0.2.0` e os executou contra o servidor atual.
+Passaram os cenários `builders` e `classification` em TypeScript, Go, Python, C# e Java,
+em 41,87 segundos. A versão 0.2.0 ainda não incluía o SDK Rust. Esta amostra não cobre
+outros cenários da versão nem os consumidores externos de referências de histórico.
+
+```sh
+SAGAT_SDK_SCENARIO=builders,classification bash scripts/test-released-sdk-compat.sh v0.2.0
+```
+
+A bateria de scripts não foi repetida por inteiro após a correção. Foi repetido o módulo
+afetado, incluindo o teste que havia falhado. Continuam pendentes a medição em máquina
+ociosa, os demais cenários da versão anterior e os ensaios completos de atualização e reversão.
