@@ -14,30 +14,22 @@ export type ScheduleActionRecord = Schemas['ScheduleActionRecord'];
 export type ScheduleBackfill = Schemas['ScheduleBackfill'];
 /** The overlap policies of a schedule, and of a trigger or a backfill. */
 export type Overlap = Schemas['ScheduleOverlapPolicy'];
-/**
- * What `createSchedule` and `updateSchedule` take. The generated type leaves the spec a union of
- * unknowns and the input an empty object; the contract has them free documents the server validates.
- */
-export interface ScheduleWrite {
-  name: string;
+/** Generated defaults are required in TypeScript, but optional on the wire. */
+type ScheduleDefaults = 'versionPolicy' | 'businessIdConflictPolicy' | 'businessIdReusePolicy';
+type ActionFields = Omit<Schemas['ScheduleActionFields'], ScheduleDefaults> & Partial<Pick<Schemas['ScheduleActionFields'], ScheduleDefaults>>;
+/** The spec and input are free documents the server validates. */
+type ScheduleFields = Omit<Schemas['ScheduleBase'], 'spec' | 'policies' | 'paused'> & {
   spec: Record<string, unknown>;
   policies?: Record<string, unknown>;
-  action: {
-    workflowId: string;
-    versionPolicy?: 'ACTIVE' | 'PINNED';
-    versionId?: string;
-    input: Record<string, unknown>;
-    nominalTimeField?: string;
-    runTimeoutMs?: number;
-    /** Written with both policies, or not at all: absent means the runs have no business id. */
-    businessIdPrefix?: string;
-    businessIdConflictPolicy?: 'FAIL' | 'USE_EXISTING';
-    businessIdReusePolicy?: 'ALLOW_DUPLICATE' | 'ALLOW_DUPLICATE_FAILED_ONLY' | 'REJECT_DUPLICATE';
-  };
   paused?: boolean;
-  note?: string;
-  remainingActions?: number;
-}
+};
+export type ScheduleWrite = ScheduleFields & {
+  action: ActionFields & { input: Record<string, unknown>; keepInput?: never };
+};
+/** Only an update can reuse an input, and only from the revision the editor opened. */
+export type ScheduleUpdate = ScheduleFields & Pick<Schemas['ScheduleUpdate'], 'expectedRevision'> & {
+  action: ScheduleWrite['action'] | (ActionFields & Pick<Schemas['ScheduleRetainedAction'], 'keepInput'> & { input?: never });
+};
 /**
  * What `resetRun` takes. The generated type makes the fields that have a default required; the contract has them optional.
  */
@@ -120,7 +112,7 @@ export function endpoints(api: ApiClient) {
       api.get<ScheduleDescription>(path`/namespaces/${namespaceId}/schedules/${id}`, { query, signal }),
     createSchedule: (namespaceId: string, body: ScheduleWrite, key: string, signal?: AbortSignal) =>
       api.post<Schedule>(path`/namespaces/${namespaceId}/schedules`, { body, key, signal }),
-    updateSchedule: (namespaceId: string, id: string, body: ScheduleWrite & { expectedRevision: number }, key: string, signal?: AbortSignal) =>
+    updateSchedule: (namespaceId: string, id: string, body: ScheduleUpdate, key: string, signal?: AbortSignal) =>
       api.put<Schedule>(path`/namespaces/${namespaceId}/schedules/${id}`, { body, key, signal }),
     deleteSchedule: (namespaceId: string, id: string, expectedRevision: number, key: string, signal?: AbortSignal) =>
       api.delete<undefined>(path`/namespaces/${namespaceId}/schedules/${id}`, { query: { expectedRevision }, key, signal }),

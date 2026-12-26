@@ -120,9 +120,24 @@ What follows from it, each as measured or as an extrapolation that nobody measur
 
 ## 5. The input
 
-The input of a schedule is charged content. An ordinary read **never returns it**: it gives its SHA-256 digest only, a change must send it whole, and the Studio asks for it again on every edit.
+Schedule input counts as charged content. An ordinary read can show its SHA-256
+digest and never returns the input itself. Studio preserves the input by default
+when you edit timing or policies. To replace it, select the replacement option and enter the
+whole JSON object. Entering `{}` deliberately clears the input. Changing the workflow,
+version selection or nominal time field requires a replacement. For a pinned schedule,
+Studio keeps the workflow and its pinned version together. Use the API to change both.
 
-Its values come out through one route, `POST /namespaces/{namespaceId}/schedules/{scheduleId}/input-disclosures`, which needs `schedule:read` and applies the audiences of feature 016 to the input as `POST /runs/{runId}/payload-disclosures` does to a run's: `public` values to every reader, `internal` ones with `payload:read-internal`, `pii` ones only when the request says `{"reveal": ["pii"]}` and the caller has the namespace's reveal grant (otherwise `403` `PII_REVEAL_NOT_GRANTED`), and `secret` ones never. The classification is that of the input schema of the version the schedule would start now: the version it pins, or the workflow's active one. A workflow with no schema to classify by gives its structure to a caller with `run:payload:inspect` and nothing to the others. Every answer is `private, no-store`, and the read is on record before the values leave: `schedule.input_disclosed` for what an internal reader or an inspector got (the same read made again within five minutes is one record), and `payload.pii_revealed` for each reveal of personal data (never collapsed). A reader who sees only public values leaves no record. Look at the trail with `GET /audit?action=schedule.input_disclosed`.
+For API updates send `action.keepInput: true` instead of `action.input` to retain the
+input of `expectedRevision`. On a revision conflict, reopen the schedule before editing.
+Upgrade the API before Studio. If an older API rejects preservation, do not retry
+with an empty input.
+
+The six typed SDKs currently send a replacement on update. In Go, Java and C#, a
+missing or null input can become `{}` on the wire. To keep a hidden input, use Studio
+or the REST update above. The CLI also accepts the update document with
+`action.keepInput` and adds the revision you specify.
+
+Input values come out through one route, `POST /namespaces/{namespaceId}/schedules/{scheduleId}/input-disclosures`, which needs `schedule:read` and applies the audiences of feature 016 to the input as `POST /runs/{runId}/payload-disclosures` does to a run's: `public` values to every reader, `internal` ones with `payload:read-internal`, `pii` ones only when the request says `{"reveal": ["pii"]}` and the caller has the namespace's reveal grant (otherwise `403` `PII_REVEAL_NOT_GRANTED`), and `secret` ones never. The classification is that of the input schema of the version the schedule would start now: the version it pins, or the workflow's active one. A workflow with no schema to classify by gives its structure to a caller with `run:payload:inspect` and nothing to the others. Every answer is `private, no-store`, and the read is on record before the values leave: `schedule.input_disclosed` for what an internal reader or an inspector got (the same read made again within five minutes is one record), and `payload.pii_revealed` for each reveal of personal data (never collapsed). A reader who sees only public values leaves no record. Look at the trail with `GET /audit?action=schedule.input_disclosed`.
 
 ## 6. Schedules of cron triggers, and the handover
 

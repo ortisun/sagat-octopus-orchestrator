@@ -3015,7 +3015,9 @@ export interface paths {
         get: operations["getSchedule"];
         /**
          * Replace the spec, the policies and the action as a new revision
-         * @description Needs `schedule:write` and `run:start`; the caller becomes `authorizedBy`. `expectedRevision` is required: a stale one is `409` with `details.reason` `REVISION_CONFLICT` and `details.currentRevision`. A schedule a cron trigger owns is `409` `SCHEDULE_TRIGGER_OWNED`. The input is always sent whole. The next time is the first one strictly after the update.
+         * @description Needs `schedule:write` and `run:start`; the caller becomes `authorizedBy`. `expectedRevision` is required: a stale one is `409` with `details.reason` `REVISION_CONFLICT` and `details.currentRevision`. A schedule a cron trigger owns is `409` `SCHEDULE_TRIGGER_OWNED`. Send either the full `action.input` or `action.keepInput: true`.
+         *     Reuse requires the same workflow, version selection and nominal time field as `expectedRevision`.
+         *     A replacement of `{}` explicitly clears the input. The next time is the first one strictly after the update.
          */
         put: operations["updateSchedule"];
         post?: never;
@@ -6541,7 +6543,7 @@ export interface components {
              */
             bufferLimit: number;
         };
-        ScheduleAction: {
+        ScheduleActionFields: {
             /** Format: uuid */
             workflowId: string;
             /**
@@ -6554,8 +6556,6 @@ export interface components {
              * @description Required with PINNED, refused otherwise.
              */
             versionId?: string;
-            /** @description The input of every run, at most 64 KiB; never returned. */
-            input: Record<string, never>;
             /** @description A top-level input property set to the nominal time of the action (RFC 3339, UTC). */
             nominalTimeField?: string;
             runTimeoutMs?: number;
@@ -6574,18 +6574,32 @@ export interface components {
              */
             businessIdReusePolicy: "ALLOW_DUPLICATE" | "ALLOW_DUPLICATE_FAILED_ONLY" | "REJECT_DUPLICATE";
         };
-        ScheduleFields: {
+        ScheduleAction: components["schemas"]["ScheduleActionFields"] & {
+            /** @description The input of every run, at most 64 KiB; never returned. */
+            input: Record<string, never>;
+        };
+        ScheduleRetainedAction: components["schemas"]["ScheduleActionFields"] & {
+            /**
+             * @description Reuse the stored input of the expected revision without returning its contents.
+             * @constant
+             */
+            keepInput: true;
+        };
+        ScheduleBase: {
             name: string;
             spec: components["schemas"]["ScheduleSpec"];
             policies?: components["schemas"]["SchedulePolicies"];
-            action: components["schemas"]["ScheduleAction"];
             /** @default false */
             paused: boolean;
             note?: string;
             remainingActions?: number;
         };
+        ScheduleFields: components["schemas"]["ScheduleBase"] & {
+            action: components["schemas"]["ScheduleAction"];
+        };
         ScheduleWrite: components["schemas"]["ScheduleFields"];
-        ScheduleUpdate: components["schemas"]["ScheduleFields"] & {
+        ScheduleUpdate: components["schemas"]["ScheduleBase"] & {
+            action: components["schemas"]["ScheduleAction"] | components["schemas"]["ScheduleRetainedAction"];
             expectedRevision: number;
         };
         ScheduleTriggerRequest: {

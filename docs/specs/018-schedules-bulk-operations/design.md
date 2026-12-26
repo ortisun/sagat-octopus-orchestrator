@@ -11,6 +11,18 @@ summary: "How feature 018 is built, schedules and bulk run operations: the parts
 
 Status: Approved 2026-10-29 — in implementation (see `tasks.md` for what is ticked).
 
+## Retaining schedule input on update
+
+Under Requirement 018-014, `keepInput` is an update instruction. Never persist it in the target.
+After authorisation and the revision check, resolve the input only from the current schedule
+and tenant. Reject a changed workflow, version policy, pinned version or nominal time field.
+Reuse the existing payload bytes and validate them as at write time. Keep stored values out of
+errors and responses. A refusal due to the generated nominal time still identifies
+`/action/nominalTimeField` under Requirement 043-006. Other input mismatches on reuse
+return only the input root and the generic rule. The existing transaction checks the head revision under lock before
+writing the immutable revision and audit record. A concurrent update still causes a conflict.
+A client must never substitute an empty object when an older server refuses the instruction.
+
 ## Summary
 
 Add four capabilities on top of the existing run engine, each as a short, keyed, one-transaction

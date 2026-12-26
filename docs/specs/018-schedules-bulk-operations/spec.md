@@ -324,6 +324,11 @@ engines; assert one run per tick, the 004 input document and key; pause and trig
 - **Requirement 018-014 — Revisions, update, delete.** Updates create immutable revisions; an action uses the
   revision it was decided under; after an update the next time is the first after the update. Delete
   tombstones the schedule, records buffered actions `DROPPED_DELETED`, leaves runs untouched, frees the name.
+  On update, send either a complete `action.input` or `action.keepInput: true` to reuse the input
+  of `expectedRevision`. Reuse requires the same workflow, version selection and nominal time field.
+  Check the stored input against the target again. A schema mismatch on retained input reports
+  only `/action/input` and rule `other` to protect hidden fields. Creation still requires
+  an input object. Studio keeps the input by default and requires an explicit choice to replace it.
 - **Requirement 018-015 — Schedule authority.** A schedule records `authorizedBy` (last creator, updater or
   resumer). Every action MUST check that subject's current `run:start` (and 017 database authority
   where needed); otherwise record `AUTHORITY_REVOKED`, pause with a system note and audit.

@@ -87,13 +87,10 @@ function Edit({ id }: { id: string }) {
       </section>
     );
   }
-  return <Editor initial={editable.draft} existing={{ id, revision: schedule.revision, name: schedule.name }} nextNominalTime={schedule.nextActions[0]?.nominalTime} />;
+  return <Editor initial={editable.draft} nextNominalTime={schedule.nextActions[0]?.nominalTime} />;
 }
 
-function Editor({ initial, existing: opened, nextNominalTime }: { initial: Draft; existing?: { id: string; revision: number; name: string }; nextNominalTime?: string | undefined }) {
-  // The revision the person opened the schedule at is the one every save asks at: a copy that were read again under them (by a refresh
-  // of the query it came from) would turn a refusal into an acceptance of somebody else's change.
-  const [existing] = useState(opened);
+function Editor({ initial, nextNominalTime }: { initial: Draft; nextNominalTime?: string | undefined }) {
   const { ep } = useApp();
   const namespace = useNamespaceId();
   const queries = useQueryClient();
@@ -101,13 +98,14 @@ function Editor({ initial, existing: opened, nextNominalTime }: { initial: Draft
   const announce = useAnnounce();
   const workflows = useWorkflowIndex();
   const [draft, setDraft] = useState<Draft>(initial);
+  const existing = draft.original;
   const [problem, setProblem] = useState<string>();
   // The clock of the example id is read once: it does not move under the person while they type.
   const [openedAt] = useState(() => new Date());
   // The prefix the last request carried: a refusal of the platform is about that text, so it goes when the text changes.
   const [sentPrefix, setSentPrefix] = useState<string>();
   const request = requestOf(draft);
-  const command = useCommand(JSON.stringify([existing?.id ?? null, existing?.revision ?? null, 'body' in request ? request.body : null]));
+  const command = useCommand(JSON.stringify([existing?.scheduleId ?? null, 'body' in request ? request.body : null]));
   const set = <K extends keyof Draft>(field: K, value: Draft[K]) => setDraft((last) => ({ ...last, [field]: value }));
 
   const choices = (workflows.data?.list ?? []).filter((workflow) => workflow.activeVersion || workflow.id === draft.workflowId);
@@ -126,12 +124,11 @@ function Editor({ initial, existing: opened, nextNominalTime }: { initial: Draft
     setProblem(undefined);
     setSentPrefix(prefix);
     const namespaceId = namespace.id;
-    const body = request.body;
     command.send(
       (key, signal) =>
-        existing
-          ? ep.updateSchedule(namespaceId, existing.id, { ...body, expectedRevision: existing.revision }, key, signal)
-          : ep.createSchedule(namespaceId, body, key, signal),
+        'scheduleId' in request
+          ? ep.updateSchedule(namespaceId, request.scheduleId, request.body, key, signal)
+          : ep.createSchedule(namespaceId, request.body, key, signal),
       async (saved) => {
         announce(existing ? 'The schedule was saved.' : 'The schedule was created.');
         await queries.invalidateQueries({ queryKey: ['schedules', namespaceId] });
@@ -147,7 +144,7 @@ function Editor({ initial, existing: opened, nextNominalTime }: { initial: Draft
   // moments ago and would still show the old one, so what it holds is marked out of date and read again when it is shown. Only that
   // key, and only marked (`exact`, `refetchType: 'none'`): the key of this form (`[..., 'form']`, a prefix match would reach it) is a
   // copy that is never read again under the person, so that saving again is refused again until they have looked.
-  const scheduleId = existing?.id;
+  const scheduleId = existing?.scheduleId;
   const namespaceId = namespace.id;
   useEffect(() => {
     if (conflict && scheduleId !== undefined && namespaceId !== undefined) {
@@ -157,15 +154,15 @@ function Editor({ initial, existing: opened, nextNominalTime }: { initial: Draft
   return (
     <section aria-labelledby="schedule-form-title">
       <p>
-        <Link to={existing ? `/schedules/${existing.id}` : '/schedules'}>{existing ? 'Back to the schedule' : 'All schedules'}</Link>
+        <Link to={existing ? `/schedules/${existing.scheduleId}` : '/schedules'}>{existing ? 'Back to the schedule' : 'All schedules'}</Link>
       </p>
       <h1 id="schedule-form-title">{existing ? `Edit ${existing.name}` : 'New schedule'}</h1>
       <form onSubmit={submit} noValidate>
         <Field label="Name" hint="1 to 128 characters; unique among the schedules of the namespace.">
           <input type="text" autoComplete="off" value={draft.name} onChange={(event) => set('name', event.target.value)} />
         </Field>
-        <Field label="Workflow" hint={pinned ? 'The schedule is pinned to one version, which this form keeps.' : 'The runs start its active version. Only workflows with a published version are offered.'}>
-          <select value={draft.workflowId} onChange={(event) => set('workflowId', event.target.value)}>
+        <Field label="Workflow" hint={pinned ? 'This schedule is pinned to one version. Use the API to change its workflow and version together.' : 'The runs start its active version. Only workflows with a published version are offered.'}>
+          <select disabled={pinned} value={draft.workflowId} onChange={(event) => set('workflowId', event.target.value)}>
             <option value="">Choose a workflow</option>
             {draft.workflowId !== '' && !known ? <option value={draft.workflowId}>{shortId(draft.workflowId)}</option> : null}
             {choices.map((workflow) => (
@@ -175,9 +172,22 @@ function Editor({ initial, existing: opened, nextNominalTime }: { initial: Draft
             ))}
           </select>
         </Field>
-        <Field label="Input" hint={existing ? 'A JSON object, at most 64 KiB. The platform never returns the input of a schedule, so write it again: what you save replaces it.' : 'A JSON object, at most 64 KiB, given to every run.'}>
-          <textarea rows={5} spellCheck={false} autoComplete="off" value={draft.input} onChange={(event) => set('input', event.target.value)} />
-        </Field>
+        {existing ? (
+          <p>
+            <label>
+              <input type="checkbox" checked={draft.input !== undefined} onChange={(event) => {
+                set('input', event.target.checked ? '' : undefined);
+                setProblem(undefined);
+              }} /> Replace saved input
+            </label>
+            <span className="hint"> Leave unchecked to keep the current input without displaying it.</span>
+          </p>
+        ) : null}
+        {draft.input !== undefined ? (
+          <Field label="Input" hint={existing ? 'Enter the complete new JSON object, up to 64 KiB. Enter {} to clear the saved input.' : 'A JSON object, at most 64 KiB, given to every run.'}>
+            <textarea rows={5} spellCheck={false} autoComplete="off" value={draft.input} onChange={(event) => set('input', event.target.value)} />
+          </Field>
+        ) : null}
 
         <Field
           label="Business id prefix"

@@ -6,7 +6,9 @@ use sagat_application::definitions::InputValidationMode;
 use sagat_application::error::AppError;
 use sagat_application::identity::RequestContext;
 use sagat_application::schedule_firing::{Fired, TriggerRequest};
-use sagat_application::schedules::{BackfillRequest, BackfillState, DueBackfill, ScheduleState};
+use sagat_application::schedules::{
+    BackfillRequest, BackfillState, DueBackfill, ScheduleState, ScheduleWrite,
+};
 use serde_json::{Value, json};
 use time::Duration;
 
@@ -65,6 +67,117 @@ async fn row_14_a_write_whose_input_the_target_refuses_is_refused_under_action_i
     f.try_create(write)
         .await
         .expect("a matching input is stored");
+}
+
+fn retain_input(write: ScheduleWrite) -> ScheduleWrite<Option<Value>> {
+    ScheduleWrite {
+        input: None::<Value>,
+        name: write.name,
+        spec: write.spec,
+        policies: write.policies,
+        target: write.target,
+        paused: write.paused,
+        note: write.note,
+        remaining_actions: write.remaining_actions,
+    }
+}
+
+#[tokio::test]
+async fn keep_input_moves_the_next_automatic_run_without_changing_its_payload() {
+    let f = fixture().await;
+    let mut original = f.write_of("retained-time", &hourly(), &json!({}), None);
+    original.input = json!({"order": {"lines": [1, 2, 3]}});
+    let schedule = f.try_create(original).await.expect("schedule");
+    let changed = f.write_of(
+        "retained-time",
+        &json!({"intervals": [{"everyMs": 7_200_000}]}),
+        &json!({}),
+        None,
+    );
+    let updated = f
+        .service
+        .update(
+            &f.w.admin,
+            schedule.id,
+            retain_input(changed),
+            schedule.revision,
+            &RequestContext::default(),
+        )
+        .await
+        .expect("time change");
+    f.clock.advance(Duration::hours(1));
+    assert_eq!(f.fire(&updated).await, Fired::Idle);
+    f.clock.advance(Duration::hours(1));
+    assert_eq!(f.fire(&updated).await, Fired::Acted);
+    assert_eq!(f.fire(&updated).await, Fired::Idle);
+    let runs = f.runs(&updated).await;
+    assert_eq!(runs.len(), 1);
+    let digest: Vec<u8> =
+        sqlx::query_scalar("SELECT input_digest FROM runs WHERE id = $1 AND tenant_id = $2")
+            .bind(runs[0])
+            .bind(schedule.tenant_id.as_uuid())
+            .fetch_one(&f.w.db.pool)
+            .await
+            .expect("run input");
+    assert_eq!(
+        digest.as_slice(),
+        schedule.input_digest.expect("original input").as_slice()
+    );
+}
+
+async fn refused_reuse(schema: Value) -> AppError {
+    let f = fixture().await;
+    let (workflow, _) = f.w.publish(flow("retained-check")).await;
+    let mut write = f.write_of(
+        "retained-check",
+        &hourly(),
+        &json!({}),
+        Some(json!({"workflowId": workflow.to_string(), "nominalTimeField": "at"})),
+    );
+    write.input = json!({"orderId": 5});
+    let schedule = f.try_create(write.clone()).await.expect("schedule");
+    f.w.publish_new_version(workflow, with_schema(flow("retained-check"), schema))
+        .await;
+    let keep = retain_input(write);
+    let refused = f
+        .service
+        .update(
+            &f.w.admin,
+            schedule.id,
+            keep,
+            schedule.revision,
+            &RequestContext::default(),
+        )
+        .await
+        .expect_err("the active version now rejects this input");
+    assert_eq!(f.read(&schedule).await.revision, schedule.revision);
+    refused
+}
+
+#[tokio::test]
+async fn keep_input_rechecks_the_active_schema_without_disclosing_stored_fields() {
+    let mut schema = order_schema();
+    schema["properties"]["at"] = json!({"type": "string"});
+    assert_eq!(
+        refused_reuse(schema).await,
+        AppError::InvalidRunInput {
+            reason: "SCHEDULE_INPUT_INVALID",
+            field: Some("/action/input".to_owned()),
+            rule: Some("other"),
+        }
+    );
+}
+
+#[tokio::test]
+async fn keep_input_still_identifies_an_invalid_generated_nominal_time() {
+    let schema = json!({"type":"object","properties":{"at":{"type":"integer"}}});
+    assert_eq!(
+        refused_reuse(schema).await,
+        AppError::InvalidSchedule {
+            reason: "NOMINAL_TIME_FIELD_INVALID",
+            field: Some("/action/nominalTimeField".to_owned()),
+        }
+    );
 }
 
 /// Row 14: `nominalTimeField` must be a declared top-level string property of a version with an `inputSchema`, and a

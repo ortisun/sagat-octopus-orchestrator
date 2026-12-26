@@ -12,7 +12,7 @@ use crate::schedule_firing::{ScheduleFiring, ScheduledStarts, TriggerRequest};
 use crate::schedules::{
     ActionCursor, ActionView, BackfillRecord, BackfillRequest, ScheduleCalendar,
     ScheduleDescription, ScheduleDocument, ScheduleFilter, ScheduleFuture, ScheduleRecord,
-    ScheduleService, ScheduleStore, ScheduleUseCase, decode_document,
+    ScheduleService, ScheduleStore, ScheduleUseCase, decode_document, decode_update,
 };
 use uuid::Uuid;
 
@@ -109,7 +109,7 @@ where
         ctx: &'a RequestContext,
     ) -> ScheduleFuture<'a, ScheduleRecord> {
         Box::pin(async move {
-            let write = decode_document(document, self.service.ceilings())?;
+            let write = decode_update(document, self.service.ceilings())?;
             self.service
                 .update(principal, id, write, expected_revision, ctx)
                 .await

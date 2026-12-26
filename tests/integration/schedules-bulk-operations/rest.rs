@@ -185,6 +185,118 @@ async fn the_input_of_the_runs_is_never_returned() {
 }
 
 #[tokio::test]
+async fn keep_input_preserves_the_pinned_action_and_delivers_the_original_input_on_trigger() {
+    use time::OffsetDateTime;
+    use time::format_description::well_known::Rfc3339;
+
+    let r = rig().await;
+    let (status, workflow) =
+        r.p.rest(Method::GET, &format!("/workflows/{}", r.workflow), None)
+            .await;
+    assert_eq!(status, 200);
+    let version = workflow["activeVersion"]["versionId"]
+        .as_str()
+        .expect("published version");
+    let mut doc = with_action(
+        &r.workflow,
+        "retained",
+        json!({
+            "versionPolicy": "PINNED", "versionId": version, "nominalTimeField": "scheduledFor",
+            "input": {"report": {"region": "private-region", "pages": [1, 3]}}
+        }),
+    );
+    let (status, created) = r.p.rest(Method::POST, &r.schedules(), Some(&doc)).await;
+    assert_eq!(status, 201, "{created}");
+    let path = r.schedule(&Rig::id(&created));
+    let mut original = doc["action"]
+        .as_object_mut()
+        .expect("action")
+        .remove("input")
+        .expect("input");
+    doc["action"]["keepInput"] = json!(true);
+    doc["expectedRevision"] = json!(1);
+    doc["spec"]["intervals"][0]["everyMs"] = json!(7_200_000);
+    let (status, updated) = r.p.rest(Method::PUT, &path, Some(&doc)).await;
+    assert_eq!(status, 200, "{updated}");
+    assert_eq!(updated["revision"], 2);
+    assert_eq!(updated["spec"]["intervals"][0]["everyMs"], 7_200_000);
+    assert_eq!(updated["action"], created["action"]);
+    let (status, stale) = r.p.rest(Method::PUT, &path, Some(&doc)).await;
+    assert_eq!(status, 409, "{stale}");
+    assert_eq!(reason(&stale), "REVISION_CONFLICT");
+    assert_eq!(stale["details"]["currentRevision"], 2);
+
+    let (status, described) = r.p.rest(Method::GET, &path, None).await;
+    assert_eq!(status, 200);
+    assert_eq!(described["action"], created["action"]);
+    let (status, fired) =
+        r.p.rest(Method::POST, &format!("{path}/trigger"), None)
+            .await;
+    assert_eq!(status, 202, "{fired}");
+    assert_eq!(fired["outcome"], "STARTED");
+    assert_eq!(fired["revision"], 2);
+    for response in [&created, &updated, &stale, &described, &fired] {
+        assert!(response["action"].get("input").is_none());
+        assert!(response["action"].get("keepInput").is_none());
+        assert!(!response.to_string().contains("private-region"));
+    }
+
+    let mut worker = r.p.worker("schedule-worker").await;
+    worker.register(&["act.a"]).await;
+    let task = worker.one_task().await;
+    assert_eq!(fired["runId"], task.run_id);
+    let context: Value = serde_json::from_str(&task.input_json).expect("worker input");
+    let nominal = OffsetDateTime::parse(
+        fired["nominalTime"].as_str().expect("nominal time"),
+        &Rfc3339,
+    )
+    .expect("RFC 3339")
+    .replace_nanosecond(0)
+    .expect("whole second");
+    original["scheduledFor"] = json!(nominal.format(&Rfc3339).expect("UTC time"));
+    assert_eq!(context["input"], original);
+}
+
+#[tokio::test]
+async fn keep_input_requires_an_update_without_an_input_and_the_same_target() {
+    let r = rig().await;
+    let mut doc = body(&r.workflow, "original");
+    doc["action"] = json!({"workflowId": r.workflow, "keepInput": true});
+    let (status, refused) = r.p.rest(Method::POST, &r.schedules(), Some(&doc)).await;
+    assert_eq!(status, 422, "{refused}");
+    assert_eq!(refused["code"], "VALIDATION_FAILED");
+    let created = r.create("original").await;
+    let path = r.schedule(&Rig::id(&created));
+    let other = r.p.publish("other", &chain_ir("other")).await;
+    let (status, workflow) =
+        r.p.rest(Method::GET, &format!("/workflows/{}", r.workflow), None)
+            .await;
+    assert_eq!(status, 200);
+    let version = workflow["activeVersion"]["versionId"]
+        .as_str()
+        .expect("published version");
+    doc["expectedRevision"] = json!(1);
+    for action in [
+        json!({"workflowId": r.workflow, "input": {}, "keepInput": true}),
+        json!({"workflowId": r.workflow, "keepInput": false}),
+        json!({"workflowId": r.workflow}),
+        json!({"workflowId": other, "keepInput": true}),
+        json!({"workflowId": r.workflow, "keepInput": true, "nominalTimeField": "at"}),
+        json!({"workflowId": r.workflow, "keepInput": true, "versionPolicy": "PINNED", "versionId": version}),
+    ] {
+        doc["action"] = action;
+        let (status, refused) = r.p.rest(Method::PUT, &path, Some(&doc)).await;
+        assert_eq!(status, 422, "{doc} -> {refused}");
+        assert_eq!(refused["code"], "VALIDATION_FAILED");
+        assert!(!refused.to_string().contains("hunter2"));
+    }
+    let (status, current) = r.p.rest(Method::GET, &path, None).await;
+    assert_eq!(status, 200);
+    assert_eq!(current["revision"], 1);
+    assert_eq!(current["action"], created["action"]);
+}
+
+#[tokio::test]
 async fn a_schedule_that_cannot_be_accepted_says_why_and_where() {
     let r = rig().await;
     for (spec, expected_reason, field) in [
