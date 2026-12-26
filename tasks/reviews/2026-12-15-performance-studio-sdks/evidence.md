@@ -12,6 +12,8 @@
 
 [Corpos, scripts e versões no Studio](#corpos-scripts-e-versões-no-studio) · 26/12/2026
 
+[Edição e operações nos SDKs](#operações-e-edição-de-etapas-nos-seis-sdks) · [Medições de transições](#medição-de-transições-no-candidato-cf7343b23) · [Sondagens por concessão](#sondagens-por-concessão)
+
 ## O que já funciona em conjunto
 
 Uma pessoa pode criar um script no inspetor de um nó, abrir um rascunho compartilhado ou copiar uma versão pronta para outro script. O editor carrega Monaco sob demanda, salva o rascunho e usa o runner isolado para executar o teste. Escolher uma versão pronta ou usar **Use this version** troca o digest do nó. Editar o rascunho ou fechar o editor conserva o vínculo anterior. A criação de uma cópia preserva os limites e a política de rede da versão de origem. O servidor continua verificando o acesso e as cotas.
@@ -593,3 +595,55 @@ e do cálculo passou, seguida dos cinco testes do cálculo e do piloto. O
 timeout foram simulados nos testes locais. A execução no GitHub exige que o
 workflow chegue à branch padrão e seja disparado sobre `develop`. Não há
 limiar calibrado nem bloqueio automático de pull requests.
+
+## Sondagens por concessão
+
+Em `7e425d14a`, a segunda busca da nova tentativa da mesma sessão pode
+pular as execuções já sondadas sem progresso. Antes, duas passagens de
+oito voltavam às mesmas 16 execuções bloqueadas. O teste
+`a_retry_reaches_the_ready_run_behind_two_contended_walks` recebeu zero
+tarefas e passou a obter a 17ª com todos os locks mantidos.
+`a_bounded_spread_poll_refetches_in_its_own_turn` confirmou a ordem da
+segunda busca. O histórico é local, limitado e descartável. Esta prova
+cobre o caso reproduzido. Não garante progresso sob toda carga possível.
+
+Passaram 11 testes unitários do motor, 28 de integração com o papel
+`sagat_app` e 10 da medição, além do Clippy nos alvos alterados.
+O teste de latência de 100 ms exige máquina ociosa e ficou de fora.
+
+```sh
+cargo test --locked --offline -p sagat-application --lib -- worker::poll_order worker::claim_counters
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --offline --locked -p sagat-tests --test integration_claim_transition_efficiency -- window_order work_budget
+cargo test --locked --offline -p sagat-tests --test perf_scalability_ha -- dispatch:: transition_oracle_tests::
+cargo clippy --locked --offline --no-deps -p sagat-application --lib -p sagat-tests --test integration_claim_transition_efficiency --test perf_scalability_ha -- -D warnings
+```
+
+Em `5169cc4c9`, quatro consumidores em duas réplicas pediram lotes de
+até 16 tarefas. Cada execução tinha uma atividade. A carga oferecida foi
+de 12 inícios por segundo por dois segundos, em um único tenant. O teste
+contou os comandos do PostgreSQL, inclusive comandos aninhados, inícios,
+conclusões e comunicação com o registro de réplicas. Cada linha usa um
+banco descartável. As três concluíram 24 execuções e conferiram as
+concessões, o histórico, a projeção e a reconstrução de cada execução.
+
+| Resultado bruto | Aceitas nos 2 s | Concluídas nos 2 s | Sondagens por concessão | Comandos por concessão | Até a última conclusão |
+|---|---:|---:|---:|---:|---:|
+| [Padrão](dispatch-baseline-2026-12-26.json) | 5 | 0 | 59 / 24 | 4.707 / 24 | 8,659 s |
+| [Limite de oito](dispatch-bound-2026-12-26.json) | 10 | 1 | 77 / 24 | 4.731 / 24 | 5,525 s |
+| [Rotação](dispatch-spread-2026-12-26.json) | 4 | 0 | 56 / 24 | 4.689 / 24 | 8,340 s |
+
+A rotação atuou quatro vezes. O limite não foi atingido. A máquina de 16
+núcleos lógicos tinha carga média de um minuto entre 78,18 e 87,87. O
+processo usou o perfil de desenvolvimento e nenhuma rodada acompanhou as
+chegadas. Estes resultados validam a coleta. Não estimam ganho nem
+autorizam ativação. Faltam medir a taxa sustentada de três minutos e
+repetir a 80% dela com dois e oito consumidores por réplica no ambiente
+definido em 052.
+
+```sh
+samples="$(mktemp -d)"
+for mode in baseline bound spread
+do
+  SAGAT_PERF_TRANSITION_MODE=open SAGAT_PERF_DISPATCH="$mode" SAGAT_PERF_START_RATE=12 SAGAT_PERF_TRANSITION_SECONDS=2 SAGAT_PERF_POLLERS_PER_REPLICA=2 SAGAT_PERF_TRANSITION_JSON="$samples/$mode.json" cargo test --offline --locked -p sagat-tests --test perf_scalability_ha -- --ignored --nocapture --exact step_transitions_per_second
+done
+```

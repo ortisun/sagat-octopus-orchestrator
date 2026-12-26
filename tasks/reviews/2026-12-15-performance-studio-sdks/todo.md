@@ -4,7 +4,7 @@
 
 Esta lista registra a campanha de implementação. Os números abaixo indicam a ordem local e não reservam identificadores oficiais. Antes de implementar, reconciliar o desenho e as tarefas da feature, escrever o contrato e observar o teste falhar pelo motivo esperado. Cada item termina com comando, resultado e commit anexados à tarefa oficial. Desdobrar uma tarefa por SDK, tipo de nó ou migração quando aplicável.
 
-## Situação do candidato 0161d7575 · 26/12/2026 · 15 de 28 itens verificados
+## Situação do candidato 5169cc4c9 · 26/12/2026 · 15 de 28 itens verificados
 
 Leia o [registro de execução](evidence.md) para conferir testes, commits e limites. Os itens assinalados têm evidência no candidato. Os demais podem conter partes implementadas.
 
@@ -15,7 +15,7 @@ Leia o [registro de execução](evidence.md) para conferir testes, commits e lim
 | 8–12 | Os quatro exemplos dos SDKs preservam campos desconhecidos e ordem. Os seis SDKs recusam ciclos indiretos e isolam os documentos. O Studio cobre o registro do schema, as permissões e capacidades, os corpos e as operações de estado. Switch, aprovação, coleção, dois laços e continuação foram publicados pelo Chromium. [Evidência das tarefas 050-7, 050-8, 050-15 e 050-16](../../../docs/specs/050-studio-catch-up/design.md). |
 | 13–18 | A seleção respeita a paginação, o namespace, a revogação e a origem autorizada. A cópia foi editada, testada, publicada e aplicada no nó. A nova sessão recuperou a versão escolhida. O descarte após recusa liberou o modelo e a consulta. As falhas cobrem resposta perdida, timeout, ausência de imagem, queda do runner e compilação recusada. [Resultados e três rodadas com mil nós](evidence.md#corpos-scripts-e-versões-no-studio). |
 | 19–22 | A troca local de digest e os cenários operacionais passaram nos seis SDKs. Construção e classificação passaram nos seis SDKs atuais e nos cinco da versão 0.2.0. O cenário separado de edição passou nos seis atuais. Os três cenários de agendamento passaram nas seis linguagens com o relógio do PostgreSQL. Os seis clientes leem e trocam uma atividade local, reconectam uma etapa e operam sobre a iteração escolhida. O teste confirmou uma única decisão auditada após perda da resposta. [Provas dos itens 19 e 20](evidence.md#operações-e-edição-de-etapas-nos-seis-sdks). Restam a execução avulsa e o replay determinístico. Sem escrita remota de definições nem ativação de protocolo. |
-| 23–26 | Seleção por versão corrigida. Limite de sondagens e rotação entre duas réplicas testados e desligados por padrão. Faltam carga aberta com isolamento por tenant, aviso após commit, calibração estatística e repetições em CI. |
+| 23–26 | Seleção por versão corrigida. A nova tentativa alcançou a 17ª execução com 16 bloqueadas. [As medições](evidence.md#sondagens-por-concessão) incluem 3.000 e 5.400 transições, seguidas de três verificações dos contadores com uma atividade. As duas otimizações seguem desligadas. Faltam o teto sustentado, isolamento por tenant, aviso após commit, calibração e repetições em CI. |
 | 27–28 | Em `0792a1638`, dois pedidos concluíram em versões distintas após o reinício do worker TypeScript. A API confirmou os dois artefatos. Faltam perda de aviso e operação por outro SDK na mesma jornada, bateria integral, recuperação e reversão. |
 
 ## Etapa 1 · base comum e segurança
