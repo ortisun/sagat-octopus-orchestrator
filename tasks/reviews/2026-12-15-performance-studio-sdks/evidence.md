@@ -499,3 +499,54 @@ O build de produção usado foi recompilado após a mudança em `36158fe6c`. O C
 dois alvos e a formatação passaram. O verificador de arquitetura passou em 25 crates.
 A verificação estrita dos documentos encontrou 505 páginas, zero erros e 45 notas.
 A campanha mantém os limites de publicação, o protocolo 1.6 e as opções de despacho anteriores.
+
+## Operações e edição de etapas nos seis SDKs
+
+Em `933d3c5f7`, os clientes ganharam leitura tipada da atividade e do sucessor,
+troca de atividade e reconexão de atividade ou script na lista principal.
+Os métodos devolvem cópias independentes e conferem o campo esperado.
+A verificação do grafo completo e a publicação continuam na plataforma.
+O primeiro teste devolveu `payments.previous` onde a referência exigia
+`payments.charge`. Depois da mudança, os três cenários passaram nas seis
+linguagens em 58,26 s, com as saídas canônicas originais.
+
+A jornada US02 passou de novo no Chromium em 28,9 s. O Studio salvou os mesmos
+nós que o TypeScript produziu ao trocar a atividade e ao mudar e restaurar a
+saída da etapa. A jornada também repetiu os dois pedidos com versões distintas.
+
+Em `0161d7575`, os clientes passaram a enviar o caminho da iteração já
+previsto na API. Rust já oferecia a opção no cliente. Seu executor de testes
+também passou a usá-la. Antes da correção, o TypeScript retornava `NOT_FOUND`
+mesmo com a iteração correta. Com a alteração, a revisão antiga gerou
+`REVISION_CONFLICT` e as seleções sem caminho ou da iteração errada geraram
+`NOT_FOUND`. O leitor recebeu 403 e o outro tenant recebeu 404. Um índice
+inválido e o caminho enviado em uma pausa falharam localmente.
+
+Na resposta perdida, cada linguagem registrou uma ocorrência de
+`step.retry_requested` e uma de `saga.step_retried`. Só
+`lines[0]/reserve~c` passou a `READY`. O worker ficou parado para medir
+exatamente essa decisão. O teste de compensação separado recusa repetição
+cega de um efeito incerto. Os sete cenários operacionais passaram em 215,35 s.
+O teste de integridade dos documentos esperados passou e o verificador de
+cenários publicados conferiu 174 arquivos de `v0.2.0`.
+
+```sh
+SAGAT_SDK_SCENARIO=authoring-edits,builders,classification cargo test --offline --locked -p sagat-tests --test sdk_conformance -- --ignored --nocapture
+SAGAT_STUDIO_REBUILD=0 SAGAT_STUDIO_GREP=US02 cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
+SAGAT_SDK_REUSE=1 SAGAT_SDK_SCENARIO=scoped-retry,compensation-safety,lost-responses,run-lifecycle,signals-and-events,state-operations,cancellation cargo test --offline --locked -p sagat-tests --test sdk_conformance -- --ignored --nocapture
+cargo test --offline --locked -p sagat-tests --test sdk_conformance every_scenario_declares_phases_with_reviewed_expected_documents
+python3 scripts/check-released-scenarios.py
+```
+
+O terceiro comando reutilizou a compilação dos seis executores preparada pela
+execução anterior de `scoped-retry`. Em uma árvore nova, omita `SAGAT_SDK_REUSE`.
+Os controles por linguagem também passaram.
+
+| Linguagem | Verificação |
+|---|---|
+| TypeScript | `npm test` passou em 197 testes de edição e dependências. Após a mudança nas operações, `node --test dist/test/client*.js` passou em 39. |
+| Python | `pytest tests/test_workflow.py` passou em 20, `pytest tests/test_client.py` em 38. Mypy conferiu 48 arquivos e Ruff passou. |
+| Go | `go test -race ./workflow` e `go test -race ./client` passaram, assim como `go vet` nos pacotes alterados e `gofmt -l .`. |
+| .NET | `dotnet test` filtrado para `WorkflowBuilderTests` passou em 85 e para clientes e execuções em 157. `dotnet format --verify-no-changes` passou. |
+| Java | `./mvnw -o -q verify` passou nas duas etapas. |
+| Rust | `cargo test --locked --test builders` passou em 15. No executor, o teste das opções e os dois de ocultação de texto passaram. Formatação e Clippy passaram após formatar uma asserção anterior em `faults/grpc.rs`. |
