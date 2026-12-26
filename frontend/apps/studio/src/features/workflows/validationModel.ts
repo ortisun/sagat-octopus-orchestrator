@@ -1,3 +1,4 @@
+import { isObject } from '../../model/ir';
 import type { DefinitionProblem, Validation } from '../../api/types';
 
 export interface ProblemView {
@@ -21,17 +22,21 @@ const NODE_POINTER = /^\/nodes\/(\d{1,6})(?:\/|$)/;
 export function resolveNodeId(problem: Pick<DefinitionProblem, 'nodeId' | 'path'>, nodeIds: readonly (string | undefined)[]): string | undefined {
   // The root canvas must never select a namesake from inside a body. The panel keeps the full path.
   if (typeof problem.path === 'string' && problem.path.startsWith('/bodies/')) return undefined;
-  if (typeof problem.nodeId === 'string' && problem.nodeId !== '') return problem.nodeId;
   const match = typeof problem.path === 'string' ? NODE_POINTER.exec(problem.path) : null;
+  if (match?.[1] !== undefined && nodeIds[Number(match[1])] === undefined) return undefined;
+  if (typeof problem.nodeId === 'string' && problem.nodeId !== '') return problem.nodeId;
   return match?.[1] === undefined ? undefined : nodeIds[Number(match[1])];
 }
 
 /** The ids of the nodes of a document in the order it holds them: what a `/nodes/N` pointer counts. */
 export function nodeIdsOf(wire: Record<string, unknown>): (string | undefined)[] {
   const nodes = Array.isArray(wire['nodes']) ? (wire['nodes'] as unknown[]) : [];
-  return nodes.map((n) =>
-    typeof n === 'object' && n !== null && typeof (n as Record<string, unknown>)['id'] === 'string' ? ((n as Record<string, unknown>)['id'] as string) : undefined,
-  );
+  const seen = new Set<string>();
+  return nodes.map(n => {
+    if (!isObject(n) || typeof n['id'] !== 'string' || typeof n['type'] !== 'string' || seen.has(n['id'])) return undefined;
+    seen.add(n['id']);
+    return n['id'];
+  });
 }
 
 export function viewOf(result: Validation, nodeIds: readonly (string | undefined)[]): ValidationView {

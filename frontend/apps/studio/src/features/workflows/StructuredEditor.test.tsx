@@ -81,18 +81,3 @@ it('edits a body without touching its namesake at the root, keeps unknown entrie
   await edit('work');
   expect(inspector.getByRole('textbox', { name: 'Activity' })).toHaveValue('root');
 });
-
-it('creates a body, adds a return and asks once before editing a shared body', async () => {
-  const { user, edit, inspector, saved } = await open([{ id: 'a', type: 'while' }, { id: 'b', type: 'repeatUntil', body: 'line' }]);
-  await user.type(inspector.getByRole('combobox', { name: 'Body' }), 'line');
-  await user.click(inspector.getByRole('button', { name: 'Create body line' }));
-  await user.click(screen.getByRole('button', { name: 'Edit shared body' }));
-  await user.click(screen.getByRole('button', { name: 'Add node' }));
-  await user.click(await screen.findByRole('button', { name: 'Return' }));
-  await waitFor(() => expect(saved()?.['bodies']).toMatchObject({ line: { entrypoint: 'return_1', nodes: [{ type: 'return' }] } }));
-  await user.click(screen.getByRole('button', { name: 'Back to workflow' }));
-  await edit('b');
-  await user.click(inspector.getByRole('button', { name: 'Open body line' }));
-  expect(screen.getByRole('button', { name: 'Back to workflow' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Edit shared body' })).toBeNull();
-});

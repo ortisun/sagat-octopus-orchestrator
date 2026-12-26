@@ -1,3 +1,4 @@
+import { FieldProblems } from './FieldProblems';
 import { IcebergFields } from './IcebergFields';
 import { forwardRef, useId, useState } from 'react';
 import type { Ref } from 'react';
@@ -193,9 +194,11 @@ export const NodeInspector = forwardRef(function NodeInspector(
       {!readOnly && !available && <Button variant="danger" onClick={() => actions.remove(node.id)}>Delete node</Button>}
 
       {node.type === 'approval' ? <ApprovalPolicy node={node} disabled={disabled} change={actions.change} /> : null}
+      {node.type === 'approval' && <FieldProblems at="policy" />}
       <RenameField node={node} disabled={disabled} rename={actions.rename} />
 
       {node.type === 'forEach' && <OperatorStages node={node} disabled={disabled} change={actions.change} />}
+      {node.type === 'forEach' && <FieldProblems at="operators" />}
       {node.type === 'icebergWrite' && <IcebergFields node={node} disabled={disabled} change={actions.change} />}
       {node.type === 'database' ? <DatabaseFields node={node} disabled={disabled} change={actions.change} /> : null}
 
@@ -209,6 +212,7 @@ export const NodeInspector = forwardRef(function NodeInspector(
               change={node.type === 'script' && ['artifactDigest', 'language'].includes(field.name)
                 ? (edit, key) => actions.change(d => withOrigin(edit(d), actions.body, node.id, undefined), key)
                 : actions.change} />}
+          <FieldProblems at={field.name} />
         </div>
       ))}
 
@@ -216,13 +220,16 @@ export const NodeInspector = forwardRef(function NodeInspector(
         <section aria-label="Where this node leads">
           <h3>Leads to</h3>
           {(spec?.handles ?? []).map((handle) =>
-            handle.edge === 'case' ? (
-              <SwitchCases key={handle.field} doc={doc} node={node} disabled={disabled} change={actions.change} />
-            ) : handle.multiple ? (
-              <ListLink key={handle.field} doc={doc} node={node} handle={handle} disabled={disabled} change={actions.change} />
-            ) : (
-              <SingleLink key={handle.field} doc={doc} node={node} handle={handle} disabled={disabled} change={actions.change} />
-            ),
+            <div key={handle.field}>
+              {handle.edge === 'case' ? (
+                <SwitchCases doc={doc} node={node} disabled={disabled} change={actions.change} />
+              ) : handle.multiple ? (
+                <ListLink doc={doc} node={node} handle={handle} disabled={disabled} change={actions.change} />
+              ) : (
+                <SingleLink doc={doc} node={node} handle={handle} disabled={disabled} change={actions.change} />
+              )}
+              <FieldProblems at={handle.field} />
+            </div>,
           )}
         </section>
       ) : null}

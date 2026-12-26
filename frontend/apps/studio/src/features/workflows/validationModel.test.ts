@@ -37,7 +37,7 @@ describe('validation model', () => {
   });
 
   it('reads the order of nodes of the document that was sent', () => {
-    expect(nodeIdsOf({ nodes: [{ id: 'a' }, 'junk', { type: 'end' }, { id: 'b' }] })).toEqual(['a', undefined, undefined, 'b']);
+    expect(nodeIdsOf({ nodes: [{ id: 'a', type: 'activity' }, 'junk', { type: 'end' }, { id: 'b', type: 'end' }, { id: 'c' }] })).toEqual(['a', undefined, undefined, 'b', undefined]);
     expect(nodeIdsOf({})).toEqual([]);
   });
 
@@ -74,4 +74,10 @@ describe('validation model', () => {
     expect(summaryLine(2, 1, 3)).toBe('2 problems · 1 warning · 3 pieces of advice');
     expect(summaryLine(1, 0, 1)).toBe('1 problem · 0 warnings · 1 piece of advice');
   });
+});
+
+it('keeps a duplicate out of the links to readable nodes', () => {
+  const ids = nodeIdsOf({ nodes: [{ id: 'a', type: 'activity' }, { id: 'a', type: 'end' }, { id: 'b', type: 'return' }] });
+  expect(ids).toEqual(['a', undefined, 'b']);
+  expect(resolveNodeId({ path: '/nodes/1', nodeId: 'a' }, ids)).toBeUndefined();
 });

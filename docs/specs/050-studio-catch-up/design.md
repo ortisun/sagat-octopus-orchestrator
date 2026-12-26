@@ -1262,7 +1262,7 @@ primitive goes in a new file of `src/ui/`.
   existed. The rename check now locates the return by id. A preserved duplicate becomes readable when its
   former namesake takes a different id.
   Refs: Requirement 050-004, Requirement 050-007
-- [ ] Task 050-7 Studio builder, after Task 050-15: the inspectors of `switch`, `approval`, `forEach` (with the stage
+- [x] Task 050-7 Studio builder, after Task 050-15: the inspectors of `switch`, `approval`, `forEach` (with the stage
   list), `while`, `repeatUntil`, `return`, `continueAsNew`, `icebergWrite`; the workflow settings for `state`,
   `limits` and `chainPolicy` (and the `inputSchema` editor's problems by pointer); server problems at their fields; the
   read-only inspector of legacy nodes with its "add here" action.
@@ -1271,12 +1271,20 @@ primitive goes in a new file of `src/ui/`.
   `add_here_moves_every_incoming_link_to_the_new_node` (two predecessors, and an entrypoint). Publication of each kind
   in a publishable shape is a journey case of Task 050-13.
   Verification: `(cd frontend/apps/studio && npm test -- inspectors)`.
+  Evidence (2026-12-26): all nine cases of `inspectors/FieldProblems.test.tsx` first failed to find
+  the problem at its field. The same nine passed after indexing current pointers for the selected
+  inspector. The 630 focused Studio tests also passed, including `StructuredEditor.test.tsx` for legacy
+  values, replacement and stages and `WorkflowAdvanced.test.tsx` for state, limits and the chain policy.
   Refs: Requirement 050-005, Requirement 050-006
-- [ ] Task 050-8 Studio builder, after Tasks 050-16 and 050-7: the body canvas (bodies panel, breadcrumb, body palette,
+- [x] Task 050-8 Studio builder, after Tasks 050-16 and 050-7: the body canvas (bodies panel, breadcrumb, body palette,
   exactly one `return`, shared-body confirmation).
   Red tests: `a_body_without_its_return_shows_the_problem`, `a_shared_body_asks_once_before_a_change`
   (`src/features/workflows/BodyCanvas.test.tsx`).
   Verification: `(cd frontend/apps/studio && npm test -- BodyCanvas)`.
+  Evidence (2026-12-26): `npm test -- --maxWorkers=1 BodyCanvas validationModel StructuredEditor useValidation`
+  passed 17 tests. Initially the return count and trigger warning were absent and a duplicate id
+  selected another node. The three body cases cover a saved draft without a return, two returns,
+  shared confirmation and preserving the manual trigger until the author removes it.
   Refs: Requirement 050-007
 - [ ] Task 050-9 Server builder, read-only: the counts in `GraphSnapshot` and on owner nodes, from the progress tables
   and their drain columns; `RunStore::iteration_page`, the use
@@ -1351,6 +1359,13 @@ primitive goes in a new file of `src/ui/`.
   and one publication per kind in a publishable shape; axe in three themes and reflow at 320 pixels on every new page.
   Verification: `cargo test -p sagat-tests --test e2e_workflow_studio --locked -- --ignored journeys`, with its result
   recorded.
+  Partial evidence (2026-12-26): `SAGAT_STUDIO_GREP='US01|US02' cargo test --offline --locked -p sagat-tests
+  --test e2e_workflow_studio -- --ignored journeys --nocapture` passed five Chromium journeys, including
+  a collection with an activity and a return and a script reopened after a fresh sign-in.
+  Three more journeys passed with `SAGAT_STUDIO_GREP='US01 publishes'`, the same Studio build and the sandbox
+  disabled. They published a shared body for both loop kinds, a bounded continuation and a switch with approval.
+  The first collection attempt had a manual trigger and the server refused it. The journey now removes the
+  trigger explicitly. Lake publication and the other journeys remain open.
   Refs: Requirement 050-006, Requirement 050-009, Requirement 050-012, Requirement 050-014, Requirement 050-016, Requirement 050-018, Requirement 050-022
 - [ ] Task 050-14 Server builder, with the Studio builder's browser part: the performance journey. A new target
   `perf_studio_catch_up` (`tests/performance/studio-catch-up/main.rs`) seeds 10,000 pending approvals and a run of

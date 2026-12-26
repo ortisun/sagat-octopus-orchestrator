@@ -1,3 +1,4 @@
+import { FieldProblems } from './FieldProblems';
 import { useState } from 'react';
 import { useCapabilities } from '../../api/capabilities';
 import { isObject } from '../../model/ir';
@@ -41,6 +42,7 @@ function Operations({ group, raw, allowReset, save }: {
         {update && <label><input type="checkbox" disabled={!allowReset} checked={op['reapplyOnReset'] === true}
           onChange={e => write('reapplyOnReset', e.target.checked || undefined)} /> Reapply {id} on reset</label>}
         {locked && <p className="hint">This server cannot edit the reset option. The operation is kept.</p>}
+        <FieldProblems at={'state/' + group + '/' + id} />
         <Button disabled={locked} onClick={() => save(patch(entries, id, undefined), 'remove:' + id)}>Remove {id}</Button>
       </fieldset>;
     })}
@@ -55,7 +57,9 @@ function StateFields({ state, set }: { state: Record<string, unknown>; set: (fie
   const { resetReapply } = useCapabilities();
   return <>
     <StructuredField label="State schema" value={state['schema']} save={v => set('schema', v)} />
+    <FieldProblems at="state/schema" />
     <Field label="Initial state"><input value={textValue(state['initial'])} onChange={e => set('initial', e.target.value)} /></Field>
+    <FieldProblems at="state/initial" />
     <p className="hint">Query and update results are disclosed to authorized callers as business results.</p>
     {(['queries','updates'] as const).map(group =>
       <Operations key={group} group={group} raw={state[group]} allowReset={resetReapply} save={(value, key) => set(group, value, key)} />)}
@@ -77,9 +81,13 @@ export function WorkflowAdvanced({ doc, disabled, change }: { doc: IrDocument; d
     <details>
       <summary>Limits and continuation</summary>
       <NumberInput label="Maximum instances" value={numeric(limits['maxInstances'])} min={1} max={100000} disabled={disabled} onCommit={v => set('limits')('maxInstances', v)} />
+      <FieldProblems at="limits/maxInstances" />
       <NumberInput label="Maximum depth" value={numeric(limits['maxDepth'])} min={1} max={8} disabled={disabled} onCommit={v => set('limits')('maxDepth', v)} />
+      <FieldProblems at="limits/maxDepth" />
       <NumberInput label="Maximum segments" value={numeric(policy['maxSegments'])} min={1} max={10000} disabled={disabled} onCommit={v => set('chainPolicy')('maxSegments', v)} />
+      <FieldProblems at="chainPolicy/maxSegments" />
       <DurationInput label="Chain timeout" value={numeric(policy['timeoutMs'])} disabled={disabled} onCommit={v => set('chainPolicy')('timeoutMs', v)} />
+      <FieldProblems at="chainPolicy/timeoutMs" />
     </details>
     <details>
       <summary>Declared state</summary>

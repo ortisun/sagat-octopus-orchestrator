@@ -231,3 +231,17 @@ For **Iceberg write**, choose an active lake connection. Enter the namespace as 
 components and the table name separately. Review the write mode and its options. The structured
 fields use JSON. Invalid input stays in the draft for validation. The server decides which
 tables, operations and record sources the connection permits.
+
+### Checks while editing a body
+
+The active body shows its return count whenever it differs from one, including while a step
+is selected. It can still be saved. The server decides whether the workflow can be published.
+Each server problem with a matching JSON pointer appears beside the affected field or field
+group. The full report keeps the original pointer. Unreadable entries keep their positions
+and do not link to a different step that has the same name.
+
+For a collection or loop, remove the default manual trigger from workflow settings
+before publishing. The editor warns when a trigger is present and leaves the choice
+to the author. Put an activity before the return, link it to the return and finish the
+root chain with an end. For example, a body that runs `line.work` in `activity_1`
+can return `steps.activity_1.output`.

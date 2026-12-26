@@ -188,3 +188,122 @@ test('US01 workflow schemas have local autocomplete, validation and a lossless p
   await saved(page);
   expect(problems).toEqual([]);
 });
+
+test('US01 authors a collection body and publishes its return in the workflow', async ({ page }) => {
+  const problems = failOnBrowserErrors(page);
+  const api = new Api('developer');
+  await signIn(page, env.tokens.developer);
+  const id = await newWorkflow(page, 'collection-authoring');
+  await page.getByRole('button', { name: 'List' }).click();
+  await inspector(page).getByRole('button', { name: 'Remove trigger 1' }).click();
+  await addNode(page, 'For each');
+  await inspector(page).getByRole('combobox', { name: 'Body' }).fill('line');
+  await inspector(page).getByRole('button', { name: 'Create body line' }).click();
+  await addNode(page, 'Step');
+  await inspector(page).getByRole('textbox', { name: 'Activity', exact: true }).fill('line.work');
+  await addNode(page, 'Return');
+  await inspector(page).getByRole('textbox', { name: 'Result', exact: true }).fill('steps.activity_1.output');
+  await page.getByRole('button', { name: 'Back to workflow' }).click();
+  await page.getByRole('button', { name: 'Edit forEach_1' }).click();
+  await addNode(page, 'End');
+  await saved(page);
+  await expect(page.getByTestId('validation-summary')).toContainText('0 problems', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Publish…' }).click();
+  await page.getByRole('dialog', { name: 'Publish workflow' }).getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('Published version 1.').first()).toBeVisible();
+  const stored = (await api.call<{ ir: unknown }>('GET', `/workflows/${id}`, undefined, 200)).body;
+  expect(stored.ir).toMatchObject({
+    entrypoint: 'forEach_1',
+    nodes: [{ type: 'forEach', next: 'end_1', body: 'line' }, { type: 'end' }],
+    bodies: { line: { entrypoint: 'activity_1', nodes: [
+      { type: 'activity', activity: 'line.work', next: 'return_1' },
+      { type: 'return', result: 'steps.activity_1.output' },
+    ] } },
+  });
+  expect(problems).toEqual([]);
+});
+
+async function publishStructured(page: Page, id: string) {
+  await saved(page);
+  await expect(page.getByTestId('validation-summary')).toContainText('0 problems', { timeout: 20_000 });
+  const publish = page.getByRole('button', { name: 'Publish…' });
+  await expect(publish).toBeEnabled();
+  await publish.click();
+  await page.getByRole('dialog', { name: 'Publish workflow' }).getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('Published version 1.').first()).toBeVisible();
+  return (await new Api('developer').call<{ ir: unknown }>('GET', `/workflows/${id}`, undefined, 200)).body.ir;
+}
+
+test('US01 publishes while and repeat until with a shared body', async ({ page }) => {
+  const problems = failOnBrowserErrors(page);
+  await signIn(page, env.tokens.developer);
+  const id = await newWorkflow(page, 'two-loop-authoring');
+  await page.getByRole('button', { name: 'List' }).click();
+  const panel = inspector(page);
+  await panel.getByRole('button', { name: 'Remove trigger 1' }).click();
+  await addNode(page, 'While');
+  await panel.getByRole('combobox', { name: 'Body' }).fill('increment');
+  await panel.getByRole('button', { name: 'Create body increment' }).click();
+  await addNode(page, 'Step');
+  await panel.getByLabel('Activity', { exact: true }).fill('counter.increment');
+  await addNode(page, 'Return');
+  await panel.getByLabel('Result', { exact: true }).fill('steps.activity_1.output');
+  await page.getByRole('button', { name: 'Back to workflow' }).click();
+  await page.getByRole('button', { name: 'Edit while_1' }).click();
+  await addNode(page, 'Repeat until');
+  await panel.getByRole('combobox', { name: 'Body' }).fill('increment');
+  await panel.getByLabel('Initial value').fill('steps.while_1.output');
+  await panel.getByRole('button', { name: 'Open body increment' }).click();
+  await page.getByRole('button', { name: 'Edit shared body' }).click();
+  await page.getByRole('button', { name: 'Back to workflow' }).click();
+  await page.getByRole('button', { name: 'Edit repeatUntil_1' }).click();
+  await addNode(page, 'End');
+  expect(await publishStructured(page, id)).toMatchObject({
+    nodes: [{ type: 'while', body: 'increment', next: 'repeatUntil_1' },
+      { type: 'repeatUntil', body: 'increment', next: 'end_1' }, { type: 'end' }],
+  });
+  expect(problems).toEqual([]);
+});
+
+test('US01 publishes a continuation with a bounded chain', async ({ page }) => {
+  const problems = failOnBrowserErrors(page);
+  await signIn(page, env.tokens.developer);
+  const id = await newWorkflow(page, 'continuation-authoring');
+  const panel = inspector(page);
+  await panel.getByRole('button', { name: 'Remove trigger 1' }).click();
+  await panel.getByText('Limits and continuation').click();
+  await panel.getByLabel('Maximum segments').fill('3');
+  await panel.getByLabel('Chain timeout amount').fill('86400000');
+  await addNode(page, 'Step');
+  await panel.getByLabel('Activity', { exact: true }).fill('segment.work');
+  await addNode(page, 'Continue as new');
+  await panel.getByLabel('Next input').fill('input.next');
+  expect(await publishStructured(page, id)).toMatchObject({
+    chainPolicy: { maxSegments: 3, timeoutMs: 86400000 },
+    nodes: [{ type: 'activity', next: 'continueAsNew_1' }, { type: 'continueAsNew', input: 'input.next' }],
+  });
+  expect(problems).toEqual([]);
+});
+
+test('US01 publishes a switch and all three approval outcomes', async ({ page }) => {
+  const problems = failOnBrowserErrors(page);
+  await signIn(page, env.tokens.developer);
+  const id = await newWorkflow(page, 'decision-authoring');
+  await page.getByRole('button', { name: 'List' }).click();
+  const panel = inspector(page);
+  await addNode(page, 'Switch');
+  await panel.getByLabel('Case 1 condition').fill('input.review');
+  await addNode(page, 'Approval');
+  await panel.getByLabel('operator', { exact: true }).check();
+  await addNode(page, 'End');
+  await page.getByRole('button', { name: 'Edit approval_1' }).click();
+  for (const field of ['Approved', 'Rejected', 'Expired']) await panel.getByLabel(field, { exact: true }).selectOption('end_1');
+  await page.getByRole('button', { name: 'Edit switch_1' }).click();
+  await panel.getByLabel('Case 1 target').selectOption('approval_1');
+  await panel.getByLabel('Default', { exact: true }).selectOption('end_1');
+  expect(await publishStructured(page, id)).toMatchObject({
+    nodes: [{ type: 'switch', cases: [{ when: 'input.review', target: 'approval_1' }], default: 'end_1' },
+      { type: 'approval', onApprove: 'end_1', onReject: 'end_1', onExpire: 'end_1' }, { type: 'end' }],
+  });
+  expect(problems).toEqual([]);
+});

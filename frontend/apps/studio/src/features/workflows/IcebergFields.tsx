@@ -1,3 +1,4 @@
+import { FieldProblems } from './FieldProblems';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 import { object } from '../../model/database';
@@ -31,12 +32,14 @@ export function IcebergFields({ node, disabled, change }: { node: IrNode; disabl
     </Field>
     <NumberInput label="Connection revision" min={1} max={Number.MAX_SAFE_INTEGER} disabled={disabled}
       value={numeric(ref['revision'])} onCommit={v => save('connectionRef', patch(ref, 'revision', v), 'revision')} />
+    <FieldProblems at="connectionRef" />
     <Field label="Table namespace" hint="Separate namespace components with dots.">
       <input value={Array.isArray(path) ? path.join('.') : ''} onChange={e => save('table', { ...table, namespace: e.target.value.split('.') }, 'namespace')} />
     </Field>
     <Field label="Table name"><input value={textValue(table['name'])} onChange={e => save('table', { ...table, name: e.target.value }, 'name')} /></Field>
+    <FieldProblems at="table" />
     {['records', 'mapping', 'recordSchema', 'limits', 'upsert', 'overwrite'].map(field =>
       (field !== 'upsert' && field !== 'overwrite' || node['mode'] === field || node[field] !== undefined) &&
-      <StructuredField key={field} label={field + ' (JSON)'} value={node[field]} list={field === 'mapping'} save={v => save(field, v)} />)}
+      <div key={field}><StructuredField label={field + ' (JSON)'} value={node[field]} list={field === 'mapping'} save={v => save(field, v)} /><FieldProblems at={field} /></div>)}
   </fieldset>;
 }

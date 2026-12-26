@@ -1,3 +1,4 @@
+import { InspectorProblems } from './FieldProblems';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { FocusEvent } from 'react';
@@ -535,6 +536,8 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
     return { text: `Saved · revision ${save.revision}`, shape: '✓', state: 'saved' };
   })();
 
+  const returns = activeBody ? doc.nodes.filter(n => n.type === 'return').length : 0;
+  const triggeredBody = root.triggers !== undefined && root.nodes.some(n => ['forEach', 'while', 'repeatUntil'].includes(n.type));
   const addWhere =
     selectedId !== undefined
       ? `The new node goes after "${selectedId}", in its first free way out.`
@@ -568,6 +571,8 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
       </div>
 
       {readOnly ? <Banner tone="info">You can read this workflow but not change it: editing needs the definition:write permission.</Banner> : null}
+      {triggeredBody && <Banner tone="warn">Remove triggers in workflow settings before publishing a collection or loop.</Banner>}
+      {activeBody && returns !== 1 && <Banner tone="warn">Body {activeBody} needs exactly one Return. Found {returns}.</Banner>}
       {opened.unreadable.length > 0 ? (
         <Banner tone="warn">
           {opened.unreadable.length} {opened.unreadable.length === 1 ? 'entry' : 'entries'} of &quot;nodes&quot; in this draft cannot be read by the Studio (
@@ -725,25 +730,27 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
 
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the inspector scrolls, and for a reader who cannot edit it has nothing else to focus (WCAG 2.1.1) */}
         <aside className="wf-inspector" aria-label="Inspector" tabIndex={0}>
-          {selectedNode ? (
-            <NodeInspector
-              ref={inspectorHeading}
-              doc={doc}
-              node={selectedNode}
-              disabled={!canWrite}
-              notes={notes}
-              available={kinds.includes(kindOf(selectedNode.type)!)}
-              actions={{ body: activeBody, bodies: bodyNavigation, change, rename: renameTo, setFirst, remove: deleteNode, replaceLegacy: type => {
-                const added = insertNode(currentGraph(), type);
-                apply(() => redirectLinks(added.doc, selectedNode.id, added.id), { select: added.id });
-              } }}
-            />
-          ) : (
-            activeBody ? <section><h2 ref={inspectorHeading}>Body {activeBody}</h2>
-              <p>Select a node to edit it. A body finishes with one Return.</p>
-              {viewReport?.problems.filter(p => p.path === '/bodies/' + activeBody).map((p, index) => <Banner key={index} tone="warn">{p.message}</Banner>)}
-            </section> : <WorkflowSettings ref={inspectorHeading} doc={doc} disabled={!canWrite} change={change} />
-          )}
+          <InspectorProblems problems={report.current ? viewReport?.problems : undefined} selected={selectedId}>
+            {selectedNode ? (
+              <NodeInspector
+                ref={inspectorHeading}
+                doc={doc}
+                node={selectedNode}
+                disabled={!canWrite}
+                notes={notes}
+                available={kinds.includes(kindOf(selectedNode.type)!)}
+                actions={{ body: activeBody, bodies: bodyNavigation, change, rename: renameTo, setFirst, remove: deleteNode, replaceLegacy: type => {
+                  const added = insertNode(currentGraph(), type);
+                  apply(() => redirectLinks(added.doc, selectedNode.id, added.id), { select: added.id });
+                } }}
+              />
+            ) : (
+              activeBody ? <section><h2 ref={inspectorHeading}>Body {activeBody}</h2>
+                <p>Select a node to edit it. A body finishes with one Return.</p>
+                {viewReport?.problems.filter(p => p.path === '/bodies/' + activeBody).map((p, index) => <Banner key={index} tone="warn">{p.message}</Banner>)}
+              </section> : <WorkflowSettings ref={inspectorHeading} doc={doc} disabled={!canWrite} change={change} />
+            )}
+          </InspectorProblems>
         </aside>
       </div>
 
