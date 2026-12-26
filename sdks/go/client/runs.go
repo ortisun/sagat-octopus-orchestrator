@@ -49,6 +49,7 @@ type callOptions struct {
 	deadlineIn         time.Duration
 	hasDeadlineIn      bool
 	stepID             string
+	instancePath       []ApprovalScope
 	outcome            string
 	errorCode          string
 	expectedRunVersion *int64
@@ -109,6 +110,13 @@ func WithExpectedRunVersion(version int64) CallOption {
 
 // WithStepID names the step an operation is about (Operate).
 func WithStepID(id string) CallOption { return func(o *callOptions) { o.stepID = id } }
+
+// WithInstancePath identifies the enclosing iterations of a step, outermost first.
+// Omit this option for a root step.
+func WithInstancePath(path []ApprovalScope) CallOption {
+	snapshot := append([]ApprovalScope{}, path...)
+	return func(o *callOptions) { o.instancePath = snapshot }
+}
 
 // WithOutcome is the outcome a step is resolved with, SUCCEEDED or FAILED (Operate).
 func WithOutcome(outcome string) CallOption { return func(o *callOptions) { o.outcome = outcome } }
@@ -527,6 +535,25 @@ func (c *Client) Operate(ctx context.Context, runID string, action Action, reaso
 	body := map[string]any{"action": string(action), "reason": reason}
 	if o.stepID != "" {
 		body["stepId"] = o.stepID
+	}
+	if o.instancePath != nil {
+		switch action {
+		case ActionRetryStep, ActionRetryCompensation, ActionSkipCompensation, ActionResolveStep:
+		default:
+			return nil, sagat.Invalid("invalid step instance path")
+		}
+		if len(o.instancePath) > 8 {
+			return nil, sagat.Invalid("invalid step instance path")
+		}
+		segments := make([]map[string]any, len(o.instancePath))
+		for i, segment := range o.instancePath {
+			if segment.ScopeNodeID == "" || !utf8.ValidString(segment.ScopeNodeID) || utf8.RuneCountInString(segment.ScopeNodeID) > 64 ||
+				segment.IterationIndex < 0 || segment.IterationIndex > 9999 {
+				return nil, sagat.Invalid("invalid step instance path")
+			}
+			segments[i] = map[string]any{"scopeNodeId": segment.ScopeNodeID, "iterationIndex": segment.IterationIndex}
+		}
+		body["instancePath"] = segments
 	}
 	if o.outcome != "" {
 		body["outcome"] = o.outcome

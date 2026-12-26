@@ -526,6 +526,9 @@ public sealed record OperateOptions
     /// <summary>For <see cref="RunAction.RetryStep"/>, <see cref="RunAction.RetryCompensation"/>, <see cref="RunAction.SkipCompensation"/> and <see cref="RunAction.ResolveStep"/>: the step.</summary>
     public string? StepId { get; init; }
 
+    /// <summary>Enclosing iterations of the step, outermost first. Omit for a root step.</summary>
+    public IReadOnlyList<ApprovalScope>? InstancePath { get; init; }
+
     /// <summary>For <see cref="RunAction.ResolveStep"/>.</summary>
     public StepOutcome? Outcome { get; init; }
 

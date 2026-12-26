@@ -31,6 +31,7 @@ from sagat_octopus_orchestrator import (
     ActivityContext,
     ActivityFailure,
     ApprovalPolicy,
+    ApprovalScope,
     BatchFilter,
     BatchJob,
     BatchRequest,
@@ -1505,6 +1506,11 @@ async def run(scenario: Obj, config: Obj) -> Obj:
                         step["action"],
                         step["reason"],
                         step_id=step.get("stepId"),
+                        expected_run_version=step.get("expectedRunVersion"),
+                        instance_path=[
+                            ApprovalScope(segment["scopeNodeId"], segment["iterationIndex"])
+                            for segment in step["instancePath"]
+                        ] if "instancePath" in step else None,
                         outcome=step.get("outcome"),
                         error_code=step.get("errorCode"),
                     )

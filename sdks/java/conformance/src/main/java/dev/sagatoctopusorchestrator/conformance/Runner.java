@@ -14,6 +14,7 @@ import dev.sagatoctopusorchestrator.sdk.ApprovalDecisionOptions;
 import dev.sagatoctopusorchestrator.sdk.ApprovalDecisionReceipt;
 import dev.sagatoctopusorchestrator.sdk.ApprovalListItem;
 import dev.sagatoctopusorchestrator.sdk.ApprovalListOptions;
+import dev.sagatoctopusorchestrator.sdk.ApprovalScope;
 import dev.sagatoctopusorchestrator.sdk.ApprovalPage;
 import dev.sagatoctopusorchestrator.sdk.ClientConfig;
 import dev.sagatoctopusorchestrator.sdk.ChainQueryOptions;
@@ -1105,6 +1106,16 @@ public final class Runner {
                 OperateOptions options = OperateOptions.create();
                 if (step.has("stepId")) {
                     options.stepId(step.get("stepId").asText());
+                }
+                if (step.has("expectedRunVersion")) {
+                    options.expectedRunVersion(step.get("expectedRunVersion").asLong());
+                }
+                if (step.has("instancePath")) {
+                    List<ApprovalScope> path = new ArrayList<>();
+                    for (JsonNode segment : step.get("instancePath")) {
+                        path.add(new ApprovalScope(segment.get("scopeNodeId").asText(), segment.get("iterationIndex").asInt()));
+                    }
+                    options.instancePath(path);
                 }
                 if (step.has("outcome")) {
                     options.outcome(OperateOptions.Outcome.valueOf(step.get("outcome").asText()));

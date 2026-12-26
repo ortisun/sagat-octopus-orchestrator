@@ -27,6 +27,9 @@ fn operation_options(step: &Value) -> OperationOptions {
     OperationOptions {
         expected_run_version: step["expectedRunVersion"].as_u64(),
         step_id: step["stepId"].as_str().map(str::to_owned),
+        instance_path: step.get("instancePath").map(|path| {
+            serde_json::from_value(path.clone()).expect("typed instance path in scenario")
+        }),
         outcome,
         error_code: step["errorCode"].as_str().map(str::to_owned),
         ..Default::default()
@@ -532,11 +535,16 @@ mod tests {
         let succeeded = operation_options(&json!({
             "stepId": "pay",
             "outcome": "SUCCEEDED",
+            "instancePath": [{"scopeNodeId":"lines","iterationIndex":1}],
             "expectedRunVersion": 41
         }));
         assert_eq!(succeeded.step_id.as_deref(), Some("pay"));
         assert!(matches!(succeeded.outcome, Some(StepOutcome::Succeeded)));
         assert_eq!(succeeded.expected_run_version, Some(41));
+        assert_eq!(
+            succeeded.instance_path.as_ref().unwrap()[0].iteration_index,
+            1
+        );
         assert!(succeeded.error_code.is_none());
 
         let failed = operation_options(&json!({

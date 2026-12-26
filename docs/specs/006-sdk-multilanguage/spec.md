@@ -194,3 +194,14 @@ An edit checks the expected field before returning a new document. The shared
 `authoring-edits` case must retain schemas, classifications and limits byte
 for byte after canonicalization. Studio must save the same node changes. The
 platform still owns graph validation, approval, publication and tenant checks.
+
+### Scoped operations for Task 006-007
+
+Expose the existing OpenAPI OperationRequest.instancePath in all six clients.
+Use the graph's ordered path for an iteration and omit the field for a root
+step. Refuse malformed paths and paths on whole-run actions before sending.
+In the shared `scoped-retry` scenario the same compensation id can occur in
+different iterations. Check omission, a different iteration, a stale version
+a viewer, a different tenant and one audited retry after losing the response. Preserve the idempotency
+key and version across transport retries. The platform checks permission,
+tenant, revision, audit and whether the effect can be repeated.

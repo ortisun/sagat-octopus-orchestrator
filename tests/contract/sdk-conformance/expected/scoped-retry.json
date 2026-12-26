@@ -1,0 +1,542 @@
+{
+  "faultsApplied": [
+    1
+  ],
+  "observations": [
+    {
+      "id": "start-worker",
+      "ok": true,
+      "op": "startWorker",
+      "result": {
+        "protocolVersion": "1.5"
+      }
+    },
+    {
+      "id": "stuck",
+      "ok": true,
+      "op": "start",
+      "result": {
+        "correlationId": null,
+        "createdAt": "<time>",
+        "deadline": null,
+        "depth": 0,
+        "finishedAt": null,
+        "parent": null,
+        "paused": false,
+        "runId": "<uuid:1>",
+        "startedBy": "alice",
+        "status": "RUNNING",
+        "traceId": "<trace:1>",
+        "updatedAt": "<time>",
+        "version": "<n>",
+        "versionId": "<uuid:2>",
+        "workflowId": "<uuid:3>"
+      }
+    },
+    {
+      "id": "stuck-review",
+      "ok": true,
+      "op": "awaitJournal"
+    },
+    {
+      "id": "stop-worker",
+      "ok": true,
+      "op": "stopWorker"
+    },
+    {
+      "id": "stuck-state",
+      "ok": true,
+      "op": "get",
+      "result": {
+        "correlationId": null,
+        "createdAt": "<time>",
+        "deadline": null,
+        "depth": 0,
+        "failureCode": "NO_STOCK",
+        "finishedAt": null,
+        "parent": null,
+        "paused": false,
+        "runId": "<uuid:1>",
+        "startedBy": "alice",
+        "status": "MANUAL_REVIEW",
+        "traceId": "<trace:1>",
+        "updatedAt": "<time>",
+        "version": "<n>",
+        "versionId": "<uuid:2>",
+        "workflowId": "<uuid:3>"
+      }
+    },
+    {
+      "error": {
+        "code": "NOT_FOUND",
+        "message": "<text>",
+        "reason": null,
+        "remediation": "The resource does not exist in this tenant and namespace: check the id and the namespace.",
+        "retryAfterMs": null,
+        "retryable": false,
+        "status": 404,
+        "traceId": "<trace:2>"
+      },
+      "id": "no-path",
+      "ok": false,
+      "op": "operate"
+    },
+    {
+      "error": {
+        "code": "NOT_FOUND",
+        "message": "<text>",
+        "reason": null,
+        "remediation": "The resource does not exist in this tenant and namespace: check the id and the namespace.",
+        "retryAfterMs": null,
+        "retryable": false,
+        "status": 404,
+        "traceId": "<trace:3>"
+      },
+      "id": "other-iteration",
+      "ok": false,
+      "op": "operate"
+    },
+    {
+      "error": {
+        "code": "CONFLICT",
+        "message": "<text>",
+        "reason": "REVISION_CONFLICT",
+        "remediation": "The request conflicts with the current state: read the resource again and decide; do not repeat it unchanged.",
+        "retryAfterMs": null,
+        "retryable": false,
+        "status": 409,
+        "traceId": "<trace:4>"
+      },
+      "id": "stale-version",
+      "ok": false,
+      "op": "operate"
+    },
+    {
+      "id": "retry",
+      "ok": true,
+      "op": "operate",
+      "result": {
+        "accepted": true,
+        "runStatus": "COMPENSATING"
+      }
+    },
+    {
+      "error": {
+        "code": "VALIDATION_FAILED",
+        "message": "<text>",
+        "reason": null,
+        "remediation": "A field is invalid: the reason names it. Fix the input; repeating it fails the same way.",
+        "retryAfterMs": null,
+        "retryable": false,
+        "status": null,
+        "traceId": ""
+      },
+      "id": "invalid-index",
+      "ok": false,
+      "op": "operate"
+    },
+    {
+      "error": {
+        "code": "VALIDATION_FAILED",
+        "message": "<text>",
+        "reason": null,
+        "remediation": "A field is invalid: the reason names it. Fix the input; repeating it fails the same way.",
+        "retryAfterMs": null,
+        "retryable": false,
+        "status": null,
+        "traceId": ""
+      },
+      "id": "invalid-run-scope",
+      "ok": false,
+      "op": "operate"
+    },
+    {
+      "error": {
+        "code": "FORBIDDEN",
+        "message": "<text>",
+        "reason": null,
+        "remediation": "The identity may not do this: ask an administrator for the role or permission the call needs.",
+        "retryAfterMs": null,
+        "retryable": false,
+        "status": 403,
+        "traceId": "<trace:5>"
+      },
+      "id": "viewer-denied",
+      "ok": false,
+      "op": "operate"
+    },
+    {
+      "error": {
+        "code": "NOT_FOUND",
+        "message": "<text>",
+        "reason": null,
+        "remediation": "The resource does not exist in this tenant and namespace: check the id and the namespace.",
+        "retryAfterMs": null,
+        "retryable": false,
+        "status": 404,
+        "traceId": "<trace:6>"
+      },
+      "id": "other-tenant",
+      "ok": false,
+      "op": "operate"
+    },
+    {
+      "id": "stuck-journal",
+      "ok": true,
+      "op": "events",
+      "result": {
+        "events": [
+          {
+            "attempt": null,
+            "stepId": null,
+            "type": "run.started"
+          },
+          {
+            "attempt": null,
+            "stepId": "lines",
+            "type": "collection.entered"
+          },
+          {
+            "attempt": null,
+            "stepId": "lines",
+            "type": "collection.iteration_admitted"
+          },
+          {
+            "attempt": null,
+            "stepId": "reserve",
+            "type": "step.released"
+          },
+          {
+            "attempt": 1,
+            "stepId": "reserve",
+            "type": "step.leased"
+          },
+          {
+            "attempt": 1,
+            "stepId": "reserve",
+            "type": "step.completed"
+          },
+          {
+            "attempt": null,
+            "stepId": "reserve",
+            "type": "step.routed"
+          },
+          {
+            "attempt": null,
+            "stepId": "ship",
+            "type": "step.released"
+          },
+          {
+            "attempt": 1,
+            "stepId": "ship",
+            "type": "step.leased"
+          },
+          {
+            "attempt": 1,
+            "stepId": "ship",
+            "type": "step.failed"
+          },
+          {
+            "attempt": null,
+            "stepId": "ship",
+            "type": "step.routed"
+          },
+          {
+            "attempt": null,
+            "stepId": null,
+            "type": "run.stop_requested"
+          },
+          {
+            "attempt": null,
+            "stepId": "lines",
+            "type": "collection.drain_started"
+          },
+          {
+            "attempt": null,
+            "stepId": "lines",
+            "type": "collection.iteration_drained"
+          },
+          {
+            "attempt": null,
+            "stepId": "lines",
+            "type": "scope.compensation_planned"
+          },
+          {
+            "attempt": null,
+            "stepId": "reserve~c",
+            "type": "step.released"
+          },
+          {
+            "attempt": 1,
+            "stepId": "reserve~c",
+            "type": "step.leased"
+          },
+          {
+            "attempt": 1,
+            "stepId": "reserve~c",
+            "type": "step.needs_review"
+          },
+          {
+            "attempt": null,
+            "stepId": "reserve~c",
+            "type": "step.retry_requested"
+          }
+        ]
+      }
+    }
+  ],
+  "reviewEvidence": [
+    {
+      "action": "saga.step_retried",
+      "actor": "alice",
+      "reason": "the reservation provider has recovered"
+    }
+  ],
+  "scopeEvidence": [
+    {
+      "events": [
+        {
+          "event": "collection.entered",
+          "item_count": 2,
+          "max_concurrency": 1,
+          "max_items": 4
+        },
+        {
+          "event": "collection.iteration_admitted",
+          "index": 0,
+          "item": {
+            "label": "a"
+          }
+        },
+        {
+          "code": "NO_STOCK",
+          "event": "collection.drain_started"
+        },
+        {
+          "event": "collection.iteration_drained",
+          "index": 0
+        },
+        {
+          "cause": "NO_STOCK",
+          "entries": [
+            {
+              "after": [],
+              "instance": {
+                "node": "reserve",
+                "path": [
+                  {
+                    "index": 0,
+                    "scope": "lines"
+                  }
+                ]
+              }
+            }
+          ],
+          "event": "scope.compensation_planned",
+          "irreversible": []
+        }
+      ],
+      "peakActive": 1,
+      "runId": "<uuid:1>"
+    }
+  ],
+  "serverState": [
+    {
+      "nodes": [
+        {
+          "attempt": 0,
+          "cancelRequested": false,
+          "failureCode": null,
+          "forward": null,
+          "id": "done",
+          "kind": "FORWARD",
+          "status": "NOT_STARTED",
+          "type": "end",
+          "waitingOn": null
+        },
+        {
+          "attempt": 0,
+          "cancelRequested": false,
+          "failureCode": null,
+          "forward": null,
+          "id": "lines",
+          "kind": "FORWARD",
+          "status": "WAITING",
+          "type": "forEach",
+          "waitingOn": "collection"
+        },
+        {
+          "attempt": 1,
+          "cancelRequested": false,
+          "failureCode": null,
+          "forward": null,
+          "id": "lines[0]/reserve",
+          "kind": "FORWARD",
+          "status": "SUCCEEDED",
+          "type": "activity",
+          "waitingOn": null
+        },
+        {
+          "attempt": 1,
+          "cancelRequested": false,
+          "failureCode": "PROVIDER_DOWN",
+          "forward": "reserve",
+          "id": "lines[0]/reserve~c",
+          "kind": "COMPENSATION",
+          "status": "READY",
+          "type": "activity",
+          "waitingOn": null
+        },
+        {
+          "attempt": 1,
+          "cancelRequested": false,
+          "failureCode": "NO_STOCK",
+          "forward": null,
+          "id": "lines[0]/ship",
+          "kind": "FORWARD",
+          "status": "FAILED",
+          "type": "activity",
+          "waitingOn": null
+        }
+      ],
+      "paused": false,
+      "runId": "<uuid:1>",
+      "status": "COMPENSATING"
+    }
+  ],
+  "workerLog": {
+    "w1": [
+      {
+        "abortedReason": null,
+        "activity": "coll.reserve",
+        "attempt": 1,
+        "deadlineAhead": true,
+        "idempotencyKey": "<uuid:1>:<uuid:4>",
+        "input": {
+          "items": [
+            {
+              "label": "a"
+            },
+            {
+              "label": "b"
+            }
+          ]
+        },
+        "instance": {
+          "definitionNodeId": "reserve",
+          "instancePath": [
+            {
+              "iterationIndex": 0,
+              "scopeNodeId": "lines"
+            }
+          ]
+        },
+        "kind": "activity",
+        "node": "reserve",
+        "outcome": "returned",
+        "scopeInput": {
+          "index": 0,
+          "item": {
+            "label": "a"
+          }
+        },
+        "steps": {},
+        "targetIdempotencyKey": "",
+        "targetNode": "",
+        "taskKind": "FORWARD",
+        "traceId": "<trace:1>",
+        "traceparentPresent": true
+      },
+      {
+        "abortedReason": null,
+        "activity": "coll.ship",
+        "attempt": 1,
+        "deadlineAhead": true,
+        "idempotencyKey": "<uuid:1>:<uuid:5>",
+        "input": {
+          "items": [
+            {
+              "label": "a"
+            },
+            {
+              "label": "b"
+            }
+          ]
+        },
+        "instance": {
+          "definitionNodeId": "ship",
+          "instancePath": [
+            {
+              "iterationIndex": 0,
+              "scopeNodeId": "lines"
+            }
+          ]
+        },
+        "kind": "activity",
+        "node": "ship",
+        "outcome": "failed",
+        "scopeInput": {
+          "index": 0,
+          "item": {
+            "label": "a"
+          }
+        },
+        "steps": {
+          "reserve": {
+            "reservation": "r"
+          }
+        },
+        "targetIdempotencyKey": "",
+        "targetNode": "",
+        "taskKind": "FORWARD",
+        "traceId": "<trace:1>",
+        "traceparentPresent": true
+      },
+      {
+        "abortedReason": null,
+        "activity": "coll.release-broken",
+        "attempt": 1,
+        "deadlineAhead": true,
+        "idempotencyKey": "compensation:<uuid:6>:<uuid:1>",
+        "input": {
+          "items": [
+            {
+              "label": "a"
+            },
+            {
+              "label": "b"
+            }
+          ]
+        },
+        "instance": {
+          "definitionNodeId": "reserve~c",
+          "instancePath": [
+            {
+              "iterationIndex": 0,
+              "scopeNodeId": "lines"
+            }
+          ]
+        },
+        "kind": "compensation",
+        "node": "reserve~c",
+        "outcome": "failed",
+        "scopeInput": {
+          "index": 0,
+          "item": {
+            "label": "a"
+          }
+        },
+        "steps": {
+          "reserve": {
+            "reservation": "r"
+          }
+        },
+        "targetIdempotencyKey": "<uuid:1>:<uuid:4>",
+        "targetNode": "reserve",
+        "taskKind": "COMPENSATION",
+        "traceId": "<trace:1>",
+        "traceparentPresent": true
+      }
+    ]
+  }
+}

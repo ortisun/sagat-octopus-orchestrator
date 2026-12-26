@@ -1004,3 +1004,23 @@ const before = readActivity(document, 'charge');
 const renamed = replaceActivity(document, 'charge', before.activity, 'payments.charge');
 const draft = reconnectStep(renamed, 'charge', before.next, 'score');
 ```
+
+### Scoped step operations
+
+`operate(runId, action, reason, options)` uses the existing
+`POST /runs/{runId}/operations` endpoint. For `RETRY_STEP`,
+`RETRY_COMPENSATION`, `SKIP_COMPENSATION` and `RESOLVE_STEP`, pass the
+graph's node id as `stepId` and its ordered `instancePath` for a scoped step.
+The root omits this field. Each segment contains a `scopeNodeId` of 1 to 64
+characters and an integer `iterationIndex` from 0 to 9999. Pass outer scopes
+first. Refuse more than eight segments, invalid segments and paths on
+whole-run actions with `VALIDATION_FAILED`. Never guess an iteration, strip
+a supplied path or try the root after a refusal.
+
+Use the existing `ApprovalScope` segment in TypeScript (`instancePath`),
+Python (`instance_path`), Go (`client.WithInstancePath`), Java
+(`OperateOptions.instancePath`) and .NET (`OperateOptions.InstancePath`).
+Rust uses `OperationOptions.instance_path` with `ScopeSegment`. Keep the
+same body, expected run version and idempotency key when retrying a lost
+response. Read the run again after a version conflict. Resolve an uncertain
+external effect from provider evidence before deciding whether to repeat it.

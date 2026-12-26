@@ -725,7 +725,10 @@ async function run(scenario: Obj, config: Obj): Promise<Obj> {
           break;
         }
         case 'operate': {
-          const r = await client.operate(runOf(step), step['action'], step['reason'], { stepId: step['stepId'], outcome: step['outcome'], errorCode: step['errorCode'] });
+          const r = await client.operate(runOf(step), step['action'], step['reason'], {
+            stepId: step['stepId'], instancePath: step['instancePath'], expectedRunVersion: step['expectedRunVersion'],
+            outcome: step['outcome'], errorCode: step['errorCode'],
+          });
           // `newRunId` only for the action that starts a run, so the other operations observe as they did.
           result = { accepted: r.accepted, runStatus: r.runStatus, ...(r.newRunId ? { newRunId: r.newRunId } : {}) };
           break;
