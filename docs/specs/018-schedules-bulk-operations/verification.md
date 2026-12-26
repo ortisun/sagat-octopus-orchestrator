@@ -1140,3 +1140,14 @@ use a separate platform. The tests of each SDK also passed.
 
 With `SAGAT_TEST_AS_RUNTIME_ROLE=1` and `SAGAT_SDK_SCENARIO=schedules-keep-input`
 the same target also passed for all six languages.
+
+## 2026-12-26 · One execution shared across six languages
+
+`cargo test -p sagat-tests --test e2e_sdk_multilanguage --locked -- --ignored six_languages_share_one_saga`
+passed with the default database role and with `SAGAT_TEST_AS_RUNTIME_ROLE=1`.
+Giving TypeScript a different business identifier first failed the creation
+assertion. With a common identifier only Python created a run. C# signalled it,
+Go reserved and Java charged. TypeScript read those completions. Rust reported
+the failure and compensated both effects in reverse order using the original keys.
+The server listed one run in state `COMPENSATED`. The providers are fixture
+activities. This test does not measure external side effects or throughput.

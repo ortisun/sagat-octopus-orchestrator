@@ -2161,3 +2161,60 @@ pub async fn run_mode(path: &Path, language: &'static str, mode: &str) -> Result
         .and_then(|b| serde_json::from_slice(&b).ok())
         .ok_or_else(|| format!("{language} wrote no readable {}", out_path.display()))
 }
+
+/// Run each client against one platform. Keep raw identifiers so callers can compare
+/// the run and provider keys from different processes before normalization.
+pub async fn shared_platform(workflows: Value, phases: &[(&'static str, Value)]) -> (Value, Value) {
+    let _alone = ONE_AT_A_TIME.lock().await;
+    let _database = crate::support::hold_server();
+    let names: Vec<_> = phases.iter().map(|(name, _)| *name).collect();
+    let roots = languages(Some(&names));
+    assert_eq!(
+        roots.len(),
+        phases.len(),
+        "each phase needs its own SDK, clear SAGAT_SDK_LANGS"
+    );
+    let failures = ensure_prepared(&names).await;
+    assert!(failures.is_empty(), "{failures:?}");
+    let dir = tempfile::tempdir().expect("private runner directory");
+    let (run, config, _, _) = stage(&json!({}), &json!({"workflows":workflows}), "shared").await;
+    let config_path = dir.path().join("config.json");
+    write_private(&config_path, &serde_json::to_vec(&config).expect("config"))
+        .expect("private config");
+    let mut results = Map::new();
+    for (name, scenario) in phases {
+        let (_, root) = roots.iter().find(|(lang, _)| lang == name).expect("SDK");
+        let path = dir.path().join(format!("{name}.json"));
+        let out = dir.path().join(format!("{name}.out.json"));
+        std::fs::write(&path, serde_json::to_vec(scenario).expect("scenario")).expect("phase");
+        let args = [
+            "run",
+            path.to_str().expect("path"),
+            config_path.to_str().expect("config path"),
+            out.to_str().expect("output path"),
+        ];
+        let result = script(root, "run.sh", &args, Duration::from_secs(120)).await;
+        assert!(
+            result.is_ok(),
+            "{name} runner failed or exceeded 120 seconds"
+        );
+        let doc: Value =
+            serde_json::from_slice(&std::fs::read(out).expect("output")).expect("runner JSON");
+        assert!(
+            leaks(&doc, &config, scenario).is_empty(),
+            "{name} leaked credentials or protected values"
+        );
+        for step in doc["observations"].as_array().expect("observations") {
+            assert_eq!(
+                step["ok"], true,
+                "{name} step {} failed with {}",
+                step["id"], step["error"]["code"]
+            );
+        }
+        results.insert((*name).to_owned(), doc);
+    }
+    (
+        Value::Object(results),
+        server_state(&run).await.expect("server state"),
+    )
+}

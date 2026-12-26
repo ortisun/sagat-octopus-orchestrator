@@ -438,3 +438,13 @@ bindings, batch snapshots, pending resets); the simpler alternatives were reject
 re-deriving schedules from definitions would lose pause/backfill state, buffering signals would
 break Architecture decision 0030 decision 17, and reset by reference to the source journal would couple a run's replay
 to another run's retention.
+
+### One open execution shared by the six SDKs
+
+For Requirement 018-018 and Requirement 018-019, each client uses a distinct
+request key and the same business identifier. Python opens a saga and waits for
+a payment signal. C# signals it, Go reserves stock and Java charges the order.
+TypeScript reads both completions before Rust reports a shipping failure. Rust
+must undo the charge and the reservation in that order, with the original
+provider keys. The server must list one compensated run with the identifier
+seen by every client. Journal events separate the phases.
