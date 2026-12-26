@@ -24,6 +24,13 @@ The five ordinary SDK workers consume typed results and never execute managed SQ
 Independent assertions check precise values, target effects and safe failure codes
 before goldens can be blessed. The CI SDK job builds the executable first.
 
+## Local workflow edits
+
+`authoring-edits` is a build-only scenario for the six current SDKs. Its edited document and
+canonical text must match `classification` exactly. The same scenario checks the reserved
+identifier `item~c`. Keep the local edit instruction and this new rejection out of fixtures
+that ship with older clients.
+
 ## The SDKs of the last release
 
 A worker of the last release stays connected while the servers are upgraded, and its owner upgrades it later. So for

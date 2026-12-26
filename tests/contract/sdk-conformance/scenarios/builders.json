@@ -230,19 +230,6 @@
     }
   },
   "invalidWorkflows": {
-    "reserved-node-id": {
-      "contains": "invalid node id",
-      "workflow": {
-        "name": "reserved-node-id",
-        "program": [
-          {
-            "op": "step",
-            "id": "item~c",
-            "activity": "x"
-          }
-        ]
-      }
-    },
     "duplicate-id": {
       "contains": "used twice",
       "workflow": {

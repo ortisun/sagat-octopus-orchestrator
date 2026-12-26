@@ -302,6 +302,12 @@ only differences allowed are additions the older SDK cannot know, each declared 
 `tests/contract/sdk-conformance/released/<tag>.json`; the rules are in the
 [conformance suite's README](../../tests/contract/sdk-conformance/README.md#the-sdks-of-the-last-release).
 
+The shared `builders` and `classification` scenarios take the same inputs as before local script
+editing. The separate `authoring-edits` scenario tests the new builders. It replaces a script
+digest on a classified workflow, verifies that the result matches the existing classified document,
+and rejects a reserved node identifier. It requires no remote write. A worker from 0.2.0 can
+still play its original scenarios without understanding the new edit instruction.
+
 Those goldens can change with the server, and an older SDK that only passes the answer on would still agree with them.
 So every scenario and golden file of the release that changed is declared there too, with its reason, and
 `scripts/check-released-scenarios.py` refuses an undeclared change on every pull request.
