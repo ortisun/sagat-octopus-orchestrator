@@ -198,3 +198,16 @@ dialog; the platform audits the decision. Resume enables new claims again. A fai
 its retry identity while the input is unchanged. Changing namespace or authentication context
 clears confirmation and ignores late responses. Runbook links require safe HTTP(S) destinations;
 repository-relative paths are shown as text to locate in the project documentation.
+
+### Structured workflow editing
+
+The Add node menu, drag and drop, and the palette share the same list for the current graph.
+Use **For each**, **While**, or **Repeat until** to name a body. **Return** belongs to a body,
+**Continue as new** to the root. Publication notes describe the supported shapes. The server
+validates the actual combination. An Iceberg write requires the Iceberg driver in the active namespace.
+Without that driver the draft keeps existing writes read-only. An unavailable collection operator
+capability leaves existing stages intact. The names of bodies and the ids of steps are separate.
+
+A legacy node remains in place until its author deletes it. Its replacement starts with the
+new kind's defaults. Incoming links and the first step move to the replacement. Check its fields
+and outgoing links before deleting the old node. Undo reverts the replacement in one action.

@@ -40,3 +40,9 @@ describe('opening a draft', () => {
     expect((wire['nodes'] as { id?: string }[]).map((n) => n.id)).toEqual(['a', undefined, 'a', undefined, 't1']);
   });
 });
+
+it('an_unreadable_entry_between_two_nodes_keeps_its_index', () => {
+  const ir = { ...raw, nodes: [...raw.nodes, { id: 'last', type: 'end' }] };
+  const opened = openDraft(ir);
+  expect(toWire(opened.doc, opened.extras)).toEqual(ir);
+});

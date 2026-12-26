@@ -149,7 +149,7 @@ describe('the fields of a node', () => {
     await user.click(screen.getByRole('button', { name: 'Add node' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add a node' });
     expect(within(dialog).queryByRole('button', { name: 'Human approval' })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: 'For each' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'For each (legacy)' })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Switch' }));
     await user.type(screen.getByRole('textbox', { name: 'Case 1 condition' }), 'true');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Case 1 target' }), 'done');

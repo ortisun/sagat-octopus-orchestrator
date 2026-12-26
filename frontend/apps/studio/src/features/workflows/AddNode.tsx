@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { DragEvent } from 'react';
-import { NODE_KINDS } from '../../model/registry';
+import { paletteKinds } from '../../model/registry';
 import type { NodeKindSpec } from '../../model/registry';
 import { Button } from '../../ui/Button';
 import { PALETTE_MIME } from './canvasModel';
@@ -28,20 +28,20 @@ function KindButton({ kind, onPick, draggable }: { kind: NodeKindSpec; onPick: (
         {kind.label}
       </span>
       <span id={descId} className="wf-kind-desc">
-        {kind.description}
+        {kind.description} {kind.note}
       </span>
     </button>
   );
 }
 
 /** Every kind of node, to drag onto the canvas or to press: both add the same node. */
-export function Palette({ onPick }: { onPick: (type: string) => void }) {
+export function Palette({ onPick, kinds }: { kinds: readonly NodeKindSpec[]; onPick: (type: string) => void }) {
   return (
     <section className="wf-palette" aria-label="Palette">
       <h2 className="wf-panel-title">Add a node</h2>
       <p className="hint">Drag a kind onto the canvas, or press it to add it where the dialog &quot;Add node&quot; would.</p>
       <ul>
-        {NODE_KINDS.filter((kind) => kind.runs).map((kind) => (
+        {kinds.map((kind) => (
           <li key={kind.type}>
             <KindButton kind={kind} onPick={onPick} draggable />
           </li>
@@ -52,7 +52,7 @@ export function Palette({ onPick }: { onPick: (type: string) => void }) {
 }
 
 /** The keyboard way to add a node: a menu of the kinds, opened by the button or Alt+N. */
-export function AddNodeDialog({ open, where, onClose, onPick, kinds = NODE_KINDS }: { open: boolean; where: string; onClose: () => void; onPick: (type: string) => void; kinds?: readonly NodeKindSpec[] }) {
+export function AddNodeDialog({ open, where, onClose, onPick, kinds = paletteKinds('root', false) }: { open: boolean; where: string; onClose: () => void; onPick: (type: string) => void; kinds?: readonly NodeKindSpec[] }) {
   return (
     <Modal open={open} title="Add a node" onClose={onClose}>
       <p>{where}</p>

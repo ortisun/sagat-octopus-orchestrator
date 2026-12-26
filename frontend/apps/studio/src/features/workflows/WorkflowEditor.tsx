@@ -3,12 +3,13 @@ import { useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, 
 import type { FocusEvent } from 'react';
 import { isApiError } from '../../api/errors';
 import type { Workflow, WorkflowVersion } from '../../api/types';
+import { useIceberg } from './useIceberg';
 import { useApp, useCan } from '../../app/context';
 import { EditError, connect, removeNode, renameNode, setEntrypoint } from '../../model/edit';
 import { advise } from '../../model/advice';
 import { canonical } from '../../model/ir';
 import type { IrDocument } from '../../model/ir';
-import { kindOf } from '../../model/registry';
+import { kindOf, paletteKinds } from '../../model/registry';
 import type { Direction, Point } from '../../model/layout';
 import { Banner } from '../../ui/Banner';
 import { useAnnounce } from '../../ui/Announcer';
@@ -67,6 +68,8 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   const canWrite = useCan('definition:write');
   const canPublish = useCan('definition:publish');
 
+  const iceberg = useIceberg();
+  const kinds = useMemo(() => paletteKinds('root', iceberg), [iceberg]);
   const [opened] = useState(() => openDraft(workflow.ir));
   const [extras, setExtras] = useState(opened.extras);
   const { store, doc, selectedId, canUndo, canRedo } = useEditorStore(opened.doc);
@@ -173,6 +176,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
 
   const addNodeOfKind = useCallback(
     (type: string, at?: Point) => {
+      if (!kinds.some(kind => kind.type === type)) return;
       const inserted = insertNode(store.doc(), type, at ? undefined : selectedId);
       const reason = apply(() => inserted.doc, { select: inserted.id });
       if (reason !== undefined) return;
@@ -180,7 +184,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
       placeAt(inserted.id, place);
       say(inserted.note);
     },
-    [apply, placeAt, say, selectedId, showList, store],
+    [apply, kinds, placeAt, say, selectedId, showList, store],
   );
 
   const deleteNode = useCallback(
@@ -578,7 +582,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
       </div>
 
       <div className="wf-body">
-        {!showList && canWrite ? <Palette onPick={(type) => addNodeOfKind(type)} /> : null}
+        {!showList && canWrite ? <Palette kinds={kinds} onPick={(type) => addNodeOfKind(type)} /> : null}
         <div className="wf-main">
           {showList ? (
             <section aria-labelledby="wf-nodes-heading">
@@ -707,7 +711,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
         ) : null}
       </section>
 
-      <AddNodeDialog open={addOpen} where={addWhere} onClose={() => setAddOpen(false)} onPick={(type) => addNodeOfKind(type)} />
+      <AddNodeDialog kinds={kinds} open={addOpen} where={addWhere} onClose={() => setAddOpen(false)} onPick={(type) => addNodeOfKind(type)} />
       <KeyboardHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
       <ConnectDialog
         open={connectFrom !== undefined}
