@@ -664,6 +664,26 @@ fn record_from(row: &PgRow) -> Result<ScheduleRecord, StoreError> {
     })
 }
 
+/// Capture the response while this writer still holds the schedule lock.
+/// Another writer can move the head as soon as the transaction commits.
+async fn commit_schedule_change(
+    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    tenant: TenantId,
+    id: ScheduleId,
+    audit: &AuditRecord,
+) -> Result<Option<ScheduleRecord>, StoreError> {
+    insert_audit(&mut tx, audit).await?;
+    let row = sqlx::query(select_schedules!("WHERE s.tenant_id = $1 AND s.id = $2"))
+        .bind(tenant.as_uuid())
+        .bind(id.as_uuid())
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(store_error)?;
+    let record = record_from(&row)?;
+    tx.commit().await.map_err(store_error)?;
+    Ok(Some(record))
+}
+
 impl QuotaLookup for PgScheduleStore {
     async fn effective_limit(
         &self,
@@ -1013,9 +1033,7 @@ impl ScheduleStore for PgScheduleStore {
         .execute(&mut *tx)
         .await
         .map_err(store_error)?;
-        insert_audit(&mut tx, audit).await?;
-        tx.commit().await.map_err(store_error)?;
-        self.schedule(r.tenant_id, r.id).await
+        commit_schedule_change(tx, r.tenant_id, r.id, audit).await
     }
 
     async fn set_schedule_state(
@@ -1062,9 +1080,7 @@ impl ScheduleStore for PgScheduleStore {
         .execute(&mut *tx)
         .await
         .map_err(store_error)?;
-        insert_audit(&mut tx, audit).await?;
-        tx.commit().await.map_err(store_error)?;
-        self.schedule(change.tenant_id, change.id).await
+        commit_schedule_change(tx, change.tenant_id, change.id, audit).await
     }
 
     async fn trigger_control_open(&self) -> Result<bool, StoreError> {

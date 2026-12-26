@@ -448,3 +448,11 @@ TypeScript reads both completions before Rust reports a shipping failure. Rust
 must undo the charge and the reservation in that order, with the original
 provider keys. The server must list one compensated run with the identifier
 seen by every client. Journal events separate the phases.
+
+### Responses to concurrent schedule writes
+
+Read the updated schedule with its revision on the writing connection while
+the transaction still holds the schedule lock. Decode it before committing
+and return it only when the commit succeeds. A new read after releasing the
+lock can return a later writer's values. This applies to updates, pauses
+and resumes. A missing row after a successful write is a storage error.

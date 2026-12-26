@@ -334,6 +334,8 @@ engines; assert one run per tick, the 004 input document and key; pause and trig
   an input object. Studio keeps the input by default and requires an explicit choice to replace it.
   All six SDKs expose an explicit choice to keep the input on update. Existing callers keep
   their replacement semantics. A missing, null or empty value never opts a caller into reuse.
+  Updates, pauses and resumes return the record written by that operation. A concurrent
+  writer cannot replace the revision, state or note in an earlier response.
 - **Requirement 018-015 — Schedule authority.** A schedule records `authorizedBy` (last creator, updater or
   resumer). Every action MUST check that subject's current `run:start` (and 017 database authority
   where needed); otherwise record `AUTHORITY_REVOKED`, pause with a system note and audit.

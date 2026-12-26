@@ -1151,3 +1151,23 @@ Go reserved and Java charged. TypeScript read those completions. Rust reported
 the failure and compensated both effects in reverse order using the original keys.
 The server listed one run in state `COMPENSATED`. The providers are fixture
 activities. This test does not measure external side effects or throughput.
+
+## 2026-12-26 · A write returns its own schedule
+
+Two writers used separate connections as the runtime role. A barrier held the
+first connection at release until the other writer committed. Before the fix,
+`edit_response_precedes_a_concurrent_revision` returned revision 3 instead of 2.
+`pause_response_precedes_a_concurrent_revision` returned revision 2 instead of 1.
+Both passed after the response was read under the schedule lock.
+
+`SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test -p sagat-tests --test integration_schedules_bulk_operations --locked -- changes:: rest::keep_input rest::pausing_and_resuming rest::a_schedule_goes_through_its_whole_life_over_http rest::a_schedule_is_invisible_outside_its_namespace_and_its_tenant`
+passed all 16 selected tests. This checks the response, tenant isolation,
+retention and the existing conflict rules. It does not measure lock duration.
+
+`SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test -p sagat-tests --test fault_schedules_bulk_operations --locked -- audit_rollback::a_schedule_updated audit_rollback::keep_input audit_rollback::a_schedule_paused audit_rollback::a_schedule_resumed`
+passed all four cases. Interrupting the transaction at each write left no
+partial change. Retrying committed one change and one audit record.
+
+With the runtime role, `cargo test -p sagat-tests --test contract_schedules_bulk_operations --locked every_schedule_operation_conforms`
+passed against the live HTTP API. All 24 combinations of the four schedule
+scenarios and six languages above also passed again with this role.
