@@ -23,6 +23,14 @@ return only the input root and the generic rule. The existing transaction checks
 writing the immutable revision and audit record. A concurrent update still causes a conflict.
 A client must never substitute an empty object when an older server refuses the instruction.
 
+### Typed clients
+
+Use an explicit update-only action or marker in each SDK. Keep existing calls source
+compatible. Represent retention on the wire solely by `action.keepInput: true` with no
+`action.input`. Reject retention on creation and ambiguous requests before sending.
+Keep options, revision checks, tenant scope, errors and retry keys on the existing
+request path. Never read the payload to construct the update or retry with a replacement.
+
 ## Ordering recent actions
 
 For Requirement 018-013, a started run already receives its decision time from PostgreSQL.

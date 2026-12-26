@@ -332,6 +332,8 @@ engines; assert one run per tick, the 004 input document and key; pause and trig
   Check the stored input against the target again. A schema mismatch on retained input reports
   only `/action/input` and rule `other` to protect hidden fields. Creation still requires
   an input object. Studio keeps the input by default and requires an explicit choice to replace it.
+  All six SDKs expose an explicit choice to keep the input on update. Existing callers keep
+  their replacement semantics. A missing, null or empty value never opts a caller into reuse.
 - **Requirement 018-015 — Schedule authority.** A schedule records `authorizedBy` (last creator, updater or
   resumer). Every action MUST check that subject's current `run:start` (and 017 database authority
   where needed); otherwise record `AUTHORITY_REVOKED`, pause with a system note and audit.

@@ -49,6 +49,39 @@ async fn printed(action: Value) -> Value {
 }
 
 #[tokio::test]
+async fn only_an_update_can_keep_input_and_only_without_a_replacement() {
+    let config = json!({"namespaceId": NAMESPACE});
+    let results = BTreeMap::from([("create".to_owned(), json!({"scheduleId": SCHEDULE}))]);
+    let (base, bodies) = double(server_schedule(json!({"workflowId": WORKFLOW}))).await;
+    let client = client_of(&base);
+    let mut step = json!({"id":"update", "op":"scheduleUpdate", "schedule":"create",
+        "expectedRevision":1, "idempotencyKey":"sched-update-0001",
+        "write":{"name":"nightly","spec":{}, "action":{"workflowId":WORKFLOW,"keepInput":true}}
+    });
+    play("scheduleUpdate", &client, &step, &config, &results, &[])
+        .await
+        .expect("keep input");
+    assert_eq!(
+        bodies.lock().expect("bodies")[0]["action"],
+        step["write"]["action"]
+    );
+    for action in [
+        json!({"workflowId":WORKFLOW,"keepInput":true,"input":null}),
+        json!({"workflowId":WORKFLOW,"keepInput":true,"input":{}}),
+        json!({"workflowId":WORKFLOW,"keepInput":false,"input":{}}),
+        json!({"workflowId":WORKFLOW,"keepInput":"true"}),
+    ] {
+        step["write"]["action"] = action;
+        for op in ["scheduleCreate", "scheduleUpdate"] {
+            play(op, &client, &step, &config, &results, &[])
+                .await
+                .expect_err("invalid marker");
+        }
+    }
+    assert_eq!(bodies.lock().expect("bodies").len(), 1);
+}
+
+#[tokio::test]
 async fn a_schedule_without_a_business_id_prints_the_action_it_always_printed() {
     let stored = json!({"workflowId": WORKFLOW, "versionPolicy": "ACTIVE",
                         "inputDigest": "a".repeat(64)});

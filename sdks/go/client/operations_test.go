@@ -1190,3 +1190,56 @@ func TestTheTokenDoesNotAppearInAnythingAGroupOfTheClientExposes(t *testing.T) {
 		}
 	}
 }
+
+func TestKeepScheduleInputIsUpdateOnly(t *testing.T) {
+	f := newFake(t)
+	f.answer(func(_ seen, w http.ResponseWriter) { reply(w, 200, scheduleAnswer(nil)) })
+	c := newClient(t, f)
+	prefix := "night"
+	write := client.ScheduleWrite{
+		Name: "nightly", Spec: client.ScheduleSpec{Cron: []string{"0 9 * * *"}},
+		Action: client.ScheduleAction{
+			WorkflowID: workflowID, Input: client.KeepScheduleInput{}, BusinessIDPrefix: &prefix,
+			NominalTimeField: "at", RunTimeoutMs: 5000,
+		},
+	}
+	ctx := context.Background()
+	_, err := c.Schedules.Create(ctx, nsID, write, client.WithIdempotencyKey("create-key-1"))
+	wantCode(t, err, sagat.CodeValidationFailed)
+	invalid := write
+	invalid.Action.Input = (*client.KeepScheduleInput)(nil)
+	_, err = c.Schedules.Update(ctx, nsID, scheduleID, invalid, 2, client.WithIdempotencyKey("upd-key-0001"))
+	wantCode(t, err, sagat.CodeValidationFailed)
+	if _, err = c.Schedules.Update(ctx, nsID, scheduleID, write, 2, client.WithIdempotencyKey("upd-key-0001")); err != nil {
+		t.Fatal(err)
+	}
+	r := only(t, f)
+	if r.method != "PUT" || pathOf(t, r) != "/v1/namespaces/"+nsID+"/schedules/"+scheduleID || r.headers.Get("Idempotency-Key") != "upd-key-0001" {
+		t.Errorf("%s %s %v", r.method, r.url, r.headers)
+	}
+	sameBody(t, r, `{"name":"nightly","spec":{"cron":["0 9 * * *"]},"action":{"workflowId":"`+workflowID+`","keepInput":true,"nominalTimeField":"at","runTimeoutMs":5000,"businessIdPrefix":"night"},"expectedRevision":2}`)
+	if _, err := json.Marshal(client.KeepScheduleInput{}); err == nil {
+		t.Error("marker serialized as a replacement")
+	}
+}
+
+func TestScheduleWriteKeepsInputAcrossJSON(t *testing.T) {
+	var write client.ScheduleWrite
+	if err := json.Unmarshal([]byte(`{"action":{"workflowId":"wf","keepInput":true}}`), &write); err != nil {
+		t.Fatal(err)
+	}
+	if write.Action.Input != (client.KeepScheduleInput{}) {
+		t.Fatal("lost retention marker")
+	}
+	for _, fields := range []string{`"keepInput":true,"input":null`, `"keepInput":true,"input":{}`, `"keepInput":false`, `"keepInput":null`} {
+		if err := json.Unmarshal([]byte(`{"action":{`+fields+`}}`), &write); err == nil {
+			t.Errorf("accepted %s", fields)
+		}
+	}
+	if err := json.Unmarshal([]byte(`{"action":{"input":{"n":9007199254740993}}}`), &write); err != nil {
+		t.Fatal(err)
+	}
+	if write.Action.Input.(map[string]any)["n"] != json.Number("9007199254740993") {
+		t.Error("lost precision")
+	}
+}

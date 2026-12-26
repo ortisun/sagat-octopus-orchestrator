@@ -495,12 +495,27 @@ internal sealed partial class RunMode
     private static List<ScheduleRange>? RangesOf(JsonNode? node) =>
         node is JsonArray array ? [.. array.Select(item => new ScheduleRange((long)item!["start"]!, (long?)item["end"], (long?)item["step"]))] : null;
 
+    private static object ScheduleInputOf(JsonObject action)
+    {
+        if (!action.ContainsKey("keepInput"))
+        {
+            return action["input"]?.DeepClone() ?? new JsonObject();
+        }
+
+        if (action.ContainsKey("input") || action["keepInput"] is not JsonValue flag || !flag.TryGetValue<bool>(out var keep) || !keep)
+        {
+            throw new InvalidOperationException("keepInput requires true and no input");
+        }
+
+        return ScheduleAction.KeepInput;
+    }
+
     private static ScheduleAction ScheduleActionOf(JsonObject action) => new()
     {
         WorkflowId = (string)action["workflowId"]!,
         VersionPolicy = (string?)action["versionPolicy"],
         VersionId = (string?)action["versionId"],
-        Input = action["input"]?.DeepClone() ?? new JsonObject(),
+        Input = ScheduleInputOf(action),
         NominalTimeField = (string?)action["nominalTimeField"],
         RunTimeoutMs = (long?)action["runTimeoutMs"],
         BusinessIdPrefix = (string?)action["businessIdPrefix"],

@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using SagatOctopusOrchestrator.Sdk.Internal;
 using static SagatOctopusOrchestrator.Sdk.Internal.Answers;
 
@@ -123,6 +124,22 @@ public sealed record SchedulePolicies
 /// <summary>The run a schedule starts.</summary>
 public sealed record ScheduleAction
 {
+    /// <summary>Assign to Input on update to keep the input of the expected revision.</summary>
+    public static object KeepInput { get; } = new KeepInputMarker();
+
+    // Serializing a bare marker as {} would clear the stored input on replay.
+    [JsonConverter(typeof(KeepInputConverter))]
+    private sealed class KeepInputMarker { }
+
+    private sealed class KeepInputConverter : JsonConverter<KeepInputMarker>
+    {
+        public override KeepInputMarker Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            throw new JsonException("KeepInput is an SDK instruction");
+
+        public override void Write(Utf8JsonWriter writer, KeepInputMarker value, JsonSerializerOptions options) =>
+            throw new JsonException("Pass KeepInput directly to a schedule update");
+    }
+
     /// <summary>The workflow (a UUID).</summary>
     public required string WorkflowId { get; init; }
 
@@ -154,12 +171,12 @@ public sealed record ScheduleAction
     /// <summary>What a run does when a closed execution remembers its business id: see <see cref="BusinessIdReusePolicies"/> (<c>ALLOW_DUPLICATE</c> by default). Only with a prefix.</summary>
     public string? BusinessIdReusePolicy { get; init; }
 
-    // The text a record prints holds every member; the prefix is customer text and never appears in a text the SDK makes (SPEC section 10).
+    // Keep the input and the business identifier prefix out of diagnostics.
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
         builder.Append(
             CultureInfo.InvariantCulture,
-            $"WorkflowId = {WorkflowId}, VersionPolicy = {VersionPolicy}, VersionId = {VersionId}, Input = {Input}, NominalTimeField = {NominalTimeField}, RunTimeoutMs = {RunTimeoutMs}, BusinessIdConflictPolicy = {BusinessIdConflictPolicy}, BusinessIdReusePolicy = {BusinessIdReusePolicy}");
+            $"WorkflowId = {WorkflowId}, VersionPolicy = {VersionPolicy}, VersionId = {VersionId}, NominalTimeField = {NominalTimeField}, RunTimeoutMs = {RunTimeoutMs}, BusinessIdConflictPolicy = {BusinessIdConflictPolicy}, BusinessIdReusePolicy = {BusinessIdReusePolicy}");
         return true;
     }
 }
@@ -704,7 +721,7 @@ public sealed class SchedulesClient
                 writer.WriteEndObject();
             }
 
-            WriteAction(writer, write.Action);
+            WriteAction(writer, write.Action, expectedRevision.HasValue);
             if (write.Paused is { } paused)
             {
                 writer.WriteBoolean("paused", paused);
@@ -717,21 +734,33 @@ public sealed class SchedulesClient
         });
     }
 
-    private void WriteAction(Utf8JsonWriter writer, ScheduleAction action)
+    private void WriteAction(Utf8JsonWriter writer, ScheduleAction action, bool updating)
     {
         writer.WriteStartObject("action");
         writer.WriteString("workflowId", action.WorkflowId);
         WriteString(writer, "versionPolicy", action.VersionPolicy);
         WriteString(writer, "versionId", action.VersionId);
-        writer.WritePropertyName("input");
-        if (action.Input is null)
+        if (ReferenceEquals(action.Input, ScheduleAction.KeepInput))
         {
-            writer.WriteStartObject();
-            writer.WriteEndObject();
+            if (!updating)
+            {
+                throw SagatException.Invalid("only a schedule update can keep input");
+            }
+
+            writer.WriteBoolean("keepInput", true);
         }
         else
         {
-            Wire.WritePayload(writer, action.Input, json);
+            writer.WritePropertyName("input");
+            if (action.Input is null)
+            {
+                writer.WriteStartObject();
+                writer.WriteEndObject();
+            }
+            else
+            {
+                Wire.WritePayload(writer, action.Input, json);
+            }
         }
 
         WriteString(writer, "nominalTimeField", action.NominalTimeField);

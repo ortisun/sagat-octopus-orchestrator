@@ -148,6 +148,19 @@ class OperationsTest {
     }
 
     @Test
+    void anUpdateKeepsInputOnlyOnExplicitRequest() throws Exception {
+        answer = schedule(plainAction());
+        String step = "{'op':'scheduleUpdate','schedule':'created','expectedRevision':2,'write':{'name':'nightly',"
+                + "'spec':{'cron':['0 9 * * *']},'action':{'workflowId':'" + WF + "',";
+        for (String bad : List.of("'keepInput':false", "'keepInput':true,'input':null", "'keepInput':true,'input':{}")) {
+            assertThrows(IllegalArgumentException.class, () -> play(step + bad + "}}}"));
+        }
+        play(step + "'keepInput':true}}}");
+        assertEquals(1, bodies.size());
+        assertEquals(List.of("workflowId", "keepInput"), names(bodies.get(0).path("action")));
+    }
+
+    @Test
     void anUpdateStepCarriesTheSameActionDocumentAndAnActionWithoutThemSendsAndPrintsNoneOfTheThreeKeys() throws Exception {
         answer = schedule(prefixedAction());
         JsonNode with = play("{'op':'scheduleUpdate','schedule':'created','expectedRevision':2,'write':{'name':'nightly',"

@@ -647,8 +647,47 @@ impl Schedules<'_> {
         call: CallOptions,
     ) -> Result<Schedule, SagatError> {
         let revision = positive_revision(expected_revision)?;
+        self.put_revision(namespace_id, schedule_id, write.body()?, revision, call)
+            .await
+    }
+
+    /// Replaces the schedule while keeping the input stored at `expected_revision`.
+    /// Supply the same workflow, version selection and nominal time field. Set
+    /// `write.action.input` to [`Value::Null`] as a placeholder. Any replacement
+    /// value is rejected before sending. Only this method requests retention.
+    pub async fn update_keeping_input(
+        &self,
+        namespace_id: &str,
+        schedule_id: &str,
+        write: &ScheduleWrite,
+        expected_revision: u64,
+        call: CallOptions,
+    ) -> Result<Schedule, SagatError> {
+        let revision = positive_revision(expected_revision)?;
+        if !write.action.input.is_null() {
+            return Err(SagatError::validation(
+                "cannot keep and replace schedule input together",
+            ));
+        }
         let mut body = write.body()?;
-        body["expectedRevision"] = json!(revision);
+        let action = body["action"]
+            .as_object_mut()
+            .ok_or_else(|| SagatError::validation("expected a schedule action"))?;
+        action.remove("input");
+        action.insert("keepInput".into(), Value::Bool(true));
+        self.put_revision(namespace_id, schedule_id, body, revision, call)
+            .await
+    }
+
+    async fn put_revision(
+        &self,
+        namespace_id: &str,
+        schedule_id: &str,
+        mut body: Value,
+        expected_revision: u64,
+        call: CallOptions,
+    ) -> Result<Schedule, SagatError> {
+        body["expectedRevision"] = json!(expected_revision);
         let req = request(
             Method::PUT,
             &path(namespace_id, Some(schedule_id), &[])?,

@@ -85,6 +85,33 @@ public sealed class ConformanceRunnerTests : IAsyncLifetime
         output["observations"]!.AsArray().Select(o => o!.AsObject()).Single(o => (string)o["id"]! == id);
 
     [Fact]
+    public async Task AnUpdateScenarioCanKeepInput()
+    {
+        server.Handler = Platform;
+        await PlayAsync(
+            new JsonObject
+            {
+                ["id"] = "create",
+                ["op"] = "scheduleCreate",
+                ["idempotencyKey"] = "create-key-0001",
+                ["write"] = Write(new JsonObject { ["workflowId"] = Wf, ["input"] = new JsonObject() }),
+            },
+            new JsonObject
+            {
+                ["id"] = "update",
+                ["op"] = "scheduleUpdate",
+                ["schedule"] = "create",
+                ["expectedRevision"] = 1L,
+                ["idempotencyKey"] = "update-key-0001",
+                ["write"] = Write(new JsonObject { ["workflowId"] = Wf, ["keepInput"] = true }),
+            });
+
+        var action = server.Requests.Single(request => request.Method == "PUT").Body!["action"]!.AsObject();
+        Assert.True((bool)action["keepInput"]!);
+        Assert.False(action.ContainsKey("input"));
+    }
+
+    [Fact]
     public async Task AScenarioActionWithTheThreeFieldsReachesTheTypedWriteOfACreateAndOfAnUpdateAndTheRunnerPrintsWhatTheSdkReadBack()
     {
         server.Handler = Platform;

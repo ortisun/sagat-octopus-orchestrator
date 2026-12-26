@@ -398,6 +398,52 @@ async def test_list_sends_the_filters_it_was_given_and_list_all_follows_the_opaq
     assert http.seen[1].url == f"/v1/namespaces/{NS}/schedules?cursor=c1&limit=1&state=PAUSED&origin=API&name=a-"
 
 
+def test_schedule_diagnostics_omit_replacement_input() -> None:
+    action = ScheduleAction(WF, {"region": "schedule-replacement-canary"})
+    assert "schedule-replacement-canary" not in repr(simple_write(action=action))
+    assert WF in repr(action)
+
+
+async def test_reject_invalid_input_choices(http: FakeHttpServer, make_client: MakeClient) -> None:
+    from conformance.runner import write_of
+
+    client = make_client()
+    actions: list[Any] = [None, [], {"keepInput": True, "input": {}}, ScheduleAction(WF, None)]  # type: ignore[arg-type]
+    for action in actions:
+        error = await refused(client.schedules.update(NS, SCHEDULE, simple_write(action=action), 2))
+        assert error.code == "VALIDATION_FAILED"
+    choices: list[dict[str, Any]] = [{"input": None}, {"input": {}}, {"keepInput": False}, {"keepInput": None}]
+    for fields in choices:
+        with pytest.raises(ValueError):
+            write_of({"action": {"workflowId": WF, "keepInput": True, **fields}, "spec": {}, "name": "nightly"})
+    assert not http.seen
+
+
+async def test_keep_input_only_on_update(http: FakeHttpServer, make_client: MakeClient) -> None:
+    from conformance.runner import write_of
+    from sagat_octopus_orchestrator import KEEP_INPUT
+
+    http.serve(lambda _seen: reply(200, schedule_body(revision=3)))
+    client = make_client()
+    write = simple_write(action=ScheduleAction(WF, KEEP_INPUT, business_id_prefix="night"))
+    assert write_of({
+        "action": {"workflowId": WF, "keepInput": True, "businessIdPrefix": "night"},
+        "name": "nightly",
+        "spec": {"cron": ["0 9 * * *"]},
+    }) == write
+    assert (await refused(client.schedules.create(NS, write))).code == "VALIDATION_FAILED"
+    await client.schedules.update(NS, SCHEDULE, write, 2, idempotency_key="upd-key-0001")
+    request = only(http)
+    assert request.method == "PUT"
+    assert request.headers["idempotency-key"] == "upd-key-0001"
+    assert request.body == {
+        "name": "nightly",
+        "spec": {"cron": ["0 9 * * *"]},
+        "action": {"workflowId": WF, "keepInput": True, "businessIdPrefix": "night"},
+        "expectedRevision": 2,
+    }
+
+
 async def test_update_carries_the_revision_it_expects_in_the_body_delete_in_the_query_and_both_carry_a_key(
     http: FakeHttpServer, make_client: MakeClient
 ) -> None:

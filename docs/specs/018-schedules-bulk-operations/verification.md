@@ -1126,3 +1126,17 @@ conflict, reopening, a time-only edit and an explicit replacement with `{}`.
 The existing SDK scenarios use full replacements and separate platforms per language.
 They do not test the new REST retention option or a single run shared across languages.
 The browser filter covers schedules only.
+
+## 2026-12-26 · Keeping input from the six SDKs
+
+The previous Go runner sent an empty object in the new retention scenario. Its
+digest differed from the one recorded at creation. The updated runners all kept
+the original digest, rejected a stale revision and a workflow change, and cleared
+the input only on explicit replacement with `{}`.
+
+`SAGAT_SDK_SCENARIO=schedules-keep-input,schedules-crud,schedules-operate,schedules-overlap cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture`
+passed for TypeScript, Python, Go, C#, Java and Rust. These 24 combinations each
+use a separate platform. The tests of each SDK also passed.
+
+With `SAGAT_TEST_AS_RUNTIME_ROLE=1` and `SAGAT_SDK_SCENARIO=schedules-keep-input`
+the same target also passed for all six languages.

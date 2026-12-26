@@ -276,6 +276,32 @@ public sealed class OperationsTests : IAsyncLifetime
 
     // ---------------------------------------------------------------------------------------------- schedules
 
+    [Fact]
+    public void KeepingInputCannotRoundTripAsAnEmptyReplacement()
+    {
+        var action = new ScheduleAction { WorkflowId = Wf, Input = ScheduleAction.KeepInput };
+        Assert.Throws<JsonException>(() => JsonSerializer.Serialize(action));
+        var replacement = action with { Input = new { } };
+        var replay = JsonSerializer.Deserialize<ScheduleAction>(JsonSerializer.Serialize(replacement));
+        Assert.Equal("{}", ((JsonElement)replay!.Input).GetRawText());
+    }
+
+    [Fact]
+    public async Task KeepingInputIsAnUpdateOnlyInstruction()
+    {
+        var write = NightlyWrite() with { Action = new ScheduleAction { WorkflowId = Wf, Input = ScheduleAction.KeepInput, BusinessIdPrefix = "orders" } };
+        server.Handler = _ => Reply(200, Schedule());
+        var schedules = NewClient().Schedules;
+        await RefusedAsync(() => schedules.CreateAsync(Ns, write), SagatErrorCode.ValidationFailed);
+        await schedules.UpdateAsync(Ns, ScheduleId, write, 2);
+        var sent = Assert.Single(server.Requests).Body!;
+        Assert.Equal(2, (long)sent["expectedRevision"]!);
+        var action = sent["action"]!.AsObject();
+        Assert.True((bool)action["keepInput"]!);
+        Assert.False(action.ContainsKey("input"));
+        Assert.Equal("orders", (string?)action["businessIdPrefix"]);
+    }
+
     private static ScheduleWrite NightlyWrite(ScheduleSpec? spec = null) => new()
     {
         Name = "nightly",
@@ -551,6 +577,15 @@ public sealed class OperationsTests : IAsyncLifetime
         Assert.False(error.Retryable);
         Assert.Single(server.Requests);
         Assert.DoesNotContain(Canary, error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ScheduleDiagnosticsOmitReplacementInput()
+    {
+        const string Value = "schedule-replacement-canary";
+        var action = new ScheduleAction { WorkflowId = Wf, Input = new { Region = Value } };
+        Assert.DoesNotContain(Value, action.ToString(), StringComparison.Ordinal);
+        Assert.Contains(Wf, action.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -683,6 +683,39 @@ async fn list_sends_the_filters_it_was_given_and_list_all_follows_the_opaque_cur
 }
 
 #[tokio::test]
+async fn update_keeping_input_sends_one_keyed_put_without_input() {
+    let server = Recorder::start().await;
+    server.answer_with(200, schedule(json!({"revision": 3})));
+    let client = server.client();
+    let schedules = client.schedules();
+    let mut body = write("nightly", ScheduleSpec::default());
+    schedules
+        .update_keeping_input(NS, SCHEDULE, &body, 2, CallOptions::default())
+        .await
+        .expect_err("replacement and retention");
+    assert!(server.seen().is_empty());
+
+    body.action.input = Value::Null;
+    body.action.business_id_prefix = Some("nightly".into());
+    body.action.run_timeout_ms = Some(12345);
+    let updated = schedules
+        .update_keeping_input(NS, SCHEDULE, &body, 2, keyed("keep-key-0001"))
+        .await
+        .expect("update");
+    assert_eq!(updated.revision, 3);
+    let request = server.only();
+    assert_eq!(request.method, Method::PUT);
+    assert_eq!(request.key(), Some("keep-key-0001"));
+    assert_eq!(
+        request.body(),
+        &json!({
+            "name": "nightly", "spec": {}, "expectedRevision": 2,
+            "action": {"workflowId": WF, "keepInput": true, "businessIdPrefix": "nightly", "runTimeoutMs": 12345}
+        })
+    );
+}
+
+#[tokio::test]
 async fn update_carries_the_revision_it_expects_in_the_body_delete_in_the_query_and_both_carry_a_key()
  {
     let server = Recorder::start().await;

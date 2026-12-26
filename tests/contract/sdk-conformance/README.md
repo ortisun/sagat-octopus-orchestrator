@@ -329,6 +329,7 @@ SAGAT_SDK_SCENARIO=chain-state-final-success cargo test -p sagat-tests --test sd
 SAGAT_SDK_SCENARIO=chain-commands cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 
 # feature 018 (docs/specs/018-schedules-bulk-operations/contracts/sdk-conformance.md)
+SAGAT_SDK_SCENARIO=schedules-keep-input cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=schedules-crud cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=schedules-operate cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=schedules-overlap cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
@@ -556,7 +557,7 @@ reference for the field names:
 | `op` | Fields | Calls |
 |---|---|---|
 | `start` (extended) | `businessId?`, `businessIdConflictPolicy?`, `businessIdReusePolicy?`, `startDelayMs?` | `start`; the Run gains `businessId` and `startDelayedUntil` when present, and `started` when the step has a `businessId` |
-| `scheduleCreate` / `scheduleUpdate` | `write` (a schedule; its `action.workflowId` is `{{workflow:<key>}}`), `schedule` and `expectedRevision` for an update, `idempotencyKey?` | `schedules.create` / `update` |
+| `scheduleCreate` / `scheduleUpdate` | `write` (a schedule; its `action.workflowId` is `{{workflow:<key>}}`), `action.keepInput: true` instead of `action.input` only on update, `schedule` and `expectedRevision` for an update, `idempotencyKey?` | `schedules.create` / `update` |
 | `scheduleGet`, `scheduleDelete`, `schedulePause`, `scheduleResume` | `schedule` (the id of the step that created it), `nextCount?`/`recentCount?`, `expectedRevision`, `note` | `schedules.get` / `delete` / `pause` / `resume` |
 | `scheduleList` | `filter?`, `limit?`, `all?` | `schedules.list` / `listAll`; the items are `{name, state, origin, revision}` and a next page is the literal `<cursor>` |
 | `scheduleTrigger`, `scheduleBackfill`, `scheduleCancelBackfill`, `scheduleBackfills`, `scheduleActions` | `schedule`, `overlap?`, `start`/`end`, `backfill` (a step id), `outcome?`, `limit?` | `schedules.trigger` / `backfill` / `cancelBackfill` / `listBackfills` / `listActions` |

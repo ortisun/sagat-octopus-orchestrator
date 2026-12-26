@@ -22,7 +22,8 @@ import re
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, is_dataclass
 from datetime import datetime
-from typing import Any, Generic, Literal, TypeVar
+from enum import Enum
+from typing import Any, Final, Generic, Literal, TypeVar
 from urllib.parse import quote
 
 from ._http import HttpRequest, HttpTransport
@@ -194,12 +195,20 @@ class SchedulePolicies:
     buffer_limit: int | None = None
 
 
+class _InputChoice(Enum):
+    KEEP_INPUT = "keepInput"
+
+
+KEEP_INPUT: Final = _InputChoice.KEEP_INPUT
+"""Use as ScheduleAction.input on update to keep the input of the expected revision."""
+
+
 @dataclass(frozen=True)
 class ScheduleAction:
     """What a schedule starts."""
 
     workflow_id: str
-    input: Mapping[str, Any]
+    input: Mapping[str, Any] | Literal[_InputChoice.KEEP_INPUT] = field(repr=False)
     """The input of every run, at most 64 KiB. It is never returned: only its digest is."""
     version_policy: Literal["ACTIVE", "PINNED"] | None = None
     version_id: str | None = None
@@ -411,6 +420,21 @@ def to_schedule_backfill(value: Any) -> ScheduleBackfill:
     )
 
 
+def _schedule_body(write: ScheduleWrite, *, update: bool) -> dict[str, Any]:
+    body = _body(write, ScheduleWrite, "a schedule")
+    if not isinstance(write.action, ScheduleAction):
+        raise invalid("a schedule requires a ScheduleAction")
+    action = body["action"]
+    if "keepInput" in action or "input" not in action:
+        raise invalid("a schedule requires input or KEEP_INPUT")
+    if action["input"] is KEEP_INPUT:
+        if not update:
+            raise invalid("only a schedule update can keep input")
+        del action["input"]
+        action["keepInput"] = True
+    return body
+
+
 class Schedules(_Group):
     """Schedules: create, describe, list, update, delete, pause, resume, trigger, backfill and their history."""
 
@@ -433,7 +457,7 @@ class Schedules(_Group):
         request = HttpRequest(
             "POST",
             self._path(namespace_id),
-            body=_body(write, ScheduleWrite, "a schedule"),
+            body=_schedule_body(write, update=False),
             idempotency_key=idempotency_key_of(idempotency_key),
             traceparent=self._trace(traceparent),
         )
@@ -534,7 +558,7 @@ class Schedules(_Group):
         request = HttpRequest(
             "PUT",
             path,
-            body={**_body(write, ScheduleWrite, "a schedule"), "expectedRevision": expected_revision},
+            body={**_schedule_body(write, update=True), "expectedRevision": expected_revision},
             idempotency_key=idempotency_key_of(idempotency_key),
             traceparent=self._trace(traceparent),
         )

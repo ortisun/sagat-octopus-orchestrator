@@ -228,6 +228,27 @@ test('list sends the filters it was given and listAll follows the opaque cursors
   assert.equal((seen[1] as Seen).url, `/v1/namespaces/${NS}/schedules?cursor=c1&limit=1&state=PAUSED&origin=API&name=a-`);
 });
 
+test('only updates can keep input and the request carries exactly one input choice', async () => {
+  prepare((_req, res) => reply(res, 200, schedule({ revision: 3 })));
+  const write = {
+    name: 'nightly', spec: { cron: ['0 9 * * *'] },
+    action: { workflowId: WF, keepInput: true as const, businessIdPrefix: 'night' },
+  };
+  await client().schedules.update(NS, SCHEDULE, write, 2, { idempotencyKey: 'upd-key-0001' });
+  assert.deepEqual(only().body, { ...write, expectedRevision: 2 });
+  assert.equal(only().method, 'PUT');
+  assert.equal(only().headers['idempotency-key'], 'upd-key-0001');
+  seen = [];
+  const refused = (error: unknown) => error instanceof SagatError && error.code === 'VALIDATION_FAILED';
+  // @ts-expect-error Creation always requires a replacement input.
+  await assert.rejects(client().schedules.create(NS, write), refused);
+  for (const fields of [{ input: null }, { input: {} }, { keepInput: false }, { keepInput: null }]) {
+    const mixed = { ...write, action: { ...write.action, ...fields } } as unknown as ScheduleWrite;
+    await assert.rejects(client().schedules.update(NS, SCHEDULE, mixed, 2), refused);
+  }
+  assert.equal(seen.length, 0);
+});
+
 test('update carries the revision it expects in the body, delete in the query, and both carry a key', async () => {
   prepare((_req, res) => reply(res, 200, schedule({ revision: 3 })));
   const write = { name: 'nightly', spec: { cron: ['0 9 * * *'] }, action: { workflowId: WF, input: {} } };

@@ -343,6 +343,9 @@ pub(super) async fn play(
     let schedule = || from_step(step, "schedule", "scheduleId", results);
     Ok(Some(match op {
         "scheduleCreate" => {
+            if step["write"]["action"].get("keepInput").is_some() {
+                return Err(invalid("keepInput requires a schedule update"));
+            }
             let write: ScheduleWrite = typed(&step["write"], "schedule")?;
             schedule_json(&schedules.create(namespace, &write, call(step)).await?)
         }
@@ -385,18 +388,25 @@ pub(super) async fn play(
             }
         }
         "scheduleUpdate" => {
-            let write: ScheduleWrite = typed(&step["write"], "schedule")?;
-            schedule_json(
-                &schedules
-                    .update(
-                        namespace,
-                        &schedule()?,
-                        &write,
-                        step["expectedRevision"].as_u64().unwrap_or(0),
-                        call(step),
-                    )
-                    .await?,
-            )
+            let revision = step["expectedRevision"].as_u64().unwrap_or(0);
+            let action = &step["write"]["action"];
+            let updated = if let Some(keep) = action.get("keepInput") {
+                if keep != true || action.get("input").is_some() {
+                    return Err(invalid("keepInput must be true and input must be absent"));
+                }
+                let mut request = step["write"].clone();
+                request["action"]["input"] = Value::Null;
+                let write: ScheduleWrite = typed(&request, "schedule")?;
+                schedules
+                    .update_keeping_input(namespace, &schedule()?, &write, revision, call(step))
+                    .await?
+            } else {
+                let write: ScheduleWrite = typed(&step["write"], "schedule")?;
+                schedules
+                    .update(namespace, &schedule()?, &write, revision, call(step))
+                    .await?
+            };
+            schedule_json(&updated)
         }
         "scheduleDelete" => {
             schedules

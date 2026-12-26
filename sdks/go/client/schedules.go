@@ -1,6 +1,7 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"iter"
@@ -146,6 +147,15 @@ type SchedulePolicies struct {
 	BufferLimit    *int   `json:"bufferLimit,omitempty"`
 }
 
+// KeepScheduleInput tells Schedules.Update to reuse the input at the expected revision.
+// Pass KeepScheduleInput{} as ScheduleAction.Input.
+type KeepScheduleInput struct{}
+
+// MarshalJSON prevents a misplaced marker from silently replacing input with an empty object.
+func (KeepScheduleInput) MarshalJSON() ([]byte, error) {
+	return nil, sagat.Invalid("KeepScheduleInput is only valid as ScheduleAction.Input on update")
+}
+
 // ScheduleAction is what a schedule does at each time: start a run of a workflow.
 type ScheduleAction struct {
 	WorkflowID string `json:"workflowId"`
@@ -153,7 +163,7 @@ type ScheduleAction struct {
 	VersionPolicy string `json:"versionPolicy,omitempty"`
 	VersionID     string `json:"versionId,omitempty"`
 	// Input is the input of every run, at most 64 KiB, encoded as JSON (a json.RawMessage is sent as it
-	// is); nil is an empty object. It is never returned: only its digest is.
+	// is). KeepScheduleInput{} retains the current input on update. Nil sends an empty object. It is never returned: only its digest is.
 	Input            any    `json:"input"`
 	NominalTimeField string `json:"nominalTimeField,omitempty"`
 	RunTimeoutMs     int64  `json:"runTimeoutMs,omitempty"`
@@ -171,9 +181,45 @@ type ScheduleAction struct {
 	BusinessIDReusePolicy BusinessIDReusePolicy `json:"businessIdReusePolicy,omitempty"`
 }
 
-// MarshalJSON sends an empty object for a nil Input.
+// UnmarshalJSON preserves explicit retention and decodes replacement numbers as json.Number.
+func (a *ScheduleAction) UnmarshalJSON(data []byte) error {
+	type fields ScheduleAction
+	wire := struct {
+		fields
+		Input     json.RawMessage `json:"input"`
+		KeepInput json.RawMessage `json:"keepInput"`
+	}{fields: fields(*a)}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	if wire.KeepInput != nil {
+		if string(wire.KeepInput) != "true" || wire.Input != nil {
+			return sagat.Invalid("keepInput must be true and input must be absent")
+		}
+		wire.fields.Input = KeepScheduleInput{}
+	} else if wire.Input != nil {
+		decoder := json.NewDecoder(bytes.NewReader(wire.Input))
+		decoder.UseNumber()
+		if err := decoder.Decode(&wire.fields.Input); err != nil {
+			return err
+		}
+	}
+	*a = ScheduleAction(wire.fields)
+	return nil
+}
+
+// MarshalJSON sends either keepInput or input. A nil Input sends an empty object.
 func (a ScheduleAction) MarshalJSON() ([]byte, error) {
 	type fields ScheduleAction
+	_, keep := a.Input.(KeepScheduleInput)
+	marker, _ := a.Input.(*KeepScheduleInput)
+	if keep || marker != nil {
+		return jsonx.Encode(struct {
+			fields
+			Input     any  `json:"input,omitempty"`
+			KeepInput bool `json:"keepInput"`
+		}{fields: fields(a), KeepInput: true})
+	}
 	if a.Input == nil {
 		a.Input = map[string]any{}
 	}
@@ -323,6 +369,10 @@ func (s *Schedules) path(namespaceID, scheduleID, tail string) (string, error) {
 // Create creates a schedule. A name in use is CONFLICT; the same key and body answers what the first call
 // did. Reads WithIdempotencyKey and WithTraceparent.
 func (s *Schedules) Create(ctx context.Context, namespaceID string, write ScheduleWrite, opts ...CallOption) (*Schedule, error) {
+	switch write.Action.Input.(type) {
+	case KeepScheduleInput, *KeepScheduleInput:
+		return nil, sagat.Invalid("a new schedule cannot keep input")
+	}
 	path, err := s.path(namespaceID, "", "")
 	if err != nil {
 		return nil, err
@@ -334,6 +384,9 @@ func (s *Schedules) Create(ctx context.Context, namespaceID string, write Schedu
 // CONFLICT with the reason REVISION_CONFLICT. expectedRevision is at least 1. Reads WithIdempotencyKey and
 // WithTraceparent.
 func (s *Schedules) Update(ctx context.Context, namespaceID, scheduleID string, write ScheduleWrite, expectedRevision int64, opts ...CallOption) (*Schedule, error) {
+	if marker, ok := write.Action.Input.(*KeepScheduleInput); ok && marker == nil {
+		return nil, sagat.Invalid("KeepScheduleInput requires a non-nil marker")
+	}
 	if expectedRevision < 1 {
 		return nil, sagat.Invalid("expectedRevision is a positive integer")
 	}

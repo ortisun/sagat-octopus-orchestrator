@@ -9,7 +9,7 @@ export type {
   BatchItem, BatchJob, BatchPreview, BatchRequest, BatchSelector, BusinessIdBinding, BusinessIdConflictPolicy, BusinessIdReusePolicy,
   MutationOptions, OverlapPolicy, Page, PageOptions, ReadOptions, Reset, ResetPlan, ResetPoint, ResetRequest, Schedule, ScheduleAction,
   ScheduleActionFilter, ScheduleActionRecord, ScheduleBackfill, ScheduleCalendarSpec, ScheduleDescription, ScheduleListFilter,
-  SchedulePolicies, ScheduleRange, ScheduleSpec, ScheduleWrite, SignalWithStartResult, UpdateWithStartReceipt, UpdateWithStartResult,
+  SchedulePolicies, ScheduleRange, ScheduleSpec, ScheduleUpdate, ScheduleWrite, SignalWithStartResult, UpdateWithStartReceipt, UpdateWithStartResult,
   WithStartOptions,
 } from './operations.js';
 export { PROTOCOL_VERSION, SDK_VERSION, safeLogger, silentLogger, warnIfNotSecure } from './config.js';
