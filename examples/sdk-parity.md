@@ -25,5 +25,5 @@ cargo test -p sagat-tests --test e2e_developer_experience --locked -- --ignored 
 
 It requires Docker and Node, Python, Go, .NET and Java toolchains. The SDK protocol conformance
 suite is separate in [`tests/contract/sdk-conformance`](../tests/contract/sdk-conformance/).
-The [feature 014 specification](../specs/014-workflow-primitives/spec.md) proposes additional
+The [feature 014 specification](../docs/specs/014-workflow-primitives/spec.md) proposes additional
 primitives; those contracts are not available in the released SDKs or demonstrated as runnable here.

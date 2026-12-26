@@ -1,8 +1,17 @@
-# ADR-0106: Each SDK runs workflow code under a named determinism runtime, with the same deterministic primitives in six languages
+---
+title: "Architecture decision 0106: Each SDK runs workflow code under a named determinism runtime, with the same deterministic primitives in six languages"
+type: decision
+area: architecture
+number: 0106
+status: proposed
+date: 2026-11-24
+---
+
+# Architecture decision 0106: Each SDK runs workflow code under a named determinism runtime, with the same deterministic primitives in six languages
 
 **Status:** Proposed
-**Decided by:** agent (Claude Code, design 044), after the determinism study of 2026-11-24, under the owner's delegation (OD-2026-11-20-6, OD-2026-11-24-4); the study was required by OD-2026-11-24-3; no person has reviewed it
-**Refines / supersedes:** none; adds to ADR-0007 and ADR-0015 (one conformance suite for the SDKs)
+**Decided by:** agent (Claude Code, design 044), after the determinism study of 2026-11-24, under the owner's delegation (Owner decision 2026-11-20-6, Owner decision 2026-11-24-4); the study was required by Owner decision 2026-11-24-3; no person has reviewed it
+**Refines / supersedes:** none; adds to Architecture decision 0007 and Architecture decision 0015 (one conformance suite for the SDKs)
 **Required before acceptance:** the replay measurements of design 044 Task 044-25
 **Enforced by:** the conformance scenarios `code-deterministic-primitives`, `code-nondeterminism` and `code-activation-deadline` in all six SDKs; each runtime's tests of design 044 Tasks 044-10 and 044-15 to 044-20 (for example `the context global is not a host object`, `registration_refuses_an_unset_or_random_hash_seed`, `a_module_level_import_of_uuid_is_refused_in_a_process_that_loaded_it`, `TestSagatvetRefusesGoStatementsSelectAndMapRange`, `ConfigureAwaitFalseBeforeAnSdkCallFailsTheWorkflowTask`, `theArtifactsClassFilesAreJava21`, `a_tokio_sleep_in_a_workflow_fails_the_workflow_task`, `four abandoned activations withdraw the workflow types`)
 
@@ -14,7 +23,7 @@ seeds in the spike), Go's map iteration and `select` are randomized (eight order
 custom scheduler, Java has no public custom scheduler for virtual threads, and a Node `vm` context with an ordinary
 contextified global leaks the host's objects (only `vm.constants.DONT_CONTEXTIFY` gives an in-context global). The
 runtime version, the dependencies, the time zone and the locale also change behaviour. The spikes are recorded in
-Decisions 044-041 and 044-053 of `specs/044-workflow-as-code/research.md`.
+Decisions 044-041 and 044-053 of `docs/specs/044-workflow-as-code/research.md`.
 
 ## Decision
 

@@ -1,5 +1,5 @@
 """The client surface of feature 018: schedules, business identifiers, batch jobs, the with-start calls and the
-reset of a run (``specs/018-schedules-bulk-operations/contracts/sdk-conformance.md``).
+reset of a run (``docs/specs/018-schedules-bulk-operations/contracts/sdk-conformance.md``).
 
 Three groups are reached from ``SagatClient`` (``schedules``, ``batch``, ``business_ids``); the calls about a run
 (``signal_with_start``, ``update_with_start``, ``reset_points``, ``preview_reset``, ``reset``...) are methods of the

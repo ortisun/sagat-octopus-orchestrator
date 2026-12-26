@@ -220,6 +220,7 @@ impl StepLogs {
             subject: &self.subject_budget,
             tenant: &self.tenant_budget,
             scope: ("step_logs_subject", "step_logs_tenant"),
+            waits_for_tenant_keys: false,
         }
     }
 }

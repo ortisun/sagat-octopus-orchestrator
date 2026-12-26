@@ -217,7 +217,7 @@ class Scope(unittest.TestCase):
                 self.assertEqual(self.decide(**kwargs)["lake"], "true")
 
     def test_runners_and_contract_files_select_no_suite(self):
-        for rel in ("runners/go/Dockerfile", "specs/001-platform-foundation/contracts/openapi.yaml"):
+        for rel in ("runners/go/Dockerfile", "contracts/openapi.yaml"):
             with self.subTest(rel=rel):
                 self.write(rel, "changed " + rel + "\n")
                 self.commit()
@@ -226,13 +226,13 @@ class Scope(unittest.TestCase):
                 self.base = git(self.root, "rev-parse", "HEAD")
 
     def test_a_contract_file_changed_with_the_suite_that_checks_it_selects_that_suite_only(self):
-        self.write("specs/001-platform-foundation/contracts/openapi.yaml", "changed\n")
+        self.write("contracts/openapi.yaml", "changed\n")
         self.write("tests/fault/b/x.rs", "// x\n")
         self.commit()
         self.assertEqual(self.chosen(), {"fault_b"})
 
     # -- a contract selects the suites and the packages that read it (review finding m7) -------
-    CONTRACTS = "specs/001-platform-foundation/contracts"
+    CONTRACTS = "contracts"
 
     def readers(self):
         """contract_a names the full path, contract_rest_a the directory in one module and the file in another,
@@ -290,7 +290,7 @@ class Scope(unittest.TestCase):
     def test_a_contract_file_nobody_names_selects_nothing(self):
         self.readers()
         self.write(f"{self.CONTRACTS}/events.asyncapi.yaml", "asyncapi: 3.0.0\n")
-        self.write("specs/018-other/contracts/openapi.yaml", "openapi: 3.1.0\n")
+        self.write("docs/specs/018-other/contracts/openapi.yaml", "openapi: 3.1.0\n")
         self.commit()
         decision = self.decide()
         self.assertEqual((decision["targets"], decision["crates"]), ("", ""))
@@ -308,7 +308,7 @@ class Scope(unittest.TestCase):
 
     def test_a_file_named_under_another_contracts_directory_is_not_a_read_of_this_one(self):
         self.readers()
-        self.write("tests/contract/a/errors.rs", 'const TABLE: &str = "specs/014-other/contracts/README.md";\n')
+        self.write("tests/contract/a/errors.rs", 'const TABLE: &str = "docs/specs/014-other/contracts/README.md";\n')
         self.base = self.commit("a reader of another README")
         self.write(f"{self.CONTRACTS}/README.md", "# changed\n")
         self.commit()
@@ -526,7 +526,7 @@ class Scope(unittest.TestCase):
                 self.base = git(self.root, "rev-parse", "HEAD")
 
     def test_the_worker_protocol_and_each_sdks_capture_code_select_the_step_log_suite_and_the_conformance(self):
-        for rel in ("specs/001-platform-foundation/contracts/worker.proto",
+        for rel in ("contracts/worker.proto",
                     "sdks/typescript/src/worker/step-logs.ts", "sdks/typescript/src/worker/activity.ts",
                     "sdks/typescript/src/worker/host.ts", "sdks/typescript/src/worker/grpc.ts",
                     "sdks/go/worker/steplogs.go", "sdks/go/worker/activity.go", "sdks/go/worker/task.go",
@@ -556,7 +556,7 @@ class Scope(unittest.TestCase):
 
     def test_other_sdk_files_and_other_contracts_select_no_step_log_suite(self):
         for rel in ("sdks/go/worker/other.go", "sdks/typescript/src/client.ts",
-                    "specs/001-platform-foundation/contracts/other.proto", "crates/domain/src/step_logging.rs"):
+                    "contracts/other.proto", "crates/domain/src/step_logging.rs"):
             with self.subTest(rel=rel):
                 self.write(rel, f"// {rel}\n")
                 self.commit()
@@ -714,15 +714,15 @@ class RealRepository(unittest.TestCase):
     def test_the_canonical_openapi_selects_the_three_suites_of_finding_m7(self):
         self.assertLessEqual(
             {"contract_developer_experience", "contract_payload_classification", "contract_iceberg_writes"},
-            self.suites("specs/001-platform-foundation/contracts/openapi.yaml"))
+            self.suites("contracts/openapi.yaml"))
 
     def test_the_worker_protocol_selects_the_grpc_adapter_that_compiles_it(self):
         self.assertIn(("package", "sagat-api-grpc"),
-                      self.readers.of("specs/001-platform-foundation/contracts/worker.proto"))
+                      self.readers.of("contracts/worker.proto"))
 
     def test_only_contract_suites_are_selected_by_a_contract(self):
-        for rel in ("specs/001-platform-foundation/contracts/openapi.yaml",
-                    "specs/001-platform-foundation/contracts/events.asyncapi.yaml"):
+        for rel in ("contracts/openapi.yaml",
+                    "contracts/events.asyncapi.yaml"):
             with self.subTest(rel=rel):
                 for name in self.suites(rel):
                     self.assertTrue(self.targets[name].startswith("contract/"), name)

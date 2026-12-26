@@ -3,7 +3,7 @@
 A React and TypeScript single-page app that is served by the control plane under `/studio/` (same origin as the REST API, so
 no CORS), with a strict content security policy. It builds and publishes workflows, edits and tests scripts, and follows runs and
 acts on them. Why it is built this way: [ADR-0016](../docs/adr/ADR-0016-the-studio-is-a-same-origin-app-over-the-rest-api-that-follows-runs-by-journal-sequence.md);
-what it decided and what it does not do: [`specs/007-workflow-studio/research.md`](../specs/007-workflow-studio/research.md);
+what it decided and what it does not do: [`docs/specs/007-workflow-studio/research.md`](../docs/specs/007-workflow-studio/research.md);
 how to run and operate it: [`docs/runbooks/studio.md`](../docs/runbooks/studio.md).
 
 The server reads current entry HTML after a completed build replacement. Publish hashed assets
@@ -28,7 +28,7 @@ e2e/                Playwright journeys against a real platform, and the benchma
 npm ci                                   # exact versions from the lockfile; no install scripts
 npm run lint && npm run typecheck && npm test
 npm run build                            # apps/studio/dist, what the control plane serves (SAGAT_STUDIO_DIR)
-npm run api                              # regenerate src/api/schema.d.ts from specs/001-platform-foundation/contracts/openapi.yaml
+npm run api                              # regenerate src/api/schema.d.ts from contracts/openapi.yaml
 npm run check:api                        # fails if schema.d.ts is not what the contract generates
 npm run dev                              # Vite on :5173, proxying /v1 to the control plane (SAGAT_API_URL, default http://127.0.0.1:8080)
 ```
@@ -55,7 +55,7 @@ execution. The default command and CI still require real Docker containers; this
 
 ## Visual direction
 
-The [recorded design](../specs/007-workflow-studio/design/README.md) supplies the dark palette, type, spacing and shapes. The
+The [recorded design](../docs/specs/007-workflow-studio/design/README.md) supplies the dark palette, type, spacing and shapes. The
 Studio follows the system's light/dark preference and supports forced colours. Geist and Geist Mono `5.3.0` are bundled on the
 same origin with their SIL OFL licence in `apps/studio/public/licenses/geist-OFL.txt`; system fonts remain the fallback.
 
@@ -74,8 +74,8 @@ an accessible region on small screens. The `VISUAL` browser journeys measure the
 320, 768, 1024, 1280 and 1470px, in addition to the accessibility suite.
 
 The workflow editor, Scripts, sign-in and light theme are derived proposals. The owner approved the visual proposal on 2026-10-11. Current test results and remaining gaps are in
-[the validation record](../specs/007-workflow-studio/quickstart.md#visual-direction-validation--2026-10-11). The passing browser suite's
-[ten review captures](../specs/007-workflow-studio/design/README.md#owner-review-captures--2026-10-11) are available for the owner.
+[the validation record](../docs/specs/007-workflow-studio/quickstart.md#visual-direction-validation--2026-10-11). The passing browser suite's
+[ten review captures](../docs/specs/007-workflow-studio/design/README.md#owner-review-captures--2026-10-11) are available for the owner.
 
 ## Rules this code keeps
 
@@ -84,31 +84,3 @@ The workflow editor, Scripts, sign-in and light theme are derived proposals. The
   correlation id, a failure code) is rendered as text and clipped; there is no `dangerouslySetInnerHTML`.
 - What a person cannot do is shown, disabled, with the reason and the permission it needs.
 - Everything the canvas does the list view does, from the keyboard.
-
-## Interface
-
-- [apps](apps/README.md) — Browser applications in the frontend npm workspace.
-
-## Invariants
-
-- Studio dependency/tool versions are pinned. API types come from specs/001-platform-foundation/contracts/openapi.yaml, and build/typecheck use tsc --noEmit. [frontend/apps/studio/package.json:dependencies] [frontend/apps/studio/package.json:devDependencies] [frontend/apps/studio/package.json:scripts.api] [frontend/apps/studio/package.json:scripts.build] [frontend/package.json:engines.node]
-- Frontend TypeScript uses ES2023, bundler resolution, strict/unchecked-index protection, isolated modules, and unused-declaration checks; Studio emits no TypeScript output. [frontend/tsconfig.base.json:compilerOptions] [frontend/apps/studio/tsconfig.json:compilerOptions]
-- Production uses /studio/ as asset base, dist output, no source maps, and content-hashed filenames. Development listens on 5173 and proxies /v1 to SAGAT_API_URL or http://127.0.0.1:8080 without changing origin. [frontend/apps/studio/vite.config.ts:base] [frontend/apps/studio/vite.config.ts:build] [frontend/apps/studio/vite.config.ts:server]
-- Lint excludes generated schema/build output and forbids explicit any, floating promises, dangerouslySetInnerHTML, eval, and implied eval. Vitest uses jsdom, a setup module, CSS disabled, and at most four workers. [frontend/apps/studio/eslint.config.js:ignores] [frontend/apps/studio/eslint.config.js:rules] [frontend/apps/studio/vitest.config.ts:test]
-
-## Side Effects
-
-- Package commands can generate schema.d.ts, build hashed dist assets, start development serving/proxying, and execute checking tools. [frontend/apps/studio/package.json:scripts] [frontend/apps/studio/vite.config.ts:server]
-
-## Verification
-
-From the repository root, after installing the locked frontend dependencies with `npm --prefix frontend ci`:
-
-```sh
-npm --prefix frontend run lint
-npm --prefix frontend run typecheck
-npm --prefix frontend test
-npm --prefix frontend run check:api
-```
-
-The scripts delegate to the `@sagat/studio` workspace. [frontend/package.json:scripts] [frontend/apps/studio/package.json:scripts]

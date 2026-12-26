@@ -1,3 +1,11 @@
+---
+title: "Catalog of operational scenarios and human actions"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "Interventions require the operation-specific permission, a legal state, a reason and an audited decision; historical events are not edited."
+---
+
 # Catalog of operational scenarios and human actions
 
 ## Retry / reprocessing

@@ -1,13 +1,22 @@
-# ADR-0074: Platform operators act through their own listener and principal, and outside data comes from allowlisted, read-only sources
+---
+title: "Architecture decision 0074: Platform operators act through their own listener and principal, and outside data comes from allowlisted, read-only sources"
+type: decision
+area: architecture
+number: 0074
+status: accepted
+date: 2026-11-24
+---
 
-**Status:** Accepted (2026-11-24) for implementation; O1710 was decided for option 1 (delegate, Owner decision 2026-11-20-6, Owner decision 2026-11-24-504); accepted under Owner decision 2026-11-24-4 (Owner decision 2026-11-24-505) because it is the only option in which the tenant listener can never create or accept an operator. Corrected at acceptance: the existing token verification holds one audience per process, so the operator listener builds a second verifier and the development identity provider a second issuer configuration (`specs/036-elastic-scaling/research.md`, D036-005); the audit code cited under Evidence is now at `crates/domain/src/audit.rs:584` and `:607-654`
-**Decided by:** agent proposal for the owner's review; the owner decided that the platform pulls outside data by configuration, operator-only (O1707), that tenants never define policies (O1703), and that the management interface is a REST contract and an operator CLI (O1708)
+# Architecture decision 0074: Platform operators act through their own listener and principal, and outside data comes from allowlisted, read-only sources
+
+**Status:** Accepted (2026-11-24) for implementation; Owner question 1710 was decided for option 1 (delegate, Owner decision 2026-11-20-6, Owner decision 2026-11-24-504); accepted under Owner decision 2026-11-24-4 (Owner decision 2026-11-24-505) because it is the only option in which the tenant listener can never create or accept an operator. Corrected at acceptance: the existing token verification holds one audience per process, so the operator listener builds a second verifier and the development identity provider a second issuer configuration (`docs/specs/036-elastic-scaling/research.md`, Decision 036-005); the audit code cited under Evidence is now at `crates/domain/src/audit.rs:584` and `:607-654`
+**Decided by:** agent proposal for the owner's review; the owner decided that the platform pulls outside data by configuration, operator-only (Owner question 1707), that tenants never define policies (Owner question 1703), and that the management interface is a REST contract and an operator CLI (Owner question 1708)
 **Refines / supersedes:** none; it states how the rule of `docs/runbooks/security-governance.md` that limits are raised from a shell and not by an API call applies to scaling
 **Enforced by:** `security_elastic_scaling` (a tenant token on the operator listener, a tenant declaring a source, SSRF, redirects, oversize, plain-text credentials, cross-tenant lag), `contract_elastic_scaling` (both OpenAPI documents, the configuration schema), the architecture check, which treats `infra-signals` as an adapter by its prefix
 
 ## Context
 
-The REST API authenticates a bearer token to a tenant membership with one role. There is no platform-operator principal; today's operator actions (`quota-ceiling`, `scheduling-weight`) are `control-plane` subcommands run with the database owner role, because a tenant must not remove the limits that protect the others and the runtime role cannot write those tables. The specification asks for operator policies, sources and overrides to be manageable programmatically (FR-036-019, FR-036-023), and for the platform to query outside metric systems and queues (FR-036-056). The audit trail requires a tenant, and a platform-wide change has none.
+The REST API authenticates a bearer token to a tenant membership with one role. There is no platform-operator principal; today's operator actions (`quota-ceiling`, `scheduling-weight`) are `control-plane` subcommands run with the database owner role, because a tenant must not remove the limits that protect the others and the runtime role cannot write those tables. The specification asks for operator policies, sources and overrides to be manageable programmatically (Requirement 036-019, Requirement 036-023), and for the platform to query outside metric systems and queues (Requirement 036-056). The audit trail requires a tenant, and a platform-wide change has none.
 
 The tenant egress policy refuses loopback and private addresses by design, which is right for a tenant's webhook and wrong for an in-cluster monitoring service.
 
@@ -31,7 +40,7 @@ The tenant egress policy refuses loopback and private addresses by design, which
 2. **An operator role on the tenant API** — one listener, but a cross-tenant principal on the surface tenants reach, a change to the identity pipeline of feature 009, and a misconfigured role grants platform power through the tenant door.
 3. **Owner-role commands only, read-only REST** — the existing pattern and no new authority, but no programmatic write for an operator, which the specification and the owner's answer require.
 4. **Reuse the tenant egress policy for sources** — it forbids private addresses, so an in-cluster monitoring system could not be reached, and loosening it would loosen it for tenants.
-5. **Push only (operators publish custom signals)** — the smallest surface, and the owner chose pull (O1707); it remains available.
+5. **Push only (operators publish custom signals)** — the smallest surface, and the owner chose pull (Owner question 1707); it remains available.
 
 ## Consequences
 
@@ -42,4 +51,4 @@ The tenant egress policy refuses loopback and private addresses by design, which
 
 ## Evidence
 
-Specification FR-036-019 to FR-036-025 and FR-036-056 to FR-036-060; `research.md` D1713 to D1717, G1706, G1707, O1710; `docs/runbooks/security-governance.md` lines 99 to 101; `crates/infra-egress/src/lib.rs`; `crates/domain/src/audit.rs:512, 632`. To be added when built: the security test run.
+Specification Requirement 036-019 to Requirement 036-025 and Requirement 036-056 to Requirement 036-060; `research.md` Decision 1713 to Decision 1717, Gap 1706, Gap 1707, Owner question 1710; `docs/runbooks/security-governance.md` lines 99 to 101; `crates/infra-egress/src/lib.rs`; `crates/domain/src/audit.rs:512, 632`. To be added when built: the security test run.

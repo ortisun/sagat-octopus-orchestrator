@@ -1254,3 +1254,73 @@ fn no_shipped_manifest_sets_run_input_validation_to_report() {
     std::fs::remove_dir_all(&dir).expect("remove the scratch directory");
     assert_eq!((count, report.len()), (2, 2), "{report:#?}");
 }
+
+#[test]
+fn tenant_issuers_are_off_unless_every_one_is_well_formed() {
+    let read = |value: &str, dev: bool| {
+        let mut pairs = OIDC.to_vec();
+        pairs.push(("SAGAT_OIDC_TENANT_ISSUERS", value));
+        if dev {
+            pairs.push(("SAGAT_ALLOW_INSECURE_JWKS_HTTP", "true"));
+        }
+        ServeConfig::from_lookup(&env(&pairs)).map(|serve| serve.auth.tenant_issuers)
+    };
+    let entry = |issuer: &str, jwks: &str, tenant: &str| {
+        format!(r#"{{"issuer":"{issuer}","jwksUri":"{jwks}","tenant":"{tenant}"}}"#)
+    };
+    let good = entry(
+        "https://id.example/t/acme",
+        "https://id.example/jwks",
+        "acme",
+    );
+
+    assert!(ServeConfig::from_lookup(&env(&OIDC)).is_ok_and(|s| s.auth.tenant_issuers.is_empty()));
+    assert!(read("  ", false).is_ok_and(|list| list.is_empty()));
+    let read_back = read(&format!("[{good}]"), false).expect("one tenant issuer");
+    assert_eq!(read_back.len(), 1);
+    assert_eq!(read_back[0].tenant, "acme");
+
+    let plain = entry("http://id.example/t/acme", "http://id.example/jwks", "acme");
+    assert!(
+        read(&format!("[{plain}]"), true).is_ok(),
+        "development only"
+    );
+    let many = (0..65)
+        .map(|n| {
+            entry(
+                &format!("https://id.example/t/{n}"),
+                "https://id.example/jwks",
+                "acme",
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    for (case, value) in [
+        ("not JSON", "acme".to_owned()),
+        ("not an array", good.clone()),
+        ("a repeated issuer", format!("[{good},{good}]")),
+        ("more than the limit", format!("[{many}]")),
+        ("plain http", format!("[{plain}]")),
+        (
+            "the deployment issuer",
+            format!("[{}]", entry("https://idp.example/", "https://id.example/jwks", "acme")),
+        ),
+        (
+            "credentials in a URL",
+            format!("[{}]", entry("https://id.example/t/acme", "https://u:p@id.example/jwks", "acme")),
+        ),
+        (
+            "not a slug",
+            format!("[{}]", entry("https://id.example/t/acme", "https://id.example/jwks", "Acme Inc")),
+        ),
+        (
+            "an unknown member",
+            r#"[{"issuer":"https://a.example","jwksUri":"https://a.example/k","tenant":"acme","tenantClaim":"t"}]"#
+                .to_owned(),
+        ),
+    ] {
+        let error = read(&value, false).expect_err(case).to_string();
+        assert!(error.contains("SAGAT_OIDC_TENANT_ISSUERS"), "{case}: {error}");
+        assert!(!error.contains("id.example"), "{case} repeats a value: {error}");
+    }
+}

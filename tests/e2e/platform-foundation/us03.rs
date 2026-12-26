@@ -21,7 +21,7 @@ use tokio::task::JoinHandle;
 use crate::support::oidc::{AUDIENCE, ISSUER, TestIdp};
 use crate::support::{TestDb, fresh_db, migrated_db};
 
-fn config(db: &TestDb, environment: Environment) -> Config {
+pub(super) fn config(db: &TestDb, environment: Environment) -> Config {
     Config {
         environment,
         log_format: LogFormat::Json,
@@ -33,7 +33,7 @@ fn config(db: &TestDb, environment: Environment) -> Config {
     }
 }
 
-fn serve_config(jwks_uri: &str) -> ServeConfig {
+pub(super) fn serve_config(jwks_uri: &str) -> ServeConfig {
     let mut auth = AuthConfig::new(ISSUER, AUDIENCE, jwks_uri);
     auth.allow_insecure_jwks_http = true;
     ServeConfig {
@@ -70,14 +70,14 @@ fn serve_config(jwks_uri: &str) -> ServeConfig {
 }
 
 /// A running control plane that can be stopped gracefully.
-struct Running {
+pub(super) struct Running {
     addr: std::net::SocketAddr,
     stop: Option<oneshot::Sender<()>>,
     handle: JoinHandle<Result<(), RunError>>,
 }
 
 impl Running {
-    async fn start(config: Config, serve_config: ServeConfig) -> Self {
+    pub(super) async fn start(config: Config, serve_config: ServeConfig) -> Self {
         let listener = tokio::net::TcpListener::bind(serve_config.bind_addr)
             .await
             .expect("bind");
@@ -103,11 +103,11 @@ impl Running {
         panic!("the control plane never became healthy");
     }
 
-    fn url(&self, path: &str) -> String {
+    pub(super) fn url(&self, path: &str) -> String {
         format!("http://{}/v1{path}", self.addr)
     }
 
-    async fn stop(mut self) -> Result<(), RunError> {
+    pub(super) async fn stop(mut self) -> Result<(), RunError> {
         let _ = self.stop.take().expect("not stopped yet").send(());
         tokio::time::timeout(Duration::from_secs(10), self.handle)
             .await

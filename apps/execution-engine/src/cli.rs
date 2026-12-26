@@ -56,6 +56,7 @@ ENVIRONMENT (shared with the control plane):
     SAGAT_DB_STATEMENT_TIMEOUT_MS     per-statement server timeout    [5000]
     SAGAT_OIDC_ISSUER / _AUDIENCE / _JWKS_URI   worker identity verification (required)
     SAGAT_OIDC_TENANT_CLAIM, SAGAT_OIDC_REQUIRED_TYP, SAGAT_ALLOW_INSECURE_JWKS_HTTP (dev only)
+    SAGAT_OIDC_TENANT_ISSUERS   issuers trusted for one tenant each, the same list as the control plane
 
 ENVIRONMENT (serve):
     SAGAT_GRPC_ADDR                   worker API listen address       [127.0.0.1:9000]

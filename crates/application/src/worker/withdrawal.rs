@@ -1,5 +1,5 @@
 //! The withdrawal of leases that never reached a handler (feature 006, decisions D006-001 to D006-018 of
-//! `specs/006-sdk-multilanguage/research.md`; ADR-0098).
+//! `docs/specs/006-sdk-multilanguage/research.md`; ADR-0098).
 //!
 //! A lease is withdrawn only while the platform requires `lease-withdrawal-v1` of control planes and engines (the gate
 //! keeps the recorded requirements, and each transaction reads the requirement again under a share lock a removal waits

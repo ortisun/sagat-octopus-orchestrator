@@ -1,5 +1,5 @@
 //! A lease that never reached a handler is withdrawn (feature 006, decisions D006-001, D006-003, D006-007 and D006-011 of
-//! `specs/006-sdk-multilanguage/research.md`; ADR-0098): the step goes back to `READY`, the attempt is not consumed, the
+//! `docs/specs/006-sdk-multilanguage/research.md`; ADR-0098): the step goes back to `READY`, the attempt is not consumed, the
 //! generation keeps rising, and no review is opened.
 #![allow(clippy::expect_used)]
 

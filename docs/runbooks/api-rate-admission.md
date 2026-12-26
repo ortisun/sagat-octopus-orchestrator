@@ -1,3 +1,11 @@
+---
+title: "Namespace API rate admission"
+type: runbook
+area: runbooks
+date: 2026-10-12
+summary: "Public namespace operations consume a durable PostgreSQL token after authentication, operation authorization, typed path/body parsing, and canonical namespace resolution."
+---
+
 # Namespace API rate admission
 
 Public namespace operations consume a durable PostgreSQL token after authentication,

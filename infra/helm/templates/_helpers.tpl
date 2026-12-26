@@ -197,6 +197,9 @@ securityContext:
 - {name: SAGAT_OIDC_AUDIENCE, value: {{ .Values.oidc.audience | quote }}}
 - {name: SAGAT_OIDC_JWKS_URI, value: {{ .Values.oidc.jwksUri | quote }}}
 - {name: SAGAT_OIDC_TENANT_CLAIM, value: {{ .Values.oidc.tenantClaim | quote }}}
+{{- with .Values.oidc.tenantIssuers }}
+- {name: SAGAT_OIDC_TENANT_ISSUERS, value: {{ toJson . | quote }}}
+{{- end }}
 {{- if .Values.oidc.allowInsecureJwksHttp }}
 - {name: SAGAT_ALLOW_INSECURE_JWKS_HTTP, value: "true"}
 {{- end }}

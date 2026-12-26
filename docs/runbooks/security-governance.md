@@ -1,8 +1,16 @@
+---
+title: "Runbook: security and governance controls (feature 009)"
+type: runbook
+area: runbooks
+date: 2026-10-09
+summary: "What an operator needs to run the controls that keep tenants apart and secrets secret: worker bindings, the secret store and its key ring, quotas, egress policy, and TLS on the worker API."
+---
+
 # Runbook: security and governance controls (feature 009)
 
 What an operator needs to run the controls that keep tenants apart and secrets secret: worker
 bindings, the secret store and its key ring, quotas, egress policy, and TLS on the worker API. The
-decisions behind them are D42-D59 in `specs/009-security-multitenancy/research.md`; the commands below
+decisions behind them are D42-D59 in `docs/specs/009-security-multitenancy/research.md`; the commands below
 were run against this repository, and what is **not** built is listed at the end.
 
 ## 1. What governs what
@@ -240,7 +248,7 @@ script path (D59); feature 004 still owns future webhook signature, replay and i
 | Engine exits 2 naming a `SAGAT_GRPC_TLS_*` variable | Missing pair, unreadable or non-PEM file | Fix the named variable |
 | TLS clients fail with a certificate error | The client does not trust the CA, the name differs from the certificate, or (mTLS) it presents no certificate signed by the client CA | Check the chain and the SAN; `grpc_connections_total` stops rising for them |
 | One caller gets many `403`s | A client with too low a role, or someone trying calls their role does not allow | `SELECT created_at, resource_id, reason, trace_id FROM audit_records WHERE action = 'access.denied.permission' AND actor = '<subject>' ORDER BY created_at DESC` (one row per refused call; `resource_id` is the route or RPC, `reason` the missing permission). An administrator also reads them with `GET /audit?action=access.denied.permission`. Volume is bounded **only** by the per-subject request budget (20 requests/s sustained, burst 40): a viewer token that loops on a forbidden call writes up to about 1.7 million rows a day, and the per-tenant budget (100/s) caps a tenant at about 8.6 million. Every denial being recorded without aggregation is the owner's decision (2026-10-16, G9) and an accepted trade-off. Spot it with the rate of `security_denials_total{action="access.denied.permission"}`, then `SELECT actor, count(*) FROM audit_records WHERE action = 'access.denied.permission' AND created_at > now() - interval '1 hour' GROUP BY actor ORDER BY 2 DESC LIMIT 10`; suspend the membership or fix the client, and plan `audit_records` retention for it |
-| Cross-tenant `404`s from one caller, or `SagatCrossTenantProbing` fires | Someone is probing identifiers of another tenant (a leaked identifier being tried, or a client pointed at the wrong tenant) | `SELECT created_at, caller_tenant_id, actor, resource_type, resource_id, owner_tenant_id, trace_id FROM security_audit_records ORDER BY created_at DESC LIMIT 100` (platform scope: no tenant can read it; the same caller, kind and identifier once in five minutes; in five minutes at most 100 rows per caller's tenant, actor and owning tenant and 1000 per caller's tenant and owning tenant). The table is append-only and keeps its rows: export old ones (`COPY (SELECT * FROM security_audit_records WHERE created_at < now() - interval '400 days') TO ...`) and remove them as the owner role with the triggers disabled (`ALTER TABLE security_audit_records DISABLE TRIGGER security_audit_records_append_only`, then enable it again). `SELECT caller_tenant_id, actor, count(*) FROM security_audit_records WHERE created_at > now() - interval '1 hour' GROUP BY 1, 2 ORDER BY 3 DESC` finds the caller; suspend its membership or revoke the credential. The caller's own tenant sees only `access.denied.not_found` (no identifier, the same record for a missing one). Rows `access.denied.cross_tenant` in `audit_records` were written before gap G041-028 was closed |
+| Cross-tenant `404`s from one caller, or `SagatCrossTenantProbing` fires | Someone is probing identifiers of another tenant (a leaked identifier being tried, or a client pointed at the wrong tenant) | `SELECT created_at, caller_tenant_id, actor, resource_type, resource_id, owner_tenant_id, trace_id FROM security_audit_records ORDER BY created_at DESC LIMIT 100` (platform scope: no tenant can read it; the same caller, kind and identifier once in five minutes; in five minutes at most 100 rows per caller's tenant, actor and owning tenant and 1000 per caller's tenant and owning tenant). The table is append-only and keeps its rows: export old ones (`COPY (SELECT * FROM security_audit_records WHERE created_at < now() - interval '400 days') TO ...`) and remove them as the owner role with the triggers disabled (`ALTER TABLE security_audit_records DISABLE TRIGGER security_audit_records_append_only`, then enable it again). `SELECT caller_tenant_id, actor, count(*) FROM security_audit_records WHERE created_at > now() - interval '1 hour' GROUP BY 1, 2 ORDER BY 3 DESC` finds the caller; suspend its membership or revoke the credential. The caller's own tenant sees only `access.denied.not_found` (no identifier, the same record for a missing one). Rows `access.denied.cross_tenant` in `audit_records` were written before Gap 041-028 was closed |
 | A script gets `denied` from `octopus.fetch` | Its artifact disables egress, or the current namespace policy refuses the scheme, host, port or resolved address | Query `script.violation` for that run and attempt. Its reason is one of the seven closed categories; change the namespace policy only if the destination is intended |
 | A script host call fails as unavailable and `script_incidents_total` does not rise | The supervisor could not read current policy or could not commit the incident before acknowledging it | Check control-plane reachability, the runner's current lease/binding and PostgreSQL. The outbound request was not made; retry through the workflow policy after the control plane recovers |
 
@@ -250,7 +258,7 @@ script path (D59); feature 004 still owns future webhook signature, replay and i
 - **The key ring leaked.** Rotate the ring (section 3), then replace every secret value.
 - **A worker identity is compromised.** Remove its bindings in every namespace; its sessions are closed and the attempts it holds are reclaimed by the scheduler, and its late reports are refused as stale. Revoke the identity at the OIDC provider as well.
 - **A sandbox attempted forbidden egress.** Preserve the `script.violation` rows for its run, step, attempt and generation, then inspect the script artifact and namespace policy. The row contains a category only; use the execution diagnostics if the destination is needed for investigation, applying the deployment's data-retention rules.
-- **A tenant's data may have been reached by another tenant.** This is a critical finding by definition (spec SC-009-001). Preserve `audit_records` and the logs, and run the cross-tenant battery against the deployed version (`cargo test -p sagat-tests --test contract_rest_security_multitenancy`).
+- **A tenant's data may have been reached by another tenant.** This is a critical finding by definition (spec Success criterion 009-001). Preserve `audit_records` and the logs, and run the cross-tenant battery against the deployed version (`cargo test -p sagat-tests --test contract_rest_security_multitenancy`).
 - **A developer left.** Their published workflows stop resolving secrets at the next attempt (D46). Republish what is still needed as someone with access.
 
 ## 6. Observability
@@ -440,8 +448,8 @@ the deployment's recovery plan rather than deleting evidence to bypass these gua
 
 ### Production incident lock prefix (ADR-0038,2026-10-18)
 
-Refs:T014-040, FR-009-004/005/008, FR-014-014. Production attribution now takes applicable
-member chain→exact own run→binding EXCLUSIVE→own step→audit deduplication, refining ADR-0022's
+Refs:Task 014-040, Requirement 009-004/005/008, Requirement 014-014. Production attribution now takes applicable
+member chain→exact own run→binding EXCLUSIVE→own step→audit deduplication, refining Architecture decision 0022's
 reproduced opposite report/binding edge. Current tenant/namespace/fence/expiry/binding checks,
 redacted closed categories, deduplication and commit-before-ACK remain unchanged. No execution
 state/outbox or new capability is introduced; test-run attribution is unchanged. Native runtime

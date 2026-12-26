@@ -1,17 +1,26 @@
-# ADR-0073: Connector partitions are shared by rank among the replicas that read them, and a connector's lag says why it is not draining
+---
+title: "Architecture decision 0073: Connector partitions are shared by rank among the replicas that read them, and a connector's lag says why it is not draining"
+type: decision
+area: architecture
+number: 0073
+status: accepted
+date: 2026-11-24
+---
+
+# Architecture decision 0073: Connector partitions are shared by rank among the replicas that read them, and a connector's lag says why it is not draining
 
 **Status:** Accepted (2026-11-24) for implementation; the evidence section is filled when the tests it names have run
-**Decided by:** agent proposal for the owner's review; the owner asked for lag-based consumer scaling; O1701 was decided on 2026-11-24 as recommended (delegate, Owner decision 2026-11-20-6, Owner decision 2026-11-24-501). Accepted on 2026-11-24, delegate (Owner decision 2026-11-24-4), Owner decision 2026-11-24-505: positions in PostgreSQL keep the admission and the offset in one commit, which a consumer group cannot. Refined at acceptance: the rank share is switched on through an instance-registry capability only when no process without it is live (Architecture decision 0082; `specs/036-elastic-scaling/research.md`, D036-004), so the unbalanced rolling upgrade named under Consequences does not happen
-**Refines / supersedes:** refines ADR-0012 (events pass through a durable inbox) and ADR-0002; extends the lease pattern of ADR-0020 with an exact rank-based share; supersedes nothing
+**Decided by:** agent proposal for the owner's review; the owner asked for lag-based consumer scaling; Owner question 1701 was decided on 2026-11-24 as recommended (delegate, Owner decision 2026-11-20-6, Owner decision 2026-11-24-501). Accepted on 2026-11-24, delegate (Owner decision 2026-11-24-4), Owner decision 2026-11-24-505: positions in PostgreSQL keep the admission and the offset in one commit, which a consumer group cannot. Refined at acceptance: the rank share is switched on through an instance-registry capability only when no process without it is live (Architecture decision 0082; `docs/specs/036-elastic-scaling/research.md`, Decision 036-004), so the unbalanced rolling upgrade named under Consequences does not happen
+**Refines / supersedes:** refines Architecture decision 0012 (events pass through a durable inbox) and Architecture decision 0002; extends the lease pattern of Architecture decision 0020 with an exact rank-based share; supersedes nothing
 **Enforced by:** `integration_elastic_scaling` assignment tests and `fault_elastic_scaling` handover tests on a real Kafka broker, the property test of `partition_targets`, a conformance test that every inbound connector kind implements `LagProbe`
 
 ## Context
 
-A Kafka connector's positions live in PostgreSQL, in the same commit as the admission of the events read (ADR-0002, ADR-0012). Replicas share the partitions by leasing each one; the holder renews for as long as it lives. A replica that joins later receives none, and one replica can hold all. Adding a replica adds no read capacity until a lease expires.
+A Kafka connector's positions live in PostgreSQL, in the same commit as the admission of the events read (Architecture decision 0002, Architecture decision 0012). Replicas share the partitions by leasing each one; the holder renews for as long as it lives. A replica that joins later receives none, and one replica can hold all. Adding a replica adds no read capacity until a lease expires.
 
 No connector reports its lag: Kafka's fetch returns the high watermark and the code discards it; NATS and SQS have broker figures nobody reads. And a connector's `ratePerSecond` is not per replica, as the runbook says: it is a shared token bucket in the database (capacity twice the rate) under the namespace's events-per-second bucket, so a connector at its rate limit cannot be drained faster by more readers, and `Admission::RateLimited` is folded into `Backlogged` with its retry time dropped.
 
-ADR-0020's share is `ceil(members ÷ …)`. For 12 partitions and 5 members it gives 3, 3, 3, 3, 0: the last joiner gets none. The specification (FR-036-007) requires every replica within one of the others.
+Architecture decision 0020's share is `ceil(members ÷ …)`. For 12 partitions and 5 members it gives 3, 3, 3, 3, 0: the last joiner gets none. The specification (Requirement 036-007) requires every replica within one of the others.
 
 ## Decision
 
@@ -26,7 +35,7 @@ ADR-0020's share is `ceil(members ÷ …)`. For 12 partitions and 5 members it g
 
 1. **Rank-based exact share, positions in PostgreSQL** — meets the specification's balance, keeps the atomic commit, needs only a membership table and a keeper round.
 2. **Kafka consumer groups** — the broker rebalances for free, but the offset commit becomes a second authority, the atomicity with the inbox is lost (a crash between the commit and the admission loses or repeats), and positions would live in two places.
-3. **ADR-0020's `ceil` share** — already built for shards, and cannot give the floor and ceil split (3, 3, 3, 3, 0 for 12 over 5).
+3. **Architecture decision 0020's `ceil` share** — already built for shards, and cannot give the floor and ceil split (3, 3, 3, 3, 0 for 12 over 5).
 4. **Keep first-come leases and only measure lag** — scaling on lag would add replicas that stay idle.
 5. **Static assignment by configuration** — no rebalancing when a replica dies; the operator becomes the keeper.
 
@@ -39,4 +48,4 @@ ADR-0020's share is `ceil(members ÷ …)`. For 12 partitions and 5 members it g
 
 ## Evidence
 
-Specification FR-036-001 to FR-036-013; `research.md` D1707 to D1712, D1731 and the evidence table; `contracts/evaluation.md` (partition targets); `crates/infra-connectors/src/kafka.rs:162-183, 226, 276`, `crates/infra-postgres/src/content_usage.rs:291-345`. To be added when built: the 12-partition run, the crash-in-a-batch run, the real-broker lag figures.
+Specification Requirement 036-001 to Requirement 036-013; `research.md` Decision 1707 to Decision 1712, Decision 1731 and the evidence table; `contracts/evaluation.md` (partition targets); `crates/infra-connectors/src/kafka.rs:162-183, 226, 276`, `crates/infra-postgres/src/content_usage.rs:291-345`. To be added when built: the 12-partition run, the crash-in-a-batch run, the real-broker lag figures.

@@ -95,6 +95,6 @@ unimplemented = "warn"
 lto = "thin"
 strip = "symbols"
 
-# Temporary manifest-only override; see docs/engineering/dependency-overrides.md.
+# Temporary manifest-only override; see docs/contributing/dependency-overrides.md.
 [patch.crates-io]
 rskafka = { path = "vendor/rskafka" }

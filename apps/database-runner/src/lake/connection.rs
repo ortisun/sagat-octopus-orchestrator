@@ -1,5 +1,5 @@
 //! The Iceberg connection of a lake attempt, as the runner reads it from `ResolveDatabase` (feature 035, T035-035,
-//! T035-044, D035-115; `specs/001-platform-foundation/contracts/worker.proto`, `contracts/worker-protocol.md`).
+//! T035-044, D035-115; `contracts/worker.proto`, `contracts/worker-protocol.md`).
 //!
 //! The server answers with the typed message `IcebergConnection`: the pinned non-secret settings of one revision and
 //! `credentials`, a map of one entry per secret of the connection (`catalog`, `storage`), each the JSON document of the

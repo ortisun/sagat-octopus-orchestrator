@@ -27,3 +27,7 @@ uuid.workspace = true
 [features]
 # Design 041's spike T041-35 only: the report hook of `report_hook.rs`. Never enabled by a binary; removed by T041-36.
 perf-spike = []
+
+[dev-dependencies]
+# The rules of tests/down_migrations.rs read the text of the migrations.
+regex = "1"

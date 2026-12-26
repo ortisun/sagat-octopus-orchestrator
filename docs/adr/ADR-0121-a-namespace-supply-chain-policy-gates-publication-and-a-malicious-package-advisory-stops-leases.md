@@ -1,8 +1,17 @@
-# ADR-0121: A namespace supply-chain policy gates publication, and a malicious-package advisory stops leases
+---
+title: "Architecture decision 0121: A namespace supply-chain policy gates publication, and a malicious-package advisory stops leases"
+type: decision
+area: architecture
+number: 0121
+status: accepted
+date: 2026-11-26
+---
 
-**Status:** Accepted (2026-11-26, delegate (OD-2026-11-24-4), Owner decision 2026-11-24-312), with the approval of design 046; proposed 2026-11-24
+# Architecture decision 0121: A namespace supply-chain policy gates publication, and a malicious-package advisory stops leases
+
+**Status:** Accepted (2026-11-26, delegate (Owner decision 2026-11-24-4), Owner decision 2026-11-24-312), with the approval of design 046; proposed 2026-11-24
 **Decided by:** agent proposal (design 046, 2026-11-24, revised after review rounds 1 to 3 and the re-reads of 2026-11-26), accepted on 2026-11-26 under Owner decision 2026-11-24-4 with the approval of design 046 at `cd82af93` (Owner decision 2026-11-24-312), on the approval rule of Owner decision 2026-11-25-2
-**Refines / supersedes:** refines ADR-0057 decision 8 (the language policy checked at lease): the package blocks join the same lease statement; supersedes the clause of ADR-0057's 2026-11-24 amendment that placed a `runnable` pair on the artifact row (corrected there; feature 023, Decision 1628)
+**Refines / supersedes:** refines Architecture decision 0057 decision 8 (the language policy checked at lease): the package blocks join the same lease statement; supersedes the clause of Architecture decision 0057's 2026-11-24 amendment that placed a `runnable` pair on the artifact row (corrected there; feature 023, Decision 1628)
 **Enforced by:** planned tests of design 046: `verdict_order_*`; `matcher_agrees_with_the_version_order_*`; `a_malware_import_blocks_the_next_lease`; `a_blocked_child_script_step_fails_at_lease`; `a_blocked_step_with_no_materialized_runner_fails`; `a_malware_import_during_materialization_stops_the_start`; `a_snapshot_imported_during_a_build_is_seen_before_signing`; `the_switch_rechecks_age_under_the_lock`; `a_finish_between_staging_and_switch_is_matched`; `a_held_import_refuses_matching_finishes`; `an_older_snapshot_is_refused`; `policy_change_reaches_the_lease`; `waiver_expiry_reaches_the_lease`; `a_waiver_expiring_during_a_build_is_seen_at_finish`; `reevaluation_resumes_after_a_crash`; `reevaluation_never_removes_a_malware_block`; `a_page_never_removes_a_fresher_reservation_block`; `a_waiver_cannot_cover_malware`; `an_attempt_already_started_finishes`; `activation_requires_the_block_check`. Until they exist: review only. Also `a_lock_written_by_a_transaction_open_across_the_barrier_is_matched` and `a_large_import_is_held`. And `the_switch_is_not_starved_by_overlapping_writers`, `the_barrier_is_not_starved_by_overlapping_writers`, `publications_during_the_switch_never_hold_it`, `a_late_writer_with_a_lower_sequence_gets_a_reevaluation_row`, `a_lease_racing_the_block_pass_is_left_to_admission`, `a_step_ready_after_the_block_pass_fails_at_materialization`, and `reevaluation_never_removes_a_malware_block` for a malware block written by a re-evaluation page.
 
 ## Context

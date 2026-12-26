@@ -1,5 +1,5 @@
 //! Leases that never reach a host are withdrawn (feature 006, decisions D006-001 to D006-018 of
-//! `specs/006-sdk-multilanguage/research.md`; `stream-completion.md`, "Leases that never reach a host"; ADR-0098), over the
+//! `docs/specs/006-sdk-multilanguage/research.md`; `stream-completion.md`, "Leases that never reach a host"; ADR-0098), over the
 //! real tonic server, identity provider and PostgreSQL store.
 //!
 //! The races are forced with barriers, never sleeps (decision D006-008): the server holds a claim after its leases

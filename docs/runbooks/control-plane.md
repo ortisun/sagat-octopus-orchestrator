@@ -1,3 +1,11 @@
+---
+title: "Runbook: control plane (feature 001)"
+type: runbook
+area: runbooks
+date: 2026-10-08
+summary: "Operational procedures for the control-plane process as it exists after feature 001: the REST API, PostgreSQL as the only state, and an external OIDC provider."
+---
+
 # Runbook: control plane (feature 001)
 
 Operational procedures for the `control-plane` process as it exists after feature 001: the REST API,
@@ -15,7 +23,7 @@ code in this repository; what is **not** covered is listed at the end so nobody 
 | Quota ceilings | `control-plane quota-ceiling` with `SAGAT_CEILING_TENANT_ID`, `SAGAT_CEILING_RESOURCE`, `SAGAT_CEILING_VALUE` (a number, or `default` to withdraw) | The most a tenant's administrators may set for a quota; only this command raises it. Audited as `system:operator`. See `docs/runbooks/security-governance.md` |
 | OIDC provider | `SAGAT_OIDC_JWKS_URI` (HTTPS) | Only its public keys are fetched; no token is ever sent to it |
 
-Three database roles exist on purpose. The **owner** role runs `migrate`, `provision-tenant` and `schedule-trigger-handover --apply` (the audited handover of the cron triggers to the schedule pass, [`schedules.md`](schedules.md) section 6). **`sagat_handover`** runs only the deployment's job `schedule-trigger-handover --auto`: `migrate` creates and grants it at every run, it can call five functions, read two tables and one column, and it is retired after the handover (ADR-0091; [`schedules.md`](schedules.md) 6.1). The
+Three database roles exist on purpose. The **owner** role runs `migrate`, `provision-tenant` and `schedule-trigger-handover --apply` (the audited handover of the cron triggers to the schedule pass, [`schedules.md`](schedules.md) section 6). **`sagat_handover`** runs only the deployment's job `schedule-trigger-handover --auto`: `migrate` creates and grants it at every run, it can call five functions, read two tables and one column, and it is retired after the handover (Architecture decision 0091; [`schedules.md`](schedules.md) 6.1). The
 API serves requests as **`sagat_app`**, which owns nothing, cannot alter or delete audit rows and
 cannot change the schema. Never point the API at the owner role: outside `SAGAT_ENV=dev`, `serve`
 checks the role it is connected as and **refuses to start** (exit code 2, before it listens) when
@@ -74,7 +82,7 @@ control-plane serve              # runtime role
   meets this holds a migration that no release or `develop` build carries below that version:
   most often a branch build migrated it. Every later build is refused too, because it carries
   the lower version as well. Take that build's migration out with its own `.down.sql` (see
-  Rollback of a migration below), or restore the backup taken before it, then run `migrate`.
+  [Rolling a migration back](#rolling-a-migration-back)), or restore the backup taken before it, then run `migrate`.
   Never apply the older migration by hand, and never delete its row from `_sqlx_migrations`.
   One exception is allowed: a hotfix migration merged forward from a release, whose first
   line (or second, after `-- no-transaction`) is `-- hotfix: X.Y.Z`, may be applied below a
@@ -83,8 +91,47 @@ control-plane serve              # runtime role
   `main`, where the file must still sort above every migration of the release it patches.
 - **Stop:** `SIGTERM` stops accepting connections and drains for `SAGAT_SHUTDOWN_GRACE_SECS`
   (default 30). Set the orchestrator's termination grace period higher than that.
-- **Rollback of a migration:** each migration has a `.down.sql`. Take a backup first (section 6);
-  down migrations drop data.
+- **Rollback of a migration:** each migration has a `.down.sql`; see below.
+
+### Rolling a migration back
+
+1. Stop every process, and take a backup (section 6).
+2. Thirty seconds after the last process stopped, remove as the database owner the registrations that killed processes
+   left behind. Only a clean stop removes its own, and some downs refuse while one is there. A database of 0.2.0 has no
+   such table: skip this step there.
+
+   ```sql
+   DELETE FROM serving_instances WHERE last_seen < clock_timestamp() - interval '30 seconds';
+   ```
+
+3. Read what a rollback loses, below, and note the values you want back.
+4. Undo one migration at a time, the newest first, with the `.down.sql` of the build that applied it. The command also
+   removes the migration's row from `_sqlx_migrations`, in the same transaction: with the row left behind, `migrate`
+   takes the migration for applied. It changes nothing when the version is not the newest one applied.
+
+   ```sh
+   version=<version>
+   psql "$OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 --single-transaction \
+     -c "DO 'BEGIN DELETE FROM _sqlx_migrations WHERE version = $version AND version = (SELECT max(version) FROM _sqlx_migrations); IF NOT FOUND THEN RAISE EXCEPTION ''$version is not the newest applied migration''; END IF; END'" \
+     -f "$version"_*.down.sql
+   ```
+
+The down of a migration added after 0.2.0 refuses while rows exist that the older schema cannot hold. It says which, with
+SQLSTATE `55000`, and changes nothing. The newer migrations undone before it stay undone, and no build runs on a schema
+in between: run `migrate`, with the environment it had before, to go forward again, or restore the backup. The downs of
+0.2.0 and earlier may drop data without refusing.
+
+#### What a rollback loses
+
+These go without a refusal, and going forward again does not bring them back. The owner accepted these four for
+release 0.3.0 (Owner decision 2026-12-19-1); a loss that is not in this table needs a guard or the owner's word.
+
+| Migration | Data | What is lost |
+|---|---|---|
+| `20270116000000` | `batch_jobs.selection_failures` | How many selection rounds failed in a batch job that ended. Its state and its reason stay. |
+| `20270117000000` | `schedule_trigger_handover_floor` | The least number of live engines a handover needs. `migrate` writes it again only when `SAGAT_HANDOVER_MIN_LIVE` is set; without it a later handover may go ahead with fewer engines. Note it: `SELECT min_live FROM schedule_trigger_handover_floor`. |
+| `20270210000000` | `step_log_streams` | That the log of an attempt expired, was deleted or had lines dropped, once its lines are gone: the run then shows no log at all. Only where step logs were on (`SAGAT_STEP_LOGS_ENABLED`). Count them: `SELECT count(*) FROM step_log_streams`. |
+| `20270210000000` | `quota_accounting_control.step_log_enforcement_enabled` | That an operator turned the step-log limit off: it is on again after `migrate`. Note it: `SELECT step_log_enforcement_enabled FROM quota_accounting_control`. If it was `false`, set it again as the owner: `UPDATE quota_accounting_control SET step_log_enforcement_enabled = false`. |
 
 ## 3. Create the first tenant
 
@@ -104,6 +151,36 @@ SAGAT_PROVISION_TENANT=acme SAGAT_PROVISION_ADMIN=alice@example.com control-plan
 - The administrator signs in with a token whose `sub` equals `SAGAT_PROVISION_ADMIN` and whose
   tenant claim (`SAGAT_OIDC_TENANT_CLAIM`, default `tenant`) equals the slug.
 - The administrator's subject is not written to the process log.
+
+### Trust an issuer for one tenant
+
+An identity provider that gives each tenant an issuer of its own, as Hodor does, writes no claim that names the tenant.
+List those issuers in `SAGAT_OIDC_TENANT_ISSUERS`, beside the deployment issuer:
+
+```sh
+SAGAT_OIDC_TENANT_ISSUERS='[{"issuer":"https://id.example.com/t/acme","jwksUri":"https://id.example.com/t/acme/<key set path>","tenant":"acme"}]'
+```
+
+With Helm, fill `oidc.tenantIssuers`. Copy both addresses from the provider's discovery document.
+
+1. Give the API and the engine **the same list**, then restart them. A process without an entry answers that issuer's
+   tokens with `401`.
+2. Let both reach every `jwksUri`, through the network policy too.
+3. Have the issuer put `SAGAT_OIDC_AUDIENCE` in the `aud` of its tokens.
+4. Give the token's `sub` a membership in the tenant. Trusting an issuer grants no role.
+
+What to know before you add one:
+
+- **The tenant comes from this list.** A `tenant` claim in such a token is ignored.
+- **The issuer can sign in as any member of its tenant**, administrators included, because it chooses the `sub`. It can
+  reach no other tenant.
+- Its tokens need the JOSE `typ` `at+jwt`. A token with `act` (someone acting for the subject) or `cnf` (bound to a key)
+  is refused, because this API records no second actor and asks for no proof of the key.
+- At most 64 entries, each issuer once and never the deployment issuer. A wrong list stops the process at start with exit
+  code 2.
+- To withdraw trust, remove the entry and restart every API and engine process. Until then its tokens work.
+
+The reasons are in [Architecture decision 0158](../adr/ADR-0158-the-operator-may-trust-an-issuer-for-exactly-one-tenant.md).
 
 ## 4. Health and diagnosis
 
@@ -134,9 +211,11 @@ logs for that value to follow one request.
 |---|---|---|
 | `/v1/ready` is `503`, `/v1/health` is `200` | PostgreSQL unreachable, or schema not migrated | Check the database; run `migrate`. Do not restart the API for this |
 | All requests `401` with `UNAUTHENTICATED` | Wrong `SAGAT_OIDC_ISSUER`/`AUDIENCE`, expired or too-old token (`iat` older than the maximum lifetime, 1 h) or the provider rotated keys | Compare the token's `iss`/`aud`/`kid`; check `jwks_refresh_total{outcome}` |
+| `401` for the tokens of one tenant's own issuer | The entry is missing from this process, `iss` differs by a character (a trailing slash counts), or the `sub` has no membership | `auth_failures_total{reason}`: `unknown_key` or `issuer` is the list, `token_type` or `unsupported_claim` is the kind of token. With none of them rising, look at the membership |
+| `503` only for the tokens of one tenant's own issuer | Its `jwksUri` cannot be read, or hangs. At most 16 requests wait for one issuer, and a quarter of `SAGAT_MAX_IN_FLIGHT` for all; the rest are refused at once | The log line `JWKS refresh failed` names the tenant in `tenant` (empty for the deployment issuer). Test the address from inside the pod, then the network policy. With no such line for this tenant, the issuers of others hold the places: fix those |
 | `401` only for tokens with a new `kid` | JWKS not refreshed yet | Refresh is rate-limited and stale keys keep serving; wait one refresh interval, check `outcome="error"` |
 | Authenticated user gets `404` for a tenant's resource | Resource belongs to another tenant, or does not exist (deliberately the same answer) | The caller's tenant has `access.denied.not_found` (the same for both); when it was another tenant's, `security_audit_records` names the identifier and its tenant (`docs/runbooks/security-governance.md`, section 4) |
-| `429 RATE_LIMITED` | The tenant exceeded `SAGAT_RATE_LIMIT_RPS`/`BURST` (`scope="tenant"`), or one token subject exceeded `SAGAT_SUBJECT_RATE_LIMIT_RPS`/`BURST` (`scope="subject"`, default 20 req/s, burst 40, charged before any database lookup) | The response carries `Retry-After` and `retryable: true`; clients should honour it. A burst of `scope="subject"` from an unknown or non-member subject is a probe or a misconfigured client, not a reason to raise limits. Check `http_rate_limited_total{scope}` before raising anything |
+| `429 RATE_LIMITED` | The tenant exceeded `SAGAT_RATE_LIMIT_RPS`/`BURST` (`scope="tenant"`), or one token subject exceeded `SAGAT_SUBJECT_RATE_LIMIT_RPS`/`BURST` (`scope="subject"`, default 20 req/s, burst 40, charged before any database lookup), or one tenant's own issuer named too many subjects without a membership (`scope="tenant_issuer"`, 100 a second, burst 200; its members are refused too until it refills) | The response carries `Retry-After` and `retryable: true`; clients should honour it. A burst of `scope="subject"` from an unknown or non-member subject is a probe or a misconfigured client, not a reason to raise limits. Check `http_rate_limited_total{scope}` before raising anything |
 | `503` `UNAVAILABLE` on API routes, `/v1/ready` fine | Load shedding: more than `SAGAT_MAX_IN_FLIGHT` requests at once (the response carries `Retry-After`) | `http_load_shed_total`, `db_pool_connections{state="in_use"}`; scale out or raise the pool |
 | `429` right after authenticating, with `http_tenant_concurrency_rejected_total` rising | One tenant already has `SAGAT_MAX_IN_FLIGHT_PER_TENANT` requests in flight (default a quarter of `SAGAT_MAX_IN_FLIGHT`, at least 1): slow or stalled uploads, or slow handlers. The other tenants are unaffected by design | Find the tenant's clients holding requests open; the stalled ones end by themselves after `SAGAT_BODY_IDLE_TIMEOUT_SECS`. Raise the cap only if the tenant's real concurrency needs it |
 | `408` | The request exceeded `SAGAT_REQUEST_TIMEOUT_SECS`, or its body stopped arriving for `SAGAT_BODY_IDLE_TIMEOUT_SECS` (default 5 s between pieces of the body) | Slow database or client; check `http_request_duration_seconds`. A client that trickles one byte at a time is bounded only by the request timeout |
@@ -183,9 +262,9 @@ even when nothing scrapes it (the recorder only expires series while rendering).
 | `auth_failures_total{reason}` | counter | Spikes of a single reason (e.g. unknown key) |
 | `jwks_refresh_total{outcome}` | counter | `error` or `no_usable_keys` means the provider or network is failing |
 | `audit_denials_total{outcome}` | counter | `dropped` or `failed` means cross-tenant attempts were not recorded |
-| `audit_write_failures_total{action}` | counter | an audit record written after its refusal rolled back (today `business_id.conflict` of a person's start) was lost; the caller still got the refusal (D2221) |
+| `audit_write_failures_total{action}` | counter | an audit record written after its refusal rolled back (today `business_id.conflict` of a person's start) was lost; the caller still got the refusal (Decision 2221) |
 | `access_denial_audits_total{outcome}` | counter | `failed` means a `403` / `PERMISSION_DENIED` was answered but its audit record was not written (the caller still got the refusal) |
-| `http_rate_limited_total{scope}` | counter | Throttling, by `tenant` or `subject` budget |
+| `http_rate_limited_total{scope}` | counter | Throttling, by `tenant` or `subject` budget, or `tenant_issuer`: an issuer trusted for one tenant named too many subjects that are no member |
 | `http_tenant_concurrency_rejected_total` | counter | A tenant hit its in-flight cap (stalled or slow requests) |
 | `http_load_shed_total` | counter | Overload |
 | `db_pool_connections{state}` | gauge | Pool saturation (`in_use` near `SAGAT_DB_MAX_CONNECTIONS`) |
@@ -260,6 +339,6 @@ repository**; do one before relying on this section.
 - **High availability.** One instance is what was tested. Rate limits are per process, so several
   instances multiply them; a shared limiter and HA procedures belong to feature 010.
 - **OTLP span export** exists (feature 008) with the limits in [`observability.md`](observability.md): HTTP with JSON only, one projector at a time.
-- **Alert rules and dashboards** ship in `infra/observability/` but are not tuned to a production baseline, and alerts leave only by webhook (no pager or email integration, G175).
+- **Alert rules and dashboards** ship in `infra/observability/` but are not tuned to a production baseline, and alerts leave only by webhook (no pager or email integration, Gap 175).
 - **Restore** and **failover** have not been rehearsed.
 - The development identity provider (G10) is `apps/dev-idp`, closed by feature 012 ([`developer-experience.md`](developer-experience.md) §2): it signs a token for anyone who asks and runs only with `SAGAT_ENV=dev`; a shared environment uses its own provider.

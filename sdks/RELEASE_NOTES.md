@@ -65,7 +65,7 @@ of the existing worker protocol/capability negotiation.
   `body`/`headers` without the explicit authorized reveal; the list never returns those values.
   Update callers to handle absence and the audited reveal flow.
 
-See [product notes](../docs/releases/0.2.0.md), [compatibility](../docs/sdk-compatibility.md),
+See [product notes](../docs/releases/0.2.0.md), [compatibility](../docs/reference/sdk-compatibility.md),
 [payload classification](../docs/runbooks/payload-classification.md) and
 [database connections](../docs/runbooks/database-connections.md). Ambiguous external writes require
 reconciliation/manual review; a Sagat key alone does not deduplicate an external SQL effect.
@@ -74,7 +74,7 @@ reconciliation/manual review; a Sagat key alone does not deduplicate an external
 
 This is the first local release candidate for the TypeScript, Python, Go, C#/.NET and Java SDKs.
 The SDKs are still in the `0.x` compatibility series. Review the language README and the shared
-[`SPEC.md`](./SPEC.md) before upgrading a worker or client.
+[`SPEC.md`](SPEC.md) before upgrading a worker or client.
 
 ### Included
 

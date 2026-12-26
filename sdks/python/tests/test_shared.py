@@ -65,7 +65,7 @@ def test_the_catalog_module_is_what_the_sync_script_writes() -> None:
 
 
 def test_the_worker_protocol_shipped_with_the_package_is_the_one_of_the_contracts() -> None:
-    contract = (ROOT / "specs" / "001-platform-foundation" / "contracts" / "worker.proto").read_bytes()
+    contract = (ROOT / "contracts" / "worker.proto").read_bytes()
     assert (PACKAGE / "proto" / "worker.proto").read_bytes() == contract, "run `python scripts/sync_shared.py`"
 
 

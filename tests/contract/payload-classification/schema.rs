@@ -9,8 +9,7 @@ use serde_json::{Value, json};
 fn schema() -> &'static Value {
     static SCHEMA: OnceLock<Value> = OnceLock::new();
     SCHEMA.get_or_init(|| {
-        let path = super::repository_root()
-            .join("specs/001-platform-foundation/contracts/workflow.schema.json");
+        let path = super::repository_root().join("contracts/workflow.schema.json");
         serde_json::from_str(&fs::read_to_string(path).expect("canonical workflow schema exists"))
             .expect("workflow schema is JSON")
     })

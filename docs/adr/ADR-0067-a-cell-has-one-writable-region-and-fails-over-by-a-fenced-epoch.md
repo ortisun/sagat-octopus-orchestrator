@@ -1,19 +1,28 @@
-# ADR-0067: A cell has one writable region at a time, fails over active-passive by an operator's activation, and fences everything granted before it with a region epoch
+---
+title: "Architecture decision 0067: A cell has one writable region at a time, fails over active-passive by an operator's activation, and fences everything granted before it with a region epoch"
+type: decision
+area: architecture
+number: 0067
+status: accepted
+date: 2026-11-24
+---
 
-**Status:** Accepted (2026-11-24; confirmed by the coordinating session, Owner decision 2026-11-24-514). Constitution 5.0.0's "Regions" bullet admits standby regions with fenced active-passive failover, offered for production only after the drill report and the commit-latency benchmark; those reports are this decision's release gate. The evidence the constitution's Governance asks of an ADR that diverges from an accepted one (benchmark data, failure tests) is a release gate of feature 032, not a gate of this decision: feature 032 is not released until the region drill report and the commit-latency benchmark of Task T032-063 are in the Evidence section below. ADR-0009 carries the "superseded in part" line from today. Until 2026-11-24 the status read: "Proposed. The owner may accept the direction so that implementation can start; the status `Accepted`, ADR-0009's 'Superseded in part by ADR-0067' line and the constitution amendment below wait for the region drill report and the commit-latency benchmark" (feature 032, D1592, T032-063).
+# Architecture decision 0067: A cell has one writable region at a time, fails over active-passive by an operator's activation, and fences everything granted before it with a region epoch
+
+**Status:** Accepted (2026-11-24; confirmed by the coordinating session, Owner decision 2026-11-24-514). Constitution 5.0.0's "Regions" bullet admits standby regions with fenced active-passive failover, offered for production only after the drill report and the commit-latency benchmark; those reports are this decision's release gate. The evidence the constitution's Governance asks of an ADR that diverges from an accepted one (benchmark data, failure tests) is a release gate of feature 032, not a gate of this decision: feature 032 is not released until the region drill report and the commit-latency benchmark of Task 032-063 are in the Evidence section below. Architecture decision 0009 carries the "superseded in part" line from today. Until 2026-11-24 the status read: "Proposed. The owner may accept the direction so that implementation can start; the status `Accepted`, Architecture decision 0009's 'Superseded in part by Architecture decision 0067' line and the constitution amendment below wait for the region drill report and the commit-latency benchmark" (feature 032, Decision 1592, Task 032-063).
 **Decided by:** agent proposal (2026-10-26); revised after independent architecture review (2026-10-27); accepted on 2026-11-24, delegate (Owner decision 2026-11-24-4), Owner decision 2026-11-24-507, after the owner decided the constitution amendment it needed (Owner decision 2026-11-24-2: "single region" becomes one writable region per cell with fenced failover, constitution 5.0.0). Reason: of the five options it weighs, it is the only one that keeps one authority per cell, reuses the lease and fence model, and needs no consensus service of the platform's own; waiting for the evidence before accepting would leave the build without a fixed design while the evidence can only come from the build
-**Refines / supersedes:** Would supersede [ADR-0009](ADR-0009-single-region-first.md) in part once accepted (the single-region constraint, for a cell that declares standby regions; in-region HA and the deferral of active-active stand). Refines [ADR-0020](ADR-0020-the-scheduler-is-sharded-by-run-and-owned-by-lease-with-a-fence.md) (the fence also checks the region epoch). Builds on ADR-0002, ADR-0004, ADR-0012, ADR-0017, ADR-0025.
-**Superseded in part by:** [ADR-0130](ADR-0130-postgresql-high-availability-is-a-reference-topology-with-synchronous-quorum-and-one-moving-address.md) (proposed, design 048): the waited write on every replay path and the barrier on reconnect of decision 6 (FR-032-009 (b) and (d)) are replaced by ADR-0130's decisions 4 and 5, decision 4's read-only role guard moves into ADR-0130's confirmation, and the consequence "no unlogged tables" admits `server_incarnation`, which holds no state of record; this takes effect when ADR-0130 is accepted
-**Enforced by:** pending — the tests that must exist before acceptance of the implementation are named in [specs/032-multi-region-failover/tasks.md](../../specs/032-multi-region-failover/tasks.md): T032-020 (activation is one transaction, crash at every statement), T032-021 (epoch fence with a negative control), T032-023 and T032-058 (region loss mid-commit, cancelled synchronous wait, restart of the former primary, and acknowledgments through replays, duplicates and reads), T032-059 (an epoch-unaware binary cannot take a lease or write), T032-062 (in-region failover inside a two-region cell), T032-060 (tombstones downstream), T032-009 (no unlogged table or sequence), T032-045 (region drill fails on acknowledged loss in `sync_quorum`).
+**Refines / supersedes:** Would supersede [Architecture decision 0009](ADR-0009-single-region-first.md) in part once accepted (the single-region constraint, for a cell that declares standby regions; in-region HA and the deferral of active-active stand). Refines [Architecture decision 0020](ADR-0020-the-scheduler-is-sharded-by-run-and-owned-by-lease-with-a-fence.md) (the fence also checks the region epoch). Builds on Architecture decision 0002, Architecture decision 0004, Architecture decision 0012, Architecture decision 0017, Architecture decision 0025.
+**Superseded in part by:** [Architecture decision 0130](ADR-0130-postgresql-high-availability-is-a-reference-topology-with-synchronous-quorum-and-one-moving-address.md) (proposed, design 048): the waited write on every replay path and the barrier on reconnect of decision 6 (Requirement 032-009 (b) and (d)) are replaced by Architecture decision 0130's decisions 4 and 5, decision 4's read-only role guard moves into Architecture decision 0130's confirmation, and the consequence "no unlogged tables" admits `server_incarnation`, which holds no state of record; this takes effect when Architecture decision 0130 is accepted
+**Enforced by:** pending — the tests that must exist before acceptance of the implementation are named in [docs/specs/032-multi-region-failover/plan.md](../specs/032-multi-region-failover/plan.md): Task 032-020 (activation is one transaction, crash at every statement), Task 032-021 (epoch fence with a negative control), Task 032-023 and Task 032-058 (region loss mid-commit, cancelled synchronous wait, restart of the former primary, and acknowledgments through replays, duplicates and reads), Task 032-059 (an epoch-unaware binary cannot take a lease or write), Task 032-062 (in-region failover inside a two-region cell), Task 032-060 (tombstones downstream), Task 032-009 (no unlogged table or sequence), Task 032-045 (region drill fails on acknowledged loss in `sync_quorum`).
 
 ## Context
 
-ADR-0009 chose a single region with high availability first, "avoids complex consensus/global-order
+Architecture decision 0009 chose a single region with high availability first, "avoids complex consensus/global-order
 prematurely", and asked for a new ADR with benchmark data, failure tests, operational cost and
 compatibility with existing runs before changing that. Feature 010 built in-region HA (shard leases with a
 fence, a synchronous standby, PITR, a drill gating releases against RPO 0 / failover RTO ≤ 5 min / PITR
 RTO ≤ 1 h) and recorded what it does not cover: a standby in another zone or region, the object store,
-the broker, the key ring (G250, G251). The constitution's Delivery Constraints name "single region with
+the broker, the key ring (Gap 250, Gap 251). The constitution's Delivery Constraints name "single region with
 high availability" in the technology baseline and put "multi-region active-active" out of scope for V1.
 
 The forces:
@@ -22,7 +31,7 @@ The forces:
    commit in one transaction; a transition applied twice or lost after commit cannot be repaired. Run
    state, quotas, receipts and leases are mutable rows, not a mergeable event log. Temporal reconciles a
    split brain by merging histories with failover versions; this platform has nothing to merge with.
-2. **During a partition no single database can decide.** ADR-0020 rejected an external leader because
+2. **During a partition no single database can decide.** Architecture decision 0020 rejected an external leader because
    "the action's transaction cannot ask it"; across regions, the database on either side does not know
    what the other did. Some arbiter outside one database (an operator, an HA manager with a quorum) has
    to decide which side is the authority.
@@ -34,7 +43,7 @@ The forces:
    An in-region standby left out of a remote-only quorum becomes asynchronous, which silently weakens
    feature 010's in-region RPO 0.
 4. **Effects are at least once.** Work redone after a failover repeats external effects unless keys or
-   lookups absorb them (ADR-0004). Duplicates are expected; they must be absorbed, not prevented.
+   lookups absorb them (Architecture decision 0004). Duplicates are expected; they must be absorbed, not prevented.
 5. **Nothing is measured yet.** There is no benchmark of cross-region commit latency and no drill on a
    real region pair; a decision now is a design decision whose release depends on evidence.
 6. **Old binaries do not know about epochs.** A process of an earlier version in a standby region would
@@ -67,7 +76,7 @@ The forces:
 5. **Activation fences what came before, in one transaction.** Activation MUST, in the transaction that
    advances the epoch, raise the generation and expire every shard lease, remove singleton leases and
    replica memberships of earlier epochs, and write the history row with the replication cut point. The
-   ADR-0020 fence MUST also compare the epoch, in the row read it already performs. Worker sessions and
+   Architecture decision 0020 fence MUST also compare the epoch, in the row read it already performs. Worker sessions and
    leases need no new fence: the existing token, generation and expiry checks refuse what the new
    authority does not hold.
 6. **No acknowledgment without durability in the declared mode, on any path.** In `sync_quorum` mode the
@@ -110,23 +119,23 @@ The forces:
    functions fire again on apply, sequences of operations across tenants are not atomic, and the
    conflict handling would be the platform's.
 4. **A witness or consensus service run by the platform to elect the active region automatically.**
-   Lower RTO without an operator. Lost: it is the second authority ADR-0020 rejected, its decision
+   Lower RTO without an operator. Lost: it is the second authority Architecture decision 0020 rejected, its decision
    cannot be checked inside the action's transaction, and it duplicates what PostgreSQL HA managers
    already do; the operator may still automate promotion with such a manager and call the activation.
 5. **Status quo: restore from backups into another region.** No new mechanism. Lost: RTO of a restore
-   from remote storage, RPO of the archive, object store and broker not covered (G250, G251).
+   from remote storage, RPO of the archive, object store and broker not covered (Gap 250, Gap 251).
 
 ## Consequences
 
 - **Good.** Regional loss becomes a failover instead of a restore; acknowledged work is not lost in
   `sync_quorum` with protection; every grant of the former epoch is fenced; duplicates are absorbed by
   the existing contracts; each change has a history row and tenant-visible audit.
-- **Bad.** `sync_quorum` adds a cross-region round trip to every commit (unmeasured, G1565), a small
+- **Bad.** `sync_quorum` adds a cross-region round trip to every commit (unmeasured, Gap 1565), a small
   beacon commit per process per refresh and a commit per replay, and it halts writes when no remote
   standby acknowledges, unless the operator degrades to `async` explicitly. Journal rows grow by 8 bytes
   and a function call. In
-  `async` a partition lets the former region acknowledge work the authority will not have (G1561), and
-  external effects of lost work may have happened (G1562). An operator is needed for every failover.
+  `async` a partition lets the former region acknowledge work the authority will not have (Gap 1561), and
+  external effects of lost work may have happened (Gap 1562). An operator is needed for every failover.
 - **Harder.** Every process needs region configuration and region-local endpoints; every future feature
   that stores a cursor followed by clients must carry the epoch; schema changes must not introduce
   unlogged tables or sequences.
@@ -142,31 +151,31 @@ The forces:
 
 The amendment this section proposed was applied in constitution 5.0.0 on 2026-11-24, earlier than this
 section planned: the owner approved it so that release 0.3.0 can contain feature 032 (Owner decisions
-2026-11-24-1 and 2026-11-24-2, which also answer O1560 by accepting this record's direction). The
+2026-11-24-1 and 2026-11-24-2, which also answer Owner question 1560 by accepting this record's direction). The
 Delivery Constraints now say "one writable region per cell, with high availability inside the region"
 and carry a "Regions" bullet that admits standby regions with fenced active-passive failover; two
 regions accepting writes for the same cell stay out of scope. The evidence gate did not disappear; it
 moved into the constitution's text: cross-region failover is offered for production only after the
 region drill report and the commit-latency benchmark exist, and a mode or a forced activation that
 can lose acknowledged work never claims a recovery point objective of zero. This record's status
-`Accepted` and ADR-0009's "Superseded in part by ADR-0067" line still wait for that evidence
-(D1592, T032-063). The dependents are listed in
-[the 5.0.0 Sync Impact Report](../governance/constitution-5.0.0-sync-impact.md).
+`Accepted` and Architecture decision 0009's "Superseded in part by Architecture decision 0067" line still wait for that evidence
+(Decision 1592, Task 032-063). The dependents are listed in
+the 5.0.0 Sync Impact Report.
 
-**Overtaken on 2026-11-24.** The owner decided the amendment (Owner decision 2026-11-24-2, which answers O1560): the
+**Overtaken on 2026-11-24.** The owner decided the amendment (Owner decision 2026-11-24-2, which answers Owner question 1560): the
 constitution becomes 5.0.0 (MAJOR, not 1.1.0 MINOR as written above, because it also removes items from the
 out-of-scope list), and its technology baseline reads "one writable region per cell with fenced failover (032)". The
-coordinating session drafts it with its Sync Impact Report, which must name this ADR, ADR-0009, ADR-0130 (in-region
+coordinating session drafts it with its Sync Impact Report, which must name this ADR, Architecture decision 0009, Architecture decision 0130 (in-region
 high availability, design 048), `docs/architecture/overview.md`, `docs/architecture/capacity-and-topology.md`,
 `docs/runbooks/disaster-recovery.md`, the assumption lines of specs 001 to 012, and `AGENTS.md`. The paragraph above is
 kept as it was proposed.
 
 ## Evidence
 
-None yet; the decision is accepted and its evidence is the release gate of feature 032 (Status). Design and sources: [spec](../../specs/032-multi-region-failover/spec.md),
-[research](../../specs/032-multi-region-failover/research.md) (D1560–D1599, G1560–G1584, PostgreSQL
+None yet; the decision is accepted and its evidence is the release gate of feature 032 (Status). Design and sources: [spec](../specs/032-multi-region-failover/spec.md),
+[research](../specs/032-multi-region-failover/research.md) (Decision 1560–Decision 1599, Gap 1560–Gap 1584, PostgreSQL
 synchronous replication documentation and source, Temporal and Windmill failover semantics),
-[plan](../../specs/032-multi-region-failover/plan.md). Acceptance of the implementation requires the
+[plan](../specs/032-multi-region-failover/design.md). Acceptance of the implementation requires the
 failure tests listed under **Enforced by**, the region drill report
 (`tests/performance/reports/multi-region-failover.md`) with its environment and failures, and the
 commit-latency benchmark of both modes.

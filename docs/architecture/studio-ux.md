@@ -1,3 +1,11 @@
+---
+title: "Workflow Studio — journeys and screens"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "Author (define), Developer (code/debug), Operator (run/retry/compensate), Approver (human tasks), Security Admin (policies/audit)."
+---
+
 # Workflow Studio — journeys and screens
 
 ## Personas
@@ -15,6 +23,8 @@ Workspace → Namespace (dev/stage/prod) → Workflows → Versions → Runs →
 - Script and version lists share cache keys scoped to the namespace and page size. Continue by script name or version number until a short page. A full page without a ready build is inconclusive. Publication refreshes every page size for that script. Changing namespace clears the selection and the editor. A denied read hides previously cached choices for that resource and stops polling. The existing workflow digest stays visible to its author.
 - The copy dialog reads the selected version anew each time it opens. It requires a successful authorized response for the exact namespace route, script, version number, digest and language. Closing the dialog releases its source query. A denied or mismatched response cannot create a draft, even if the previous request succeeded. The inspector never chooses another script with the same digest.
 - Measure inline editing separately from graph navigation. In three fresh browser contexts with 1,000 cards, time creation through the first visible Monaco source, keyboard input through the rendered edit, and the save acknowledgement. Reload the workflow and verify the saved edit and unchanged node digest. These timings are observations. The existing graph limits still apply to the unchanged navigation scenario.
+- Script authors can choose TypeScript, Python, C#, Go or Java. The sandbox needs a runner for that language. A test without a draft revision cannot certify the current draft.
+- The switch inspector keeps case order and repeated destinations. Renaming a node updates the switch default and approval routes as well as the cases.
 - Original design palette (labels, not a list of executable IR type names; see [current IR acceptance](workflow-ir-and-sdk-modes.md)): Trigger, Activity/Script, Condition, Parallel, Join, ForEach, WaitEvent, Timer, HTTP, Kafka, SQS, ChildWorkflow, SagaBoundary, HumanApproval, End.
 - Validate the graph incrementally: orphan nodes, incompatible types, cycles outside an explicit loop, missing timeout, unmapped compensation, irreversible actions, secrets/permissions and fanout limits.
 - Version Draft vs Published; publish requires confirmation/diff and contract compatibility. New runs receive the current version according to routing; existing runs are pinned.

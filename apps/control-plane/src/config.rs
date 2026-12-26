@@ -8,6 +8,7 @@ use std::net::SocketAddr;
 use std::str::FromStr;
 use std::time::Duration;
 
+use sagat_api_http::auth::TenantIssuer;
 use sagat_api_http::{AuthConfig, HttpLimits, RateLimitConfig, RateLimitConfigError, ServerConfig};
 use sagat_telemetry::LogFormat;
 
@@ -402,7 +403,32 @@ pub fn read_auth(get: Lookup<'_>) -> Result<AuthConfig, ConfigError> {
     auth.required_token_type = get("SAGAT_OIDC_REQUIRED_TYP")
         .map(|v| v.trim().to_owned())
         .filter(|v| !v.is_empty());
+    auth.tenant_issuers = read_tenant_issuers(get, &auth)?;
     Ok(auth)
+}
+
+/// The issuers trusted for one tenant each (`SAGAT_OIDC_TENANT_ISSUERS`, Architecture decision 0158). Unset or empty:
+/// only the deployment issuer is trusted.
+fn read_tenant_issuers(
+    get: Lookup<'_>,
+    auth: &AuthConfig,
+) -> Result<Vec<TenantIssuer>, ConfigError> {
+    const NAME: &str = "SAGAT_OIDC_TENANT_ISSUERS";
+    let invalid = |reason: &str| ConfigError::Invalid {
+        name: NAME,
+        reason: reason.to_owned(),
+    };
+    let Some(raw) = get(NAME).filter(|raw| !raw.trim().is_empty()) else {
+        return Ok(Vec::new());
+    };
+    let tenant_issuers = serde_json::from_str::<Vec<TenantIssuer>>(&raw)
+        .map_err(|_| invalid("must be a JSON array of objects with issuer, jwksUri and tenant"))?;
+    let candidate = AuthConfig {
+        tenant_issuers,
+        ..auth.clone()
+    };
+    candidate.check_tenant_issuers().map_err(invalid)?;
+    Ok(candidate.tenant_issuers)
 }
 
 /// Extra settings for `serve`.

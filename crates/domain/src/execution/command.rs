@@ -1828,7 +1828,7 @@ pub fn expire_attempt(
     end_attempt(def, state, node, failure, now)
 }
 
-/// How many times one attempt may be withdrawn (feature 006, decision D006-031 of `specs/006-sdk-multilanguage/research.md`).
+/// How many times one attempt may be withdrawn (feature 006, decision D006-031 of `docs/specs/006-sdk-multilanguage/research.md`).
 /// One delivery is withdrawn at most once, and four causes can each end one delivery of an honest attempt before any handler
 /// runs: the consumer's call ending before the frame reached the transport, and a host that is stopping, a frame over its
 /// credit or a malformed frame. A cause that repeats for the same attempt is a property of the task, the host or the client,

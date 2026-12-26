@@ -20,7 +20,7 @@ use prost_types::{
 };
 use serde_json::{Value, json};
 
-const CONTRACTS: &str = "specs/001-platform-foundation/contracts";
+const CONTRACTS: &str = "contracts";
 
 /// The words of this feature, lower case and without `_`: a name is the feature's when it holds one.
 const WORDS: [&str; 10] = [

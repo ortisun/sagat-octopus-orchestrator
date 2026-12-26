@@ -35,7 +35,7 @@ func TestSharedFilesAreTheRepositorys(t *testing.T) {
 		}
 	})
 	t.Run("the worker protocol shipped with the module is the one of the contracts", func(t *testing.T) {
-		contract, err := os.ReadFile(repoFile(t, "specs", "001-platform-foundation", "contracts", "worker.proto"))
+		contract, err := os.ReadFile(repoFile(t, "contracts", "worker.proto"))
 		if err != nil {
 			t.Fatal(err)
 		}

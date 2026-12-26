@@ -2,7 +2,7 @@
 //!
 //! One table builds the enum, [`DatabaseFailure::ALL`], `code()`, `parse()` and `retryable()`, so a code cannot be
 //! added to one of them only (FR-035-029, D035-042). The rows of feature 035 are the table of
-//! `specs/035-iceberg-write-steps/contracts/errors.md`, and a test pins the two together.
+//! `docs/specs/035-iceberg-write-steps/contracts/errors.md`, and a test pins the two together.
 
 macro_rules! failures {
     ($($(#[$doc:meta])* $variant:ident => $code:literal, $retryable:literal;)+) => {
@@ -102,7 +102,7 @@ mod tests {
     /// is read as not retryable because an unknown outcome is never repeated blindly.
     fn documented() -> Vec<(String, bool)> {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../specs/035-iceberg-write-steps/contracts/errors.md");
+            .join("../../docs/specs/035-iceberg-write-steps/contracts/errors.md");
         let text =
             std::fs::read_to_string(&path).expect("contracts/errors.md is in the repository");
         let rows: Vec<(String, bool)> = text

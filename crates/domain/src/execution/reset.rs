@@ -2,7 +2,7 @@
 //! where a run may be reset, and what the reset would restore and run again.
 //!
 //! Pure: the journal of a source run goes in, the eligible points and the plan come out. The registry is the
-//! normative one of `specs/018-schedules-bulk-operations/contracts/journal-and-events.md` (decision D1605):
+//! normative one of `docs/specs/018-schedules-bulk-operations/contracts/journal-and-events.md` (decision D1605):
 //! every journal event type has exactly one rule, and a point whose prefix holds a type without one is not
 //! offered.
 
