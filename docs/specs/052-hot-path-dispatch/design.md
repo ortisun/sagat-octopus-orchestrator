@@ -502,6 +502,33 @@ measurement. Do not overwrite an earlier sample. This measures one tenant,
 three external activity nodes with empty results and no script execution.
 It makes no claim about script, multi-tenant or cross-process wake latency.
 
+### Manual calibration for Task 052-8
+
+`throughput-pilot.yml` runs on manual dispatch from `develop` with read-only
+repository access. Build the release test twice on the same standard runner,
+at the dispatched commit and at an empty commit on a local feature branch.
+Use a fresh fixture per invocation. Keep all 60 samples in chronological
+order, alternating A B then B A. Each sample names its position and build
+(for example `01-A.json`, `02-B.json`, `03-B.json`, `04-A.json`).
+Do not reuse a partial directory or replace a failure with another sample.
+
+`python3 scripts/throughput-gate.py pilot DIRECTORY` computes the sample
+standard deviation of A minus B in transitions per second. It resamples
+whole pairs with replacement 10,000 times with a fixed seed. It applies the
+two sign rules and thresholds in Requirement 052-030 with and without a 15%
+loss injected into B. Report both false positive rates and both powers.
+If neither reaches the required power, leave comparison disabled.
+`compare DIRECTORY --pilot BASE_DIRECTORY` derives the rule from the reviewed
+base pilot. It exits 1 on a measured regression and 2 on invalid, incomplete
+or timed-out input. A timeout is a failure. Only a compile failure on both
+scenario versions with recorded reviewer acknowledgement can be considered
+incomparable by the later pull request job.
+
+The selector exposes `throughput_gate` for the statement budget paths,
+benchmark, selector and gate files. This output does not start the gate.
+The official threshold and automatic job wait for a real pilot and the
+governance checks in Tasks 052-8 and 052-10.
+
 ### Verification Plan
 
 Each pull request runs `integration_durable_execution` (also as the runtime role), design

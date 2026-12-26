@@ -36,6 +36,7 @@ jobs:
       frontend: ${{ steps.select.outputs.frontend }}
       scripts: ${{ steps.select.outputs.scripts }}
       lake: ${{ steps.select.outputs.lake }}
+      throughput_gate: ${{ steps.select.outputs.throughput_gate }}
       targets: ${{ steps.select.outputs.targets }}
       any: ${{ steps.select.outputs.any }}
       shards: ${{ steps.select.outputs.shards }}
