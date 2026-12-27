@@ -6,13 +6,14 @@ use sagat_application::error::{ConflictKind, StoreError};
 use sagat_application::schedule_codec::spec_from_json;
 use sagat_application::schedules::{
     NewSchedule, Revise, ScheduleFilter, ScheduleRecord, ScheduleState, ScheduleStore, StateChange,
-    StateNote,
+    StateNote, StoredInput,
 };
 use sagat_domain::audit::{AuditAction, AuditRecord, ResourceType};
 use sagat_domain::identity::{NamespaceId, Principal, Role, Subject, TenantId};
 use sagat_domain::schedules::{Ceilings, ScheduleName};
 use sagat_infra_postgres::PgScheduleStore;
 use serde_json::json;
+use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
@@ -98,14 +99,19 @@ fn audit(w: &World, action: AuditAction, id: impl ToString) -> AuditRecord {
 
 /// A schedule built the way the service will build it.
 async fn create(w: &World, name: &str) -> ScheduleRecord {
+    create_with_input(w, name, None).await
+}
+
+async fn create_with_input(w: &World, name: &str, input: Option<StoredInput>) -> ScheduleRecord {
     let mut record = crate::store_support::record(w.tenant, w.namespace, name);
+    record.input_digest = input.as_ref().map(|value| value.digest);
     record.spec =
         spec_from_json(&json!({"cron": ["0 9 * * *"]}), &Ceilings::default()).expect("spec");
     w.store
         .create_schedule(
             &NewSchedule {
                 record: record.clone(),
-                input: None,
+                input,
                 request_id: None,
             },
             100,
@@ -133,6 +139,38 @@ fn revise(from: &ScheduleRecord, expected_revision: u32, name: &str, cron: &str)
         input: None,
         request_id: Some("req-2".to_owned()),
     }
+}
+
+#[tokio::test]
+async fn keep_input_cannot_substitute_the_payload_of_another_schedule() {
+    let w = world().await;
+    let input = |region: &str| {
+        let bytes = json!({"region": region}).to_string().into_bytes();
+        Some(StoredInput {
+            digest: Sha256::digest(&bytes).into(),
+            bytes,
+        })
+    };
+    let original = create_with_input(&w, "first", input("east")).await;
+    let other = create_with_input(&w, "second", input("west")).await;
+    let mut request = revise(&original, 1, "first", "0 10 * * *");
+    let update = audit(&w, AuditAction::ScheduleUpdated, original.id);
+    for digest in [other.input_digest, None] {
+        request.record.input_digest = digest;
+        assert!(matches!(
+            w.store.revise_schedule(&request, &update).await,
+            Err(StoreError::StateConflict(_))
+        ));
+    }
+    request.record.input_digest = original.input_digest;
+    let saved = w
+        .store
+        .revise_schedule(&request, &update)
+        .await
+        .expect("retain")
+        .expect("schedule");
+    assert_eq!(saved.revision, 2);
+    assert_eq!(saved.input_digest, original.input_digest);
 }
 
 #[tokio::test]

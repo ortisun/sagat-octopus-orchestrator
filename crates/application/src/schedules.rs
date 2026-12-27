@@ -486,6 +486,7 @@ pub struct Revise {
     pub record: ScheduleRecord,
     /// The head revision the caller saw. A different head is a conflict, not an overwrite.
     pub expected_revision: u32,
+    /// With no replacement the record must keep the input reference of the locked revision.
     pub input: Option<StoredInput>,
     pub request_id: Option<String>,
 }

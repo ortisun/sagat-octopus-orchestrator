@@ -233,6 +233,7 @@ async fn keep_input_preserves_the_pinned_action_and_delivers_the_original_input_
     assert_eq!(fired["revision"], 2);
     for response in [&created, &updated, &stale, &described, &fired] {
         assert!(response["action"].get("input").is_none());
+        assert!(response["action"].get("inputDigest").is_none());
         assert!(response["action"].get("keepInput").is_none());
         assert!(!response.to_string().contains("private-region"));
     }
@@ -674,8 +675,12 @@ async fn a_schedule_is_invisible_outside_its_namespace_and_its_tenant() {
             .create_namespace(HUMAN, TENANT, &workspace, "elsewhere", "dev")
             .await;
     let through_other = format!("/namespaces/{other}/schedules/{id}");
+    let mut retain = body(&r.workflow, "hidden");
+    retain["expectedRevision"] = json!(1);
+    retain["action"] = json!({"workflowId": r.workflow, "keepInput": true});
     for (method, path, doc) in [
         (Method::GET, through_other.clone(), None),
+        (Method::PUT, through_other.clone(), Some(retain.clone())),
         (
             Method::PUT,
             through_other.clone(),
@@ -705,6 +710,16 @@ async fn a_schedule_is_invisible_outside_its_namespace_and_its_tenant() {
     assert_eq!(listed["items"], json!([]));
 
     // another tenant, with its own admin
+    let denied =
+        r.p.api
+            .as_user(Method::PUT, &r.schedule(&id), "bob", "globex")
+            .header("idempotency-key", "retain-other-tenant")
+            .json(&retain)
+            .send()
+            .await
+            .expect("send");
+    assert_eq!(denied.status(), 404);
+    assert!(!json_of(denied).await.to_string().contains(&id));
     let response =
         r.p.api
             .as_user(Method::GET, &r.schedule(&id), "bob", "globex")

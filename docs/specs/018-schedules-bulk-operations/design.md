@@ -19,8 +19,10 @@ and tenant. Reject a changed workflow, version policy, pinned version or nominal
 Reuse the existing payload bytes and validate them as at write time. Keep stored values out of
 errors and responses. A refusal due to the generated nominal time still identifies
 `/action/nominalTimeField` under Requirement 043-006. Other input mismatches on reuse
-return only the input root and the generic rule. The existing transaction checks the head revision under lock before
-writing the immutable revision and audit record. A concurrent update still causes a conflict.
+return only the input root and the generic rule. The transaction locks the schedule and
+checks the head revision. When no replacement is supplied, the payload reference must
+match that revision. Write the immutable revision and audit record together. A concurrent
+update still causes a conflict.
 A client must never substitute an empty object when an older server refuses the instruction.
 
 ### Typed clients
@@ -139,7 +141,7 @@ released-v0.2 upgrade (Task 018-085).
 | API | `crates/api-http/src/routes/{schedules,batch,resets}.rs` (new), `routes/execution.rs` | Routes of `contracts/rest.openapi.yaml`; start options and with-start on the existing run routes. |
 | Apps | `apps/execution-engine` | Wire the new passes and settings; `apps/cli`: `sagat schedule …`, `sagat batch …`, `sagat workflow reset …`. |
 | Studio | `frontend/apps/studio/src/features/schedules/`, `features/batch/` (new), `features/runs/` | Pages and dialogs of Requirement 018-047. |
-| SDKs | `sdks/{typescript,go,python,dotnet,java}` | Client operations of `contracts/sdk-conformance.md`. |
+| SDKs | `sdks/{typescript,go,python,dotnet,java,rust}` | Client operations of `contracts/sdk-conformance.md`. |
 | Tests | `tests/{integration,fault,contract,e2e}/schedules-bulk-operations/` (new), `tests/contract/sdk-conformance/scenarios/` | Targets registered in `tests/Cargo.toml`. |
 
 No new crate is created: every new concern belongs to an existing bounded context (the domain and

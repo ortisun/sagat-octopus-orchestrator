@@ -948,9 +948,11 @@ impl ScheduleStore for PgScheduleStore {
         let mut tx = self.pool.begin_safely().await.map_err(store_error)?;
         // the fence first (a rename claims a name of the namespace), then the row
         lock_schedules(&mut tx, r.tenant_id, r.namespace_id).await?;
-        let head: Option<(i32, String)> = sqlx::query_as(
-            "SELECT head_revision, state FROM schedules \
-             WHERE tenant_id = $1 AND namespace_id = $2 AND id = $3 FOR UPDATE",
+        let head: Option<(i32, String, Option<Vec<u8>>)> = sqlx::query_as(
+            "SELECT s.head_revision, s.state, r.input_digest FROM schedules s \
+             JOIN schedule_revisions r ON r.tenant_id = s.tenant_id AND r.schedule_id = s.id \
+             AND r.revision = s.head_revision \
+             WHERE s.tenant_id = $1 AND s.namespace_id = $2 AND s.id = $3 FOR UPDATE OF s",
         )
         .bind(r.tenant_id.as_uuid())
         .bind(r.namespace_id.as_uuid())
@@ -958,7 +960,7 @@ impl ScheduleStore for PgScheduleStore {
         .fetch_optional(&mut *tx)
         .await
         .map_err(store_error)?;
-        let Some((head_revision, state)) = head else {
+        let Some((head_revision, state, stored_digest)) = head else {
             return Ok(None);
         };
         if state == ScheduleState::Deleted.as_str() {
@@ -969,6 +971,13 @@ impl ScheduleStore for PgScheduleStore {
             return Err(StoreError::RevisionConflict {
                 current: u64::from(current),
             });
+        }
+        if revise.input.is_none()
+            && stored_digest.as_deref() != r.input_digest.as_ref().map(<[u8; 32]>::as_slice)
+        {
+            return Err(StoreError::StateConflict(
+                "retaining input requires the same payload as the current schedule revision",
+            ));
         }
         let taken: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM schedules WHERE tenant_id = $1 AND namespace_id = $2 \
