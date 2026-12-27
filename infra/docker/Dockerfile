@@ -51,8 +51,9 @@ COPY frontend/tools/minimatch.test.mjs tools/minimatch.test.mjs
 RUN npm ci --ignore-scripts --no-audit --no-fund --workspace @sagat/studio
 RUN npm run test:tooling
 COPY frontend/apps/studio apps/studio
-# The generated API types are committed; the build only needs the contract to have been read once.
-COPY contracts contracts
+# TypeScript checks the Studio tests against the same schema and SDK examples as the host build.
+COPY contracts/workflow.schema.json /src/contracts/workflow.schema.json
+COPY tests/contract/sdk-conformance/expected/*-builders.workflows.json /src/tests/contract/sdk-conformance/expected/
 RUN npm run build --workspace @sagat/studio
 
 FROM debian:bookworm-slim AS runtime
