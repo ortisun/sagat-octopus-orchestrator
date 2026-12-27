@@ -1,5 +1,7 @@
 import { workflow, readActivity, replaceActivity, reconnectStep, repinScript, type Json } from '@sagat-octopus-orchestrator/sdk';
 import { startWorker } from '../support/worker';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { env } from '../support/env';
@@ -195,7 +197,10 @@ async function twoVersions(page: Page, original: string, replacement: string) {
   type Version = { versionNumber: number; versionId: string };
   const versions = (await api.call<{ items: Version[] }>('GET', `/workflows/${id}/versions`, undefined, 200)).body.items;
   expect(versions.map(v => v.versionNumber).sort((a, b) => a - b)).toEqual([1, 2]);
-  const b = await api.start(id, input);
+  const b = process.env['SAGAT_STUDIO_CROSS_SDK'] === '1'
+    ? await startWithPython(id, versions.find(v => v.versionNumber === 2)!.versionId, input)
+    : await api.start(id, input);
+  expect(b).not.toBe(a);
   const restarted = await worker();
   try {
     const ns = process.env['STUDIO_NAMESPACE_ID'];
@@ -214,4 +219,23 @@ async function twoVersions(page: Page, original: string, replacement: string) {
   } finally {
     await restarted.stop();
   }
+}
+
+async function startWithPython(workflowId: string, versionId: string, input: Record<string, Json>): Promise<string> {
+  const result = await promisify(execFile)('../../sdks/python/.venv/bin/python', [
+    'support/start-order.py', workflowId, versionId, JSON.stringify(input),
+  ], {
+    timeout: 30_000,
+    env: {
+      PATH: process.env['PATH'],
+      PYTHONPATH: '../../sdks/python',
+      STUDIO_ORIGIN: env.origin,
+      STUDIO_NAMESPACE: env.namespace,
+      STUDIO_TOKEN_OPERATOR: env.tokens.operator,
+    },
+  });
+  const { run, replay, pin } = JSON.parse(result.stdout) as { run: string; replay: string; pin: string };
+  expect(replay).toBe(run);
+  expect(pin).toBe(versionId);
+  return run;
 }

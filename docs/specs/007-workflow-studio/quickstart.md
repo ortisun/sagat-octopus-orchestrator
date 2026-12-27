@@ -495,3 +495,12 @@ In the two-version script journey, rename the activity, change its binding
 from `order.preview` to `order.reserve` and temporarily connect it to `done`.
 Compare the saved draft with the TypeScript SDK edits. Reconnect `calculate`
 and compare again before running the two versions.
+
+To start the second order twice with the same idempotency key from the Python SDK,
+install the SDK in `sdks/python/.venv` and run the journey below. The server drops
+the ready notifications for both orders. Check that polling still delivers both
+reservations and the retry keeps the same run and version.
+
+```sh
+SAGAT_STUDIO_CROSS_SDK=1 SAGAT_STUDIO_GREP=US02 cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys
+```
