@@ -177,7 +177,7 @@ const PINNED_REFUSALS: &[(&str, &str, &str)] = &[
 
 /// Decoded documents and those with a collection. Count each scenario independently,
 /// including the `stuck` workflow in `scoped-retry`, which uses a collection without operators.
-const PINNED_COUNTS: (usize, usize) = (141, 28);
+const PINNED_COUNTS: (usize, usize) = (143, 28);
 
 const fn variant(error: &IrError) -> &'static str {
     match error {

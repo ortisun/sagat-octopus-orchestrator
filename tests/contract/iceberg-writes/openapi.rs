@@ -60,9 +60,33 @@ fn blessing() -> bool {
     std::env::var_os("SAGAT_CONTRACT_BASELINE_BLESS").is_some()
 }
 
-/// Check the additions from script revisions and the tenant audit correction before
+/// Check the changes to schedule inputs, script revisions and tenant audit records before
 /// comparing the rest of each operation to its original digest, including path parameters.
 fn check_later_changes(paths: &mut Value) {
+    let list = &mut paths["/namespaces/{namespaceId}/schedules"]["get"]["description"];
+    assert_eq!(
+        list,
+        concat!(
+            "Needs `schedule:read`. Only `action.hasInput` indicates whether input exists. ",
+            "Neither its value nor its digest is returned. Every filter given has to hold. ",
+            "The order and cursor match the unfiltered listing, so a page ends where the next begins. ",
+            "An unsupported value returns `400`.\n"
+        )
+    );
+    *list = Value::String(concat!(
+        "Needs `schedule:read`. Never returns the input of the runs, only its digest. ",
+        "Every filter given has to hold; the order and the cursor are those of the listing without them, ",
+        "so a page ends where the next begins. A value that is not one of the listed ones is `400`.\n"
+    ).into());
+    let update =
+        &mut paths["/namespaces/{namespaceId}/schedules/{scheduleId}"]["put"]["description"];
+    let (before, after) = update.as_str().expect("schedule update description").split_once(concat!(
+        "Send either the full `action.input` or `action.keepInput: true`.\n",
+        "Reuse requires the same workflow, version selection and nominal time field as `expectedRevision`.\n",
+        "A replacement of `{}` explicitly clears the input."
+    )).expect("the update specifies when stored input may be reused");
+    *update = Value::String(format!("{before}The input is always sent whole.{after}"));
+
     let publish = &mut paths["/namespaces/{namespaceId}/scripts/{scriptId}/versions"]["post"];
     assert_eq!(
         publish
