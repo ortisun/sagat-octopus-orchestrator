@@ -605,119 +605,6 @@ fn name_the_holder(error: sagat_application::error::AppError, may_read: bool) ->
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use sagat_application::error::AppError;
-    use sagat_domain::execution::RunId;
-
-    use super::{RESERVED_KEY_PREFIXES, is_reserved_key, name_the_holder};
-
-    /// Every place that reads the `Idempotency-Key` of a caller, or takes an update key from one, refuses the keys the
-    /// platform derives for itself through the one shared list; a route that validates the key on its own and does not
-    /// is a route a caller could take such a key through. The test reads the sources, so a new helper that is not
-    /// listed here fails it by name.
-    #[test]
-    fn every_validator_of_a_callers_key_refuses_the_keys_of_the_platform_through_the_one_list() {
-        fn sources(dir: &std::path::Path, found: &mut Vec<(String, String)>) {
-            for entry in std::fs::read_dir(dir).expect("a directory").flatten() {
-                let path = entry.path();
-                if path.is_dir() {
-                    sources(&path, found);
-                } else if path.extension().is_some_and(|ext| ext == "rs") {
-                    let text = std::fs::read_to_string(&path).expect("a source");
-                    found.push((path.to_string_lossy().into_owned(), text));
-                }
-            }
-        }
-        let mut files = Vec::new();
-        sources(
-            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-            &mut files,
-        );
-        // the marker of a validator of a caller's key: the sentence it answers with, or the helper for update keys
-        let validators: Vec<&str> = files
-            .iter()
-            .filter(|(_, text)| {
-                text.contains("the Idempotency-Key header is required")
-                    || text.contains("fn caller_update_key")
-            })
-            .map(|(path, _)| path.as_str())
-            .collect();
-        assert!(
-            validators.len() >= 4,
-            "execution, chains, versioning and the update keys: {validators:?}"
-        );
-        for (path, text) in &files {
-            if validators.contains(&path.as_str()) {
-                assert!(
-                    text.contains("is_reserved_key("),
-                    "{path} validates a caller's key and does not refuse the platform's own through \
-                     `is_reserved_key`"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn the_prefixes_of_the_platform_s_own_keys_are_one_list() {
-        assert_eq!(RESERVED_KEY_PREFIXES, ["batch:", "schedule:", "reset:"]);
-        for key in [
-            "batch:job:run",
-            "schedule:abc:cancel:1",
-            "reset:0194f5e2-7b1c-7000-8000-000000000009:12",
-        ] {
-            assert!(is_reserved_key(key), "{key}");
-        }
-        for key in [
-            "my-batch:1",
-            "resets:1",
-            "Batch:1",
-            "x-reset:1",
-            "plain-key-1",
-            "",
-        ] {
-            assert!(!is_reserved_key(key), "{key}");
-        }
-    }
-
-    fn conflict() -> (AppError, RunId) {
-        let holder = RunId::generate();
-        (
-            AppError::BusinessIdConflict {
-                reason: "BUSINESS_ID_IN_USE",
-                holder,
-                reusable_after: None,
-            },
-            holder,
-        )
-    }
-
-    #[test]
-    fn the_holder_is_named_to_a_caller_who_may_read_runs() {
-        let (error, holder) = conflict();
-        let named = name_the_holder(error, true);
-        let details = named.parts().details.clone().expect("details");
-        assert_eq!(details["reason"], "BUSINESS_ID_IN_USE");
-        assert_eq!(details["runId"], holder.to_string());
-    }
-
-    #[test]
-    fn the_holder_is_not_named_to_a_caller_who_may_not() {
-        let (error, holder) = conflict();
-        let unnamed = name_the_holder(error, false);
-        let details = unnamed.parts().details.clone().expect("details");
-        assert_eq!(details["reason"], "BUSINESS_ID_IN_USE");
-        assert!(details.get("runId").is_none(), "{details}");
-        assert!(!details.to_string().contains(&holder.to_string()));
-    }
-
-    #[test]
-    fn nothing_else_gets_a_holder() {
-        let named = name_the_holder(AppError::NotFound, true);
-        assert!(named.parts().details.is_none());
-    }
-}
-
 pub async fn list_runs<B: Exec>(
     caller: Caller,
     State(state): State<B>,
@@ -1738,4 +1625,117 @@ pub async fn signal_run<B: Exec>(
             delivered_to: delivered.iter().map(ToString::to_string).collect(),
         }),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use sagat_application::error::AppError;
+    use sagat_domain::execution::RunId;
+
+    use super::{RESERVED_KEY_PREFIXES, is_reserved_key, name_the_holder};
+
+    /// Every place that reads the `Idempotency-Key` of a caller, or takes an update key from one, refuses the keys the
+    /// platform derives for itself through the one shared list; a route that validates the key on its own and does not
+    /// is a route a caller could take such a key through. The test reads the sources, so a new helper that is not
+    /// listed here fails it by name.
+    #[test]
+    fn every_validator_of_a_callers_key_refuses_the_keys_of_the_platform_through_the_one_list() {
+        fn sources(dir: &std::path::Path, found: &mut Vec<(String, String)>) {
+            for entry in std::fs::read_dir(dir).expect("a directory").flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    sources(&path, found);
+                } else if path.extension().is_some_and(|ext| ext == "rs") {
+                    let text = std::fs::read_to_string(&path).expect("a source");
+                    found.push((path.to_string_lossy().into_owned(), text));
+                }
+            }
+        }
+        let mut files = Vec::new();
+        sources(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut files,
+        );
+        // the marker of a validator of a caller's key: the sentence it answers with, or the helper for update keys
+        let validators: Vec<&str> = files
+            .iter()
+            .filter(|(_, text)| {
+                text.contains("the Idempotency-Key header is required")
+                    || text.contains("fn caller_update_key")
+            })
+            .map(|(path, _)| path.as_str())
+            .collect();
+        assert!(
+            validators.len() >= 4,
+            "execution, chains, versioning and the update keys: {validators:?}"
+        );
+        for (path, text) in &files {
+            if validators.contains(&path.as_str()) {
+                assert!(
+                    text.contains("is_reserved_key("),
+                    "{path} validates a caller's key and does not refuse the platform's own through \
+                     `is_reserved_key`"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_prefixes_of_the_platform_s_own_keys_are_one_list() {
+        assert_eq!(RESERVED_KEY_PREFIXES, ["batch:", "schedule:", "reset:"]);
+        for key in [
+            "batch:job:run",
+            "schedule:abc:cancel:1",
+            "reset:0194f5e2-7b1c-7000-8000-000000000009:12",
+        ] {
+            assert!(is_reserved_key(key), "{key}");
+        }
+        for key in [
+            "my-batch:1",
+            "resets:1",
+            "Batch:1",
+            "x-reset:1",
+            "plain-key-1",
+            "",
+        ] {
+            assert!(!is_reserved_key(key), "{key}");
+        }
+    }
+
+    fn conflict() -> (AppError, RunId) {
+        let holder = RunId::generate();
+        (
+            AppError::BusinessIdConflict {
+                reason: "BUSINESS_ID_IN_USE",
+                holder,
+                reusable_after: None,
+            },
+            holder,
+        )
+    }
+
+    #[test]
+    fn the_holder_is_named_to_a_caller_who_may_read_runs() {
+        let (error, holder) = conflict();
+        let named = name_the_holder(error, true);
+        let details = named.parts().details.clone().expect("details");
+        assert_eq!(details["reason"], "BUSINESS_ID_IN_USE");
+        assert_eq!(details["runId"], holder.to_string());
+    }
+
+    #[test]
+    fn the_holder_is_not_named_to_a_caller_who_may_not() {
+        let (error, holder) = conflict();
+        let unnamed = name_the_holder(error, false);
+        let details = unnamed.parts().details.clone().expect("details");
+        assert_eq!(details["reason"], "BUSINESS_ID_IN_USE");
+        assert!(details.get("runId").is_none(), "{details}");
+        assert!(!details.to_string().contains(&holder.to_string()));
+    }
+
+    #[test]
+    fn nothing_else_gets_a_holder() {
+        let named = name_the_holder(AppError::NotFound, true);
+        assert!(named.parts().details.is_none());
+    }
 }

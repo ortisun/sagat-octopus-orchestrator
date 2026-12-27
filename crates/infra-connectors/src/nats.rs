@@ -637,6 +637,7 @@ mod tests {
             assert!(read > 0, "the client hung up during the handshake");
             seen.extend_from_slice(&buffer[..read]);
         }
+        assert!(seen.starts_with(b"CONNECT "));
         socket.write_all(b"PONG\r\n").await.unwrap();
     }
 
@@ -664,6 +665,47 @@ mod tests {
         }
     }
 
+    async fn expect_no_plaintext_connect(listener: &TcpListener) {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        socket
+            .write_all(b"INFO {\"server_id\":\"plain\",\"proto\":1}\r\n")
+            .await
+            .unwrap();
+        assert_eq!(socket.read(&mut [0]).await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_mixed_pool_keeps_the_transport_of_each_address() {
+        let secure = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let plain = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (options, addresses) = pin(
+            ConnectOptions::new(),
+            &[
+                (
+                    server("tls://secure.example.com:4222"),
+                    vec![secure.local_addr().unwrap()],
+                ),
+                (
+                    server("nats://plain.example.com:4222"),
+                    vec![plain.local_addr().unwrap()],
+                ),
+            ],
+        )
+        .unwrap();
+        let serving = async {
+            expect_no_plaintext_connect(&secure).await;
+            let (mut socket, _) = plain.accept().await.unwrap();
+            handshake(&mut socket, &[]).await;
+            socket
+        };
+        tokio::time::timeout(Duration::from_secs(10), async {
+            let (_, connected) = tokio::join!(serving, options.connect(addresses));
+            connected.unwrap();
+        })
+        .await
+        .unwrap();
+    }
+
     #[tokio::test]
     async fn a_tls_address_rejects_a_plain_server_before_sending_connect() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -675,19 +717,6 @@ mod tests {
             )],
         )
         .unwrap();
-        let serving = async {
-            let (mut socket, _) = listener.accept().await.unwrap();
-            socket
-                .write_all(b"INFO {\"server_id\":\"plain\",\"proto\":1}\r\n")
-                .await
-                .unwrap();
-            let mut bytes = Vec::new();
-            socket.read_to_end(&mut bytes).await.unwrap();
-            assert!(
-                bytes.is_empty(),
-                "client sent data over a plaintext connection"
-            );
-        };
         let connecting = async {
             let result = options.connect(addresses).await;
             assert!(
@@ -695,7 +724,7 @@ mod tests {
             );
         };
         tokio::time::timeout(Duration::from_secs(10), async {
-            tokio::join!(serving, connecting);
+            tokio::join!(expect_no_plaintext_connect(&listener), connecting);
         })
         .await
         .unwrap();
