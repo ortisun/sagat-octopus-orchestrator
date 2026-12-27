@@ -65,6 +65,7 @@ pub struct WorkerGrpc<St, S, C, E, R> {
     probe: Option<DeliveryProbe>,
     /// A barrier before a run's transaction that leased commits (tests only, decisions D006-008 and D006-092).
     commit_probe: Option<DeliveryProbe>,
+    park_probe: Option<DeliveryProbe>,
     /// `AppendStepLogs` (design 041, protocol 1.7): the ingest and the tenants' tickets. Without it the RPC answers
     /// `UNIMPLEMENTED`, as an older replica would.
     step_logs: Option<StepLogs>,
@@ -81,6 +82,7 @@ impl<St: Clone, S, C, E, R> Clone for WorkerGrpc<St, S, C, E, R> {
             withdrawals: self.withdrawals.clone(),
             probe: self.probe.clone(),
             commit_probe: self.commit_probe.clone(),
+            park_probe: self.park_probe.clone(),
             step_logs: self.step_logs.clone(),
         }
     }
@@ -99,6 +101,7 @@ impl<St, S, C, E, R> WorkerGrpc<St, S, C, E, R> {
             withdrawals: Withdrawals::default(),
             probe: None,
             commit_probe: None,
+            park_probe: None,
             step_logs: None,
         }
     }
@@ -156,6 +159,13 @@ impl<St, S, C, E, R> WorkerGrpc<St, S, C, E, R> {
     #[must_use]
     pub fn with_commit_probe(mut self, probe: DeliveryProbe) -> Self {
         self.commit_probe = Some(probe);
+        self
+    }
+
+    /// Test barrier between an empty stream claim and the wait for more work.
+    #[must_use]
+    pub fn with_park_probe(mut self, probe: DeliveryProbe) -> Self {
+        self.park_probe = Some(probe);
         self
     }
 
@@ -709,6 +719,7 @@ where
             let _abandon_on_drop = abandoned.clone().drop_guard();
             let watch = ConsumerWatch {
                 gone: abandoned,
+                can_park: false,
                 probe: self.probe.clone(),
                 commit_probe: self.commit_probe.clone(),
             };
@@ -803,6 +814,7 @@ where
             let workers = Arc::clone(&self.workers);
             let admission = self.admission.clone();
             let idle_retry = workers.settings().idle_retry;
+            let deadline_retry = if workers.settings().wake { Duration::from_millis(50) } else { idle_retry };
             let (sender, receiver) = mpsc::channel(1);
             let reason = Arc::new(AtomicU8::new(1));
             let producer_reason = Arc::clone(&reason);
@@ -824,9 +836,11 @@ where
             let producer_end = producer_end(body_deadline, token_expires_first);
             let stop = CancellationToken::new();
             let stopped = stop.clone();
+            let park_probe = self.park_probe.clone();
             let sink = self.withdrawal_sink();
-            let watch = ConsumerWatch {
+            let mut watch = ConsumerWatch {
                 gone: stop.clone(),
+                can_park: true,
                 probe: self.probe.clone(),
                 commit_probe: self.commit_probe.clone(),
             };
@@ -834,6 +848,7 @@ where
             // the pool closes (decision D006-036)
             let producer = self.withdrawals.spawn(async move {
                 let mut short_retry = false;
+                let mut woken = false;
                 let mut credit = max_tasks;
                 let mut bytes_left = sagat_application::worker::MAX_POLL_BYTES;
                 loop {
@@ -866,7 +881,7 @@ where
                         if let Ok(place) = sender.clone().try_reserve_owned() {
                             place.send(Frame::plain(stream_deadline_frame(
                                 token_expires_first,
-                                idle_retry,
+                                deadline_retry,
                             )));
                         }
                         producer_reason
@@ -943,7 +958,7 @@ where
                             Err(_) => {
                                 place.send(Frame::plain(stream_deadline_frame(
                                     token_expires_first,
-                                    idle_retry,
+                                    deadline_retry,
                                 )));
                                 producer_reason
                                     .store(if token_expires_first { 5 } else { 4 }, Ordering::Release);
@@ -955,6 +970,10 @@ where
                     // The claim is never cut off: it commits one transaction per run, and a claim dropped between two
                     // commits would lose the leases it had committed (decision D006-002). The store's statement and
                     // lock timeouts bound it; what it returns past the window goes to the withdrawal below.
+                    watch.can_park = !woken;
+                    if woken {
+                        tracing::debug!("woken");
+                    }
                     let claimed = workers
                         .poll_window(
                             &authenticated.session.principal,
@@ -1008,9 +1027,16 @@ where
                     drop(authenticated);
                     drop(claim_ticket);
                     let tasks = window.tasks;
-                    short_retry = tasks.is_empty() && window.deferred && !short_retry;
+                    let from_wake = std::mem::take(&mut woken);
+                    if from_wake {
+                        metrics::counter!("worker_wake_claims_total", "outcome" => if tasks.is_empty() { "empty" } else { "leased" }).increment(1);
+                    }
+                    short_retry = tasks.is_empty() && window.deferred && !short_retry && !from_wake;
                     if tasks.is_empty() {
                         drop(place);
+                        if let Some(probe) = &park_probe {
+                            probe(Abandonment(stopped.clone())).await;
+                        }
                         metrics::counter!(
                             "worker_task_stream_claims_total",
                             "outcome" => "empty"
@@ -1022,6 +1048,12 @@ where
                             () = tokio::time::sleep_until(
                                 (tokio::time::Instant::now() + if short_retry { Duration::from_millis(50) } else { idle_retry }).min(producer_end),
                             ) => {}
+                            () = async {
+                                match window.registration {
+                                    Some(registration) => registration.wait().await,
+                                    None => std::future::pending().await,
+                                }
+                            } => woken = true,
                         }
                         continue;
                     }
@@ -2267,12 +2299,17 @@ mod withdrawal_of_undelivered_frames {
 /// is told to stop or the unary handler is dropped, the test's probe after each run's commit, and the test's probe just before
 /// the commit of a run's transaction that leased.
 struct ConsumerWatch {
+    can_park: bool,
     gone: CancellationToken,
     probe: Option<DeliveryProbe>,
     commit_probe: Option<DeliveryProbe>,
 }
 
 impl sagat_application::worker::ClaimWatch for ConsumerWatch {
+    fn can_park(&self) -> bool {
+        self.can_park
+    }
+
     fn consumer_gone(&self) -> bool {
         self.gone.is_cancelled()
     }

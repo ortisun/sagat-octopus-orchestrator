@@ -422,12 +422,18 @@ impl WorkerStore for PgRunStore {
                        EXISTS (SELECT 1 FROM worker_drains d \
                                WHERE d.tenant_id = worker_sessions.tenant_id \
                                  AND d.namespace_id = worker_sessions.namespace_id \
-                                 AND d.subject = worker_sessions.subject) AS draining",
+                                 AND d.subject = worker_sessions.subject) AS draining, \
+                       CASE WHEN $5 THEN (SELECT count(*) FROM steps s \
+                           WHERE s.tenant_id = worker_sessions.tenant_id \
+                             AND s.leased_by = worker_sessions.id::text \
+                             AND s.status IN ('LEASED','RUNNING')) >= max_inflight \
+                       ELSE false END AS session_full",
         )
         .bind(tenant.as_uuid())
         .bind(id)
         .bind(token_hash)
         .bind(micros(ttl))
+        .bind(self.wake_enabled())
         .fetch_optional(&mut *tx)
         .await
         .map_err(store_error)?;
@@ -447,6 +453,7 @@ impl WorkerStore for PgRunStore {
                         .map_err(|_| corrupt("accepted protocol minor"))?,
                     expires_at: col(&row, "expires_at")?,
                     draining: col(&row, "draining")?,
+                    full: col(&row, "session_full")?,
                 })
             })
             .transpose()?;

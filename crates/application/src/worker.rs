@@ -24,6 +24,7 @@ mod scoped_output_refusal;
 mod scoped_reports;
 mod secret_resolution;
 mod secrets;
+pub mod wake;
 mod withdrawal;
 
 use claim_counters::{ClaimProgress, count_claim};
@@ -250,6 +251,8 @@ pub struct WorkerSettings {
     pub poll_bound: u32,
     /// Subscribe to live engine ranks for the start of a contended poll.
     pub poll_spread: bool,
+    /// Interrupt an idle stream when a matching step becomes ready.
+    pub wake: bool,
     /// The deployment switch of step logs (`SAGAT_STEP_LOGS_ENABLED`, off by default; design 041 section 10): off, a
     /// registration at 1.7 is told capture is off and the ingest answers every batch `STOP_CAPTURE` (`CAPTURE_OFF`).
     /// The one value the registration policy and the ingest read, so that the two cannot disagree.
@@ -264,6 +267,7 @@ impl Default for WorkerSettings {
             idle_retry: Duration::from_millis(500),
             poll_bound: 0,
             poll_spread: false,
+            wake: false,
             // Off until a reader of what is stored exists (the read, tail and delete routes of design 041), so that
             // no personal data is kept that nobody can read or erase.
             step_logs_enabled: false,
@@ -296,6 +300,8 @@ pub struct SessionRecord {
     pub expires_at: OffsetDateTime,
     /// Its identity is being drained in this namespace: it is given no new work.
     pub draining: bool,
+    /// Snapshot for parking only. The lease transaction enforces the actual limit.
+    pub full: bool,
 }
 
 /// A session about to be created. Only the hash of the token is stored.
@@ -533,6 +539,11 @@ fn require_supported_task(
 /// withdrawal. A run's transaction whose only writes are its leases is rolled back instead of committed when the consumer is
 /// gone just before its commit.
 pub trait ClaimWatch: Send + Sync {
+    /// Only an idle stream can wait for a commit. Unary callers never register.
+    fn can_park(&self) -> bool {
+        false
+    }
+
     /// Whether the consumer of the claim is gone (a stream body dropped or past its window, a unary handler dropped);
     /// asked before each run's transaction and just before the commit of one that leased.
     fn consumer_gone(&self) -> bool;
@@ -679,6 +690,8 @@ fn reported_lease(task: &TaskRef<'_>) -> ReportedLease {
 pub struct PollWindow {
     pub tasks: Vec<ClaimedTask>,
     pub deferred: bool,
+    pub registration: Option<wake::Registration>,
+    session_full: bool,
 }
 
 /// The worker protocol use cases.
@@ -690,6 +703,7 @@ pub struct WorkerService<S, C, E, R> {
     entropy: R,
     settings: WorkerSettings,
     child_root_capacity_guard: bool,
+    wake_registry: Option<Arc<wake::WakeRegistry>>,
     /// Opens secrets for workers; `None` when the instance has no key ring (secrets are off).
     vault: Option<crate::secrets::SecretReader>,
     database_credentials: Option<Arc<dyn crate::database::DatabaseCredentialsCodec>>,
@@ -788,6 +802,7 @@ where
             entropy,
             settings,
             child_root_capacity_guard: false,
+            wake_registry: None,
             vault: None,
             database_credentials: None,
             database_results: None,
@@ -868,6 +883,12 @@ where
     #[must_use]
     pub fn with_vault(mut self, cipher: Arc<dyn SecretCipher>) -> Self {
         self.vault = Some(self.vault.take().unwrap_or_default().with_cipher(cipher));
+        self
+    }
+
+    #[must_use]
+    pub fn with_wake_registry(mut self, registry: Arc<wake::WakeRegistry>) -> Self {
+        self.wake_registry = self.settings.wake.then_some(registry);
         self
     }
 
@@ -1228,6 +1249,8 @@ where
             return Ok(PollWindow {
                 tasks: Vec::new(),
                 deferred: false,
+                registration: None,
+                session_full: true,
             });
         }
         let wanted = max_tasks.clamp(1, MAX_POLL);
@@ -1236,8 +1259,17 @@ where
             return Ok(PollWindow {
                 tasks: Vec::new(),
                 deferred: false,
+                registration: None,
+                session_full: true,
             });
         }
+        let registration = self
+            .wake_registry
+            .as_ref()
+            .filter(|_| watch.can_park() && !session.full)
+            .and_then(|registry| {
+                registry.register(session.tenant_id, session.namespace_id, &session.activities)
+            });
         let candidates = self.scan(&session, wanted, &[]).await?;
         let turn = self
             .polls_in_flight
@@ -1258,19 +1290,36 @@ where
         } else {
             Vec::new()
         };
-        self.claim(
-            principal,
-            &session,
-            &Token::hash_of(session_token),
-            candidates,
-            refused,
-            &turn,
-            wanted,
-            byte_budget,
-            trace_id,
-            watch,
-        )
-        .await
+        let mut window = self
+            .claim(
+                principal,
+                &session,
+                &Token::hash_of(session_token),
+                candidates,
+                refused,
+                &turn,
+                wanted,
+                byte_budget,
+                trace_id,
+                watch,
+            )
+            .await?;
+        if window.tasks.is_empty() && !window.session_full {
+            window.registration = registration;
+        }
+        if let Some(registry) = &self.wake_registry {
+            for task in &window.tasks {
+                registry.leased(
+                    &wake::WakeKey {
+                        tenant_id: session.tenant_id,
+                        namespace_id: session.namespace_id,
+                        activity: task.activity.to_string(),
+                    },
+                    1,
+                );
+            }
+        }
+        Ok(window)
     }
 
     async fn scan(
@@ -1454,6 +1503,8 @@ where
             _ => Ok(PollWindow {
                 tasks: claimed,
                 deferred,
+                registration: None,
+                session_full: progress.session_full,
             }),
         }
     }

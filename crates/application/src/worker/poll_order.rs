@@ -1,6 +1,8 @@
 //! A server-owned turn within one namespace (designs 038 and 052).
 //! Rotate the eligible window only. A lone poll keeps scan order until the process
-//! observes contention, and always when spreading is disabled.
+//! observes contention, and always when spreading is disabled. Requirements
+//! 052-041 and 052-042 refine Requirement 038-004. The turn changes the
+//! starting point only. Eligibility and lease authority stay with the claim.
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
