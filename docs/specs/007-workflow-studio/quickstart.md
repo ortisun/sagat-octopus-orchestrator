@@ -501,6 +501,14 @@ install the SDK in `sdks/python/.venv` and run the journey below. The server dro
 the ready notifications for both orders. Check that polling still delivers both
 reservations and the retry keeps the same run and version.
 
+The TypeScript worker records the second reservation and reports a lost reply.
+The order waits in `MANUAL_REVIEW`. The Python operator gets HTTP 403 when
+trying to resolve it. Once the fixture confirms the reservation, the administrator
+records success and repeats the decision with the same key. Check for one audit
+record, one decision and one lease for that reservation in the paginated history.
+Both orders finish on their original versions. For a real provider, verify its
+record before resolving an uncertain effect.
+
 ```sh
 SAGAT_STUDIO_CROSS_SDK=1 SAGAT_STUDIO_GREP=US02 cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys
 ```

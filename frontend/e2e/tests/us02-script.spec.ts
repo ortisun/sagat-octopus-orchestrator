@@ -1,4 +1,4 @@
-import { workflow, readActivity, replaceActivity, reconnectStep, repinScript, type Json } from '@sagat-octopus-orchestrator/sdk';
+import { ActivityFailure, workflow, readActivity, replaceActivity, reconnectStep, repinScript, type Json } from '@sagat-octopus-orchestrator/sdk';
 import { startWorker } from '../support/worker';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -174,10 +174,15 @@ async function twoVersions(page: Page, original: string, replacement: string) {
   await publish(1);
   const first = await read();
   expect(first['nodes']).toMatchObject([{ cases: [{ target: 'reserve' }] }, { id: 'reserve' }, { artifactDigest: original }, { id: 'done' }]);
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
+  const crossSdk = process.env['SAGAT_STUDIO_CROSS_SDK'] === '1';
+  let uncertain: string | undefined;
+  let calls = 0;
   const worker = () => startWorker('order-pin-worker', {
     'order.reserve': (_input, ctx) => {
-      seen.add(ctx.idempotencyKey);
+      calls++;
+      seen.set(ctx.idempotencyKey, ctx.runId);
+      if (ctx.runId === uncertain) throw ActivityFailure.outcomeUnknown('Reservation reply lost');
       return { n: 21 };
     },
   });
@@ -197,18 +202,38 @@ async function twoVersions(page: Page, original: string, replacement: string) {
   type Version = { versionNumber: number; versionId: string };
   const versions = (await api.call<{ items: Version[] }>('GET', `/workflows/${id}/versions`, undefined, 200)).body.items;
   expect(versions.map(v => v.versionNumber).sort((a, b) => a - b)).toEqual([1, 2]);
-  const b = process.env['SAGAT_STUDIO_CROSS_SDK'] === '1'
+  const b = crossSdk
     ? await startWithPython(id, versions.find(v => v.versionNumber === 2)!.versionId, input)
     : await api.start(id, input);
   expect(b).not.toBe(a);
+  if (crossSdk) uncertain = b;
   const restarted = await worker();
   try {
     const ns = process.env['STUDIO_NAMESPACE_ID'];
     expect(ns).toBeTruthy();
+    if (crossSdk) {
+      expect(await api.until(b, 'MANUAL_REVIEW')).toBe('MANUAL_REVIEW');
+      expect((await api.graph(b)).nodes.find(node => node.id === 'reserve')).toMatchObject({
+        status: 'WAITING', failureCode: 'OUTCOME_UNKNOWN', attempt: 1,
+      });
+      expect([...seen.values()]).toContain(b);
+      expect(await pythonOrder(['resolve', b], 'operator')).toEqual({ denied: 403 });
+      expect((await api.journal(b)).filter(event => event.eventType === 'step.resolved')).toHaveLength(0);
+      expect(await pythonOrder(['resolve', b], 'admin')).toEqual({ accepted: true, replay: true });
+      expect((await api.journal(b)).filter(event => event.eventType === 'step.resolved')).toHaveLength(1);
+      const query = new URLSearchParams({ action: 'saga.step_resolved', resourceType: 'run', resourceId: b + '/reserve' });
+      const audit = await api.call<{ items: { actor: string }[] }>('GET', '/audit?' + query, undefined, 200);
+      expect(audit.body.items).toMatchObject([{ actor: 'alice' }]);
+    }
     for (const [run, number, digest] of [[a, 1, original], [b, 2, replacement]] as const) {
       await expect.poll(async () => (await api.run(run)).status, { timeout: 20_000 }).toBe('SUCCEEDED');
       const completed = await api.call<{ versionId: string }>('GET', `/runs/${run}`, undefined, 200);
       expect(completed.body.versionId).toBe(versions.find(v => v.versionNumber === number)!.versionId);
+      if (crossSdk) {
+        expect(await pythonOrder(['inspect', run], 'operator')).toEqual({
+          status: 'SUCCEEDED', version: completed.body.versionId, leases: 1, decisions: number - 1,
+        });
+      }
       type Summary = { runId: string; artifactDigest: string; status: string; node: string };
       const executions = await api.call<{ items: Summary[] }>('GET', `/namespaces/${ns}/script-executions?digest=${encodeURIComponent(digest)}`, undefined, 200);
       expect(executions.body.items.filter(item => item.runId === run)).toMatchObject([
@@ -216,26 +241,29 @@ async function twoVersions(page: Page, original: string, replacement: string) {
       ]);
     }
     expect(seen.size).toBe(2);
+    expect(calls).toBe(2);
   } finally {
     await restarted.stop();
   }
 }
 
 async function startWithPython(workflowId: string, versionId: string, input: Record<string, Json>): Promise<string> {
-  const result = await promisify(execFile)('../../sdks/python/.venv/bin/python', [
-    'support/start-order.py', workflowId, versionId, JSON.stringify(input),
-  ], {
+  const { run, replay, pin } = await pythonOrder(['start', workflowId, versionId, JSON.stringify(input)], 'operator') as { run: string; replay: string; pin: string };
+  expect(replay).toBe(run);
+  expect(pin).toBe(versionId);
+  return run;
+}
+
+async function pythonOrder(args: string[], role: 'operator' | 'admin'): Promise<unknown> {
+  const result = await promisify(execFile)('../../sdks/python/.venv/bin/python', ['support/order.py', ...args], {
     timeout: 30_000,
     env: {
       PATH: process.env['PATH'],
       PYTHONPATH: '../../sdks/python',
       STUDIO_ORIGIN: env.origin,
       STUDIO_NAMESPACE: env.namespace,
-      STUDIO_TOKEN_OPERATOR: env.tokens.operator,
+      STUDIO_ORDER_TOKEN: env.tokens[role],
     },
   });
-  const { run, replay, pin } = JSON.parse(result.stdout) as { run: string; replay: string; pin: string };
-  expect(replay).toBe(run);
-  expect(pin).toBe(versionId);
-  return run;
+  return JSON.parse(result.stdout) as unknown;
 }
