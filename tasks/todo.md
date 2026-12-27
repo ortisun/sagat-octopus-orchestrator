@@ -6,11 +6,18 @@
 
 Executar os itens 1 e 2 antes de fechar o candidato. Em paralelo, preparar 3 e 4. Só iniciar 5 com o conjunto integrado. As caixas registram trabalho de integração. A evidência de paridade pertence ao commit que será distribuído.
 
-1. [ ] **Agendas, 018.** Reproduzir com entrada não vazia e uma alteração só de horário no Studio. Partir da correção `bugfix/018-preserve-schedule-input` em `8ff3f729b`. Resolver a sobreposição em `docs/runbooks/schedules.md` e `sdks/go/client/operations_test.go`, preservando os casos dos dois lados. Revisar as demais mudanças do ramo separadamente. Conferir que a próxima execução recebeu a entrada sem revelá-la ao editor. Rejeitar revisão obsoleta e a combinação de preservar e substituir. Rodar os comandos de agendas abaixo e repetir a edição no navegador.
+1. [ ] **Agendas, 018.** Partir da correção `bugfix/018-preserve-schedule-input` em `8ff3f729b`. Revisar as demais mudanças do ramo separadamente. Resolver os dois conflitos descritos abaixo, rodar os comandos de agendas e repetir a edição no navegador.
 2. [ ] **Isolamento, 016 e 029.** Conferir as correções das solicitações 292, 304 e 312 na árvore candidata. Executar com cliente antigo, usuário sem acesso e dois tenants. Comparar a resposta e a auditoria para referências externas e ausentes. Conferir o bloqueio de exposição de dados e as restrições de destinos dos conectores. Rever os avisos de dependências e a [lista de segurança](../docs/project/roadmap.md).
 3. [ ] **Migração e recuperação, 01.1.** Confrontar versão e checksum das migrações locais com o inventário autorizado de cada destino. Bloquear conflitos de versões aplicadas. Reconciliar as numerações de 022 e 041 antes de incluir esses ramos. Restaurar uma cópia isolada de cada perfil suportado e cronometrar a retomada. Uma simulação local não comprova recuperação remota.
 4. [ ] **Versões e contrato.** Na branch de release, alinhar o workspace, `sdks/rust/Cargo.toml` e `contracts/events.asyncapi.yaml` à versão decidida para o corte. Executar os controles de versão, protocolo, migrações e notas abaixo. Medir o orçamento de 043 no executor da integração contínua. Revalidar chaves desligadas e compatibilidade 0.2.x.
 5. [ ] **Candidato.** Executar a lista completa na árvore integrada, inclusive como `sagat_app`. Registrar cada falha pelo teste e pela causa. Reexecutar o conjunto após corrigir. Vincular os artefatos à revisão testada. Submeter a decisão de corte ao proprietário.
+
+### Aceite da correção de agendas
+
+1. Criar uma agenda com entrada não vazia em ambiente descartável. Alterar apenas o intervalo de um para dois minutos pelo Studio. Conferir que a requisição inclui `action.keepInput` igual a `true` e a revisão aberta em `expectedRevision`, sem `action.input`. Verificar o valor recebido pelo próximo worker sem enviá-lo ao editor.
+2. Resolver o conflito no [guia](../docs/runbooks/schedules.md) mantendo a leitura comum limitada a `action.hasInput`. Ela não deve retornar a entrada nem seu resumo criptográfico. Documentar a atualização da API antes do Studio. Se uma API antiga recusar a preservação, impedir nova tentativa com objeto vazio.
+3. Manter no [teste Go](../sdks/go/client/operations_test.go) a verificação de ausência do resumo e os dois testes de preservação da outra branch. Conferir que criar com `keepInput` é inválido e que a serialização de uma edição mantém a escolha explícita.
+4. Limpar a entrada deliberadamente com `{}`. Recusar revisão obsoleta, preservação com destino incompatível e requisição que pede para preservar e substituir ao mesmo tempo. Uma recusa deve manter a revisão anterior intacta.
 
 Na branch que contém a correção de agendas, com as seis ferramentas de SDK instaladas, executar da raiz do repositório.
 
