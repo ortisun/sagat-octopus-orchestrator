@@ -1,6 +1,6 @@
 # Sagat, Temporal, Windmill e DBOS
 
-[Abrir a matriz interativa](matriz.html) · [Roteiro vigente](../../../docs/project/roadmap.md) · [Integração de dezembro](../2026-12-15-performance-studio-sdks/todo.md)
+[Abrir a matriz interativa](matriz.html) · [Programa até a 1.0](../../plan.md) · [Fila de entregas](../../todo.md) · [Roteiro vigente](../../../docs/project/roadmap.md) · [Integração de dezembro](../2026-12-15-performance-studio-sdks/todo.md)
 
 Em 27 de dezembro de 2026, **175 das 225 comparações apontam alguma lacuna**.
 Uma capacidade comum aos três produtos pode aparecer três vezes. As 15 frentes abaixo
@@ -48,7 +48,7 @@ necessidades que motivam a comparação.
 | [12 · Colaboração](matriz.html?frente=12) | 8 | Dois autores editam sem sobrescrever a revisão alheia. Git, ramificação, promoção e restauração mantêm origem e revisão. Ver 011 e 028. |
 | [13 · Agentes](matriz.html?frente=13) | 10 | Começar pela inspeção autorizada por MCP. Separar ferramentas de escrita, revisão humana, avaliações e ambientes isolados. Ver 025. |
 | [14 · Entre espaços e regiões](matriz.html?frente=14) | 7 | Especificar autorização dos dois lados, recuperação de chamadas e troca de região sem dois escritores ativos. Ver 030 e 032. |
-| [15 · Nuvem gerenciada](matriz.html?frente=15) | 7 | Delimitar responsabilidade por conta, hospedagem, banco, segredos, cobrança e recuperação. Exige decisão de oferta e orçamento. |
+| [15 · Nuvem gerenciada](matriz.html?frente=15) | 7 | Reproduzir em instalação própria as operações de conta, hospedagem, banco, segredos, medição de uso e recuperação. Uma oferta comercial do Sagat depende de decisão separada. |
 
 ## Escolhas que afetam a implementação
 
@@ -64,7 +64,8 @@ necessidades que motivam a comparação.
 - **DBOS.** A [biblioteca embutida](https://docs.dbos.dev/architecture) usa o PostgreSQL
   sem exigir um servidor de orquestração separado. Proponho avaliar um adaptador de
   outbox na aplicação para a admissão transacional. Isso não dá atomicidade entre bancos
-  independentes. A experiência embutida integral requer uma decisão de arquitetura.
+  independentes. O [modo Embedded](../../../docs/project/roadmap.md#execution-modes)
+  está no escopo da 1.0. As propostas de arquitetura ainda precisam de aprovação.
 - **Histórico e efeitos.** Os [princípios](../../../docs/architecture/principles.md)
   exigem diário preservado, versão fixada e reconciliação dos efeitos incertos. Para
   retroceder, iniciar nova execução vinculada à origem. Para mover de versão, exigir

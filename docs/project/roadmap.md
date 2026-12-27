@@ -11,7 +11,9 @@ summary: "What is released, what blocks the next release, the versions up to 1.0
 Release 1.0.0 requires full functional parity with Temporal, Windmill and DBOS.
 The [0.x releases](#the-versions) deliver working parts along the way.
 The [comparison](comparison.md) identifies gaps. The [feature index](../specs/README.md)
-tracks the work.
+tracks the work. The [delivery program](../../tasks/plan.md) groups the comparison
+into packages. Its [work list](../../tasks/todo.md) links each package to the
+behaviour to demonstrate on a self-hosted candidate.
 
 ## Implementation priorities
 
