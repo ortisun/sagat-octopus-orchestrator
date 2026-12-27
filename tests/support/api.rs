@@ -262,6 +262,8 @@ pub struct Options {
     pub ping_delay: Duration,
     /// Lease and session timings of the worker protocol.
     pub worker: WorkerSettings,
+    pub wake_registry: Option<Arc<sagat_application::worker::wake::WakeRegistry>>,
+    pub wake_sink: Option<Arc<dyn sagat_application::worker::wake::WakeSink>>,
     pub blobs: Option<BlobLimits>,
     /// Storage shared with another process when a test starts an execution engine separately.
     /// Blob-enabled tests use the in-process memory backend unless they opt in here.
@@ -305,6 +307,7 @@ pub struct Options {
     pub delivery_probe: Option<sagat_api_grpc::DeliveryProbe>,
     /// A barrier just before a run's transaction that leased commits (decisions D006-008 and D006-092).
     pub commit_probe: Option<sagat_api_grpc::DeliveryProbe>,
+    pub park_probe: Option<sagat_api_grpc::DeliveryProbe>,
     /// `SAGAT_LEASE_WITHDRAWAL`: whether the worker API writes new withdrawals (decision D006-032). On by default.
     pub new_withdrawals: bool,
     /// The ceiling hand-backs are judged by; this build's own by default (ADR-0099 decision 9). A test of the honoured
@@ -366,6 +369,9 @@ impl Default for Options {
             lease_withdrawal: None,
             delivery_probe: None,
             commit_probe: None,
+            park_probe: None,
+            wake_registry: None,
+            wake_sink: None,
             new_withdrawals: true,
             hand_back_ceiling: sagat_application::worker::PROTOCOL_MINOR,
             step_logs_enabled: false,
@@ -465,9 +471,21 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
         options.limits.max_in_flight_per_tenant,
     ));
     let cache = DefinitionCache::new(Arc::new(JsonIrCodec), 64);
-    let executions = PgRunStore::new(api_pool.clone(), cache.clone())
+    let mut executions = PgRunStore::new(api_pool.clone(), cache.clone())
         .with_scoped_worker_protocol()
         .with_lake_enabled(options.lake);
+    let registry = options
+        .worker
+        .wake
+        .then(|| options.wake_registry.clone().unwrap_or_default());
+    if let Some(registry) = &registry {
+        executions = executions.with_wake_sink(options.wake_sink.clone().unwrap_or_else(|| {
+            Arc::new(sagat_application::worker::wake::CommitWake {
+                registry: Arc::clone(registry),
+                publisher: None,
+            })
+        }));
+    }
     let key_k1 = sagat_infra_secrets::generate_key().expect("a key");
     let keys =
         sagat_infra_secrets::SecretsConfig::parse(&format!("k1:{key_k1}")).expect("a key ring");
@@ -704,6 +722,9 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
     )
     .with_lake_receipts(Arc::new(sagat_infra_ir::JsonLakeReceiptCodec))
     .with_lake_probes(Arc::new(sagat_infra_ir::JsonLakeProbeCodec));
+    if let Some(registry) = registry {
+        workers = workers.with_wake_registry(registry);
+    }
     if let Some(provider) = &options.secret_provider {
         workers = workers.with_secret_provider(provider.clone());
     }
@@ -721,6 +742,9 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
         workers = workers.with_step_log_protocol();
     }
     let mut grpc = WorkerGrpc::new(exec.clone(), workers);
+    if let Some(probe) = &options.park_probe {
+        grpc = grpc.with_park_probe(Arc::clone(probe));
+    }
     if let Some(probe) = &options.delivery_probe {
         grpc = grpc.with_delivery_probe(Arc::clone(probe));
     }

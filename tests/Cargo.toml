@@ -112,6 +112,10 @@ name = "integration_durable_execution"
 path = "integration/durable-execution/main.rs"
 
 [[test]]
+name = "integration_hot_path_wake"
+path = "integration/hot-path-wake/main.rs"
+
+[[test]]
 name = "integration_claim_transition_efficiency"
 path = "integration/claim-transition-efficiency/main.rs"
 

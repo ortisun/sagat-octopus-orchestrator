@@ -69,6 +69,30 @@ pub async fn start() -> TestNats {
     }
 }
 
+/// A private broker that refuses anonymous clients. Every test creates a fresh identity.
+pub async fn authenticated(user: &str, password: &str) -> TestNats {
+    use super::bounded::{START_LIMIT, mapped_port, within};
+    let container = within(
+        "NATS with authentication",
+        START_LIMIT,
+        Nats::default()
+            .with_cmd(
+                &NatsServerCmd::default()
+                    .with_jetstream()
+                    .with_user(user)
+                    .with_password(password),
+            )
+            .start(),
+    )
+    .await
+    .expect("start authenticated NATS");
+    let port = mapped_port(&container, 4222).await;
+    TestNats {
+        _server: Backend::Container(Box::new(container)),
+        addr: SocketAddr::from(([127, 0, 0, 1], port)),
+    }
+}
+
 /// `nats-server -js` on a free port, with its own store; returns when it accepts connections.
 fn start_process(binary: &std::ffi::OsStr) -> TestNats {
     use std::io::{BufRead, BufReader};
