@@ -915,3 +915,29 @@ os 11 testes das ferramentas, a verificação de tipos, o contrato da API,
 o lint e os 1.612 testes do Studio em 112 arquivos. A instalação compartilhada
 tinha falhado em oito testes das ferramentas com a versão local de `minimatch`
 e foi preservada.
+
+## Recuperação conjunta em contêineres
+
+Na etapa de compilação do Studio, o TypeScript encontrou sete importações
+sem o JSON correspondente. O Dockerfile de `a99ca5233` coloca o schema e
+os exemplos de construção nos caminhos que os testes usam. A imagem passou
+nos 11 testes das ferramentas e o Vite terminou em 33,70 s. Os quatro alvos
+abaixo foram construídos separadamente com o mesmo cache da VM privada.
+
+```sh
+for service in database-runner control-plane execution-engine dev-idp
+do
+  docker build --build-arg CARGO_BUILD_JOBS=1 -f infra/docker/Dockerfile --target "$service" -t "sagat-octopus-orchestrator/$service:dev" .
+done
+python3 tests/e2e/database-connections/compose.py
+```
+
+Use um `TMPDIR` privado já montado na VM. Com a pasta temporária fora da
+montagem, o OpenBao não encontrou `server.hcl`. Com a pasta correta, o
+ensaio passou nas três verificações. A conexão usou TLS e uma credencial
+do OpenBao. A restauração conjunta do PostgreSQL e do snapshot Raft
+preservou o resultado, o identificador do pedido repetido e a credencial
+válida após o reinício. A versão destruída continuou indisponível. Quando
+o provedor parou, o acesso falhou sem usar uma credencial local. O ensaio
+usou chaves da própria instalação descartável. Não cobre objetos remotos
+ou as chaves sob custódia da instalação de destino.
