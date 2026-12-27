@@ -69,6 +69,32 @@ const TABLES: [&str; 33] = [
 ];
 
 #[tokio::test]
+async fn the_upgrade_inventory_matches_the_sqlx_checksums_written_by_a_real_installation() {
+    use crate::support::bounded::{PROCESS_LIMIT, exit_status};
+    let db = migrated_db().await;
+    let inventory: String = sqlx::query_scalar(
+        "SELECT json_build_object('total', count(*), 'rows',
+            json_agg(json_build_array(version, success, encode(checksum, 'hex')) ORDER BY version))::text
+            FROM _sqlx_migrations",
+    )
+    .fetch_one(&db.pool)
+    .await
+    .expect("export migration inventory");
+    let file = tempfile::NamedTempFile::new().expect("temporary inventory");
+    std::fs::write(file.path(), inventory).expect("save inventory");
+    let mut check = tokio::process::Command::new("python3");
+    check
+        .current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".."))
+        .args(["scripts/check-migration-order.py", "--applied"])
+        .arg(file.path());
+    assert!(
+        exit_status("check SQLx inventory", PROCESS_LIMIT, check)
+            .await
+            .success()
+    );
+}
+
+#[tokio::test]
 async fn applying_migrations_twice_is_a_no_op() {
     let db = fresh_db().await;
 
