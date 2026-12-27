@@ -12,7 +12,8 @@ export const routes: RouteObject[] = [
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <Landing /> },
-      // The tenant's own page: it is there whether or not a namespace is chosen.
+      // Tenant pages are available without a namespace.
+      { path: 'audit', lazy: async () => ({ Component: (await import('../features/audit/AuditPage')).AuditPage }) },
       { path: 'namespaces', lazy: async () => ({ Component: (await import('./NamespacesPage')).NamespacesPage }) },
       // Everything else lives in a namespace and waits for one to be chosen.
       {

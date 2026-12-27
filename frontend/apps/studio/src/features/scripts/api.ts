@@ -52,7 +52,8 @@ export function scriptsApi(client: ApiClient, namespaceId: string) {
     namespaceId,
     list: (query: { after?: string; limit?: number } = {}, signal?: AbortSignal) => client.get<ScriptPage>(all(), { query, signal }),
     create: (body: CreateScriptRequest, key?: string) => client.post<Script>(all(), { body, ...(key ? { key } : {}) }),
-    get: (id: string, signal?: AbortSignal) => client.get<Script>(one(id), { signal }),
+    // A rejected path must reach the same error handler as a failed request.
+    get: async (id: string, signal?: AbortSignal) => client.get<Script>(one(id), { signal }),
     update: (id: string, body: UpdateScriptRequest, key?: string) => client.patch<Script>(one(id), { body, ...(key ? { key } : {}) }),
     remove: (id: string, key?: string) => client.delete<undefined>(one(id), key ? { key } : {}),
 

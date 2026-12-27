@@ -110,7 +110,35 @@ dropped if the tenant does not list it.
 | Streams and connections | An open stream holds its connection. `SAGAT_STREAMS_MAX` (open streams in the whole process; default the lesser of 2 000 and half of `SAGAT_MAX_CONNECTIONS`, and the server refuses to start with more than half) leaves the rest of the connections to the API, the health probe and the Studio's files. `SAGAT_STREAMS_PER_TENANT` (200) and `SAGAT_STREAMS_PER_SUBJECT` (20) bound them further. |
 | A stream that "never connects" | A proxy that buffers or times out `text/event-stream`; the Studio falls back to polling after three failures, so it works but is less prompt. |
 | Sessions | A token's life is the platform's (at most one hour). When it ends the Studio says so and asks again; nothing is stored to refresh it. |
-| Audit | Reads are not audited; every decision on a run is, with the reason; publishing and draft changes are, as before. |
+| Audit | The platform records reads of the audit trail, decisions on runs, publications and draft changes. |
+
+### Investigate a change in the audit log
+
+Open **Audit log** with `audit:read`. The page covers the whole tenant, including
+namespaces other than the one selected in the sidebar. Without that permission
+the menu hides the page and a direct visit shows **Page not found**.
+
+For a policy change, enter `publication.policy_changed` under **Action**.
+You can also enter an action missing from the suggestions. Add an actor, resource
+type or identifier to narrow the results. Times are local. **From** includes the
+instant you enter and **Until** excludes it. Choose **Apply filters**. The filters
+stay off the Studio address bar. The API receives them as query parameters, so
+keep query strings out of proxy logs. Repeated reads with the same caller and
+filters within five minutes share an `audit.read` record.
+
+Select the action on a row for the record identifier and trace. The trace link
+requires a configured trace service. The record has no namespace field. To open
+a scoped resource, choose its namespace in the dialog. Following the link changes
+the current namespace. If the resource cannot be found, check the namespace and
+your permissions. Connections and namespaces open their lists.
+
+**Download JSON lines** starts at the first page with the applied filters.
+Protect the file as personal data. The first of 10,000 records, 250 pages
+or 32 MiB limits the download. A message distinguishes a complete download
+from a partial one. Use smaller time ranges to retrieve the rest. After a
+rate limit response the client waits as directed, up to a minute. The third
+refusal, a failed page or leaving the results cancels the download without
+saving a partial file.
 
 ## 5. Accessibility
 
