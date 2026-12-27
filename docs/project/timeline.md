@@ -433,3 +433,12 @@ of the pages it lists. It is not edited by hand.
 ## 2026-12-23
 
 *   **Decided.** [Architecture decision 0158: The operator may trust an issuer for exactly one tenant; its tokens name a subject and never a tenant](../adr/ADR-0158-the-operator-may-trust-an-issuer-for-exactly-one-tenant.md)
+*   **Decided.** [Architecture decision 0159: Proposed boundaries for three execution modes on one durable core](../adr/ADR-0159-three-execution-modes-share-one-durable-core.md)
+
+## 2026-12-24
+
+*   **Decided.** [Architecture decision 0160: Proposed SDK bindings to the Rust core](../adr/ADR-0160-sdk-bindings-to-the-rust-core.md)
+
+## 2026-12-25
+
+*   **Decided.** [Architecture decision 0161: Proposed optional internal notifications](../adr/ADR-0161-optional-internal-notifications.md)

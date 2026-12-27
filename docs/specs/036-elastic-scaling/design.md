@@ -116,7 +116,7 @@ Turn telemetry into capacity decisions that an operator declares by configuratio
 - [x] **I. State and retry semantics.** PostgreSQL holds every scaling fact; a decision is recorded with its inputs in one transaction that the evaluator's fence guards (`D1701`). No transition, timer or lease semantics change. The Kafka position and the admission of its events stay one commit (`D1707`). A stale evaluator's decision is refused, never merged.
 - [x] **II. Modular domain, ports and adapters.** `crates/domain/src/scaling/` is pure; ports in `crates/application`; loops in `crates/scheduler`; adapters in `infra-postgres`, `infra-connectors`, the new `infra-signals` and `api-http`. `infra-signals` is an adapter by its `infra-` prefix, so `scripts/check-architecture.py` needs no change and enforces its layer edges (`D1700`).
 - [x] **III. External effects.** No new external effect in the first delivery. Pulled sources are read-only queries. The applier (later) is idempotent by decision identity and at-least-once.
-- [x] **IV. Compatibility.** Additive tables and columns; existing metrics, alerts, settings and the connector API keep their meaning; mixed versions are safe because an engine without the keeper only competes for free partition leases and the fences hold (`D1708`); the SDKs do not change (Owner question 1708). Contract changes are versioned (OpenAPI fragment, JSON Schema).
+- [x] **IV. Compatibility.** Additive tables and columns; existing metrics, alerts, settings and the connector API keep their meaning; mixed versions are safe because an engine without the keeper only competes for free partition leases and the fences hold (`D1708`); the first delivery keeps the SDKs unchanged. Contract changes are versioned (OpenAPI fragment, JSON Schema).
 - [x] **V. Tenant boundary and secrets.** Lag is per namespace and another tenant's connector is a missing one; tenants never write a policy (Owner question 1703). Sources are operator-only, allowlisted, redirect-free, bounded and read-only; credentials are file names resolved at use, never stored (`D1716`, `D1717`). Release-blocking risks named: SSRF through a source destination, cross-tenant lag read, a credential in a record, an operator token reaching the tenant door or the reverse. Each has a security test (Success criterion 036-013, Success criterion 036-018, Success criterion 036-020). The evaluator re-validates every definition against the configuration-only limits at each evaluation, so rows written by a compromised role cannot take a unit past them (`D1732`, Success criterion 036-021). *Reviewed against `checklists/security.md` on 2026-10-28; the spec was amended (Requirement 036-062 to Requirement 036-068).*
 - [x] **VI. Observability and audit.** Traces on evaluation and handover; metrics without high-cardinality labels (`contracts/metrics.md`); platform-scope changes audited in a new append-only trail because the tenant audit needs a tenant (`D1714`); typed errors.
 - [x] **VII. Events are redeliverable.** Acknowledgement after the inbox is unchanged. Backpressure and dead letters are untouched; the new drain states make backpressure and rate limiting visible. Duplicates after a handover are answered by the inbox, as today.
@@ -134,6 +134,130 @@ Complexity Tracking at the end justifies the three costs that need it.
 | 3 | User story 036-08, User story 036-12, User story 036-11 | hot tunables and resource policies; the optional applier; the benchmark on separate machines |
 
 Slices 2 and 3 are listed so that slice 1 leaves them room; their design is not fixed here. What is undecided is marked in [Pending decisions](#pending-decisions-marked-as-such).
+
+### SDK policy access after the first delivery
+
+[Owner decision 2026-12-25-6](../../project/owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks)
+extends Requirement 036-019. Each SDK needs an explicitly configured operator client
+for the [operator API](contracts/operator-scaling.openapi.yaml). Never reuse a workflow
+token or fall back to the tenant endpoint. Each operation uses its existing permission.
+Send dry evaluations to the server so simulations use the same rules as live decisions.
+Preserve typed errors and trace context. The server records mutations and refusals.
+The [shared scenarios](../../project/roadmap.md#scaling-policies-in-the-sdks) must cover
+all six clients before release.
+
+### Custom metrics through the SDKs
+
+[Owner decision 2026-12-25-7](../../project/owner-decisions.md#2026-12-25--scaling-metrics)
+extends Requirement 036-024. Each operator client uses `publishScalingSample` on
+`POST /scaling/signals/{name}/samples` with `scaling:publish`. The request carries
+a numeric value and an optional lifetime of 5 to 3600 seconds, defaulting to 60.
+The server checks the declared range and enforces size and rate limits. Preserve
+`VALIDATION_FAILED` with reason `SAMPLE_OUT_OF_RANGE` and the `RATE_LIMITED` error.
+An HTTP 202 response acknowledges the sample. The evaluator decides whether a policy
+uses it. An expired sample is stale and cannot trigger a scaling decision.
+
+For Success criterion 036-023, verify the platform audit trail identifies the actor,
+signal and outcome for an accepted request. Apply Requirement 036-065 to refusals.
+Use the same fixtures for all SDKs. The tenant endpoint and quota remain under Gap 1700.
+
+### Studio operator access
+
+[Owner decision 2026-12-25-8](../../project/owner-decisions.md#2026-12-25--scaling-in-studio)
+adds Requirement 036-069. Keep the [Studio same-origin rule](../../adr/ADR-0016-the-studio-is-a-same-origin-app-over-the-rest-api-that-follows-runs-by-journal-sequence.md)
+and the [separate operator listener](../../adr/ADR-0074-platform-operators-act-through-their-own-listener-and-outside-data-comes-from-allowlisted-sources.md).
+Serve the operator view and its API together on the operator origin when enabled.
+Keep the operator token in memory. Clear the view and cached data when the session ends.
+Never forward a tenant session or expose the operator API through the tenant listener.
+
+Use the [operator contract](contracts/operator-scaling.openapi.yaml) for each action.
+The server checks `scaling:read` for dashboards, history, audit and dry evaluations,
+`scaling:manage` for policy changes and `scaling:override` for manual controls.
+Preserve configuration ownership, reason fields and expiry. Show typed errors with
+their trace identifiers. The browser never computes capacity or calls the orchestrator.
+
+Refresh from the read endpoints within the token's rate limit. Show when data was
+last received and mark a disconnected view stale. Refetch current state on reconnect.
+Label observed capacity separately from the last desired value or policy minimum.
+Use decision authority and outcome to distinguish advice from enforcement.
+Success criterion 036-024 needs browser tests with the real operator listener.
+The refresh interval and its load cost still need measurements.
+
+### Predictive scaling after the first delivery
+
+[Owner decision 2026-12-25-9](../../project/owner-decisions.md#2026-12-25--predictive-scaling)
+adds Requirement 036-070. [Architecture decision 0072](../../adr/ADR-0072-scaling-decisions-are-deterministic-recorded-and-published-not-applied-by-the-platform.md)
+considered forecasting outside the original scope. Keep its deterministic evaluator,
+single decision writer and separation between deciding and applying capacity.
+
+The proposed Rust forecaster reads bounded, aggregated history outside the evaluation
+loop. It supplies a versioned estimate with the time of issue, horizon, expiry and
+confidence. The evaluator never waits for a forecast. Check live signal availability
+first. With usable signals, calculate reactive demand. A valid forecast may raise
+that demand ahead of a peak. Leave reductions to the reactive policy. Apply the
+[existing limits](contracts/evaluation.md) to the combined demand.
+
+Record the exact forecast used or the reason it was unavailable. Replay uses the
+recorded inputs and policy version without retraining or fetching new history.
+Keep operator data out of tenant views. Extend the configuration schema, operator
+contract, Studio and six SDKs together before enabling the option. The current
+schemas describe reactive policies only.
+
+Success criterion 036-025 requires measured resource budgets, calibration on unseen
+periods and a comparison against reactive behaviour. See [Gap 036-001](research.md#gaps).
+
+### Cost management after the first delivery
+
+[Owner decision 2026-12-25-10](../../project/owner-decisions.md#2026-12-25--cost-management)
+adds Requirement 036-071. Preserve the [existing evaluation rules](contracts/evaluation.md).
+The integer `costCeiling` caps replicas. Monetary budgets need separate, versioned
+contracts for configuration, the operator API, Studio and the six SDKs.
+
+The proposed design records measured quantities once with a stable usage identifier,
+unit, interval and attribution. Price each interval at the rate effective at that time.
+Use exact decimal arithmetic and explicit rounding. Keep currencies separate. Report
+idle and unallocated capacity so each breakdown reconciles to the same total.
+A missing rate means the estimate is incomplete. A price change must preserve the
+ability to reproduce an earlier report.
+
+Keep identifiers in access-controlled accounting records. Preserve the existing
+restrictions on metric labels and scaling decision records. Show the price version,
+forecast period, expected savings and performance trade-off behind a recommendation.
+Use the existing evaluator for authorised capacity changes. Usage aggregation and pricing stay
+outside the workflow commit path. Preserve reactive operation if pricing fails.
+
+Success criterion 036-026 requires tests with duplicate records, concurrent usage,
+rate changes, missing data and active leases. [Gap 036-002](research.md#gaps) tracks
+allocation and enforcement choices that still need evidence.
+
+### Budget enforcement
+
+[Delegated decision 2026-12-25-12](../../project/owner-decisions.md#2026-12-25--expert-review-and-budget-enforcement)
+selects the following design for Requirement 036-072. The wire changes are proposals.
+
+1. Authorise the caller first. Resolve idempotency and existing-run outcomes before
+   checking a new start. Return the original accepted result for the same request.
+   Keep `409 IDEMPOTENCY_KEY_REUSED` for a different body with that key.
+2. Check only rules for the new independent run. Read the current version of each
+   applicable budget in a stable order. Refusal takes priority over deferral, then
+   throttling. Commit any required admission reservation with the run and its
+   idempotency record. Release it once on completion or cancellation. A reservation
+   limits concurrent admissions and cannot predict the final price of a run.
+3. For a refusal, propose HTTP 429 with `QUOTA_EXCEEDED`, reason `BUDGET_EXHAUSTED`,
+   `retryable: false` and a trace identifier. Create no run, reservation or success
+   receipt. Keep the [SDK retry rules](../../../sdks/SPEC.md). Never disclose another
+   tenant's costs or the shared pool's budget.
+4. For deferral, propose HTTP 202 with a durable `WAITING` run, its reason and next
+   evaluation time. Hold entry work until the server releases it once. Preserve
+   deadlines, cancellation, active-run quotas and business identifiers. Reassess
+   at the next period or policy change. Never reapply the new-start gate to a
+   recovery, child, continuation or compensation.
+5. Deduplicate alerts by budget, period, threshold and alert type. Show forecast
+   alerts separately from accrued spend. In Studio record the operator, policy
+   version, reason, scope, expiry and outcome. Audit changes and refusals.
+
+Success criterion 036-027 requires proving these outcomes under contention and
+restart. Update the wire contracts, six SDKs and Studio together before rollout.
 
 ## Architecture of slice 1
 
