@@ -24,6 +24,9 @@ Uma função disponível no candidato pode ainda não estar publicada. Uma propo
 [índice de especificações](../../../docs/specs/README.md) pode estar fora da próxima versão.
 Trabalho em outras branches conta como pendente até a integração e a prova no candidato.
 
+O [primeiro ciclo de integração](first-cycle.md) reúne as provas de edição de agendas,
+isolamento, atualização e recuperação e distingue os ensaios locais dos de destino.
+
 ## Ordem de entrega proposta
 
 Minha recomendação é demonstrar primeiro que uma execução antiga sobrevive a uma troca de

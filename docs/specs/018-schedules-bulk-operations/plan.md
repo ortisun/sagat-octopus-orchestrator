@@ -560,7 +560,7 @@ Format: `- [ ] T018-NNN [P?] [USn?] Description — files — evidence — trace
 
 ## Phase 4: User story 018-02 — Operate a schedule (P1)
 
-- [ ] Task 018-089 [User story 018-02] Verify updates that preserve input under
+- [x] Task 018-089 [User story 018-02] Verify updates that preserve input under
   Requirement 018-014 and Requirement 018-042 in `crates/infra-postgres/src/schedules.rs`,
   `frontend/e2e/tests/schedules.spec.ts` and `tests/contract/sdk-conformance/harness.rs`. Edit an interval
   in Studio and check the next worker receives the original input. Reject stale revisions
