@@ -113,6 +113,28 @@ class HotPathCampaign(unittest.TestCase):
         self.assertFalse(report["bracketed"])
         self.assertTrue(report["generator_limited"])
 
+    def test_a_manifest_cannot_redirect_output_or_overwrite_a_partial_result(self):
+        root = self.folder() / "campaign"
+        subprocess.run([sys.executable, str(SCRIPT), "plan", str(root), "--rates", "5,10"],
+                       check=True, capture_output=True)
+        runner = self.folder() / "runner.py"
+        runner.write_text("print('unexpected execution')\n")
+        command = [sys.executable, str(SCRIPT), "run", str(root), "--runner", str(runner)]
+        file = root / "manifest.json"
+        original = file.read_text()
+        manifest = json.loads(original)
+        first = manifest["runs"][0]
+        partial = root / first["log"]
+        partial.write_text("interrupted")
+        result = subprocess.run(command, capture_output=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(partial.read_text(), "interrupted")
+        first["log"] = "../outside.log"
+        file.write_text(json.dumps(manifest))
+        result = subprocess.run(command, capture_output=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse((root.parent / "outside.log").exists())
+
     def test_unbracketed_ceiling_is_never_called_a_maximum(self):
         report = self.campaign.analyze_ceiling([self.sample(rate=10), self.sample(rate=15)])
         self.assertEqual(report["highest_measured_sustained_rate"], 15)

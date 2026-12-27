@@ -97,8 +97,23 @@ def plan(args):
 
 def read_manifest(root):
     data = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    if data.get("schema") != 1 or data.get("window_seconds") != WINDOW_SECONDS:
+    if not isinstance(data, dict) or data.get("schema") != 1 or data.get("window_seconds") != WINDOW_SECONDS:
         raise ValueError("unsupported campaign manifest")
+    offered = data.get("rates")
+    target = data.get("target_rate")
+    if (not isinstance(offered, list) or len(offered) < 2
+            or any(type(rate) is not int or rate <= 0 for rate in offered)
+            or offered != sorted(set(offered))
+            or (target is not None and (type(target) is not int or target <= 0))):
+        raise ValueError("invalid campaign rates")
+    if data != make_manifest(offered, target):
+        raise ValueError("the manifest does not match the planned runs")
+    for folder in ("samples", "reports", "logs", "failures"):
+        if (root / folder).is_symlink():
+            raise ValueError("campaign folders must not be symbolic links")
+    for item in data["runs"]:
+        if any((root / item[field]).is_symlink() for field in ("sample", "report", "log")):
+            raise ValueError("campaign outputs must not be symbolic links")
     return data
 
 
@@ -141,14 +156,16 @@ def run_campaign(args):
             SAGAT_PERF_DISPATCH=item["dispatch"],
             SAGAT_PERF_REPORT=str(report),
         )
-        completed = subprocess.run(
-            runner_command(args.runner.resolve()),
-            cwd=Path(__file__).resolve().parents[1],
-            env=environment,
-            capture_output=True,
-            text=True,
-        )
-        log.write_text(completed.stdout + completed.stderr, encoding="utf-8")
+        if report.exists():
+            raise ValueError(f"incomplete run already has a report: {report}")
+        with log.open("x", encoding="utf-8") as stream:
+            completed = subprocess.run(
+                runner_command(args.runner.resolve()),
+                cwd=Path(__file__).resolve().parents[1],
+                env=environment,
+                stdout=stream,
+                stderr=subprocess.STDOUT,
+            )
         if completed.returncode != 0 or not sample.exists():
             failure = root / "failures" / f"{item['id']}.json"
             dump_new(
