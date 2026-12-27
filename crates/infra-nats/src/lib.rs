@@ -17,6 +17,7 @@ use sagat_application::maintenance::{EventPublisher, PublishError};
 use sagat_application::worker::wake::{RemoteWake, WakeKey, WakePublisher, WakeRegistry};
 use sagat_domain::identity::{NamespaceId, TenantId};
 use tokio::sync::OnceCell;
+use tracing::Instrument;
 
 /// Subjects of the stream: everything the platform publishes lives under this prefix.
 pub const SUBJECT_FILTER: &str = "sagat.v1.>";
@@ -487,18 +488,45 @@ fn parse_wake_subject(subject: &str) -> Option<WakeSubject> {
     })
 }
 
+mod wake_credentials;
+use wake_credentials::wake_permissions;
+
+#[derive(Default)]
+struct WakeIngress {
+    window: Option<tokio::time::Instant>,
+    consumed: u32,
+}
+
+impl WakeIngress {
+    fn admit(&mut self) -> bool {
+        let now = tokio::time::Instant::now();
+        if self
+            .window
+            .is_none_or(|start| now.duration_since(start) >= Duration::from_secs(1))
+        {
+            self.window = Some(now);
+            self.consumed = 0;
+        }
+        if self.consumed >= 4096 {
+            return false;
+        }
+        self.consumed += 1;
+        true
+    }
+}
+
 fn classify_wake(
     subject: &str,
     payload: &[u8],
     instance_id: [u8; 16],
     remote: impl FnOnce(TenantId, NamespaceId, [u8; 16]) -> RemoteWake,
 ) -> WakeMessageOutcome {
+    if payload.len() != 16 || subject.len() != "sagat.wake.v1.".len() + 36 + 1 + 36 + 1 + 32 {
+        return WakeMessageOutcome::Malformed;
+    }
     let Some(subject) = parse_wake_subject(subject) else {
         return WakeMessageOutcome::Malformed;
     };
-    if payload.len() != 16 {
-        return WakeMessageOutcome::Malformed;
-    }
     if payload == instance_id {
         return WakeMessageOutcome::Own;
     }
@@ -615,12 +643,38 @@ async fn establish_wake_connections(
     if config.verify_anonymous_auth && !anonymous_is_refused(config).await {
         return Err(());
     }
+    let credentials = match &config.auth {
+        NatsWakeAuth::CredentialsFile(path) => {
+            use tokio::io::AsyncReadExt;
+            let file = tokio::fs::File::open(path).await.map_err(|_| ())?;
+            let mut content = String::new();
+            file.take(65537)
+                .read_to_string(&mut content)
+                .await
+                .map_err(|_| ())?;
+            if content.len() > 65536 || !wake_permissions(&content, subscribe) {
+                return Err(());
+            }
+            Some(content)
+        }
+        NatsWakeAuth::UserPassword { .. } => None,
+    };
     let (disconnected_sender, disconnected) = tokio::sync::mpsc::unbounded_channel();
-    let publisher =
-        connect_wake_client(config, "sagat-wake-publisher", disconnected_sender.clone()).await?;
+    let publisher = connect_wake_client(
+        config,
+        credentials.as_deref(),
+        "sagat-wake-publisher",
+        disconnected_sender.clone(),
+    )
+    .await?;
     let subscriber = if subscribe {
-        let client =
-            connect_wake_client(config, "sagat-wake-subscriber", disconnected_sender).await?;
+        let client = connect_wake_client(
+            config,
+            credentials.as_deref(),
+            "sagat-wake-subscriber",
+            disconnected_sender,
+        )
+        .await?;
         let subscriber = client
             .subscribe(WAKE_SUBJECT_FILTER)
             .await
@@ -658,6 +712,7 @@ async fn anonymous_is_refused(config: &NatsWakeConfig) -> bool {
 
 async fn connect_wake_client(
     config: &NatsWakeConfig,
+    credentials: Option<&str>,
     name: &'static str,
     disconnected: tokio::sync::mpsc::UnboundedSender<()>,
 ) -> Result<async_nats::Client, ()> {
@@ -665,6 +720,7 @@ async fn connect_wake_client(
         .connection_timeout(CONNECT_TIMEOUT)
         .require_tls(config.require_tls)
         .name(name)
+        .subscription_capacity(64)
         .max_reconnects(1)
         .event_callback(move |event| {
             let disconnected = disconnected.clone();
@@ -678,9 +734,9 @@ async fn connect_wake_client(
             }
         });
     let options = match &config.auth {
-        NatsWakeAuth::CredentialsFile(path) => {
-            options.credentials_file(path).await.map_err(|_| ())?
-        }
+        NatsWakeAuth::CredentialsFile(_) => options
+            .credentials(credentials.ok_or(())?)
+            .map_err(|_| ())?,
         NatsWakeAuth::UserPassword { username, password } => {
             options.user_and_password(username.clone(), password.clone())
         }
@@ -699,6 +755,7 @@ async fn run_connected(
     stop: &mut tokio::sync::watch::Receiver<bool>,
 ) -> bool {
     if let Some((_client, subscriber)) = connections.subscriber.as_mut() {
+        let mut ingress = WakeIngress::default();
         loop {
             tokio::select! {
                 result = stop.changed() => {
@@ -714,7 +771,12 @@ async fn run_connected(
                 }
                 message = subscriber.next() => {
                     let Some(message) = message else { return false; };
-                    let span = tracing::debug_span!("nats_wake_receive");
+                    if !ingress.admit() {
+                        metrics::counter!("worker_wake_messages_total", "outcome" => "rate_limited").increment(1);
+                        continue;
+                    }
+                    let span = tracing::info_span!("nats_wake_receive",
+                        trace_id = %sagat_telemetry::TraceId::generate(), otel.kind = "consumer");
                     let _guard = span.enter();
                     let outcome = classify_wake(
                         message.subject.as_str(),
@@ -755,10 +817,11 @@ async fn publish_wake(config: &NatsWakeConfig, publisher: &async_nats::Client, k
         metrics::counter!("worker_wake_messages_total", "outcome" => "dropped").increment(1);
         return;
     }
-    let span = tracing::debug_span!("nats_wake_publish");
-    let _guard = span.enter();
+    let span = tracing::info_span!("nats_wake_publish",
+        trace_id = %sagat_telemetry::TraceId::generate(), otel.kind = "producer");
     match publisher
         .publish(wake_subject(key), config.instance_id.to_vec().into())
+        .instrument(span)
         .await
     {
         Ok(()) => {
@@ -853,6 +916,52 @@ mod tests {
         ] {
             assert!(parse_wake_subject(malformed).is_none(), "{malformed}");
         }
+    }
+
+    #[test]
+    fn only_the_exact_wake_role_is_accepted_even_if_another_file_is_copied() {
+        use base64::Engine as _;
+        use serde_json::json;
+        let credentials = |claims| {
+            let payload = base64::engine::general_purpose::URL_SAFE_NO_PAD
+                .encode(json!({"nats":claims}).to_string());
+            format!(
+                "-----BEGIN NATS USER JWT-----\nheader.{payload}.signature\n------END NATS USER JWT------\n"
+            )
+        };
+        let allow = json!({"allow":[WAKE_SUBJECT_FILTER]});
+        let engine = json!({"type":"user","pub":allow,"sub":allow});
+        let plane = json!({"type":"user","pub":allow,"sub":{"deny":[">"]}});
+        assert!(wake_permissions(&credentials(engine.clone()), true));
+        assert!(wake_permissions(&credentials(plane.clone()), false));
+        assert!(!wake_permissions(&credentials(engine.clone()), false));
+        assert!(!wake_permissions(&credentials(plane), true));
+        for (field, value) in [
+            ("pub", json!({"allow":["sagat.v1.>"]})),
+            ("pub", json!({"allow":[WAKE_SUBJECT_FILTER, ">"]})),
+            ("sub", json!({})),
+            ("resp", json!({"max":1})),
+            ("bearer_token", json!(true)),
+        ] {
+            let mut broad = engine.clone();
+            broad[field] = value;
+            assert!(!wake_permissions(&credentials(broad), true));
+        }
+        assert!(!wake_permissions("invalid", true));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn malformed_and_absent_key_floods_share_one_ingress_budget() {
+        let mut ingress = WakeIngress::default();
+        let valid = wake_subject(&wake_key());
+        for i in 0..4096 {
+            assert!(ingress.admit());
+            let subject = if i % 2 == 0 { "bad" } else { &valid };
+            let _ = classify_wake(subject, &[2; 16], [1; 16], |_, _, _| RemoteWake::Absent);
+        }
+        assert!(!ingress.admit());
+        tokio::time::advance(Duration::from_secs(1)).await;
+        assert!(ingress.admit());
     }
 
     #[test]

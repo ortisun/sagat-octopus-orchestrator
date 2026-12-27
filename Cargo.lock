@@ -5974,10 +5974,14 @@ name = "sagat-infra-nats"
 version = "0.2.0"
 dependencies = [
  "async-nats",
+ "base64 0.23.1",
  "futures-util",
  "metrics",
  "sagat-application",
  "sagat-domain",
+ "sagat-telemetry",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "tokio",
  "tracing",

@@ -323,6 +323,18 @@ cross-process wake without the Secret. The broker must refuse anonymous clients 
 identity on `sagat.wake.v1.>`. Each process checks anonymous access before it starts the transport.
 A failed check leaves the process on local wake and retries with bounded backoff.
 
+Use a user JWT with `pub.allow` set to `["sagat.wake.v1.>"]`. Set `sub.allow` to the
+same list on the engine and `sub.deny` to `[">"]` on the control plane. Omit response
+and bearer permissions. Each connection attempt checks the role in the same file it
+passes to NATS for authentication. Keep credential files within 64 KiB. Check the
+account policies on the broker as well, including any imports and exports.
+
+The receiver queues at most 64 messages and inspects at most 4,096 messages per
+one-second window, including unknown keys and malformed messages. Only 16-byte
+payloads reach key lookup. Set a broker payload limit compatible with the event
+transport and size memory for 64 messages at that limit. The client receives the
+bytes before application validation. Excess hints fall back to polling.
+
 The development Compose stack keeps wake disabled. To exercise it, set `SAGAT_WAKE=true` and put
 different values for `SAGAT_NATS_ENGINE_WAKE_PASSWORD` and
 `SAGAT_NATS_CONTROL_WAKE_PASSWORD` in the ignored `infra/docker/.env`. The development broker then

@@ -971,10 +971,7 @@ where
                     // commits would lose the leases it had committed (decision D006-002). The store's statement and
                     // lock timeouts bound it; what it returns past the window goes to the withdrawal below.
                     watch.can_park = !woken;
-                    if woken {
-                        tracing::debug!("woken");
-                    }
-                    let claimed = workers
+                    let claim = workers
                         .poll_window(
                             &authenticated.session.principal,
                             worker,
@@ -983,8 +980,17 @@ where
                             bytes_left,
                             request_trace.as_deref(),
                             &watch,
-                        )
-                        .await;
+                        );
+                    let claimed = if woken {
+                        let trace_id = request_trace.as_deref()
+                            .and_then(sagat_telemetry::TraceId::parse)
+                            .unwrap_or_else(sagat_telemetry::TraceId::generate);
+                        claim.instrument(tracing::info_span!(
+                            "worker.wake.claim", %trace_id, otel.event = "woken"
+                        )).await
+                    } else {
+                        claim.await
+                    };
                     let window = match claimed {
                         Ok(window) => window,
                         Err(error) => {
