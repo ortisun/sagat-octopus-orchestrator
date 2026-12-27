@@ -258,6 +258,7 @@ fn canonical(value: &Value) -> String {
 
 /// A platform of one scenario and one language: nothing a language did is left for the next to find.
 struct Run {
+    starts: StartTimes,
     platform: Arc<Platform>,
     /// The execution engine, started the way the binary is: worker API, scheduler, event router, outbox.
     engine: RunningEngine,
@@ -328,6 +329,50 @@ fn token(platform: &Platform, subject: &str, tenant: &str) -> String {
         .build()
 }
 
+type StartTimes =
+    Arc<std::sync::Mutex<std::collections::HashMap<String, chrono::DateTime<chrono::Utc>>>>;
+
+/// Remember only the run identifier and the first request instant. A replay cannot
+/// restart a duration, and admission time must not shorten the SDK's observation.
+fn observe_starts(app: axum::Router, starts: StartTimes) -> axum::Router {
+    use axum::body::{Body, to_bytes};
+    use axum::extract::Request;
+    use axum::middleware::{Next, from_fn};
+    app.layer(from_fn(move |request: Request, next: Next| {
+        let starts = starts.clone();
+        async move {
+            if request.method() != Method::POST || request.uri().path() != "/v1/runs" {
+                return next.run(request).await;
+            }
+            let arrival = chrono::Utc::now();
+            let response = next.run(request).await;
+            if response.status() != axum::http::StatusCode::ACCEPTED {
+                return response;
+            }
+            let (parts, body) = response.into_parts();
+            let bytes = to_bytes(body, 1024 * 1024)
+                .await
+                .expect("bounded run response");
+            let run: Value = serde_json::from_slice(&bytes).expect("start response");
+            let id = run["runId"].as_str().expect("run identifier");
+            starts
+                .lock()
+                .expect("start times")
+                .entry(id.to_owned())
+                .or_insert(arrival);
+            axum::response::Response::from_parts(parts, Body::from(bytes))
+        }
+    }))
+}
+
+fn deadline_steps(scenario: &Value) -> impl Iterator<Item = &Value> {
+    scenario["steps"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|s| s["deadlineInMs"].is_number())
+}
+
 async fn boot(scenario: &Value) -> Run {
     let lease = scenario["server"]["leaseTtlSeconds"].as_u64().unwrap_or(30);
     let blob_dir = TempBlobDir::create();
@@ -336,7 +381,8 @@ async fn boot(scenario: &Value) -> Run {
     } else {
         None
     };
-    let platform = platform_with(Options {
+    let starts = StartTimes::default();
+    let mut options = Options {
         secret_provider: database.as_ref().map(|db| db.provider()),
         worker: WorkerSettings {
             lease_ttl: Duration::from_secs(lease),
@@ -355,8 +401,12 @@ async fn boot(scenario: &Value) -> Run {
         // by the flag below (`server.resetCancelSource`), the control plane of the scenario by this setting.
         reset_cancel_source: scenario["server"]["resetCancelSource"] == true,
         ..Options::default()
-    })
-    .await;
+    };
+    if deadline_steps(scenario).next().is_some() {
+        let times = starts.clone();
+        options.observe_http = Some(Box::new(move |app| observe_starts(app, times)));
+    }
+    let platform = platform_with(options).await;
     if scenario["auditEvidence"] == true || scenario["reviewEvidence"] == true {
         // This database belongs to one scenario in one language. Its serial
         // calls can use different clocks. Observe the writes themselves.
@@ -442,6 +492,7 @@ async fn boot(scenario: &Value) -> Run {
     let platform = Arc::new(platform);
     let (control, serving) = control::serve(Arc::clone(&platform)).await;
     Run {
+        starts,
         client_token: token(&platform, HUMAN, TENANT),
         worker_token: token(&platform, "conformance-worker", TENANT),
         other_token: token(&platform, "bob", "globex"),
@@ -1464,6 +1515,22 @@ async fn play(
                         failures.push(format!("{name}/{lang}: {appearance}"));
                     }
                     let mut normalizer = Normalizer::new(&unique, given_traces(&scenario));
+                    normalizer.starts = run.starts.lock().expect("start times").clone();
+                    for step in deadline_steps(&scenario) {
+                        let result = out["observations"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .find(|o| o["id"] == step["id"] && o["ok"] == true);
+                        if let Some(observation) = result
+                            && let Some(id) = observation["result"]["runId"].as_str()
+                            && !normalizer.starts.contains_key(id)
+                        {
+                            failures.push(format!(
+                                "{name}/{lang}: no start request observed for the deadline"
+                            ));
+                        }
+                    }
                     let doc = compared(&out, &mut normalizer);
                     if name == "blobs"
                         && let Err(e) = validate_blob_result(&doc)

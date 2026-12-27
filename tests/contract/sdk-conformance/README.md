@@ -62,8 +62,13 @@ scenario and golden file the release had that is different now, with the reason 
 `scripts/check-released-scenarios.py` checks it on every pull request; a later change to a listed file has another id
 and is declared again. A golden result that differs only by its `absentFields` needs no entry.
 
-The comparison assumes that Docker and the host agree on the time. A Docker virtual machine whose clock is a second
-or more away moves deadlines and the order of runs, and the SDKs of this checkout fail in the same way there.
+For a start with `deadlineInMs`, the SDK computes an absolute instant before sending the request.
+The fixture records when the first accepted `POST /v1/runs` reached its local HTTP listener,
+keyed by the returned run identifier. The existing `<createdAt+…s>` label compares the deadline
+to that first request, rounded to seconds. A slow admission cannot consume the measured duration,
+and repeating the start cannot move its origin. A changed deadline or wrong unit still fails.
+Chain segments keep the original instant. Runs created outside the listener use their creation time.
+Keep Docker and the host clocks aligned for the other comparisons, including the order of runs.
 
 The harness reads `SAGAT_SDK_SOURCE_ROOT` (the absolute path of the release's `sdks/`) and `SAGAT_SDK_RELEASE` (its
 tag), which the script sets. Such a run never writes golden files.

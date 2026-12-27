@@ -246,6 +246,8 @@ pub struct Options {
     pub http_tls_ca: Option<Vec<u8>>,
     pub webhook_oidc_profiles: Vec<sagat_api_http::auth::WebhookOidcConfig>,
     pub auth: Box<dyn FnOnce(&mut AuthConfig)>,
+    /// Install a fixture observer after routing is configured and before the listener starts.
+    pub observe_http: Option<Box<dyn FnOnce(axum::Router) -> axum::Router>>,
     pub limits: HttpLimits,
     /// Server-side cap per statement for the API's database pool.
     pub statement_timeout: Duration,
@@ -338,6 +340,7 @@ impl Default for Options {
             http_tls_ca: None,
             webhook_oidc_profiles: Vec::new(),
             auth: Box::new(|_| {}),
+            observe_http: None,
             limits: HttpLimits::default(),
             // Generous: the suites also run on loaded machines, and the tests about timeouts set their own.
             statement_timeout: Duration::from_secs(10),
@@ -804,6 +807,9 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
     );
     if let Some(studio) = options.studio {
         app = app.merge(sagat_api_http::studio::studio_router(studio).expect("a Studio build"));
+    }
+    if let Some(observe) = options.observe_http {
+        app = observe(app);
     }
     let replica_app = app.clone();
 
