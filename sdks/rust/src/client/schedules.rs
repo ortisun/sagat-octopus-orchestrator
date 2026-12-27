@@ -135,7 +135,7 @@ pub struct ScheduleAction {
     pub version_policy: Option<VersionPolicy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version_id: Option<String>,
-    /// The input of every run, at most 64 KiB. It is never returned: only its digest is.
+    /// The input of every run, at most 64 KiB. Ordinary reads report only whether input exists.
     pub input: Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nominal_time_field: Option<String>,

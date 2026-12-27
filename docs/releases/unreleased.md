@@ -98,6 +98,17 @@ There is no setting that restores the digest. What to do:
 
 Inside the server nothing moves: the digest is still the content address of stored payloads, and no migration runs.
 
+## Keep schedule input when editing a schedule
+
+Upgrade the API before Studio. Editing timing or policies now keeps the saved input
+by default. To replace it, select **Replace saved input** and enter the full object.
+Entering `{}` deliberately clears the saved fields.
+
+For an API update, send `action.keepInput: true` with `expectedRevision` and omit
+`action.input`. Each SDK has an explicit retention option. If the revision is stale,
+reopen the schedule. Changing workflow, version selection or nominal time field
+requires a replacement. See the [schedule input guide](../runbooks/schedules.md#5-the-input).
+
 ## Security: a tenant's audit no longer tells whether an identifier exists in another tenant (Gap 041-028)
 
 What a tenant's audit trail shows changes. A caller who names a run, workflow, namespace, workspace, publication request

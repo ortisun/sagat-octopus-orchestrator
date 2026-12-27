@@ -30,10 +30,10 @@ The following are acceptance targets. Recheck them on the integration commit.
 | 5 | Introduce automation in stages | Verify reactive scaling first. Compare forecasts with observed demand. Reconcile costs and alerts before enabling any optional financial controls. |
 
 The [schedule editor](../../frontend/apps/studio/src/features/schedules/ScheduleFormPage.tsx)
-can send an empty input when only the interval changes. The API withholds the old
-input and requires an input on replacement. Until the [contract](../../contracts/openapi.yaml)
-can preserve it on the server, require explicit confirmation before replacing it.
-Test the next scheduled run without displaying its original input in Studio.
+requests preservation of the saved input when only the interval changes. Upgrade
+the [API](../../contracts/openapi.yaml) first. Verify that the next scheduled run
+receives its original input, that Studio never retrieves it and that replacing it
+with an empty object requires an explicit choice.
 
 ## What is released
 

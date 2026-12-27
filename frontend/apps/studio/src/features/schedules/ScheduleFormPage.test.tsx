@@ -128,7 +128,7 @@ describe('Editing a schedule', () => {
   it('keeps the saved input on a time change even without a digest and never requests a disclosure', async () => {
     const { user, platform } = await edit({
       routes: {
-        [`GET ${BASE}/${ID}`]: () => described({ action: { workflowId: WORKFLOW, versionPolicy: 'ACTIVE' } }),
+        [`GET ${BASE}/${ID}`]: () => described({ action: { workflowId: WORKFLOW, versionPolicy: 'ACTIVE', hasInput: true } }),
         [`PUT ${BASE}/${ID}`]: () => schedule({ revision: 4 }),
       },
     });
@@ -146,7 +146,7 @@ describe('Editing a schedule', () => {
     const versionId = '0194f5e2-7b1c-7000-8000-000000000005';
     const { user } = await edit({
       routes: {
-        [`GET ${BASE}/${ID}`]: () => described({ action: { workflowId: WORKFLOW, versionPolicy: 'PINNED', versionId } }),
+        [`GET ${BASE}/${ID}`]: () => described({ action: { workflowId: WORKFLOW, versionPolicy: 'PINNED', versionId, hasInput: true } }),
       },
     });
     const workflow = await screen.findByLabelText('Workflow');
@@ -160,7 +160,7 @@ describe('Editing a schedule', () => {
     const previous = '0194f5e2-7b1c-7000-8000-000000000005';
     const { user, platform } = await edit({
       routes: {
-        [`GET ${BASE}/${ID}`]: () => described({ action: { workflowId: previous, versionPolicy: 'ACTIVE' } }),
+        [`GET ${BASE}/${ID}`]: () => described({ action: { workflowId: previous, versionPolicy: 'ACTIVE', hasInput: true } }),
         [`PUT ${BASE}/${ID}`]: () => schedule({ revision: 4 }),
       },
     });

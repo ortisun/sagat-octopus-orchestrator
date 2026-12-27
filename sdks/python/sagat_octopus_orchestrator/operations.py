@@ -209,7 +209,7 @@ class ScheduleAction:
 
     workflow_id: str
     input: Mapping[str, Any] | Literal[_InputChoice.KEEP_INPUT] = field(repr=False)
-    """The input of every run, at most 64 KiB. It is never returned: only its digest is."""
+    """The input of every run, at most 64 KiB. Ordinary reads report only whether input exists."""
     version_policy: Literal["ACTIVE", "PINNED"] | None = None
     version_id: str | None = None
     nominal_time_field: str | None = None

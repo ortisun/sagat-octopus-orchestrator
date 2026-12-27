@@ -258,7 +258,9 @@ Rules:
   by the SDK is `VALIDATION_FAILED` and sends nothing.
 - A `REJECTED` outcome of `updateWithStart` (the validator said no, or the expected revision is stale) is an answer,
   not an error: the run was started and the receipt is absent.
-- The input of a schedule is customer content: the SDK sends it and the server never returns it, only its digest.
+- Ordinary schedule reads expose only `action.hasInput`. They omit the input and its digest.
+  On update, send either `action.keepInput: true` for the opened revision or the complete replacement.
+  An explicit empty object clears the saved fields.
 
 ## 4. Trace context, correlation, deadline
 

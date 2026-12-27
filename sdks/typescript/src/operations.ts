@@ -117,7 +117,7 @@ export interface ScheduleAction {
   workflowId: string;
   versionPolicy?: 'ACTIVE' | 'PINNED';
   versionId?: string;
-  /** The input of every run, at most 64 KiB. It is never returned: only its digest is. */
+  /** The input of every run, at most 64 KiB. Ordinary reads report only whether input exists. */
   input: Record<string, unknown>;
   keepInput?: never;
   nominalTimeField?: string;

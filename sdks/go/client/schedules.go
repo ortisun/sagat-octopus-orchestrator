@@ -163,7 +163,8 @@ type ScheduleAction struct {
 	VersionPolicy string `json:"versionPolicy,omitempty"`
 	VersionID     string `json:"versionId,omitempty"`
 	// Input is the input of every run, at most 64 KiB, encoded as JSON (a json.RawMessage is sent as it
-	// is). KeepScheduleInput{} retains the current input on update. Nil sends an empty object. It is never returned: only its digest is.
+	// is). KeepScheduleInput{} retains the current input on update. Nil sends an empty object.
+	// Ordinary reads report only whether input exists.
 	Input            any    `json:"input"`
 	NominalTimeField string `json:"nominalTimeField,omitempty"`
 	RunTimeoutMs     int64  `json:"runTimeoutMs,omitempty"`

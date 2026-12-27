@@ -177,6 +177,11 @@
       }
     }
   ],
+  "scheduleInputEvidence": {
+    "cleared": true,
+    "created": true,
+    "retained": true
+  },
   "serverState": [],
   "workerLog": {}
 }

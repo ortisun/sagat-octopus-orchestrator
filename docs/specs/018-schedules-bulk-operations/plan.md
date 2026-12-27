@@ -560,6 +560,12 @@ Format: `- [ ] T018-NNN [P?] [USn?] Description — files — evidence — trace
 
 ## Phase 4: User story 018-02 — Operate a schedule (P1)
 
+- [ ] Verify updates that preserve input under Requirement 018-014. Edit an interval
+  in Studio and check the next worker receives the original input. Reject stale revisions
+  and changed targets over REST. Interrupt each write and verify that revision and audit
+  roll back together. Run `schedules-keep-input` in all six SDKs and compare the three
+  stored revisions. Ordinary reads must return neither the input nor its digest.
+
 - [x] Task 018-023 [User story 018-02] Pause/resume with note and audit — `crates/application/src/schedules.rs`,
   `crates/api-http/src/routes/schedules.rs` — paused times not caught up — Requirement 018-009.
   *Done 2026-10-30.* The service has paused and resumed since Task 018-016 (the note, actor and time stored with the schedule;

@@ -886,6 +886,43 @@ async fn review_evidence(run: &Run) -> Result<Value, String> {
     ))
 }
 
+/// Compare the fixture's immutable revisions independently of the runner. Only the
+/// comparison results may enter the normalized output, never the payload or its digest.
+async fn schedule_input_evidence(
+    run: &Run,
+    out: &Value,
+    scenario: &Value,
+) -> Result<Value, String> {
+    let id = out["observations"][0]["result"]["scheduleId"]
+        .as_str()
+        .and_then(|id| uuid::Uuid::parse_str(id).ok())
+        .ok_or("missing created schedule id")?;
+    let original = &scenario["steps"][0]["write"]["action"]["input"];
+    if !original
+        .as_object()
+        .is_some_and(|fields| !fields.is_empty())
+    {
+        return Err("the retention fixture needs a nonempty input".into());
+    }
+    let rows: Vec<(i32, bool)> = sqlx::query_as(
+        "SELECT r.revision, convert_from(p.content, 'UTF8')::jsonb = \
+         CASE WHEN r.revision = 3 THEN '{}'::jsonb ELSE $3::jsonb END \
+         FROM schedule_revisions r JOIN payloads p \
+         ON p.tenant_id = r.tenant_id AND p.digest = r.input_digest \
+         WHERE r.tenant_id = $1 AND r.schedule_id = $2 ORDER BY r.revision",
+    )
+    .bind(run.platform.tenant.as_uuid())
+    .bind(id)
+    .bind(original)
+    .fetch_all(&run.platform.api.db.pool)
+    .await
+    .map_err(|_| "could not verify schedule revisions")?;
+    if rows != [(1, true), (2, true), (3, true)] {
+        return Err(format!("unexpected schedule revision matches: {rows:?}"));
+    }
+    Ok(json!({"created": true, "retained": true, "cleared": true}))
+}
+
 /// The JSON payload stored under a hex SHA-256 digest.
 async fn payload_json(pool: &sqlx::PgPool, digest: &str) -> Result<Value, String> {
     let content: Option<Vec<u8>> =
@@ -1497,6 +1534,12 @@ async fn play(
                         match db.evidence(&run.platform, &out).await {
                             Ok(evidence) => out["databaseEvidence"] = evidence,
                             Err(error) => failures.push(format!("{name}/{lang}: {error}")),
+                        }
+                    }
+                    if name == "schedules-keep-input" {
+                        match schedule_input_evidence(&run, &out, &scenario).await {
+                            Ok(evidence) => out["scheduleInputEvidence"] = evidence,
+                            Err(e) => failures.push(format!("{name}/{lang}: {e}")),
                         }
                     }
                     if name == "blobs" {

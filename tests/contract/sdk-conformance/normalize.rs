@@ -190,6 +190,7 @@ pub fn compared(out: &Value, normalizer: &mut Normalizer) -> Value {
         "serverState",
         "blobEvidence",
         "databaseEvidence",
+        "scheduleInputEvidence",
         "runInputBlobEvidence",
         "scopeEvidence",
         "sourceEvidence",

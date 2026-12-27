@@ -99,6 +99,24 @@ fn every_scenario_declares_phases_with_reviewed_expected_documents() {
 }
 
 #[test]
+fn schedule_input_evidence_distinguishes_retention_from_an_empty_replacement() {
+    let expected: serde_json::Value =
+        serde_json::from_str(include_str!("expected/schedules-keep-input.json")).expect("golden");
+    assert_eq!(
+        expected["scheduleInputEvidence"],
+        serde_json::json!({"created": true, "retained": true, "cleared": true})
+    );
+    for observation in expected["observations"].as_array().expect("steps") {
+        if let Some(action) = observation["result"].get("action") {
+            assert_eq!(action["hasInput"], true);
+            for hidden in ["input", "inputDigest", "keepInput"] {
+                assert!(action.get(hidden).is_none(), "exposed {hidden}");
+            }
+        }
+    }
+}
+
+#[test]
 fn compensation_safety_scenario_covers_the_shared_delivery_contract() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("contract/sdk-conformance");
     let read = |name: &str| -> serde_json::Value {

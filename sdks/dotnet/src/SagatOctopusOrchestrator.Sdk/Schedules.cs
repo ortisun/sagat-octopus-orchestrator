@@ -149,7 +149,7 @@ public sealed record ScheduleAction
     /// <summary>The pinned version.</summary>
     public string? VersionId { get; init; }
 
-    /// <summary>The input of every run, at most 64 KiB; anything System.Text.Json can write as an object. It is never returned: only its digest is.</summary>
+    /// <summary>The input of every run, at most 64 KiB; anything System.Text.Json can write as an object. Ordinary reads report only whether input exists.</summary>
     public required object Input { get; init; }
 
     /// <summary>The field of the input that receives the nominal time.</summary>

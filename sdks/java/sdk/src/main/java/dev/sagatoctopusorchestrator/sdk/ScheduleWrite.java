@@ -459,8 +459,8 @@ public final class ScheduleWrite {
          * Starts a run of {@code workflowId}, sent as given.
          *
          * @param workflowId the workflow
-         * @param input      the input of every run, at most 64 KiB; null is an empty object. The server never returns it:
-         *                   only its digest
+         * @param input      the input of every run, at most 64 KiB. Null sends an empty object.
+         *                   Ordinary reads report only whether input exists.
          */
         public static Action of(String workflowId, Object input) {
             return new Action(workflowId, input);
