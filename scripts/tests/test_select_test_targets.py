@@ -612,6 +612,16 @@ class Scope(unittest.TestCase):
         decision = self.decide()
         self.assertEqual((decision["frontend"], decision["scripts"]), ("true", "true"))
 
+    def test_parity_work_selects_scripts_even_for_markdown(self):
+        self.write("tasks/todo.md", "# Work\n")
+        self.commit()
+        self.assertEqual(self.decide()["scripts"], "true")
+
+    def test_parity_comparison_selects_scripts(self):
+        self.write("tasks/reviews/2026-12-27-competitive-parity/matriz.html", "<table></table>\n")
+        self.commit()
+        self.assertEqual(self.decide()["scripts"], "true")
+
     def test_a_change_elsewhere_flags_neither(self):
         self.write("crates/leaf/src/lib.rs", "// changed\n")
         self.commit()

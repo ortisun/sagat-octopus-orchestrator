@@ -34,9 +34,9 @@ Scoped selection:
                 workspace packages whose Rust sources read it, found from their string literals (Readers), and
                 nothing else; a package selected this way also selects its dependents, as a changed package does.
   SDKs, Studio  an SDK's unit tests run when a file under sdks/<language>/ changed; the Studio's when a file under
-                frontend/ changed; the scripts' when a file under scripts/ changed; the lake runtime's (Python,
+                frontend/ changed; the scripts' when scripts/ or the parity inputs changed; the lake runtime's (Python,
                 its lock and its image) when a file other than Markdown under runners/lake/ changed.
-  nothing       Markdown, docs/, .claude/, infra/ and the rest select no test.
+  nothing       other Markdown, docs/, .claude/, infra/ and the rest select no test.
 
 Shards. The selected suites do not run one after another in one CI step (with every suite selected, that step outgrew
 its 110 minutes: run 44793165198). They are spread over parallel jobs, each of which builds `sagat-tests` once and runs
@@ -461,6 +461,9 @@ def scope(root, base, head, targets, workspace):
                     decision.reasons.append((name, f"{rel} is a contract the package reads"))
             # A harness may also be tied to a contract (the worker protocol of design 041, task T041-32).
             harnesses(rel)
+            continue
+        if rel in {"tasks/todo.md", "tasks/reviews/2026-12-27-competitive-parity/matriz.html"}:
+            decision.scripts = True
             continue
         if MARKDOWN.fullmatch(rel):
             continue

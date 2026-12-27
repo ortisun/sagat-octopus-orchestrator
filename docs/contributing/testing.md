@@ -30,7 +30,9 @@ merges a pull request would prove again what the pull request proved):
   directly or not (`cargo test -p <package>`), and every package when
   `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `.cargo/`, `clippy.toml`, `rustfmt.toml` or `vendor/` changes;
 - the unit tests of an SDK when a file under `sdks/<language>/` changes, of the Studio when a file under `frontend/` changes,
-  and of the scripts when a file under `scripts/` changes; and of the lake runtime (Python, `runners/lake/`) with the
+  and of the scripts when code under `scripts/`, the [parity work list](../../tasks/todo.md)
+  or its [comparison matrix](../../tasks/reviews/2026-12-27-competitive-parity/matriz.html) changes.
+  Run the unit tests of the lake runtime (Python, `runners/lake/`) with the
   audit of its lock when a file other than Markdown under it changes;
 - the integration suites (the `sagat-tests` targets: integration, contract, fault, e2e and performance, which start
   PostgreSQL through Testcontainers) that were themselves changed: the suite whose directory holds a changed file (the
@@ -69,7 +71,8 @@ generated pages). A pull request that changes a Rust package also runs `cargo fm
 packages it changes; one that changes a script runs the unit tests of the scripts.
 
 Nothing else runs: no contract validation, no advisory audit, no upgrade, Compose smoke-test, scale or native-runner
-job. A change that touches only Markdown, `.claude/` or `infra/` runs no test, only the job `architecture`.
+job. Apart from contract files and the parity work list, a change confined to Markdown,
+`.claude/` or `infra/` runs only the job `architecture`.
 
 **A release** runs everything: every unit test and integration suite, formatting, `clippy`, the checks above, the contract
 and observability validation, the advisory audit, and the upgrade, Compose smoke-test, scale and native-runner jobs. A
