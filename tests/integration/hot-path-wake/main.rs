@@ -20,6 +20,98 @@ use tokio::time::timeout;
 
 const LIMIT: Duration = Duration::from_secs(1);
 
+/// The fallback replica has no broker subscription. After the enabled replica
+/// shuts down it must finish the original chain with the original definition.
+#[tokio::test]
+async fn switching_dispatch_off_preserves_inflight_versions() {
+    let defaults = WorkerSettings::default();
+    assert!(!defaults.wake && !defaults.poll_spread && defaults.poll_bound == 0);
+    let fallback = platform_with(Options::default()).await;
+    let db = &fallback.api.db;
+    let enabled = Platform {
+        tenant: fallback.tenant,
+        other_tenant: fallback.other_tenant,
+        api: support::api::start_on_db(
+            support::attach_existing_db(&db.admin_url, &db.name).await,
+            Options {
+                worker: WorkerSettings {
+                    wake: true,
+                    poll_bound: 8,
+                    poll_spread: true,
+                    ..defaults
+                },
+                ..Options::default()
+            },
+        )
+        .await,
+    };
+    let name = "dispatch-rollback";
+    let definition = support::worker::chain_ir(name);
+    let workflow = enabled.publish(name, &definition).await;
+    let old = enabled.start(&workflow, &json!({})).await;
+    let pin = enabled.run(&old).await["versionId"].clone();
+    assert!(pin.is_string());
+    let mut first = enabled.worker("first").await;
+    first.register_version(&["act.a"], "1.4").await;
+    let a = first.one_task().await;
+    assert_eq!(a.run_id, old);
+    first.complete(&a, &json!({})).await.expect("first step");
+    drop(first);
+    let mut changed = definition;
+    changed["nodes"][1]["activity"] = json!("act.changed");
+    let (saved, _) = enabled
+        .rest(
+            reqwest::Method::PUT,
+            &format!("/workflows/{workflow}"),
+            Some(&json!({"draftRevision":1, "ir":changed})),
+        )
+        .await;
+    assert_eq!(saved, 200);
+    let (published, _) = enabled
+        .rest(
+            reqwest::Method::POST,
+            &format!("/workflows/{workflow}/publish"),
+            Some(&json!({"draftRevision":2})),
+        )
+        .await;
+    assert_eq!(published, 201);
+    drop(enabled);
+
+    let new = fallback.start(&workflow, &json!({})).await;
+    let next_pin = fallback.run(&new).await["versionId"].clone();
+    assert!(next_pin.is_string());
+    assert_ne!(pin, next_pin);
+    let mut after = fallback.worker("after").await;
+    after.register_version(&["act.b"], "1.4").await;
+    let b = after.one_task().await;
+    assert_eq!(b.run_id, old);
+    assert_eq!(b.activity_name, "act.b");
+    assert_eq!(b.attempt, 1);
+    after
+        .complete(&b, &json!({}))
+        .await
+        .expect("finish old chain");
+    let mut current = fallback.worker("current").await;
+    current
+        .register_version(&["act.a", "act.changed"], "1.4")
+        .await;
+    for activity in ["act.a", "act.changed"] {
+        let task = current.one_task().await;
+        assert_eq!(task.run_id, new);
+        assert_eq!(task.activity_name, activity);
+        assert_eq!(task.attempt, 1);
+        current
+            .complete(&task, &json!({}))
+            .await
+            .expect("finish new chain");
+    }
+    for (id, version) in [(old, pin), (new, next_pin)] {
+        let observed = fallback.run(&id).await;
+        assert_eq!(observed["versionId"], version);
+        assert_eq!(observed["status"], "SUCCEEDED");
+    }
+}
+
 #[test]
 fn an_open_broker_leaves_the_process_on_local_wakes() {
     use sagat_infra_nats::{NatsWake, NatsWakeAuth, NatsWakeConfig};

@@ -346,6 +346,13 @@ absent-key, own and malformed hints. `worker_wake_transport_total{outcome}` repo
 starts and broker checks. Broker failure never blocks a database commit. Workers continue through
 their ordinary retry interval while the transport is unavailable.
 
+To return to ordinary polling, set `SAGAT_WAKE=false` on the control plane and
+the execution engine. Set `SAGAT_POLL_BOUND=0` and `SAGAT_POLL_SPREAD=false`
+on the engine. Restart the affected replicas with those settings. Keep workers
+for the activities in published versions that still have open runs. Check that
+an open run keeps its `versionId` and completes on that version. If it stalls,
+check worker registration and lease expiry before starting another run.
+
 ## Redis Streams (v0.3)
 
 Select internal notifications deployment-wide with `SAGAT_EVENT_TRANSPORT=redis`,
