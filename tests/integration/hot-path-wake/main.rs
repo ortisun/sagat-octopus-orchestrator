@@ -19,6 +19,44 @@ use tokio::time::timeout;
 const LIMIT: Duration = Duration::from_secs(1);
 
 #[test]
+fn an_open_broker_leaves_the_process_on_local_wakes() {
+    use sagat_infra_nats::{NatsWake, NatsWakeAuth, NatsWakeConfig};
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime");
+    let (metrics, record) = sagat_telemetry::Metrics::detached(Duration::from_secs(60));
+    metrics::with_local_recorder(&record, || {
+        runtime.block_on(async {
+            let broker = support::nats::start().await;
+            let config = NatsWakeConfig::new(
+                broker.url(),
+                NatsWakeAuth::UserPassword {
+                    username: "wake".into(),
+                    password: uuid::Uuid::new_v4().to_string(),
+                },
+                [1; 16],
+            );
+            let transport = NatsWake::connect(config, Arc::default(), true).expect("start");
+            timeout(Duration::from_secs(10), async {
+                loop {
+                    let page = metrics.render();
+                    assert!(!page.contains("outcome=\"check_passed\""));
+                    if page.contains("worker_wake_transport_total{outcome=\"local_only\"} 1") {
+                        assert!(page.contains("outcome=\"check_failed\""));
+                        break;
+                    }
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await
+            .expect("anonymous broker rejected");
+            transport.shutdown().await;
+        })
+    });
+}
+
+#[test]
 fn a_wake_from_another_instance_claims_at_once() {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -38,6 +76,8 @@ fn a_wake_from_another_instance_claims_at_once() {
 }
 
 async fn remote_claim() {
+    let collector = support::collector::Collector::start().await;
+    let (_guard, sink) = collector.install(1.0);
     use sagat_application::worker::wake::CommitWake;
     use sagat_infra_nats::{NatsWake, NatsWakeAuth, NatsWakeConfig};
     let password = uuid::Uuid::new_v4().to_string();
@@ -77,7 +117,7 @@ async fn remote_claim() {
     })
     .await;
     let wf = p
-        .publish("wake-remote", &single_ir("wake-remote", None))
+        .publish("wake-remote", &support::worker::chain_ir("wake-remote"))
         .await;
     let mut worker = p.worker("wendy").await;
     worker.register_version(&["act.a"], "1.4").await;
@@ -96,8 +136,26 @@ async fn remote_claim() {
         .await
         .expect("broker-independent completion")
         .expect("commit");
+    let mut other = p.worker("second").await;
+    other.register_version(&["act.b"], "1.4").await;
+    assert_eq!(other.one_task().await.run_id, run);
     sender.shutdown().await;
     receiver.shutdown().await;
+    sink.shutdown(Duration::from_secs(2)).await;
+    for name in [
+        "nats_wake_publish",
+        "nats_wake_receive",
+        "worker.wake.claim",
+    ] {
+        let spans = collector.named(name);
+        assert!(!spans.is_empty(), "missing OTLP span {name}");
+        for span in spans {
+            assert!(span.attributes.keys().all(|key| !key.contains("tenant")));
+            if name == "worker.wake.claim" {
+                assert_eq!(span.events, ["woken"]);
+            }
+        }
+    }
 }
 
 #[tokio::test]
@@ -260,9 +318,12 @@ async fn a_full_stream_is_not_woken_and_a_free_one_is() {
 async fn a_stream_whose_woken_claim_leased_nothing_waits_its_idle_retry() {
     let park = Park::new();
     let registry = Arc::new(WakeRegistry::default());
+    let idle = Duration::from_millis(300);
+    let mut options = park.options();
+    options.worker.idle_retry = idle;
     let p = platform_with(Options {
         wake_registry: Some(registry.clone()),
-        ..park.options()
+        ..options
     })
     .await;
     let k = key(&p).await;
@@ -277,6 +338,10 @@ async fn a_stream_whose_woken_claim_leased_nothing_waits_its_idle_retry() {
         registry.remote(p.tenant, k.namespace_id, k.activity_token()),
         RemoteWake::Absent
     );
+    let released = tokio::time::Instant::now();
+    park.release();
+    park.wait().await;
+    assert!(released.elapsed() >= idle, "third claim before idle_retry");
     park.release();
 }
 
@@ -284,16 +349,26 @@ async fn a_stream_whose_woken_claim_leased_nothing_waits_its_idle_retry() {
 async fn a_second_step_after_a_fan_out_is_woken_at_once() {
     let park = Park::new();
     let p = platform_with(park.options()).await;
-    let wf = p
-        .publish("wake-burst", &single_ir("wake-burst", None))
+    let mut ir = single_ir("wake-burst", None);
+    ir["entrypoint"] = json!("fork");
+    ir["nodes"] = json!([
+        {"id":"fork","type":"parallel","branches":["a","b","c","d","e"],"join":"all","next":"done"},
+        {"id":"a","type":"activity","activity":"act.a"},
+        {"id":"b","type":"activity","activity":"act.a"},
+        {"id":"c","type":"activity","activity":"act.a"},
+        {"id":"d","type":"activity","activity":"act.a"},
+        {"id":"e","type":"activity","activity":"act.a"},
+        {"id":"done","type":"end"}
+    ]);
+    let wf = p.publish("wake-burst", &ir).await;
+    let sixth = p
+        .publish("wake-sixth", &single_ir("wake-sixth", None))
         .await;
     let mut worker = p.worker("wendy").await;
     worker.register_version(&["act.a"], "1.4").await;
     let mut stream = open(&mut worker, 6).await;
     park.wait().await;
-    for _ in 0..5 {
-        p.start(&wf, &json!({})).await;
-    }
+    p.start(&wf, &json!({})).await;
     park.release();
     let batch = timeout(LIMIT, stream.message())
         .await
@@ -302,11 +377,121 @@ async fn a_second_step_after_a_fan_out_is_woken_at_once() {
         .expect("lease");
     assert_eq!(batch.tasks.len(), 5);
     park.wait().await;
-    let run = p.start(&wf, &json!({})).await;
+    let run = p.start(&sixth, &json!({})).await;
     park.release();
     let frame = timeout(LIMIT, stream.message())
         .await
         .expect("second wake")
+        .expect("read")
+        .expect("lease");
+    assert_eq!(frame.tasks[0].run_id, run);
+}
+
+#[tokio::test]
+async fn one_ready_step_causes_only_one_more_claim_among_eight_streams() {
+    let park = Park::new();
+    let p = platform_with(park.options()).await;
+    let wf = p
+        .publish("wake-eight", &single_ir("wake-eight", None))
+        .await;
+    let mut streams = Vec::new();
+    for i in 0..8 {
+        let mut worker = p.worker(&format!("member-{i}")).await;
+        worker.register_version(&["act.a"], "1.4").await;
+        streams.push(open(&mut worker, 1).await);
+        park.wait().await;
+    }
+    // Every poll renews its session before it scans. Count all renewals, even empty claims.
+    sqlx::raw_sql(
+        "CREATE TABLE wake_renewals (n int);
+        CREATE FUNCTION count_renewal() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$
+        BEGIN INSERT INTO wake_renewals VALUES (1); RETURN NEW; END $$;
+        CREATE TRIGGER count_renewal AFTER UPDATE ON worker_sessions
+        FOR EACH ROW EXECUTE FUNCTION count_renewal()",
+    )
+    .execute(&p.api.db.pool)
+    .await
+    .expect("count claims");
+    let run = p.start(&wf, &json!({})).await;
+    park.resume.add_permits(16);
+    let mut frames = tokio::task::JoinSet::new();
+    for mut stream in streams {
+        frames.spawn(async move { stream.message().await.expect("read").expect("frame") });
+    }
+    let first = timeout(LIMIT, frames.join_next())
+        .await
+        .expect("wake")
+        .expect("stream")
+        .expect("join");
+    assert_eq!(first.tasks[0].run_id, run);
+    while let Some(frame) = frames.join_next().await {
+        assert!(frame.expect("join").tasks.is_empty());
+    }
+    let claims: i64 = sqlx::query_scalar("SELECT count(*) FROM wake_renewals")
+        .fetch_one(&p.api.db.pool)
+        .await
+        .expect("renewal count");
+    assert_eq!(claims, 1);
+}
+
+#[tokio::test]
+async fn a_commit_after_the_scan_before_the_claim_commits_wakes_the_stream() {
+    let park = Park::new();
+    let p = platform_with(park.options()).await;
+    let mut ir = single_ir("wake-busy", None);
+    ir["nodes"][0]["activity"] = json!("act.b");
+    let busy = p.publish("wake-busy", &ir).await;
+    let next = p.publish("wake-next", &single_ir("wake-next", None)).await;
+    let mut holder = p.worker("holder").await;
+    holder.register_version(&["act.b"], "1.4").await;
+    p.start(&busy, &json!({})).await;
+    holder.one_task().await;
+    p.start(&busy, &json!({})).await;
+    let mut worker = p.worker("wendy").await;
+    worker.register_version(&["act.a", "act.b"], "1.4").await;
+    let k = key(&p).await;
+    let pool = &p.api.db.pool;
+    let mut fence = pool.begin().await.expect("fence");
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))")
+        .bind(format!("drain:{}:{}:wendy", p.tenant, k.namespace_id))
+        .execute(&mut *fence)
+        .await
+        .expect("hold drain lock");
+    let mut stream = open(&mut worker, 1).await;
+    timeout(LIMIT, async {
+        loop {
+            let blocked: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
+                AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))",
+            )
+            .fetch_one(&mut *fence)
+            .await
+            .expect("blocked claim");
+            if blocked {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("claim has scanned and locked the original run");
+    // Its only candidate is now full. The new run was outside that scan.
+    sqlx::query(
+        "INSERT INTO activity_quota_limits
+        (tenant_id,namespace_id,activity,max_inflight,updated_by) VALUES ($1,$2,'act.b',1,'admin')",
+    )
+    .bind(p.tenant.as_uuid())
+    .bind(k.namespace_id.as_uuid())
+    .execute(pool)
+    .await
+    .expect("quota");
+    let run = p.start(&next, &json!({})).await;
+    fence.commit().await.expect("release");
+    park.wait().await;
+    park.release();
+    let frame = timeout(LIMIT, stream.message())
+        .await
+        .expect("wake")
         .expect("read")
         .expect("lease");
     assert_eq!(frame.tasks[0].run_id, run);

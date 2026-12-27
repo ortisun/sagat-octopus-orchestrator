@@ -1,6 +1,7 @@
 """Regression tests for scripts/check-architecture.py (run: python3 -m unittest discover scripts/tests)."""
 import json
 import pathlib
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -222,6 +223,7 @@ def run_lease_check(files):
         src = pathlib.Path(tmp) / "src"
         src.mkdir()
         for name, source in files.items():
+            (src / name).parent.mkdir(parents=True, exist_ok=True)
             (src / name).write_text(source)
         metadata = {
             "workspace_root": "/r",
@@ -252,16 +254,53 @@ WRITER = """
 """
 
 
+def wake_fixture(writers, commits):
+    return """
+    fn write() {
+        sqlx::query("INSERT INTO event_outbox (event_type) VALUES ('task.ready')").execute(tx).await?;
+        wakes.record(tenant, namespace, activity);
+    }
+    """ * writers + "fn finish() { tx.commit().await.map_err(store_error)?; wakes.committed(); }\n" * commits
+
+
 def tree(keeper=KEEPER, execution=FENCE, schedules=CHECK_FENCE, **more):
     """A valid tree: the lease row as the rule wants it and one `run.finished` writer that says its schedule."""
     return {
         "partitioning.rs": keeper,
-        "execution.rs": execution,
+        "execution.rs": execution + wake_fixture(2, 1),
+        "execution/path.rs": wake_fixture(1, 1),
+        "chain_progress.rs": wake_fixture(2, 2),
+        "loop_progress.rs": wake_fixture(1, 4),
+        "primitives.rs": wake_fixture(2, 2),
         "schedules.rs": schedules,
         "outbound.rs": ORIGIN,
         "writer.rs": WRITER,
         **more,
     }
+
+
+class WakeWriters(unittest.TestCase):
+    def check_writers(self, files):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, body in files.items():
+                path = pathlib.Path(tmp) / name
+                path.parent.mkdir(exist_ok=True, parents=True)
+                path.write_text(body)
+            errors = runpy.run_path(str(SCRIPT))["wake_writer_errors"](tmp)
+            self.assertIn("task.ready", "\n".join(errors))
+
+    def test_each_store_records_the_ready_step_and_notifies_only_after_success(self):
+        for name in ("execution.rs","execution/path.rs","chain_progress.rs","loop_progress.rs","primitives.rs"):
+            for original, replacement in (("wakes.record", "other.record"),
+                                          ("tx.commit().await.map_err(store_error)?;", ""),
+                                          ("wakes.committed();", "")):
+                with self.subTest(name=name, original=original):
+                    files = tree()
+                    files[name] = files[name].replace(original, replacement, 1)
+                    self.check_writers(files)
+
+    def test_a_new_writer_needs_coverage(self):
+        self.check_writers(tree(**{"extra.rs": wake_fixture(1, 1)}))
 
 
 class LeaseRowIsALeafLock(unittest.TestCase):

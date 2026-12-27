@@ -288,6 +288,41 @@ def enclosing_function(masked, offset):
     return best
 
 
+def wake_writer_errors(src):
+    """Count ready inserts and post-commit deliveries separately in every store."""
+    expected = {
+        "execution.rs": (2, 1), "execution/path.rs": (1, 1),
+        "chain_progress.rs": (2, 2), "loop_progress.rs": (1, 4), "primitives.rs": (2, 2),
+    }
+    errors = []
+    root = pathlib.Path(src)
+    for path in sorted(root.rglob("*.rs")):
+        name = path.relative_to(root).as_posix()
+        text = path.read_text()
+        if name not in expected and "task.ready" not in text:
+            continue
+        masked, literals = rust_literals(text)
+        writers = [offset for offset, body in literals if "'task.ready'" in body
+                   and re.search(r"\bINSERT\s+INTO\s+event_outbox\b", body, re.I)]
+        records = list(re.finditer(r"\bwakes\s*\.\s*record\s*\(", masked))
+        commits = list(re.finditer(r"\bwakes\s*\.\s*committed\s*\(", masked))
+        if (len(writers), len(commits)) != expected.pop(name, (0, 0)):
+            errors.append(f"{name}: update the task.ready writer inventory and its transaction tests")
+        if len(records) != len(writers):
+            errors.append(f"{name}: each task.ready insert needs one wake record")
+        for offset, record in zip(writers, records):
+            between = masked[offset:record.start()]
+            if ".execute(" not in between or "?" not in between or re.search(r"\bfn\s", between):
+                errors.append(f"{name}: record the wake after the task.ready insert in the same function")
+        for commit in commits:
+            if not re.search(r"\btx\.commit\(\)\.await\.map_err\(store_error\)\?;\s*(?:self\.)?$",
+                             masked[:commit.start()]):
+                errors.append(f"{name}: a task.ready wake must follow a successful commit")
+    for missing in expected:
+        errors.append(f"{missing}: task.ready writer missing from the PostgreSQL adapter")
+    return errors
+
+
 def run_finished_errors(src):
     """The errors of the `run.finished` rule over the PostgreSQL adapter's source directory `src`."""
     errors = []
@@ -720,7 +755,7 @@ def tenant_boundary_errors(root):
 # Feature 006, decisions D006-008, D006-092 and D006-093: the delivery probe and the commit probe hold a claim (the commit probe
 # inside its open run transaction, with the run's locks) until a test lets it go. They are for the tests only: no production
 # source may call them; the tests package and a crate's own test modules may.
-TEST_PROBE_CALL = re.compile(r"\.\s*(with_delivery_probe|with_commit_probe)\s*\(")
+TEST_PROBE_CALL = re.compile(r"\.\s*(with_delivery_probe|with_commit_probe|with_park_probe)\s*\(")
 
 
 def test_probe_errors(root):
@@ -947,6 +982,7 @@ def main(argv):
 
     errors.extend(lease_row_errors(postgres_src))
     errors.extend(run_finished_errors(postgres_src))
+    errors.extend(wake_writer_errors(postgres_src))
     errors.extend(run_input_errors(run_input_src))
     errors.extend(application_runtime_errors(pkgs))
     errors.extend(run_creator_errors(rust_root))

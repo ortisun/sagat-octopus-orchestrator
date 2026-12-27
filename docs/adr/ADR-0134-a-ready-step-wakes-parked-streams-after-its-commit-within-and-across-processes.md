@@ -57,14 +57,6 @@ outbox, each an acknowledged JetStream publish at the scheduler's pace, and noth
   deployment's measurement asks for it.
 - Rollback: the setting `SAGAT_WAKE` turns it off.
 
-## Implementation status
-
-Tasks 052-5 and 052-6 are pending. The 50 ms deadline hint applies to
-a healthy, underfilled window with the wake enabled. Until then a stream
-keeps the [existing retry contract](../specs/006-sdk-multilanguage/stream-completion.md).
-A short retry after a bounded scan does not indicate a wake. An SDK
-needs no broker credentials for either path.
-
 ## Evidence
 
 Design 052 and its review reports (`docs/designs/052-hot-path-dispatch.reviews/2026-11-26/`). To be added when built: the

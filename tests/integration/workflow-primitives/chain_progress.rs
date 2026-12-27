@@ -264,11 +264,18 @@ async fn handoff_replays_after_restart_without_releasing_a_second_successor() {
         continuation_outbox,
         successor_outbox,
     );
-    let written = fixture
-        .store
+    let notices = super::wake::Notices::refuse(&fixture.world.db.pool).await;
+    let store = fixture.store.clone().with_wake_sink(notices.clone());
+    store
+        .continue_as_new(&command)
+        .await
+        .expect_err("commit refused");
+    notices.allow(&fixture.world.db.pool).await;
+    let written = store
         .continue_as_new(&command)
         .await
         .expect("atomic handoff");
+    notices.expect(1);
     assert!(!written.replayed());
     assert_eq!(written.successor(), successor);
     assert_eq!(written.successor_index(), 1);

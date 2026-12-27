@@ -65,14 +65,6 @@ rules).
   cannot read never end its polls, since only contention counts.
 - Rollback: the settings `SAGAT_POLL_BOUND` and `SAGAT_POLL_SPREAD` turn each off.
 
-## Implementation status
-
-The bound and spread have independent switches, both off by default.
-A held-lock test, `a_retry_reaches_the_ready_run_behind_two_contended_walks`,
-checks progress past sixteen locked runs. The local counters and their
-limits are in the [measurement record](../../tasks/reviews/2026-12-15-performance-studio-sdks/evidence.md#sondagens-por-concessão).
-The throughput decision remains open until Task 052-9.
-
 ## Evidence
 
 Design 052 and its review reports (`docs/designs/052-hot-path-dispatch.reviews/2026-11-26/`); design 038 and its research
