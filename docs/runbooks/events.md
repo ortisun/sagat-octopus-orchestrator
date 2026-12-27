@@ -305,6 +305,34 @@ quickstart for the supported auth modes and the full UI procedure. Outbound subs
 platform's internal broker retain their existing configuration paths.
 
 
+## Wake parked workers after a commit
+
+Wake on commit lets an engine retry a parked worker stream as soon as matching work becomes ready.
+PostgreSQL still grants every lease. A missed, duplicated or forged hint cannot grant execution.
+
+The optimization is disabled by default. Enable local wake in Helm with `wake.enabled: true`.
+Cross-process wake also requires `eventTransport: nats`, `nats.url` and
+`nats.wakeCredentialsSecret`. That Secret contains two standard NATS credential files:
+`engine.creds` and `control-plane.creds`. The engine identity may publish and subscribe only on
+`sagat.wake.v1.>`. The control-plane identity may publish on that subject family and cannot
+subscribe. Neither identity needs JetStream permissions.
+
+The chart mounts only the credential file for each workload. It also opens the control plane's
+NATS egress only while cross-process wake is configured. Production and staging renders refuse
+cross-process wake without the Secret. The broker must refuse anonymous clients and every other
+identity on `sagat.wake.v1.>`. Each process checks anonymous access before it starts the transport.
+A failed check leaves the process on local wake and retries with bounded backoff.
+
+The development Compose stack keeps wake disabled. To exercise it, set `SAGAT_WAKE=true` and put
+different values for `SAGAT_NATS_ENGINE_WAKE_PASSWORD` and
+`SAGAT_NATS_CONTROL_WAKE_PASSWORD` in the ignored `infra/docker/.env`. The development broker then
+limits each identity to its role. Its anonymous event identity cannot reach the wake subjects.
+
+Watch `worker_wake_messages_total{outcome}` for published, received, dropped, rate-limited,
+absent-key, own and malformed hints. `worker_wake_transport_total{outcome}` reports local-only
+starts and broker checks. Broker failure never blocks a database commit. Workers continue through
+their ordinary retry interval while the transport is unavailable.
+
 ## Redis Streams (v0.3)
 
 Select internal notifications deployment-wide with `SAGAT_EVENT_TRANSPORT=redis`,
@@ -375,3 +403,9 @@ and reconcile against PostgreSQL/application identity. The Helm chart references
 via `redis.urlSecret`/`urlKey` for the internal URL; configure explicit
 `networkPolicy.egress.redis` peers/port. Callback destinations additionally need explicit engine
 NetworkPolicy egress rules. NATS remains the development default.
+
+## History
+
+| Date | What changed |
+|---|---|
+| 2026-12-26 | Added the local and NATS wake transport, its separate identities and its failure behavior ([feature 052](../specs/052-hot-path-dispatch/design.md)). |

@@ -1602,5 +1602,15 @@
       "properties": {},
       "required": []
     }
+  },
+  "WorkerWake": {
+    "headers": {
+      "properties": {},
+      "required": []
+    },
+    "payload": {
+      "properties": {},
+      "required": []
+    }
   }
 }

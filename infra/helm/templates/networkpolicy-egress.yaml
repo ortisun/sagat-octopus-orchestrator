@@ -30,6 +30,11 @@ spec:
     - ports: [{port: {{ $oidc.port }}, protocol: TCP}]
       to:
         {{- toYaml $oidc.to | nindent 8 }}
+    {{- if and .Values.wake.enabled (eq .Values.eventTransport "nats") .Values.nats.url .Values.nats.wakeCredentialsSecret }}
+    - ports: [{port: {{ $egress.nats.port }}, protocol: TCP}]
+      to:
+        {{- toYaml $egress.nats.to | nindent 8 }}
+    {{- end }}
     {{- if .Values.openbao.enabled }}
     - ports: [{port: {{ .Values.openbao.network.port }}, protocol: TCP}]
       to:
