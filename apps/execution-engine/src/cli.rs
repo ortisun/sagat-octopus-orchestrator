@@ -87,6 +87,8 @@ ENVIRONMENT (serve):
     SAGAT_COMPENSATION_BREAKER_MAX_OPEN_SECS  longest it stays open (doubles per failure) [300]
     SAGAT_POLL_SPREAD                 spread contended polls          [false]
     SAGAT_POLL_BOUND                  contended probes, 0 disables    [0]
+    SAGAT_WAKE                        wake idle streams on commit    [false]
+    SAGAT_NATS_WAKE_CREDENTIALS_FILE  dedicated wake credentials for NATS
     SAGAT_POLL_IDLE_RETRY_MS          retry hint when nothing is ready [500]
     SAGAT_SCHEDULER_INTERVAL_MS       pause between idle scheduler ticks [500]
     SAGAT_SCHEDULER_BATCH             candidates per pass per tick (1-5000) [200]

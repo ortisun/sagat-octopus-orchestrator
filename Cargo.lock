@@ -5717,6 +5717,7 @@ dependencies = [
  "sagat-domain",
  "sagat-infra-blobstore",
  "sagat-infra-ir",
+ "sagat-infra-nats",
  "sagat-infra-postgres",
  "sagat-infra-schema",
  "sagat-infra-secrets",

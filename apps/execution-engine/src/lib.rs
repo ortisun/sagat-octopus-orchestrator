@@ -117,6 +117,11 @@ pub async fn serve(
         .with_breaker(engine.breaker)
         .with_scoped_worker_protocol()
         .with_lake_enabled(engine.lake_enabled);
+    let registry = Arc::default();
+    let (store, wake_transport) =
+        engine
+            .wake
+            .attach(store, instance, Arc::clone(&registry), true)?;
     let state = AppState::with_rate_limit(
         IdentityService::new(identity, SystemClock),
         verifier,
@@ -132,6 +137,7 @@ pub async fn serve(
         SystemEntropy,
         engine.worker,
     )
+    .with_wake_registry(registry)
     .with_database_content(
         Arc::new(sagat_infra_secrets::database::JsonDatabaseCredentials),
         Arc::new(sagat_infra_ir::JsonDatabaseResultValidator),
@@ -898,6 +904,9 @@ pub async fn serve(
     // counted while it finished its work, and its row is deleted, not left to expire.
     member.leave().await;
     registry_pool.close().await;
+    if let Some(transport) = wake_transport {
+        transport.shutdown().await;
+    }
     tracing::info!("execution engine stopped");
     pool_metrics.abort();
     metrics_upkeep.abort();

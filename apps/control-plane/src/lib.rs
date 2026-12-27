@@ -50,6 +50,7 @@ pub mod handover_auto;
 pub mod handover_role;
 pub mod inventory;
 pub mod registry;
+pub mod wake;
 
 /// Parsed workflow versions kept in memory (they are immutable, so they never go stale).
 const DEFINITION_CACHE_ENTRIES: usize = 256;
@@ -670,6 +671,10 @@ pub async fn serve_with_admin(
     let cache = DefinitionCache::new(codec, DEFINITION_CACHE_ENTRIES);
     let executions =
         PgRunStore::new(pool.clone(), cache.clone()).with_lake_enabled(serve.lake_enabled);
+    let (executions, wake_transport) =
+        serve
+            .wake
+            .attach(executions, instance, Arc::default(), false)?;
     let mut governance = GovState::new(
         state.clone(),
         sagat_application::api_admission::ApiAdmissionService::new(executions.clone(), SystemClock),
@@ -1025,6 +1030,9 @@ pub async fn serve_with_admin(
         task.abort();
     }
     registry_pool.close().await;
+    if let Some(transport) = wake_transport {
+        transport.shutdown().await;
+    }
     pool.close().await;
     served?;
     Ok(())
