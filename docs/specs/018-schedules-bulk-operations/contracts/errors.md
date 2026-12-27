@@ -6,6 +6,11 @@ stays as it is). Feature 018 adds `details.reason` refinements only, each with o
 carries `code`, `retryable`, `traceId` and never a payload, an input value, a business id of another
 caller or another tenant's identifier. A foreign resource is `NOT_FOUND` without a reason.
 
+On update, `SCHEDULE_SPEC_INVALID` at `/action/keepInput` means the flag was invalid, a
+replacement was supplied with it, or the destination changed. Send a complete replacement
+when changing the destination. A schema mismatch on a retained input reports
+`SCHEDULE_INPUT_INVALID` at `/action/input` with rule `other`. It never names a stored field.
+
 | `code` | HTTP | `details.reason` | Retryable | Raised by | Remediation (one sentence, closed table) |
 | --- | --- | --- | --- | --- | --- |
 | `VALIDATION_FAILED` | 422 | `SCHEDULE_NAME_RESERVED` | no | create/update schedule | The name is one a schedule of a cron trigger has or may fall back to (`trigger-` and 32 hex digits, optionally `-` and digits); choose another. |

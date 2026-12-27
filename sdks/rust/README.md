@@ -113,6 +113,32 @@ async fn operations(client: &Client, namespace_id: &str) -> Result<(), Box<dyn s
 }
 ```
 
+To keep the input stored at the expected revision, call `update_keeping_input`. Supply the same
+workflow, version selection and nominal time field. This method requires `json!(null)` as a
+placeholder and sends only `keepInput: true` in place of the input. A replacement value causes
+a local validation error. Use `update` with an object to replace the input, including `json!({})`
+to clear it.
+
+```rust,no_run
+use sagat_octopus_orchestrator_sdk::{CallOptions, Client, ScheduleAction, ScheduleSpec, ScheduleWrite, json};
+
+async fn reschedule(client: &Client, namespace: &str, id: &str, revision: u64)
+    -> Result<(), Box<dyn std::error::Error>>
+{
+    let spec = ScheduleSpec {
+        cron: vec!["0 8 * * *".into()],
+        timezone: Some("UTC".into()),
+        ..ScheduleSpec::default()
+    };
+    let action = ScheduleAction::new("019b5d6e-0000-7000-8000-000000000002", json!(null));
+    let write = ScheduleWrite::new("nightly", spec, action);
+    client.schedules()
+        .update_keeping_input(namespace, id, &write, revision, CallOptions::default())
+        .await?;
+    Ok(())
+}
+```
+
 Use a dynamic `TokenSource` for rotation. An explicit `CallOptions.traceparent` is validated before
 I/O. Retries preserve the exact body and idempotency key; they never retry an activity's external
 effect for the application. Use the task's idempotency key with external providers.

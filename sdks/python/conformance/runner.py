@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from sagat_octopus_orchestrator import (
+    KEEP_INPUT,
     SDK_VERSION,
     ActivityContext,
     ActivityFailure,
@@ -603,12 +604,14 @@ def spec_of(raw: Obj) -> ScheduleSpec:
 def write_of(raw: Obj) -> ScheduleWrite:
     policies = raw.get("policies")
     action = raw["action"]
+    if "keepInput" in action and (action["keepInput"] is not True or "input" in action):
+        raise ValueError("keepInput requires true and no input")
     return ScheduleWrite(
         name=raw["name"],
         spec=spec_of(raw["spec"]),
         action=ScheduleAction(
             workflow_id=action["workflowId"],
-            input=action["input"],
+            input=KEEP_INPUT if "keepInput" in action else action["input"],
             version_policy=action.get("versionPolicy"),
             version_id=action.get("versionId"),
             nominal_time_field=action.get("nominalTimeField"),

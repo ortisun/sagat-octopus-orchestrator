@@ -1,4 +1,4 @@
-import type { Overlap, Schedule, ScheduleWrite } from '../../api/endpoints';
+import type { Overlap, Schedule, ScheduleUpdate, ScheduleWrite } from '../../api/endpoints';
 import { isApiError } from '../../api/errors';
 import { UnsafeJsonNumber, parseAuthoringJson } from '../../model/safeJson';
 import type { StatusView } from '../../model/status';
@@ -98,10 +98,12 @@ export interface Carry {
 }
 
 export interface Draft {
+  /** The revision and target as opened. A refresh must not change which input we keep. */
+  original?: Pick<Schedule, 'scheduleId' | 'name' | 'revision' | 'action'>;
   name: string;
   workflowId: string;
-  /** A JSON object. Never returned by the platform, so never pre-filled. */
-  input: string;
+  /** Undefined keeps the saved input on an edit. A string must contain the complete new object. */
+  input: string | undefined;
   when: When;
   every: string;
   unit: Unit;
@@ -160,21 +162,27 @@ function instant(text: string): string | undefined {
   return Number.isNaN(at.getTime()) ? undefined : at.toISOString();
 }
 
-/** The request a draft makes, or the first thing wrong with it (the platform checks every rule again). */
-export function requestOf(draft: Draft): { body: ScheduleWrite } | { problem: string } {
-  const name = draft.name.trim();
-  if (name === '' || [...name].length > 128) return { problem: 'Give the schedule a name of 1 to 128 characters.' };
-  if (!UUID.test(draft.workflowId)) return { problem: 'Choose the workflow the schedule starts.' };
+function parseInput(text: string): { input: Record<string, unknown> } | { problem: string } {
   let input: unknown;
   try {
     // Not JSON.parse: a number too large to be exact would be rounded before it was sent.
-    input = parseAuthoringJson(draft.input);
+    input = parseAuthoringJson(text);
   } catch (cause) {
     if (cause instanceof UnsafeJsonNumber) return { problem: cause.message };
     return { problem: 'The input must be valid JSON.' };
   }
   if (input === null || typeof input !== 'object' || Array.isArray(input)) return { problem: 'The input must be a JSON object.' };
   if (new TextEncoder().encode(JSON.stringify(input)).length > MAX_INPUT_BYTES) return { problem: 'The input must be at most 64 KiB.' };
+  return { input: input as Record<string, unknown> };
+}
+
+/** The request a draft makes, or the first thing wrong with it (the platform checks every rule again). */
+export function requestOf(draft: Draft): { body: ScheduleWrite } | { scheduleId: string; body: ScheduleUpdate } | { problem: string } {
+  const name = draft.name.trim();
+  if (name === '' || [...name].length > 128) return { problem: 'Give the schedule a name of 1 to 128 characters.' };
+  if (!UUID.test(draft.workflowId)) return { problem: 'Choose the workflow the schedule starts.' };
+  const { original } = draft;
+  const versionPolicy = draft.carry.versionPolicy ?? 'ACTIVE';
 
   const spec: Record<string, unknown> = {};
   if (draft.when === 'INTERVAL') {
@@ -215,7 +223,7 @@ export function requestOf(draft: Draft): { body: ScheduleWrite } | { problem: st
   if (wrongPrefix) return { problem: `The business id prefix: ${wrongPrefix}` };
   const prefix = draft.businessIdPrefix.trim();
 
-  const body: ScheduleWrite = {
+  const fields: Omit<ScheduleWrite, 'action'> = {
     name,
     spec,
     policies: {
@@ -225,28 +233,43 @@ export function requestOf(draft: Draft): { body: ScheduleWrite } | { problem: st
       ...(draft.carry.catchupWindowMs === undefined ? {} : { catchupWindowMs: draft.carry.catchupWindowMs }),
       ...(draft.carry.bufferLimit === undefined ? {} : { bufferLimit: draft.carry.bufferLimit }),
     },
-    action: {
-      workflowId: draft.workflowId,
-      versionPolicy: draft.carry.versionPolicy ?? 'ACTIVE',
-      ...(draft.carry.versionId === undefined ? {} : { versionId: draft.carry.versionId }),
-      input: input as Record<string, unknown>,
-      ...(draft.carry.nominalTimeField === undefined ? {} : { nominalTimeField: draft.carry.nominalTimeField }),
-      ...(draft.carry.runTimeoutMs === undefined ? {} : { runTimeoutMs: draft.carry.runTimeoutMs }),
-      // all three or none: the policies mean nothing without a prefix
-      ...(prefix === '' ? {} : { businessIdPrefix: prefix, businessIdConflictPolicy: draft.businessIdConflictPolicy, businessIdReusePolicy: draft.businessIdReusePolicy }),
-    },
     paused: draft.paused,
   };
-  if (draft.note.trim() !== '') body.note = draft.note.trim();
-  if (remaining !== undefined) body.remainingActions = remaining;
+  if (draft.note.trim() !== '') fields.note = draft.note.trim();
+  if (remaining !== undefined) fields.remainingActions = remaining;
+  const action = {
+    workflowId: draft.workflowId,
+    versionPolicy,
+    ...(draft.carry.versionId === undefined ? {} : { versionId: draft.carry.versionId }),
+    ...(draft.carry.nominalTimeField === undefined ? {} : { nominalTimeField: draft.carry.nominalTimeField }),
+    ...(draft.carry.runTimeoutMs === undefined ? {} : { runTimeoutMs: draft.carry.runTimeoutMs }),
+    // all three or none: the policies mean nothing without a prefix
+    ...(prefix === '' ? {} : { businessIdPrefix: prefix, businessIdConflictPolicy: draft.businessIdConflictPolicy, businessIdReusePolicy: draft.businessIdReusePolicy }),
+  };
+  if (draft.input === undefined) {
+    if (!original) return { problem: 'Enter the input for this new schedule.' };
+    const target = original.action;
+    if (
+      target?.workflowId !== action.workflowId ||
+      (target.versionPolicy ?? 'ACTIVE') !== action.versionPolicy ||
+      target.versionId !== action.versionId ||
+      target.nominalTimeField !== action.nominalTimeField
+    ) {
+      return { problem: 'Replace the saved input when changing the workflow, version or nominal time field.' };
+    }
+    return { scheduleId: original.scheduleId, body: { ...fields, action: { ...action, keepInput: true }, expectedRevision: original.revision } };
+  }
+  const parsed = parseInput(draft.input);
+  if ('problem' in parsed) return parsed;
+  const body = { ...fields, action: { ...action, input: parsed.input } };
+  if (original) return { scheduleId: original.scheduleId, body: { ...body, expectedRevision: original.revision } };
   return { body };
 }
 
 /**
  * The draft that edits `schedule`, or why the form cannot: it writes one interval or some cron
  * expressions, so a schedule with calendars, exclusions or several intervals is edited elsewhere.
- * The input is never returned by the platform, so the person writes it again; what the form does
- * not show is carried, so that saving does not reset it.
+ * Keep the stored input without reading it. Carry fields the form does not show.
  */
 export function draftOf(schedule: Schedule): { draft: Draft } | { cannot: string } {
   const spec = (schedule.spec ?? {}) as Record<string, unknown>;
@@ -271,6 +294,8 @@ export function draftOf(schedule: Schedule): { draft: Draft } | { cannot: string
   if (action?.runTimeoutMs !== undefined) carry.runTimeoutMs = action.runTimeoutMs;
   const draft: Draft = {
     ...EMPTY_DRAFT,
+    original: { scheduleId: schedule.scheduleId, name: schedule.name, revision: schedule.revision, action },
+    input: undefined,
     name: schedule.name,
     workflowId: action?.workflowId ?? '',
     timezone: typeof spec['timezone'] === 'string' ? spec['timezone'] : 'UTC',

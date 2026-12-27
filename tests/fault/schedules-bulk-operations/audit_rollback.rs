@@ -323,6 +323,42 @@ async fn a_schedule_updated_that_dies_at_any_write_leaves_no_record_and_sent_aga
 }
 
 #[tokio::test]
+async fn keep_input_rolls_back_at_every_write_and_retries_with_one_revision_and_audit() {
+    let f = fixture().await;
+    let fx = &f;
+    die_at_every_write(
+        fx,
+        "schedule.updated",
+        |n| async move {
+            fx.create(&format!("audit-keep-{n}"), &hourly(), &json!({}), None)
+                .await
+        },
+        move |schedule| async move {
+            let edit = sagat_application::schedules::ScheduleWrite {
+                name: schedule.name,
+                spec: schedule.spec,
+                policies: schedule.policies,
+                target: schedule.target,
+                input: None::<serde_json::Value>,
+                paused: true,
+                note: None,
+                remaining_actions: None,
+            };
+            let saved = fx
+                .service
+                .update(&fx.w.admin, schedule.id, edit, schedule.revision, &ctx())
+                .await?;
+            assert_eq!(saved.revision, schedule.revision + 1);
+            assert!(schedule.input_digest.is_some());
+            assert_eq!(saved.input_digest, schedule.input_digest);
+            Ok(saved)
+        },
+        None,
+    )
+    .await;
+}
+
+#[tokio::test]
 async fn a_schedule_paused_that_dies_at_any_write_leaves_no_record_and_sent_again_leaves_one() {
     let f = fixture().await;
     let fx = &f;

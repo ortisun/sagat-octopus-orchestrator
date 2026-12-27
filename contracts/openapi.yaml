@@ -4189,7 +4189,9 @@ paths:
       tags: [Schedules]
       x-implemented: '018'
       description: |
-        Needs `schedule:write` and `run:start`; the caller becomes `authorizedBy`. `expectedRevision` is required: a stale one is `409` with `details.reason` `REVISION_CONFLICT` and `details.currentRevision`. A schedule a cron trigger owns is `409` `SCHEDULE_TRIGGER_OWNED`. The input is always sent whole. The next time is the first one strictly after the update.
+        Needs `schedule:write` and `run:start`; the caller becomes `authorizedBy`. `expectedRevision` is required: a stale one is `409` with `details.reason` `REVISION_CONFLICT` and `details.currentRevision`. A schedule a cron trigger owns is `409` `SCHEDULE_TRIGGER_OWNED`. Send either the full `action.input` or `action.keepInput: true`.
+        Reuse requires the same workflow, version selection and nominal time field as `expectedRevision`.
+        A replacement of `{}` explicitly clears the input. The next time is the first one strictly after the update.
       parameters:
         - {$ref: '#/components/parameters/NamespaceId'}
         - {$ref: '#/components/parameters/ScheduleId'}
@@ -8104,41 +8106,65 @@ components:
         catchupMode: {type: string, enum: [ONE, ALL], default: ONE}
         pauseOnFailure: {type: boolean, default: false}
         bufferLimit: {type: integer, minimum: 1, maximum: 1000, default: 100, description: 'BUFFER_ALL only; clamped to the ceiling of the namespace.'}
-    ScheduleAction:
+    ScheduleActionFields:
       type: object
-      additionalProperties: false
-      required: [workflowId, input]
+      required: [workflowId]
       properties:
         workflowId: {type: string, format: uuid}
         versionPolicy: {type: string, enum: [ACTIVE, PINNED], default: ACTIVE}
         versionId: {type: string, format: uuid, description: 'Required with PINNED, refused otherwise.'}
-        input: {type: object, description: 'The input of every run, at most 64 KiB; never returned.'}
         nominalTimeField: {type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$', description: 'A top-level input property set to the nominal time of the action (RFC 3339, UTC).'}
         runTimeoutMs: {type: integer, minimum: 1000, maximum: 31622400000}
         businessIdPrefix: {type: string, minLength: 1, maxLength: 160, pattern: '^[!-~]+$', description: 'Every run of the schedule is started under the business id `<prefix>-<nominal time>`, the nominal time being RFC 3339 in UTC to the second and ending in `Z` (`order-2026-11-10T12:00:00Z`; a trigger-now action takes the second of the request). Customer text: it is kept with the schedule (charged as content), never in a log, a span, a metric, an audit reason or an outbox payload. A trigger-owned schedule has none.'}
         businessIdConflictPolicy: {type: string, enum: [FAIL, USE_EXISTING], default: FAIL, description: 'Only with `businessIdPrefix`. What the action does when an open execution holds the id: `FAIL` records the action `BUSINESS_ID_CONFLICT` (reason `BUSINESS_ID_IN_USE`) and starts nothing; `USE_EXISTING` records it `ALREADY_ACTED` with the holder as its `runId` and starts nothing. Either way the time is acted on: the schedule goes on to the next one, uses up no remaining action and does not pause.'}
         businessIdReusePolicy: {type: string, enum: [ALLOW_DUPLICATE, ALLOW_DUPLICATE_FAILED_ONLY, REJECT_DUPLICATE], default: ALLOW_DUPLICATE, description: 'Only with `businessIdPrefix`. What the action does when a closed execution still remembers the id (the reuse window, 30 days by default); a refusal records the action `BUSINESS_ID_CONFLICT` with the reason `BUSINESS_ID_REUSE_REJECTED`.'}
-    ScheduleFields:
+    ScheduleAction:
+      allOf:
+        - {$ref: '#/components/schemas/ScheduleActionFields'}
+        - type: object
+          required: [input]
+          properties:
+            input: {type: object, description: 'The input of every run, at most 64 KiB; never returned.'}
+      unevaluatedProperties: false
+    ScheduleRetainedAction:
+      allOf:
+        - {$ref: '#/components/schemas/ScheduleActionFields'}
+        - type: object
+          required: [keepInput]
+          properties:
+            keepInput: {type: boolean, const: true, description: 'Reuse the stored input of the expected revision without returning its contents.'}
+      unevaluatedProperties: false
+    ScheduleBase:
       type: object
-      required: [name, spec, action]
+      required: [name, spec]
       properties:
         name: {type: string, minLength: 1, maxLength: 128, pattern: '^[a-z0-9][a-z0-9-]*$'}
         spec: {$ref: '#/components/schemas/ScheduleSpec'}
         policies: {$ref: '#/components/schemas/SchedulePolicies'}
-        action: {$ref: '#/components/schemas/ScheduleAction'}
         paused: {type: boolean, default: false}
         note: {type: string, maxLength: 512}
         remainingActions: {type: integer, minimum: 1, maximum: 1000000}
+    ScheduleFields:
+      allOf:
+        - {$ref: '#/components/schemas/ScheduleBase'}
+        - type: object
+          required: [action]
+          properties:
+            action: {$ref: '#/components/schemas/ScheduleAction'}
     ScheduleWrite:
       allOf:
         - {$ref: '#/components/schemas/ScheduleFields'}
       unevaluatedProperties: false
     ScheduleUpdate:
       allOf:
-        - {$ref: '#/components/schemas/ScheduleFields'}
+        - {$ref: '#/components/schemas/ScheduleBase'}
         - type: object
-          required: [expectedRevision]
+          required: [action, expectedRevision]
           properties:
+            action:
+              oneOf:
+                - {$ref: '#/components/schemas/ScheduleAction'}
+                - {$ref: '#/components/schemas/ScheduleRetainedAction'}
             expectedRevision: {type: integer, minimum: 1}
       unevaluatedProperties: false
     ScheduleTriggerRequest:
@@ -8367,7 +8393,7 @@ components:
         backfillId: {type: [string, 'null'], format: uuid}
         summaryCount: {type: [integer, 'null'], minimum: 1, description: 'How many times a COALESCED or MISSED_CATCHUP_WINDOW summary stands for.'}
         summaryLastNominalTime: {type: [string, 'null'], format: date-time}
-        decidedAt: {type: string, format: date-time}
+        decidedAt: {type: string, format: date-time, description: 'Decision time, newest first in recentActions. Manual triggers use the database clock even when no run starts.'}
   responses:
     PayloadTooLarge: {description: 'The body is larger than this endpoint takes', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
     BadRequest: {description: 'A required header is missing or the body is not valid JSON', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}

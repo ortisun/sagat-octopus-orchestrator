@@ -34,8 +34,8 @@ not automated**. All six packages use the MIT license: see `docs/runbooks/sdk-pa
   be repeated and what to do about each. Each SDK embeds a copy and a test fails when it is behind.
 - `contracts/worker.proto` — the worker protocol. Each SDK copies it with a script and a
   test fails when its copy is behind.
-- **The conformance suite**, [`tests/contract/sdk-conformance/`](../tests/contract/sdk-conformance/README.md): 60
-  scenarios that each SDK plays through a small runner against a real platform (PostgreSQL, the execution engine, the
+- **The conformance suite**, [`tests/contract/sdk-conformance/`](../tests/contract/sdk-conformance/README.md) lists
+  the scenarios each SDK plays through a small runner against a real platform (PostgreSQL, the execution engine, the
   REST API) of its own, with faults injected at the SDK's transport hooks. The six results — and the state the
   platform ends in, read without the SDK — must equal each other and the golden files. Decision:
   [ADR-0015](../docs/adr/ADR-0015-sdks-meet-the-server-by-minor-version-and-are-held-to-one-conformance-suite.md).
@@ -47,6 +47,25 @@ cargo test -p sagat-tests --test perf_sdk_multilanguage --release -- --ignored  
 ```
 
 These three are `#[ignore]` in `cargo test --workspace` because they need the six toolchains (Rust, Node, Python, Go, .NET and a JDK) and Docker; the `sdks` job of CI runs them with `--ignored`. A scenario changes no golden by itself: `SAGAT_SDK_BLESS=1` rewrites them and the diff must be read.
+
+## Editing a schedule without reading its input
+
+Use the revision you opened. Keep the workflow, version selection and nominal time
+field unchanged. Send the rest of the schedule, including any policies you want to
+keep. These choices send `action.keepInput: true` and omit `action.input`.
+
+| Language | How to keep the stored input on update |
+|---|---|
+| [TypeScript](typescript/README.md) | Pass `action: { workflowId, keepInput: true }` to `update`. |
+| [Python](python/README.md) | Import `KEEP_INPUT` and use it as the action's `input`. |
+| [Go](go/README.md) | Set `write.Action.Input = client.KeepScheduleInput{}`. |
+| [C#](dotnet/README.md) | Set `Input = ScheduleAction.KeepInput` on the action. |
+| [Java](java/README.md) | Build the action with `ScheduleWrite.Action.keepingInput(workflowId)`. |
+| [Rust](rust/README.md) | Call `update_keeping_input` with `json!(null)` in the input slot. Only the named method selects retention. |
+
+On `REVISION_CONFLICT`, read the latest schedule before reapplying the edit.
+If an older server rejects retention, upgrade the server first. An explicit empty
+object replaces the input. Avoid using null or an omitted field to mean retention.
 
 ## Shared SDK behavior and limits
 

@@ -125,6 +125,15 @@ An enumerated value in an answer (`Outcome`, `State`, `Kind`, an item `Reason`..
 this SDK does not know is never an error. Every typed answer keeps the JSON object it was read from in `Raw`. An
 instant or a string the server sent as null is the zero value; a number that can be null is a pointer.
 
+To change a schedule while keeping its stored input, set `write.Action.Input = client.KeepScheduleInput{}`
+and call `c.Schedules.Update(ctx, nsID, schedule.ScheduleID, write, schedule.Revision)`.
+Supply the same workflow, version selection and nominal time field. The server checks the revision
+and reuses the stored input. A nil input or an empty map replaces the input with `{}`.
+Creation rejects the marker. When decoding a schedule action with `encoding/json`,
+the SDK preserves the marker and reads numbers in replacement input as `json.Number`
+to avoid rounding large integers. Code that inspects decoded numbers should use
+`json.Number` instead of assuming `float64`.
+
 A schedule's action may name a business-id prefix: every run it starts gets the business id `<prefix>-<nominal time>`.
 The prefix is customer text and is sent as given (a `*string`: nil sends none of the three fields, a pointer to the
 empty string sends the empty string, and the server judges it); the two policies are optional and use the types of

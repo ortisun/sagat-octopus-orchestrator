@@ -285,6 +285,19 @@ class OperationsTest {
 
     // ----------------------------------------------------------------------------------------- schedules
 
+    @Test
+    void keepingInputIsAnUpdateOnlyInstruction() {
+        ScheduleWrite write = ScheduleWrite.of("nightly", ScheduleWrite.Spec.create().cron("0 9 * * *"),
+                ScheduleWrite.Action.keepingInput(WF).businessIdPrefix("orders"));
+        server.prepare((req, reply) -> reply.send(200, schedule()));
+        Schedules schedules = client().schedules();
+        assertThrows(SagatException.class, () -> schedules.create(NS, write, null));
+        schedules.update(NS, SCHEDULE, write, 2, key("update-key-001"));
+        JsonNode sent = only().body();
+        assertEquals(2, sent.path("expectedRevision").asInt());
+        assertEquals(j("{'workflowId':'" + WF + "','keepInput':true,'businessIdPrefix':'orders'}"), sent.get("action").toString());
+    }
+
     private static ScheduleWrite nightly() {
         return ScheduleWrite.of("nightly",
                         ScheduleWrite.Spec.create()

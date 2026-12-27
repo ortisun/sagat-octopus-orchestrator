@@ -1,6 +1,6 @@
 # SDK surface and shared conformance scenarios — feature 018 (DRAFT)
 
-The five official SDKs (TypeScript, Go, Python, C#, Java) expose the same operations with the same
+The six official SDKs (TypeScript, Go, Python, C#, Java and Rust) expose the same operations with the same
 semantics (ADR-0007, ADR-0015, `sdks/SPEC.md` §3). No worker-side change exists: every scenario is a
 client scenario run against the real engine by the existing `sdk_conformance` target
 (`tests/contract/sdk-conformance`). Scenario files go to
@@ -29,6 +29,10 @@ client scenario run against the real engine by the existing `sdk_conformance` ta
 
 Rules shared with `sdks/SPEC.md` §3:
 
+- For `scheduleUpdate`, an action with `keepInput: true` and no `input` exercises the
+  SDK retention path. No other value means retention. Never fall back to `{}` if the
+  server refuses the request. A create still supplies an input object.
+
 - Keys: the SDK accepts or generates one `Idempotency-Key` per call and keeps it with the exact body
   across retries; `updateKey` is the caller's and required.
 - `startDelay` given as a duration is converted to integer milliseconds once, before the first
@@ -41,13 +45,14 @@ Rules shared with `sdks/SPEC.md` §3:
 
 ## Scenarios
 
-Nine scenario files, built from the table above and blessed from the TypeScript SDK after every observation was read
+Ten scenario files, built from the table above and blessed from the TypeScript SDK after every observation was read
 against the REST contract; the other five languages hold their output equal to the same goldens. (The draft listed
 `errors-018.json`; every `details.reason` reachable from a client is instead asserted in the scenario of the operation
 that raises it, so the reason and the call stay together.)
 
 | File | Covers | Assertions (normalized; identical across the SDKs) |
 | --- | --- | --- |
+| `schedules-keep-input.json` | Explicit retention on update, stale revision, destination change and explicit clearing | The same digest after an edit, conflicts without a change, a different digest after clearing |
 | `schedules-crud.json` | create with a calendar, a cron string and an interval (bounded to January 2099, so the next times do not depend on the day it runs), describe, update with a stale and a current revision, list with filters and pages, duplicate name, invalid spec, unknown zone, never fires, too frequent, delete with a stale and a current revision, the name freed, another tenant, a viewer | revisions, `REVISION_CONFLICT`, the next nominal times as epoch milliseconds, `SCHEDULE_*` reasons, 403 and 404 |
 | `schedules-operate.json` | pause and resume with a note, trigger while paused, replay of a trigger with the same key, the same key with another body, a backfill of two whole UTC hours of an hourly cron, a second backfill of the same range, a future range, then the run the trigger started and the run a backfill started read back (G2057) | action records (kind, origin, outcome, `backfillId`, run started or not), `remainingActions` unchanged by a trigger, backfill counts (`STARTED` 2, then `ALREADY_ACTED` 2), `BACKFILL_RANGE_INVALID`, and on each of the two runs `schedule {scheduleId, nominalTime (an instant), kind TRIGGERED or BACKFILL, revision 1}` |
 | `schedules-overlap.json` | `SKIP`, `BUFFER_ONE` (buffered, then buffer full), `ALLOW_ALL`, an unknown policy, with a run the harness leaves open; every action is a trigger, so no outcome depends on the clock | outcome per action, counters, `bufferedCount` |

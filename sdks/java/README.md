@@ -123,6 +123,9 @@ try (SagatClient client = SagatClient.create(config)) {
   (1 to 128 printable ASCII characters), and refuses a missing or invalid one before anything is sent.
 - A start delay is a `java.time.Duration`, turned **once** into whole milliseconds (truncated toward zero) before the first
   attempt and sent as `startDelayMs`; the range (1 ms to 366 days) is the server's to judge (`START_DELAY_INVALID`).
+- For `update`, use `ScheduleWrite.Action.keepingInput(workflowId)` to keep the stored input at the expected revision.
+  Match the workflow, version selection and nominal time field. Creation requires replacement input.
+  Use `ScheduleWrite.Action.of(workflowId, Map.of())` to clear the input on update.
 - The action of a schedule may name a business-id prefix (`ScheduleWrite.Action.businessIdPrefix`, with the optional
   `businessIdConflictPolicy` and `businessIdReusePolicy`, strings like those of `start`): every run it starts gets the
   identifier `<prefix>-<nominal time>`. The prefix is customer text, **sent as given** (no trimming, no case folding, no

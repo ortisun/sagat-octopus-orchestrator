@@ -50,6 +50,7 @@ from .errors import (
 )
 from .iceberg import IcebergLimits, IcebergMapping, IcebergRecords, IcebergTable
 from .operations import (
+    KEEP_INPUT,
     BatchCounts,
     BatchFilter,
     BatchItem,
@@ -142,6 +143,7 @@ __version__ = SDK_VERSION
 __all__ = [
     "DEFAULT_RETRY",
     "ERROR_CODES",
+    "KEEP_INPUT",
     "LANGUAGE",
     "PROTOCOL_VERSION",
     "SDK_VERSION",

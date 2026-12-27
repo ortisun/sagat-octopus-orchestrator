@@ -341,6 +341,7 @@ SAGAT_SDK_SCENARIO=chain-state-final-success cargo test -p sagat-tests --test sd
 SAGAT_SDK_SCENARIO=chain-commands cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 
 # feature 018 (docs/specs/018-schedules-bulk-operations/contracts/sdk-conformance.md)
+SAGAT_SDK_SCENARIO=schedules-keep-input cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=schedules-crud cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=schedules-operate cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=schedules-overlap cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
@@ -568,7 +569,7 @@ reference for the field names:
 | `op` | Fields | Calls |
 |---|---|---|
 | `start` (extended) | `businessId?`, `businessIdConflictPolicy?`, `businessIdReusePolicy?`, `startDelayMs?` | `start`; the Run gains `businessId` and `startDelayedUntil` when present, and `started` when the step has a `businessId` |
-| `scheduleCreate` / `scheduleUpdate` | `write` (a schedule; its `action.workflowId` is `{{workflow:<key>}}`), `schedule` and `expectedRevision` for an update, `idempotencyKey?` | `schedules.create` / `update` |
+| `scheduleCreate` / `scheduleUpdate` | `write` (a schedule; its `action.workflowId` is `{{workflow:<key>}}`), `action.keepInput: true` instead of `action.input` only on update, `schedule` and `expectedRevision` for an update, `idempotencyKey?` | `schedules.create` / `update` |
 | `scheduleGet`, `scheduleDelete`, `schedulePause`, `scheduleResume` | `schedule` (the id of the step that created it), `nextCount?`/`recentCount?`, `expectedRevision`, `note` | `schedules.get` / `delete` / `pause` / `resume` |
 | `scheduleList` | `filter?`, `limit?`, `all?` | `schedules.list` / `listAll`; the items are `{name, state, origin, revision}` and a next page is the literal `<cursor>` |
 | `scheduleTrigger`, `scheduleBackfill`, `scheduleCancelBackfill`, `scheduleBackfills`, `scheduleActions` | `schedule`, `overlap?`, `start`/`end`, `backfill` (a step id), `outcome?`, `limit?` | `schedules.trigger` / `backfill` / `cancelBackfill` / `listBackfills` / `listActions` |
@@ -837,3 +838,13 @@ No expected documents are read by the runner. Its authoring adapter is also exer
 standalone Rust unit suite against all 60 reviewed fixtures.
 Archived v0.1/v0.2 clients use their original five-language matrix explicitly; they do not have a
 Rust package. New six-language results do not rewrite historical evidence.
+
+### One saga across six SDKs
+
+Run `cargo test -p sagat-tests --test e2e_sdk_multilanguage --locked -- --ignored six_languages_share_one_saga`
+with all six toolchains and no language filter. This test uses the same runners,
+one platform and a common business identifier. Each language has its own
+request key. Python starts the run, C# signals it, Go and Java each complete
+one activity, TypeScript reads the journal and Rust handles failure and
+compensation. The test compares the original provider keys across processes
+before any normalization. A reduced language set cannot prove this property.

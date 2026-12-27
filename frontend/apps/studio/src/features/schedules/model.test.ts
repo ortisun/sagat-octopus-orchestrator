@@ -276,6 +276,15 @@ describe('the business id of what a schedule starts', () => {
 });
 
 describe('the draft that edits a schedule', () => {
+  it('changes only the interval without clearing the input of the opened revision', () => {
+    const result = draftOf(schedule({ revision: 3, spec: { intervals: [{ everyMs: 60_000 }] } }));
+    if (!('draft' in result)) throw new Error(result.cannot);
+    const body = bodyOf(requestOf({ ...result.draft, every: '2' }));
+    expect(body.spec).toMatchObject({ intervals: [{ everyMs: 120_000 }] });
+    expect(body).toMatchObject({ expectedRevision: 3, action: { keepInput: true } });
+    expect(body.action).not.toHaveProperty('input');
+  });
+
   it('shows an interval in the largest unit that divides it', () => {
     const cases: [number, string, string][] = [
       [7_200_000, '2', 'HOURS'],
@@ -297,7 +306,23 @@ describe('the draft that edits a schedule', () => {
 
   it('never fills the input, which the platform does not return, and says the schedule is paused', () => {
     const result = draftOf(schedule({ state: 'PAUSED', note: 'holiday', remainingActions: 4 }));
-    expect(result).toMatchObject({ draft: { input: '{}', paused: true, note: 'holiday', remainingActions: '4', workflowId: WORKFLOW } });
+    expect(result).toMatchObject({ draft: { input: undefined, paused: true, note: 'holiday', remainingActions: '4', workflowId: WORKFLOW } });
+  });
+
+  it('only keeps input for the same workflow, version and nominal time field', () => {
+    const result = draftOf(schedule());
+    if (!('draft' in result)) throw new Error(result.cannot);
+    const { draft } = result;
+    for (const changed of [
+      { ...draft, workflowId: '0194f5e2-7b1c-7000-8000-000000000002' },
+      { ...draft, carry: { ...draft.carry, versionPolicy: 'PINNED' as const } },
+      { ...draft, carry: { ...draft.carry, versionId: '0194f5e2-7b1c-7000-8000-0000000000bb' } },
+      { ...draft, carry: { ...draft.carry, nominalTimeField: 'scheduledAt' } },
+    ]) {
+      expect(problemOf(requestOf(changed))).toMatch(/replace.*input/i);
+    }
+    const edited = { ...draft, carry: { ...draft.carry, runTimeoutMs: 15_000 } };
+    expect(bodyOf(requestOf(edited)).action).toEqual({ workflowId: WORKFLOW, versionPolicy: 'ACTIVE', keepInput: true, runTimeoutMs: 15_000 });
   });
 
   it('refuses what the form cannot write: calendars, exclusions, several rules, none', () => {
@@ -334,14 +359,16 @@ describe('the draft that edits a schedule', () => {
     expect(body.action).toEqual({ workflowId: WORKFLOW, versionPolicy: 'PINNED', versionId, input: { k: 1 }, nominalTimeField: 'at', runTimeoutMs: 30_000 });
   });
 
-  it('writes back the schedule it was made from, apart from its input', () => {
+  it('writes back the schedule it was made from and keeps its stored input', () => {
     for (const spec of [
       { intervals: [{ everyMs: 86_400_000 }], timezone: 'UTC', jitterMs: 5, startAt: '2026-12-01T00:00:00.000Z', endAt: '2027-12-01T00:00:00.000Z' },
       { cron: ['*/5 * * * *'], timezone: 'Asia/Tokyo', jitterMs: 0 },
     ]) {
       const result = draftOf(schedule({ spec: spec }));
       if (!('draft' in result)) throw new Error(result.cannot);
-      expect(bodyOf(requestOf(result.draft)).spec).toEqual(spec);
+      const body = bodyOf(requestOf(result.draft));
+      expect(body.spec).toEqual(spec);
+      expect(body.action).toEqual({ workflowId: WORKFLOW, versionPolicy: 'ACTIVE', keepInput: true });
     }
   });
 });

@@ -169,3 +169,35 @@ func TestTheDescriptionOfAScheduleAndTheEmptyPrefixOfAScenarioFollowTheSameRules
 	play(t, c, scheduleStep(t, "scheduleCreate", `{"workflowId":"`+testWorkflow+`","input":{},"businessIdPrefix":""}`), "scheduleCreate")
 	sameJSON(t, bodies()[0], `{"name":"nightly","spec":{"cron":["0 9 * * *"]},"action":{"workflowId":"`+testWorkflow+`","input":{},"businessIdPrefix":""}}`)
 }
+
+func TestRunnerKeepsScheduleInputOnlyOnExplicitUpdate(t *testing.T) {
+	c, bodies := scheduleServer(t, map[string]any{"workflowId": testWorkflow, "inputDigest": strings.Repeat("a", 64)})
+	action := `{"workflowId":"` + testWorkflow + `","keepInput":true}`
+	play(t, c, scheduleStep(t, "scheduleUpdate", action), "scheduleUpdate")
+	sent := bodies()
+	if len(sent) != 1 {
+		t.Fatalf("got %d requests", len(sent))
+	}
+	sameJSON(t, sent[0], `{"name":"nightly","spec":{"cron":["0 9 * * *"]},"action":`+action+`,"expectedRevision":2}`)
+}
+
+func TestRunnerRejectsInvalidKeepScheduleInput(t *testing.T) {
+	c, bodies := scheduleServer(t, nil)
+	ops := &operations{client: c, config: object{"namespaceId": testNS}, results: map[string]object{"create": {"scheduleId": testSchedule}}}
+	for _, tc := range []struct{ op, fields string }{
+		{"scheduleCreate", `"keepInput":true`},
+		{"scheduleUpdate", `"keepInput":false`},
+		{"scheduleUpdate", `"keepInput":null`},
+		{"scheduleUpdate", `"keepInput":"true"`},
+		{"scheduleUpdate", `"keepInput":true,"input":null`},
+		{"scheduleUpdate", `"keepInput":true,"input":{}`},
+	} {
+		step := scheduleStep(t, tc.op, `{"workflowId":"`+testWorkflow+`",`+tc.fields+`}`)
+		if _, _, err := ops.play(context.Background(), step, tc.op, nil); err == nil {
+			t.Errorf("accepted %s with %s", tc.op, tc.fields)
+		}
+	}
+	if got := len(bodies()); got != 0 {
+		t.Fatalf("sent %d requests", got)
+	}
+}

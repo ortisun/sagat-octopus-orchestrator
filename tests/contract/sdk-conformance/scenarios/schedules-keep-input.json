@@ -1,0 +1,302 @@
+{
+  "name": "schedules-keep-input",
+  "description": "A time-only edit retains the original input. A stale edit and an attempt to move the input to another workflow fail. Only an explicit empty object clears the stored input.",
+  "server": {
+    "schedules": true
+  },
+  "workflows": {
+    "plain": {
+      "name": "schedule-plain",
+      "description": "The workflow every schedule of this scenario starts; it is never run.",
+      "program": [
+        {
+          "op": "step",
+          "id": "work",
+          "activity": "schedule.work"
+        },
+        {
+          "op": "end",
+          "id": "done"
+        }
+      ]
+    },
+    "other": {
+      "name": "schedule-other",
+      "description": "A published workflow that may not inherit the first workflow's input.",
+      "program": [
+        {
+          "op": "step",
+          "id": "work",
+          "activity": "schedule.work"
+        },
+        {
+          "op": "end",
+          "id": "done"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "id": "create",
+      "op": "scheduleCreate",
+      "idempotencyKey": "keep-create-{{unique}}",
+      "write": {
+        "name": "keep-{{unique}}",
+        "spec": {
+          "calendars": [
+            {
+              "hour": [
+                {
+                  "start": 12
+                }
+              ],
+              "minute": [
+                {
+                  "start": 15
+                }
+              ],
+              "year": [
+                {
+                  "start": 2099
+                }
+              ],
+              "month": [
+                {
+                  "start": 1
+                }
+              ],
+              "dayOfMonth": [
+                {
+                  "start": 2
+                }
+              ]
+            }
+          ],
+          "timezone": "UTC"
+        },
+        "action": {
+          "workflowId": "{{workflow:plain}}",
+          "versionPolicy": "ACTIVE",
+          "nominalTimeField": "scheduledFor",
+          "runTimeoutMs": 300000,
+          "input": {
+            "report": {
+              "region": "eu"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "edit-time",
+      "op": "scheduleUpdate",
+      "idempotencyKey": "keep-edit-time-{{unique}}",
+      "schedule": "create",
+      "expectedRevision": 1,
+      "write": {
+        "name": "keep-{{unique}}",
+        "spec": {
+          "calendars": [
+            {
+              "hour": [
+                {
+                  "start": 12
+                }
+              ],
+              "minute": [
+                {
+                  "start": 15
+                }
+              ],
+              "year": [
+                {
+                  "start": 2099
+                }
+              ],
+              "month": [
+                {
+                  "start": 1
+                }
+              ],
+              "dayOfMonth": [
+                {
+                  "start": 3
+                }
+              ]
+            }
+          ],
+          "timezone": "UTC"
+        },
+        "action": {
+          "workflowId": "{{workflow:plain}}",
+          "versionPolicy": "ACTIVE",
+          "nominalTimeField": "scheduledFor",
+          "runTimeoutMs": 300000,
+          "keepInput": true
+        }
+      }
+    },
+    {
+      "id": "stale-edit",
+      "op": "scheduleUpdate",
+      "idempotencyKey": "keep-stale-edit-{{unique}}",
+      "schedule": "create",
+      "expectedRevision": 1,
+      "write": {
+        "name": "keep-{{unique}}",
+        "spec": {
+          "calendars": [
+            {
+              "hour": [
+                {
+                  "start": 12
+                }
+              ],
+              "minute": [
+                {
+                  "start": 15
+                }
+              ],
+              "year": [
+                {
+                  "start": 2099
+                }
+              ],
+              "month": [
+                {
+                  "start": 1
+                }
+              ],
+              "dayOfMonth": [
+                {
+                  "start": 4
+                }
+              ]
+            }
+          ],
+          "timezone": "UTC"
+        },
+        "action": {
+          "workflowId": "{{workflow:plain}}",
+          "versionPolicy": "ACTIVE",
+          "nominalTimeField": "scheduledFor",
+          "runTimeoutMs": 300000,
+          "keepInput": true
+        }
+      }
+    },
+    {
+      "id": "changed-workflow",
+      "op": "scheduleUpdate",
+      "idempotencyKey": "keep-changed-workflow-{{unique}}",
+      "schedule": "create",
+      "expectedRevision": 2,
+      "write": {
+        "name": "keep-{{unique}}",
+        "spec": {
+          "calendars": [
+            {
+              "hour": [
+                {
+                  "start": 12
+                }
+              ],
+              "minute": [
+                {
+                  "start": 15
+                }
+              ],
+              "year": [
+                {
+                  "start": 2099
+                }
+              ],
+              "month": [
+                {
+                  "start": 1
+                }
+              ],
+              "dayOfMonth": [
+                {
+                  "start": 4
+                }
+              ]
+            }
+          ],
+          "timezone": "UTC"
+        },
+        "action": {
+          "workflowId": "{{workflow:other}}",
+          "versionPolicy": "ACTIVE",
+          "nominalTimeField": "scheduledFor",
+          "runTimeoutMs": 300000,
+          "keepInput": true
+        }
+      }
+    },
+    {
+      "id": "unchanged",
+      "op": "scheduleGet",
+      "schedule": "create",
+      "nextCount": 0,
+      "recentCount": 0
+    },
+    {
+      "id": "clear",
+      "op": "scheduleUpdate",
+      "idempotencyKey": "keep-clear-{{unique}}",
+      "schedule": "create",
+      "expectedRevision": 2,
+      "write": {
+        "name": "keep-{{unique}}",
+        "spec": {
+          "calendars": [
+            {
+              "hour": [
+                {
+                  "start": 12
+                }
+              ],
+              "minute": [
+                {
+                  "start": 15
+                }
+              ],
+              "year": [
+                {
+                  "start": 2099
+                }
+              ],
+              "month": [
+                {
+                  "start": 1
+                }
+              ],
+              "dayOfMonth": [
+                {
+                  "start": 3
+                }
+              ]
+            }
+          ],
+          "timezone": "UTC"
+        },
+        "action": {
+          "workflowId": "{{workflow:plain}}",
+          "versionPolicy": "ACTIVE",
+          "nominalTimeField": "scheduledFor",
+          "runTimeoutMs": 300000,
+          "input": {}
+        }
+      }
+    },
+    {
+      "id": "cleared",
+      "op": "scheduleGet",
+      "schedule": "create",
+      "nextCount": 0,
+      "recentCount": 0
+    }
+  ]
+}

@@ -11,6 +11,33 @@ summary: "How feature 018 is built, schedules and bulk run operations: the parts
 
 Status: Approved 2026-10-29 — in implementation (see `tasks.md` for what is ticked).
 
+## Retaining schedule input on update
+
+Under Requirement 018-014, `keepInput` is an update instruction. Never persist it in the target.
+After authorisation and the revision check, resolve the input only from the current schedule
+and tenant. Reject a changed workflow, version policy, pinned version or nominal time field.
+Reuse the existing payload bytes and validate them as at write time. Keep stored values out of
+errors and responses. A refusal due to the generated nominal time still identifies
+`/action/nominalTimeField` under Requirement 043-006. Other input mismatches on reuse
+return only the input root and the generic rule. The existing transaction checks the head revision under lock before
+writing the immutable revision and audit record. A concurrent update still causes a conflict.
+A client must never substitute an empty object when an older server refuses the instruction.
+
+### Typed clients
+
+Use an explicit update-only action or marker in each SDK. Keep existing calls source
+compatible. Represent retention on the wire solely by `action.keepInput: true` with no
+`action.input`. Reject retention on creation and ambiguous requests before sending.
+Keep options, revision checks, tenant scope, errors and retry keys on the existing
+request path. Never read the payload to construct the update or retry with a replacement.
+
+## Ordering recent actions
+
+For Requirement 018-013, a started run already receives its decision time from PostgreSQL.
+Read the database clock with the locked schedule's counters for decisions without a new run.
+Use that time for `decidedAt`, including the settlement of a buffered trigger. Preserve
+the nominal time, idempotency key, audit payload and paging order. Do not sort in the SDKs.
+
 ## Summary
 
 Add four capabilities on top of the existing run engine, each as a short, keyed, one-transaction
@@ -411,3 +438,21 @@ bindings, batch snapshots, pending resets); the simpler alternatives were reject
 re-deriving schedules from definitions would lose pause/backfill state, buffering signals would
 break Architecture decision 0030 decision 17, and reset by reference to the source journal would couple a run's replay
 to another run's retention.
+
+### One open execution shared by the six SDKs
+
+For Requirement 018-018 and Requirement 018-019, each client uses a distinct
+request key and the same business identifier. Python opens a saga and waits for
+a payment signal. C# signals it, Go reserves stock and Java charges the order.
+TypeScript reads both completions before Rust reports a shipping failure. Rust
+must undo the charge and the reservation in that order, with the original
+provider keys. The server must list one compensated run with the identifier
+seen by every client. Journal events separate the phases.
+
+### Responses to concurrent schedule writes
+
+Read the updated schedule with its revision on the writing connection while
+the transaction still holds the schedule lock. Decode it before committing
+and return it only when the commit succeeds. A new read after releasing the
+lock can return a later writer's values. This applies to updates, pauses
+and resumes. A missing row after a successful write is a storage error.

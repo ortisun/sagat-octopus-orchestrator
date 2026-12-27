@@ -1076,3 +1076,98 @@ print(json.dumps({"apiVersion": "sagat-octopus-orchestrator.io/v1", "kind": "Wor
 
 The run finished in 19 s (`SUCCEEDED`, 257 signals in the journal); `sagat workflow reset-points <run>` lists only the start of the run
 (a wait is not a point), and the preview and the reset of point 1 with `--reapply signals` are `RESET_REAPPLY_TOO_MANY`.
+
+## 2026-12-25 · Retained input and recent decision order
+
+This check covers Requirements 018-010, 018-013, 018-014, 018-016, 018-042 and 043-006.
+The first REST test received 422 when it asked to keep an input. The first refusal test
+revealed the stored field name. Hiding it too early also hid a failure of the generated
+nominal time. The tests now distinguish the two refusals.
+
+The first six-language run passed `schedules-crud`. For `schedules-operate` and
+`schedules-overlap`, the only difference was the order of recent actions. The trigger
+that started a run used database time. An immediate skip used the application clock.
+In `actions::successive_triggers_stay_newest_first_when_the_service_clock_lags_postgres`,
+the first row was `STARTED` before the fix. It is now `SKIPPED_OVERLAP` even with a
+deliberately slow service clock. The expected files are unchanged.
+
+Run the following in a private build directory with the repository test fixtures.
+
+```sh
+cargo test -p sagat-tests --test integration_schedules_bulk_operations --locked -- \
+  keep_input run_input::row_14 rest::a_schedule_goes_through_its_whole_life_over_http \
+  changes::of_two_revisions_from_the_same_revision_exactly_one_wins \
+  actions::successive_triggers actions::a_page waiting_reservation::
+cargo test -p sagat-tests --test fault_schedules_bulk_operations --locked -- \
+  audit_rollback::keep_input audit_rollback::a_schedule_updated_that_dies \
+  firing::a_reply_that_never_arrives firing::a_process_killed_after_any_write_of_a_start_commits \
+  firing::a_replica_with_a_stale_lease \
+  audit_rollback::a_trigger_now_that_is_skipped audit_rollback::a_time_the_pass_skips
+SAGAT_RUST_SDK_TARGET_DIR="${CARGO_TARGET_DIR:?}/sdk" \
+SAGAT_SDK_SCENARIO=schedules-crud,schedules-operate,schedules-overlap \
+  cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
+SAGAT_STUDIO_NO_SANDBOX=1 SAGAT_STUDIO_GREP="SCHEDULES" \
+  cargo test -p sagat-tests --test e2e_workflow_studio --locked -- --ignored journeys --nocapture
+(cd frontend/apps/studio && npm test -- src/features/schedules)
+```
+
+The integration filter passed 17 tests, also 17 with `SAGAT_TEST_AS_RUNTIME_ROLE=1`.
+Three more passed under the filters `actions::the_decisions actions::the_listing`.
+All seven fault tests passed. All three scenarios passed for TypeScript, Go, Python,
+C#, Java and Rust with the same binaries as the first run (`SAGAT_SDK_REUSE=1`).
+All five Chromium journeys and all 145 schedule tests in Studio passed.
+
+The worker received the original nested input with the generated time. A separate
+scheduled run kept the input digest, fired at the new time and skipped the old one.
+Killing the connection after each write in the edit left no partial revision or audit
+record. Retrying produced a single revision and audit record. The browser checked a
+conflict, reopening, a time-only edit and an explicit replacement with `{}`.
+
+The existing SDK scenarios use full replacements and separate platforms per language.
+They do not test the new REST retention option or a single run shared across languages.
+The browser filter covers schedules only.
+
+## 2026-12-26 · Keeping input from the six SDKs
+
+The previous Go runner sent an empty object in the new retention scenario. Its
+digest differed from the one recorded at creation. The updated runners all kept
+the original digest, rejected a stale revision and a workflow change, and cleared
+the input only on explicit replacement with `{}`.
+
+`SAGAT_SDK_SCENARIO=schedules-keep-input,schedules-crud,schedules-operate,schedules-overlap cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture`
+passed for TypeScript, Python, Go, C#, Java and Rust. These 24 combinations each
+use a separate platform. The tests of each SDK also passed.
+
+With `SAGAT_TEST_AS_RUNTIME_ROLE=1` and `SAGAT_SDK_SCENARIO=schedules-keep-input`
+the same target also passed for all six languages.
+
+## 2026-12-26 · One execution shared across six languages
+
+`cargo test -p sagat-tests --test e2e_sdk_multilanguage --locked -- --ignored six_languages_share_one_saga`
+passed with the default database role and with `SAGAT_TEST_AS_RUNTIME_ROLE=1`.
+Giving TypeScript a different business identifier first failed the creation
+assertion. With a common identifier only Python created a run. C# signalled it,
+Go reserved and Java charged. TypeScript read those completions. Rust reported
+the failure and compensated both effects in reverse order using the original keys.
+The server listed one run in state `COMPENSATED`. The providers are fixture
+activities. This test does not measure external side effects or throughput.
+
+## 2026-12-26 · A write returns its own schedule
+
+Two writers used separate connections as the runtime role. A barrier held the
+first connection at release until the other writer committed. Before the fix,
+`edit_response_precedes_a_concurrent_revision` returned revision 3 instead of 2.
+`pause_response_precedes_a_concurrent_revision` returned revision 2 instead of 1.
+Both passed after the response was read under the schedule lock.
+
+`SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test -p sagat-tests --test integration_schedules_bulk_operations --locked -- changes:: rest::keep_input rest::pausing_and_resuming rest::a_schedule_goes_through_its_whole_life_over_http rest::a_schedule_is_invisible_outside_its_namespace_and_its_tenant`
+passed all 16 selected tests. This checks the response, tenant isolation,
+retention and the existing conflict rules. It does not measure lock duration.
+
+`SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test -p sagat-tests --test fault_schedules_bulk_operations --locked -- audit_rollback::a_schedule_updated audit_rollback::keep_input audit_rollback::a_schedule_paused audit_rollback::a_schedule_resumed`
+passed all four cases. Interrupting the transaction at each write left no
+partial change. Retrying committed one change and one audit record.
+
+With the runtime role, `cargo test -p sagat-tests --test contract_schedules_bulk_operations --locked every_schedule_operation_conforms`
+passed against the live HTTP API. All 24 combinations of the four schedule
+scenarios and six languages above also passed again with this role.

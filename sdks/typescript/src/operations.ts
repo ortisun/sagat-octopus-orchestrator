@@ -119,6 +119,7 @@ export interface ScheduleAction {
   versionId?: string;
   /** The input of every run, at most 64 KiB. It is never returned: only its digest is. */
   input: Record<string, unknown>;
+  keepInput?: never;
   nominalTimeField?: string;
   runTimeoutMs?: number;
   /**
@@ -145,6 +146,11 @@ export interface ScheduleWrite {
   note?: string;
   remainingActions?: number;
 }
+
+/** Keep the input of the expected revision or send a complete replacement. */
+export type ScheduleUpdate = Omit<ScheduleWrite, 'action'> & {
+  action: ScheduleAction | (Omit<ScheduleAction, 'input' | 'keepInput'> & { keepInput: true; input?: never });
+};
 
 export interface Schedule {
   scheduleId: string;
@@ -325,7 +331,7 @@ function toBackfill(value: unknown): ScheduleBackfill {
 const BUSINESS_ID_KEYS = ['businessIdPrefix', 'businessIdConflictPolicy', 'businessIdReusePolicy'] as const;
 
 /** The write of a schedule on the wire: the instants of the spec are sent as `Z` instants. */
-function scheduleBody(write: ScheduleWrite): Record<string, unknown> {
+function scheduleBody(write: ScheduleUpdate, update = false): Record<string, unknown> {
   if (write === null || typeof write !== 'object') throw invalid('a schedule is an object');
   const spec: Record<string, unknown> = { ...write.spec };
   if (write.spec?.startAt !== undefined) spec['startAt'] = when(write.spec.startAt, 'startAt');
@@ -334,6 +340,11 @@ function scheduleBody(write: ScheduleWrite): Record<string, unknown> {
   if (write.action !== null && typeof write.action === 'object') {
     // Absent is absent: neither null nor an empty key. The prefix itself (even the empty string) goes as the caller gave it.
     const action: Record<string, unknown> = { ...write.action };
+    if ('keepInput' in action) {
+      if (!update || action['keepInput'] !== true || 'input' in action) {
+        throw invalid('keepInput must be true and is only allowed on an update without input');
+      }
+    }
     for (const name of BUSINESS_ID_KEYS) if (action[name] === undefined || action[name] === null) delete action[name];
     body['action'] = action;
   }
@@ -390,10 +401,10 @@ export class Schedules {
   }
 
   /** Replaces the spec, the policies and the action as a new revision; a stale `expectedRevision` is `REVISION_CONFLICT`. */
-  async update(namespaceId: string, scheduleId: string, write: ScheduleWrite, expectedRevision: number, options: MutationOptions = {}): Promise<Schedule> {
+  async update(namespaceId: string, scheduleId: string, write: ScheduleUpdate, expectedRevision: number, options: MutationOptions = {}): Promise<Schedule> {
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) throw invalid('expectedRevision is a positive integer');
     const response = await this.http.request({
-      method: 'PUT', path: this.path(namespaceId, scheduleId), body: { ...scheduleBody(write), expectedRevision },
+      method: 'PUT', path: this.path(namespaceId, scheduleId), body: { ...scheduleBody(write, true), expectedRevision },
       idempotencyKey: key(options.idempotencyKey), traceparent: trace(options.traceparent), signal: options.signal, safeToRepeat: true,
     });
     return toSchedule(response.body);
