@@ -66,6 +66,7 @@ mod step_logs;
 mod telemetry;
 mod trigger_schedules;
 mod versioning;
+mod wake;
 mod workers;
 
 pub use approval_progress::PgApprovalProgressStore;
