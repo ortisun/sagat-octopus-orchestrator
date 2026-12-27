@@ -2,6 +2,7 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
 mod broker;
+mod latency;
 #[path = "../../support/mod.rs"]
 mod support;
 

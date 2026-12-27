@@ -577,6 +577,29 @@ its journal has one completion and the run replays. The unconfigured
 measurement and paired gate keep the chain of three. Record the number
 of activities to distinguish the two populations.
 
+### Measuring the wake in Task 052-9
+
+Use two application instances with separate connection pools and registries in the same test
+process. Start each chain by HTTP on the first instance. Register one gRPC stream per activity
+on the second. Only the first release crosses NATS. Subsequent releases can wake a stream
+in the instance that acknowledged the preceding step. Start the measurement after all three
+streams have polled an empty queue. Use the same broker and arrival schedule with the wake off.
+
+Set `SAGAT_PERF_WAKE_MAX_RATE` to the measured sustained rate in runs per second and
+`SAGAT_PERF_WAKE_JSON` to a new absolute file name. Run the command once with `SAGAT_WAKE=false`
+and again with `SAGAT_WAKE=true` using a fresh file each time.
+
+```sh
+cargo test --locked -p sagat-tests --test integration_hot_path_wake -- --ignored --exact latency::measure_wake_latency
+```
+
+Offer one tenth of that rate for 600 seconds. A shorter `SAGAT_PERF_WAKE_SECONDS` checks
+the fixture only. Match each release with its lease in the same run and node. Report
+the median, the nearest-rank 99th percentile and the samples in microseconds for first
+and subsequent steps separately. A missing lease, duplicate completion, negative interval
+or unfinished chain invalidates the run. Report generator lateness and drain time separately.
+An isolated standard runner and five repetitions per configuration are still required.
+
 ### Manual calibration for Task 052-8
 
 `throughput-pilot.yml` runs on manual dispatch from `develop` with read-only

@@ -20,7 +20,7 @@ fn signed(issuer: &KeyPair, subject: &KeyPair, permissions: Value) -> String {
     format!("{body}.{}", URL_SAFE_NO_PAD.encode(signature))
 }
 
-fn credentials(account: &KeyPair, subscribe: bool) -> String {
+pub(super) fn credentials(account: &KeyPair, subscribe: bool) -> String {
     let user = KeyPair::new_user();
     let allow = json!({"allow":[WAKE_SUBJECT_FILTER]});
     let sub = if subscribe {
@@ -41,8 +41,7 @@ fn credentials(account: &KeyPair, subscribe: bool) -> String {
     )
 }
 
-#[tokio::test]
-async fn broker_limits_wake_bytes_and_the_receiver_disconnects_under_flood() {
+pub(super) async fn isolated_account() -> (support::nats::TestNats, KeyPair) {
     let operator = KeyPair::new_operator();
     let account = KeyPair::new_account();
     let root = signed(&operator, &operator, json!({"type":"operator","version":2}));
@@ -59,6 +58,12 @@ async fn broker_limits_wake_bytes_and_the_receiver_disconnects_under_flood() {
         account.public_key()
     );
     let broker = support::nats::with_account(config.into_bytes()).await;
+    (broker, account)
+}
+
+#[tokio::test]
+async fn broker_limits_wake_bytes_and_the_receiver_disconnects_under_flood() {
+    let (broker, account) = isolated_account().await;
     let dir = tempfile::tempdir().expect("private directory");
     let file = dir.path().join("engine.creds");
     std::fs::write(&file, credentials(&account, true)).expect("write engine credentials");
