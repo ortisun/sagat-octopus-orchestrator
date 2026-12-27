@@ -30,6 +30,8 @@ Usage:
     python3 scripts/check-migration-order.py --head HEAD --base HEAD^1   # CI, on the merge commit of a pull request
 """
 import argparse
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -278,10 +280,42 @@ def last_release_tag(head):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
+def check_inventory(text, revision, head, hotfixes):
+    """Compare an ordered, read-only SQLx export without echoing untrusted input."""
+    try:
+        inventory = json.loads(text)
+    except (ValueError, RecursionError):
+        return ["database inventory: invalid JSON"]
+    if not isinstance(inventory, dict) or set(inventory) != {"total", "rows"}:
+        return ["database inventory: expected total and rows"]
+    rows = inventory["rows"]
+    if (not isinstance(rows, list) or not rows or type(inventory["total"]) is not int
+            or inventory["total"] != len(rows)):
+        return ["database inventory: empty or inconsistent row count"]
+    applied = {}
+    previous = 0
+    for index, row in enumerate(rows, 1):
+        if not isinstance(row, list) or len(row) != 3:
+            return [f"database inventory: invalid row {index}"]
+        version, success, checksum = row
+        if type(version) is not int or version <= previous or version not in head:
+            return [f"database inventory: unknown, duplicate or unordered version at row {index}"]
+        if success is not True:
+            return [f"database inventory: unsuccessful migration {version}"]
+        migration = head[version]
+        sql = text_at(revision, f"{DIRECTORY}/{version}_{migration.name}.up.sql")
+        if checksum != hashlib.sha384(sql.encode("utf-8")).hexdigest():
+            return [f"database inventory: checksum differs for migration {version}"]
+        applied[version] = migration
+        previous = version
+    return compare(applied, head, "the database", hotfixes)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--head", default=WORKTREE, help="the commit to check (default: the working tree)")
     parser.add_argument("--base", help="the base of a pull request: the newest commit of the branch it merges into")
+    parser.add_argument("--applied", type=Path, help="read a database inventory as described in the control plane runbook")
     parser.add_argument("--release", help="the release tag to compare with (default: the last v* tag of the head)")
     parser.add_argument(
         "--hotfix-release",
@@ -315,6 +349,15 @@ def main(argv=None):
         migrations, _ = parse(files_at(reference))
         errors.extend(compare(migrations, head, reference, hotfixes))
 
+    if arguments.applied and not errors:
+        try:
+            inventory = arguments.applied.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            errors.append("database inventory: cannot read a UTF-8 export")
+        else:
+            errors.extend(check_inventory(inventory, arguments.head, head, hotfixes))
+            if not errors:
+                print(f"database inventory: {json.loads(inventory)['total']} applied migrations match")
     for error in errors:
         print(error)
     if errors:

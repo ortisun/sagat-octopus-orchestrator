@@ -93,6 +93,28 @@ control-plane serve              # runtime role
   (default 30). Set the orchestrator's termination grace period higher than that.
 - **Rollback of a migration:** each migration has a `.down.sql`; see below.
 
+### Check an existing database before an upgrade
+
+Use a connection that already has read access to the migration table.
+The runtime role has no such access. For each destination, export only
+the version, success flag and SQLx checksum in version order.
+
+```bash
+inventory="$(mktemp)"
+psql -XAtq -v ON_ERROR_STOP=1 -c "
+  SELECT json_build_object('total', count(*), 'rows',
+    json_agg(json_build_array(version, success, encode(checksum, 'hex')) ORDER BY version))
+  FROM _sqlx_migrations" > "$inventory" &&
+python3 scripts/check-migration-order.py --head HEAD --applied "$inventory"
+```
+
+The checker reports how many applied migrations match the selected commit.
+It accepts pending newer versions and checks gaps against the hotfix rules.
+An empty or incomplete inventory, an unknown version, a failed migration or
+a checksum mismatch stops the check. Verify the destination and compare
+its release with the selected commit before attempting an upgrade.
+The export alone cannot prove that the schema or the data are intact.
+
 ### Rolling a migration back
 
 1. Stop every process, and take a backup (section 6).

@@ -1,5 +1,8 @@
 """The migration order check reads file names and blob ids only: no database, no build."""
 import importlib.util
+import hashlib
+import json
+from unittest.mock import patch
 from pathlib import Path
 import re
 import unittest
@@ -54,6 +57,37 @@ class Tree(unittest.TestCase):
                 _, errors = MODULE.parse({**tree(), name: "x"})
                 self.assertEqual(len(errors), 1)
                 self.assertIn("not a migration file", errors[0])
+
+
+class DatabaseInventory(unittest.TestCase):
+    def setUp(self):
+        self.head = parsed((20261008000000, "identity"), (20261009000000, "definitions"))
+        self.rows = [[v, True, hashlib.sha384(b"SELECT 1;\r\n").hexdigest()] for v in self.head]
+
+    def check_rows(self, rows, total=None, hotfixes=None):
+        value = json.dumps({"total": len(rows) if total is None else total, "rows": rows})
+        with patch.object(MODULE, "text_at", return_value="SELECT 1;\r\n"):
+            return MODULE.check_inventory(value, MODULE.WORKTREE, self.head, hotfixes)
+
+    def test_current_and_upgradeable_are_accepted(self):
+        self.assertEqual(self.check_rows(self.rows), [])
+        self.assertEqual(self.check_rows(self.rows[:1]), [])
+
+    def test_a_proved_hotfix_can_fill_a_gap(self):
+        self.assertTrue(self.check_rows(self.rows[1:]))
+        self.assertEqual(self.check_rows(self.rows[1:], hotfixes={self.rows[0][0]: {self.rows[0][0]}}), [])
+
+    def test_invalid_inventories_are_refused_without_printing_the_input(self):
+        first, second = self.rows
+        for rows in [[], [first, first], [second, first], [[first[0], False, first[2]]],
+                     [[first[0], True, "0" * 96]], [[first[0], 1, first[2]]],
+                     [[20261220000000, True, first[2]]], [["private-value"]], [None]]:
+            with self.subTest(rows=rows):
+                errors = self.check_rows(rows)
+                self.assertTrue(errors)
+                self.assertNotIn("private-value", str(errors))
+        self.assertTrue(self.check_rows(self.rows, total=3))
+        self.assertTrue(MODULE.check_inventory("{", MODULE.WORKTREE, self.head, {}))
 
 
 class Order(unittest.TestCase):
