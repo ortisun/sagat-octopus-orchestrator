@@ -1010,8 +1010,10 @@ identifier or a resource identifier can never move a request to another route. F
 action (a picker that suggests the known actions, without `access.denied.cross_tenant`, which `GET /audit` never
 returns, and accepts any text), resource type and id, actor, from and to. The table shows time, actor, action,
 resource and reason; a record view adds the trace link (the existing `TraceLink`). A resource link is made for the
-types that have a page (run, workflow, schedule, script, connection, namespace). The download reads pages until 10,000
-records or the end and saves JSON lines, saying which. The known actions are in `frontend/apps/studio/src/api/audit-actions.json`, which the picker imports (Decision
+types that have a page (run, workflow, schedule, script, connection, namespace). The record does not identify a namespace.
+The reader chooses one before following a scoped link. Connection and namespace links lead to the lists.
+The download saves complete JSON lines and reports whether it reached the end or a bound of 10,000 records,
+250 pages or 32 MiB. The known actions are in `frontend/apps/studio/src/api/audit-actions.json`, which the picker imports (Decision
 050-006). `crates/domain/src/audit.rs` builds `AuditAction`, its codes and `AuditAction::ALL` from one table with a
 macro, as `crates/domain/src/database/failure.rs` does with `failures!`, so a variant cannot exist outside `ALL`. The
 contract test `the_known_audit_actions_equal_the_domain_actions` in `contract_rest_workflow_studio` compares the JSON
@@ -1321,17 +1323,20 @@ primitive goes in a new file of `src/ui/`.
   `a_lost_permission_clears_the_inbox`.
   Verification: `(cd frontend/apps/studio && npm test -- inbox)`.
   Refs: Requirement 050-012
-- [ ] Task 050-11 Server builder: `AuditAction` and `AuditAction::ALL` built from one table (`crates/domain/src/audit.rs`);
+- [x] Task 050-11 Server builder: `AuditAction` and `AuditAction::ALL` built from one table (`crates/domain/src/audit.rs`);
   `the_known_audit_actions_equal_the_domain_actions` in `contract_rest_workflow_studio`.
   Verification: `cargo test -p sagat-domain audit`;
   `cargo test -p sagat-tests --test contract_rest_workflow_studio audit`.
   Refs: Requirement 050-013
-- [ ] Task 050-18 Studio builder, after Task 050-11: the audit page (`src/features/audit/`).
+  Evidence in `b559f7de8`. The domain audit suite passed 12 cases. The contract test compared 128 unique codes.
+- [x] Task 050-18 Studio builder, after Task 050-11: the audit page (`src/features/audit/`).
   Red tests (`src/features/audit/AuditPage.test.tsx`): `the_filters_never_reach_the_address`,
   `a_path_segment_of_dot_or_dot_dot_is_refused` (`src/api/client.test.ts`), `the_download_stops_at_ten_thousand_and_says_so`,
   `the_page_is_absent_without_audit_read`, `the_picker_suggests_the_known_actions_and_accepts_any_text`.
   Verification: `(cd frontend/apps/studio && npm test -- audit)`.
   Refs: Requirement 050-013
+  Evidence in `caf2f5e51`. The tests cover the filters, permissions, resource links, action list,
+  pagination, rate limits, cancellation and download bounds. The Studio suite passed 1,625 tests.
 - [ ] Task 050-12 Studio builder, after Task 050-5: the versions page, the settings page, the events page, Go and Java
   marked built in `languages.ts` with a Go and a Java sample in `SAMPLE_SOURCE` (taken from `runners/go/README.md` and
   the Java runner's), the command palette.
