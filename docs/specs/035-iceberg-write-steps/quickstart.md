@@ -46,8 +46,8 @@ Automated: `cargo test -p sagat-tests --test integration_iceberg_writes connecti
 2. Publish `examples/iceberg/orders-append.workflow.json`: a script step writes 10,000 records to a
    Parquet blob; an `icebergWrite` step appends them.
 3. Run it; the receipt shows `COMMITTED`, `rowsAdded: "10000"`, a snapshot id and the effect key.
-4. Read the table with the independent reader (iceberg-rust 0.10.1, a test-only dependency of
-   `tests/`): exactly 10,000 rows; the snapshot summary holds `sagat.effect-key`.
+4. Read the table with the independent reader (iceberg-rust 0.11.0, a test-only dependency of
+   `tests/`). Check that it contains exactly 10,000 rows and that the snapshot summary holds `sagat.effect-key`.
 5. Fault run: `cargo test -p sagat-tests --test fault_iceberg_writes` kills the host or the runner
    before the commit request, after it and before the response, and after the response before
    `CompleteStep`, plus a stale lease racing its successor (held with a barrier, never a sleep). Every
