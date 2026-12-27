@@ -131,6 +131,7 @@ use crate::event_codec::{decode, encode};
 use crate::identity::{PgIdentityStore, col, corrupt, insert_audit, store_error};
 use crate::quotas::ensure_room_for_run;
 use crate::signals::{Signal, of_event};
+use crate::wake::{WakeBatch, WakeSinkSlot};
 
 /// PostgreSQL-backed run store.
 #[derive(Debug, Clone)]
@@ -146,6 +147,7 @@ pub struct PgRunStore {
     verify_skipped_loads: bool,
     /// The deployment's `lake.enabled` (feature 035): whether a run may carry an Iceberg write. Off unless set.
     pub(crate) lake_enabled: bool,
+    pub(crate) wake_sink: WakeSinkSlot,
     /// Design 041's spike only: the hook a report transaction runs before its commit.
     #[cfg(feature = "perf-spike")]
     report_hook: crate::report_hook::HookSlot,
@@ -163,6 +165,7 @@ impl PgRunStore {
             scoped_worker_protocol: false,
             verify_skipped_loads: false,
             lake_enabled: false,
+            wake_sink: WakeSinkSlot::default(),
             #[cfg(feature = "perf-spike")]
             report_hook: crate::report_hook::HookSlot::default(),
         }
@@ -190,6 +193,20 @@ impl PgRunStore {
     pub const fn with_lake_enabled(mut self, enabled: bool) -> Self {
         self.lake_enabled = enabled;
         self
+    }
+
+    /// Delivers best-effort ready hints only after the transaction that created the work commits.
+    #[must_use]
+    pub fn with_wake_sink(
+        mut self,
+        sink: Arc<dyn sagat_application::worker::wake::WakeSink>,
+    ) -> Self {
+        self.wake_sink = WakeSinkSlot::of(sink);
+        self
+    }
+
+    pub(crate) const fn wake_enabled(&self) -> bool {
+        self.wake_sink.is_some()
     }
 
     /// When the compensations of a provider operation stop being leased (FR-003-003).
@@ -464,6 +481,7 @@ impl PgRunStore {
             event_wait_read_states,
             breaker: self.breaker,
             lake_enabled: self.lake_enabled,
+            wakes: WakeBatch::new(self.wake_sink.clone()),
             script_retention: BTreeMap::new(),
             signals: Vec::new(),
             chain_lock,
@@ -893,6 +911,7 @@ impl PathExecutionStore for PgRunStore {
             snapshot,
             now,
             self.breaker,
+            self.wake_sink.clone(),
         )))
     }
 
@@ -933,6 +952,7 @@ impl PathExecutionStore for PgRunStore {
             snapshot,
             now,
             self.breaker,
+            self.wake_sink.clone(),
         )))
     }
 }
@@ -953,6 +973,7 @@ pub struct PgPathExecutionTx {
     event_wait_read_states: BTreeMap<ExecutionInstanceId, EventWaitReadState>,
     signals: Vec<Signal>,
     script_retention: BTreeMap<ExecutionInstanceId, ScriptRetentionPins>,
+    wakes: WakeBatch,
 }
 
 impl PgPathExecutionTx {
@@ -961,6 +982,7 @@ impl PgPathExecutionTx {
         snapshot: PathExecutionSnapshot,
         now: OffsetDateTime,
         breaker: BreakerPolicy,
+        wake_sink: WakeSinkSlot,
     ) -> Self {
         let persisted = snapshot.state.global().version();
         let stored = snapshot
@@ -1017,6 +1039,7 @@ impl PgPathExecutionTx {
             event_wait_read_states,
             signals: Vec::new(),
             script_retention: BTreeMap::new(),
+            wakes: WakeBatch::new(wake_sink),
         }
     }
 }
@@ -1538,6 +1561,7 @@ impl RunStore for PgRunStore {
                     stored: BTreeSet::new(),
                     breaker: self.breaker,
                     lake_enabled: self.lake_enabled,
+                    wakes: WakeBatch::new(self.wake_sink.clone()),
                     script_retention: BTreeMap::new(),
                     signals: Vec::new(),
                     chain_lock: None,
@@ -3868,6 +3892,7 @@ pub struct PgRunTx {
     breaker: BreakerPolicy,
     /// The store's `lake.enabled`, for the admission of a claim.
     lake_enabled: bool,
+    wakes: WakeBatch,
     /// Pins selected under the retention-policy fence before a lease is granted. `persist` adds
     /// them to the matching immutable `step.leased` detail in this transaction.
     script_retention: BTreeMap<NodeId, ScriptRetentionPins>,
@@ -5709,6 +5734,7 @@ impl RunTx for PgRunTx {
             }
         }
         self.tx.commit().await.map_err(store_error)?;
+        self.wakes.committed();
         #[cfg(feature = "perf-spike")]
         if let Some((hook, xid, sent)) = timed {
             hook.on_committed(xid, sent, crate::report_hook::now_us());
@@ -6604,12 +6630,14 @@ impl PgRunTx {
             "namespaceId": self.info.namespace_id.to_string(),
             "runId": self.info.run_id.to_string(),
             "node": node.as_str(),
-            "activity": activity,
+            "activity": &activity,
             "traceId": self.info.trace_id,
         }))
         .execute(&mut *self.tx)
         .await
         .map_err(store_error)?;
+        self.wakes
+            .record(self.info.tenant_id, self.info.namespace_id, &activity);
         Ok(())
     }
 
@@ -6661,12 +6689,14 @@ impl PgRunTx {
             "runId": self.info.run_id.to_string(),
             "node": instance.node().as_str(),
             "instancePath": path,
-            "activity": activity,
+            "activity": &activity,
             "traceId": self.info.trace_id,
         }))
         .execute(&mut *self.tx)
         .await
         .map_err(store_error)?;
+        self.wakes
+            .record(self.info.tenant_id, self.info.namespace_id, &activity);
         Ok(())
     }
 

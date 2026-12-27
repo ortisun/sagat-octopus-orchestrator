@@ -370,6 +370,7 @@ impl PathExecutionTx for PgPathExecutionTx {
             });
         }
         self.tx.commit().await.map_err(store_error)?;
+        self.wakes.committed();
         for signal in self.signals {
             signal.emit();
         }
@@ -1381,6 +1382,11 @@ impl PgPathExecutionTx {
         .execute(&mut *self.tx)
         .await
         .map_err(store_error)?;
+        self.wakes.record(
+            self.snapshot.info.tenant_id,
+            self.snapshot.info.namespace_id,
+            activity.as_str(),
+        );
         Ok(())
     }
 
