@@ -117,6 +117,11 @@ The export alone cannot prove that the schema or the data are intact.
 
 ### Rolling a migration back
 
+The rollback of `20270220000000` refuses while a script test retains a draft revision.
+The rollback of `20270219000000` refuses while security audit records exist.
+Both report SQLSTATE `55000`. Preserve those records and rehearse recovery from the
+pre-upgrade backup on an isolated database before choosing a rollback.
+
 1. Stop every process, and take a backup (section 6).
 2. Thirty seconds after the last process stopped, remove as the database owner the registrations that killed processes
    left behind. Only a clean stop removes its own, and some downs refuse while one is there. A database of 0.2.0 has no
