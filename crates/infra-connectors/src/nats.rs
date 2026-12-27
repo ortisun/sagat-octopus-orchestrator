@@ -122,6 +122,13 @@ pub(crate) fn pin(
         .ignore_discovered_servers()
         .retain_servers_order()
         .tls_client_config(tls);
+    // A custom verifier otherwise requires TLS for the entire pool. Keep the scheme of
+    // each pinned address. Both callers reject secret-bearing auth on a non-TLS address.
+    let options = if checked.iter().any(|(server, _)| !server.tls()) {
+        options.tls_optional()
+    } else {
+        options
+    };
     let mut addresses: Vec<ServerAddr> = Vec::new();
     for (server, resolved) in checked {
         for address in resolved.iter().take(ADDRESSES_PER_SERVER) {
@@ -655,6 +662,43 @@ mod tests {
                 result.map(|r| r.map(|_| ()))
             ),
         }
+    }
+
+    #[tokio::test]
+    async fn a_tls_address_rejects_a_plain_server_before_sending_connect() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (options, addresses) = pin(
+            ConnectOptions::new(),
+            &[(
+                server("tls://broker.example.com:4222"),
+                vec![listener.local_addr().unwrap()],
+            )],
+        )
+        .unwrap();
+        let serving = async {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            socket
+                .write_all(b"INFO {\"server_id\":\"plain\",\"proto\":1}\r\n")
+                .await
+                .unwrap();
+            let mut bytes = Vec::new();
+            socket.read_to_end(&mut bytes).await.unwrap();
+            assert!(
+                bytes.is_empty(),
+                "client sent data over a plaintext connection"
+            );
+        };
+        let connecting = async {
+            let result = options.connect(addresses).await;
+            assert!(
+                matches!(result, Err(error) if error.kind() == async_nats::ConnectErrorKind::Tls)
+            );
+        };
+        tokio::time::timeout(Duration::from_secs(10), async {
+            tokio::join!(serving, connecting);
+        })
+        .await
+        .unwrap();
     }
 
     #[tokio::test]

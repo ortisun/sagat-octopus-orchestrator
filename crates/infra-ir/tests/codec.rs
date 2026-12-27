@@ -1707,6 +1707,18 @@ fn body_locations_follow_the_document_even_when_node_ids_collide() {
 }
 
 #[test]
+fn body_locations_report_extra_returns_at_the_body() {
+    use sagat_application::definitions::problems_of;
+    let doc = body_document(json!([
+        {"id":"done","type":"return","result":"input"},
+        {"id":"other","type":"return","result":"input"}
+    ]));
+    let problems = problems_of(&parse(&doc).expect_err("two returns"));
+    assert_eq!(problems[0].code, "SCHEMA");
+    assert_eq!(problems[0].path.as_deref(), Some("/bodies/line"));
+}
+
+#[test]
 fn body_locations_report_a_missing_return_at_the_body() {
     use sagat_application::definitions::problems_of;
     let doc = body_document(json!([activity("done")]));

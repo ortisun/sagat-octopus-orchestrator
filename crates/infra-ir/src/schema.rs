@@ -273,8 +273,8 @@ pub(crate) fn issues(document: &Value, mode: Mode) -> Vec<IrIssue> {
         let path = error.instance_path().to_string();
         // Only this array's contains constraint checks the number of returns.
         if matches!(
-            error.kind(),
-            jsonschema::error::ValidationErrorKind::Contains
+            error.kind().keyword(),
+            "contains" | "minContains" | "maxContains"
         ) && let Some(body) = path.strip_suffix("/nodes")
             && body
                 .strip_prefix("/bodies/")
@@ -286,8 +286,7 @@ pub(crate) fn issues(document: &Value, mode: Mode) -> Vec<IrIssue> {
             });
             continue;
         }
-        let failed_one_of = format!("{:?}", error.kind()).starts_with("OneOf");
-        if failed_one_of
+        if error.kind().keyword() == "oneOf"
             && let Some(expected) = node_types(&path, mode)
             && let Some(node) = document.pointer(&path)
         {
