@@ -1,0 +1,219 @@
+{
+  "environment": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "memoryGb": 48,
+    "os": "Darwin 25.6.0 arm64",
+    "node": "v26.13.1",
+    "browser": "Chromium 153.0.8010.12 (headless, the one Playwright installs)",
+    "studio": "the production build (vite build, minified), served by the platform",
+    "loadAverageAtStart": [
+      18.83,
+      20.85,
+      30.35
+    ],
+    "commit": "9e1a74ed4",
+    "dirty": false,
+    "rounds": 3,
+    "floor": {
+      "openMs": 3000,
+      "medianFrameMs": 33.4,
+      "p95FrameMs": 50,
+      "rowsInDom": 100,
+      "cardsDrawnShare": 0.1,
+      "graphOpenMs": 10000,
+      "tableOpenMs": 3000,
+      "filterMs": 2000,
+      "heapMb": 512
+    }
+  },
+  "canvas1k": {
+    "nodes": 1000,
+    "rounds": [
+      {
+        "openMs": 1083,
+        "validationMs": 66,
+        "selectMs": 168,
+        "drawn": 1000,
+        "panning": {
+          "count": 261,
+          "seconds": 4.366,
+          "fps": 59.8,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 33.3,
+          "over50Ms": 0
+        },
+        "zooming": {
+          "count": 251,
+          "seconds": 4.2,
+          "fps": 59.8,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 33.3,
+          "over50Ms": 0
+        },
+        "heapMb": 93
+      },
+      {
+        "openMs": 1056,
+        "validationMs": 67,
+        "selectMs": 161,
+        "drawn": 1000,
+        "panning": {
+          "count": 262,
+          "seconds": 4.366,
+          "fps": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "maxMs": 16.8,
+          "over50Ms": 0
+        },
+        "zooming": {
+          "count": 250,
+          "seconds": 4.2,
+          "fps": 59.5,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "maxMs": 33.3,
+          "over50Ms": 0
+        },
+        "heapMb": 82
+      },
+      {
+        "openMs": 1045,
+        "validationMs": 65,
+        "selectMs": 165,
+        "drawn": 1000,
+        "panning": {
+          "count": 262,
+          "seconds": 4.367,
+          "fps": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "maxMs": 16.8,
+          "over50Ms": 0
+        },
+        "zooming": {
+          "count": 250,
+          "seconds": 4.166,
+          "fps": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 16.8,
+          "over50Ms": 0
+        },
+        "heapMb": 82
+      }
+    ]
+  },
+  "inline1k": {
+    "nodes": 1000,
+    "rounds": [
+      {
+        "createToSourceMs": 765,
+        "editMs": 262,
+        "editToSaveMs": 1755
+      },
+      {
+        "createToSourceMs": 788,
+        "editMs": 262,
+        "editToSaveMs": 1724
+      },
+      {
+        "createToSourceMs": 763,
+        "editMs": 254,
+        "editToSaveMs": 1739
+      }
+    ]
+  },
+  "run10k": {
+    "nodes": 9991,
+    "rounds": [
+      {
+        "graphOpenMs": 1329,
+        "drawn": 4,
+        "panning": {
+          "count": 244,
+          "seconds": 4.066,
+          "fps": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 16.8,
+          "over50Ms": 0
+        },
+        "graphHeap": 202,
+        "tableOpenMs": 56,
+        "maxRowsInDom": 29,
+        "lastRowIndex": 9990,
+        "scrolling": {
+          "count": 894,
+          "seconds": 14.899,
+          "fps": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 16.8,
+          "over50Ms": 0
+        },
+        "tableHeap": 202,
+        "filterMs": 14
+      },
+      {
+        "graphOpenMs": 1485,
+        "drawn": 4,
+        "panning": {
+          "count": 244,
+          "seconds": 4.066,
+          "fps": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 16.8,
+          "over50Ms": 0
+        },
+        "graphHeap": 202,
+        "tableOpenMs": 56,
+        "maxRowsInDom": 29,
+        "lastRowIndex": 9990,
+        "scrolling": {
+          "count": 894,
+          "seconds": 14.899,
+          "fps": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "maxMs": 16.8,
+          "over50Ms": 0
+        },
+        "tableHeap": 202,
+        "filterMs": 13
+      },
+      {
+        "graphOpenMs": 1275,
+        "drawn": 4,
+        "panning": {
+          "count": 243,
+          "seconds": 4.05,
+          "fps": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 16.8,
+          "over50Ms": 0
+        },
+        "graphHeap": 202,
+        "tableOpenMs": 55,
+        "maxRowsInDom": 29,
+        "lastRowIndex": 9990,
+        "scrolling": {
+          "count": 894,
+          "seconds": 14.899,
+          "fps": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 16.8,
+          "over50Ms": 0
+        },
+        "tableHeap": 202,
+        "filterMs": 10
+      }
+    ]
+  }
+}

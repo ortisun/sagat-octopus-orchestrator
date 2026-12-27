@@ -941,3 +941,160 @@ válida após o reinício. A versão destruída continuou indisponível. Quando
 o provedor parou, o acesso falhou sem usar uma credencial local. O ensaio
 usou chaves da própria instalação descartável. Não cobre objetos remotos
 ou as chaves sob custódia da instalação de destino.
+
+## Verificação integrada em 27 de dezembro
+
+### Migrações do candidato
+
+`python3 scripts/check-migration-order.py --base origin/develop` encontrou
+117 migrações até `20270221000000` e passou contra `v0.1.0`, `v0.2.0`
+e `origin/develop` em `07b7a9cc7`. A comparação por versão dos arquivos
+`.up.sql` de `git ls-tree -r --name-only <revisão>:crates/infra-postgres/migrations`
+separa as 114 da base das três do candidato e das demais propostas.
+
+| Origem | Resultado da comparação |
+|---|---|
+| Auditoria `0901f1618`, scripts e 016 | No candidato, `20270219000000_platform_security_audit`, `20270220000000_script_test_revision` e `20270221000000_reveal_grants_write_grantee_membership`. |
+| 045 em `bdccfc143` | `20270218000000_requirement_hold` ficou separado da alteração de 016. |
+| 041 em `8a2d24417` | `20270219000000_step_log_carry` colide com a auditoria se incorporado com esse número. |
+| 022 em `1fa9be4dd` e entrega em `9a04c244a` | Das 145 de 022, há 31 além da base. A primeira dessas é `20270130000000`, anterior ao fim da base. `20270216000000_flow_control_grant_failures` e `20270216000000_delivery_acknowledgement_marks` disputam a mesma versão. |
+
+As propostas externas ficaram em suas branches. Antes de incorporá-las,
+conferir o inventário aplicado em cada destino. A verificação do banco
+descartável não atesta a sequência ou os checksums de produção.
+
+Na revisão `728926e3e`, o ensaio de atualização passou nos sete perfis,
+do esquema `20261220000000` ao `20270221000000`. Cada perfil passou
+em uma verificação com o código de `v0.2.0` e outra com o código atual.
+Os seis últimos reutilizaram o arquivo verificado e a compilação privada
+do primeiro com `--prepared-run`. Para reproduzir sem reutilizar o cache:
+
+```sh
+for scenario in active-data inflight-worker applied-lookup applied-output-quota scoped-event-cutover redis-callback-cutover cron-trigger-upgrade
+do
+  python3 scripts/test-release-upgrade-profile.py --scenario "$scenario" || exit 1
+done
+```
+
+### Suíte completa e correções
+
+`bash scripts/verify.sh --all` começou em `13531f59c`. Passaram formatação,
+Clippy, arquitetura, documentação e a suíte de scripts (380 testes, um
+ignorado). O comando `RUST_TEST_THREADS=2 cargo test --workspace --locked --no-fail-fast`
+somou 7.453 aprovações, seis falhas e 112 ignorados. Entre os alvos que
+passaram estão `integration_platform_foundation` (135),
+`integration_security_multitenancy` (131) e `integration_workflow_primitives`
+(811, mais 24 ignorados). Houve mudanças durante a campanha. A execução
+integral não passou de uma vez em uma única revisão.
+
+| Falhas | Diagnóstico e correção | Nova execução do alvo |
+|---|---|---:|
+| 1 em `collection_operators` | O documento canônico de repetição com escopo em `0161d7575` também usa `forEach`. Em `cb6b5d260`, os totais passaram de 140 e 27 para 141 e 28. A igualdade byte a byte e os casos recusados continuam exigidos. | 14 passaram |
+| 1 em `contract_iceberg_writes` | O contrato divergia de `f72bc65ae` em três das 170 operações. O texto de `GET /audit` descreve a trilha isolada, o teste de script informa 409 e a publicação aceita `expectedRevision` opcional e informa 400 e 422. A lista ficou intacta. | 69 passaram |
+| 1 em `e2e_inline_code_sandbox` | A tarefa C# ficou em fila. As imagens de compilação e execução usadas pela integração contínua faltavam na máquina virtual privada. | 28 passaram |
+| 3 em `integration_iceberg_writes` | O Docker não resolvia o nome do registro para buscar RustFS. Depois da recuperação do DNS, as duas imagens foram obtidas pelos digests de `tests/support/lake.rs`. | 51 passaram |
+
+Após a primeira correção em `202148f53`, a comparação com o arquivo
+original voltou a apontar exatamente as três diferenças. Em `93a55f58e`
+o teste confere cada adição e a frase substituída, depois compara o restante
+com as 170 assinaturas originais. O arquivo de referência coincide com
+`origin/develop`. Sem regravação, passaram 69 testes de contrato do Iceberg
+e os 18 de classificação. Em `c1d105c28`, a nova execução conjunta
+dos quatro alvos passou com 162 aprovações, zero falhas e zero ignorados.
+Em `93a55f58e` os mesmos quatro alvos passaram de novo, com a referência
+original, também com 162 aprovações, zero falhas e zero ignorados.
+Esses resultados se sobrepõem aos da primeira execução.
+
+```sh
+cargo test --offline --locked -p sagat-tests --test contract_iceberg_writes --test contract_payload_classification --no-fail-fast
+docker build -f runners/dotnet/Dockerfile.builder -t sagat/dotnet-builder:10.0.401 .
+docker build -f runners/dotnet/Dockerfile.runtime -t sagat/dotnet-runtime:10.0.12 .
+docker pull rustfs/rustfs:1.0.1@sha256:1803faef57627e2d9c2e7d89d655d712ddded5389040054987163043fecb6a3c
+docker pull apache/iceberg-rest-fixture:1.10.1@sha256:f7d679d30ac9c640bdeb2c015dff533cd3c8f1c7d491ebcb5d436f9a42db1d6f
+cargo test --locked --offline --no-fail-fast -p sagat-infra-ir --test collection_operators -p sagat-tests --test contract_iceberg_writes --test e2e_inline_code_sandbox --test integration_iceberg_writes
+```
+
+### Clientes e Studio
+
+Com PostgreSQL 18, NATS 2.15.3 e o papel de execução, o cenário
+`serialization` do TypeScript revelou uma diferença de dois segundos
+na primeira rodada. O teste contava a partir da criação no banco, 1,859 s
+depois da chegada do pedido. Em `9e1a74ed4`, a suíte registra a chegada
+do primeiro `POST /v1/runs` aceito por execução. O caso de regressão
+passou de 3.598 para 3.600 segundos e continua recusando unidades erradas.
+A mudança se limita à suíte.
+
+```sh
+SAGAT_TEST_AS_RUNTIME_ROLE=1 SAGAT_SDK_REUSE=1 RUST_MIN_STACK=16777216 cargo test --offline -p sagat-tests --test sdk_conformance --locked -- --ignored --exact every_sdk_conforms_to_every_scenario --nocapture
+SAGAT_TEST_AS_RUNTIME_ROLE=1 bash scripts/test-released-sdk-compat.sh v0.2.0
+SAGAT_TEST_AS_RUNTIME_ROLE=1 SAGAT_SDK_SCENARIO=run-lifecycle,serialization,run-input-blobs bash scripts/test-released-sdk-compat.sh v0.2.0
+```
+
+Com os executores preparados e alvo privado para o SDK Rust, passaram os
+80 cenários nas seis linguagens em 1.734,63 s. Os clientes de `v0.2.0`
+passaram nos 60 cenários das cinco linguagens em 1.230,41 s. Com Python
+3.13, a repetição dos três cenários afetados nesses clientes passou em 66,41 s.
+
+```sh
+samples=$(mktemp -d)
+SAGAT_STUDIO_REBUILD=0 STUDIO_REPORTER=list cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
+STUDIO_PERF=1 STUDIO_PERF_OUT="$samples/studio.json" SAGAT_STUDIO_GREP=PERF SAGAT_STUDIO_REBUILD=0 STUDIO_REPORTER=list cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
+```
+
+O Chromium passou em 58 jornadas em 329,07 s. As três medições opcionais
+passaram separadamente em 126,39 s. Nas [três rodadas](studio-9e1a74ed4.json)
+em `9e1a74ed4`, abrir mil nós levou de 1.045 a 1.083 ms. Da edição ao
+salvamento foram de 1.724 a 1.755 ms. O grafo com 9.991 nós abriu em
+1.275 a 1.485 ms. A máquina estava compartilhada.
+
+### Latência e reversão do despacho
+
+Na revisão `c1d105c28`, passaram 90 testes de eficiência e 13 de avisos,
+com um teste manual ignorado em cada alvo. Os dois ensaios manuais de
+latência usaram duas instâncias no mesmo processo, com PostgreSQL e NATS
+descartáveis, 120 execuções por configuração e 240 etapas posteriores.
+A entrada de 30 execuções por segundo foi escolhida para exercitar o teste
+a três chegadas por segundo. O teto sustentado continua desconhecido.
+
+| Avisos | Recebidos na outra instância | Primeira etapa, mediana / percentil 99 | Demais etapas, mediana / percentil 99 |
+|---|---:|---:|---:|
+| [Desligados](wake-off-2026-12-27.json) | 0 | 277,759 / 919,531 ms | 300,406 / 923,529 ms |
+| [Ligados](wake-on-2026-12-27.json) | 120 | 9,832 / 15,606 ms | 10,772 / 35,168 ms |
+
+```sh
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --offline --locked -p sagat-tests --test integration_hot_path_wake --test integration_claim_transition_efficiency --no-fail-fast
+samples=$(mktemp -d)
+for wake in false true
+do
+  SAGAT_TEST_AS_RUNTIME_ROLE=1 SAGAT_WAKE="$wake" SAGAT_PERF_WAKE_MAX_RATE=30 SAGAT_PERF_WAKE_SECONDS=40 SAGAT_PERF_WAKE_JSON="$samples/$wake.json" cargo test --offline --locked -p sagat-tests --test integration_hot_path_wake -- --ignored --exact latency::measure_wake_latency || exit 1
+done
+```
+
+Ambos os arquivos indicam `short_window=true`. Para aceitar 052-006 ainda
+faltam o teto medido, a janela de 600 segundos e as repetições no executor
+padrão isolado. A calibração de 052-007 depende do piloto manual em
+`develop`. A comparação de 051 precisa da máquina dedicada.
+
+Em `d5797fb5f`, o controle sem segunda publicação falhou na comparação
+das versões. Com a segunda revisão publicada, a instância com os três
+ajustes ligados saiu após a primeira atividade. A instância com os valores
+padrão concluiu a execução antiga com `act.b` e a nova com `act.changed`.
+As duas mantiveram suas versões, sem repetir as atividades. Passaram
+14 testes, com a medição manual ignorada. A [restauração conjunta](#recuperação-conjunta-em-contêineres)
+cobre o retorno em cópia isolada. O ensaio não autoriza rebaixar um
+banco em uso ou publicar uma versão.
+
+```sh
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --offline --locked -p sagat-tests --test integration_hot_path_wake
+cargo clippy --offline --locked -p sagat-tests --test integration_hot_path_wake -- -D warnings
+cargo clippy --offline --locked -p sagat-tests --test contract_iceberg_writes -- -D warnings
+cargo fmt --check
+python3 scripts/check-architecture.py
+python3 scripts/check-docs.py --strict
+```
+
+Na última revisão de código, a formatação passou, a arquitetura passou
+nos 25 pacotes e a documentação somou 505 páginas, zero erros e 45 notas.
+Os dois alvos passaram no Clippy. A dependência local `rskafka` emitiu
+14 avisos. Os arquivos de amostras conferem com as medianas e os percentis
+recalculados a partir dos 720 intervalos.
