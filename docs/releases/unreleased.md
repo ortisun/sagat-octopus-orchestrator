@@ -59,6 +59,8 @@ The server still offers worker protocol 1.6, as 0.2.0 did. The six SDKs offer 1.
    [Details](#security-a-tenants-broker-connection-can-no-longer-be-led-to-the-platforms-own-services).
 7. **`helm upgrade` fails at render when `nats.url` is set without `nats.credentialsSecret`**: the platform's broker
    must take only clients with credentials. [Details](#security-a-tenants-broker-connection-can-no-longer-be-led-to-the-platforms-own-services).
+8. **Croner 5.1.2 changes how stored cron expressions are evaluated.** `SUN-SUN` matches Sundays only.
+   Review [cron expressions on upgrade](../runbooks/schedules.md#cron-expressions-on-upgrade) before deploying.
 
 No REST path was removed. 26 were added; 5 of them are only planned in the contract and not served (the step-log
 routes of design 041 and the catalog browse of feature 035).

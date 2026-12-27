@@ -64,12 +64,11 @@ mod tests {
     }
 
     #[test]
-    fn a_stored_sunday_range_keeps_its_original_weekday_expansion() {
-        // Croner 4 expands SUN-SUN to 0-7. A change to Sundays only needs a migration.
+    fn a_stored_sunday_range_fires_only_on_sundays() {
         let stored = spec("0 0 * * SUN-SUN", "UTC");
         assert_eq!(
             CronCalendar.next_after(&stored, at("2026-03-01T00:00:00Z")),
-            Ok(at("2026-03-02T00:00:00Z"))
+            Ok(at("2026-03-08T00:00:00Z"))
         );
     }
 

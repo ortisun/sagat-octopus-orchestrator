@@ -12,6 +12,14 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-27 — Croner
+
+> Pode atualizar o croner para a ultima versao. nao se limite aos agendamentos existentes
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-27-3 | Use the latest Croner release (5.1.2, published on 2026-12-23) for future calculations, including those of stored cron expressions. | owner | Decided | [Cron expressions on upgrade](../runbooks/schedules.md#cron-expressions-on-upgrade) |
+
 ## 2026-12-27 — Rust compiler and libraries
 
 > faça o bump do projeto para a ultima versao do rust, e também as bibliotecas

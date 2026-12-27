@@ -23,6 +23,19 @@ A schedule starts a run of a published workflow at the times its rule gives. The
 - **Pause, resume, run now, backfill.** Pausing acts on no time and catches none up afterwards. *Run now* decides one time at once, as the schedule would (`origin` `MANUAL`: it never shares an identity with a scheduled time, takes no remaining action, and works while the schedule is paused). A *backfill* acts on the times of a past range (at most 1,000), one backfill at a time per schedule; a time that already has a decision is never given a second run.
 - **Permissions.** `schedule:read` (every human role); `schedule:write` with `run:start` to create, change or delete (admin, developer); `schedule:operate` to pause (admin, developer, operator); resuming, running now and backfilling need `schedule:operate` and `run:start`.
 
+### Cron expressions on upgrade
+
+Both workflow triggers and schedules use Croner 5.1.2 when they calculate the next occurrence,
+including for expressions saved with Croner 4. Upgrading the binary leaves stored timestamps intact.
+
+- `0 0 * * SUN-SUN` now means midnight on Sundays in the schedule's time zone. Use `0 0 * * *`
+  if the intended frequency is daily.
+- Validation rejects malformed weekday fields such as `5LL`. Use `5L` for the last Friday of the month.
+
+Review these expressions before upgrading. Edit a user schedule directly. For a trigger, update the
+workflow and publish it again. Check `nextActions` in `GET /namespaces/{namespaceId}/schedules/{scheduleId}`
+after the upgrade. Paused and ended schedules have no upcoming actions.
+
 ### 1.1 The business id of the runs of a schedule (`FR-018-016`)
 
 An action may name a **prefix** (`businessIdPrefix`, 1 to 160 visible ASCII characters), with a conflict policy (`businessIdConflictPolicy`: `FAIL`, the default, or `USE_EXISTING`) and a reuse policy (`businessIdReusePolicy`: `ALLOW_DUPLICATE`, the default, `ALLOW_DUPLICATE_FAILED_ONLY`, `REJECT_DUPLICATE`), the two of a person's start ([`business-ids.md`](business-ids.md)). The run an action starts is bound to the id `<prefix>-<nominal time>`: the nominal time in RFC 3339, UTC, to the **whole second**, ending in `Z` (`order-2026-11-10T12:00:00Z`; the id never depends on the clock that read the instant, which PostgreSQL keeps to the microsecond). *Run now* takes the second of the request; a backfill, the nominal time it acts on; a schedule a cron trigger owns has no prefix. The id is claimed in the transaction that admits the run, after the schedule's row and before any run's (the lock order of the plan, row 2; the schedule's row is held while the claim waits for a competing claim of the same id), so a time acted on twice claims once, and a crash at any write leaves nothing and the retry makes one run and one binding.
