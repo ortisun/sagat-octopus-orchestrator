@@ -13,6 +13,7 @@ struct User {
 #[derive(Deserialize)]
 struct Permissions {
     r#type: String,
+    payload: u32,
     r#pub: Subjects,
     sub: Subjects,
     #[serde(default)]
@@ -47,13 +48,13 @@ pub(super) fn wake_permissions(credentials: &str, subscribe: bool) -> bool {
         .keys()
         .any(|key| key.eq_ignore_ascii_case("nats"))
         && permissions.r#type == "user"
+        && permissions.payload == 16
         && !permissions.bearer_token
         && permissions.limits.keys().all(|key| {
             matches!(
                 key.as_str(),
                 "subs"
                     | "data"
-                    | "payload"
                     | "issuer_account"
                     | "version"
                     | "tags"

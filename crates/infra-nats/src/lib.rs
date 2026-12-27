@@ -633,7 +633,7 @@ async fn wait_for_retry(
 struct WakeConnections {
     publisher: async_nats::Client,
     subscriber: Option<(async_nats::Client, async_nats::Subscriber)>,
-    disconnected: tokio::sync::mpsc::UnboundedReceiver<()>,
+    disconnected: tokio::sync::mpsc::Receiver<()>,
 }
 
 async fn establish_wake_connections(
@@ -659,7 +659,7 @@ async fn establish_wake_connections(
         }
         NatsWakeAuth::UserPassword { .. } => None,
     };
-    let (disconnected_sender, disconnected) = tokio::sync::mpsc::unbounded_channel();
+    let (disconnected_sender, disconnected) = tokio::sync::mpsc::channel(1);
     let publisher = connect_wake_client(
         config,
         credentials.as_deref(),
@@ -714,7 +714,7 @@ async fn connect_wake_client(
     config: &NatsWakeConfig,
     credentials: Option<&str>,
     name: &'static str,
-    disconnected: tokio::sync::mpsc::UnboundedSender<()>,
+    disconnected: tokio::sync::mpsc::Sender<()>,
 ) -> Result<async_nats::Client, ()> {
     let options = ConnectOptions::new()
         .connection_timeout(CONNECT_TIMEOUT)
@@ -727,9 +727,11 @@ async fn connect_wake_client(
             async move {
                 if matches!(
                     event,
-                    async_nats::Event::Disconnected | async_nats::Event::Closed
+                    async_nats::Event::Disconnected
+                        | async_nats::Event::Closed
+                        | async_nats::Event::SlowConsumer(_)
                 ) {
-                    let _ = disconnected.send(());
+                    let _ = disconnected.try_send(());
                 }
             }
         });
@@ -773,7 +775,9 @@ async fn run_connected(
                     let Some(message) = message else { return false; };
                     if !ingress.admit() {
                         metrics::counter!("worker_wake_messages_total", "outcome" => "rate_limited").increment(1);
-                        continue;
+                        // Close the subscription and wait out the reconnect backoff. Continuing
+                        // to drain the queue here would do work for every excess message.
+                        return false;
                     }
                     let span = tracing::info_span!("nats_wake_receive",
                         trace_id = %sagat_telemetry::TraceId::generate(), otel.kind = "consumer");
@@ -930,8 +934,12 @@ mod tests {
             )
         };
         let allow = json!({"allow":[WAKE_SUBJECT_FILTER]});
-        let engine = json!({"type":"user","pub":allow,"sub":allow});
-        let plane = json!({"type":"user","pub":allow,"sub":{"deny":[">"]}});
+        let engine = json!({"type":"user","pub":allow,"sub":allow,"payload":16});
+        let plane = json!({"type":"user","pub":allow,"sub":{"deny":[">"]},"payload":16});
+        assert!(!wake_permissions(
+            &credentials(json!({"type":"user","pub":allow,"sub":allow})),
+            true
+        ));
         assert!(wake_permissions(&credentials(engine.clone()), true));
         assert!(wake_permissions(&credentials(plane.clone()), false));
         assert!(!wake_permissions(&credentials(engine.clone()), false));
@@ -942,6 +950,8 @@ mod tests {
             ("sub", json!({})),
             ("resp", json!({"max":1})),
             ("bearer_token", json!(true)),
+            ("payload", json!(-1)),
+            ("payload", json!(17)),
         ] {
             let mut broad = engine.clone();
             broad[field] = value;

@@ -325,15 +325,16 @@ A failed check leaves the process on local wake and retries with bounded backoff
 
 Use a user JWT with `pub.allow` set to `["sagat.wake.v1.>"]`. Set `sub.allow` to the
 same list on the engine and `sub.deny` to `[">"]` on the control plane. Omit response
-and bearer permissions. Each connection attempt checks the role in the same file it
+and bearer permissions. Set the signed user limit `payload` to exactly 16 bytes on both
+identities. Each connection attempt checks the role in the same file it
 passes to NATS for authentication. Keep credential files within 64 KiB. Check the
 account policies on the broker as well, including any imports and exports.
 
 The receiver queues at most 64 messages and inspects at most 4,096 messages per
 one-second window, including unknown keys and malformed messages. Only 16-byte
-payloads reach key lookup. Set a broker payload limit compatible with the event
-transport and size memory for 64 messages at that limit. The client receives the
-bytes before application validation. Excess hints fall back to polling.
+payloads reach key lookup. On overflow or a slow subscriber, the receiver disconnects
+and backs off before reconnecting. Local wake and polling continue. Provision the
+broker's traffic budget separately. The per-message limit does not bound bandwidth.
 
 The development Compose stack keeps wake disabled. To exercise it, set `SAGAT_WAKE=true` and put
 different values for `SAGAT_NATS_ENGINE_WAKE_PASSWORD` and

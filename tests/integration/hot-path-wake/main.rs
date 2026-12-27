@@ -1,6 +1,7 @@
 //! Committed work interrupts an idle stream. Every wake still needs a normal claim.
 #![allow(clippy::expect_used, clippy::panic)]
 
+mod broker;
 #[path = "../../support/mod.rs"]
 mod support;
 

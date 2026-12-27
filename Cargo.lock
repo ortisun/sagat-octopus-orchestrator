@@ -6155,6 +6155,7 @@ dependencies = [
  "jsonschema",
  "jsonwebtoken",
  "metrics",
+ "nkeys",
  "p256",
  "prost",
  "prost-types",
