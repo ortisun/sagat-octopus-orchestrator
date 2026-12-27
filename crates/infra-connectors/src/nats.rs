@@ -106,6 +106,10 @@ pub(crate) fn pin(
     let roots = rustls::RootCertStore {
         roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
     };
+    #[expect(
+        deprecated,
+        reason = "Keep the ring provider selected for this transport"
+    )]
     let tls = rustls::ClientConfig::builder_with_provider(Arc::new(
         rustls::crypto::ring::default_provider(),
     ))
@@ -322,6 +326,10 @@ fn verifier(
     checked: &[(Server, Vec<SocketAddr>)],
     roots: rustls::RootCertStore,
 ) -> Result<PinnedNames, &'static str> {
+    #[expect(
+        deprecated,
+        reason = "Keep the ring provider selected for this transport"
+    )]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let inner =
         rustls::client::WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider)
@@ -515,15 +523,11 @@ mod tests {
         Vec<rustls::pki_types::CertificateDer<'static>>,
         rustls::pki_types::CertificateDer<'static>,
     ) {
-        let (ca, ca_key, roots) = authority();
-        let certificates = names
-            .iter()
-            .map(|name| leaf(name, &ca, &ca_key, None))
-            .collect();
+        let (ca, roots) = authority();
+        let certificates = names.iter().map(|name| leaf(name, &ca, None)).collect();
         let expired = leaf(
             names[0],
             &ca,
-            &ca_key,
             // 2000-01-01 to 2001-01-01.
             Some((
                 time::OffsetDateTime::from_unix_timestamp(946_684_800).unwrap(),
@@ -533,20 +537,22 @@ mod tests {
         (roots, certificates, expired)
     }
 
-    fn authority() -> (rcgen::Certificate, rcgen::KeyPair, rustls::RootCertStore) {
+    fn authority() -> (
+        rcgen::CertifiedIssuer<'static, rcgen::KeyPair>,
+        rustls::RootCertStore,
+    ) {
         let ca_key = rcgen::KeyPair::generate().unwrap();
         let mut ca = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
         ca.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
-        let ca = ca.self_signed(&ca_key).unwrap();
+        let ca = rcgen::CertifiedIssuer::self_signed(ca, ca_key).unwrap();
         let mut roots = rustls::RootCertStore::empty();
         roots.add(ca.der().clone()).unwrap();
-        (ca, ca_key, roots)
+        (ca, roots)
     }
 
     fn leaf(
         name: &str,
-        ca: &rcgen::Certificate,
-        ca_key: &rcgen::KeyPair,
+        ca: &rcgen::Issuer<'_, rcgen::KeyPair>,
         validity: Option<(time::OffsetDateTime, time::OffsetDateTime)>,
     ) -> rustls::pki_types::CertificateDer<'static> {
         let key = rcgen::KeyPair::generate().unwrap();
@@ -555,7 +561,7 @@ mod tests {
             params.not_before = not_before;
             params.not_after = not_after;
         }
-        params.signed_by(&key, ca, ca_key).unwrap().der().clone()
+        params.signed_by(&key, ca).unwrap().der().clone()
     }
 
     /// A certificate authority, and a certificate it signed for each of `names`.
@@ -565,24 +571,8 @@ mod tests {
         rustls::RootCertStore,
         Vec<rustls::pki_types::CertificateDer<'static>>,
     ) {
-        let ca_key = rcgen::KeyPair::generate().unwrap();
-        let mut ca = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
-        ca.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
-        let ca = ca.self_signed(&ca_key).unwrap();
-        let mut roots = rustls::RootCertStore::empty();
-        roots.add(ca.der().clone()).unwrap();
-        let certificates = names
-            .iter()
-            .map(|name| {
-                let key = rcgen::KeyPair::generate().unwrap();
-                rcgen::CertificateParams::new(vec![(*name).to_owned()])
-                    .unwrap()
-                    .signed_by(&key, &ca, &ca_key)
-                    .unwrap()
-                    .der()
-                    .clone()
-            })
-            .collect();
+        let (ca, roots) = authority();
+        let certificates = names.iter().map(|name| leaf(name, &ca, None)).collect();
         (roots, certificates)
     }
 

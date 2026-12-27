@@ -291,7 +291,7 @@ where
         }
         let tls = servers.iter().any(Server::tls);
         if tls {
-            builder = builder.tls_config(crate::kafka::tls());
+            builder = builder.tls_config(crate::kafka::tls().map_err(|_| BrokerFailure::Rejected)?);
         }
         let delivery_id = header(request, "delivery-id").ok_or(BrokerFailure::Rejected)?;
         let operation = |builder: ClientBuilder| async move {

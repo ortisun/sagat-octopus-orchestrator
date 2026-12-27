@@ -82,6 +82,10 @@ impl OpenBao {
             return Err(ProviderError::Configuration);
         }
         // This workspace explicitly uses ring; avoid process-global implicit provider selection.
+        #[expect(
+            deprecated,
+            reason = "Keep the ring provider selected for this transport"
+        )]
         let tls = rustls::crypto::ring::default_provider();
         let _ = tls.install_default();
         let mut builder = Client::builder()

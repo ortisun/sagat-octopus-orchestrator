@@ -149,6 +149,10 @@ pub async fn serve<T: WorkerService>(
     if let Some(tls) = &config.tls {
         // Name the provider this platform uses instead of letting rustls guess from the features of the build: a
         // process that also links another provider (a test binary with an object-store client) makes rustls refuse.
+        #[expect(
+            deprecated,
+            reason = "Keep the ring provider selected for this transport"
+        )]
         let _ = rustls::crypto::ring::default_provider().install_default();
         let mut server_tls = ServerTlsConfig::new().identity(Identity::from_pem(
             &tls.certificate_pem,

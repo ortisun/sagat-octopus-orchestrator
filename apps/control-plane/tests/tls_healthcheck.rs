@@ -13,8 +13,7 @@ use sagat_control_plane::{HealthcheckTlsConfig, healthcheck_tls};
 use tokio::net::TcpListener;
 
 struct Authority {
-    cert: rcgen::Certificate,
-    key: KeyPair,
+    issuer: rcgen::CertifiedIssuer<'static, KeyPair>,
 }
 
 impl Authority {
@@ -24,8 +23,7 @@ impl Authority {
         params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
         params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
         Self {
-            cert: params.self_signed(&key).expect("CA"),
-            key,
+            issuer: rcgen::CertifiedIssuer::self_signed(params, key).expect("CA"),
         }
     }
 
@@ -34,7 +32,7 @@ impl Authority {
         let params = CertificateParams::new(vec![name.to_owned()]).expect("server params");
         (
             params
-                .signed_by(&key, &self.cert, &self.key)
+                .signed_by(&key, &self.issuer)
                 .expect("server certificate"),
             key,
         )
@@ -52,7 +50,7 @@ async fn native_tls_server(
     let tls = HttpTlsConfig::from_pem(
         certificate.pem().as_bytes(),
         key.serialize_pem().as_bytes(),
-        authority.cert.pem().as_bytes(),
+        authority.issuer.pem().as_bytes(),
     )
     .expect("TLS config");
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("listener");
@@ -73,7 +71,7 @@ async fn native_tls_server(
 fn config(authority: &Authority, name: &str) -> HealthcheckTlsConfig {
     HealthcheckTlsConfig {
         server_name: name.to_owned(),
-        ca_pem: Some(authority.cert.pem().into_bytes()),
+        ca_pem: Some(authority.issuer.pem().into_bytes()),
     }
 }
 
@@ -107,7 +105,7 @@ async fn the_real_healthcheck_command_selects_verified_tls_from_its_environment(
     let authority = Authority::new();
     let (addr, stop, task) = native_tls_server(&authority).await;
     let path = temporary_file("trusted-ca");
-    std::fs::write(&path, authority.cert.pem()).expect("write trust roots");
+    std::fs::write(&path, authority.issuer.pem()).expect("write trust roots");
     let ca_path = path.to_string_lossy().into_owned();
     let address = addr.to_string();
     let output = tokio::task::spawn_blocking(move || {

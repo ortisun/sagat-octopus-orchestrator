@@ -291,7 +291,7 @@ impl pb::worker_service_server::WorkerService for Service {
         Ok(Response::new(pb::WriteBlobResponse {
             blob_id: "019b5d6e-0000-7000-8000-000000000001".into(),
             size: bytes.len() as i64,
-            sha256: format!("{:x}", sha2::Sha256::digest(&bytes)),
+            sha256: hex::encode(sha2::Sha256::digest(&bytes)),
             content_type: "application/octet-stream".into(),
         }))
     }
@@ -312,7 +312,7 @@ impl pb::worker_service_server::WorkerService for Service {
         let header = pb::ReadBlobHeader {
             blob_id: request.blob_id,
             size: bytes.len() as i64,
-            sha256: format!("{:x}", sha2::Sha256::digest(&bytes)),
+            sha256: hex::encode(sha2::Sha256::digest(&bytes)),
             content_type: "application/octet-stream".into(),
         };
         if self.control.corrupt_blob_read.load(Ordering::Acquire)
@@ -562,7 +562,7 @@ async fn native_worker_tls_verifies_trust_name_and_mutual_client_identity() {
     let mut params = CertificateParams::new(Vec::new()).expect("CA params");
     params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
-    let authority = params.self_signed(&authority_key).expect("CA");
+    let authority = rcgen::CertifiedIssuer::self_signed(params, authority_key).expect("CA");
     let ca_pem = authority.pem();
     let issue = |client: bool| {
         let key = KeyPair::generate().expect("leaf key");
@@ -579,10 +579,7 @@ async fn native_worker_tls_verifies_trust_name_and_mutual_client_identity() {
             ExtendedKeyUsagePurpose::ServerAuth
         }];
         (
-            params
-                .signed_by(&key, &authority, &authority_key)
-                .expect("leaf")
-                .pem(),
+            params.signed_by(&key, &authority).expect("leaf").pem(),
             key.serialize_pem(),
         )
     };

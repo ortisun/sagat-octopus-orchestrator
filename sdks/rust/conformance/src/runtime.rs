@@ -149,7 +149,7 @@ async fn behavior(
             }return Ok(Produced::Json(output));
         }
         if let Some(size)=spec.get("blobRoundTripBytes").and_then(Value::as_u64){
-            let body=vec![b'x';size as usize];let marker=ctx.write_blob(std::io::Cursor::new(body.clone()),WriteBlobOptions{expected_size:Some(size),expected_sha256:Some(format!("{:x}",sha2::Sha256::digest(&body))),..Default::default()}).await?;
+            let body=vec![b'x';size as usize];let marker=ctx.write_blob(std::io::Cursor::new(body.clone()),WriteBlobOptions{expected_size:Some(size),expected_sha256:Some(hex::encode(sha2::Sha256::digest(&body))),..Default::default()}).await?;
             let mut stream=ctx.read_blob(marker.descriptor()).await?;let mut read=Vec::new();while let Some(chunk)=stream.next().await{read.extend_from_slice(&chunk?);}
 if read!=body{return Err(ActivityFailure::permanent("CONFORMANCE","blob round trip failed"));}
             return Ok(Produced::Json(json!({"blobSize":marker.descriptor().size,"blobSha256":marker.descriptor().sha256,"roundTrip":true})));
@@ -455,7 +455,7 @@ pub async fn run(scenario: &Value, config: &Value) -> Result<Value, Failure> {
             }
             "startWithBlob"=>{
                 let body=if let Some(text)=step["inputBlobText"].as_str(){text.as_bytes().to_vec()}else{vec![b'i';step["inputBlobBytes"].as_u64().unwrap_or(0) as usize]};
-                let descriptor=client.upload_run_input(std::io::Cursor::new(body.clone()),UploadRunInputOptions{expected_size:Some(body.len() as u64),expected_sha256:Some(format!("{:x}",sha2::Sha256::digest(&body))),..Default::default()}).await?;
+                let descriptor=client.upload_run_input(std::io::Cursor::new(body.clone()),UploadRunInputOptions{expected_size:Some(body.len() as u64),expected_sha256:Some(hex::encode(sha2::Sha256::digest(&body))),..Default::default()}).await?;
                 let options=StartOptions{call:CallOptions{idempotency_key:step["idempotencyKey"].as_str().map(str::to_owned),traceparent:step["traceparent"].as_str().map(str::to_owned),..Default::default()},correlation_id:step["correlationId"].as_str().map(str::to_owned),deadline:step.get("deadlineInMs").and_then(Value::as_u64).map(|n|RunDeadline::After(Duration::from_millis(n))),..Default::default()};
                 Some(run_json(client.start_with_blob(text(&config["workflows"][text(step,"workflow")],"workflowId"),&descriptor,options).await?))
             }

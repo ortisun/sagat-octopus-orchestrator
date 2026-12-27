@@ -31,7 +31,7 @@ pub mod engine;
 use std::collections::HashMap;
 
 use bollard::models::{
-    ContainerCreateBody, HostConfig, HostConfigLogConfig, Mount, MountTypeEnum, MountVolumeOptions,
+    ContainerCreateBody, HostConfig, HostConfigLogConfig, Mount, MountType, MountVolumeOptions,
     ResourcesUlimits,
 };
 
@@ -317,7 +317,7 @@ pub fn container_config(spec: &LakeSpec) -> Result<ContainerCreateBody, LakeProf
             mounts: Some(vec![Mount {
                 target: Some(directory),
                 source: Some(spec.mount.volume.clone()),
-                typ: Some(MountTypeEnum::VOLUME),
+                typ: Some(MountType::VOLUME),
                 read_only: Some(false),
                 volume_options: Some(MountVolumeOptions {
                     no_copy: Some(true),

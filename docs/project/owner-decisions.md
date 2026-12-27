@@ -12,6 +12,14 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-27 — Rust compiler and libraries
+
+> faça o bump do projeto para a ultima versao do rust, e também as bibliotecas
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-27-2 | Update the project to the latest stable Rust compiler and refresh its Rust dependencies. | owner | Requested | [Toolchain](../../rust-toolchain.toml), [workspace](../../Cargo.toml) and [Rust SDK](../../sdks/rust/Cargo.toml) |
+
 ## 2026-12-27 — Delivery program for 1.0
 
 The owner asked to organise the fifteen areas of the comparison into a delivery program
