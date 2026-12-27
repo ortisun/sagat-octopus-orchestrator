@@ -642,8 +642,9 @@ open until the scope and the work to prove it are known.
     run, which revises Owner decision 2026-11-05-1.
 5.  **The designs the disagreements touch**: workflows as code one language at a time (design
     044), heartbeat details in protocol 1.9 (designs 019 and 045), the conversion of design 049.
-6.  **The specifications**: the slices of the very large features, and an owner-approved
-    `spec.md` for each of the thirteen features that have none.
+6.  **The specifications**. Approve each slice of the very large features and review
+    the [features with only a design](../../tasks/plan.md#preparação-das-especificações).
+    Fourteen of those designs are approved and five are marked as building.
 7.  **Later**: registry credentials by 0.5.0, Gap 1101 (deletion with no archive) by 0.6.0, and
     a small budget for paid runners by 0.6.0, without which no performance claim and no
     reference topology on Kubernetes can be made.

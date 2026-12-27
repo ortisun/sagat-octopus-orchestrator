@@ -31,6 +31,22 @@ Manter a cadência de seis semanas do [roteiro](../docs/project/roadmap.md#the-v
 5. **Desempenho e escala.** Fixar taxa de entrada, conexões, durabilidade e segurança. Medir vazão sustentada, espera por trava, CPU, memória, bytes por operação, fila e recuperação. A [meta de engenharia](../docs/project/roadmap.md#performance-target) é duplicar a vazão e reduzir em 50% os recursos por operação frente a cada concorrente. Falta estender 051 ao DBOS e definir a medição de economia. Avaliar desempenho e paridade funcional separadamente.
 6. **Automação operacional.** Provar primeiro escala reativa pelo núcleo Rust com e sem Kubernetes. Validar métricas internas, externas e personalizadas, políticas pelos seis SDKs e controle no Studio. Só então comparar previsão com demanda real e reconciliar custos por tenant, fluxo e grupo de workers. Alertar por padrão. Controles automáticos exigem adesão explícita e escopo limitado. Preservar trabalho aceito, recuperação e reservas dos demais tenants.
 
+## Preparação das especificações
+
+Das 54 pastas do [índice](../docs/specs/README.md), 19 têm somente o desenho como documento principal. Em 14 o desenho indica `approved` e em cinco indica `building`. Antes de acrescentar comportamento, recuperar a especificação e o plano nos ramos existentes ou preparar os documentos que faltam. Conferir a aprovação do recorte e reutilizar o código já escrito. A equipe pode começar pelos ensaios sobre a versão existente.
+
+| Preparar antes de | Desenhos | Primeiro critério a documentar |
+|---|---|---|
+| 0.3 | 038, 043 | Reproduzir custo da transição e orçamento de validação da entrada no ambiente de referência. |
+| 0.4 | 041, 045, 054 | Definir as provas dos seis SDKs para logs e o teste conjunto de prazo e sinal antecipado. |
+| 0.5 | 049, 053 | Escolher uma conversão compatível com o contrato de atualização antes de particionar o diário. |
+| 0.6 | 044, 051, 052 | Separar prévia de oferta pública e aprovar as cargas equivalentes por concorrente antes de medir. |
+| 0.8 | 042, 046, 047, 050 | Reproduzir publicação, credencial revogada, retomada de cursor e inspeção no Studio. |
+| 0.9 | 013, 015, 040, 048 | Simular revogação de identidade, rotação de chaves, evento de segurança e troca de nó. |
+| Expansão das coleções | 039 | Limitar coleções aninhadas sob carga e provar que a recuperação respeita o limite. |
+
+Preservar os [pontos de decisão do roteiro](../docs/project/roadmap.md#where-the-reviewers-disagreed). Publicar 044 por linguagem, transferir responsabilidades entre 019 e 045 ou converter 049 com parada exige resolver os respectivos contratos. A prova de um protótipo não antecipa essa decisão.
+
 ## Como executar um pacote
 
 Escolher o próximo caso desbloqueado e abrir sua linha na matriz. Consultar [especificação, desenho e plano](../docs/specs/README.md) e verificar branches e worktrees antes de iniciar. Para um pacote grande, separar cada contrato, linguagem ou conector em entregas testáveis. Fixar o contrato comum antes de paralelizar adaptadores. Serializar mudanças de esquema e verificar novamente a ordem das migrações na integração.

@@ -12,6 +12,19 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-27 — Delivery program for 1.0
+
+The owner asked to organise the fifteen areas of the comparison into a delivery program
+for 1.0, beginning with reliability and durable execution.
+
+> faca isso
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-27-1 | Group the comparison into deliveries with dependencies and acceptance criteria for the existing 0.x roadmap. | owner | Planning requested | [Delivery program](../../tasks/plan.md) |
+
+The existing rules for approving specifications and cutting releases still apply.
+
 ## 2026-12-25 — Expert review and budget enforcement
 
 > Pare de me perguntar e siga o que os experts acharem melhor
