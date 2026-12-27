@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
+import tempfile
 import unittest
 
 
@@ -39,15 +41,16 @@ class ChartWakeContract(unittest.TestCase):
 
     def test_missing_helm_is_a_failure(self):
         environment = os.environ.copy()
-        environment["PATH"] = "/usr/bin:/bin"
-        result = subprocess.run(
-            ["python3", str(CHECKER)],
-            cwd=ROOT,
-            env=environment,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        with tempfile.TemporaryDirectory() as empty_path:
+            environment["PATH"] = empty_path
+            result = subprocess.run(
+                [sys.executable, str(CHECKER)],
+                cwd=ROOT,
+                env=environment,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("helm is required", result.stderr)
 
