@@ -170,3 +170,9 @@ restarting the engine. Neither changes the authority of a lease or any stored st
   These counters have no labels. Compare them with the fetched, probed, opened and leased stages
   of `worker_claim_candidates_total` before changing a deployment. Keep both settings off until
   the measurements required by success criteria 052-005 and 052-008 are available.
+
+The bound and the starting offset refine Requirement 038-004. Neither
+changes the claim transaction. The optional wake after commit only shortens
+the wait before another claim. It must never run on rollback or bypass
+the session, capacity or binding checks. See the
+[worker protocol](worker-runtime-protocol.md#as-implemented-feature-002).

@@ -289,7 +289,11 @@ Each step is its own pull request and moves the budget or the counters' bound it
 
 #### Follow-up tasks
 
-None yet.
+- [ ] Task 038-12 Verify the refinement of Requirement 038-004 by
+  [design 052](../052-hot-path-dispatch/design.md) against the unchanged
+  claim budget and ordering tests with the bound and spread both off,
+  then measure each option separately under contention in Task 052-9.
+  Refs: Requirement 038-004, Requirement 052-041, Requirement 052-042
 
 ### Verification Plan
 

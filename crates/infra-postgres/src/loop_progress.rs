@@ -683,6 +683,7 @@ async fn append_run_event(
 /// An `onError` successor (`LoopSuccessor::error_route`) means the loop ended in failure: the hint
 /// for a non-activity successor then reports `FAILED`, since the loop did. Returns the last
 /// journal sequence written and whether the run finished.
+#[allow(clippy::too_many_arguments)] // The pending hints must follow the caller's transaction through every route.
 async fn route_loop_successor(
     conn: &mut PgConnection,
     transition: &LoopTransition,

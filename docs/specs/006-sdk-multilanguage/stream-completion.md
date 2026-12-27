@@ -38,8 +38,12 @@ rpc StreamTasks(PollTasksRequest) returns (stream PollTasksResponse);
   dispatches each frame as it arrives; the entire stream must not be collected before execution.
 - The window may send several nonempty frames before it ends. After exhausting its credit it ends
   normally. If it ends normally while underfilled, its final frame is empty and has a positive
-  `retry_after_ms` derived from the worker idle retry setting. No empty progress/heartbeat frames
-  are emitted before that terminal frame, and nothing follows it.
+  `retry_after_ms` derived from the worker idle retry setting. Under
+  [Requirement 052-055](../052-hot-path-dispatch/design.md), a window ending at
+  its deadline with credit remaining must ask for 50 ms when wake on commit is
+  enabled. Other endings keep their current
+  hints. A refusal or an expired credential still ends in an error.
+  No empty progress frames precede the terminal frame and nothing follows it.
 - Underfilled EOF without that terminal hint is treated conservatively by SDKs as an interrupted
   receive: retain prior deliveries and back off before reopening. EOF after all requested credits
   were delivered is normal. No acknowledgment of EOF changes any task state.

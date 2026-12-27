@@ -272,6 +272,29 @@ large REST upload to worker read, unused-object privacy, cross-scope refusal, sc
 concurrent duplicate start, audit rollback, deadline/version-independent replay, rerun/child reuse,
 inline body limits and expired staging cleanup.
 
+### Wake idle task streams after a commit
+
+Leave `SAGAT_WAKE=false` until the deployment has been measured with and
+without this option. To test it, set `SAGAT_WAKE=true` and restart the
+engine. An idle task stream can then claim again when a matching step
+becomes ready in the same process. The worker needs no broker access.
+
+For cross-process notifications, configure [the NATS wake channel](events.md)
+and enable the option on the control plane as well. Use a separate
+`SAGAT_NATS_WAKE_CREDENTIALS_FILE` for each role. Only the engine subscribes.
+With Redis, without a broker or without wake credentials, notifications
+stay in the process.
+
+Compare `worker_wake_claims_total` for `leased` and `empty`. An empty
+claim waits the normal idle interval before accepting another wake.
+If `worker_wake_transport_total` reports `local_only` or `check_failed`,
+check the credentials, TLS and rejection of anonymous access. The engine
+retries with a delay capped at five minutes. Dropped notifications appear
+in `worker_wake_messages_total` with outcome `dropped`.
+
+To roll back, turn the option off and restart both processes. An older
+worker can continue polling. No database change is needed.
+
 ### Measuring worker contention
 
 Leave `SAGAT_POLL_BOUND=0` and `SAGAT_POLL_SPREAD=false` on normal deployments.

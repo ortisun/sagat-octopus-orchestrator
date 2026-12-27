@@ -373,8 +373,21 @@ parsed in the engine's and the control plane's settings with their help text, ca
 until Task 052-9 keeps it, then on by default. **Compatibility and rollback.** Nothing is added to the schema or the
 protocol; a rollback is a setting, and a mixed fleet of releases needs no capability (design 053, Requirement 053-006):
 an older process walks its window, sleeps its `idle_retry` and does not subscribe to the wake's channel, whose payload
-is the publishing instance's 16-byte identifier (a reader ignores any bytes after the 16th and drops a message whose
-subject it cannot parse).
+is the publishing instance's 16-byte identifier. Drop and count a message
+whose payload has any other length or whose subject cannot be parsed.
+
+### Local permit lifecycle
+
+For Task 052-5 a registration belongs to one stream across all its activities.
+The registry deduplicates the keys of the validated session. A stream can
+hold at most one handoff, even when two of its activities become ready.
+The registry assigns the handoff under its lock and calls the executor's
+waker only after releasing that lock. Claim accounting may debit unassigned
+permits only. Dropping the wait on timeout or cancellation unregisters all
+its keys and returns an unconsumed handoff to another registered stream
+when possible. The last registration removes the key and any permits.
+The registry does not authenticate or grant leases. The stream adapter
+must repeat the ordinary session and claim checks after every wake.
 
 ## Risks and Mitigations
 
