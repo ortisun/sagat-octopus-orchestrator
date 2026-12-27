@@ -17,6 +17,15 @@ Allow definition, triggers, activities and Sagas in five languages with common e
 
 **Technical approach:** Protobuf codegen + idiomatic adapters and Activity worker; do not make the SDK persist its own journal. Distinguish client SDK and worker SDK from the DSL compiler.
 
+### Ordering evidence in Task 006-028
+
+Approval and saga review scenarios compare audit writes in insertion order
+within each isolated database. Record that order independently in the test
+fixture. Event timestamps from different clocks and random row identifiers
+cannot establish it. Keep every row and compare its contents without sorting
+by expected action. This records the order of the scenario's writes, without
+making a claim about commit order across concurrent transactions.
+
 ## Technical Context
 
 - **Language/Version:** Rust stable pinned via `rust-toolchain.toml`; TypeScript frontend; SDKs per context.

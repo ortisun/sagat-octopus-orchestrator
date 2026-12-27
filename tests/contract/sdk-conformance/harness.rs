@@ -357,6 +357,16 @@ async fn boot(scenario: &Value) -> Run {
         ..Options::default()
     })
     .await;
+    if scenario["auditEvidence"] == true || scenario["reviewEvidence"] == true {
+        // This database belongs to one scenario in one language. Its serial
+        // calls can use different clocks. Observe the writes themselves.
+        sqlx::query(
+            "ALTER TABLE audit_records ADD COLUMN fixture_write_order bigint GENERATED ALWAYS AS IDENTITY",
+        )
+        .execute(&platform.api.db.pool)
+        .await
+        .expect("observe audit insertion order in the conformance fixture");
+    }
     if let Some(limit) = scenario["server"]
         .as_object()
         .and_then(|settings| settings.get("iterationConcurrency"))
@@ -743,6 +753,42 @@ async fn source_evidence(run: &Run, state: &Value) -> Result<Value, String> {
     Ok(Value::Array(runs))
 }
 
+#[tokio::test]
+async fn audit_evidence_follows_writes_across_clock_skew_and_uuid_ties() {
+    let run = boot(&json!({"auditEvidence":true, "reviewEvidence":true})).await;
+    // Earlier wall time on the second write, then equal time and decreasing UUIDs.
+    for (id, action, seconds) in [
+        (4, "approval.opened", 2),
+        (3, "approval.denied", 1),
+        (2, "saga.step_review", 1),
+        (1, "saga.step_retry", 1),
+    ] {
+        sqlx::query(
+            "INSERT INTO audit_records (id, tenant_id, actor, action, resource_type, resource_id, created_at) \
+             VALUES ($1, $2, 'fixture', $3, 'test', 'row', to_timestamp($4))"
+        ).bind(uuid::Uuid::from_u128(id)).bind(run.platform.tenant.as_uuid())
+        .bind(action).bind(f64::from(seconds))
+        .execute(&run.platform.api.db.pool).await.expect("insert audit observation");
+    }
+    let approvals = audit_evidence(&run).await.expect("approval evidence");
+    let reviews = review_evidence(&run).await.expect("review evidence");
+    run.stop().await;
+    let actions = |rows: &Value| {
+        rows.as_array()
+            .expect("rows")
+            .iter()
+            .map(|row| row["action"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        (actions(&approvals), actions(&reviews)),
+        (
+            vec![json!("approval.opened"), json!("approval.denied")],
+            vec![json!("saga.step_review"), json!("saga.step_retry")],
+        )
+    );
+}
+
 /// The approval audit rows of the tenant, in the order they were written, from the audit trail itself:
 /// who was refused or allowed, with the trace of the call that caused it. A scenario asks for it with
 /// `"auditEvidence": true`.
@@ -751,7 +797,7 @@ async fn audit_evidence(run: &Run) -> Result<Value, String> {
     type AuditRow = (String, String, String, Option<String>, Option<String>);
     let rows: Vec<AuditRow> = sqlx::query_as(
         "SELECT action, actor, resource_type, reason, trace_id FROM audit_records \
-         WHERE tenant_id = $1 AND action LIKE 'approval.%' ORDER BY created_at, id",
+         WHERE tenant_id = $1 AND action LIKE 'approval.%' ORDER BY fixture_write_order",
     )
     .bind(run.platform.tenant.as_uuid())
     .fetch_all(&run.platform.api.db.pool)
@@ -774,7 +820,7 @@ async fn audit_evidence(run: &Run) -> Result<Value, String> {
 async fn review_evidence(run: &Run) -> Result<Value, String> {
     let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
         "SELECT action, actor, reason FROM audit_records \
-         WHERE tenant_id = $1 AND action LIKE 'saga.step_%' ORDER BY created_at, id",
+         WHERE tenant_id = $1 AND action LIKE 'saga.step_%' ORDER BY fixture_write_order",
     )
     .bind(run.platform.tenant.as_uuid())
     .fetch_all(&run.platform.api.db.pool)
