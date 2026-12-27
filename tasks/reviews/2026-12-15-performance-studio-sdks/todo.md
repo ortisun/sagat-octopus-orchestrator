@@ -4,19 +4,19 @@
 
 Esta lista registra a campanha de implementação. Os números abaixo indicam a ordem local e não reservam identificadores oficiais. Antes de implementar, reconciliar o desenho e as tarefas da feature, escrever o contrato e observar o teste falhar pelo motivo esperado. Cada item termina com comando, resultado e commit anexados à tarefa oficial. Desdobrar uma tarefa por SDK, tipo de nó ou migração quando aplicável.
 
-## Situação do candidato b1d1ba965 · 26/12/2026 · 15 de 28 itens verificados
+## Situação do candidato 6b33743c6 · 26/12/2026 · 17 de 28 itens verificados
 
 Leia o [registro de execução](evidence.md) para conferir testes, commits e limites. Os itens assinalados têm evidência no candidato. Os demais podem conter partes implementadas.
 
 | Itens | Resultado e condição que falta |
 |---|---|
 | 1–3 | Base local conciliada com `origin/develop` até `07b7a9cc7`. Os 21 conflitos foram resolvidos em `f084bf46c`, mantendo a decisão de 12/12. Passaram os 35 testes dos verificadores e os [três ensaios de migração](evidence.md#reaplicação-e-reversão-em-banco-descartável) com 117 migrações no candidato. A [restauração local](recovery-2026-12-26.md) recuperou 6.000 execuções, um segredo e uma entrada em arquivo. Faltam os checksums dos destinos e a recuperação conjunta dos serviços remotos. Os sete perfis de atualização anteriores estão documentados. |
-| 4–7 | Correções de histórico, auditoria e revogação integradas. O contrato e os cenários de segurança passaram. O [inventário da auditoria](evidence.md#inventário-da-auditoria-entre-tenants) documenta a separação das trilhas e os cinco testes de banco. O aceite conjunto depende do item 3. A auditoria de permissões passou nos 48 testes sem ampliar os acessos. Passaram os [seis consumidores locais](evidence.md#pacotes-e-compatibilidade-em-26-de-dezembro) e a atualização com processos de 0.1.0. Faltam a conferência final dos artefatos e o aceite dos consumidores externos que usavam hashes. |
+| 4–7 | Histórico, classificação, agendas, telemetria e revogação passaram com o [papel de execução](evidence.md#migrações-e-acesso-do-papel-de-execução). O [inventário da auditoria](evidence.md#inventário-da-auditoria-entre-tenants) registra a separação das trilhas. O aceite do item 5 depende do item 3. Os [seis pacotes e 13 checksums](evidence.md#pacotes-da-revisão-13531f59c), os testes de conectores e o chart passaram localmente. O proprietário decide o corte da versão e os integradores confirmam a adaptação dos leitores de hashes. |
 | 8–12 | Os quatro exemplos dos SDKs preservam campos desconhecidos e ordem. Os seis SDKs recusam ciclos indiretos e isolam os documentos. O Studio cobre o registro do schema, as permissões e capacidades, os corpos e as operações de estado. Switch, aprovação, coleção, dois laços e continuação foram publicados pelo Chromium. [Evidência das tarefas 050-7, 050-8, 050-15 e 050-16](../../../docs/specs/050-studio-catch-up/design.md). |
 | 13–18 | A seleção respeita a paginação, o namespace, a revogação e a origem autorizada. A cópia foi editada, testada, publicada e aplicada no nó. A nova sessão recuperou a versão escolhida. O descarte após recusa liberou o modelo e a consulta. As falhas cobrem resposta perdida, timeout, ausência de imagem, queda do runner e compilação recusada. [Resultados e três rodadas com mil nós](evidence.md#corpos-scripts-e-versões-no-studio). |
 | 19–22 | A troca local de digest e os cenários operacionais passaram nos seis SDKs. Construção e classificação passaram nos seis SDKs atuais e nos cinco da versão 0.2.0. O cenário separado de edição passou nos seis atuais. Os três cenários de agendamento passaram nas seis linguagens com o relógio do PostgreSQL. Os seis clientes leem e trocam uma atividade local, reconectam uma etapa e operam sobre a iteração escolhida. O teste confirmou uma única decisão auditada após perda da resposta. [Provas dos itens 19 e 20](evidence.md#operações-e-edição-de-etapas-nos-seis-sdks). Restam a execução avulsa e o replay determinístico. Sem escrita remota de definições nem ativação de protocolo. |
-| 23–26 | Seleção por versão corrigida. A nova tentativa alcançou a 17ª execução com 16 bloqueadas. [As medições](evidence.md#sondagens-por-concessão) incluem 3.000 e 5.400 transições, seguidas de três verificações dos contadores com uma atividade. As duas otimizações seguem desligadas. Faltam o teto sustentado, isolamento por tenant, aviso após commit, calibração e repetições em CI. |
-| 27–28 | Em `0792a1638`, dois pedidos concluíram em versões distintas após o reinício do worker TypeScript. A API confirmou os dois artefatos. Faltam perda de aviso e operação por outro SDK na mesma jornada, bateria integral e reversão integrada. Passaram os [onze testes de falha e a recuperação local](evidence.md#recuperação-e-falhas-em-26-de-dezembro). |
+| 23–26 | A nova tentativa alcançou a 17ª execução com 16 bloqueadas. As [medições](evidence.md#sondagens-por-concessão) incluem 3.000 e 5.400 transições. Os [avisos após o commit](evidence.md#avisos-após-o-commit-e-recuperação-por-consulta) funcionaram localmente e entre instâncias. Limite de sondagens, rotação e avisos permanecem desligados. Faltam teto sustentado, comparação por tenant, percentis de latência, calibração e repetições controladas. |
+| 27–28 | A [jornada de dois pedidos](evidence.md#dois-pedidos-e-reconciliação-pelo-python) passou com perda dos avisos, reinício do worker TypeScript, versões fixadas e decisão pelo Python. Passaram os [onze testes de falha e a recuperação local](evidence.md#recuperação-e-falhas-em-26-de-dezembro). Faltam a bateria integral e o aceite da reversão integrada. |
 
 ## Etapa 1 · base comum e segurança
 
@@ -26,10 +26,10 @@ Leia o [registro de execução](evidence.md) para conferir testes, commits e lim
 
 **Ponto de controle** — nenhuma colisão na combinação proposta, nenhuma alteração de checksum já distribuído e plano de restauração ensaiado.
 
-- [ ] **4. Proteger a leitura do histórico.** Depois de 1, revisar #292 e a lacuna G665 contra a base atual. Rodar `contract_payload_classification` e `integration_payload_classification` com acesso permitido e negado, além da compatibilidade com o binário anterior. Confirmar a política em histórico, agendas, exportação e SDKs.
+- [x] **4. Proteger a leitura do histórico.** Depois de 1, revisar #292 e a lacuna G665 contra a base atual. Rodar `contract_payload_classification` e `integration_payload_classification` com acesso permitido e negado, além da compatibilidade com o binário anterior. Confirmar a política em histórico, agendas, exportação e SDKs.
 - [ ] **5. Uniformizar a auditoria por tenant.** Depois de 3, revisar #304, inventariar os usos de `CrossTenantAccessDenied` e executar `integration_security_multitenancy`. Aceitar somente respostas e registros visíveis equivalentes para identificadores ausentes ou externos, com trilha interna autorizada.
 - [x] **6. Provar a revogação.** Depois de 3, incorporar a correção revisada de G2500. Em `tests/integration/payload-classification/grants.rs`, controlar a ordem das sessões com locks em níveis de isolamento relevantes. A troca de função invalida o acesso ou a transação conflitante falha de forma segura. Repetir como `sagat_app`.
-- [ ] **7. Fechar a revisão operacional.** Depois de 1, conferir #311 e #312, executar auditoria de dependências nos artefatos distribuídos e os testes de política de conectores e do chart Helm. Registrar cada pendência e responsável. Conferir que os documentos descrevem o teto 1.6 e as capacidades desligadas.
+- [x] **7. Fechar a revisão operacional.** Depois de 1, conferir #311 e #312, executar auditoria de dependências nos artefatos distribuídos e os testes de política de conectores e do chart Helm. Registrar cada pendência e responsável. Conferir que os documentos descrevem o teto 1.6 e as capacidades desligadas.
 
 **Ponto de controle** — revisar o candidato com as quatro correções em conjunto. Bloquear a publicação enquanto houver pendência crítica sem decisão registrada.
 
@@ -81,7 +81,7 @@ Leia o [registro de execução](evidence.md) para conferir testes, commits e lim
 Executar somente os alvos afetados durante o trabalho. Para Rust, conferir disco com `df -h`, usar um `CARGO_TARGET_DIR` privado fora do repositório e limitar a duas compilações pesadas. Os exemplos assumem essa preparação. Salvar o benchmark em arquivo novo.
 
 ```sh
-python3 scripts/check-architecture.py && python3 scripts/check-agent-config.py && python3 scripts/check-design-docs.py
+python3 scripts/check-architecture.py && python3 scripts/check-docs.py --strict
 cargo test -p sagat-tests --locked --test integration_claim_transition_efficiency
 SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test -p sagat-tests --locked --test integration_payload_classification
 SAGAT_SDK_SCENARIO=switch-builders cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture

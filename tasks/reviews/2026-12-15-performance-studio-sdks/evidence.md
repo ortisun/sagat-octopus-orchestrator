@@ -797,3 +797,121 @@ replicação pode causar perda assíncrona. O tempo de retomada das partições
 é uma parcela configurada no cálculo. O ensaio usa chave efêmera e
 armazenamento de arquivos local. Faltam a restauração de chaves sob
 custódia e a de objetos remotos na topologia de destino.
+
+## Avisos após o commit e recuperação por consulta
+
+Os commits `cbe83be88`, `f049806b1`, `5289d9129` e `13531f59c` cobrem
+a coleta nos escritores de `task.ready`, o envio após o commit, as credenciais,
+os rastros e a proteção contra excesso de mensagens. Um aviso pode se perder.
+A concessão continua dependendo da autorização e do estado no PostgreSQL.
+
+```sh
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --offline --locked -p sagat-tests --test integration_hot_path_wake --test integration_claim_transition_efficiency --no-fail-fast
+cargo test --offline --locked -p sagat-infra-nats --lib
+python3 scripts/check-chart-wake.py
+python3 -m unittest scripts.tests.test_hot_path_campaign scripts.tests.test_throughput_gate scripts.tests.test_select_test_targets.DurationTable
+```
+
+Na primeira execução passaram 8 casos de aviso e 90 de concessão.
+O caso de medição por tempo ficou ignorado. Após ampliar a cobertura,
+passaram os 12 casos de aviso com PostgreSQL 18, NATS 2.15.3 e o papel
+`sagat_app` em 47,60 s. Com NATS 2.14.6 em contêiner, o caso das credenciais
+assinadas e do excesso de mensagens passou em 6,69 s. Antes do limite de
+entrada, o receptor excedia os dez segundos do teste. A desconexão protege
+o receptor e exige uma política de tráfego separada no broker.
+
+Passaram os 8 testes do registro de esperas, 2 do lote de avisos, 10 do
+adaptador NATS e 4 dos escritores de etapas. O chart passou com o aviso
+desligado, NATS e Redis. O verificador de arquitetura recusa um escritor
+sem coleta ou que avisa antes da confirmação. Os 17 testes da campanha,
+do verificador de vazão e das durações passaram. A campanha de `5980d85e0`
+exige uma taxa limitada pelo servidor acima de uma sustentada. Faltam as
+medições da tarefa 052-9 e a calibração de 30 pares. Nenhum ganho ou
+limite de latência foi certificado.
+
+## Migrações e acesso do papel de execução
+
+```sh
+python3 scripts/check-migration-order.py --base origin/develop
+python3 scripts/check-upgrade-boundary.py
+python3 -m unittest scripts.tests.test_chart_wake scripts.tests.test_migration_order scripts.tests.test_upgrade_boundary
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --offline --locked -p sagat-tests --test integration_platform_foundation -p sagat-infra-postgres --test down_migrations --no-fail-fast
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --offline --locked -p sagat-tests --test integration_security_multitenancy --test contract_payload_classification --test integration_payload_classification --no-fail-fast
+```
+
+O verificador de `cc18a56b9` e o teste de `f6a10dc46` comparam versão,
+resultado e checksum de 117 migrações com o inventário SQLx de uma instalação
+descartável. Passaram os dois verificadores e os 43 testes Python.
+O primeiro ensaio de reversão teve três falhas em sete testes. A proteção
+das revisões retidas em `3222ef059` corrigiu o erro SQL esperado e preservou
+os arquivos de instalação. Passaram os 7 testes de reversão e os 135 da
+plataforma. Na mesma rodada de segurança passaram os 131 casos de isolamento,
+os 18 de contrato e 48 de integração da classificação, com 4 ignorados.
+Os inventários de destino e os relatórios de recuperação remota não estavam
+no repositório, nos ambientes, nas implantações ou nos nomes de artefatos
+disponíveis no GitHub nem na busca no Drive. O ensaio local cobre apenas
+a instalação criada pela suíte.
+
+O caso de regressão de G665 conferiu que a referência do histórico não
+expõe o digest persistido de uma saída classificada. A prova complementar
+abaixo passou nos 7 casos selecionados em 25,32 s. A versão que a agenda
+iniciaria determina a classificação. Os testes verificaram autorização,
+revelação, auditoria, isolamento e ausência de texto do cliente nos rastros,
+rótulos e logs exportados. A compatibilidade com 0.1.0 e o cenário
+`classification` nas duas gerações de SDKs estão descritos acima.
+
+```sh
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --offline --locked -p sagat-tests --test integration_schedules_bulk_operations -- disclosure:: observability::customer_text
+```
+
+## Pacotes da revisão 13531f59c
+
+Com `PYTHON_BIN` apontando para Python 3.13, `bash scripts/package-sdks.sh`
+produziu os seis pacotes e todos os consumidores limpos passaram.
+O Python 3.15 do sistema tinha falhado ao inicializar o formatador de ajuda
+da ferramenta de empacotamento. Na pasta de saída, `shasum -a 256 -c SHA256SUMS`
+confirmou os 13 arquivos do [manifesto local](sdk-packages-13531f59c.sha256).
+As quatro auditorias dos arquivos Cargo.lock e as duas de dependências de
+produção do npm passaram. A revisão inclui as mudanças das solicitações
+311 e 312. A numeração conjunta continua a cargo do proprietário no corte
+de versão. A conferência dos consumidores externos cabe aos responsáveis
+pelas integrações que liam os hashes antigos. Não houve publicação.
+
+Na árvore de `6b33743c6`, com `SAGAT_TEST_AS_RUNTIME_ROLE=1`, o filtro
+`connectors::` passou em 13 casos em 49,12 s e o contrato do chart passou
+em 31 casos em 10,45 s. Os alvos foram compilados juntos com `--no-run`
+e executados separadamente. Para reproduzir os mesmos filtros, use os
+comandos abaixo.
+
+```sh
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --offline --locked -p sagat-tests --test integration_events_webhooks_messaging -- connectors::
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --offline --locked -p sagat-tests --test contract_scalability_ha
+```
+
+Em `bash scripts/verify.sh --all`, passaram formatação, Clippy, arquitetura,
+documentação e a suíte dos scripts com 380 casos, um ignorado. A verificação
+da documentação após atualizar o plano contou 505 páginas, zero erros e
+45 notas. Os comandos antigos `check-agent-config.py` e `check-design-docs.py`
+já não existem nesta árvore. O checklist usa os verificadores atuais.
+
+## Dois pedidos e reconciliação pelo Python
+
+```sh
+SAGAT_STUDIO_CROSS_SDK=1 SAGAT_STUDIO_REBUILD=0 SAGAT_STUDIO_GREP=US02 cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys --nocapture
+npm --prefix frontend run typecheck --workspace @sagat/e2e
+```
+
+Em `346ed1374` a jornada passou em 47,50 s. Com a nova falha simulada,
+o histórico tinha zero decisões quando se esperava uma. Em `860fda6cb`,
+o mesmo alvo de navegador, executado pelo binário já compilado, passou
+em 112,88 s. O worker TypeScript retomou os dois pedidos após a perda dos
+avisos. O Python repetiu o início do segundo pedido, conferiu a versão e
+encontrou uma reserva incerta. O operador recebeu HTTP 403. Após a confirmação
+da reserva simulada, a administradora repetiu a decisão com a mesma chave.
+O histórico paginado e a auditoria mostraram uma decisão. Foram duas chamadas
+de reserva para dois pedidos. A API confirmou os artefatos distintos.
+A verificação de tipos passou. No frontend instalado em pasta limpa, passaram
+os 11 testes das ferramentas, a verificação de tipos, o contrato da API,
+o lint e os 1.612 testes do Studio em 112 arquivos. A instalação compartilhada
+tinha falhado em oito testes das ferramentas com a versão local de `minimatch`
+e foi preservada.
