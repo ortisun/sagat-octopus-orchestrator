@@ -175,12 +175,9 @@ const PINNED_REFUSALS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// (documents decoded, documents with a collection). 121 when this was written; the 15 workflows of the feature-018 goldens
-/// (schedules, batch operations, business ids, reset, Signal- and Update-with-Start, start delay, state operations) made it
-/// 136, none with a collection, all decoded; the 3 workflows of design 043's `run-input-validation` golden (order, parent,
-/// chain) made it 139, none with a collection. The edited script in `authoring-edits` reproduces the classified
-/// workflow of `classification`, taking the total to 140 without adding a collection.
-const PINNED_COUNTS: (usize, usize) = (140, 27);
+/// Decoded documents and those with a collection. Count each scenario independently,
+/// including the `stuck` workflow in `scoped-retry`, which uses a collection without operators.
+const PINNED_COUNTS: (usize, usize) = (141, 28);
 
 const fn variant(error: &IrError) -> &'static str {
     match error {
