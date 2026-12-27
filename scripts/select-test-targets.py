@@ -78,7 +78,9 @@ STEP_LOG_SUITES = ("integration_step_logs",)
 STEP_LOG_SERVER_SUITES = STEP_LOG_SUITES + BUDGET_SUITES + ("contract_platform_foundation",)
 HOT_PATH = re.compile(r"crates/infra-postgres/|crates/application/src/(worker|execution)(\.rs$|/)|crates/application/src/runs\.rs$")
 THROUGHPUT_FILES = {
-    "scripts/select-test-targets.py", "scripts/throughput-gate.py", "scripts/tests/test_throughput_gate.py",
+    "scripts/select-test-targets.py", "scripts/throughput-gate.py", "scripts/hot-path-campaign.py",
+    "scripts/tests/test_throughput_gate.py", "scripts/tests/test_hot_path_campaign.py",
+    "tests/performance/scalability-ha/README.md",
     "scripts/tests/test_select_test_targets.py", ".github/workflows/throughput-pilot.yml", ".github/workflows/ci.yml",
 }
 HARNESSES = (
