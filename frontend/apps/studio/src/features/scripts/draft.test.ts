@@ -337,3 +337,14 @@ describe('DraftSaver: leaving the page', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+it('discarding unsaved text in the inline editor cancels the pending save on close', async () => {
+  const { saver, sent, unsubscribe } = harness();
+  const before = saver.getSnapshot();
+  saver.set('source', 'local only');
+  expect(saver.discardUnsaved()).toBe(true);
+  unsubscribe();
+  await vi.runAllTimersAsync();
+  expect(sent).toEqual([]);
+  expect(saver.getSnapshot().fields).toEqual(before.fields);
+});

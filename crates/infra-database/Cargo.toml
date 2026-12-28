@@ -23,18 +23,18 @@ sagat-domain.workspace = true
 sagat-application.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sqlparser = { version = "=0.63.0", features = ["visitor"] }
+sqlparser = { version = "=0.64.0", features = ["visitor"] }
 thiserror.workspace = true
 time = { workspace = true, features = ["formatting", "parsing", "macros"] }
 tokio = { workspace = true, features = ["net", "time", "rt", "sync", "io-util"] }
-tokio-postgres = { version = "=0.7.18", features = ["with-time-0_3", "with-serde_json-1"] }
+tokio-postgres = { version = "=0.7.19", features = ["with-time-0_3", "with-serde_json-1"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 tracing.workspace = true
 zeroize = { version = "1", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
-rcgen = "0.13"
+rcgen = "0.14"
 sagat-telemetry.workspace = true
 tracing-subscriber.workspace = true
 tracing-log = "0.2"

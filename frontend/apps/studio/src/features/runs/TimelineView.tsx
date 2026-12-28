@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useApp } from '../../app/context';
 import { Banner } from '../../ui/Banner';
 import { eventLabel, eventTone } from '../../model/events';
 import { ErrorState } from '../../ui/ErrorState';
 import { CopyButton } from './CopyButton';
-import { digestView } from './display';
+import { payloadRefView } from './display';
 import { filterEntries } from './journal';
 import type { Entry, EntryFilter, JournalStore } from './journal';
 import { Moment } from './Now';
@@ -44,8 +44,8 @@ const TONES: Record<string, { word: string; symbol: string; tone: string } | und
 
 /**
  * The journal of the run, which is the source of truth, read a page at a time and drawn a window at
- * a time. The payload of an event is never shown (the journal holds a digest only): the digest is
- * shown shortened with the whole of it to copy.
+ * a time. The payload of an event is never shown, nor a digest of it: the journal says only where it is
+ * kept, shown shortened with the whole reference to copy.
  */
 export function TimelineView({ runId, journal, filter, onFilter, onSelect, selectedId }: { runId: string; journal: JournalStore; filter: EntryFilter; onFilter: (filter: EntryFilter) => void; onSelect: (id: string) => void; selectedId: string | undefined }) {
   const snapshot = useSyncExternalStore(journal.subscribe, journal.getSnapshot);
@@ -67,32 +67,39 @@ export function TimelineView({ runId, journal, filter, onFilter, onSelect, selec
 
   const hasLive = snapshot.entries.some((entry) => entry.detail === 'live');
   const filtered = filter.problems || filter.decisions || filter.stepId.trim() !== '';
+  const [filtersOpen, setFiltersOpen] = useState(filtered);
 
   return (
     <div className="rn-timeline">
-      <div className="toolbar">
-        <label className="rn-check">
-          <input type="checkbox" checked={filter.problems} onChange={(event) => onFilter({ ...filter, problems: event.target.checked })} /> Only problems
-        </label>
-        <label className="rn-check">
-          <input type="checkbox" checked={filter.decisions} onChange={(event) => onFilter({ ...filter, decisions: event.target.checked })} /> Only decisions
-        </label>
-        <label className="rn-find">
-          <span>Step</span>
-          <input type="search" className="input" value={filter.stepId} placeholder="a step id" autoComplete="off" spellCheck={false} onChange={(event) => onFilter({ ...filter, stepId: event.target.value })} />
-        </label>
-        {selectedId !== undefined && filter.stepId !== selectedId ? (
-          <button type="button" className="btn" onClick={() => onFilter({ ...filter, stepId: selectedId })}>
-            Only {clip(selectedId, 30)}
+      <div className="rn-timeline-toolbar">
+        <details className="rn-timeline-filters" open={filtersOpen} onToggle={(event) => setFiltersOpen(event.currentTarget.open)}>
+          <summary>Filter events{filtered ? <span>{shown.length} matching</span> : null}</summary>
+          <div>
+            <label className="rn-check">
+              <input type="checkbox" checked={filter.problems} onChange={(event) => onFilter({ ...filter, problems: event.target.checked })} /> Only problems
+            </label>
+            <label className="rn-check">
+              <input type="checkbox" checked={filter.decisions} onChange={(event) => onFilter({ ...filter, decisions: event.target.checked })} /> Only decisions
+            </label>
+            <label className="rn-find">
+              <span>Step</span>
+              <input type="search" className="input" value={filter.stepId} placeholder="a step id" autoComplete="off" spellCheck={false} onChange={(event) => onFilter({ ...filter, stepId: event.target.value })} />
+            </label>
+            {selectedId !== undefined && filter.stepId !== selectedId ? (
+              <button type="button" className="btn" onClick={() => onFilter({ ...filter, stepId: selectedId })}>
+                Only {clip(selectedId, 30)}
+              </button>
+            ) : null}
+          </div>
+        </details>
+        <div className="rn-timeline-actions">
+          <button type="button" className="btn" disabled={shown.length === 0} onClick={() => virtualizer.scrollToIndex(shown.length - 1)}>
+            Latest event
           </button>
-        ) : null}
-        <span className="spacer" />
-        <button type="button" className="btn" disabled={shown.length === 0} onClick={() => virtualizer.scrollToIndex(shown.length - 1)}>
-          Go to the latest event
-        </button>
-        <button type="button" className="btn" onClick={() => journal.reload()} title="Reads the journal again from the start">
-          Read the journal again
-        </button>
+          <button type="button" className="btn" onClick={() => journal.reload()} title="Reads the journal again from the start">
+            Reload journal
+          </button>
+        </div>
       </div>
 
       <TelemetryNote runId={runId} />
@@ -160,7 +167,7 @@ export function TimelineView({ runId, journal, filter, onFilter, onSelect, selec
 
 function EntryRow({ runId, entry, index, measure, selected, onSelect }: { runId: string; entry: Entry; index: number; measure: (element: Element | null) => void; selected: boolean; onSelect: (id: string) => void }) {
   const tone = TONES[eventTone(entry.eventType)];
-  const digest = digestView(entry.payloadRef);
+  const payload = payloadRefView(entry.payloadRef, runId, entry.seq);
   const live = entry.detail === 'live';
   return (
     <tr ref={measure} data-index={index} aria-rowindex={index + 2} data-tone={tone?.tone} data-selected={selected ? 'true' : undefined}>
@@ -226,9 +233,9 @@ function EntryRow({ runId, entry, index, measure, selected, onSelect }: { runId:
       <td>
         {live ? (
           '—'
-        ) : digest ? (
+        ) : payload ? (
           <>
-            <span>payload (redacted) {digest.short}</span> <CopyButton text={digest.full} what="payload digest" />
+            <span>payload (redacted) {payload.short}</span> <CopyButton text={payload.full} what="payload reference" />
             <PayloadInspector runId={runId} selector={{ source: 'journal', sequence: entry.seq }} compact />
           </>
         ) : (

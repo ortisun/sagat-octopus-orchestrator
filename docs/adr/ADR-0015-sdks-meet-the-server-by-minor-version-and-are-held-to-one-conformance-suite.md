@@ -1,12 +1,21 @@
-# ADR-0015 — SDKs meet the server by minor version of the worker protocol, and are held to one conformance suite
+---
+title: "Architecture decision 0015: SDKs meet the server by minor version of the worker protocol, and are held to one conformance suite"
+type: decision
+area: architecture
+number: 0015
+status: accepted
+date: 2026-10-10
+---
 
-Status: **Accepted** | Date: 2026-10-10 | Feature: 006 | Refines ADR-0007 (does not change its decision)
+# Architecture decision 0015: SDKs meet the server by minor version of the worker protocol, and are held to one conformance suite
+
+Status: **Accepted** | Date: 2026-10-10 | Feature: 006 | Refines Architecture decision 0007 (does not change its decision)
 
 ## Context
 
-ADR-0007 decided that the SDKs of five languages share one protocol (gRPC/Protobuf for workers, OpenAPI for
+Architecture decision 0007 decided that the SDKs of five languages share one protocol (gRPC/Protobuf for workers, OpenAPI for
 clients) so that no language forks the semantics, and that this needs a permanent compatibility suite. Feature
-006 has to say two things ADR-0007 left open.
+006 has to say two things Architecture decision 0007 left open.
 
 **How an SDK and a server of different ages meet.** Servers and SDKs are upgraded on different days, by
 different teams. The server used to accept exactly `protocol_version = "1"` and refuse everything else, so an

@@ -229,6 +229,12 @@ def test_a_store_the_relay_refuses_is_a_destination_denial() -> None:
     assert code == DESTINATION_DENIED
 
 
+def test_a_storage_name_the_relay_cannot_resolve_is_unavailable() -> None:
+    with network_doubles.refusing_proxy(b"HTTP/1.1 502 Bad Gateway\r\n\r\n") as port:
+        code, _ = verdict(properties("https://s3.example.test", **{"s3.proxy-uri": f"http://127.0.0.1:{port}"}))
+    assert code == STORAGE_UNAVAILABLE
+
+
 # ---------------------------------------------------------------------------------------------------- the mapping
 @pytest.mark.parametrize(
     ("error", "code"),

@@ -520,6 +520,14 @@ func playStep(ctx context.Context, step object, op string, c *client.Client, con
 			if v := asString(step["stepId"]); v != "" {
 				opts = append(opts, client.WithStepID(v))
 			}
+			if path, ok := step["instancePath"]; ok {
+				var segments []client.ApprovalScope
+				for _, raw := range asList(path) {
+					segment := asObject(raw)
+					segments = append(segments, client.ApprovalScope{ScopeNodeID: asString(segment["scopeNodeId"]), IterationIndex: asInt(segment["iterationIndex"])})
+				}
+				opts = append(opts, client.WithInstancePath(segments))
+			}
 			if v := asString(step["outcome"]); v != "" {
 				opts = append(opts, client.WithOutcome(v))
 			}

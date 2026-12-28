@@ -24,11 +24,12 @@ mod scoped_output_refusal;
 mod scoped_reports;
 mod secret_resolution;
 mod secrets;
+pub mod wake;
 mod withdrawal;
 
 use claim_counters::{ClaimProgress, count_claim};
 pub use output::BlobOutput;
-use poll_order::{PollsInFlight, start_past};
+use poll_order::PollsInFlight;
 use secrets::SecretReport;
 pub use withdrawal::{
     HAND_BACK_PROTOCOL_MINOR, HandBackVerdict, TASK_NOT_STARTED, UndeliveredLease,
@@ -67,11 +68,16 @@ use sagat_domain::blobs::BlobId;
 use sagat_domain::quota::QuotaResource;
 use sagat_domain::secrets::{SecretCipher, SecretName, SecretValue};
 
-/// The newest minor version of worker protocol 1 this server speaks. Every minor version adds fields
+/// The newest minor version of worker protocol 1 this build offers. Every minor version adds fields
 /// and calls and removes none, so a worker of any minor version of protocol 1 can be served
 /// (`negotiate_protocol`). 1.1 added the step identity to `Heartbeat`, 1.2 `task_kind` and
 /// `ResolveSecrets`; 1.3 streaming blobs; 1.4 bounded task streams; 1.5 scoped execution identity;
 /// 1.6 managed database capabilities (the combined protocol: a 1.6 session also speaks 1.5).
+///
+/// 1.7, step logs (`AppendStepLogs`, `StepLogPolicy` and a report's `StepLogCarry`, design 041), is defined and its
+/// ingest is built, but it is not offered: nothing reads the carry of a final report yet (Task 041-36), so a 1.7 worker
+/// would lose the end of each step's log, and a release would freeze a minor whose meaning may still change. Only a
+/// test may offer it (`WorkerService::with_step_log_protocol`).
 pub const PROTOCOL_MINOR: u32 = 6;
 /// The newest minor a storage adapter may negotiate before it proves scoped claim and report.
 pub const ROOT_PROTOCOL_MINOR: u32 = 4;
@@ -80,13 +86,30 @@ pub const ROOT_PROTOCOL_MINOR: u32 = 4;
 pub const SCOPED_PROTOCOL_MINOR: u32 = 5;
 /// Managed database capabilities first became available in protocol 1.6 (decision D600).
 pub const DATABASE_PROTOCOL_MINOR: u32 = 6;
+/// Step logs first became available in protocol 1.7 (design 041, OD-2026-11-15-8): `AppendStepLogs`, the
+/// `StepLogPolicy` of a registration and the `StepLogCarry` of a report. A batch is stored only for a session
+/// accepted at this minor or later.
+pub const STEP_LOG_PROTOCOL_MINOR: u32 = 7;
+
+// Offering 1.7 before the carry of a final report is read would lose records and freeze an unfinished minor. The step
+// that builds the reader (Task 041-36) removes this check and raises `PROTOCOL_MINOR`.
+const _: () = assert!(
+    PROTOCOL_MINOR < STEP_LOG_PROTOCOL_MINOR,
+    "read the StepLogCarry of a final report (Task 041-36) before this build offers worker protocol 1.7"
+);
 
 /// The newest minor this session may negotiate. Scoped identity (1.5) needs a store that proves the
 /// scoped claim and report path; the managed database minor (1.6) is a superset of 1.5 for ordinary
 /// workers, so it needs both proofs. The dedicated database runner only ever handles root work, so
-/// it reaches 1.6 on a store that proves the database path alone.
-fn protocol_ceiling(role: Role, scoped: bool, database: bool) -> u32 {
-    if database && (scoped || role == Role::DatabaseRunner) {
+/// it reaches 1.6 on a store that proves the database path alone. Step logs (1.7) are a superset of 1.6 and need a
+/// third proof, the store of step logs; they are offered to an ordinary worker only: the database runner and the
+/// script runner keep 1.6, since the ingest refuses their batches (design 041 section 2, P1) and a minor whose calls
+/// a role is always refused is not offered to it (decision D041-149).
+fn protocol_ceiling(role: Role, scoped: bool, database: bool, step_logs: bool) -> u32 {
+    let machine_runner = matches!(role, Role::DatabaseRunner | Role::Runner);
+    if database && scoped && step_logs && !machine_runner {
+        STEP_LOG_PROTOCOL_MINOR
+    } else if database && (scoped || role == Role::DatabaseRunner) {
         DATABASE_PROTOCOL_MINOR
     } else if scoped {
         SCOPED_PROTOCOL_MINOR
@@ -224,6 +247,16 @@ pub struct WorkerSettings {
     pub session_ttl: Duration,
     /// What a worker is told to wait before polling again when nothing was available.
     pub idle_retry: Duration,
+    /// Consecutive contended probes before a second scan. Zero keeps the original full walk.
+    pub poll_bound: u32,
+    /// Subscribe to live engine ranks for the start of a contended poll.
+    pub poll_spread: bool,
+    /// Interrupt an idle stream when a matching step becomes ready.
+    pub wake: bool,
+    /// The deployment switch of step logs (`SAGAT_STEP_LOGS_ENABLED`, off by default; design 041 section 10): off, a
+    /// registration at 1.7 is told capture is off and the ingest answers every batch `STOP_CAPTURE` (`CAPTURE_OFF`).
+    /// The one value the registration policy and the ingest read, so that the two cannot disagree.
+    pub step_logs_enabled: bool,
 }
 
 impl Default for WorkerSettings {
@@ -232,6 +265,12 @@ impl Default for WorkerSettings {
             lease_ttl: Duration::from_secs(30),
             session_ttl: Duration::from_secs(3600),
             idle_retry: Duration::from_millis(500),
+            poll_bound: 0,
+            poll_spread: false,
+            wake: false,
+            // Off until a reader of what is stored exists (the read, tail and delete routes of design 041), so that
+            // no personal data is kept that nobody can read or erase.
+            step_logs_enabled: false,
         }
     }
 }
@@ -261,6 +300,8 @@ pub struct SessionRecord {
     pub expires_at: OffsetDateTime,
     /// Its identity is being drained in this namespace: it is given no new work.
     pub draining: bool,
+    /// Snapshot for parking only. The lease transaction enforces the actual limit.
+    pub full: bool,
 }
 
 /// A session about to be created. Only the hash of the token is stored.
@@ -292,6 +333,12 @@ pub trait WorkerStore: QuotaLookup + Send + Sync {
 
     /// Managed capabilities require an independently proven adapter boundary.
     fn supports_database_worker_protocol(&self) -> bool {
+        false
+    }
+
+    /// Whether this adapter stores step logs (design 041, protocol 1.7): the store of `AppendStepLogs` and of a
+    /// report's carry. False by default, so that an adapter that has not proven the storage keeps workers at 1.6.
+    fn supports_step_log_protocol(&self) -> bool {
         false
     }
 
@@ -349,6 +396,7 @@ pub trait WorkerStore: QuotaLookup + Send + Sync {
         accepted_protocol_minor: u32,
         subject: &str,
         capacity: CapacityWindow,
+        excluded: &[RunId],
     ) -> impl Future<
         Output = Result<Vec<(RunId, sagat_domain::execution::InstancePath)>, StoreError>,
     > + Send;
@@ -396,6 +444,10 @@ pub struct Registered {
     pub session_token: Token,
     pub accepted_protocol_version: String,
     pub expires_at: OffsetDateTime,
+    /// The step-log policy of the session (`RegisterWorkerResponse.step_logs`, design 041 section 1): `None` below
+    /// protocol 1.7; otherwise whether capture is on, that is, the deployment switch is on and the namespace's
+    /// `step_log_attempt_records` is above 0. A hint for the worker: every batch is judged again by the ingest.
+    pub step_logs_enabled: Option<bool>,
 }
 
 /// A task handed to a worker.
@@ -482,11 +534,16 @@ fn require_supported_task(
 }
 
 /// What the caller of a claim says while the claim runs (feature 006, decisions D006-035 and D006-092 of
-/// `specs/006-sdk-multilanguage/research.md`). A claim commits one transaction per run; between two of them nothing is half
+/// `docs/specs/006-sdk-multilanguage/research.md`). A claim commits one transaction per run; between two of them nothing is half
 /// done, so it stops there once its consumer is gone and returns what it already committed, which the caller hands to the
 /// withdrawal. A run's transaction whose only writes are its leases is rolled back instead of committed when the consumer is
 /// gone just before its commit.
 pub trait ClaimWatch: Send + Sync {
+    /// Only an idle stream can wait for a commit. Unary callers never register.
+    fn can_park(&self) -> bool {
+        false
+    }
+
     /// Whether the consumer of the claim is gone (a stream body dropped or past its window, a unary handler dropped);
     /// asked before each run's transaction and just before the commit of one that leased.
     fn consumer_gone(&self) -> bool;
@@ -629,6 +686,14 @@ fn reported_lease(task: &TaskRef<'_>) -> ReportedLease {
     }
 }
 
+/// A claim result and whether work was deferred by the last scan.
+pub struct PollWindow {
+    pub tasks: Vec<ClaimedTask>,
+    pub deferred: bool,
+    pub registration: Option<wake::Registration>,
+    session_full: bool,
+}
+
 /// The worker protocol use cases.
 #[derive(Clone)]
 pub struct WorkerService<S, C, E, R> {
@@ -638,6 +703,7 @@ pub struct WorkerService<S, C, E, R> {
     entropy: R,
     settings: WorkerSettings,
     child_root_capacity_guard: bool,
+    wake_registry: Option<Arc<wake::WakeRegistry>>,
     /// Opens secrets for workers; `None` when the instance has no key ring (secrets are off).
     vault: Option<crate::secrets::SecretReader>,
     database_credentials: Option<Arc<dyn crate::database::DatabaseCredentialsCodec>>,
@@ -647,6 +713,7 @@ pub struct WorkerService<S, C, E, R> {
     lake_probes: Option<Arc<dyn crate::database::LakeProbeCodec>>,
     /// The polls of each namespace in flight in this process, shared by every clone (design 038).
     polls_in_flight: Arc<PollsInFlight>,
+    retries: Arc<poll_order::FastRetries>,
     /// The gate whose recorded requirements say whether undelivered leases are withdrawn (feature 006, decision
     /// D006-004); `None`: never.
     lease_withdrawal: Option<Arc<crate::instances::ServingGate>>,
@@ -657,6 +724,8 @@ pub struct WorkerService<S, C, E, R> {
     lease_withdrawal_disabled: bool,
     /// The highest session minor a hand-back is judged by: this build's own ceiling (ADR-0099 decision 9).
     hand_back_ceiling: u32,
+    /// Whether this service offers 1.7 on a store that proves the step-log storage: only a test does.
+    step_log_protocol: bool,
 }
 
 impl<S, C, E, R> std::fmt::Debug for WorkerService<S, C, E, R> {
@@ -733,17 +802,29 @@ where
             entropy,
             settings,
             child_root_capacity_guard: false,
+            wake_registry: None,
             vault: None,
             database_credentials: None,
             database_results: None,
             lake_receipts: None,
             lake_probes: None,
             polls_in_flight: Arc::default(),
+            retries: Arc::default(),
             lease_withdrawal: None,
             capability_gate: None,
             lease_withdrawal_disabled: false,
             hand_back_ceiling: PROTOCOL_MINOR,
+            step_log_protocol: false,
         }
+    }
+
+    /// Lets a test offer worker protocol 1.7 on a store that proves the step-log storage, as a build that reads the
+    /// carry of a final report will. Production never offers it (see [`PROTOCOL_MINOR`]).
+    #[cfg(feature = "test-support")]
+    #[must_use]
+    pub const fn with_step_log_protocol(mut self) -> Self {
+        self.step_log_protocol = true;
+        self
     }
 
     /// Enables the bounded ChildRoot lease prerequisite for a gated runtime/test harness.
@@ -806,6 +887,12 @@ where
     }
 
     #[must_use]
+    pub fn with_wake_registry(mut self, registry: Arc<wake::WakeRegistry>) -> Self {
+        self.wake_registry = self.settings.wake.then_some(registry);
+        self
+    }
+
+    #[must_use]
     pub const fn settings(&self) -> &WorkerSettings {
         &self.settings
     }
@@ -833,6 +920,7 @@ where
             principal.role(),
             self.store.supports_scoped_worker_protocol(),
             self.store.supports_database_worker_protocol(),
+            self.step_log_protocol && self.store.supports_step_log_protocol(),
         );
         let Some((accepted_protocol_version, accepted_protocol_minor)) =
             negotiate_protocol_details(&capabilities.protocol_version, server_minor)
@@ -928,6 +1016,23 @@ where
             }
             return Err(AppError::NotBound);
         }
+        let step_logs_enabled = if accepted_protocol_minor < STEP_LOG_PROTOCOL_MINOR {
+            None
+        } else if self.settings.step_logs_enabled {
+            // Read without a policy fence: a hint, which the ingest's T3 reads again under its fences. Read before the
+            // session is created, so that a failed read leaves no session behind (the security review of task T041-7).
+            let records = self
+                .store
+                .effective_limit(
+                    principal.tenant_id(),
+                    Some(namespace.id()),
+                    QuotaResource::StepLogAttemptRecords,
+                )
+                .await?;
+            Some(records > 0)
+        } else {
+            Some(false)
+        };
         let token = Token::from_bytes(self.entropy.token()).ok_or(AppError::Internal)?;
         let proposed = Uuid::now_v7();
         let ttl = self.settings.session_ttl;
@@ -977,6 +1082,7 @@ where
             session_token: token,
             accepted_protocol_version,
             expires_at: self.clock.now() + ttl,
+            step_logs_enabled,
         })
     }
 
@@ -1049,6 +1155,42 @@ where
         .await
     }
 
+    /// Shares the live engine position from the registry with this service's pollers.
+    #[must_use]
+    pub fn with_poll_spread(self, rank: Arc<crate::instances::PollRank>) -> Self {
+        self.with_poll_spread_clock(rank, std::time::Instant::now)
+    }
+
+    /// Use one monotonic time source for recording contention and choosing the poll offset.
+    /// This clock has no authority over session freshness, lease deadlines or database time.
+    #[must_use]
+    pub fn with_poll_spread_clock(
+        mut self,
+        rank: Arc<crate::instances::PollRank>,
+        now: impl Fn() -> std::time::Instant + Send + Sync + 'static,
+    ) -> Self {
+        self.settings.poll_spread = true;
+        self.polls_in_flight = Arc::new(PollsInFlight::spread(rank, now));
+        self
+    }
+
+    /// Enables the optional limit for eligible probes under contention.
+    #[must_use]
+    pub const fn with_poll_bound(mut self, probes: u32) -> Self {
+        self.settings.poll_bound = probes;
+        self
+    }
+
+    /// Called only on a successfully authenticated empty unary poll.
+    pub fn unary_retry(&self, session: Uuid, deferred: bool) -> Duration {
+        let idle = self.settings.idle_retry;
+        if deferred && self.retries.allow(session, std::time::Instant::now(), idle) {
+            Duration::from_millis(50)
+        } else {
+            idle
+        }
+    }
+
     /// Claims through the canonical poll path while respecting a caller-owned aggregate byte
     /// budget. Task streams pass their remaining finite-window budget here; unary polling passes
     /// [`MAX_POLL_BYTES`]. The claim stops before its next run once `watch` says its consumer is gone
@@ -1067,19 +1209,126 @@ where
     where
         S: PathExecutionStore,
     {
+        Ok(self
+            .poll_window(
+                principal,
+                worker_id,
+                session_token,
+                max_tasks,
+                max_bytes,
+                trace_id,
+                watch,
+            )
+            .await?
+            .tasks)
+    }
+
+    /// Claims through the canonical poll path while respecting a caller-owned aggregate byte
+    /// budget. Task streams pass their remaining finite-window budget here; unary polling passes
+    /// [`MAX_POLL_BYTES`]. The claim stops before its next run once `watch` says its consumer is gone
+    /// (decision D006-035).
+    #[allow(clippy::too_many_arguments)] // the claim's budgets, its trace and its watch travel together
+    pub async fn poll_window(
+        &self,
+        principal: &Principal,
+        worker_id: Uuid,
+        session_token: &str,
+        max_tasks: u32,
+        max_bytes: usize,
+        trace_id: Option<&str>,
+        watch: &dyn ClaimWatch,
+    ) -> Result<PollWindow, AppError>
+    where
+        S: PathExecutionStore,
+    {
         let session = self.session(principal, worker_id, session_token).await?;
         // A drained identity keeps its session (it renews it, it reports what it holds) and is given
         // nothing new: the operator waits for what is in flight to end, then stops the process.
         if session.draining {
             metrics::counter!("worker_polls_drained_total").increment(1);
-            return Ok(Vec::new());
+            return Ok(PollWindow {
+                tasks: Vec::new(),
+                deferred: false,
+                registration: None,
+                session_full: true,
+            });
         }
         let wanted = max_tasks.clamp(1, MAX_POLL);
         let byte_budget = max_bytes.min(MAX_POLL_BYTES);
         if byte_budget == 0 {
-            return Ok(Vec::new());
+            return Ok(PollWindow {
+                tasks: Vec::new(),
+                deferred: false,
+                registration: None,
+                session_full: true,
+            });
         }
-        let mut candidates = self
+        let registration = self
+            .wake_registry
+            .as_ref()
+            .filter(|_| watch.can_park() && !session.full)
+            .and_then(|registry| {
+                registry.register(session.tenant_id, session.namespace_id, &session.activities)
+            });
+        let candidates = self.scan(&session, wanted, &[]).await?;
+        let turn = self
+            .polls_in_flight
+            .enter(session.tenant_id, session.namespace_id);
+        let refused = if self.child_root_capacity_guard {
+            self.store
+                .claimable_paths(
+                    session.tenant_id,
+                    session.namespace_id,
+                    &session.activities,
+                    INELIGIBLE_SAMPLE,
+                    session.accepted_protocol_minor,
+                    &session.subject,
+                    CapacityWindow::Ineligible,
+                    &[],
+                )
+                .await?
+        } else {
+            Vec::new()
+        };
+        let mut window = self
+            .claim(
+                principal,
+                &session,
+                &Token::hash_of(session_token),
+                candidates,
+                refused,
+                &turn,
+                wanted,
+                byte_budget,
+                trace_id,
+                watch,
+            )
+            .await?;
+        if window.tasks.is_empty() && !window.session_full {
+            window.registration = registration;
+        }
+        if let Some(registry) = &self.wake_registry {
+            for task in &window.tasks {
+                registry.leased(
+                    &wake::WakeKey {
+                        tenant_id: session.tenant_id,
+                        namespace_id: session.namespace_id,
+                        activity: task.activity.to_string(),
+                    },
+                    1,
+                );
+            }
+        }
+        Ok(window)
+    }
+
+    async fn scan(
+        &self,
+        session: &SessionRecord,
+        wanted: u32,
+        excluded: &[RunId],
+    ) -> Result<Vec<(RunId, sagat_domain::execution::InstancePath)>, AppError> {
+        Ok(self
             .store
             .claimable_paths(
                 session.tenant_id,
@@ -1093,45 +1342,9 @@ where
                 } else {
                     CapacityWindow::Any
                 },
+                excluded,
             )
-            .await?;
-        // Polls of the namespace in flight together start at different points of the window; a poll
-        // alone keeps the scan's order. Only the eligible candidates turn: the ineligible sample stays
-        // behind every one of them (ADR-0075 activation condition d). The turn ends with the poll.
-        let turn = self
-            .polls_in_flight
-            .enter(session.tenant_id, session.namespace_id);
-        start_past(&mut candidates, turn.ahead, wanted as usize);
-        if self.child_root_capacity_guard {
-            // Behind every eligible candidate, never ahead of one (ADR-0075 activation condition d).
-            let refused = self
-                .store
-                .claimable_paths(
-                    session.tenant_id,
-                    session.namespace_id,
-                    &session.activities,
-                    INELIGIBLE_SAMPLE,
-                    session.accepted_protocol_minor,
-                    &session.subject,
-                    CapacityWindow::Ineligible,
-                )
-                .await?;
-            candidates.extend(refused);
-        }
-        let mut claimed = Vec::new();
-        self.claim(
-            principal,
-            &session,
-            &Token::hash_of(session_token),
-            candidates,
-            wanted as usize,
-            byte_budget,
-            trace_id,
-            watch,
-            &mut claimed,
-        )
-        .await?;
-        Ok(claimed)
+            .await?)
     }
 
     /// Leases ready steps of the `candidates` runs into `claimed`, one transaction per run. A task is
@@ -1148,16 +1361,18 @@ where
         principal: &Principal,
         session: &SessionRecord,
         session_token_hash: &[u8],
-        candidates: Vec<(RunId, sagat_domain::execution::InstancePath)>,
-        wanted: usize,
+        mut candidates: Vec<(RunId, sagat_domain::execution::InstancePath)>,
+        refused: Vec<(RunId, sagat_domain::execution::InstancePath)>,
+        turn: &poll_order::PollTurn,
+        wanted: u32,
         byte_budget: usize,
         trace_id: Option<&str>,
         watch: &dyn ClaimWatch,
-        claimed: &mut Vec<ClaimedTask>,
-    ) -> Result<(), AppError>
+    ) -> Result<PollWindow, AppError>
     where
         S: PathExecutionStore,
     {
+        let mut claimed = Vec::new();
         let mut bytes = 0usize;
         let mut failures = 0u8;
         let mut first_error = None;
@@ -1165,19 +1380,66 @@ where
         // that this session can take nothing more. The rest of the window would find the same,
         // each candidate at the cost of loading its run.
         let mut progress = ClaimProgress::default();
-        let fetched = candidates.len() as u64;
-        let already = claimed.len();
-        let mut probed = 0u64;
-        for (run, path) in candidates {
-            let remaining = wanted - claimed.len();
-            if remaining == 0 || bytes >= byte_budget {
+        let mut fetched = (candidates.len() + refused.len()) as u64;
+        let mut probed = Vec::new();
+        let mut deferred = false;
+        let mut refreshed = false;
+        let mut eligible = true;
+        if turn.rotate(&mut candidates, wanted as usize) {
+            metrics::counter!("worker_poll_spread_total").increment(1);
+        }
+        let mut walk = candidates.into_iter();
+        let mut sample = Some(refused);
+        let mut streak = 0u32;
+        let bound = self.settings.poll_bound;
+        let mut contended = if bound == 0 {
+            Vec::new()
+        } else {
+            turn.previous_walk(session.id, self.settings.idle_retry)
+        };
+        loop {
+            let remaining = wanted as usize - claimed.len();
+            if remaining == 0 || bytes >= byte_budget || watch.consumer_gone() {
                 break;
             }
-            // nobody will receive more: what committed so far goes back to the caller and to the withdrawal
-            if watch.consumer_gone() {
-                break;
+            if eligible && bound != 0 && streak >= bound && walk.len() > 0 {
+                if !refreshed {
+                    metrics::counter!("worker_poll_bounded_total").increment(1);
+                    metrics::counter!("worker_poll_refetched_total").increment(1);
+                    refreshed = true;
+                    // The first scan kept the original order. Avoid repeating two
+                    // identical contended walks when the same session retries.
+                    for &run in &contended {
+                        if !probed.contains(&run) {
+                            probed.push(run);
+                        }
+                    }
+                    match self.scan(session, wanted, &probed).await {
+                        Ok(mut next) => {
+                            fetched += next.len() as u64;
+                            turn.rotate(&mut next, wanted as usize);
+                            walk = next.into_iter();
+                            streak = 0;
+                            continue;
+                        }
+                        Err(error) => {
+                            first_error.get_or_insert(error);
+                            break;
+                        }
+                    }
+                }
+                deferred = true;
             }
-            probed += 1;
+            if eligible && (deferred || walk.len() == 0) {
+                // Capacity refusals are always last. They have their own small sample.
+                eligible = false;
+                walk = sample.take().unwrap_or_default().into_iter();
+            }
+            let Some((run, path)) = walk.next() else {
+                break;
+            };
+            let before = progress.probed;
+            progress.contended = false;
             match self
                 .claim_run(
                     principal,
@@ -1196,6 +1458,15 @@ where
             {
                 Ok(tasks) => {
                     let leased = !tasks.is_empty();
+                    if leased {
+                        streak = 0;
+                    } else if eligible && progress.contended {
+                        turn.contended();
+                        if bound != 0 && !contended.contains(&run) {
+                            contended.push(run);
+                        }
+                        streak = streak.saturating_add(1);
+                    }
                     claimed.extend(tasks);
                     if leased {
                         watch.committed().await;
@@ -1214,16 +1485,27 @@ where
                     }
                 }
             }
+            if bound != 0 && eligible && !refreshed && progress.probed != before {
+                probed.push(run);
+            }
+        }
+        if deferred && claimed.is_empty() && first_error.is_none() {
+            turn.defer(session.id, contended);
         }
         count_claim(
             fetched,
-            probed,
+            progress.probed,
             progress.opened,
-            (claimed.len() - already) as u64,
+            claimed.len() as u64,
         );
         match first_error {
             Some(error) if claimed.is_empty() => Err(error),
-            _ => Ok(()),
+            _ => Ok(PollWindow {
+                tasks: claimed,
+                deferred,
+                registration: None,
+                session_full: progress.session_full,
+            }),
         }
     }
 
@@ -1245,6 +1527,7 @@ where
     where
         S: PathExecutionStore,
     {
+        progress.probed += 1;
         let mut tx = match self
             .store
             .begin_claim(session.tenant_id, run, &session.activities)
@@ -1252,7 +1535,10 @@ where
         {
             Ok(Some(tx)) => tx,
             // Locked by someone else, gone, or without a ready step by now.
-            Ok(None) => return Ok(Vec::new()),
+            Ok(None) => {
+                progress.contended = true;
+                return Ok(Vec::new());
+            }
             // A run pinned to a definition this build cannot read (a rolled-back build meeting a
             // newer run) is not this poll's to serve and is not damaged. It is skipped for this
             // poll, counted and logged, and does not use up the failures the poll tolerates, so
@@ -1320,6 +1606,7 @@ where
         };
         // A run transaction retains every activity quota (and compensation breaker) lock until
         // commit. Node-id order can invert the same activities across workflows and deadlock.
+        progress.contended = ready.is_empty();
         ready.sort_by(
             |(left_instance, left_activity, _), (right_instance, right_activity, _)| {
                 left_activity
@@ -2763,26 +3050,19 @@ where
     }
 
     async fn missing_task_error(&self, principal: &Principal, task: &TaskRef<'_>) -> AppError {
-        // A run of another tenant is indistinguishable from a missing one: a stale attempt. It is
-        // audited all the same, like every other path that reaches for a foreign run.
-        if let Ok(true) = self
-            .store
-            .run_exists_outside(principal.tenant_id(), task.run_id)
-            .await
-        {
-            let record = AuditRecord::by(
-                principal,
-                AuditAction::CrossTenantAccessDenied,
-                ResourceType::Run,
-                task.run_id.to_string(),
-                None,
-                self.clock.now(),
-            )
-            .with_reason("worker call on a resource not accessible from this tenant");
-            if let Err(error) = RunStore::record_denial(&self.store, &record).await {
-                tracing::error!(%error, action = %record.action(), "failed to record audit entry");
-            }
-        }
+        // A run of another tenant is indistinguishable from a missing one: a stale attempt, and the
+        // same record in the caller's tenant (feature 009, D60).
+        crate::tenant_boundary::deny_unresolved(
+            &self.store,
+            principal,
+            ResourceType::Run,
+            task.run_id.to_string(),
+            self.store
+                .run_exists_outside(principal.tenant_id(), task.run_id),
+            None,
+            self.clock.now(),
+        )
+        .await;
         AppError::StaleAttempt
     }
 
@@ -3026,14 +3306,21 @@ where
         let state = tx.parts().1;
         let step = state.instance(task.instance);
         let stop_allowed = step.is_some_and(|s| stop.allows(s.status()));
+        // The stop rule is one domain function, which the step-log ingest's T2 applies too (OD-2026-11-16-11); a
+        // report the stop allowance admits is the answer to a cancellation.
         let valid_step = step.is_some_and(|s| {
             (legacy_attempt || s.attempt() == task.fence.attempt)
                 && s.generation() == task.fence.generation
-                && (stop_allowed || !s.cancel_requested())
-        }) && (stop_allowed
-            || state.stop_reason().is_none()
-            || task.instance.node().is_derived())
-            && !state.is_finished();
+                && sagat_domain::execution::report_fence_allows(
+                    sagat_domain::execution::ReportFence {
+                        cancel_requested: s.cancel_requested(),
+                        run_stopping: state.stop_reason().is_some(),
+                        run_finished: state.is_finished(),
+                        derived_node: task.instance.node().is_derived(),
+                    },
+                    stop_allowed,
+                )
+        });
         if !valid_step
             || !tx
                 .lease_unexpired_instance(task.instance, &Token::hash_of(task.lease_token))
@@ -3251,18 +3538,85 @@ mod tests {
     #[test]
     fn managed_support_does_not_enable_scoped_protocol_for_ordinary_workers() {
         use sagat_domain::identity::Role;
+        for step_logs in [false, true] {
+            for role in [Role::Worker, Role::Runner, Role::Admin] {
+                assert_eq!(super::protocol_ceiling(role, false, true, step_logs), 4);
+                assert_eq!(super::protocol_ceiling(role, true, false, step_logs), 5);
+            }
+            assert_eq!(
+                super::protocol_ceiling(Role::DatabaseRunner, false, true, step_logs),
+                6
+            );
+            assert_eq!(
+                super::protocol_ceiling(Role::DatabaseRunner, false, false, step_logs),
+                4
+            );
+        }
         for role in [Role::Worker, Role::Runner, Role::Admin] {
-            assert_eq!(super::protocol_ceiling(role, false, true), 4);
-            assert_eq!(super::protocol_ceiling(role, true, false), 5);
-            assert_eq!(super::protocol_ceiling(role, true, true), 6);
+            assert_eq!(super::protocol_ceiling(role, true, true, false), 6);
+        }
+    }
+
+    /// No build offers 1.7 before the carry of a final report is read: the newest minor offered is the managed
+    /// database minor, and step-log capture is off unless the deployment turns it on.
+    #[test]
+    fn this_build_offers_no_minor_above_six_and_captures_no_step_log_by_default() {
+        assert_eq!(PROTOCOL_MINOR, super::DATABASE_PROTOCOL_MINOR);
+        assert_eq!(negotiate_protocol("1.9").as_deref(), Some("1.6"));
+        assert!(!super::WorkerSettings::default().step_logs_enabled);
+    }
+
+    /// Design 041 section 1: 1.7 needs the three proofs (scoped, database and step logs) and is an ordinary worker's;
+    /// the database runner and the script runner keep 1.6, since the ingest refuses their batches (P1).
+    #[test]
+    fn step_logs_raise_the_ceiling_to_seven_for_an_ordinary_worker_only() {
+        use sagat_domain::identity::Role;
+        assert_eq!(super::STEP_LOG_PROTOCOL_MINOR, 7);
+        for role in [Role::Worker, Role::Admin, Role::Developer, Role::Operator] {
+            assert_eq!(
+                super::protocol_ceiling(role, true, true, true),
+                7,
+                "{role:?}"
+            );
+            assert_eq!(
+                super::protocol_ceiling(role, false, true, true),
+                4,
+                "{role:?}"
+            );
+            assert_eq!(
+                super::protocol_ceiling(role, true, false, true),
+                5,
+                "{role:?}"
+            );
+        }
+        for role in [Role::DatabaseRunner, Role::Runner] {
+            assert_eq!(
+                super::protocol_ceiling(role, true, true, true),
+                6,
+                "{role:?}"
+            );
         }
         assert_eq!(
-            super::protocol_ceiling(Role::DatabaseRunner, false, true),
-            6
+            negotiate_protocol_details(
+                "1.999",
+                super::protocol_ceiling(Role::Worker, true, true, true)
+            ),
+            Some(("1.7".to_owned(), 7))
         );
         assert_eq!(
-            super::protocol_ceiling(Role::DatabaseRunner, false, false),
-            4
+            negotiate_protocol_details(
+                "1.6",
+                super::protocol_ceiling(Role::Worker, true, true, true)
+            ),
+            Some(("1.6".to_owned(), 6)),
+            "a worker that offers 1.6 is served at 1.6"
+        );
+        assert_eq!(
+            negotiate_protocol_details(
+                "1.999",
+                super::protocol_ceiling(Role::DatabaseRunner, true, true, true)
+            ),
+            Some(("1.6".to_owned(), 6))
         );
     }
 
@@ -3295,7 +3649,6 @@ mod tests {
 
     #[test]
     fn scoped_identity_negotiation_is_gated_by_storage_support() {
-        assert_eq!(PROTOCOL_MINOR, 6);
         assert_eq!(ROOT_PROTOCOL_MINOR, 4);
         assert_eq!(negotiate_protocol("1.5").as_deref(), Some("1.5"));
         assert_eq!(

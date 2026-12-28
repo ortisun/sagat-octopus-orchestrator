@@ -35,7 +35,7 @@ func TestSharedFilesAreTheRepositorys(t *testing.T) {
 		}
 	})
 	t.Run("the worker protocol shipped with the module is the one of the contracts", func(t *testing.T) {
-		contract, err := os.ReadFile(repoFile(t, "specs", "001-platform-foundation", "contracts", "worker.proto"))
+		contract, err := os.ReadFile(repoFile(t, "contracts", "worker.proto"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -128,6 +128,35 @@ func TestEveryErrorHasARemediationADefaultAndACodeOfItsOwn(t *testing.T) {
 		CodeLakeHostProtocol:                     true,
 		CodeLakeSandboxUnavailable:               true,
 		CodeClassificationEgressRefused:          true,
+		CodeAiBudgetExhausted:                    true,
+		CodeAiDeadlineExceeded:                   true,
+		CodeAiOutputInvalid:                      true,
+		CodeAiOutputTruncated:                    true,
+		CodeAiModelRefused:                       true,
+		CodeAiToolDenied:                         true,
+		CodeClassificationLoosened:               true,
+		CodeUnattendedWriteTool:                  true,
+		CodeAiRequestInvalid:                     true,
+		CodeAiContextTooLarge:                    true,
+		CodeAiProviderAuth:                       true,
+		CodeAiProviderRejected:                   true,
+		CodeAiRateLimited:                        true,
+		CodeAiProviderUnavailable:                true,
+		CodeAiResponseIncomplete:                 true,
+		CodeAiCredentialUnavailable:              true,
+		CodeAiDestinationDenied:                  true,
+		CodeAiCapabilityUnavailable:              true,
+		CodeAiResponseLimit:                      true,
+		CodeAiToolChanged:                        true,
+		CodeAiMcpAuth:                            true,
+		CodeAiMcpProtocolError:                   true,
+		CodeAiMcpUnavailable:                     true,
+		CodeMcpUnsupportedResult:                 true,
+		CodeSecretInOutput:                       true,
+		CodeChildInputInvalid:                    true,
+		CodeRunInputSchemaUnusable:               true,
+		CodeRunDataLimit:                         true,
+		CodeWorkerError:                          true,
 		CodeOutcomeUnknown:                       true,
 	}
 	if len(catalogEntries) != len(known) {

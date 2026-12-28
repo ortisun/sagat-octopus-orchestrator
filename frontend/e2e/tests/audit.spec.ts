@@ -1,0 +1,37 @@
+import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { env } from '../support/env';
+import { failOnBrowserErrors, signIn } from '../support/studio';
+
+test('tenant audit shows and exports an actual namespace change without sharing the filters', async ({ page }) => {
+  const errors = failOnBrowserErrors(page);
+  await signIn(page, env.tokens.admin, { namespace: null });
+  await page.getByRole('link', { name: 'Namespaces', exact: true }).click();
+  await page.getByRole('button', { name: 'New namespace' }).click();
+  await expect(page.getByLabel('Workspace')).toBeEnabled();
+  const slug = `audit-ns-${Date.now()}`;
+  await page.getByLabel('Namespace name').fill(slug);
+  await page.getByLabel('Environment', { exact: true }).selectOption('dev');
+  const created = page.waitForResponse(response => /\/v1\/workspaces\/[^/]+\/namespaces$/.test(response.url()) && response.status() === 201);
+  await page.getByRole('button', { name: 'Create namespace', exact: true }).click();
+  const { id } = await (await created).json() as { id: string };
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Audit log' }).click();
+  await page.getByLabel('Action', { exact: true }).fill('namespace.created');
+  await page.getByLabel('Resource ID').fill(id);
+  const filtered = page.waitForResponse(response => new URL(response.url()).searchParams.get('resourceId') === id);
+  await page.getByRole('button', { name: 'Apply filters' }).click();
+  const { items } = await (await filtered).json() as { items: { resourceId: string }[] };
+  expect(items.map(item => item.resourceId)).toEqual([id]);
+  await expect(page).toHaveURL(/\/studio\/audit$/);
+  await page.getByRole('button', { name: 'namespace.created' }).click();
+  await expect(page.getByRole('dialog')).toContainText(id);
+  await page.keyboard.press('Escape');
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download JSON lines' }).click();
+  const file = await saved;
+  expect(file.suggestedFilename()).toBe('audit.jsonl');
+  const lines = (await readFile(await file.path(), 'utf8')).trimEnd().split('\n');
+  expect(lines.map(line => JSON.parse(line) as unknown)).toEqual(items);
+  expect(errors).toEqual([]);
+});

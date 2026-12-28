@@ -4,6 +4,8 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
 use sagat_application::error::AppError;
+use sagat_application::identity::RequestContext;
+use sagat_application::schedule_firing::TriggerRequest;
 use sagat_application::schedules::{ActionCursor, ActionView, ScheduleRecord};
 use sagat_domain::identity::Role;
 use sagat_domain::schedules::Outcome;
@@ -233,4 +235,37 @@ async fn the_listing_passes_an_outcome_it_does_not_know_through_as_a_string() {
         .map(|view| view.outcome)
         .collect();
     assert_eq!(skipped, vec!["SKIPPED_OVERLAP"]);
+}
+
+#[tokio::test]
+async fn successive_triggers_stay_newest_first_when_the_service_clock_lags_postgres() {
+    let f = crate::firing::fixture_from(crate::firing::t0() - Duration::days(3650)).await;
+    let schedule = f
+        .create("clock-skew", &hourly(), &json!({"overlap":"SKIP"}), None)
+        .await;
+    let trigger = async |key: &str| {
+        f.firing
+            .trigger(
+                &f.w.admin,
+                schedule.id,
+                &TriggerRequest { overlap: None, key },
+                &RequestContext::default(),
+            )
+            .await
+            .expect("manual trigger")
+    };
+    let first = trigger("clock-skew-first").await;
+    assert_eq!(first.outcome, "STARTED");
+    f.clock.advance(Duration::seconds(1));
+    let second = trigger("clock-skew-second").await;
+    assert_eq!(second.outcome, "SKIPPED_OVERLAP");
+    let description = f
+        .service
+        .describe(&f.w.admin, schedule.id, 0, 2)
+        .await
+        .expect("describe");
+    assert_eq!(description.activity.recent[0].outcome, "SKIPPED_OVERLAP");
+    assert!(second.decided_at >= first.decided_at);
+    assert_eq!(second.nominal_at - first.nominal_at, Duration::seconds(1));
+    assert_eq!(description.activity.recent, vec![second, first]);
 }

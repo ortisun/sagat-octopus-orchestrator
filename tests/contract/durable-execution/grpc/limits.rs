@@ -103,6 +103,20 @@ impl WorkerService for Stub {
     ) -> Result<Response<sagat_api_grpc::pb::AppendStepLogsResponse>, Status> {
         Err(Status::unimplemented("AppendStepLogs"))
     }
+    async fn resolve_model_call(
+        &self,
+        _: Request<ResolveSecretsRequest>,
+    ) -> Result<Response<sagat_api_grpc::pb::ResolvedModelCall>, Status> {
+        Err(Status::unimplemented("agent resolution is not enabled"))
+    }
+
+    async fn resolve_mcp_call(
+        &self,
+        _: Request<ResolveSecretsRequest>,
+    ) -> Result<Response<sagat_api_grpc::pb::ResolvedMcpCall>, Status> {
+        Err(Status::unimplemented("agent resolution is not enabled"))
+    }
+
     async fn resolve_database(
         &self,
         _: Request<ResolveSecretsRequest>,

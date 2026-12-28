@@ -10,6 +10,7 @@
 //! What is allowed to happen when the code runs (how much memory, how long, whether it may reach
 //! the network at all) is decided here, as values, so it can be tested without a container.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::time::Duration;
 
@@ -39,7 +40,9 @@ pub enum ScriptError {
     InvalidLockfile,
     #[error("a digest is `sha256:` and 64 lower-case hexadecimal digits")]
     InvalidDigest,
-    #[error("the language is not one of typescript, python, csharp, go or java")]
+    #[error(
+        "the language is not one of typescript, python, csharp, go, java, bash, powershell, php, rust or python-data"
+    )]
     UnknownLanguage,
     #[error("the memory limit is between 16 MiB and 2 GiB")]
     InvalidMemory,
@@ -65,7 +68,7 @@ pub enum ScriptError {
     InvalidRetention,
     #[error("a limit is above what the platform allows")]
     AboveCeiling,
-    #[error("the language is not built yet: typescript, python and csharp are")]
+    #[error("the language is not built yet")]
     LanguageNotBuilt,
     #[error("the artifact does not describe the version it is reported for")]
     BundleMismatch,
@@ -80,9 +83,13 @@ pub const MAX_TEST_RUNS_KEPT: i64 = 100;
 pub const MAX_SOURCE_BYTES: usize = 256 * 1024;
 /// Longest lockfile accepted, in bytes.
 pub const MAX_LOCKFILE_BYTES: usize = 256 * 1024;
+/// Longest package identity in the closed catalogs, in bytes.
+pub const MAX_PACKAGE_REF_BYTES: usize = 214;
+/// Most package identities one language may allow in a namespace policy.
+pub const MAX_POLICY_PACKAGES: usize = 256;
 
-/// The language of a script. All five are named by the workflow schema; the ones that can be built
-/// and run today are those for which [`Self::is_built`] holds.
+/// The language of a script. The ones that can be built and run today are those for which
+/// [`Self::is_built`] holds; `python-data` reserves feature 024's image-catalog runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Language {
     TypeScript,
@@ -90,6 +97,53 @@ pub enum Language {
     CSharp,
     Go,
     Java,
+    Bash,
+    PowerShell,
+    Php,
+    Rust,
+    PythonData,
+}
+
+/// The signed bundle envelope used by a language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ArtifactFamily {
+    TextV1,
+    ManagedV2,
+    NativeV3,
+    ClassV3,
+    TreeV4,
+}
+
+impl ArtifactFamily {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::TextV1 => "v1-text",
+            Self::ManagedV2 => "v2-managed",
+            Self::NativeV3 => "v3-native",
+            Self::ClassV3 => "v3-class",
+            Self::TreeV4 => "v4-tree",
+        }
+    }
+}
+
+/// Default and hard ceiling used while a language is built.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BuildProfile {
+    default: Limits,
+    ceiling: Limits,
+}
+
+impl BuildProfile {
+    #[must_use]
+    pub const fn default(&self) -> &Limits {
+        &self.default
+    }
+
+    #[must_use]
+    pub const fn ceiling(&self) -> &Limits {
+        &self.ceiling
+    }
 }
 
 impl Language {
@@ -101,6 +155,11 @@ impl Language {
             Self::CSharp => "csharp",
             Self::Go => "go",
             Self::Java => "java",
+            Self::Bash => "bash",
+            Self::PowerShell => "powershell",
+            Self::Php => "php",
+            Self::Rust => "rust",
+            Self::PythonData => "python-data",
         }
     }
 
@@ -122,7 +181,68 @@ impl Language {
             Self::CSharp => "cs",
             Self::Go => "go",
             Self::Java => "java",
+            Self::Bash => "sh",
+            Self::PowerShell => "ps1",
+            Self::Php => "php",
+            Self::Rust => "rs",
+            Self::PythonData => "py",
         }
+    }
+
+    #[must_use]
+    pub const fn artifact_family(self) -> ArtifactFamily {
+        match self {
+            Self::TypeScript | Self::Python | Self::Bash | Self::PowerShell => {
+                ArtifactFamily::TextV1
+            }
+            Self::CSharp => ArtifactFamily::ManagedV2,
+            Self::Go | Self::Rust => ArtifactFamily::NativeV3,
+            Self::Java => ArtifactFamily::ClassV3,
+            Self::Php | Self::PythonData => ArtifactFamily::TreeV4,
+        }
+    }
+
+    /// The runtime limits offered when neither the namespace nor deployment narrows them.
+    #[must_use]
+    pub fn default_runtime_policy(self) -> Policy {
+        let mut policy = Policy::default();
+        if self == Self::PowerShell {
+            policy.limits.memory_bytes = 512 * MIB;
+        }
+        policy
+    }
+
+    /// The resource profile of an isolated build of this language.
+    #[must_use]
+    pub fn build_profile(self) -> BuildProfile {
+        let mut default = Limits::default();
+        let mut ceiling = default;
+        match self {
+            Self::Php => {
+                default.scratch_bytes = 64 * MIB;
+                ceiling.scratch_bytes = 128 * MIB;
+            }
+            Self::Rust => {
+                default = Limits {
+                    memory_bytes: 1024 * MIB,
+                    cpu_millis: 2000,
+                    wall: Duration::from_secs(120),
+                    processes: 128,
+                    output_bytes: default.output_bytes,
+                    scratch_bytes: 512 * MIB,
+                };
+                ceiling = Limits {
+                    memory_bytes: 2 * 1024 * MIB,
+                    cpu_millis: 4000,
+                    wall: Duration::from_secs(600),
+                    processes: 256,
+                    output_bytes: ceiling.output_bytes,
+                    scratch_bytes: 512 * MIB,
+                };
+            }
+            _ => {}
+        }
+        BuildProfile { default, ceiling }
     }
 }
 
@@ -142,8 +262,142 @@ impl std::str::FromStr for Language {
             "csharp" => Self::CSharp,
             "go" => Self::Go,
             "java" => Self::Java,
+            "bash" => Self::Bash,
+            "powershell" => Self::PowerShell,
+            "php" => Self::Php,
+            "rust" => Self::Rust,
+            "python-data" => Self::PythonData,
             _ => return Err(ScriptError::UnknownLanguage),
         })
+    }
+}
+
+/// Exact package identity from an image-baked catalog.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PackageRef(String);
+
+impl PackageRef {
+    /// # Errors
+    /// [`ScriptError::InvalidPolicy`] when `value` is empty, too long or contains control text.
+    pub fn parse(value: &str) -> Result<Self, ScriptError> {
+        if value.is_empty()
+            || value.len() > MAX_PACKAGE_REF_BYTES
+            || value.chars().any(char::is_control)
+        {
+            return Err(ScriptError::InvalidPolicy);
+        }
+        Ok(Self(value.to_owned()))
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for PackageRef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Package access in one language's namespace policy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PackagePolicy {
+    Catalog,
+    None,
+    Allow(BTreeSet<PackageRef>),
+}
+
+impl PackagePolicy {
+    /// Builds a bounded package allow-list.
+    ///
+    /// # Errors
+    /// [`ScriptError::AboveCeiling`] when more than 256 distinct package identities are present.
+    pub fn allow(packages: impl IntoIterator<Item = PackageRef>) -> Result<Self, ScriptError> {
+        let packages: BTreeSet<_> = packages.into_iter().collect();
+        if packages.len() > MAX_POLICY_PACKAGES {
+            return Err(ScriptError::AboveCeiling);
+        }
+        Ok(Self::Allow(packages))
+    }
+
+    #[must_use]
+    pub const fn allowed(&self) -> Option<&BTreeSet<PackageRef>> {
+        match self {
+            Self::Allow(packages) => Some(packages),
+            Self::Catalog | Self::None => None,
+        }
+    }
+
+    fn is_within(&self, deployment: &Self) -> bool {
+        match (self, deployment) {
+            (Self::Catalog, Self::Catalog) | (Self::None, _) => true,
+            (Self::Catalog, Self::None | Self::Allow(_)) => false,
+            (Self::Allow(_), Self::Catalog) => true,
+            (Self::Allow(packages), Self::Allow(available)) => packages.is_subset(available),
+            (Self::Allow(packages), Self::None) => packages.is_empty(),
+        }
+    }
+}
+
+/// One language's narrowing section of the namespace script runtime policy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuntimePolicy {
+    enabled: bool,
+    packages: PackagePolicy,
+}
+
+impl RuntimePolicy {
+    #[must_use]
+    pub const fn new(enabled: bool, packages: PackagePolicy) -> Self {
+        Self { enabled, packages }
+    }
+
+    #[must_use]
+    pub const fn enabled(&self) -> bool {
+        self.enabled
+    }
+
+    #[must_use]
+    pub const fn packages(&self) -> &PackagePolicy {
+        &self.packages
+    }
+
+    /// Whether this namespace policy grants no more than the deployment makes available.
+    /// A later update may restore language or package access up to this boundary.
+    #[must_use]
+    pub fn is_within(&self, deployment: &Self) -> bool {
+        (!self.enabled || deployment.enabled) && self.packages.is_within(&deployment.packages)
+    }
+}
+
+impl Default for RuntimePolicy {
+    fn default() -> Self {
+        Self::new(true, PackagePolicy::Catalog)
+    }
+}
+
+/// Admission point at which a runtime policy was checked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PolicyPoint {
+    Draft,
+    Publish,
+    Test,
+    Workflow,
+    Lease,
+}
+
+impl PolicyPoint {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Draft => "draft",
+            Self::Publish => "publish",
+            Self::Test => "test",
+            Self::Workflow => "workflow",
+            Self::Lease => "lease",
+        }
     }
 }
 
@@ -775,8 +1029,10 @@ pub fn redact(text: &str, secrets: &[&str]) -> String {
 }
 
 /// Replaces the shapes of credentials that are recognisable without knowing the value: an AWS access
-/// key id, a PEM private key block, and a bearer token in an `Authorization` header.
-fn redact_credentials(text: &str) -> String {
+/// key id, a PEM private key block, and a bearer token in an `Authorization` header. Public so that the step-log
+/// ingest (design 041, task T041-6) scrubs a line with the same shapes as a script's log.
+#[must_use]
+pub fn redact_credentials(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let bytes = text.as_bytes();
     let mut i = 0;
@@ -784,7 +1040,7 @@ fn redact_credentials(text: &str) -> String {
         let rest = &text[i..];
         if let Some(header) = rest.strip_prefix("-----BEGIN ")
             && let Some(kind) = header.find("-----").map(|at| &header[..at])
-            && kind.ends_with("PRIVATE KEY")
+            && (kind.ends_with("PRIVATE KEY") || kind.ends_with("PRIVATE KEY BLOCK"))
         {
             // The block ends after the closing dashes of its END line, or with the text.
             let block_end = rest
@@ -928,26 +1184,172 @@ mod tests {
     }
 
     #[test]
-    fn a_language_round_trips_and_only_some_are_built() {
+    fn every_language_has_a_stable_id_extension_and_artifact_family() {
+        for (language, id, extension, family, built) in [
+            (
+                Language::TypeScript,
+                "typescript",
+                "ts",
+                ArtifactFamily::TextV1,
+                true,
+            ),
+            (
+                Language::Python,
+                "python",
+                "py",
+                ArtifactFamily::TextV1,
+                true,
+            ),
+            (
+                Language::CSharp,
+                "csharp",
+                "cs",
+                ArtifactFamily::ManagedV2,
+                true,
+            ),
+            (Language::Go, "go", "go", ArtifactFamily::NativeV3, true),
+            (
+                Language::Java,
+                "java",
+                "java",
+                ArtifactFamily::ClassV3,
+                true,
+            ),
+            (Language::Bash, "bash", "sh", ArtifactFamily::TextV1, false),
+            (
+                Language::PowerShell,
+                "powershell",
+                "ps1",
+                ArtifactFamily::TextV1,
+                false,
+            ),
+            (Language::Php, "php", "php", ArtifactFamily::TreeV4, false),
+            (
+                Language::Rust,
+                "rust",
+                "rs",
+                ArtifactFamily::NativeV3,
+                false,
+            ),
+            (
+                Language::PythonData,
+                "python-data",
+                "py",
+                ArtifactFamily::TreeV4,
+                false,
+            ),
+        ] {
+            assert_eq!(language.as_str(), id);
+            assert_eq!(language.as_str().parse::<Language>(), Ok(language));
+            assert_eq!(language.extension(), extension);
+            assert_eq!(language.artifact_family(), family);
+            assert_eq!(language.is_built(), built);
+        }
+        assert_eq!(
+            "cobol".parse::<Language>(),
+            Err(ScriptError::UnknownLanguage)
+        );
+    }
+
+    #[test]
+    fn language_profiles_hold_the_decided_runtime_and_build_limits() {
+        assert_eq!(
+            Language::PowerShell
+                .default_runtime_policy()
+                .limits
+                .memory_bytes(),
+            512 * MIB
+        );
         for language in [
             Language::TypeScript,
             Language::Python,
             Language::CSharp,
             Language::Go,
             Language::Java,
+            Language::Bash,
+            Language::Php,
+            Language::Rust,
+            Language::PythonData,
         ] {
-            assert_eq!(language.as_str().parse::<Language>(), Ok(language));
+            assert_eq!(
+                language.default_runtime_policy(),
+                Policy::default(),
+                "{language}"
+            );
         }
+
+        let rust = Language::Rust.build_profile();
+        assert_eq!(rust.default().memory_bytes(), 1024 * MIB);
+        assert_eq!(rust.default().cpu_millis(), 2000);
+        assert_eq!(rust.default().wall(), Duration::from_secs(120));
+        assert_eq!(rust.default().processes(), 128);
+        assert_eq!(rust.default().scratch_bytes(), 512 * MIB);
+        assert_eq!(rust.ceiling().memory_bytes(), 2 * 1024 * MIB);
+        assert_eq!(rust.ceiling().cpu_millis(), 4000);
+        assert_eq!(rust.ceiling().wall(), Duration::from_secs(600));
+        assert_eq!(rust.ceiling().processes(), 256);
+        assert_eq!(rust.ceiling().scratch_bytes(), 512 * MIB);
+
+        let php = Language::Php.build_profile();
+        assert_eq!(php.default().scratch_bytes(), 64 * MIB);
+        assert_eq!(php.ceiling().scratch_bytes(), 128 * MIB);
+        let bash = Language::Bash.build_profile();
+        assert_eq!(bash.default(), &Limits::default());
+        assert_eq!(bash.ceiling(), &Limits::default());
+    }
+
+    #[test]
+    fn administrator_may_restore_policy_only_up_to_the_deployment_boundary() {
+        let serde = PackageRef::parse("serde").expect("package");
+        let serde_json = PackageRef::parse("serde_json").expect("package");
+        let deployment = RuntimePolicy::new(
+            true,
+            PackagePolicy::allow([serde.clone(), serde_json.clone()]).expect("two packages"),
+        );
+        let restricted = RuntimePolicy::new(
+            true,
+            PackagePolicy::allow([serde_json.clone()]).expect("one package"),
+        );
+        let none = RuntimePolicy::new(true, PackagePolicy::None);
+        let disabled = RuntimePolicy::new(false, PackagePolicy::None);
+        let restored = RuntimePolicy::new(
+            true,
+            PackagePolicy::allow([serde, serde_json]).expect("restored packages"),
+        );
+
+        assert!(restricted.is_within(&deployment));
+        assert!(none.is_within(&deployment));
+        assert!(disabled.is_within(&deployment));
+        assert!(restored.is_within(&deployment));
+
+        let wider_packages = RuntimePolicy::new(true, PackagePolicy::Catalog);
+        let disabled_but_wider = RuntimePolicy::new(false, PackagePolicy::Catalog);
+        assert!(!wider_packages.is_within(&deployment));
+        assert!(!disabled_but_wider.is_within(&deployment));
+        assert!(!restored.is_within(&RuntimePolicy::new(false, deployment.packages().clone())));
+    }
+
+    #[test]
+    fn package_policy_has_closed_bounds_and_policy_points_have_stable_ids() {
+        assert_eq!(PackageRef::parse(""), Err(ScriptError::InvalidPolicy));
         assert_eq!(
-            "cobol".parse::<Language>(),
-            Err(ScriptError::UnknownLanguage)
+            PackageRef::parse(&"x".repeat(MAX_PACKAGE_REF_BYTES + 1)),
+            Err(ScriptError::InvalidPolicy)
         );
-        assert!(
-            Language::TypeScript.is_built()
-                && Language::Python.is_built()
-                && Language::CSharp.is_built()
-        );
-        assert!(Language::Go.is_built() && Language::Java.is_built());
+        let names = (0..=MAX_POLICY_PACKAGES)
+            .map(|index| PackageRef::parse(&format!("package-{index}")))
+            .collect::<Result<Vec<_>, _>>()
+            .expect("valid names");
+        assert_eq!(PackagePolicy::allow(names), Err(ScriptError::AboveCeiling));
+        for (point, id) in [
+            (PolicyPoint::Draft, "draft"),
+            (PolicyPoint::Publish, "publish"),
+            (PolicyPoint::Test, "test"),
+            (PolicyPoint::Workflow, "workflow"),
+            (PolicyPoint::Lease, "lease"),
+        ] {
+            assert_eq!(point.as_str(), id);
+        }
     }
 
     #[test]

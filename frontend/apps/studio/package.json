@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "api": "openapi-typescript ../../../specs/001-platform-foundation/contracts/openapi.yaml -o src/api/schema.d.ts",
+    "api": "openapi-typescript ../../../contracts/openapi.yaml -o src/api/schema.d.ts",
     "check:api": "node scripts/check-api.mjs"
   },
   "dependencies": {
@@ -20,10 +20,11 @@
     "@tanstack/react-virtual": "3.14.13",
     "@xyflow/react": "12.12.0",
     "lossless-json": "4.3.2",
+    "lucide-react": "1.96.0",
     "monaco-editor": "0.57.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-router": "7.18.4"
+    "react-router": "7.18.7"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
@@ -42,7 +43,7 @@
     "openapi-typescript": "7.13.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.70.1",
-    "vite": "7.3.7",
+    "vite": "7.3.8",
     "vitest": "4.1.12"
   }
 }

@@ -125,6 +125,15 @@ An enumerated value in an answer (`Outcome`, `State`, `Kind`, an item `Reason`..
 this SDK does not know is never an error. Every typed answer keeps the JSON object it was read from in `Raw`. An
 instant or a string the server sent as null is the zero value; a number that can be null is a pointer.
 
+To change a schedule while keeping its stored input, set `write.Action.Input = client.KeepScheduleInput{}`
+and call `c.Schedules.Update(ctx, nsID, schedule.ScheduleID, write, schedule.Revision)`.
+Supply the same workflow, version selection and nominal time field. The server checks the revision
+and reuses the stored input. A nil input or an empty map replaces the input with `{}`.
+Creation rejects the marker. When decoding a schedule action with `encoding/json`,
+the SDK preserves the marker and reads numbers in replacement input as `json.Number`
+to avoid rounding large integers. Code that inspects decoded numbers should use
+`json.Number` instead of assuming `float64`.
+
 A schedule's action may name a business-id prefix: every run it starts gets the business id `<prefix>-<nominal time>`.
 The prefix is customer text and is sent as given (a `*string`: nil sends none of the three fields, a pointer to the
 empty string sends the empty string, and the server judges it); the two policies are optional and use the types of
@@ -373,37 +382,3 @@ Use the database builder with a logical connection created in Sagat. See the
 [five-language guide](../../docs/guides/managed-database-sdk.md) for typed parameters,
 result consumption, permissions and the shared real-service scenario. Credentials
 are resolved by the separate managed executor.
-
-<!-- EGM directory contract -->
-
-## Interface
-
-- Error/catalog APIs: Code, Error, NewError, Errorf, IsCode, Invalid, Remediation, RetryableByDefault and CodeOfHTTPStatus. [error.go:Code] [error.go:Error] [error.go:NewError] [error.go:Errorf] [error.go:IsCode] [error.go:Invalid] [catalog.go:Remediation] [catalog.go:RetryableByDefault] [catalog.go:CodeOfHTTPStatus]
-- TokenSource, TokenFunc, StaticToken, BearerToken and CanRefresh provide token acquisition; RetryPolicy, DefaultRetry and WithDefaults configure retries; ValidTraceparent, CheckTraceparent, TraceIDOf and NewTraceparent support trace context. Version, ProtocolVersion and Language identify the SDK. [token.go:TokenSource] [token.go:TokenFunc] [token.go:StaticToken] [token.go:BearerToken] [token.go:CanRefresh] [retry.go:RetryPolicy] [retry.go:DefaultRetry] [retry.go:WithDefaults] [traceparent.go:ValidTraceparent] [traceparent.go:CheckTraceparent] [traceparent.go:TraceIDOf] [traceparent.go:NewTraceparent] [version.go:Version]
-
-- [client](./client/README.md) — component contract.
-- [internal](./internal/README.md) — component contract.
-- [otelbridge](./otelbridge/README.md) — component contract.
-- [proto](./proto/README.md) — component contract.
-- [scripts](./scripts/README.md) — component contract.
-- [worker](./worker/README.md) — component contract.
-- [workflow](./workflow/README.md) — component contract.
-
-## Invariants
-
-- Token failures are privately marked before-I/O UNAUTHENTICATED failures; provider panic payloads are dropped. Error text excludes causes while Unwrap preserves inspectable causes. [token.go:BearerToken] [token.go:ask] [error.go:Unwrap]
-- The host advertises protocol 1.5; the copied schema also declares additive 1.6 database-runner messages. [version.go:ProtocolVersion] [proto/sagat_octopus_orchestrator/v1/worker.proto:ResolveDatabase]
-
-## Side Effects
-
-- Loads the embedded catalog lazily, invokes token providers per request and reads cryptographic randomness for new trace contexts. [catalog.go:loadCatalog] [token.go:BearerToken] [traceparent.go:NewTraceparent]
-
-## Verification
-
-Run from the repository root:
-
-```sh
-cd sdks/go && go test -race ./... && go vet ./...
-```
-
-These commands are documented from the existing build configuration; they were not executed during this documentation update.

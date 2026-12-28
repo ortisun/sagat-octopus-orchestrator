@@ -1,15 +1,24 @@
-# ADR-0066: Payload encryption is client-side and declared; the engine never holds a codec key and treats encoded values as opaque
+---
+title: "Architecture decision 0066: Payload encryption is client-side and declared; the engine never holds a codec key and treats encoded values as opaque"
+type: decision
+area: architecture
+number: 0066
+status: accepted
+date: 2026-11-24
+---
 
-**Status:** Accepted (2026-11-24, delegate, OD-2026-11-24-4; revised the same day before acceptance)
+# Architecture decision 0066: Payload encryption is client-side and declared; the engine never holds a codec key and treats encoded values as opaque
+
+**Status:** Accepted (2026-11-24, delegate, Owner decision 2026-11-24-4; revised the same day before acceptance)
 **Decided by:** agent proposal (2026-10-26; revised 2026-10-27 after the independent architecture and security reviews
 and the coordinator's decisions on their blocking findings); revised and accepted on 2026-11-24 by the agent preparing
 feature 031 for build, under the owner's delegation "Quero que os agents continuem por mim. Tomem a melhor decisão"
-(OD-2026-11-24-4, which widens OD-2026-11-20-6). The owner may overrule it.
-**Refines / supersedes:** refines ADR-0033 (level of an encoded value, delivery of ciphertext), ADR-0023 (encoded
-blobs), ADR-0032 (additive IR key) and ADR-0016 through ADR-0062's combined Studio-origin refinement (operator-approved
-codec origins in `connect-src`, deployment-wide); uses ADR-0082 (the instance-capability registry) for activation,
-ADR-0085 (step-log redaction by value in the worker) for decoded values, ADR-0090 (run input validation) with the
-encoded view, and ADR-0099 (delivery acknowledgement) for the hand-back; supersedes none.
+(Owner decision 2026-11-24-4, which widens Owner decision 2026-11-20-6). The owner may overrule it.
+**Refines / supersedes:** refines Architecture decision 0033 (level of an encoded value, delivery of ciphertext), Architecture decision 0023 (encoded
+blobs), Architecture decision 0032 (additive IR key) and Architecture decision 0016 through Architecture decision 0062's combined Studio-origin refinement (operator-approved
+codec origins in `connect-src`, deployment-wide); uses Architecture decision 0082 (the instance-capability registry) for activation,
+Architecture decision 0085 (step-log redaction by value in the worker) for decoded values, Architecture decision 0090 (run input validation) with the
+encoded view, and Architecture decision 0099 (delivery acknowledgement) for the hand-back; supersedes none.
 **Enforced by:** planned checks of feature 031 — the publication defect corpus and one fixture per row of the
 encoded-field registry (`tests/contract/client-side-encryption/`), the canary and carriage fault suites
 (`tests/integration/client-side-encryption/`, `tests/fault/client-side-encryption/`), the six-SDK interoperability
@@ -23,8 +32,8 @@ allowed, so a crate-level ban is not possible. Until those checks exist: review 
 
 ## Context
 
-Payloads are stored as plaintext JSON (`payloads`, content-addressed, 256 KiB) or opaque blobs (ADR-0023). Feature
-016 limits who may *see* a value but not who can *read the store* (016 G279). Customers with regulated data ask for
+Payloads are stored as plaintext JSON (`payloads`, content-addressed, 256 KiB) or opaque blobs (Architecture decision 0023). Feature
+016 limits who may *see* a value but not who can *read the store* (016 Gap 279). Customers with regulated data ask for
 values the platform operator cannot read, with keys they control (OpenBao Transit or a cloud KMS), as Temporal offers
 through payload codecs and a customer-hosted codec server (<https://docs.temporal.io/payload-codec>,
 <https://docs.temporal.io/codec-server>).
@@ -52,7 +61,7 @@ caller, but anything the control plane can sign, its operator can sign too.
 3. **Opacity across every draft.** Publication MUST refuse every registered expression position that reads an encoded
    location (non-carriage), and every consumer feature MUST call the same check and use the registry's codes; a position
    not registered is refused for documents with encoded locations. The engine MUST NOT read an envelope's `data`. Run
-   input validation (ADR-0090) validates the encoded view, in which each encoded location is checked only as an
+   input validation (Architecture decision 0090) validates the encoded view, in which each encoded location is checked only as an
    envelope, after the envelope checks.
 4. **Envelopes exist exactly where declared, bound to their place.** Every write into a carrier of a rules-1 version
    MUST refuse plaintext at a declared location, an envelope at an undeclared location, an envelope of the wrong level,
@@ -61,7 +70,7 @@ caller, but anything the control plane can sign, its operator can sign too.
    reset or rerun into another version) MUST also map the source's pinned plan through the carriage path and refuse
    unless the target's pinned plan declares every mapped location — whatever the target's rules. Encoded values MUST NOT
    cross namespaces in v1. Refused values MUST NOT be persisted in payloads, the journal, audit, dead letters, logs or
-   errors (two stated exceptions: an inbox event's data stored at admission, an uploaded blob awaiting the ADR-0023
+   errors (two stated exceptions: an inbox event's data stored at admission, an uploaded blob awaiting the Architecture decision 0023
    sweep).
 5. **Envelope v1 is permanent and bound.** `{"$encoded": {v: 1, codecs, cty, lvl, ctx, key, iv, data}}` with
    AES-256-GCM over a data key wrapped by a customer key, optional zstd/gzip then padding to size buckets before
@@ -84,14 +93,14 @@ caller, but anything the control plane can sign, its operator can sign too.
    `connect-src`, deployment-wide) and selected per namespace by an administrator.
 9. **Enablement is fleet-wide, through the registry.** Publication with encoding MUST be refused until the requirement
    `payload-encoding-v1` is recorded for the control plane and the execution engine in feature 018's
-   instance-capability registry (ADR-0050 decision 9, ADR-0082), which succeeds only when every live instance of both
+   instance-capability registry (Architecture decision 0050 decision 9, Architecture decision 0082), which succeeds only when every live instance of both
    kinds lists it; the recorded requirement is the activation and the registry's history is its evidence. The publish
    transaction MUST fence on the requirement epoch, and the requirement MUST NOT be removed while any version with
    `encoding_rules = 1` exists. Validation of already published rules-1 versions never depends on it.
 10. **Plaintext stays in the customer's process, logs included.** The SDK worker host MUST redact decoded values by
-    value from step-log text and failure messages before they leave the process (ADR-0085 rule 1 extended to decoded
+    value from step-log text and failure messages before they leave the process (Architecture decision 0085 rule 1 extended to decoded
     values), and MUST decode before it asks for secrets, so that a key-provider failure before the handler starts can
-    hand the lease back without spending an attempt (ADR-0099 decision 5). Six official SDKs implement the converter
+    hand the lease back without spending an attempt (Architecture decision 0099 decision 5). Six official SDKs implement the converter
     under one conformance suite.
 
 ## Considered options
@@ -114,7 +123,7 @@ caller, but anything the control plane can sign, its operator can sign too.
    transplantable forever. Rejected (the security review's first serious finding); the cost is that carriage keeps bytes
    only within one namespace and pointer.
 8. **Deterministic (SIV) encryption for natural idempotency and deduplication.** Leaks equality of values. Rejected;
-   idempotent replay uses a header fingerprint plus an optional keyed content fingerprint (feature 031 D1535, D1669).
+   idempotent replay uses a header fingerprint plus an optional keyed content fingerprint (feature 031 Decision 1535, Decision 1669).
 9. **A separate activation table and tenant audit actions for activation (the 2026-10-27 text).** A second store of
    the same fact as the registry could disagree with it, and an audit record needs a tenant that a deployment-wide act
    does not have. Rejected on 2026-11-24 for the registry's requirement row, its history and a publication fence.
@@ -130,27 +139,27 @@ caller, but anything the control plane can sign, its operator can sign too.
   every lower minor; any task whose step document holds envelopes is gated to codec-capable sessions, so a mixed fleet
   can leave such tasks `READY` until a capable worker arrives.
 - Customers must run an identity provider in front of their codec server; browsers that block third-party cookies may
-  require hosting the codec server on the Studio's site (G1539). The Studio's CSP becomes deployment-configurable.
+  require hosting the codec server on the Studio's site (Gap 1539). The Studio's CSP becomes deployment-configurable.
 - Metadata (structure, lengths, level, tenant, namespace, location, key reference) stays visible; replay within one
-  namespace and location is not detected (G1520, G1521). A binary older than 018's registry, started after activation,
-  is neither refused nor seen by the registry (G1537). Step-log redaction misses short and transformed values
-  (G031-002).
+  namespace and location is not detected (Gap 1520, Gap 1521). A binary older than 018's registry, started after activation,
+  is neither refused nor seen by the registry (Gap 1537). Step-log redaction misses short and transformed values
+  (Gap 031-002).
 - Rollback: once a rules-1 version exists, the requirement stays recorded and a binary without the feature cannot serve;
   envelopes remain readable by customer SDKs; nothing is migrated.
 
 ## Evidence
 
 None yet; this is accepted design, not a test result. Specification, research and planned tests:
-[spec](../../specs/031-client-side-encryption/spec.md),
-[research](../../specs/031-client-side-encryption/research.md) (D1520–D1559, D1665–D1669, D031-001 to D031-014,
-G1520–G1541, G1665, G031-001 to G031-003),
-[plan](../../specs/031-client-side-encryption/plan.md),
-[envelope contract](../../specs/031-client-side-encryption/contracts/envelope.md),
-[encoded-field registry](../../specs/031-client-side-encryption/contracts/encoded-field-registry.md).
+[spec](../specs/031-client-side-encryption/spec.md),
+[research](../specs/031-client-side-encryption/research.md) (Decision 1520–Decision 1559, Decision 1665–Decision 1669, Decision 031-001 to Decision 031-014,
+Gap 1520–Gap 1541, Gap 1665, Gap 031-001 to Gap 031-003),
+[plan](../specs/031-client-side-encryption/design.md),
+[envelope contract](../specs/031-client-side-encryption/contracts/envelope.md),
+[encoded-field registry](../specs/031-client-side-encryption/contracts/encoded-field-registry.md).
 
 ## Acceptance
 
-- **2026-11-24, delegate (OD-2026-11-24-4).** Revised, then accepted. What the revision changed and why: Rust is the
+- **2026-11-24, delegate (Owner decision 2026-11-24-4).** Revised, then accepted. What the revision changed and why: Rust is the
   sixth official SDK (decision 10, Enforced by); activation uses the registry that feature 018 built instead of an
   activation table of its own (decision 9, option 9); run input validation of design 043 checks the encoded view
   (decision 3); decoded values are redacted from step logs in the worker and a key-provider failure before the handler

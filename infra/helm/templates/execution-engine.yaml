@@ -1,6 +1,10 @@
 {{- $e := .Values.engine }}
 {{- $ctx := dict "root" . "component" "execution-engine" }}
 {{- $autoscaled := or $e.autoscaling.keda.enabled $e.autoscaling.hpa.enabled }}
+{{- $natsWake := and .Values.wake.enabled (eq .Values.eventTransport "nats") .Values.nats.url }}
+{{- if and $natsWake (ne .Values.environment "dev") (not .Values.nats.wakeCredentialsSecret) }}
+{{- fail "nats.wakeCredentialsSecret is required when wake is enabled with NATS outside the development profile (keys engine.creds and control-plane.creds)" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -49,7 +53,7 @@ spec:
       {{- end }}
       containers:
         - name: execution-engine
-          image: {{ include "sagat.image" (dict "root" . "repository" .Values.image.executionEngine) | quote }}
+          image: {{ include "sagat.image" (dict "root" . "repository" .Values.image.executionEngine "digest" .Values.image.executionEngineDigest) | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: [serve]
           env:
@@ -83,6 +87,9 @@ spec:
             {{- if .Values.eventTransport }}
             - {name: SAGAT_EVENT_TRANSPORT, value: {{ .Values.eventTransport | quote }}}
             {{- end }}
+            {{- if .Values.wake.enabled }}
+            - {name: SAGAT_WAKE, value: "true"}
+            {{- end }}
             {{- if eq .Values.eventTransport "redis" }}
             - name: SAGAT_REDIS_URL
               valueFrom:
@@ -94,11 +101,16 @@ spec:
             - {name: SAGAT_REDIS_TIMEOUT_SECS, value: {{ .Values.redis.timeoutSecs | quote }}}
             {{- end }}
             {{- if and .Values.nats.url (or (eq .Values.eventTransport "") (eq .Values.eventTransport "nats")) }}
+            {{- /* A broker that takes clients without credentials takes anyone who reaches it. */}}
+            {{- if not .Values.nats.credentialsSecret }}
+            {{- fail "nats.credentialsSecret is required when nats.url is set: the platform's broker must take only clients with credentials (a Secret with the key nats.creds)" }}
+            {{- end }}
             - {name: SAGAT_NATS_URL, value: {{ .Values.nats.url | quote }}}
             - {name: SAGAT_NATS_REQUIRE_TLS, value: {{ .Values.nats.requireTls | quote }}}
-            {{- if .Values.nats.credentialsSecret }}
             - {name: SAGAT_NATS_CREDENTIALS_FILE, value: /etc/sagat/nats/nats.creds}
             {{- end }}
+            {{- if and $natsWake .Values.nats.wakeCredentialsSecret }}
+            - {name: SAGAT_NATS_WAKE_CREDENTIALS_FILE, value: /etc/sagat/nats-wake/nats.creds}
             {{- end }}
           ports:
             - {name: grpc, containerPort: {{ $e.grpc.port }}}
@@ -119,6 +131,7 @@ spec:
             {{- toYaml $e.resources | nindent 12 }}
           {{- include "sagat.containerSecurity" . | nindent 10 }}
           volumeMounts:
+            {{- include "sagat.databaseCaMount" . | nindent 12 }}
             {{- include "sagat.openbao.mounts" $ctx | nindent 12 }}
             - {name: tmp, mountPath: /tmp}
             {{- if $e.grpc.tlsSecret }}
@@ -127,7 +140,11 @@ spec:
             {{- if and .Values.nats.url .Values.nats.credentialsSecret (or (eq .Values.eventTransport "") (eq .Values.eventTransport "nats")) }}
             - {name: nats-creds, mountPath: /etc/sagat/nats, readOnly: true}
             {{- end }}
+            {{- if and $natsWake .Values.nats.wakeCredentialsSecret }}
+            - {name: nats-wake-creds, mountPath: /etc/sagat/nats-wake, readOnly: true}
+            {{- end }}
       volumes:
+        {{- include "sagat.databaseCaVolume" . | nindent 8 }}
         {{- include "sagat.openbao.volumes" $ctx | nindent 8 }}
         - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
         {{- if $e.grpc.tlsSecret }}
@@ -137,6 +154,13 @@ spec:
         {{- if and .Values.nats.url .Values.nats.credentialsSecret (or (eq .Values.eventTransport "") (eq .Values.eventTransport "nats")) }}
         - name: nats-creds
           secret: {secretName: {{ .Values.nats.credentialsSecret | quote }}, defaultMode: 0440}
+        {{- end }}
+        {{- if and $natsWake .Values.nats.wakeCredentialsSecret }}
+        - name: nats-wake-creds
+          secret:
+            secretName: {{ .Values.nats.wakeCredentialsSecret | quote }}
+            defaultMode: 288 # 0440
+            items: [{key: engine.creds, path: nats.creds}]
         {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

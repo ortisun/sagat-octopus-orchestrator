@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const dir = mkdtempSync(join(tmpdir(), 'studio-api-'));
 try {
   const out = join(dir, 'schema.d.ts');
-  execFileSync('npx', ['openapi-typescript', '../../../specs/001-platform-foundation/contracts/openapi.yaml', '-o', out], { stdio: 'ignore' });
+  execFileSync('npx', ['openapi-typescript', '../../../contracts/openapi.yaml', '-o', out], { stdio: 'ignore' });
   if (readFileSync(out, 'utf8') !== readFileSync('src/api/schema.d.ts', 'utf8')) {
     console.error('src/api/schema.d.ts is behind the OpenAPI contract: run `npm run api`.');
     process.exit(1);

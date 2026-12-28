@@ -390,6 +390,7 @@ async fn empty_schema_reverses_but_retained_tombstones_refuse_downgrade() {
         .await
         .expect("receipt");
     tx.commit().await.expect("retained rows");
+    crate::legacy_starts(&f.w.db).await;
     retained_downgrade(
         MIGRATOR
             .undo(&f.w.db.pool, BEFORE_CAPACITY)

@@ -77,7 +77,7 @@ macro_rules! capacity_window {
 // under its admission locks. With no configured override/ceiling, leave the default to that gate.
 // OFFSET/LIMIT stops after the configured number of active leases; it never aggregates READY rows.
 macro_rules! claimable_query {
-    ($tail:literal) => { concat!(
+    ($tail:literal, $exclude:literal) => { concat!(
     "WITH candidates AS (SELECT s.run_id,s.instance_path_nodes,s.instance_path_indices,s.ready_at FROM unnest($3::text[]) AS a(activity) \
      CROSS JOIN LATERAL ( \
        SELECT least( \
@@ -92,7 +92,7 @@ macro_rules! claimable_query {
          (SELECT st.run_id, st.ready_at,st.instance_path_nodes,st.instance_path_indices FROM steps st \
           JOIN runs r ON r.tenant_id = st.tenant_id AND r.id = st.run_id \
           WHERE st.tenant_id = $1 AND st.namespace_id = $2 AND st.activity = a.activity \
-            AND st.status = 'READY' \
+            AND st.status = 'READY'", $exclude, " \
             AND ($5 >= 5 OR cardinality(st.instance_path_nodes) = 0) \
             AND st.kind <> 'COMPENSATION' AND NOT r.paused \
             AND (r.stop_reason IS NULL OR st.kind <> 'FORWARD') \
@@ -111,7 +111,8 @@ macro_rules! claimable_query {
          (SELECT st.run_id, st.ready_at,st.instance_path_nodes,st.instance_path_indices FROM steps st \
           JOIN runs r ON r.tenant_id = st.tenant_id AND r.id = st.run_id \
           WHERE st.tenant_id = $1 AND st.namespace_id = $2 AND st.activity = a.activity \
-            AND st.status = 'READY' AND st.kind <> 'COMPENSATION' AND NOT r.paused \
+            AND st.status = 'READY'", $exclude, " AND st.kind <> 'COMPENSATION' AND NOT r.paused \
+            AND ($5 >= 5 OR cardinality(st.instance_path_nodes) = 0) \
             AND (r.stop_reason IS NULL OR st.kind <> 'FORWARD') \
             AND ($5 >= 3 OR (r.input_blob_id IS NULL AND NOT EXISTS ( \
                 SELECT 1 FROM blobs blob \
@@ -128,7 +129,8 @@ macro_rules! claimable_query {
          (SELECT st.run_id, st.ready_at,st.instance_path_nodes,st.instance_path_indices FROM steps st \
           JOIN runs r ON r.tenant_id = st.tenant_id AND r.id = st.run_id \
           WHERE st.tenant_id = $1 AND st.namespace_id = $2 AND st.activity = a.activity \
-            AND st.status = 'READY' AND st.kind = 'COMPENSATION' \
+            AND st.status = 'READY'", $exclude, " AND st.kind = 'COMPENSATION' \
+            AND ($5 >= 5 OR cardinality(st.instance_path_nodes) = 0) \
             AND NOT r.paused \
             AND ($5 >= 3 OR (r.input_blob_id IS NULL AND NOT EXISTS ( \
                 SELECT 1 FROM blobs blob \
@@ -148,7 +150,7 @@ macro_rules! claimable_query {
          (SELECT st.run_id, st.ready_at,st.instance_path_nodes,st.instance_path_indices FROM steps st \
           JOIN runs r ON r.tenant_id = st.tenant_id AND r.id = st.run_id \
           WHERE st.tenant_id = $1 AND st.namespace_id = $2 AND st.activity = a.activity \
-            AND st.status = 'READY' \
+            AND st.status = 'READY'", $exclude, " \
             AND ($5 >= 5 OR cardinality(st.instance_path_nodes) = 0) \
             AND st.kind = 'COMPENSATION' \
             AND NOT r.paused \
@@ -178,9 +180,15 @@ macro_rules! claimable_query {
 }
 
 pub const CLAIMABLE: &str =
-    claimable_query!("SELECT run_id FROM candidates ORDER BY ready_at,run_id");
+    claimable_query!("SELECT run_id FROM candidates ORDER BY ready_at,run_id", "");
 const CLAIMABLE_PATHS: &str = claimable_query!(
-    "SELECT run_id,instance_path_nodes,instance_path_indices FROM candidates ORDER BY ready_at,run_id"
+    "SELECT run_id,instance_path_nodes,instance_path_indices FROM candidates ORDER BY ready_at,run_id",
+    ""
+);
+// Exclude before each per-activity limit. Keep the common first scan unchanged.
+const REFRESH_PATHS: &str = claimable_query!(
+    "SELECT run_id,instance_path_nodes,instance_path_indices FROM candidates ORDER BY ready_at,run_id",
+    " AND st.run_id <> ALL($8::uuid[])"
 );
 
 /// The `$7` of the candidate query (see `capacity_window!`).
@@ -203,6 +211,12 @@ impl WorkerStore for PgRunStore {
 
     fn supports_scoped_worker_protocol(&self) -> bool {
         self.scoped_worker_protocol
+    }
+
+    /// The binary that carries this adapter carries the step-log migrations of task T041-5 (`20270210000000_step_logs`
+    /// and its validation), which run before any engine serves, as for the database proof above.
+    fn supports_step_log_protocol(&self) -> bool {
+        true
     }
 
     async fn bound_patterns(
@@ -377,6 +391,7 @@ impl WorkerStore for PgRunStore {
         ttl: Duration,
     ) -> Result<Option<SessionRecord>, StoreError> {
         let mut tx = self.pool().begin_safely().await.map_err(store_error)?;
+        metrics::counter!("worker_poll_statements_total").increment(1);
         let expires_at: Option<time::OffsetDateTime> = sqlx::query_scalar(
             "SELECT expires_at FROM worker_sessions \
              WHERE tenant_id = $1 AND id = $2 AND token_hash = $3 FOR UPDATE",
@@ -390,6 +405,7 @@ impl WorkerStore for PgRunStore {
         let Some(expires_at) = expires_at else {
             return Ok(None);
         };
+        metrics::counter!("worker_poll_statements_total").increment(1);
         let now: time::OffsetDateTime = sqlx::query_scalar("SELECT clock_timestamp()")
             .fetch_one(&mut *tx)
             .await
@@ -397,6 +413,7 @@ impl WorkerStore for PgRunStore {
         if expires_at <= now {
             return Ok(None);
         }
+        metrics::counter!("worker_poll_statements_total").increment(1);
         let row = sqlx::query(
             "UPDATE worker_sessions SET expires_at = clock_timestamp() + $4 * interval '1 microsecond' \
              WHERE tenant_id = $1 AND id = $2 AND token_hash = $3 AND expires_at > clock_timestamp() \
@@ -405,12 +422,18 @@ impl WorkerStore for PgRunStore {
                        EXISTS (SELECT 1 FROM worker_drains d \
                                WHERE d.tenant_id = worker_sessions.tenant_id \
                                  AND d.namespace_id = worker_sessions.namespace_id \
-                                 AND d.subject = worker_sessions.subject) AS draining",
+                                 AND d.subject = worker_sessions.subject) AS draining, \
+                       CASE WHEN $5 THEN (SELECT count(*) FROM steps s \
+                           WHERE s.tenant_id = worker_sessions.tenant_id \
+                             AND s.leased_by = worker_sessions.id::text \
+                             AND s.status IN ('LEASED','RUNNING')) >= max_inflight \
+                       ELSE false END AS session_full",
         )
         .bind(tenant.as_uuid())
         .bind(id)
         .bind(token_hash)
         .bind(micros(ttl))
+        .bind(self.wake_enabled())
         .fetch_optional(&mut *tx)
         .await
         .map_err(store_error)?;
@@ -430,6 +453,7 @@ impl WorkerStore for PgRunStore {
                         .map_err(|_| corrupt("accepted protocol minor"))?,
                     expires_at: col(&row, "expires_at")?,
                     draining: col(&row, "draining")?,
+                    full: col(&row, "session_full")?,
                 })
             })
             .transpose()?;
@@ -447,21 +471,30 @@ impl WorkerStore for PgRunStore {
         accepted_protocol_minor: u32,
         subject: &str,
         capacity: CapacityWindow,
+        excluded: &[RunId],
     ) -> Result<Vec<(RunId, sagat_domain::execution::InstancePath)>, StoreError> {
-        let rows = sqlx::query(CLAIMABLE_PATHS)
-            .bind(tenant.as_uuid())
-            .bind(namespace.as_uuid())
-            .bind(activities)
-            .bind(i64::from(limit.min(64)))
-            .bind(
-                i32::try_from(accepted_protocol_minor)
-                    .map_err(|_| corrupt("accepted protocol minor"))?,
-            )
-            .bind(subject)
-            .bind(capacity_mode(capacity))
-            .fetch_all(self.pool())
-            .await
-            .map_err(store_error)?;
+        let query = sqlx::query(if excluded.is_empty() {
+            CLAIMABLE_PATHS
+        } else {
+            REFRESH_PATHS
+        })
+        .bind(tenant.as_uuid())
+        .bind(namespace.as_uuid())
+        .bind(activities)
+        .bind(i64::from(limit.min(64)))
+        .bind(
+            i32::try_from(accepted_protocol_minor)
+                .map_err(|_| corrupt("accepted protocol minor"))?,
+        )
+        .bind(subject)
+        .bind(capacity_mode(capacity));
+        let query = if excluded.is_empty() {
+            query
+        } else {
+            query.bind(excluded.iter().map(|run| run.as_uuid()).collect::<Vec<_>>())
+        };
+        metrics::counter!("worker_poll_statements_total").increment(1);
+        let rows = query.fetch_all(self.pool()).await.map_err(store_error)?;
         let mut seen = std::collections::BTreeSet::new();
         let mut candidates = Vec::new();
         for row in rows {

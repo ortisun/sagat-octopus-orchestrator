@@ -859,7 +859,10 @@ where
         }
         let expected = expected_head.map_or([0_u8; 16], |run| *run.as_uuid().as_bytes());
         let idempotency = Idempotency {
-            scope: format!("chain.signal:{chain_id}"),
+            scope: crate::runs::caller_idempotency_scope(
+                format_args!("chain.signal:{chain_id}"),
+                principal,
+            ),
             key: key.to_owned(),
             fingerprint: fingerprint(&[&expected, name.as_bytes(), payload]),
         };
@@ -869,6 +872,14 @@ where
         };
         if let Some(delivered) = tx.replay(&idempotency).await? {
             return Ok(parse_nodes(&delivered));
+        }
+        let legacy = Idempotency {
+            scope: format!("chain.signal:{chain_id}"),
+            key: idempotency.key.clone(),
+            fingerprint: idempotency.fingerprint.clone(),
+        };
+        if tx.receipt_exists(&legacy).await? {
+            return Err(AppError::IdempotencyKeyReused);
         }
         let chain = *tx.locked_chain()?;
         ensure_open_head(chain, expected_head)?;
@@ -1013,24 +1024,17 @@ where
         chain_id: RunId,
         ctx: &RequestContext,
     ) -> AppError {
-        if let Ok(true) = self
-            .store
-            .chain_exists_outside(principal.tenant_id(), chain_id)
-            .await
-        {
-            let audit = AuditRecord::by(
-                principal,
-                AuditAction::CrossTenantAccessDenied,
-                ResourceType::Run,
-                chain_id.to_string(),
-                ctx.trace_id.clone(),
-                self.clock.now(),
-            )
-            .with_reason("resource not accessible from this tenant");
-            if let Err(error) = RunStore::record_denial(&self.store, &audit).await {
-                tracing::error!(%error, action = %audit.action(), "failed to record chain denial");
-            }
-        }
+        crate::tenant_boundary::deny_unresolved(
+            &self.store,
+            principal,
+            ResourceType::Run,
+            chain_id.to_string(),
+            self.store
+                .chain_exists_outside(principal.tenant_id(), chain_id),
+            ctx.trace_id.clone(),
+            self.clock.now(),
+        )
+        .await;
         AppError::NotFound
     }
 }

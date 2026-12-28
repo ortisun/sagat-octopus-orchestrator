@@ -9,6 +9,39 @@ const chain = (n: number): { nodes: LayoutNode[]; edges: LayoutEdge[] } => ({
 });
 
 describe('layoutGraph', () => {
+  it.each(['LR', 'TB'] as const)('keeps outgoing port order and centres the parent in %s', (direction) => {
+    const nodes = ['receipt', 'charge', 'reserve', 'saga', 'check'].map(box);
+    const edges = [
+      { from: 'check', to: 'saga' },
+      { from: 'saga', to: 'reserve' },
+      { from: 'saga', to: 'receipt' },
+      { from: 'reserve', to: 'charge' },
+    ];
+    const at = layoutGraph(nodes, edges, direction);
+    const cross = (id: string) => direction === 'LR' ? at.get(id)!.y : at.get(id)!.x;
+    expect(cross('reserve')).toBeLessThan(cross('receipt'));
+    expect(cross('reserve')).toBe(cross('charge'));
+    expect(cross('check')).toBe(cross('saga'));
+    expect(cross('saga')).toBe((cross('reserve') + cross('receipt')) / 2);
+    expect([...layoutGraph(nodes.slice().reverse(), edges, direction)].sort()).toEqual([...at].sort());
+  });
+
+  it('keeps the order of decisions feeding a common join', () => {
+    const at = layoutGraph(['join', 'no', 'yes', 'decide'].map(box), [
+      { from: 'decide', to: 'yes' }, { from: 'decide', to: 'no' },
+      { from: 'yes', to: 'join' }, { from: 'no', to: 'join' },
+    ], 'LR');
+    expect(at.get('yes')!.y).toBeLessThan(at.get('no')!.y);
+    expect(at.get('join')!.y).toBe(at.get('decide')!.y);
+  });
+
+  it('leaves space between ranks for a labelled connection such as Next (omitted)', () => {
+    const { nodes, edges } = chain(2);
+    const positions = layoutGraph(nodes, edges, 'LR');
+    const right = positions.get('n0')!.x + nodes[0]!.width;
+    expect(positions.get('n1')!.x - right).toBeGreaterThanOrEqual(96);
+  });
+
   it('puts a chain in order, one rank after the other, without overlapping', () => {
     const { nodes, edges } = chain(5);
     const at = layoutGraph(nodes, edges, 'LR');

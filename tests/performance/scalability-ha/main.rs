@@ -27,10 +27,12 @@
 mod support;
 
 mod diagnostics;
+mod dispatch;
 mod dr;
 mod poll_client;
 mod step_log_diag;
 mod step_log_spike;
+mod transition_load;
 #[cfg(test)]
 #[path = "transition_oracle_tests.rs"]
 mod transition_oracle_tests;
@@ -579,7 +581,10 @@ impl IntegrityFailure {
     }
 }
 
+const CHAIN_NODES: &[&str] = &["a", "b", "c"];
+
 fn verify_completion_identities(
+    nodes: &[&str],
     started_runs: &[RunId],
     completions: &[CompletedTask],
 ) -> Result<(), IntegrityFailure> {
@@ -590,7 +595,7 @@ fn verify_completion_identities(
     if expected_runs.len() != started_runs.len() {
         return Err(IntegrityFailure::DuplicateStartedRun);
     }
-    if completions.len() != started_runs.len() * 3 {
+    if completions.len() != started_runs.len() * nodes.len() {
         return Err(IntegrityFailure::CompletionCount);
     }
     if completions
@@ -622,7 +627,7 @@ fn verify_completion_identities(
             .or_default()
             .insert(&completion.node);
     }
-    let expected_nodes = ["a", "b", "c"].into_iter().collect();
+    let expected_nodes = nodes.iter().copied().collect();
     for run in &expected_runs {
         if nodes_by_run.get(run) != Some(&expected_nodes) {
             return Err(IntegrityFailure::NodeSet);
@@ -642,6 +647,7 @@ where
 }
 
 async fn verify_transition_integrity(
+    nodes: &[&str],
     w: &World,
     apis: &[Arc<support::engine::Replica>],
     started_runs: &[RunId],
@@ -651,7 +657,7 @@ async fn verify_transition_integrity(
     if deadlocks != 0 {
         return Err(IntegrityFailure::DeadlockObserved);
     }
-    verify_completion_identities(started_runs, completions)?;
+    verify_completion_identities(nodes, started_runs, completions)?;
 
     let verified = stream::iter(started_runs.iter().copied())
         .map(|run| async move {
@@ -673,13 +679,10 @@ async fn verify_transition_integrity(
             .await
             .map_err(|_| IntegrityFailure::StepProjectionUnavailable)?;
             let projected_steps = steps.into_iter().collect::<std::collections::HashSet<_>>();
-            let expected_steps = [
-                ("a".to_owned(), "SUCCEEDED".to_owned()),
-                ("b".to_owned(), "SUCCEEDED".to_owned()),
-                ("c".to_owned(), "SUCCEEDED".to_owned()),
-            ]
-            .into_iter()
-            .collect();
+            let expected_steps = nodes
+                .iter()
+                .map(|node| ((*node).to_owned(), "SUCCEEDED".to_owned()))
+                .collect();
             if projected_steps != expected_steps {
                 return Err(IntegrityFailure::StepProjectionMismatch);
             }
@@ -693,7 +696,7 @@ async fn verify_transition_integrity(
                 .iter()
                 .filter(|event| event.event_type == "step.completed")
                 .count()
-                != 3
+                != nodes.len()
                 || journal
                     .iter()
                     .filter(|event| event.event_type == "run.finished")
@@ -1282,6 +1285,10 @@ async fn refill(
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 #[ignore = "benchmark: run on purpose with --ignored"]
 async fn step_transitions_per_second() {
+    if let Some(mode) = std::env::var_os("SAGAT_PERF_TRANSITION_MODE") {
+        transition_load::run(mode.to_str().expect("UTF-8 transition mode")).await;
+        return;
+    }
     let runs = env_usize("SAGAT_PERF_TRANSITION_RUNS", 3_000);
     let storage_diagnostics = diagnostics::SafeStorageDiagnostics::install();
     let w = Arc::new(world().await);
@@ -1580,7 +1587,14 @@ async fn step_transitions_per_second() {
             .unwrap_or(0);
         let integrity = bounded_integrity_oracle(
             INTEGRITY_ORACLE_LIMIT,
-            verify_transition_integrity(&w, &apis, &started_runs, &completed_tasks, deadlocks),
+            verify_transition_integrity(
+                CHAIN_NODES,
+                &w,
+                &apis,
+                &started_runs,
+                &completed_tasks,
+                deadlocks,
+            ),
         )
         .await;
         if let Err(failure) = integrity {

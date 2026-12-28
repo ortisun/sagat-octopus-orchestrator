@@ -103,3 +103,11 @@ describe('scriptsApi', () => {
     await expect(api.remove(SCRIPT)).resolves.toBeUndefined();
   });
 });
+
+it('retains caller-supplied idempotency keys alongside the draft revision', async () => {
+  const { api, calls } = harness();
+  await api.publish(SCRIPT, 'publish-key', 4);
+  await api.startTestRun(SCRIPT, { n: 1 }, 'test-key', 4);
+  expect(calls.map((request) => request.headers['Idempotency-Key'])).toEqual(['publish-key', 'test-key']);
+  expect(calls.map((request) => request.body)).toEqual([{ expectedRevision: 4 }, { input: { n: 1 }, expectedRevision: 4 }]);
+});

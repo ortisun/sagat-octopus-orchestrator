@@ -7,28 +7,29 @@
 #   docker build -f infra/docker/Dockerfile --target dev-idp          -t sagat-octopus-orchestrator/dev-idp:dev .
 # Without --target the last stage (the control plane) is built.
 
-ARG RUST_VERSION=1.100.0
-
-FROM rust:${RUST_VERSION}-slim-bookworm AS builder
+# The image supplies rustup. The repository pins the compiler independently of Docker Hub releases.
+FROM rust:1.100.0-slim-bookworm AS builder
 # Keep the five-process release build usable on the documented local Docker memory budget.
 ARG CARGO_BUILD_JOBS=3
 WORKDIR /src
+COPY rust-toolchain.toml ./
+RUN rustup toolchain install --no-self-update && rustc --version
 # The whole workspace is needed to resolve member manifests; the lock file keeps the build exact.
-COPY rust-toolchain.toml Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock ./
 COPY crates crates
 COPY vendor vendor
 COPY apps apps
 COPY tests tests
 # The contracts are compiled into the binaries: the workflow IR schema is embedded by the codec and
 # the worker protocol is generated from worker.proto at build time.
-COPY specs/001-platform-foundation/contracts specs/001-platform-foundation/contracts
+COPY contracts contracts
 # The cache mount below is shared by every checkout that builds this Dockerfile on the host, and
 # cargo decides that a workspace crate or a build script is up to date by comparing modification
 # times. COPY keeps the times of the files in the context, which can be older than what another
 # checkout left in the cache: the build would then reuse its generated code (a worker.proto of
 # another branch) or its compiled crates. Touching the sources makes the workspace crates rebuild;
 # dependencies are identified by checksum and stay cached.
-RUN find crates apps tests specs vendor rust-toolchain.toml Cargo.toml Cargo.lock -type f -exec touch {} +
+RUN find crates apps tests contracts vendor rust-toolchain.toml Cargo.toml Cargo.lock -type f -exec touch {} +
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     cargo build --release --locked --jobs "${CARGO_BUILD_JOBS}" \
@@ -51,8 +52,9 @@ COPY frontend/tools/minimatch.test.mjs tools/minimatch.test.mjs
 RUN npm ci --ignore-scripts --no-audit --no-fund --workspace @sagat/studio
 RUN npm run test:tooling
 COPY frontend/apps/studio apps/studio
-# The generated API types are committed; the build only needs the contract to have been read once.
-COPY specs/001-platform-foundation/contracts specs/001-platform-foundation/contracts
+# TypeScript checks the Studio tests against the same schema and SDK examples as the host build.
+COPY contracts/workflow.schema.json /src/contracts/workflow.schema.json
+COPY tests/contract/sdk-conformance/expected/*-builders.workflows.json /src/tests/contract/sdk-conformance/expected/
 RUN npm run build --workspace @sagat/studio
 
 FROM debian:bookworm-slim AS runtime

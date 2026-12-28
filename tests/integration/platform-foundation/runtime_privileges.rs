@@ -200,6 +200,11 @@ const ALLOWED: &[Allowed] = &[
         reason: "apply_content_delta, unused (see the INSERT entry)",
     },
     Allowed {
+        file: CONTENT_USAGE,
+        need: "UNRESOLVED placeholder {}",
+        reason: "admission_policies formats into the SELECT only calls to pg_advisory_xact_lock_shared and pg_advisory_xact_lock over bound keys; the statement reads no relation, and PUBLIC may execute both functions",
+    },
+    Allowed {
         file: "crates/infra-postgres/src/telemetry.rs",
         need: "UNRESOLVED placeholder {condition}",
         reason: "a predicate chosen by the caller among literals of the same file; the statement is a plain SELECT of run_events, which is audited as written",
@@ -436,7 +441,7 @@ async fn catalog_as(owner: &PgPool, role: &str, need: &Need) -> Result<(), Strin
 
     let relation = match need {
         Need::Select(t) | Need::Delete(t) | Need::RowLock(t) | Need::Truncate(t) => Some(t),
-        Need::Insert(t, _) | Need::Update(t, _) => Some(t),
+        Need::Insert(t, _) | Need::Update(t, _) | Need::SelectColumn(t, _) => Some(t),
         Need::Execute(_) | Need::Unresolved(_) => None,
     };
     if let Some(table) = relation
@@ -448,6 +453,13 @@ async fn catalog_as(owner: &PgPool, role: &str, need: &Need) -> Result<(), Strin
     }
     let denied = |what: &str| Err(format!("{role} lacks {what}"));
     match need {
+        Need::SelectColumn(t, column) => {
+            if column_privilege(owner, role, t, column, "SELECT").await? {
+                Ok(())
+            } else {
+                denied(&format!("SELECT on {t}.{column}"))
+            }
+        }
         Need::Select(t) => {
             if table_privilege(owner, role, t, "SELECT").await {
                 Ok(())
@@ -538,7 +550,10 @@ async fn catalog_as(owner: &PgPool, role: &str, need: &Need) -> Result<(), Strin
 /// `None` when no probe exists for the need.
 async fn probe(runtime: &PgPool, need: &Need) -> Option<bool> {
     let statement = match need {
-        Need::Select(t) if identifier(t) => format!("SELECT 1 FROM {t} WHERE false"),
+        Need::SelectColumn(t, c) if identifier(t) && identifier(c) => {
+            format!("SELECT {c} FROM {t} WHERE false")
+        }
+        Need::Select(t) if identifier(t) => format!("SELECT * FROM {t} WHERE false"),
         Need::Delete(t) if identifier(t) => format!("DELETE FROM {t} WHERE false"),
         Need::RowLock(t) if identifier(t) => {
             format!("SELECT 1 FROM {t} WHERE false FOR NO KEY UPDATE")
@@ -840,6 +855,22 @@ fn describe(gaps: &[&Gap]) -> String {
 }
 
 #[tokio::test]
+async fn live_engine_reads_do_not_require_access_to_instance_credentials() {
+    let db = migrated_db().await;
+    let runtime = db.runtime_pool().await;
+    let table = "serving_instances";
+    for column in ["instance_id", "kind", "last_seen", "token_hash"] {
+        let need = Need::SelectColumn(table.into(), column.into());
+        let allowed = column != "token_hash";
+        assert_eq!(catalog(&db.pool, &need).await.is_ok(), allowed, "{need}");
+        assert_eq!(probe(&runtime, &need).await, Some(allowed), "{need}");
+    }
+    let all = Need::Select(table.into());
+    assert!(catalog(&db.pool, &all).await.is_err());
+    assert_eq!(probe(&runtime, &all).await, Some(false));
+}
+
+#[tokio::test]
 async fn every_statement_the_stores_issue_is_within_the_runtime_roles_privileges() {
     let db = migrated_db().await;
     let extracted = extract_all();
@@ -925,7 +956,7 @@ async fn the_extractor_finds_every_kind_of_statement_in_the_real_sources() {
         .needs
         .keys()
         .map(|need| match need {
-            Need::Select(_) => "select",
+            Need::Select(_) | Need::SelectColumn(..) => "select",
             Need::Insert(..) => "insert",
             Need::Update(..) => "update",
             Need::Delete(_) => "delete",
@@ -1092,7 +1123,7 @@ async fn the_sweep_switch_connects_the_services_as_the_runtime_role_and_only_the
 fn step_status_writer_inventory_is_explicit_before_capacity_activation() {
     let actual = extract_all().step_status_writers;
     let path =
-        repository().join("specs/014-workflow-primitives/contracts/step-status-writers.json");
+        repository().join("docs/specs/014-workflow-primitives/contracts/step-status-writers.json");
     if std::env::var_os("SAGAT_UPDATE_STEP_WRITER_INVENTORY").is_some() {
         std::fs::write(
             &path,

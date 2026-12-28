@@ -49,16 +49,49 @@ async fn printed(action: Value) -> Value {
 }
 
 #[tokio::test]
+async fn only_an_update_can_keep_input_and_only_without_a_replacement() {
+    let config = json!({"namespaceId": NAMESPACE});
+    let results = BTreeMap::from([("create".to_owned(), json!({"scheduleId": SCHEDULE}))]);
+    let (base, bodies) = double(server_schedule(json!({"workflowId": WORKFLOW}))).await;
+    let client = client_of(&base);
+    let mut step = json!({"id":"update", "op":"scheduleUpdate", "schedule":"create",
+        "expectedRevision":1, "idempotencyKey":"sched-update-0001",
+        "write":{"name":"nightly","spec":{}, "action":{"workflowId":WORKFLOW,"keepInput":true}}
+    });
+    play("scheduleUpdate", &client, &step, &config, &results, &[])
+        .await
+        .expect("keep input");
+    assert_eq!(
+        bodies.lock().expect("bodies")[0]["action"],
+        step["write"]["action"]
+    );
+    for action in [
+        json!({"workflowId":WORKFLOW,"keepInput":true,"input":null}),
+        json!({"workflowId":WORKFLOW,"keepInput":true,"input":{}}),
+        json!({"workflowId":WORKFLOW,"keepInput":false,"input":{}}),
+        json!({"workflowId":WORKFLOW,"keepInput":"true"}),
+    ] {
+        step["write"]["action"] = action;
+        for op in ["scheduleCreate", "scheduleUpdate"] {
+            play(op, &client, &step, &config, &results, &[])
+                .await
+                .expect_err("invalid marker");
+        }
+    }
+    assert_eq!(bodies.lock().expect("bodies").len(), 1);
+}
+
+#[tokio::test]
 async fn a_schedule_without_a_business_id_prints_the_action_it_always_printed() {
     let stored = json!({"workflowId": WORKFLOW, "versionPolicy": "ACTIVE",
-                        "inputDigest": "a".repeat(64)});
+                        "hasInput": true});
     assert_eq!(
         printed(stored.clone()).await,
         json!({
             "workflowId": WORKFLOW, "versionPolicy": "ACTIVE", "versionId": null,
-            "inputDigest": "a".repeat(64), "nominalTimeField": null, "runTimeoutMs": null,
+            "hasInput": true, "nominalTimeField": null, "runTimeoutMs": null,
         }),
-        "absent => the keys are not printed, so every existing golden stays as it is"
+        "absent => the keys are not printed; hasInput replaced inputDigest in every golden (T016-066)"
     );
     // A null from the server is absent too.
     let nulls = with_keys(
@@ -74,7 +107,7 @@ async fn a_schedule_without_a_business_id_prints_the_action_it_always_printed() 
 async fn a_schedule_with_a_business_id_prints_its_prefix_and_policies_as_the_strings_the_server_sent()
  {
     let stored = json!({"workflowId": WORKFLOW, "versionPolicy": "ACTIVE",
-                        "inputDigest": "a".repeat(64)});
+                        "hasInput": true});
     let action = printed(with_keys(
         stored.clone(),
         &json!({"businessIdPrefix": " Order/Nightly-A ", "businessIdConflictPolicy": "USE_EXISTING",
@@ -189,7 +222,7 @@ async fn create_update_and_get_play_the_prefix_through_the_typed_write_and_print
     let with = json!({"businessIdPrefix": PREFIX, "businessIdConflictPolicy": "USE_EXISTING",
                       "businessIdReusePolicy": "REJECT_DUPLICATE"});
     let stored = json!({"workflowId": WORKFLOW, "versionPolicy": "ACTIVE",
-                        "inputDigest": "a".repeat(64)});
+                        "hasInput": true});
     let (base, bodies) = double(server_schedule(with_keys(stored.clone(), &with))).await;
     let client = client_of(&base);
     let create = json!({"id": "create", "op": "scheduleCreate",

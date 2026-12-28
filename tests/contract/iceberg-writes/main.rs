@@ -29,9 +29,9 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("contract/iceberg-writes/fixtures")
 }
 
-/// The contract fragments of the feature (`specs/035-iceberg-write-steps/contracts`), which stay live after the merge.
+/// The contract fragments of the feature (`docs/specs/035-iceberg-write-steps/contracts`), which stay live after the merge.
 fn fragments() -> PathBuf {
-    repository_root().join("specs/035-iceberg-write-steps/contracts")
+    repository_root().join("docs/specs/035-iceberg-write-steps/contracts")
 }
 
 fn read_text(path: &Path) -> String {

@@ -1,0 +1,110 @@
+{
+  "environment": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "memoryGb": 48,
+    "os": "Darwin 25.6.0 arm64",
+    "node": "v26.13.1",
+    "browser": "Chromium 153.0.8010.12 (headless, the one Playwright installs)",
+    "studio": "the production build (vite build, minified), served by the platform",
+    "loadAverageAtStart": [
+      5.45,
+      7.17,
+      8
+    ],
+    "commit": "unknown",
+    "dirty": true,
+    "rounds": 3,
+    "floor": {
+      "openMs": 3000,
+      "medianFrameMs": 33.4,
+      "p95FrameMs": 50,
+      "rowsInDom": 100,
+      "cardsDrawnShare": 0.1,
+      "graphOpenMs": 10000,
+      "tableOpenMs": 3000,
+      "filterMs": 2000,
+      "heapMb": 512
+    }
+  },
+  "canvas1k": {
+    "nodes": 1000,
+    "rounds": [
+      {
+        "openMs": 1009,
+        "validationMs": 59,
+        "selectMs": 169,
+        "drawn": 1000,
+        "panning": {
+          "count": 259,
+          "seconds": 4.3,
+          "fps": 60.2,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 16.8,
+          "over50Ms": 0
+        },
+        "zooming": {
+          "count": 252,
+          "seconds": 4.2,
+          "fps": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "maxMs": 16.8,
+          "over50Ms": 0
+        },
+        "heapMb": 117
+      },
+      {
+        "openMs": 1034,
+        "validationMs": 54,
+        "selectMs": 165,
+        "drawn": 1000,
+        "panning": {
+          "count": 257,
+          "seconds": 4.283,
+          "fps": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 16.8,
+          "over50Ms": 0
+        },
+        "zooming": {
+          "count": 253,
+          "seconds": 4.217,
+          "fps": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 16.8,
+          "over50Ms": 0
+        },
+        "heapMb": 117
+      },
+      {
+        "openMs": 1011,
+        "validationMs": 45,
+        "selectMs": 192,
+        "drawn": 1000,
+        "panning": {
+          "count": 260,
+          "seconds": 4.35,
+          "fps": 59.8,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 33.4,
+          "over50Ms": 0
+        },
+        "zooming": {
+          "count": 253,
+          "seconds": 4.233,
+          "fps": 59.8,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 33.3,
+          "over50Ms": 0
+        },
+        "heapMb": 78
+      }
+    ]
+  }
+}

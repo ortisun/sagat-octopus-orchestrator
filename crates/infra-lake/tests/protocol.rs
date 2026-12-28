@@ -23,7 +23,7 @@ fn root() -> PathBuf {
 }
 
 fn receipts_schema() -> Validator {
-    let path = root().join("specs/035-iceberg-write-steps/contracts/receipts.schema.json");
+    let path = root().join("docs/specs/035-iceberg-write-steps/contracts/receipts.schema.json");
     let schema: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     jsonschema::options()
         .build(&schema)

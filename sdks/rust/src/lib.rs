@@ -41,15 +41,44 @@ mod protocol {
     tonic::include_proto!("sagat_octopus_orchestrator.v1");
 }
 
+// Model input, tool arguments, endpoint details and credentials stay out of diagnostics.
+impl std::fmt::Debug for protocol::ResolvedModelCall {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ResolvedModelCall { <redacted> }")
+    }
+}
+impl std::fmt::Debug for protocol::ResolvedMcpCall {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ResolvedMcpCall { <redacted> }")
+    }
+}
+impl std::fmt::Debug for protocol::AiEndpoint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AiEndpoint { <redacted> }")
+    }
+}
+impl std::fmt::Debug for protocol::McpEndpoint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("McpEndpoint { <redacted> }")
+    }
+}
+
 // A step-log batch (feature 041): only counts print, never a message, an exception, a field, a token
 // or the identity of the attempt (FR-041-007 (d)).
 impl std::fmt::Debug for protocol::AppendStepLogsRequest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AppendStepLogsRequest")
             .field("records", &self.records.len())
-            .field("final_batch", &self.final_batch)
-            .field("highest_sequence", &self.highest_sequence)
             .finish_non_exhaustive()
+    }
+}
+// The last records of an attempt on its report (design 041 section 2a): its counts only.
+impl std::fmt::Debug for protocol::StepLogCarry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StepLogCarry")
+            .field("records", &self.records.len())
+            .field("highest_sequence", &self.highest_sequence)
+            .finish()
     }
 }
 impl std::fmt::Debug for protocol::StepLogRecord {
@@ -102,6 +131,34 @@ mod step_log_debug_tests {
             assert!(!text.contains("canary"), "{text}");
         }
         assert!(format!("{request:?}").contains("records: 1"));
+    }
+
+    /// A report holding a carry (design 041 section 2a) prints the carry's counts, never a record.
+    #[test]
+    fn the_debug_of_a_report_that_holds_a_carry_prints_counts_and_no_text() {
+        let carry = protocol::StepLogCarry {
+            records: vec![protocol::StepLogRecord {
+                sequence: 3,
+                message: "canary-message".into(),
+                ..Default::default()
+            }],
+            highest_sequence: 5,
+        };
+        let complete = protocol::CompleteStepRequest {
+            step_logs: Some(carry.clone()),
+            ..Default::default()
+        };
+        let fail = protocol::FailStepRequest {
+            step_logs: Some(carry),
+            ..Default::default()
+        };
+        for text in [format!("{complete:?}"), format!("{fail:#?}")] {
+            assert!(!text.contains("canary"), "{text}");
+            assert!(
+                text.contains("records: 1") && text.contains("highest_sequence: 5"),
+                "{text}"
+            );
+        }
     }
 }
 

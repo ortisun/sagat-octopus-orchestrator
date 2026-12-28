@@ -1,0 +1,1 @@
+{"entry":"main.php","files":{"Vendor/Thing.php":"","main.php":"","vendor/thing.php":""},"inputSchema":null,"language":"php","lockDigest":null,"outputSchema":null,"policy":"v1;memory=268435456;cpu=1000;wall=30;pids=64;output=65536;scratch=33554432;egress=none","runtimeCatalog":null,"v":4}

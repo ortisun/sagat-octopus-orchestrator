@@ -1,5 +1,5 @@
 """The client surface of feature 018: schedules, business identifiers, batch jobs, the with-start calls and the
-reset of a run (``specs/018-schedules-bulk-operations/contracts/sdk-conformance.md``).
+reset of a run (``docs/specs/018-schedules-bulk-operations/contracts/sdk-conformance.md``).
 
 Three groups are reached from ``SagatClient`` (``schedules``, ``batch``, ``business_ids``); the calls about a run
 (``signal_with_start``, ``update_with_start``, ``reset_points``, ``preview_reset``, ``reset``...) are methods of the
@@ -22,7 +22,8 @@ import re
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, is_dataclass
 from datetime import datetime
-from typing import Any, Generic, Literal, TypeVar
+from enum import Enum
+from typing import Any, Final, Generic, Literal, TypeVar
 from urllib.parse import quote
 
 from ._http import HttpRequest, HttpTransport
@@ -194,13 +195,21 @@ class SchedulePolicies:
     buffer_limit: int | None = None
 
 
+class _InputChoice(Enum):
+    KEEP_INPUT = "keepInput"
+
+
+KEEP_INPUT: Final = _InputChoice.KEEP_INPUT
+"""Use as ScheduleAction.input on update to keep the input of the expected revision."""
+
+
 @dataclass(frozen=True)
 class ScheduleAction:
     """What a schedule starts."""
 
     workflow_id: str
-    input: Mapping[str, Any]
-    """The input of every run, at most 64 KiB. It is never returned: only its digest is."""
+    input: Mapping[str, Any] | Literal[_InputChoice.KEEP_INPUT] = field(repr=False)
+    """The input of every run, at most 64 KiB. Ordinary reads report only whether input exists."""
     version_policy: Literal["ACTIVE", "PINNED"] | None = None
     version_id: str | None = None
     nominal_time_field: str | None = None
@@ -233,12 +242,16 @@ class ScheduleWrite:
 
 @dataclass(frozen=True)
 class ScheduleActionSummary:
-    """The action as the server keeps it: without the input, with its digest."""
+    """The action as the server keeps it: without the input and without any digest of it.
+
+    A digest would let a reader confirm a guessed input (T016-066, G665); ``has_input`` says only whether the action has
+    one, and its values come out only through an input disclosure.
+    """
 
     workflow_id: str | None
     version_policy: str | None
     version_id: str | None
-    input_digest: str | None
+    has_input: bool
     nominal_time_field: str | None
     run_timeout_ms: int | float | None
     business_id_prefix: str | None = field(default=None, repr=False)
@@ -321,10 +334,22 @@ def _opt_instant(raw: Mapping[str, Any], key: str) -> datetime | None:
     return parse_instant(raw.get(key))
 
 
-def to_schedule(value: Any) -> Schedule:
-    raw = object_of(value, "a schedule")
+def _without_input_digest(raw: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The answer without the digest of the input an older server still sends (``action.inputDigest``).
+
+    It only tells that there is an input, and nothing of it is kept, not even in ``raw`` (T016-066, G665).
+    """
     held = raw.get("action")
+    if not isinstance(held, dict) or "inputDigest" not in held:
+        return raw
+    return {**raw, "action": {key: value for key, value in held.items() if key != "inputDigest"}}
+
+
+def to_schedule(value: Any) -> Schedule:
+    answer = object_of(value, "a schedule")
+    held = answer.get("action")
     action = held if isinstance(held, dict) else {}
+    raw = _without_input_digest(answer)
     return Schedule(
         schedule_id=str_of(raw, "scheduleId"),
         name=str_of(raw, "name"),
@@ -336,7 +361,8 @@ def to_schedule(value: Any) -> Schedule:
             workflow_id=opt_str(action, "workflowId"),
             version_policy=opt_str(action, "versionPolicy"),
             version_id=opt_str(action, "versionId"),
-            input_digest=opt_str(action, "inputDigest"),
+            # An older server sends ``inputDigest`` instead: it only tells that there is an input, and is not kept.
+            has_input=action.get("hasInput") is True or isinstance(action.get("inputDigest"), str),
             nominal_time_field=opt_str(action, "nominalTimeField"),
             run_timeout_ms=opt_number(action, "runTimeoutMs"),
             business_id_prefix=opt_str(action, "businessIdPrefix"),
@@ -411,6 +437,21 @@ def to_schedule_backfill(value: Any) -> ScheduleBackfill:
     )
 
 
+def _schedule_body(write: ScheduleWrite, *, update: bool) -> dict[str, Any]:
+    body = _body(write, ScheduleWrite, "a schedule")
+    if not isinstance(write.action, ScheduleAction):
+        raise invalid("a schedule requires a ScheduleAction")
+    action = body["action"]
+    if "keepInput" in action or "input" not in action:
+        raise invalid("a schedule requires input or KEEP_INPUT")
+    if action["input"] is KEEP_INPUT:
+        if not update:
+            raise invalid("only a schedule update can keep input")
+        del action["input"]
+        action["keepInput"] = True
+    return body
+
+
 class Schedules(_Group):
     """Schedules: create, describe, list, update, delete, pause, resume, trigger, backfill and their history."""
 
@@ -433,7 +474,7 @@ class Schedules(_Group):
         request = HttpRequest(
             "POST",
             self._path(namespace_id),
-            body=_body(write, ScheduleWrite, "a schedule"),
+            body=_schedule_body(write, update=False),
             idempotency_key=idempotency_key_of(idempotency_key),
             traceparent=self._trace(traceparent),
         )
@@ -534,7 +575,7 @@ class Schedules(_Group):
         request = HttpRequest(
             "PUT",
             path,
-            body={**_body(write, ScheduleWrite, "a schedule"), "expectedRevision": expected_revision},
+            body={**_schedule_body(write, update=True), "expectedRevision": expected_revision},
             idempotency_key=idempotency_key_of(idempotency_key),
             traceparent=self._trace(traceparent),
         )

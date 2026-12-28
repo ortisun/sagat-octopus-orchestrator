@@ -103,7 +103,7 @@ pub(crate) async fn work_volume_with_holder(
 }
 
 /// Two attempts of two slots in one work volume, prepared as the lake runner would leave them: a directory and a
-/// token each, owned by the user of the slot, readable by that user alone.
+/// token each, owned by the runner and readable by the slot through its group.
 ///
 /// A memory-backed volume keeps its content only while some container has it mounted, which in a deployment is the lake
 /// runner's own mount for as long as it runs. Here a holder container stands for the lake runner: it mounts the whole
@@ -162,15 +162,16 @@ impl Work {
     }
 
     /// The lake runner's part: make the two directories and their tokens, owned by the runner's user and group, the
-    /// directory 0770 and the token 0640 (D035-086). The runner is a plain user and cannot give a file to the user of a
+    /// directory 0750 and the token 0640 (D035-086). The runner is a plain user and cannot give a file to the user of a
     /// slot; the holder is root only because the test volume is created by root.
     async fn prepare(&self) {
         let (a, b) = (&self.attempt_a, &self.attempt_b);
         let script = format!(
-            "set -e; mkdir /w/{a} /w/{b}; \
+            "set -e; mkdir -p /w/{a}/in /w/{b}/in; \
+             chown {RUNNER_UID}:{GROUP} /w/{a}/in /w/{b}/in; chmod 0750 /w/{a}/in /w/{b}/in; \
              printf %s {TOKEN_A} > /w/{a}/relay.token; printf %s {TOKEN_B} > /w/{b}/relay.token; \
              chown {RUNNER_UID}:{GROUP} /w/{a} /w/{a}/relay.token /w/{b} /w/{b}/relay.token; \
-             chmod 0770 /w/{a} /w/{b}; chmod 0640 /w/{a}/relay.token /w/{b}/relay.token"
+             chmod 0750 /w/{a} /w/{b}; chmod 0640 /w/{a}/relay.token /w/{b}/relay.token"
         );
         let exit = self
             .holder
@@ -242,7 +243,12 @@ echo "nonewprivs=$(awk '/^NoNewPrivs/ {print $2}' /proc/self/status)"
 if touch /var/tmp/x 2>/dev/null; then echo rootwrite=yes; else echo rootwrite=no; fi
 if cp /bin/busybox /tmp/true 2>/dev/null && /tmp/true 2>/dev/null; then echo tmpexec=yes; else echo tmpexec=no; fi
 if dd if=/dev/zero of=/tmp/full bs=1M count=16 2>/dev/null; then echo tmpfull=no; else echo tmpfull=yes; fi
-echo "ifaces=$(ls /sys/class/net | tr '\n' ',')"
+# Docker Desktop can expose dormant kernel tunnel devices and the bonding_masters control file.
+# Enumerate real interfaces and their administrative state in the attempt's network namespace.
+python3 -I -c 'import socket, pathlib
+for _, name in socket.if_nameindex():
+    flags = int(pathlib.Path("/sys/class/net", name, "flags").read_text(), 0)
+    print("iface_" + name + "=" + ("up" if flags & 1 else "down"))'
 for host in 169.254.169.254 fd00:ec2::254 1.1.1.1; do
   if python3 -I -c "import socket,sys; socket.create_connection((sys.argv[1], 80), 1)" "$host" 2>/dev/null; then echo "reach_$host=yes"; else echo "reach_$host=no"; fi
 done
@@ -302,7 +308,27 @@ async fn an_attempt_container_reaches_neither_the_network_nor_the_metadata_servi
         .probe(&work.attempt_a.clone(), SLOT_A, limits(), SURVEY)
         .await;
     assert_eq!(exit.code, Some(0), "{exit:?}");
-    assert_eq!(got["ifaces"], "lo,", "an interface besides loopback exists");
+    assert_eq!(got["iface_lo"], "up", "loopback must be usable");
+    for (key, state) in &got {
+        if let Some(name) = key.strip_prefix("iface_").filter(|name| *name != "lo") {
+            assert!(
+                matches!(
+                    name,
+                    "erspan0"
+                        | "gre0"
+                        | "gretap0"
+                        | "ip6_vti0"
+                        | "ip6gre0"
+                        | "ip6tnl0"
+                        | "ip_vti0"
+                        | "sit0"
+                        | "tunl0"
+                ),
+                "unexpected network interface {name}"
+            );
+            assert_eq!(state, "down", "a tunnel interface is up: {name}");
+        }
+    }
     for target in ["169.254.169.254", "fd00:ec2::254", "1.1.1.1"] {
         assert_eq!(
             got[&format!("reach_{target}")],
@@ -343,9 +369,30 @@ async fn an_attempt_sees_its_own_directory_and_not_another_attempts() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_slot_can_read_but_cannot_create_or_replace_staged_entries() {
+    let work = Work::new().await;
+    let script = r#"
+set -e
+cd /work/@A@
+test -r relay.token
+test -x in
+if mkdir leftover 2>/dev/null; then exit 10; fi
+if mkdir in/leftover 2>/dev/null; then exit 11; fi
+if rm relay.token 2>/dev/null; then exit 12; fi
+echo access=read
+"#;
+    let (exit, got) = work
+        .probe(&work.attempt_a.clone(), SLOT_A, limits(), script)
+        .await;
+    work.finish().await;
+    assert_eq!(exit.code, Some(0), "{exit:?}");
+    assert_eq!(got["access"], "read");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn only_the_group_of_the_runner_reads_what_the_runner_left_in_the_attempt_directory() {
     let work = Work::new().await;
-    // The container is in the attempt's mount and in another group: the directory is 0770 and the token 0640, so nothing
+    // The container is in the attempt's mount and in another group: the directory is 0750 and the token 0640, so nothing
     // is open to "others".
     let (exit, got) = work
         .probe_in_group(
@@ -388,10 +435,26 @@ async fn the_user_of_a_slot_is_not_a_boundary_between_attempts() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_work_volume_and_the_file_size_bound_what_an_attempt_can_write() {
     let work = Work::new().await;
+    // Only this quota probe gets writable files. The slot cannot create or unlink entries.
+    let prepare = format!(
+        "set -e; cd /w/{}; touch big f1 f2 f3; chown {} big f1 f2 f3",
+        work.attempt_a,
+        uid_for_slot(SLOT_A).expect("valid slot")
+    );
+    let prepared = work
+        .holder
+        .exec(
+            vec!["sh".to_owned(), "-c".to_owned(), prepare],
+            PROBE_WAIT,
+            4096,
+        )
+        .await
+        .expect("preparing quota files");
+    assert_eq!(prepared.code, Some(0), "{prepared:?}");
     let script = r#"
 dd if=/dev/zero of=/work/@A@/big bs=1M count=40 2>/dev/null || echo "big=failed"
 echo "biggest=$(stat -c %s /work/@A@/big)"
-rm -f /work/@A@/big
+: > /work/@A@/big
 for i in 1 2 3; do dd if=/dev/zero of=/work/@A@/f$i bs=1M count=30 2>/dev/null || echo "f$i=failed"; done
 echo "total=$(du -sk /work/@A@ | cut -f1)"
 "#;
@@ -419,7 +482,11 @@ echo "total=$(du -sk /work/@A@ | cut -f1)"
         "a 40 MiB file fits the volume, so only the file-size limit can stop it"
     );
     let biggest: u64 = got["biggest"].parse().expect("a size");
-    assert!(biggest <= 32 * MIB, "a file grew to {biggest} bytes");
+    assert_eq!(
+        biggest,
+        32 * MIB,
+        "the file must stop at the configured limit"
+    );
     let total: u64 = got["total"].parse().expect("a size in KiB");
     assert!(
         total <= 64 * 1024,

@@ -914,7 +914,7 @@ enforced and is what that fragment's "final outcome FAILED" means.
 8. **`approval scheduling delay`** in the section 1 table is the length of the load phase, not a scheduler
    latency (see there).
 9. **G460: a reader that cannot parse a pinned definition fails the whole worker poll with `Internal`**
-   (found by the compatibility tests, recorded in `docs/sdk-compatibility.md`).
+   (found by the compatibility tests, recorded in `docs/reference/sdk-compatibility.md`).
 
 ## Ceilings
 

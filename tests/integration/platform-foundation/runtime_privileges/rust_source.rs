@@ -20,6 +20,8 @@ pub enum Tok {
 pub struct Expansion {
     text: String,
     unresolved: Vec<String>,
+    // Byte offsets in the fixed text before the literal tail, in source order.
+    exclusions: Vec<usize>,
 }
 
 impl Expansion {
@@ -32,6 +34,7 @@ impl Expansion {
         Self {
             text: format!("{{macro {name}!()}}"),
             unresolved: vec![name.to_owned()],
+            exclusions: Vec::new(),
         }
     }
 }
@@ -249,6 +252,11 @@ fn take_macros(
                 }
                 match &body[at] {
                     Tok::Str(text, _) => prefix.text.push_str(text),
+                    Tok::Punct('$') if matches!(body.get(at + 1), Some(Tok::Ident(arg, _)) if arg == "exclude") =>
+                    {
+                        prefix.exclusions.push(prefix.text.len());
+                        at += 1;
+                    }
                     Tok::Punct('$') => break,
                     _ => {}
                 }
@@ -390,11 +398,34 @@ fn expand(
             i = next;
             continue;
         }
-        if let (Tok::Ident(name, _), Some(Tok::Punct('!')), Some(Tok::Punct('('))) =
+        if let (Tok::Ident(name, call_line), Some(Tok::Punct('!')), Some(Tok::Punct('('))) =
             (&tokens[i], tokens.get(i + 1), tokens.get(i + 2))
         {
             let close = matching(tokens, i + 2, '(', ')');
             let inner = &tokens[i + 3..close];
+            if let Some(prefix) = macros.get(name)
+                && !prefix.exclusions.is_empty()
+            {
+                let mut text = prefix.clone();
+                let line = if let [
+                    Tok::Str(tail, line),
+                    Tok::Punct(','),
+                    Tok::Str(exclusion, _),
+                ] = inner
+                {
+                    for offset in text.exclusions.drain(..).rev() {
+                        text.text.insert_str(offset, exclusion);
+                    }
+                    text.text.push_str(tail);
+                    *line
+                } else {
+                    text = Expansion::unknown(name);
+                    *call_line
+                };
+                out.push(Tok::Expanded(text, line, true));
+                i = close + 1;
+                continue;
+            }
             if let (Some(prefix), [Tok::Str(tail, line)]) = (macros.get(name), inner) {
                 let mut text = prefix.clone();
                 text.text.push_str(tail);
@@ -696,6 +727,44 @@ mod tests {
         );
         assert_eq!(found.statements.len(), 1);
         assert_eq!(found.statements[0].text, "DELETE FROM visible");
+    }
+
+    #[test]
+    fn candidate_scans_keep_their_common_table_expression_and_every_filter() {
+        let found = extract(include_str!(
+            "../../../../crates/infra-postgres/src/workers.rs"
+        ));
+        let scans: Vec<_> = found
+            .statements
+            .iter()
+            .filter(|s| s.text.starts_with("WITH candidates AS"))
+            .collect();
+        assert_eq!(scans.len(), 3);
+        for (scan, exclusions) in scans.iter().zip([0, 0, 4]) {
+            assert_eq!(
+                scan.text.matches("st.run_id <> ALL($8::uuid[])").count(),
+                exclusions
+            );
+            assert_eq!(scan.text.matches("FROM steps st").count(), 4);
+            assert_eq!(scan.text.matches("FROM compensation_breakers").count(), 2);
+            assert!(
+                scan.text
+                    .ends_with("FROM candidates ORDER BY ready_at,run_id")
+            );
+        }
+    }
+
+    #[test]
+    fn a_candidate_template_cannot_hide_unknown_predicates_or_arguments() {
+        let found = extract(
+            r#"macro_rules! scan { ($tail:literal, $exclude:literal) => {
+            concat!("SELECT * FROM steps ", $exclude, unknown!(), $tail) }; }
+            scan!("FOR SHARE", "");
+            scan!("FOR SHARE", computed!());"#,
+        );
+        assert_eq!(found.unresolved.len(), 2);
+        assert!(found.unresolved[0].text.contains("unknown"));
+        assert!(found.unresolved[1].text.contains("scan"));
     }
 
     #[test]

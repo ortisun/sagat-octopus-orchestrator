@@ -123,6 +123,9 @@ try (SagatClient client = SagatClient.create(config)) {
   (1 to 128 printable ASCII characters), and refuses a missing or invalid one before anything is sent.
 - A start delay is a `java.time.Duration`, turned **once** into whole milliseconds (truncated toward zero) before the first
   attempt and sent as `startDelayMs`; the range (1 ms to 366 days) is the server's to judge (`START_DELAY_INVALID`).
+- For `update`, use `ScheduleWrite.Action.keepingInput(workflowId)` to keep the stored input at the expected revision.
+  Match the workflow, version selection and nominal time field. Creation requires replacement input.
+  Use `ScheduleWrite.Action.of(workflowId, Map.of())` to clear the input on update.
 - The action of a schedule may name a business-id prefix (`ScheduleWrite.Action.businessIdPrefix`, with the optional
   `businessIdConflictPolicy` and `businessIdReusePolicy`, strings like those of `start`): every run it starts gets the
   identifier `<prefix>-<nominal time>`. The prefix is customer text, **sent as given** (no trimming, no case folding, no
@@ -421,31 +424,3 @@ Use the database builder with a logical connection created in Sagat. See the
 [five-language guide](../../docs/guides/managed-database-sdk.md) for typed parameters,
 result consumption, permissions and the shared real-service scenario. Credentials
 are resolved by the separate managed executor.
-
-<!-- EGM directory contract -->
-
-## Interface
-
-- Parent coordinates dev.sagatoctopusorchestrator:sagat-octopus-orchestrator-sdk-parent:0.2.0 group sdk and conformance modules. Production contracts below cover sdk and scripts. [pom.xml:artifactId] [pom.xml:modules]
-- The Maven wrapper pins Maven 3.9.16 and a distribution SHA-256; Maven configuration enables strict checksums. [.mvn/wrapper/maven-wrapper.properties:distributionUrl] [.mvn/wrapper/maven-wrapper.properties:distributionSha256Sum] [.mvn/maven.config:--strict-checksums]
-
-- [scripts](./scripts/README.md) — component contract.
-- [sdk](./sdk/README.md) — component contract.
-
-## Invariants
-
-- The parent pins Java release 17 and dependency versions for gRPC, protobuf, Jackson, JUnit and OpenTelemetry. [pom.xml:maven.compiler.release] [pom.xml:grpc.version] [pom.xml:protobuf.version] [pom.xml:jackson.version] [pom.xml:junit.version] [pom.xml:opentelemetry.version]
-
-## Side Effects
-
-- Invoked Maven builds may download the wrapper, dependencies and code generators and write compiled artifacts. [.mvn/wrapper/maven-wrapper.properties:distributionUrl] [sdk/pom.xml:protocArtifact] [sdk/pom.xml:pluginArtifact]
-
-## Verification
-
-Run from the repository root:
-
-```sh
-cd sdks/java && ./mvnw -q verify
-```
-
-These commands are documented from the existing build configuration; they were not executed during this documentation update.

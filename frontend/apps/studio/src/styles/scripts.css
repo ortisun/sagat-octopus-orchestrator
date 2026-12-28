@@ -251,3 +251,10 @@ pre.diff {
 .script-editor [role='tabpanel'] {
   padding-top: var(--gap);
 }
+
+dialog:has(> .script-editor) {
+  width: min(90rem, 95vw);
+  max-width: 95vw;
+  max-height: 92vh;
+  overflow: auto;
+}

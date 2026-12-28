@@ -4,7 +4,7 @@
 
 The native Tokio SDK uses the same public REST and worker gRPC contracts as the other official
 SDKs. It does not connect to PostgreSQL, NATS, Redis or OpenBao directly. The server owns durable
-workflow execution and scoped secret authorization. Rust 1.98 is the declared minimum (checked to build) and 1.100 the tested toolchain;
+workflow execution and scoped secret authorization. Rust 1.98 is the declared minimum (checked to build) and 1.101 the tested toolchain;
 the package is MIT licensed.
 
 This is an implementation candidate tracked by feature 034. The current increment provides
@@ -113,6 +113,32 @@ async fn operations(client: &Client, namespace_id: &str) -> Result<(), Box<dyn s
 }
 ```
 
+To keep the input stored at the expected revision, call `update_keeping_input`. Supply the same
+workflow, version selection and nominal time field. This method requires `json!(null)` as a
+placeholder and sends only `keepInput: true` in place of the input. A replacement value causes
+a local validation error. Use `update` with an object to replace the input, including `json!({})`
+to clear it.
+
+```rust,no_run
+use sagat_octopus_orchestrator_sdk::{CallOptions, Client, ScheduleAction, ScheduleSpec, ScheduleWrite, json};
+
+async fn reschedule(client: &Client, namespace: &str, id: &str, revision: u64)
+    -> Result<(), Box<dyn std::error::Error>>
+{
+    let spec = ScheduleSpec {
+        cron: vec!["0 8 * * *".into()],
+        timezone: Some("UTC".into()),
+        ..ScheduleSpec::default()
+    };
+    let action = ScheduleAction::new("019b5d6e-0000-7000-8000-000000000002", json!(null));
+    let write = ScheduleWrite::new("nightly", spec, action);
+    client.schedules()
+        .update_keeping_input(namespace, id, &write, revision, CallOptions::default())
+        .await?;
+    Ok(())
+}
+```
+
 Use a dynamic `TokenSource` for rotation. An explicit `CallOptions.traceparent` is validated before
 I/O. Retries preserve the exact body and idempotency key; they never retry an activity's external
 effect for the application. Use the task's idempotency key with external providers.
@@ -144,33 +170,3 @@ Methods retain the first local validation error; `build()` returns an owned docu
 build time. Root-only options on nested flows fail locally. Typed options cover activities,
 collections/loops, approvals, continuation/state, scripts, triggers and managed database nodes.
 The SDK generates IR; the server resolves connection references and executes managed SQL.
-
-<!-- EGM directory contract -->
-
-## Interface
-
-- Package sagat-octopus-orchestrator-sdk 0.3.0 declares Rust 1.98 and published source/proto/build/license/README contents. build.rs generates tonic client and test server bindings. [Cargo.toml:name] [Cargo.toml:version] [Cargo.toml:rust-version] [Cargo.toml:include] [build.rs:main]
-
-- [consumer](./consumer/README.md) — component contract.
-- [proto](./proto/README.md) — component contract.
-- [src](./src/README.md) — component contract.
-
-## Invariants
-
-- The SDK declares an independent workspace and Clippy warnings for unwrap/expect/panic/todo/unimplemented. [Cargo.toml:workspace] [Cargo.toml:lints.clippy]
-
-## Side Effects
-
-- Invoked Cargo builds watch the proto and write generated protobuf bindings. [build.rs:main]
-
-## Verification
-
-Run from the repository root:
-
-```sh
-cd sdks/rust && cargo test --locked
-```
-
-Use a private `CARGO_TARGET_DIR` outside the repository, as required by [`sdks/AGENTS.md`](../AGENTS.md).
-
-These commands are documented from the existing build configuration; they were not executed during this documentation update.

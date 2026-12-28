@@ -175,11 +175,9 @@ const PINNED_REFUSALS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// (documents decoded, documents with a collection). 121 when this was written; the 15 workflows of the feature-018 goldens
-/// (schedules, batch operations, business ids, reset, Signal- and Update-with-Start, start delay, state operations) made it
-/// 136, none with a collection, all decoded; the 3 workflows of design 043's `run-input-validation` golden (order, parent,
-/// chain) made it 139, none with a collection.
-const PINNED_COUNTS: (usize, usize) = (139, 27);
+/// Decoded documents and those with a collection. Count each scenario independently,
+/// including the `stuck` workflow in `scoped-retry`, which uses a collection without operators.
+const PINNED_COUNTS: (usize, usize) = (143, 28);
 
 const fn variant(error: &IrError) -> &'static str {
     match error {
@@ -195,6 +193,7 @@ const fn variant(error: &IrError) -> &'static str {
         IrError::CollectionOperatorsDisabled { .. } => "CollectionOperatorsDisabled",
         IrError::UnsupportedDeclaration { .. } => "UnsupportedDeclaration",
         IrError::Invalid(_) => "Invalid",
+        IrError::InvalidBody { .. } => "InvalidBody",
         IrError::EscapingBodyEdge { .. } => "EscapingBodyEdge",
         IrError::Expression { .. } => "Expression",
         IrError::NameMismatch { .. } => "NameMismatch",
@@ -269,6 +268,7 @@ fn refusal(document: &Value) -> (String, usize, String, OperatorRefusal, String)
                 operator,
                 refusal,
                 message,
+                ..
             }) => {
                 assert_eq!(node, "prices", "the error names the node");
                 (node, stage, operator, refusal, message)
@@ -438,10 +438,7 @@ fn a_refusal_echoes_only_a_node_id_and_an_operator_name_of_their_character_sets(
 #[test]
 fn the_schema_states_the_domain_rules() {
     let schema: Value = serde_json::from_slice(
-        &std::fs::read(
-            repository().join("specs/001-platform-foundation/contracts/workflow.schema.json"),
-        )
-        .expect("schema"),
+        &std::fs::read(repository().join("contracts/workflow.schema.json")).expect("schema"),
     )
     .expect("schema JSON");
     let defs = &schema["$defs"];

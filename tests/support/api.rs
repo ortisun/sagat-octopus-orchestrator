@@ -15,6 +15,7 @@ use sagat_api_http::{
 };
 use sagat_application::bindings::BindingService;
 use sagat_application::blobs::{BlobBackend, BlobLimits, BlobService};
+use sagat_application::capabilities::{CapabilitySwitches, advertised_capabilities};
 use sagat_application::clock::SystemClock;
 use sagat_application::connectors::ConnectorService;
 use sagat_application::definitions::{Applied, DefinitionService, Idempotency};
@@ -102,6 +103,19 @@ struct CountingStore {
     lookups: Arc<AtomicUsize>,
     pings: Arc<AtomicUsize>,
     ping_delay: Duration,
+}
+
+impl sagat_application::tenant_boundary::BoundaryAudit for CountingStore {
+    async fn record_boundary_denial(
+        &self,
+        denial: &sagat_domain::audit::BoundaryDenial,
+    ) -> Result<(), StoreError> {
+        sagat_application::tenant_boundary::BoundaryAudit::record_boundary_denial(
+            &self.inner,
+            denial,
+        )
+        .await
+    }
 }
 
 impl IdentityStore for CountingStore {
@@ -232,6 +246,8 @@ pub struct Options {
     pub http_tls_ca: Option<Vec<u8>>,
     pub webhook_oidc_profiles: Vec<sagat_api_http::auth::WebhookOidcConfig>,
     pub auth: Box<dyn FnOnce(&mut AuthConfig)>,
+    /// Install a fixture observer after routing is configured and before the listener starts.
+    pub observe_http: Option<Box<dyn FnOnce(axum::Router) -> axum::Router>>,
     pub limits: HttpLimits,
     /// Server-side cap per statement for the API's database pool.
     pub statement_timeout: Duration,
@@ -248,6 +264,8 @@ pub struct Options {
     pub ping_delay: Duration,
     /// Lease and session timings of the worker protocol.
     pub worker: WorkerSettings,
+    pub wake_registry: Option<Arc<sagat_application::worker::wake::WakeRegistry>>,
+    pub wake_sink: Option<Arc<dyn sagat_application::worker::wake::WakeSink>>,
     pub blobs: Option<BlobLimits>,
     /// Storage shared with another process when a test starts an execution engine separately.
     /// Blob-enabled tests use the in-process memory backend unless they opt in here.
@@ -291,11 +309,26 @@ pub struct Options {
     pub delivery_probe: Option<sagat_api_grpc::DeliveryProbe>,
     /// A barrier just before a run's transaction that leased commits (decisions D006-008 and D006-092).
     pub commit_probe: Option<sagat_api_grpc::DeliveryProbe>,
+    pub park_probe: Option<sagat_api_grpc::DeliveryProbe>,
     /// `SAGAT_LEASE_WITHDRAWAL`: whether the worker API writes new withdrawals (decision D006-032). On by default.
     pub new_withdrawals: bool,
     /// The ceiling hand-backs are judged by; this build's own by default (ADR-0099 decision 9). A test of the honoured
     /// hand-back raises it to 8 with the stored minor of its session.
     pub hand_back_ceiling: u32,
+    /// `SAGAT_STEP_LOGS_ENABLED` (design 041, P2; off by default, as in production): copied into `worker`'s
+    /// `step_logs_enabled`, which the registration policy reads, and given to the ingest, so that the two cannot
+    /// disagree.
+    pub step_logs_enabled: bool,
+    /// Whether the worker API offers protocol 1.7 (step logs). No production build does until the carry of a final
+    /// report is read (`sagat_application::worker::PROTOCOL_MINOR`); the step-log suites turn it on with
+    /// [`Options::step_logs`].
+    pub step_log_protocol: bool,
+    /// `SAGAT_STEP_LOGS_TENANT_CALLS` (design 041, P3): the batches of one tenant at once; the engine's default (7),
+    /// at most `grpc.max_log_calls`, as the engine caps it.
+    pub step_log_tenant_calls: usize,
+    /// Whether the worker API serves `AppendStepLogs` at all; off, it answers `UNIMPLEMENTED`, as an instance built
+    /// without the ingest does.
+    pub step_logs_served: bool,
 }
 
 impl Default for Options {
@@ -307,6 +340,7 @@ impl Default for Options {
             http_tls_ca: None,
             webhook_oidc_profiles: Vec::new(),
             auth: Box::new(|_| {}),
+            observe_http: None,
             limits: HttpLimits::default(),
             // Generous: the suites also run on loaded machines, and the tests about timeouts set their own.
             statement_timeout: Duration::from_secs(10),
@@ -338,8 +372,28 @@ impl Default for Options {
             lease_withdrawal: None,
             delivery_probe: None,
             commit_probe: None,
+            park_probe: None,
+            wake_registry: None,
+            wake_sink: None,
             new_withdrawals: true,
             hand_back_ceiling: sagat_application::worker::PROTOCOL_MINOR,
+            step_logs_enabled: false,
+            step_log_protocol: false,
+            step_log_tenant_calls: sagat_api_grpc::DEFAULT_STEP_LOG_TENANT_CALLS,
+            step_logs_served: true,
+        }
+    }
+}
+
+impl Options {
+    /// The defaults with step logs as a build that reads the carry will serve them: protocol 1.7 offered and capture
+    /// on. Only the step-log suites use it.
+    #[must_use]
+    pub fn step_logs() -> Self {
+        Self {
+            step_logs_enabled: true,
+            step_log_protocol: true,
+            ..Self::default()
         }
     }
 }
@@ -407,6 +461,10 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
     );
     let mut state = AppState::with_rate_limit(service, verifier, options.rate_limit)
         .expect("valid budget")
+        .with_capabilities(advertised_capabilities(&CapabilitySwitches {
+            collection_operators: options.collection_operators,
+            reset_reapply: sagat_infra_ir::reset_reapply_enabled(),
+        }))
         .with_subject_rate_limit(options.subject_rate_limit)
         .expect("valid subject budget");
     if let Some(gate) = &options.serving_gate {
@@ -416,15 +474,33 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
         options.limits.max_in_flight_per_tenant,
     ));
     let cache = DefinitionCache::new(Arc::new(JsonIrCodec), 64);
-    let executions = PgRunStore::new(api_pool.clone(), cache.clone())
+    let mut executions = PgRunStore::new(api_pool.clone(), cache.clone())
         .with_scoped_worker_protocol()
         .with_lake_enabled(options.lake);
+    let registry = options
+        .worker
+        .wake
+        .then(|| options.wake_registry.clone().unwrap_or_default());
+    if let Some(registry) = &registry {
+        executions = executions.with_wake_sink(options.wake_sink.clone().unwrap_or_else(|| {
+            Arc::new(sagat_application::worker::wake::CommitWake {
+                registry: Arc::clone(registry),
+                publisher: None,
+            })
+        }));
+    }
     let key_k1 = sagat_infra_secrets::generate_key().expect("a key");
     let keys =
         sagat_infra_secrets::SecretsConfig::parse(&format!("k1:{key_k1}")).expect("a key ring");
     let signer =
         Signer::from_pkcs8(&Signer::generate_pkcs8().expect("a signing key")).expect("a signer");
     let script_key = signer.public_key();
+    // Keep the decision timestamps of skipped actions on the same clock as run admission.
+    let schedule_clock = sagat_infra_postgres::DatabaseClock::new(api_pool.clone(), SystemClock);
+    schedule_clock
+        .sync()
+        .await
+        .expect("synchronize the schedule clock");
     let mut governance = GovState::new(
         state.clone(),
         sagat_application::api_admission::ApiAdmissionService::new(executions.clone(), SystemClock),
@@ -449,7 +525,7 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
         sagat_application::schedules::ScheduleService::new(
             sagat_infra_postgres::PgScheduleStore::new(api_pool.clone()),
             sagat_infra_ir::schedule_calendar::SpecCalendar,
-            SystemClock,
+            schedule_clock.clone(),
             sagat_domain::schedules::Ceilings::default(),
         )
         .with_run_inputs(
@@ -461,7 +537,7 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
         sagat_application::schedule_firing::ScheduleFiring::new(
             sagat_infra_postgres::PgScheduleStore::new(api_pool.clone()),
             sagat_infra_ir::schedule_calendar::SpecCalendar,
-            SystemClock,
+            schedule_clock,
             sagat_infra_postgres::PgIdentityStore::new(api_pool.clone()),
             sagat_application::runs::RunService::new(
                 executions.clone(),
@@ -631,12 +707,16 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
         exec = exec.with_stream_limits(limits);
     }
     // The worker protocol shares the REST API's identity, budgets and database.
+    let worker_settings = WorkerSettings {
+        step_logs_enabled: options.step_logs_enabled,
+        ..options.worker
+    };
     let mut workers = WorkerService::new(
         executions.clone(),
         SystemClock,
         Engine::new(JsonEvaluator),
         SystemEntropy,
-        options.worker,
+        worker_settings,
     )
     .with_vault(keys.cipher())
     .with_database_content(
@@ -645,6 +725,9 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
     )
     .with_lake_receipts(Arc::new(sagat_infra_ir::JsonLakeReceiptCodec))
     .with_lake_probes(Arc::new(sagat_infra_ir::JsonLakeProbeCodec));
+    if let Some(registry) = registry {
+        workers = workers.with_wake_registry(registry);
+    }
     if let Some(provider) = &options.secret_provider {
         workers = workers.with_secret_provider(provider.clone());
     }
@@ -658,7 +741,13 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
     workers = workers
         .with_new_withdrawals(options.new_withdrawals)
         .with_hand_back_ceiling(options.hand_back_ceiling);
+    if options.step_log_protocol {
+        workers = workers.with_step_log_protocol();
+    }
     let mut grpc = WorkerGrpc::new(exec.clone(), workers);
+    if let Some(probe) = &options.park_probe {
+        grpc = grpc.with_park_probe(Arc::clone(probe));
+    }
     if let Some(probe) = &options.delivery_probe {
         grpc = grpc.with_delivery_probe(Arc::clone(probe));
     }
@@ -671,6 +760,25 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
     }
     if let Some(blobs) = &blobs {
         grpc = grpc.with_blobs(blobs.clone(), options.blob_transfer);
+    }
+    // Design 041, protocol 1.7: the ingest on the API's pool, as the execution engine builds it.
+    if options.step_logs_served {
+        grpc = grpc
+            .with_step_logs(
+                Arc::new(sagat_application::step_logs::StepLogIngest::new(
+                    sagat_infra_postgres::PgStepLogStore::new(api_pool.clone()),
+                    SystemClock,
+                    options.step_logs_enabled,
+                )),
+                options
+                    .step_log_tenant_calls
+                    .min(options.grpc.max_log_calls.max(1)),
+                sagat_api_grpc::StepLogBudgets {
+                    subject: options.subject_rate_limit,
+                    tenant: options.rate_limit,
+                },
+            )
+            .expect("usable step-log budgets");
     }
     let grpc_config = options.grpc;
     let grpc_listener = tokio::net::TcpListener::bind("127.0.0.1:0")
@@ -699,6 +807,9 @@ async fn start_on_ready_db(db: TestDb, options: Options, supplied_pool: Option<P
     );
     if let Some(studio) = options.studio {
         app = app.merge(sagat_api_http::studio::studio_router(studio).expect("a Studio build"));
+    }
+    if let Some(observe) = options.observe_http {
+        app = observe(app);
     }
     let replica_app = app.clone();
 

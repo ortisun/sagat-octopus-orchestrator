@@ -13,6 +13,32 @@ internal static class BuildMode
         foreach (var (key, definition) in scenario["workflows"]?.AsObject() ?? [])
         {
             var builder = BuilderOf(definition!.AsObject());
+            var edit = definition!["repinScript"] as JsonObject;
+            var activity = definition["editActivity"] as JsonObject;
+            if (edit is not null || activity is not null)
+            {
+                var edited = builder.Build();
+                if (activity is not null)
+                {
+                    var id = (string)activity["stepId"]!;
+                    var next = (string)activity["expectedNext"]!;
+                    var via = (string)activity["via"]!;
+                    edited = Workflow.ReplaceActivity(edited, id, (string)activity["expectedActivity"]!, (string)activity["replacementActivity"]!);
+                    edited = Workflow.ReconnectStep(edited, id, next, via);
+                    edited = Workflow.ReconnectStep(edited, id, via, next);
+                }
+
+                if (edit is not null)
+                {
+                    edited = Workflow.RepinScript(edited, (string)edit["stepId"]!,
+                        (string)edit["expectedDigest"]!, (string)edit["replacementDigest"]!);
+                }
+
+                workflows[key] = edited;
+                canonical[key] = CanonicalJson.Write(edited);
+                continue;
+            }
+
             workflows[key] = builder.Build();
 
             // The canonical text (RFC 8785, SPEC section 7): the harness compares it byte for byte across the SDKs and with the golden file.

@@ -577,7 +577,7 @@ where
         // A key that made a request that waits for its source is answered from the register before anything is
         // judged: the source may have ended since, and the point may no longer be eligible, and the first answer
         // stands (D1996). The same key with another request is `IDEMPOTENCY_KEY_REUSED`.
-        let receipt = request_receipt(&record, &source, &request, key);
+        let receipt = request_receipt(&record, &source, &request, key, principal);
         if let Some(made) = self
             .answer_from_register(principal, id, &receipt, ctx)
             .await?
@@ -761,7 +761,10 @@ where
                         entry.reason = Some(ReapplyReason::PreviousSignalNotDelivered);
                     } else {
                         let idempotency = Idempotency {
-                            scope: format!("run.signal:{run_id}"),
+                            scope: caller_idempotency_scope(
+                                format_args!("run.signal:{run_id}"),
+                                principal,
+                            ),
                             key,
                             fingerprint: fingerprint(&[entry.name.as_bytes(), payload]),
                         };

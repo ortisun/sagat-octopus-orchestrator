@@ -1,4 +1,13 @@
-# ADR-0002 — PostgreSQL as source of truth
+---
+title: "Architecture decision 0002: PostgreSQL as source of truth"
+type: decision
+area: architecture
+number: 0002
+status: accepted
+date: 2026-10-07
+---
+
+# Architecture decision 0002: PostgreSQL as source of truth
 
 Status: **Accepted for initial design** | Date: 2026-10-07
 

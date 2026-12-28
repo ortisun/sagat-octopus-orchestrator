@@ -1,7 +1,6 @@
 //! Request extractors. [`Caller`] is the only way a handler obtains an authenticated session, and
 //! [`ApiJson`] maps body-parsing failures into the API's error envelope.
 
-use std::error::Error as _;
 use std::time::Duration;
 
 use axum::extract::rejection::JsonRejection;
@@ -9,6 +8,7 @@ use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
+use sagat_application::error::AppError;
 use sagat_application::identity::{RequestContext, Session};
 use sagat_telemetry::TraceContext;
 use serde::de::DeserializeOwned;
@@ -17,6 +17,7 @@ use tower_http::timeout::TimeoutError;
 use crate::concurrency::TenantPermit;
 use crate::core::Core;
 use crate::error::ApiError;
+use crate::limits::RateLimiter;
 
 /// An authenticated caller plus the correlation data of its request.
 ///
@@ -53,20 +54,70 @@ pub async fn authenticate_bearer<St: Core>(
     state: &St,
     token: &str,
 ) -> Result<Authenticated, ApiError> {
-    let claims = state.verifier().verify(token).await?;
+    authenticate_bearer_with(
+        state,
+        token,
+        Budgets {
+            subject: state.subject_limiter(),
+            tenant: state.tenant_limiter(),
+            scope: ("subject", "tenant"),
+            waits_for_tenant_keys: true,
+        },
+    )
+    .await
+}
+
+/// The two budgets a call is charged to, and the `scope` labels of `http_rate_limited_total` that name them.
+#[derive(Clone, Copy)]
+pub struct Budgets<'a> {
+    pub subject: &'a RateLimiter<String>,
+    pub tenant: &'a RateLimiter,
+    pub scope: (&'static str, &'static str),
+    /// Whether a call may wait for the keys of a tenant issuer. Off for a class of calls with few places of its own.
+    pub waits_for_tenant_keys: bool,
+}
+
+/// [`authenticate_bearer`] charging `budgets` instead of the state's own: a class of calls that must never spend the
+/// budget of the others (the worker's step-log batches, which would otherwise take the budget its heartbeats and
+/// reports need; design 041, decision D041-150) is charged to buckets of its own, in the same order.
+///
+/// # Errors
+/// As [`authenticate_bearer`].
+pub async fn authenticate_bearer_with<St: Core>(
+    state: &St,
+    token: &str,
+    budgets: Budgets<'_>,
+) -> Result<Authenticated, ApiError> {
+    let (subject_scope, tenant_scope) = budgets.scope;
+    let claims = state
+        .verifier()
+        .verify_with(token, budgets.waits_for_tenant_keys)
+        .await?;
+    // First, so that an issuer that invents subjects stops adding them to the table of budgets below.
+    if let Err(retry_after) = state.verifier().may_look_up(&claims) {
+        metrics::counter!("http_rate_limited_total", "scope" => "tenant_issuer").increment(1);
+        return Err(ApiError::rate_limited(retry_after));
+    }
     // Budget per verified subject, before the database is touched: `authenticate` costs two
     // lookups, and a holder of a valid token who is not a member (or names an unknown tenant)
     // would otherwise get them for free, without ever reaching the tenant budget below. Only a
     // token that verified is charged, so an anonymous flood cannot spend anyone's budget.
-    if let Err(retry_after) = state.subject_limiter().check(claims.subject.clone()) {
-        metrics::counter!("http_rate_limited_total", "scope" => "subject").increment(1);
+    if let Err(retry_after) = budgets.subject.check(claims.budget_key()) {
+        metrics::counter!("http_rate_limited_total", "scope" => subject_scope).increment(1);
         return Err(ApiError::rate_limited(retry_after));
     }
-    let session = state.authenticate(&claims.tenant, &claims.subject).await?;
+    let session = state
+        .authenticate(&claims.tenant, &claims.subject)
+        .await
+        .inspect_err(|error| {
+            if matches!(error, AppError::Unauthenticated) {
+                state.verifier().was_a_stranger(&claims);
+            }
+        })?;
     // Budget per tenant, charged only to callers that proved who they are: an anonymous flood
     // cannot spend (or be blamed on) a tenant's budget.
-    if let Err(retry_after) = state.tenant_limiter().check(session.principal.tenant_id()) {
-        metrics::counter!("http_rate_limited_total", "scope" => "tenant").increment(1);
+    if let Err(retry_after) = budgets.tenant.check(session.principal.tenant_id()) {
+        metrics::counter!("http_rate_limited_total", "scope" => tenant_scope).increment(1);
         return Err(ApiError::rate_limited(retry_after));
     }
     // How many requests of this tenant may be in flight at once: a tenant that parks requests
@@ -152,7 +203,7 @@ pub fn parse_bearer(value: &str) -> Result<&str, ApiError> {
 }
 
 /// Whether reading the body failed because the idle timeout fired (somewhere in the error chain).
-fn is_body_timeout(rejection: &JsonRejection) -> bool {
+pub(crate) fn is_body_timeout(rejection: &dyn std::error::Error) -> bool {
     let mut source = rejection.source();
     while let Some(error) = source {
         if error.is::<TimeoutError>() {

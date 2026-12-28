@@ -29,7 +29,7 @@ fn files() -> Vec<PathBuf> {
     visit(&root.join("docs/quickstarts"));
     visit(&root.join("docs/reference"));
     // The documents that say how to run it and why, with the ports, the variables and the commands.
-    visit(&root.join("specs/012-developer-experience"));
+    visit(&root.join("docs/specs/012-developer-experience"));
     for extra in [
         "docs/runbooks/developer-experience.md",
         "docs/adr/ADR-0019-the-first-day-runs-on-the-real-engine-with-canned-answers-and-a-development-identity-provider.md",

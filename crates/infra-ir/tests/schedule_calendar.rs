@@ -532,6 +532,31 @@ fn a_time_that_happens_twice_is_acted_on_once_by_default_and_twice_on_request() 
 }
 
 #[test]
+fn a_stored_sunday_range_fires_only_on_sundays() {
+    let sundays = spec(SpecParts {
+        cron: vec!["0 0 * * SUN-SUN".to_owned()],
+        ..SpecParts::default()
+    });
+    let midnight = days(2026, 3, 1) * 86_400;
+    assert_eq!(
+        occurrences(&sundays, midnight, 2),
+        vec![midnight + 7 * 86_400, midnight + 14 * 86_400]
+    );
+}
+
+#[test]
+fn a_malformed_last_weekday_is_rejected_instead_of_silently_repaired() {
+    let malformed = spec(SpecParts {
+        cron: vec!["0 0 * * 5LL".to_owned()],
+        ..SpecParts::default()
+    });
+    assert_eq!(
+        validate(&malformed, &Ceilings::default()),
+        Err(CalendarFailure::Cron)
+    );
+}
+
+#[test]
 fn a_cron_string_keeps_the_feature_004_daylight_saving_behaviour() {
     // 004 ran a cron in the zone with the library's own rules; moving it to a schedule must not change
     // when it fires, whatever the structured calendars' policy is (G1013)

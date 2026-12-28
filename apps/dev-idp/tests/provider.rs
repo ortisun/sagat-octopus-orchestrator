@@ -159,6 +159,10 @@ async fn serve(extra: &[(&str, &str)]) -> (String, Config) {
 fn http() -> reqwest::Client {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
+        #[expect(
+            deprecated,
+            reason = "Keep the ring provider selected for this transport"
+        )]
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
     reqwest::Client::builder()

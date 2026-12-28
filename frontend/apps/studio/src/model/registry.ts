@@ -1,7 +1,8 @@
+import { isObject } from './ir';
 import type { IrNode } from './ir';
 
 /** What a link between two nodes means; the same words the runtime graph uses. */
-export type EdgeKind = 'next' | 'error' | 'true' | 'false' | 'branch' | 'timeout' | 'begin' | 'body';
+export type EdgeKind = 'next' | 'error' | 'true' | 'false' | 'branch' | 'timeout' | 'begin' | 'body' | 'case' | 'default' | 'approve' | 'reject' | 'expire';
 
 export type FieldKind = 'text' | 'integer' | 'duration' | 'boolean' | 'select' | 'expression' | 'tags' | 'retry';
 
@@ -27,13 +28,20 @@ export interface HandleSpec {
 
 export type Category = 'work' | 'flow' | 'wait' | 'saga' | 'end';
 
+export type GraphScope = 'root' | 'body';
+
 export interface NodeKindSpec {
+  scopes: readonly GraphScope[];
+  requires?: 'iceberg';
+  note: string;
+  custom?: readonly string[];
   type: string;
   label: string;
   category: Category;
   description: string;
   /** False for a node the schema accepts and the engine does not run yet (D145, G147). */
   runs: boolean;
+  replacement?: 'forEach' | 'approval';
   fields: readonly FieldSpec[];
   handles: readonly HandleSpec[];
   /** A new node of this kind, with the fields the schema requires filled with something valid. */
@@ -43,10 +51,35 @@ export interface NodeKindSpec {
 const NEXT: HandleSpec = { field: 'next', edge: 'next', label: 'Next' };
 const ON_ERROR: HandleSpec = { field: 'onError', edge: 'error', label: 'On error' };
 
+function loop(type: 'while' | 'repeatUntil', label: string): NodeKindSpec {
+  return {
+    type, label, category: 'flow', runs: true, scopes: ['root', 'body'],
+    description: type === 'while' ? 'Check the condition before each iteration.' : 'Check the condition after each iteration.',
+    note: 'A root loop chain ending at End, with activity bodies.',
+    fields: [
+      { name: 'condition', label: 'Condition', kind: 'expression', required: true },
+      { name: 'body', label: 'Body', kind: 'text', required: true },
+      { name: 'initial', label: 'Initial value', kind: 'expression', required: true },
+      { name: 'carry', label: 'Carry', kind: 'expression', required: true },
+      { name: 'maxIterations', label: 'Maximum iterations', kind: 'integer', min: 1, max: 10000, required: true },
+      { name: 'delayMs', label: 'Delay', kind: 'duration' },
+      { name: 'timeoutMs', label: 'Timeout', kind: 'duration', required: true },
+    ],
+    handles: [NEXT, ON_ERROR],
+    make: id => ({ id, type, condition: type === 'while' ? 'carry < 1' : 'carry >= 1', body: '', initial: '0', carry: 'bodyResult', maxIterations: 10, timeoutMs: 60000, next: '' }),
+  };
+}
+
+export function paletteKinds(scope: GraphScope, iceberg: boolean) {
+  return NODE_KINDS.filter(kind => kind.runs && kind.scopes.includes(scope) && (!kind.requires || iceberg));
+}
+
 /** The node types of the schema, in the order of the palette. */
 export const NODE_KINDS: readonly NodeKindSpec[] = [
   {
     type: 'activity',
+    scopes: ['root', 'body'],
+    note: 'Basic graphs, collection sources and activity chains in bodies.',
     label: 'Step',
     category: 'work',
     description: 'A durable task that a worker of your own runs.',
@@ -67,6 +100,9 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
   },
   {
     type: 'database',
+    scopes: ['root'],
+    note: 'Basic graphs with a managed connection.',
+    custom: ['connectionRef', 'operation', 'statement'],
     label: 'Database',
     category: 'work',
     description: 'A parameterized PostgreSQL query or write using a managed connection.',
@@ -77,6 +113,8 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
   },
   {
     type: 'script',
+    scopes: ['root', 'body'],
+    note: 'Basic graphs with a ready artifact.',
     label: 'Script',
     category: 'work',
     description: 'Code you wrote in the Studio, built and signed by the platform, run in a sandbox.',
@@ -94,6 +132,8 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
   },
   {
     type: 'condition',
+    scopes: ['root', 'body'],
+    note: 'Basic graphs and collection bodies.',
     label: 'Condition',
     category: 'flow',
     description: 'Takes one way or the other by looking at the data of the run.',
@@ -106,7 +146,42 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
     make: (id) => ({ id, type: 'condition', expression: 'true', ifTrue: '', ifFalse: '' }),
   },
   {
+    type: 'switch',
+    scopes: ['root', 'body'],
+    note: 'Basic graphs and collection bodies.',
+    label: 'Switch',
+    category: 'flow',
+    description: 'Takes the first matching case, otherwise the default route.',
+    runs: true,
+    fields: [],
+    handles: [
+      { field: 'cases', edge: 'case', label: 'Case' },
+      { field: 'default', edge: 'default', label: 'Default' },
+    ],
+    make: (id) => ({ id, type: 'switch', cases: [{ id: 'case_1', when: '', target: '' }], default: '' }),
+  },
+  {
+    type: 'approval',
+    scopes: ['root', 'body'],
+    note: 'Basic graphs outside collections and loops.',
+    custom: ['policy'],
+    label: 'Approval',
+    category: 'wait',
+    description: 'Waits for a decision from an authorized person.',
+    runs: true,
+    fields: [{ name: 'timeoutMs', label: 'Wait at most', kind: 'duration', required: true }],
+    handles: [
+      { field: 'onApprove', edge: 'approve', label: 'Approved' },
+      { field: 'onReject', edge: 'reject', label: 'Rejected' },
+      { field: 'onExpire', edge: 'expire', label: 'Expired' },
+      ON_ERROR,
+    ],
+    make: (id) => ({ id, type: 'approval', timeoutMs: 86_400_000, policy: { roles: [], excludeInitiator: true }, onApprove: '', onReject: '', onExpire: '' }),
+  },
+  {
     type: 'parallel',
+    scopes: ['root', 'body'],
+    note: 'Basic graphs outside structured bodies.',
     label: 'Parallel',
     category: 'flow',
     description: 'Runs several branches at once and goes on when they are done (the join).',
@@ -117,6 +192,8 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
   },
   {
     type: 'timer',
+    scopes: ['root', 'body'],
+    note: 'Basic graphs and collection bodies.',
     label: 'Timer',
     category: 'wait',
     description: 'Waits for a delay without holding any process.',
@@ -127,6 +204,8 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
   },
   {
     type: 'waitEvent',
+    scopes: ['root', 'body'],
+    note: 'Basic graphs and collection bodies.',
     label: 'Wait for an event',
     category: 'wait',
     description: 'Waits until an event of a type arrives for this run, or the time runs out.',
@@ -142,6 +221,8 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
   },
   {
     type: 'child',
+    scopes: ['root', 'body'],
+    note: 'Basic graphs outside structured bodies.',
     label: 'Child workflow',
     category: 'flow',
     description: 'Starts another workflow and waits for it.',
@@ -157,6 +238,8 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
   },
   {
     type: 'saga',
+    scopes: ['root', 'body'],
+    note: 'Basic graphs outside structured bodies.',
     label: 'Saga',
     category: 'saga',
     description: 'A group of steps that are undone, in reverse order, if one of them fails for good.',
@@ -170,6 +253,8 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
   },
   {
     type: 'end',
+    scopes: ['root'],
+    note: 'The last node of a root graph.',
     label: 'End',
     category: 'end',
     description: 'Finishes the run, optionally with an output.',
@@ -179,8 +264,72 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
     make: (id) => ({ id, type: 'end' }),
   },
   {
+    type: 'forEach', label: 'For each', category: 'flow', runs: true, scopes: ['root', 'body'],
+    description: 'Run a body for each item with bounded concurrency.',
+    note: 'A root collection chain ending at End.',
+    fields: [
+      { name: 'items', label: 'Items', kind: 'expression', required: true },
+      { name: 'body', label: 'Body', kind: 'text', required: true },
+      { name: 'result', label: 'Result', kind: 'expression', required: true },
+      { name: 'maxItems', label: 'Maximum items', kind: 'integer', min: 1, max: 10000, required: true },
+      { name: 'maxConcurrency', label: 'Maximum concurrency', kind: 'integer', min: 1, max: 256, required: true },
+      { name: 'timeoutMs', label: 'Timeout', kind: 'duration' },
+    ],
+    handles: [NEXT, ON_ERROR],
+    make: id => ({ id, type: 'forEach', items: 'input.items', body: '', result: 'bodyResult', maxItems: 100, maxConcurrency: 1, next: '' }),
+  },
+  loop('while', 'While'),
+  loop('repeatUntil', 'Repeat until'),
+  {
+    type: 'return', label: 'Return', category: 'end', runs: true, scopes: ['body'],
+    description: 'Return a result to the owner of this body.', note: 'Exactly one return per body.',
+    fields: [{ name: 'result', label: 'Result', kind: 'expression', required: true }],
+    handles: [], make: id => ({ id, type: 'return', result: 'input' }),
+  },
+  {
+    type: 'continueAsNew', label: 'Continue as new', category: 'end', runs: true, scopes: ['root'],
+    description: 'Continue the workflow in a new run.', note: 'Root workflows with a chain policy.',
+    fields: [
+      { name: 'input', label: 'Next input', kind: 'expression', required: true },
+      { name: 'state', label: 'Next state', kind: 'expression' },
+    ],
+    handles: [], make: id => ({ id, type: 'continueAsNew', input: 'input' }),
+  },
+  {
+    type: 'icebergWrite', label: 'Iceberg write', category: 'work', runs: true, scopes: ['root'], requires: 'iceberg',
+    description: 'Write records into an existing Apache Iceberg table.', note: 'Basic graphs on a server with the Iceberg driver.',
+    custom: ['connectionRef', 'table', 'records'],
+    fields: [
+      { name: 'mode', label: 'Write mode', kind: 'select', options: ['append', 'overwrite', 'upsert'], required: true },
+      { name: 'ref', label: 'Branch', kind: 'text' },
+      { name: 'ignoreUnknownFields', label: 'Ignore unknown fields', kind: 'boolean' },
+      { name: 'compensation', label: 'Compensation', kind: 'select', options: ['revert'] },
+    ],
+    handles: [NEXT, ON_ERROR],
+    make: id => ({ id, type: 'icebergWrite', mode: 'append', connectionRef: { name: '' }, table: { namespace: [], name: '' }, records: { inline: 'input.records' } }),
+  },
+  {
+    type: 'agent',
+    scopes: ['root'],
+    note: 'Reserved for workflows with an agent runner.',
+    label: 'Agent',
+    category: 'work',
+    description: 'An agent uses a model and the tools declared in the workflow.',
+    runs: false,
+    custom: ['model', 'instructions', 'prompt'],
+    fields: [],
+    handles: [NEXT, ON_ERROR],
+    make: id => ({
+      id, type: 'agent', model: { provider: 'example', id: 'model' },
+      instructions: 'Read the request.', prompt: 'Summarize it.',
+    }),
+  },
+  {
     type: 'foreach',
-    label: 'For each',
+    replacement: 'forEach',
+    scopes: ['root'],
+    note: 'Legacy node. Replace it to publish.',
+    label: 'For each (legacy)',
     category: 'flow',
     description: 'Repeats a step for every item of a list. The platform does not run it yet.',
     runs: false,
@@ -195,6 +344,10 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
   },
   {
     type: 'humanApproval',
+    replacement: 'approval',
+    scopes: ['root'],
+    note: 'Legacy node. Replace it to publish.',
+    custom: ['formSchema'],
     label: 'Human approval',
     category: 'wait',
     description: 'Waits for a person to approve. The platform does not run it yet.',
@@ -230,7 +383,12 @@ export function linksOf(node: IrNode): Link[] {
   const out: Link[] = [];
   for (const handle of handles) {
     const value = node[handle.field];
-    if (handle.multiple) {
+    if (handle.edge === 'case' && Array.isArray(value)) {
+      value.forEach((item: unknown, index) => {
+        const target = isObject(item) ? item['target'] : undefined;
+        if (typeof target === 'string' && target !== '') out.push({ from: node.id, to: target, kind: 'case', field: handle.field, index });
+      });
+    } else if (handle.multiple) {
       if (Array.isArray(value)) {
         value.forEach((target, index) => {
           if (typeof target === 'string' && target !== '') out.push({ from: node.id, to: target, kind: handle.edge, field: handle.field, index });

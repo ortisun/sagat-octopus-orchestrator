@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -81,7 +82,7 @@ function ExecutionEditor({ namespace }: { namespace: string }) {
         <Button disabled={!canUndo || command.locked} onClick={() => store.undo()}>Undo</Button><Button disabled={!canRedo || command.locked} onClick={() => store.redo()}>Redo</Button>
         {mode === 'workflow' ? <Button disabled={doc.nodes.length >= 64 || command.locked} onClick={() => setAdd(true)}>Add node</Button> : null}
       </div>
-      {notice ? <p role="alert">{notice}</p> : null}
+      {notice ? <ValidationMessage>{notice}</ValidationMessage> : null}
       {mode === 'workflow' ? <NodesTable doc={doc} selectedId={selected?.id} problems={problems} advice={new Map()} editable={!command.locked} caption="Ad hoc workflow nodes" onEdit={id => store.select(id)} onDelete={id => void apply(d => removeNode(d, id).doc)} onSetFirst={id => void apply(d => setEntrypoint(d, id))} onConnect={id => setFrom(id)} /> : null}
       <div className="database-editor-grid"><div className="database-node-editor">{selected ? <NodeInspector doc={doc} node={selected} disabled={command.locked} notes={[]} actions={{ change: (fn, key) => void apply(fn, key), rename: (a, b) => apply(d => renameNode(d, a, b), undefined, b), setFirst: id => void apply(d => setEntrypoint(d, id)), remove: id => void apply(d => removeNode(d, id).doc) }} /> : <p>Add a database node to begin.</p>}</div>
         <div className="database-run-input"><h2>Run settings</h2><Field label="Run input (JSON)" error={parsed ? undefined : 'Enter a JSON object. Use strings for exact integers and decimals.'} hint="Use expressions such as input.orderId in parameter bindings. Do not put credentials here."><textarea rows={8} spellCheck={false} autoComplete="off" maxLength={262_144} value={input} onChange={e => setInput(e.target.value)} /></Field>

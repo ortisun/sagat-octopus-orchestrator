@@ -1,5 +1,5 @@
 //! `control-plane capability-activate <capability>` (feature 006, decision D006-034 of
-//! `specs/006-sdk-multilanguage/research.md`; ADR-0098 decision 4; the pattern of ADR-0082): the one operator command that
+//! `docs/specs/006-sdk-multilanguage/research.md`; ADR-0098 decision 4; the pattern of ADR-0082): the one operator command that
 //! records a fleet requirement of the instance-capability registry. Each capability it may activate is an entry of
 //! [`ACTIVATABLE`]: the kinds the requirement covers, whether an empty fleet may be activated, and what follows. Feature 022
 //! adds its own entries. The one-way handover of `schedules-v1` (`schedule-trigger-handover`) is not one of them: it
@@ -67,6 +67,33 @@ pub const ACTIVATABLE: &[Activatable] = &[
         after: "From now on a process that does not list lease-withdrawal-v2 (an older build, one of lease-withdrawal-v1 \
                 alone among them) is refused registration. The requirement can be removed again until a journal holds a \
                 withdrawal with the cause NOT_ACKNOWLEDGED: docs/runbooks/lease-withdrawal.md.",
+    },
+    // the last step of the upgrade of design 043 (its design, "Upgrade order"; Architecture decision 0082 decision 2): a
+    // process lists the capability only in `enforce`, so recording it is what keeps a process started in `report` from
+    // serving. The control planes check the requests and the engines the children, continuations and batch items, so both
+    // kinds must be seen, and an empty fleet proves nothing.
+    Activatable {
+        capability: Capability::RunInputValidationV1,
+        kinds: &InstanceKind::ALL,
+        empty_fleet: false,
+        each_kind_live: true,
+        follows: None,
+        after: "From now on a control plane or engine started with SAGAT_RUN_INPUT_VALIDATION=report keeps its gate closed \
+                and does not serve. To go back to report, remove the requirement first (docs/runbooks/instance-registry.md, \
+                section 5): docs/runbooks/run-input-validation.md.",
+    },
+    // Architecture decision 0162: every process may write a receipt, so the cutover needs a live writer of both kinds and
+    // every live writer must be dual-read/new-write compatible. The database activation function installs the write fence
+    // in the same transaction; its removal path refuses while a caller-scoped receipt survives.
+    Activatable {
+        capability: Capability::CallerScopedReceiptsV1,
+        kinds: &InstanceKind::ALL,
+        empty_fleet: false,
+        each_kind_live: true,
+        follows: None,
+        after: "Caller-scoped receipts are now the write format. A process without the capability is refused registration, \
+                and the requirement cannot be removed while caller-scoped receipts survive: \
+                docs/runbooks/instance-registry.md, section 5.",
     },
 ];
 
@@ -535,6 +562,70 @@ mod tests {
                     .all(|other| other.capability != entry.capability)
             );
         }
+    }
+
+    /// Design 043: `run-input-validation-v1` covers both kinds, needs a live process of each and refuses an empty fleet,
+    /// follows nothing, and tells the operator that `report` is refused from now on and how to go back.
+    #[test]
+    fn the_entry_of_run_input_validation_v1_needs_both_kinds_live() {
+        let entry = activatable("run-input-validation-v1").expect("an entry");
+        assert_eq!(entry.capability, Capability::RunInputValidationV1);
+        assert_eq!(entry.kinds, &InstanceKind::ALL);
+        assert!(!entry.empty_fleet && entry.each_kind_live);
+        assert_eq!(entry.follows, None);
+        assert!(
+            entry.after.contains("SAGAT_RUN_INPUT_VALIDATION=report"),
+            "{}",
+            entry.after
+        );
+        assert!(
+            entry.after.contains("remove the requirement first"),
+            "{}",
+            entry.after
+        );
+        assert!(not_activatable("schedules-v1").contains("run-input-validation-v1"));
+        assert!(matches!(
+            check_live(entry, 0, Some(0)),
+            Err(RunError::Declined(_))
+        ));
+        assert!(check_kinds(entry, &[InstanceKind::ExecutionEngine]).is_err());
+    }
+
+    /// Architecture decision 0162: the receipt cutover is available only after a live writer of both kinds advertises
+    /// the new format. The same conditions are checked again under the epoch lock by `run`.
+    #[test]
+    fn caller_scoped_receipts_need_both_kinds_live() {
+        let entry = activatable("caller-scoped-receipts-v1").expect("an entry");
+        assert_eq!(entry.capability, Capability::CallerScopedReceiptsV1);
+        assert_eq!(entry.kinds, &InstanceKind::ALL);
+        assert!(!entry.empty_fleet && entry.each_kind_live);
+        assert_eq!(entry.follows, None);
+        assert!(
+            entry.after.contains("caller-scoped receipts"),
+            "{}",
+            entry.after
+        );
+        assert!(entry.after.contains("cannot be removed"), "{}", entry.after);
+        assert!(matches!(
+            check_live(entry, 0, Some(0)),
+            Err(RunError::Declined(_))
+        ));
+        assert!(check_kinds(entry, &[InstanceKind::ControlPlane]).is_err());
+        assert!(check_kinds(entry, &[InstanceKind::ExecutionEngine]).is_err());
+
+        let census = |kinds: &[InstanceKind]| CapabilityCensus {
+            live: u32::try_from(kinds.len()).expect("two kinds"),
+            lacking: 0,
+            lacking_examples: Vec::new(),
+            recorded: false,
+            kinds_live: kinds.to_vec(),
+        };
+        assert!(!refused_under_lock(entry, &census(&InstanceKind::ALL), 2));
+        assert!(refused_under_lock(
+            entry,
+            &census(&[InstanceKind::ControlPlane]),
+            1
+        ));
     }
 
     /// Decision D006-096: `lease-withdrawal-v2` covers both kinds, may be activated with nothing live, follows

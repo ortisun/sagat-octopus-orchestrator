@@ -479,6 +479,9 @@ internal sealed partial class RunMode : IAsyncDisposable
                         new OperateOptions
                         {
                             StepId = (string?)step["stepId"],
+                            ExpectedRunVersion = (long?)step["expectedRunVersion"],
+                            InstancePath = step["instancePath"]?.AsArray().Select(s =>
+                                new ApprovalScope((string)s!["scopeNodeId"]!, (int)s["iterationIndex"]!)).ToArray(),
                             Outcome = (string?)step["outcome"] switch { null => null, "SUCCEEDED" => StepOutcome.Succeeded, _ => StepOutcome.Failed },
                             ErrorCode = (string?)step["errorCode"],
                         },

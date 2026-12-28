@@ -9,7 +9,7 @@ export type {
   BatchItem, BatchJob, BatchPreview, BatchRequest, BatchSelector, BusinessIdBinding, BusinessIdConflictPolicy, BusinessIdReusePolicy,
   MutationOptions, OverlapPolicy, Page, PageOptions, ReadOptions, Reset, ResetPlan, ResetPoint, ResetRequest, Schedule, ScheduleAction,
   ScheduleActionFilter, ScheduleActionRecord, ScheduleBackfill, ScheduleCalendarSpec, ScheduleDescription, ScheduleListFilter,
-  SchedulePolicies, ScheduleRange, ScheduleSpec, ScheduleWrite, SignalWithStartResult, UpdateWithStartReceipt, UpdateWithStartResult,
+  SchedulePolicies, ScheduleRange, ScheduleSpec, ScheduleUpdate, ScheduleWrite, SignalWithStartResult, UpdateWithStartReceipt, UpdateWithStartResult,
   WithStartOptions,
 } from './operations.js';
 export { PROTOCOL_VERSION, SDK_VERSION, safeLogger, silentLogger, warnIfNotSecure } from './config.js';
@@ -26,9 +26,9 @@ export type {
 } from './worker/activity.js';
 export { WorkerHost } from './worker/host.js';
 export type { WorkerConfig, WorkerEvent, WorkerTransport } from './worker/host.js';
-export { Body, Flow, WorkflowBuilder, body, flow, workflow } from './workflow.js';
+export { Body, Flow, WorkflowBuilder, body, flow, readActivity, reconnectStep, replaceActivity, repinScript, workflow } from './workflow.js';
 export { ops } from './ops.js';
 export type { Operator } from './ops.js';
-export type { ApprovalOptions, ApprovalPolicy, ApprovalRole, ChainPolicy, ChildOptions, CollectionOptions, DisclosurePolicy, Json, LoopOptions, QueryDefinition, RetryOptions, SagaOptions, StateDefinition, StepOptions, SwitchCase, Trigger, UpdateDefinition, WaitOptions as WaitForEventOptions } from './workflow.js';
+export type { ActivityBinding, ApprovalOptions, ApprovalPolicy, ApprovalRole, ChainPolicy, ChildOptions, CollectionOptions, DisclosurePolicy, Json, LoopOptions, QueryDefinition, RetryOptions, SagaOptions, StateDefinition, StepOptions, SwitchCase, Trigger, UpdateDefinition, WaitOptions as WaitForEventOptions } from './workflow.js';
 export type { ConnectionRef, DatabaseType, DatabaseValue, DatabaseParameter, DatabaseLimits, DatabaseOptions } from './database.js';
 export type { IcebergTable, IcebergRecords, IcebergMapping, IcebergLimits, IcebergWriteOptions } from './iceberg.js';

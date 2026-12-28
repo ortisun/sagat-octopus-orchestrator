@@ -276,6 +276,31 @@ public sealed partial class SagatClient : ISagatClient, IDisposable
                 writer.WriteString("stepId", options.StepId);
             }
 
+            if (options.InstancePath is { } path)
+            {
+                if (action is not (RunAction.RetryStep or RunAction.RetryCompensation or RunAction.SkipCompensation or RunAction.ResolveStep) || path.Count > 8)
+                {
+                    throw SagatException.Invalid("invalid step instance path");
+                }
+
+                writer.WriteStartArray("instancePath");
+                foreach (var segment in path)
+                {
+                    if (segment is null || string.IsNullOrEmpty(segment.ScopeNodeId) || segment.ScopeNodeId.EnumerateRunes().Count() > 64 ||
+                        segment.IterationIndex is < 0 or > 9999)
+                    {
+                        throw SagatException.Invalid("invalid step instance path");
+                    }
+
+                    writer.WriteStartObject();
+                    writer.WriteString("scopeNodeId", segment.ScopeNodeId);
+                    writer.WriteNumber("iterationIndex", segment.IterationIndex);
+                    writer.WriteEndObject();
+                }
+
+                writer.WriteEndArray();
+            }
+
             if (options.Outcome is { } outcome)
             {
                 writer.WriteString("outcome", outcome == StepOutcome.Succeeded ? "SUCCEEDED" : "FAILED");

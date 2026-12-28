@@ -1,4 +1,13 @@
-# ADR-0008 — Runtime graph as a journal projection
+---
+title: "Architecture decision 0008: Runtime graph as a journal projection"
+type: decision
+area: architecture
+number: 0008
+status: accepted
+date: 2026-10-07
+---
+
+# Architecture decision 0008: Runtime graph as a journal projection
 
 Status: **Accepted for initial design** | Date: 2026-10-07
 

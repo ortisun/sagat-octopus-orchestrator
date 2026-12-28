@@ -27,6 +27,7 @@ fn cfg(url: &str) -> (Config, ServeConfig) {
             },
         },
         ServeConfig {
+            wake: Default::default(),
             redis_callbacks: false,
             schedules_enabled: false,
             batches_enabled: false,

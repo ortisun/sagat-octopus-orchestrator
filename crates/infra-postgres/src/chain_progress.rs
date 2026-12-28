@@ -30,18 +30,38 @@ use time::OffsetDateTime;
 use crate::event_codec::{decode, encode};
 use crate::identity::{insert_audit, store_error};
 use crate::pool::BeginSafely;
+use crate::wake::{WakeBatch, WakeSinkSlot};
 use crate::{PgRunStore, PgRunTx};
 
 #[derive(Debug, Clone)]
 pub struct PgChainProgressStore {
     pool: PgPool,
     definitions: DefinitionCache,
+    wake_sink: WakeSinkSlot,
 }
 
 impl PgChainProgressStore {
     #[must_use]
     pub fn new(pool: PgPool, definitions: DefinitionCache) -> Self {
-        Self { pool, definitions }
+        Self {
+            pool,
+            definitions,
+            wake_sink: WakeSinkSlot::default(),
+        }
+    }
+
+    #[must_use]
+    pub fn with_wake_sink(
+        mut self,
+        sink: std::sync::Arc<dyn sagat_application::worker::wake::WakeSink>,
+    ) -> Self {
+        self.wake_sink = WakeSinkSlot::of(sink);
+        self
+    }
+
+    pub(crate) fn with_wake_sink_slot(mut self, sink: WakeSinkSlot) -> Self {
+        self.wake_sink = sink;
+        self
     }
 
     /// Replays the stored root journal and compares its chain state with durable projections.
@@ -1263,6 +1283,7 @@ impl ChainProgressStore for PgChainProgressStore {
         if old_changed != 1 {
             return Err(ChainProgressError::CorruptProjection);
         }
+        let mut wakes = WakeBatch::new(self.wake_sink.clone());
         sqlx::query(
             "INSERT INTO runs \
              (id, tenant_id, namespace_id, workflow_id, workflow_version_id, status, run_version, \
@@ -1473,6 +1494,11 @@ impl ChainProgressStore for PgChainProgressStore {
         .execute(&mut *tx)
         .await
         .map_err(store_error)?;
+        wakes.record(
+            command.scope().tenant_id(),
+            command.scope().namespace_id(),
+            activity.as_str(),
+        );
         insert_audit(&mut tx, command.audit()).await?;
         mark_telemetry(
             &mut tx,
@@ -1483,6 +1509,7 @@ impl ChainProgressStore for PgChainProgressStore {
         .await?;
         mark_telemetry(&mut tx, command.scope().tenant_id(), command.successor(), 3).await?;
         tx.commit().await.map_err(store_error)?;
+        wakes.committed();
         Ok(ChainHandoffWrite::new(
             command.expected_head(),
             command.successor(),
@@ -1982,6 +2009,7 @@ impl ChainProgressStore for PgChainProgressStore {
         .execute(&mut *tx)
         .await
         .map_err(store_error)?;
+        let mut wakes = WakeBatch::new(self.wake_sink.clone());
         // Only an activity is a task for a worker; a wait has nothing to announce.
         if let SuccessorEntry::Activity(activity) = &entry {
             sqlx::query(
@@ -2005,6 +2033,11 @@ impl ChainProgressStore for PgChainProgressStore {
             .execute(&mut *tx)
             .await
             .map_err(store_error)?;
+            wakes.record(
+                command.scope().tenant_id(),
+                command.scope().namespace_id(),
+                activity.as_str(),
+            );
         }
         insert_audit(&mut tx, command.audit()).await?;
         // `report` mode: a refusal is audited with the hand-off that admitted it, once (D043-039, D043-143)
@@ -2023,6 +2056,7 @@ impl ChainProgressStore for PgChainProgressStore {
         .await?;
         mark_telemetry(&mut tx, command.scope().tenant_id(), command.successor(), 3).await?;
         tx.commit().await.map_err(store_error)?;
+        wakes.committed();
         Ok(ChainHandoffWrite::new(
             command.expected_head(),
             command.successor(),
@@ -2314,6 +2348,7 @@ impl ChainProgressStore for PgRunStore {
         command: &ChainHandoffCommand,
     ) -> Result<ChainHandoffWrite, ChainProgressError> {
         PgChainProgressStore::new(self.pool.clone(), self.cache.clone())
+            .with_wake_sink_slot(self.wake_sink.clone())
             .continue_as_new(command)
             .await
     }
@@ -2323,6 +2358,7 @@ impl ChainProgressStore for PgRunStore {
         command: &EvaluatedChainHandoffCommand,
     ) -> Result<ChainHandoffWrite, ChainProgressError> {
         PgChainProgressStore::new(self.pool.clone(), self.cache.clone())
+            .with_wake_sink_slot(self.wake_sink.clone())
             .continue_evaluated(command)
             .await
     }
@@ -2332,6 +2368,7 @@ impl ChainProgressStore for PgRunStore {
         command: &ChainFinalizationCommand,
     ) -> Result<ChainFinalizationWrite, ChainProgressError> {
         PgChainProgressStore::new(self.pool.clone(), self.cache.clone())
+            .with_wake_sink_slot(self.wake_sink.clone())
             .finalize_chain(command)
             .await
     }

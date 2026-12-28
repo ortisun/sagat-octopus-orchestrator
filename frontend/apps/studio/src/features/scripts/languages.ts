@@ -1,9 +1,4 @@
-/**
- * The languages a script can be written in. The workflow schema names five; the platform builds and
- * runs TypeScript, Python and C#; Go and Java are refused when a
- * script is written, with `details.reason` `LANGUAGE_NOT_BUILT`. The Studio shows them, disabled
- * and saying so, instead of hiding what the platform will one day do or pretending it does it now.
- */
+/** Supported authoring languages. A deployment must also provide the matching isolated runner. */
 export type ScriptLanguage = 'typescript' | 'python' | 'csharp' | 'go' | 'java';
 
 export interface LanguageInfo {
@@ -37,8 +32,8 @@ export const LANGUAGES: readonly LanguageInfo[] = [
     checks: 'Syntax highlighting only; the platform checks the source when it builds.',
   },
   { id: 'csharp', label: 'C#', built: true, monaco: 'csharp', lint: false, checks: 'Syntax highlighting only; the platform checks the source when it builds.' },
-  { id: 'go', label: 'Go', built: false, monaco: 'go', lint: false, checks: 'Syntax highlighting only; the platform checks the source when it builds.' },
-  { id: 'java', label: 'Java', built: false, monaco: 'java', lint: false, checks: 'Syntax highlighting only; the platform checks the source when it builds.' },
+  { id: 'go', label: 'Go', built: true, monaco: 'go', lint: false, checks: 'Syntax highlighting only; the platform checks the source when it builds.' },
+  { id: 'java', label: 'Java', built: true, monaco: 'java', lint: false, checks: 'Syntax highlighting only; the platform checks the source when it builds.' },
 ];
 
 export const NOT_BUILT = 'not built by this platform yet';
@@ -65,7 +60,7 @@ export function monacoLanguage(id: string): string {
  * What a new script starts with: the shape the runner expects (`export default function (input,
  * octopus)` / `def run(input, octopus)`), using only what the runner provides.
  */
-export const SAMPLE_SOURCE: Readonly<Record<'typescript' | 'python' | 'csharp', string>> = {
+export const SAMPLE_SOURCE: Readonly<Record<ScriptLanguage, string>> = {
   typescript: `// The platform calls the default export with the input and the \`octopus\` object, and
 // takes what it returns as the result. console.log and octopus.log write to the log.
 export default async function (input: { n?: number }, octopus: Octopus) {
@@ -78,6 +73,28 @@ export default async function (input: { n?: number }, octopus: Octopus) {
 def run(input, octopus):
     octopus.log("n =", input.get("n"))
     return {"double": input.get("n", 0) * 2}
+`,
+  go: `package main
+
+import "sagat.invalid/inline/octopus"
+
+func Run(input any, client *octopus.Client) (any, error) {
+    data, _ := input.(map[string]any)
+    n, _ := data["n"].(float64)
+    return map[string]any{"double": n * 2}, nil
+}
+`,
+  java: `import java.util.Map;
+import sagat.inline.InlineScript;
+import sagat.inline.Octopus;
+
+public final class Script implements InlineScript {
+    public Object run(Object input, Octopus octopus) {
+        double n = input instanceof Map<?, ?> data && data.get("n") instanceof Number value
+            ? value.doubleValue() : 0;
+        return Map.of("double", n * 2);
+    }
+}
 `,
   csharp: `using System.Threading;
 using System.Threading.Tasks;
@@ -98,8 +115,7 @@ public sealed class Script : IInlineScript
 };
 
 export function sampleSource(language: string): string {
-  if (language === 'csharp') return SAMPLE_SOURCE.csharp;
-  return language === 'python' ? SAMPLE_SOURCE.python : SAMPLE_SOURCE.typescript;
+  return Object.hasOwn(SAMPLE_SOURCE, language) ? SAMPLE_SOURCE[language as ScriptLanguage] : SAMPLE_SOURCE.typescript;
 }
 
 /** The input a test run starts with. */

@@ -16,6 +16,7 @@ import {
   layoutInputs,
   neighbour,
   reuseCards,
+  shouldFitWorkflowGraph,
   triggerCardId,
 } from './canvasModel';
 import type { CanvasOptions } from './canvasModel';
@@ -54,7 +55,35 @@ describe('canvasMode (D147)', () => {
   });
 });
 
+describe('small workflow framing', () => {
+  it('fits the whole ordinary workflow and keeps root framing for empty, single-node and large workflows', () => {
+    expect(shouldFitWorkflowGraph(0)).toBe(false);
+    expect(shouldFitWorkflowGraph(1)).toBe(false);
+    expect(shouldFitWorkflowGraph(6, 2)).toBe(true);
+    expect(shouldFitWorkflowGraph(7, 6)).toBe(false);
+    expect(shouldFitWorkflowGraph(24, 3)).toBe(true);
+    expect(shouldFitWorkflowGraph(25, 2)).toBe(false);
+  });
+});
+
 describe('buildCanvas', () => {
+  it('uses compact dimensions that leave room for the workflow around each step', () => {
+    expect(CARD_SIZE).toEqual({
+      full: { width: 224, height: 148 },
+      simplified: { width: 176, height: 72 },
+      trigger: { width: 216, height: 110 },
+    });
+  });
+
+  it('reserves a taller card and matching handle geometry for a 64-character identifier', () => {
+    const id = 'long-step-'.repeat(8).slice(0, 64);
+    const doc: IrDocument = { ...emptyDocument('x-flow'), entrypoint: id, nodes: [{ id, type: 'activity', activity: 'payment.capture' }], triggers: [] };
+    const input = layoutInputs(doc, 'full').nodes[0];
+    const card = buildCanvas(doc, options()).nodes[0];
+    expect(input).toMatchObject({ width: 320, height: 200 });
+    expect(card).toMatchObject({ width: 320, height: 200 });
+    expect(card?.measured).toEqual({ width: 320, height: 200 });
+  });
   it('draws one card per node, with a handle for every way out the kind has, labelled', () => {
     for (const kind of NODE_KINDS) {
       const doc: IrDocument = { ...emptyDocument('x-flow'), entrypoint: 'n', nodes: [kind.make('n')], triggers: [] };
@@ -93,7 +122,15 @@ describe('buildCanvas', () => {
     expect(starts.every((n) => n.data.typeLabel === 'Start')).toBe(true);
     const fromStarts = model.edges.filter((e) => isTriggerCard(e.source));
     expect(fromStarts).toHaveLength(5);
-    expect(fromStarts.every((e) => e.target === 'check' && e.label === 'First step')).toBe(true);
+    expect(starts.every(card => card.data.handles[0]?.label === 'First step')).toBe(true);
+    expect(fromStarts.every(e => e.target === 'check' && e.ariaLabel?.startsWith('First step link'))).toBe(true);
+    expect(fromStarts.every(e => e.label === undefined)).toBe(true);
+  });
+
+  it('aligns the main continuation with the centre of the next card', () => {
+    const activity = buildCanvas(flow(), options()).nodes.find(node => node.id === 'pay')!;
+    const port = activity.handles!.find(handle => handle.id === 'next')!;
+    expect(port.y + port.height! / 2).toBe(activity.height! / 2);
   });
 
   it('draws a link for every link of the document, from the right handle, labelled when it is not a plain next', () => {
@@ -319,4 +356,13 @@ describe('keyboard navigation on the canvas', () => {
     expect(neighbour(doc, 'check', 'ArrowLeft', 'LR')).toBe(triggerCardId(0));
     expect(neighbour(doc, triggerCardId(0), 'ArrowRight', 'LR')).toBe('check');
   });
+});
+
+it('marks a disabled write read only until its driver becomes available', () => {
+  const doc = addNode(emptyDocument('orders'), 'icebergWrite', 'lake');
+  const builder = new CanvasBuilder();
+  const blocked = builder.build(doc, options({ available: [] })).nodes.find(n => n.id === 'lake');
+  expect(blocked?.ariaLabel).toContain('read only');
+  const allowed = builder.build(doc, options({ available: NODE_KINDS })).nodes.find(n => n.id === 'lake');
+  expect(allowed?.ariaLabel).not.toContain('read only');
 });

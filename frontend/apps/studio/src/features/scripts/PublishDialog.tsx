@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { isApiError } from '../../api/errors';
+import { submissionUnconfirmed } from './api';
+import { ApiError, isApiError } from '../../api/errors';
 import { useAnnounce } from '../../ui/Announcer';
 import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
@@ -27,15 +28,15 @@ type Phase = 'review' | 'saving' | 'asking' | 'building' | 'ready' | 'failed' | 
  * usable (Ready) when the build in isolation succeeded, and the dialog stays until it knows how
  * that ended.
  */
-export function PublishDialog({ open, api, scriptId, saver, tested, language, onClose }: { open: boolean; api: ScriptsApi; scriptId: string; saver: DraftSaver; tested: Testedness | undefined; language: string; onClose: () => void }) {
+export function PublishDialog({ open, api, scriptId, saver, tested, language, onClose, onApply }: { open: boolean; api: ScriptsApi; scriptId: string; saver: DraftSaver; tested: Testedness | undefined; language: string; onClose: () => void; onApply?: ((version: ScriptVersion) => void) | undefined }) {
   return (
     <Dialog open={open} title="Publish a version" onClose={onClose}>
-      <PublishBody api={api} scriptId={scriptId} saver={saver} tested={tested} language={language} onClose={onClose} />
+      <PublishBody api={api} scriptId={scriptId} saver={saver} tested={tested} language={language} onClose={onClose} onApply={onApply} />
     </Dialog>
   );
 }
 
-function PublishBody({ api, scriptId, saver, tested, language, onClose }: { api: ScriptsApi; scriptId: string; saver: DraftSaver; tested: Testedness | undefined; language: string; onClose: () => void }) {
+function PublishBody({ api, scriptId, saver, tested, language, onClose, onApply }: { api: ScriptsApi; scriptId: string; saver: DraftSaver; tested: Testedness | undefined; language: string; onClose: () => void; onApply?: ((version: ScriptVersion) => void) | undefined }) {
   const queries = useQueryClient();
   const announce = useAnnounce();
   const [phase, setPhase] = useState<Phase>('review');
@@ -60,6 +61,7 @@ function PublishBody({ api, scriptId, saver, tested, language, onClose }: { api:
   }, [phase]);
 
   const refresh = () => {
+    void queries.invalidateQueries({ queryKey: keys.list(api.namespaceId) });
     void queries.invalidateQueries({ queryKey: keys.versions(api.namespaceId, scriptId) });
     void queries.invalidateQueries({ queryKey: keys.script(api.namespaceId, scriptId) });
   };
@@ -79,7 +81,13 @@ function PublishBody({ api, scriptId, saver, tested, language, onClose }: { api:
     }
     setPhase('building');
     poller.current = startPolling<ScriptVersion>({
-      fetch: (signal) => api.version(scriptId, first.number, signal),
+      fetch: async signal => {
+        const current = await api.version(scriptId, first.number, signal);
+        if (current?.scriptId !== scriptId || current.number !== first.number || current.id !== first.id || current.language !== first.language) {
+          throw new ApiError({ code: 'INTERNAL', status: 200, message: 'The build does not match this request. Check Versions.' });
+        }
+        return current;
+      },
       isDone: (current) => isVersionFinal(current.status),
       onValue: (current) => {
         if (alive.current) setVersion(current);
@@ -113,9 +121,15 @@ function PublishBody({ api, scriptId, saver, tested, language, onClose }: { api:
       return;
     }
     setPhase('asking');
+    let submitted = false;
     try {
       const current = await api.get(scriptId);
       if (!alive.current) return;
+      if (current?.id !== scriptId || current.namespaceId !== api.namespaceId || current.language !== language) {
+        setMessage('The draft belongs to a different script or namespace. Nothing was published.');
+        setPhase('review');
+        return;
+      }
       if (current.revision !== saver.getSnapshot().revision) {
         // Someone else saved in between: publishing would publish their draft, not this one.
         saver.reportConflict(current.revision);
@@ -123,8 +137,12 @@ function PublishBody({ api, scriptId, saver, tested, language, onClose }: { api:
         setMessage('Someone else changed the draft after you last saved. Nothing was published; decide what to do with the two copies first.');
         return;
       }
-      const result = await api.publish(scriptId);
+      submitted = true;
+      const result = await api.publish(scriptId, undefined, current.revision);
       if (!alive.current) return;
+      if (result?.version?.scriptId !== scriptId || result.version.language !== language || !result.version.number) {
+        throw new Error('Unconfirmed script publication');
+      }
       setCreated(result.created);
       // The list of versions shows the new one (building) at once and follows it by itself.
       refresh();
@@ -133,7 +151,10 @@ function PublishBody({ api, scriptId, saver, tested, language, onClose }: { api:
       if (!alive.current) return;
       setError(failure);
       setPhase('review');
-      if (isApiError(failure) && failure.status === 409) setMessage('The draft changed while it was being published. Nothing new was published.');
+      if (submitted && submissionUnconfirmed(failure)) {
+        refresh();
+        setMessage('The build may already be queued. Check Versions before publishing again.');
+      } else if (isApiError(failure) && failure.status === 409) setMessage('The draft changed while it was being published. Nothing new was published.');
     }
   };
 
@@ -182,7 +203,7 @@ function PublishBody({ api, scriptId, saver, tested, language, onClose }: { api:
               <p>
                 <CopyButton text={version.artifactDigest} label="Copy digest" what={`the digest of version ${version.number}`} />
               </p>
-              <p>Use this digest in a Script node of a workflow.</p>
+              {onApply ? <Button onClick={() => onApply(version)}>Use this version</Button> : <p>Use this digest in a Script node of a workflow.</p>}
               {version.activity ? (
                 <p className="hint">
                   Workers bind it by its activity name, <code>{clipLabel(version.activity, 100)}</code>.

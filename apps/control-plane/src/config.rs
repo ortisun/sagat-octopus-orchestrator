@@ -8,6 +8,7 @@ use std::net::SocketAddr;
 use std::str::FromStr;
 use std::time::Duration;
 
+use sagat_api_http::auth::TenantIssuer;
 use sagat_api_http::{AuthConfig, HttpLimits, RateLimitConfig, RateLimitConfigError, ServerConfig};
 use sagat_telemetry::LogFormat;
 
@@ -224,6 +225,10 @@ pub struct Config {
     pub database: DatabaseConfig,
 }
 
+/// The database pool's size when `SAGAT_DB_MAX_CONNECTIONS` is not set. The execution engine derives the cap of its
+/// `AppendStepLogs` calls from the same value (design 041 section 1).
+pub const DEFAULT_DB_MAX_CONNECTIONS: u32 = 10;
+
 impl Config {
     /// # Errors
     /// [`ConfigError`] naming the first missing or invalid variable.
@@ -239,7 +244,8 @@ impl Config {
                 });
             }
         };
-        let max_connections: u32 = optional(get, "SAGAT_DB_MAX_CONNECTIONS", 10)?;
+        let max_connections: u32 =
+            optional(get, "SAGAT_DB_MAX_CONNECTIONS", DEFAULT_DB_MAX_CONNECTIONS)?;
         if max_connections == 0 {
             return Err(ConfigError::Invalid {
                 name: "SAGAT_DB_MAX_CONNECTIONS",
@@ -397,12 +403,38 @@ pub fn read_auth(get: Lookup<'_>) -> Result<AuthConfig, ConfigError> {
     auth.required_token_type = get("SAGAT_OIDC_REQUIRED_TYP")
         .map(|v| v.trim().to_owned())
         .filter(|v| !v.is_empty());
+    auth.tenant_issuers = read_tenant_issuers(get, &auth)?;
     Ok(auth)
+}
+
+/// The issuers trusted for one tenant each (`SAGAT_OIDC_TENANT_ISSUERS`, Architecture decision 0158). Unset or empty:
+/// only the deployment issuer is trusted.
+fn read_tenant_issuers(
+    get: Lookup<'_>,
+    auth: &AuthConfig,
+) -> Result<Vec<TenantIssuer>, ConfigError> {
+    const NAME: &str = "SAGAT_OIDC_TENANT_ISSUERS";
+    let invalid = |reason: &str| ConfigError::Invalid {
+        name: NAME,
+        reason: reason.to_owned(),
+    };
+    let Some(raw) = get(NAME).filter(|raw| !raw.trim().is_empty()) else {
+        return Ok(Vec::new());
+    };
+    let tenant_issuers = serde_json::from_str::<Vec<TenantIssuer>>(&raw)
+        .map_err(|_| invalid("must be a JSON array of objects with issuer, jwksUri and tenant"))?;
+    let candidate = AuthConfig {
+        tenant_issuers,
+        ..auth.clone()
+    };
+    candidate.check_tenant_issuers().map_err(invalid)?;
+    Ok(candidate.tenant_issuers)
 }
 
 /// Extra settings for `serve`.
 #[derive(Debug, Clone)]
 pub struct ServeConfig {
+    pub wake: crate::wake::Settings,
     /// Opt in after every outbound process has been upgraded or stopped.
     pub redis_callbacks: bool,
     /// Whether the schedule routes exist (`SAGAT_SCHEDULES_ENABLED`, on by default since 0.3.0,
@@ -629,6 +661,7 @@ impl ServeConfig {
             }
         }
         Ok(Self {
+            wake: crate::wake::Settings::read(get, environment)?,
             redis_callbacks: flag(get, "SAGAT_REDIS_CALLBACKS_ENABLED")?,
             schedules_enabled: flag_or(get, "SAGAT_SCHEDULES_ENABLED", true)?,
             batches_enabled: flag(get, "SAGAT_BATCHES_ENABLED")?,

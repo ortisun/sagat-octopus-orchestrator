@@ -16,7 +16,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::get;
 use sagat_api_grpc::{WorkerGrpc, serve as serve_grpc, worker_service};
-use sagat_api_http::{AppState, HttpJwksFetcher, TokenVerifier};
+use sagat_api_http::{AppState, TokenVerifier};
 use sagat_application::batch_executor::{BatchExecutor, ExecutorSettings};
 use sagat_application::blobs::BlobService;
 use sagat_application::clock::SystemClock;
@@ -90,8 +90,8 @@ pub async fn serve(
         ));
     }
     // Everything checkable without the database comes first.
-    let fetcher = HttpJwksFetcher::new(&engine.auth).map_err(|e| RunError::Auth(e.to_string()))?;
-    let verifier = TokenVerifier::new(Arc::new(fetcher), &engine.auth);
+    let verifier = TokenVerifier::from_config(&engine.auth, engine.grpc.max_in_flight)
+        .map_err(|e| RunError::Auth(e.to_string()))?;
     // The instance id names this replica's pools before they open, so that its connections, its step-log quota leases
     // and its step-log wait slots are attributable to it in `pg_stat_activity` (design 041, task T041-5).
     let instance = sagat_control_plane::registry::new_instance_id();
@@ -117,6 +117,11 @@ pub async fn serve(
         .with_breaker(engine.breaker)
         .with_scoped_worker_protocol()
         .with_lake_enabled(engine.lake_enabled);
+    let registry = Arc::default();
+    let (store, wake_transport) =
+        engine
+            .wake
+            .attach(store, instance, Arc::clone(&registry), true)?;
     let state = AppState::with_rate_limit(
         IdentityService::new(identity, SystemClock),
         verifier,
@@ -132,6 +137,7 @@ pub async fn serve(
         SystemEntropy,
         engine.worker,
     )
+    .with_wake_registry(registry)
     .with_database_content(
         Arc::new(sagat_infra_secrets::database::JsonDatabaseCredentials),
         Arc::new(sagat_infra_ir::JsonDatabaseResultValidator),
@@ -207,6 +213,9 @@ pub async fn serve(
         &capabilities::capabilities(engine),
         Some(placement.owner().to_owned()),
     );
+    if engine.worker.poll_spread {
+        workers = workers.with_poll_spread(member.poll_rank());
+    }
     let gate = Arc::clone(member.gate());
     // The candidates of a pass are acted on at the same time, each on a connection of its own, and the
     // keeper needs one to renew the leases: never as many at once as the pool has.
@@ -256,12 +265,15 @@ pub async fn serve(
         .with_run_inputs(Arc::clone(&run_inputs))
         .with_cron(Arc::new(sagat_infra_ir::cron::CronCalendar)),
     );
+    // No connector or broker destination of a tenant may reach the platform's own services,
+    // whatever its namespace's egress policy allows.
+    let platform = platform_endpoints(config, engine);
     // Anonymous broker destinations must run without a secret backend. The default reader
     // fails closed only when an attempt actually requires unavailable signing/authentication.
     let deliveries: Arc<EngineDeliveries> = Arc::new(DeliveryWorker::with_broker_reader(
         store.clone(),
         sagat_infra_connectors::webhook::GuardedSender::new(store.clone()),
-        sagat_infra_connectors::publish::Publisher::new(store.clone()),
+        sagat_infra_connectors::publish::Publisher::new(store.clone(), platform.clone()),
         SystemEntropy,
         secret_reader.clone(),
         engine.deliveries,
@@ -271,7 +283,7 @@ pub async fn serve(
         Arc::new(
             sagat_infra_connectors::supervisor::Supervisor::with_reader(
                 Arc::new(store.clone()),
-                sagat_infra_connectors::guard::PolicyGuard::new(store.clone()),
+                sagat_infra_connectors::guard::PolicyGuard::new(store.clone(), platform),
                 sagat_infra_connectors::webhook::Clients::new(store.clone()),
                 secret_reader.clone(),
                 Arc::new(JsonEvaluator),
@@ -827,6 +839,27 @@ pub async fn serve(
     if let Some(blobs) = blobs {
         worker_api = worker_api.with_blobs(blobs, engine.blob_transfer);
     }
+    // Design 041, protocol 1.7: `AppendStepLogs` on the replica's pool, whose size gives the store its wait slots, under
+    // the deployment switch the registration policy reads too (`SAGAT_STEP_LOGS_ENABLED`, P2).
+    if !engine.worker.step_logs_enabled {
+        tracing::warn!(
+            "SAGAT_STEP_LOGS_ENABLED=false: workers are told capture is off and every step-log batch is answered STOP_CAPTURE"
+        );
+    }
+    worker_api = worker_api
+        .with_step_logs(
+            Arc::new(sagat_application::step_logs::StepLogIngest::new(
+                sagat_infra_postgres::PgStepLogStore::new(pool.clone()),
+                SystemClock,
+                engine.worker.step_logs_enabled,
+            )),
+            engine.step_log_tenant_calls,
+            sagat_api_grpc::StepLogBudgets {
+                subject: engine.subject_rate_limit,
+                tenant: engine.rate_limit,
+            },
+        )
+        .map_err(|e| config::rate_limit_error(config::TENANT_RATE_VARS, e))?;
     let grpc_stop = stop_rx.clone();
     let grpc_config = engine.grpc.clone();
     tasks.spawn("worker gRPC server", async move {
@@ -871,11 +904,43 @@ pub async fn serve(
     // counted while it finished its work, and its row is deleted, not left to expire.
     member.leave().await;
     registry_pool.close().await;
+    if let Some(transport) = wake_transport {
+        transport.shutdown().await;
+    }
     tracing::info!("execution engine stopped");
     pool_metrics.abort();
     metrics_upkeep.abort();
     pool.close().await;
     outcome
+}
+
+/// The platform's own services this process is configured with: its database, its internal
+/// transport, its secret store, its object store and its telemetry collector. The broker guard
+/// refuses them.
+fn platform_endpoints(
+    config: &Config,
+    engine: &EngineConfig,
+) -> sagat_infra_connectors::guard::PlatformEndpoints {
+    use sagat_infra_blobstore::BlobStoreConfig;
+    let blob = engine.blobs.as_ref().and_then(|blobs| match &blobs.store {
+        BlobStoreConfig::S3(s3) => s3.endpoint.clone(),
+        BlobStoreConfig::R2(r2) => Some(r2.endpoint()),
+        _ => None,
+    });
+    let otlp = engine.telemetry.otlp.as_ref();
+    let urls = [
+        Some(config.database.url.as_str()),
+        engine.nats.as_ref().map(|nats| nats.url.as_str()),
+        engine.openbao.as_ref().map(|openbao| openbao.address()),
+        blob.as_deref(),
+        otlp.map(|otlp| otlp.endpoint.as_str()),
+        otlp.and_then(|otlp| otlp.logs_endpoint.as_deref()),
+        otlp.and_then(|otlp| otlp.metrics_endpoint.as_deref()),
+    ];
+    sagat_infra_connectors::guard::PlatformEndpoints::from_config(
+        urls.into_iter().flatten(),
+        engine.redis.as_ref(),
+    )
 }
 
 /// How long the worker API may wait for its claims and withdrawals after the stop (decision D006-036): the shutdown's grace
@@ -996,5 +1061,47 @@ mod drain_tests {
                 "{passed} s after the stop"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod platform_tests {
+    use super::*;
+
+    /// The broker guard is given the services this process is configured with (finding 7 of the
+    /// review of the pinned connector addresses).
+    #[test]
+    fn the_guard_is_given_the_platforms_own_services() {
+        let values = [
+            ("SAGAT_ENV", "dev"),
+            (
+                "DATABASE_URL",
+                "postgres://sagat@db.platform:5432/sagat?host=db-replica.platform",
+            ),
+            ("SAGAT_OIDC_ISSUER", "https://idp.example/"),
+            ("SAGAT_OIDC_AUDIENCE", "sagat"),
+            ("SAGAT_OIDC_JWKS_URI", "https://idp.example/jwks.json"),
+            ("SAGAT_NATS_URL", "nats://nats.platform:4222"),
+            ("SAGAT_OPENBAO_ADDRESS", "https://bao.platform:8200"),
+            ("SAGAT_OPENBAO_TOKEN_FILE", "/run/secrets/openbao-token"),
+        ];
+        let get = |name: &str| {
+            values
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| (*value).to_owned())
+        };
+        let config = Config::from_lookup(&get).expect("config");
+        let engine = EngineConfig::from_lookup(&get, config.environment).expect("engine config");
+        let platform = platform_endpoints(&config, &engine);
+        for host in [
+            "db.platform",
+            "db-replica.platform",
+            "nats.platform",
+            "bao.platform",
+        ] {
+            assert!(platform.knows(host), "{host} is the platform's");
+        }
+        assert!(!platform.knows("broker.tenant.example"));
     }
 }

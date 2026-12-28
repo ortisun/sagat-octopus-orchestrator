@@ -6,13 +6,14 @@ use sagat_application::error::{ConflictKind, StoreError};
 use sagat_application::schedule_codec::spec_from_json;
 use sagat_application::schedules::{
     NewSchedule, Revise, ScheduleFilter, ScheduleRecord, ScheduleState, ScheduleStore, StateChange,
-    StateNote,
+    StateNote, StoredInput,
 };
 use sagat_domain::audit::{AuditAction, AuditRecord, ResourceType};
 use sagat_domain::identity::{NamespaceId, Principal, Role, Subject, TenantId};
 use sagat_domain::schedules::{Ceilings, ScheduleName};
 use sagat_infra_postgres::PgScheduleStore;
 use serde_json::json;
+use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
@@ -98,14 +99,19 @@ fn audit(w: &World, action: AuditAction, id: impl ToString) -> AuditRecord {
 
 /// A schedule built the way the service will build it.
 async fn create(w: &World, name: &str) -> ScheduleRecord {
+    create_with_input(w, name, None).await
+}
+
+async fn create_with_input(w: &World, name: &str, input: Option<StoredInput>) -> ScheduleRecord {
     let mut record = crate::store_support::record(w.tenant, w.namespace, name);
+    record.input_digest = input.as_ref().map(|value| value.digest);
     record.spec =
         spec_from_json(&json!({"cron": ["0 9 * * *"]}), &Ceilings::default()).expect("spec");
     w.store
         .create_schedule(
             &NewSchedule {
                 record: record.clone(),
-                input: None,
+                input,
                 request_id: None,
             },
             100,
@@ -133,6 +139,38 @@ fn revise(from: &ScheduleRecord, expected_revision: u32, name: &str, cron: &str)
         input: None,
         request_id: Some("req-2".to_owned()),
     }
+}
+
+#[tokio::test]
+async fn keep_input_cannot_substitute_the_payload_of_another_schedule() {
+    let w = world().await;
+    let input = |region: &str| {
+        let bytes = json!({"region": region}).to_string().into_bytes();
+        Some(StoredInput {
+            digest: Sha256::digest(&bytes).into(),
+            bytes,
+        })
+    };
+    let original = create_with_input(&w, "first", input("east")).await;
+    let other = create_with_input(&w, "second", input("west")).await;
+    let mut request = revise(&original, 1, "first", "0 10 * * *");
+    let update = audit(&w, AuditAction::ScheduleUpdated, original.id);
+    for digest in [other.input_digest, None] {
+        request.record.input_digest = digest;
+        assert!(matches!(
+            w.store.revise_schedule(&request, &update).await,
+            Err(StoreError::StateConflict(_))
+        ));
+    }
+    request.record.input_digest = original.input_digest;
+    let saved = w
+        .store
+        .revise_schedule(&request, &update)
+        .await
+        .expect("retain")
+        .expect("schedule");
+    assert_eq!(saved.revision, 2);
+    assert_eq!(saved.input_digest, original.input_digest);
 }
 
 #[tokio::test]
@@ -559,4 +597,117 @@ async fn the_runtime_role_can_change_a_schedule() {
             .await
             .expect("delete as the runtime role")
     );
+}
+
+/// Hold the first writer's only connection at release until the next revision
+/// commits on a different connection. A read after commit would see that revision.
+async fn response_before_next_revision(pause: bool) {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+    use tokio::sync::Barrier;
+
+    let w = world().await;
+    let created = create(&w, "original").await;
+    let boundary = Arc::new(Barrier::new(2));
+    let released = boundary.clone();
+    let first = AtomicBool::new(true);
+    let runtime = w.db.runtime_pool().await;
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .after_release(move |_, _| {
+            let boundary = released.clone();
+            let wait = first.swap(false, Ordering::SeqCst);
+            Box::pin(async move {
+                if wait {
+                    boundary.wait().await;
+                    boundary.wait().await;
+                }
+                Ok(true)
+            })
+        })
+        .connect_lazy_with(runtime.connect_options().as_ref().clone());
+    let store = PgScheduleStore::new(pool.clone());
+    let other = PgScheduleStore::new(runtime);
+    let expected = if pause { 1 } else { 2 };
+    let write = async {
+        let result = if pause {
+            let at = OffsetDateTime::now_utc();
+            store
+                .set_schedule_state(
+                    &StateChange {
+                        tenant_id: w.tenant,
+                        id: created.id,
+                        state: ScheduleState::Paused,
+                        note: Some(StateNote {
+                            text: "maintenance".to_owned(),
+                            by: "alice".to_owned(),
+                            at,
+                        }),
+                        authorized_by: None,
+                        next_action_at: None,
+                        next_actual_at: None,
+                        updated_at: at,
+                    },
+                    &audit(&w, AuditAction::SchedulePaused, created.id),
+                )
+                .await
+        } else {
+            store
+                .revise_schedule(
+                    &revise(&created, 1, "first", "0 6 * * *"),
+                    &audit(&w, AuditAction::ScheduleUpdated, created.id),
+                )
+                .await
+        };
+        result.expect("first write").expect("first response")
+    };
+    let replace = async {
+        boundary.wait().await;
+        let record = other
+            .schedule(w.tenant, created.id)
+            .await
+            .expect("read")
+            .expect("exists");
+        assert_eq!(record.revision, expected);
+        let next = other
+            .revise_schedule(
+                &revise(&record, expected, "second", "0 7 * * *"),
+                &audit(&w, AuditAction::ScheduleUpdated, created.id),
+            )
+            .await
+            .expect("second write")
+            .expect("second response");
+        assert_eq!(next.revision, expected + 1);
+        boundary.wait().await;
+    };
+    let (reply, ()) = crate::support::bounded::within(
+        "concurrent schedule responses",
+        std::time::Duration::from_secs(45),
+        async { tokio::join!(write, replace) },
+    )
+    .await;
+    pool.close().await;
+    assert_eq!(
+        reply.revision, expected,
+        "the first writer must receive its own revision"
+    );
+    assert_eq!(reply.state_version, created.state_version + 1);
+    if pause {
+        assert_eq!(reply.state, ScheduleState::Paused);
+        assert_eq!(reply.note.as_deref(), Some("maintenance"));
+    } else {
+        assert_eq!(reply.name.as_str(), "first");
+    }
+}
+
+#[tokio::test]
+async fn edit_response_precedes_a_concurrent_revision() {
+    response_before_next_revision(false).await;
+}
+
+#[tokio::test]
+async fn pause_response_precedes_a_concurrent_revision() {
+    response_before_next_revision(true).await;
 }

@@ -1,6 +1,7 @@
 """Regression tests for scripts/check-architecture.py (run: python3 -m unittest discover scripts/tests)."""
 import json
 import pathlib
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -98,6 +99,31 @@ class ArchitectureRules(unittest.TestCase):
         ])
         # application -> application is allowed; this documents that it is not an adapter edge.
         self.assertEqual(code, 0, out)
+
+    def test_mcp_and_model_adapters_have_separate_callers(self):
+        for adapter, owner, forbidden in (
+            ("sagat-api-mcp", "sagat-control-plane", "sagat-agent-runner"),
+            ("sagat-infra-ai", "sagat-agent-runner", "sagat-control-plane"),
+        ):
+            for kind in ("normal", "dev", "build"):
+                with self.subTest(adapter=adapter, kind=kind):
+                    deps = [(adapter, kind)]
+                    code, out = run_check([pkg(owner, "apps/owner", deps), pkg("sagat-tests", "tests", deps)])
+                    self.assertEqual(code, 0, out)
+                    code, out = run_check([pkg(forbidden, "apps/forbidden", deps)])
+                    self.assertEqual(code, 1, out)
+                    self.assertIn(f"'{forbidden}' must not depend on '{adapter}'", out)
+
+    def test_agent_code_cannot_reach_the_container_engine_through_a_helper(self):
+        for holder in ("sagat-agent-runner", "sagat-infra-ai"):
+            for engine in ("sagat-infra-sandbox", "bollard"):
+                with self.subTest(holder=holder, engine=engine):
+                    code, out = run_check([
+                        pkg(holder, "apps/runner", ["helper"]),
+                        pkg("helper", "crates/helper", [engine]),
+                    ])
+                    self.assertEqual(code, 1, out)
+                    self.assertIn(f"'{holder}' must not reach '{engine}'", out)
 
     def test_the_iceberg_crate_is_allowed_as_a_test_only_dependency(self):
         # The independent reader of feature 035 (D035-026) lives in the test package only.
@@ -222,6 +248,7 @@ def run_lease_check(files):
         src = pathlib.Path(tmp) / "src"
         src.mkdir()
         for name, source in files.items():
+            (src / name).parent.mkdir(parents=True, exist_ok=True)
             (src / name).write_text(source)
         metadata = {
             "workspace_root": "/r",
@@ -252,16 +279,53 @@ WRITER = """
 """
 
 
+def wake_fixture(writers, commits):
+    return """
+    fn write() {
+        sqlx::query("INSERT INTO event_outbox (event_type) VALUES ('task.ready')").execute(tx).await?;
+        wakes.record(tenant, namespace, activity);
+    }
+    """ * writers + "fn finish() { tx.commit().await.map_err(store_error)?; wakes.committed(); }\n" * commits
+
+
 def tree(keeper=KEEPER, execution=FENCE, schedules=CHECK_FENCE, **more):
     """A valid tree: the lease row as the rule wants it and one `run.finished` writer that says its schedule."""
     return {
         "partitioning.rs": keeper,
-        "execution.rs": execution,
+        "execution.rs": execution + wake_fixture(2, 1),
+        "execution/path.rs": wake_fixture(1, 1),
+        "chain_progress.rs": wake_fixture(2, 2),
+        "loop_progress.rs": wake_fixture(1, 4),
+        "primitives.rs": wake_fixture(2, 2),
         "schedules.rs": schedules,
         "outbound.rs": ORIGIN,
         "writer.rs": WRITER,
         **more,
     }
+
+
+class WakeWriters(unittest.TestCase):
+    def check_writers(self, files):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, body in files.items():
+                path = pathlib.Path(tmp) / name
+                path.parent.mkdir(exist_ok=True, parents=True)
+                path.write_text(body)
+            errors = runpy.run_path(str(SCRIPT))["wake_writer_errors"](tmp)
+            self.assertIn("task.ready", "\n".join(errors))
+
+    def test_each_store_records_the_ready_step_and_notifies_only_after_success(self):
+        for name in ("execution.rs","execution/path.rs","chain_progress.rs","loop_progress.rs","primitives.rs"):
+            for original, replacement in (("wakes.record", "other.record"),
+                                          ("tx.commit().await.map_err(store_error)?;", ""),
+                                          ("wakes.committed();", "")):
+                with self.subTest(name=name, original=original):
+                    files = tree()
+                    files[name] = files[name].replace(original, replacement, 1)
+                    self.check_writers(files)
+
+    def test_a_new_writer_needs_coverage(self):
+        self.check_writers(tree(**{"extra.rs": wake_fixture(1, 1)}))
 
 
 class LeaseRowIsALeafLock(unittest.TestCase):
@@ -741,6 +805,64 @@ class EveryRunIsCreatedWithACheckedInput(unittest.TestCase):
         self.assertIn("feature `testing` enables", out)
 
 
+class TheRuntimeRoleCannotDeleteTheJournal(unittest.TestCase):
+    """Constitution 5.1.0, principle I: journal rows leave only by two audited paths, and the runtime role holds no DELETE
+    on runs, steps, the journal or payloads (architecture review of 5.1.0, Major 6)."""
+
+    MIGRATION = "crates/infra-postgres/migrations/20990101000000_x.up.sql"
+
+    def test_the_grants_the_runtime_role_has_pass(self):
+        code, out = creator_check(creator_tree(**{
+            self.MIGRATION: "GRANT SELECT, INSERT, UPDATE ON runs, steps TO sagat_app;\n"
+                            "GRANT SELECT, INSERT ON run_events, payloads TO sagat_app;\n"
+                            "GRANT SELECT, INSERT, UPDATE, DELETE ON event_outbox TO sagat_app;\n",
+        }))
+        self.assertEqual(code, 0, out)
+        self.assertIn("the runtime role cannot delete the journal", out)
+
+    def test_a_delete_truncate_or_all_grant_on_a_journal_table_is_refused(self):
+        for sql in ("GRANT SELECT, DELETE ON runs TO sagat_app;",
+                    "GRANT TRUNCATE ON TABLE public.run_events TO sagat_app;",
+                    "grant all privileges on steps, other to sagat_app;",
+                    'GRANT DELETE ON "payloads" TO sagat_app, sagat_other;',
+                    "GRANT DELETE ON ALL TABLES IN SCHEMA public TO sagat_app;",
+                    "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT DELETE ON TABLES TO sagat_app;",
+                    "GRANT DELETE ON runs TO PUBLIC;",
+                    "GRANT DELETE ON runs TO sagat_app WITH GRANT OPTION;",
+                    "GRANT DELETE ON runs TO sagat_app GRANTED BY sagat_owner;",
+                    "GRANT DELETE ON run_payloads TO sagat_app;",
+                    "GRANT sagat_owner TO sagat_app;",
+                    "ALTER TABLE runs OWNER TO sagat_app;",
+                    "DO $$ BEGIN EXECUTE format('GRANT DELETE ON %I TO sagat_app', 'runs'); END $$;",
+                    "GRANT sagat_owner TO sagat_app WITH ADMIN OPTION;",
+                    "GRANT sagat_owner TO sagat_app WITH INHERIT TRUE, SET TRUE;",
+                    "CREATE ROLE sagat_purger NOLOGIN ROLE sagat_app;",
+                    "ALTER GROUP sagat_owner ADD USER sagat_app;",
+                    "REASSIGN OWNED BY sagat_owner TO sagat_app;",
+                    "GRANT DELETE ON run_events_2026_12 TO sagat_app;",
+                    "DO $$ BEGIN EXECUTE format('GRANT %s ON %I TO %I', 'DELETE', 'runs', 'sagat_app'); END $$;",
+                    "/* a block comment */ GRANT DELETE ON runs TO sagat_app"):
+            with self.subTest(sql=sql):
+                code, out = creator_check(creator_tree(**{self.MIGRATION: "-- a comment\n" + sql + "\n"}))
+                self.assertEqual(code, 1, out)
+                self.assertIn(f"{self.MIGRATION}:2", out)
+                self.assertIn("principle I", out)
+
+    def test_a_down_migration_is_read_too(self):
+        down = self.MIGRATION.replace(".up.sql", ".down.sql")
+        code, out = creator_check(creator_tree(**{down: "GRANT TRUNCATE ON steps TO sagat_app;\n"}))
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"{down}:1", out)
+
+    def test_a_grant_on_another_table_or_a_comment_passes(self):
+        for sql in ("GRANT DELETE ON runs_archive TO sagat_app;", "-- GRANT DELETE ON runs TO sagat_app;",
+                    "GRANT DELETE ON runs TO sagat_owner;", "REVOKE DELETE ON runs FROM sagat_app;",
+                    "REVOKE GRANT OPTION FOR SELECT ON runs FROM sagat_app;\nGRANT SELECT ON steps TO sagat_app;",
+                    "/* GRANT DELETE ON runs TO sagat_app; */ SELECT 1;",
+                    "GRANT DELETE ON run_events_archive TO sagat_app;"):
+            with self.subTest(sql=sql):
+                code, out = creator_check(creator_tree(**{self.MIGRATION: sql + "\n"}))
+                self.assertEqual(code, 0, out)
 
 
 
@@ -853,6 +975,153 @@ class CapabilityListsFollowTheCode(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("would check nothing", out)
 
+
+BOUNDARY_DOMAIN_SOURCE = (
+    "pub enum AuditAction { CrossTenantAccessDenied, ResourceNotFoundDenied }\n"
+    "impl AuditAction { fn as_str(self) -> &'static str { \"access.denied.cross_tenant\" } }\n"
+)
+BOUNDARY_HOME_SOURCE = (
+    "pub async fn deny_unresolved<F>(audit: &A, elsewhere: F) { let _ = elsewhere.await; }\n"
+    "pub async fn deny_unless_own<F>(audit: &A, tenancy: F) { let _ = tenancy.await; }\n"
+)
+BOUNDARY_PATH = (
+    "async fn missing(&self, principal: &Principal, id: RunId) -> AppError {\n"
+    "    tenant_boundary::deny_unresolved(\n"
+    "        &self.store,\n"
+    "        self.store.run_exists_outside(principal.tenant_id(), id),\n"
+    "    )\n"
+    "    .await;\n"
+    "    AppError::NotFound\n"
+    "}\n"
+)
+
+
+def boundary_tree(**extra):
+    files = creator_tree(**{
+        "crates/domain/src/audit.rs": BOUNDARY_DOMAIN_SOURCE,
+        "crates/application/src/tenant_boundary.rs": BOUNDARY_HOME_SOURCE,
+        "crates/application/src/runs.rs": BOUNDARY_PATH,
+    })
+    files.update(extra)
+    return files
+
+
+class OneWayOfAuditingALookupAcrossTheTenantBoundary(unittest.TestCase):
+    """Feature 009, D60 (gap G041-028): every check for another tenant goes through the shared function."""
+
+    def test_the_repository_passes(self):
+        result = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("one way of auditing a lookup across the tenant boundary", result.stdout)
+
+    def test_a_check_handed_to_the_shared_function_passes(self):
+        code, out = creator_check(boundary_tree())
+        self.assertEqual(code, 0, out)
+
+    def test_a_check_outside_the_shared_function_is_refused_and_named(self):
+        code, out = creator_check(boundary_tree(**{
+            "crates/application/src/worker.rs": (
+                "async fn missing(&self, p: &Principal, run: RunId) {\n"
+                "    if let Ok(true) = self.store.run_exists_outside(p.tenant_id(), run).await {\n"
+                "        self.audit(run).await;\n"
+                "    }\n"
+                "}\n"
+            ),
+        }))
+        self.assertEqual(code, 1, out)
+        self.assertIn("crates/application/src/worker.rs:2", out)
+        self.assertIn("run_exists_outside", out)
+        self.assertIn("G041-028", out)
+
+    def test_a_check_after_the_call_of_the_shared_function_is_refused(self):
+        code, out = creator_check(boundary_tree(**{
+            "crates/application/src/runs.rs": BOUNDARY_PATH
+            + "async fn again(&self) { deny_unresolved(&self.store, ready(false)).await; self.store.run_tenancy(t, r).await; }\n",
+        }))
+        self.assertEqual(code, 1, out)
+        self.assertIn("run_tenancy", out)
+
+    def test_a_forwarder_of_the_same_method_and_a_test_module_pass(self):
+        code, out = creator_check(boundary_tree(**{
+            "crates/infra-postgres/src/payloads.rs": (
+                "impl PayloadInspectionStore for PgRunStore {\n"
+                "    async fn run_exists_outside(&self, t: TenantId, r: RunId) -> Result<bool, StoreError> {\n"
+                "        RunStore::run_exists_outside(self, t, r).await\n"
+                "    }\n"
+                "}\n"
+                "#[cfg(test)]\nmod tests {\n    fn f() { store.run_exists_outside(t, r); AuditAction::CrossTenantAccessDenied; }\n}\n"
+            ),
+        }))
+        self.assertEqual(code, 0, out)
+
+    def test_a_check_that_records_something_itself_is_refused(self):
+        code, out = creator_check(boundary_tree(**{
+            "crates/infra-postgres/src/payloads.rs": (
+                "async fn run_exists_outside(&self, t: TenantId, r: RunId) -> bool {\n"
+                "    let found = exists_outside(self, \"runs\", t, r).await;\n"
+                "    self.record_denial(&audit).await;\n"
+                "    found\n"
+                "}\n"
+            ),
+        }))
+        self.assertEqual(code, 1, out)
+        self.assertIn("crates/infra-postgres/src/payloads.rs:2", out)
+
+    def test_a_bare_call_of_a_check_is_seen(self):
+        code, out = creator_check(boundary_tree(**{
+            "crates/application/src/other.rs": "async fn f(s: &S) { let _ = exists_outside(s, \"runs\", t, r).await; }\n",
+        }))
+        self.assertEqual(code, 1, out)
+        self.assertIn("crates/application/src/other.rs:1", out)
+
+    def test_an_argument_of_the_shared_function_that_records_is_refused(self):
+        code, out = creator_check(boundary_tree(**{
+            "crates/application/src/other.rs": (
+                "async fn f(&self) {\n"
+                "    deny_unresolved(&self.store, async { self.store.record_denial(&a).await; self.store.run_exists_outside(t, r).await }).await;\n"
+                "}\n"
+            ),
+        }))
+        self.assertEqual(code, 1, out)
+        self.assertIn("records something itself", out)
+
+    def test_the_word_cross_tenant_in_any_text_is_refused_but_not_inside_a_longer_name(self):
+        code, out = creator_check(boundary_tree(**{
+            "crates/infra-postgres/src/other.rs": 'fn f() { let a = concat!("access.denied.", "cross_tenant"); }\n',
+        }))
+        self.assertEqual(code, 1, out)
+        code, out = creator_check(boundary_tree(**{
+            "crates/application/src/other.rs": 'fn f() { metrics::counter!("step_log_cross_tenant_check_failures_total"); }\n',
+        }))
+        self.assertEqual(code, 0, out)
+
+    def test_the_platform_action_or_the_tenant_record_named_elsewhere_is_refused(self):
+        for source, needle in (
+            ("fn f(p: &Principal) { AuditRecord::by(p, AuditAction::CrossTenantAccessDenied, t, id, None, now); }\n",
+             "CrossTenantAccessDenied"),
+            ("fn f(p: &Principal) { AuditRecord::by(p, AuditAction::ResourceNotFoundDenied, t, id, None, now); }\n",
+             "ResourceNotFoundDenied"),
+            ('fn f() { let q = "INSERT INTO audit_records (action) VALUES (\'access.denied.cross_tenant\')"; }\n',
+             "access.denied.cross_tenant"),
+        ):
+            with self.subTest(needle=needle):
+                code, out = creator_check(boundary_tree(**{"crates/infra-postgres/src/identity.rs": source}))
+                self.assertEqual(code, 1, out)
+                self.assertIn("crates/infra-postgres/src/identity.rs:1", out)
+                self.assertIn(needle, out)
+
+    def test_the_names_in_a_comment_are_not_a_use(self):
+        code, out = creator_check(boundary_tree(**{
+            "crates/application/src/notes.rs": "// CrossTenantAccessDenied, run_exists_outside(t, r), access.denied.cross_tenant\nfn f() {}\n",
+        }))
+        self.assertEqual(code, 0, out)
+
+    def test_a_domain_without_the_shared_function_is_an_error_and_not_a_pass(self):
+        files = boundary_tree()
+        del files["crates/application/src/tenant_boundary.rs"]
+        code, out = creator_check(files)
+        self.assertEqual(code, 1, out)
+        self.assertIn("would check nothing", out)
 
 if __name__ == "__main__":
     unittest.main()

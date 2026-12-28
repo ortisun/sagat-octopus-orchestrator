@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -144,9 +145,7 @@ function NoteForm({ schedule, namespaceId, verb, onClose }: { schedule: Schedule
         <textarea rows={2} autoComplete="off" value={note} disabled={command.sending} onChange={(event) => setNote(event.target.value)} />
       </Field>
       {problem ? (
-        <p role="alert" className="error">
-          {problem}
-        </p>
+        <ValidationMessage>{problem}</ValidationMessage>
       ) : null}
       {command.error ? <ErrorState error={command.error} what={verb === 'pause' ? 'Pausing the schedule' : 'Resuming the schedule'} /> : null}
       <div className="toolbar">

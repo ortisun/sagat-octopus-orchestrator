@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
+import { CirclePlus, Search, Workflow as WorkflowIcon } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { path } from '../../api/client';
 import { isApiError } from '../../api/errors';
@@ -59,7 +60,7 @@ function CreateForm({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <form
+    <form noValidate
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -106,16 +107,20 @@ export function WorkflowsPage() {
   const shown = needle === '' ? workflows : workflows.filter((w) => w.name.toLowerCase().includes(needle));
 
   return (
-    <section>
+    <section className="wf-index">
       <div className="wf-page-head">
-        <h1>Workflows</h1>
+        <div>
+          <span className="wf-eyebrow"><WorkflowIcon size={14} aria-hidden="true" /> Orchestration</span>
+          <h1>Workflows</h1>
+          <p>Design, publish and run durable processes in {namespace ?? 'this namespace'}.</p>
+        </div>
         <Button
           variant="primary"
           onClick={() => (canWrite ? setCreating(true) : undefined)}
           aria-disabled={canWrite ? undefined : true}
           aria-describedby={canWrite ? undefined : reasonId}
         >
-          New workflow
+          <CirclePlus size={16} aria-hidden="true" /> New workflow
         </Button>
       </div>
       {!canWrite ? (
@@ -137,6 +142,7 @@ export function WorkflowsPage() {
 
       {workflows.length > 0 ? (
         <div className="toolbar wf-find">
+          <Search size={16} aria-hidden="true" className="wf-find-icon" />
           <Field label="Find a workflow" hint={list.hasNextPage && needle !== '' ? `Searching the ${workflows.length} workflows loaded so far; load more to search further.` : undefined}>
             <input
               type="search"
@@ -162,7 +168,7 @@ export function WorkflowsPage() {
       ) : null}
       {workflows.length > 0 && shown.length === 0 ? <p className="empty">No loaded workflow has "{clip(search.trim(), 40)}" in its name.</p> : null}
       {shown.length > 0 ? (
-        <table className="data wf-list">
+        <div className="wf-list-panel"><table className="data wf-list">
           <caption className="visually-hidden">Workflows of the namespace {namespace}</caption>
           <thead>
             <tr>
@@ -181,9 +187,9 @@ export function WorkflowsPage() {
             {shown.map((w) => (
               <tr key={w.id}>
                 <th scope="row">
-                  <Link to={path`/workflows/${w.id}`}>{clip(w.name, 64)}</Link>
+                  <Link to={path`/workflows/${w.id}`}><span className="wf-list-mark" aria-hidden="true"><WorkflowIcon size={15} /></span>{clip(w.name, 64)}</Link>
                 </th>
-                <td>{w.activeVersion ? `Version ${w.activeVersion.versionNumber}` : 'None (not published)'}</td>
+                <td><span className="wf-version" data-active={w.activeVersion ? 'true' : 'false'}>{w.activeVersion ? `Version ${w.activeVersion.versionNumber}` : 'None (not published)'}</span></td>
                 <td>{w.draftRevision}</td>
                 <td>
                   <Moment at={w.updatedAt} empty="—" />
@@ -192,7 +198,7 @@ export function WorkflowsPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       ) : null}
       {list.hasNextPage ? (
         <p>

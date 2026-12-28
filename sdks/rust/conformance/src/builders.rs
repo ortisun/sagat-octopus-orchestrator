@@ -208,6 +208,35 @@ pub fn build(scenario: &Value) -> Result<Value, SagatError> {
     if let Some(definitions) = scenario.get("workflows").and_then(Value::as_object) {
         for (name, definition) in definitions {
             let builder = builder_of(definition)?;
+            let activity = definition.get("editActivity");
+            let script = definition.get("repinScript");
+            if activity.is_some() || script.is_some() {
+                let mut edited = builder.build()?;
+                if let Some(edit) = activity {
+                    let id = text(edit, "stepId");
+                    let next = text(edit, "expectedNext");
+                    let via = text(edit, "via");
+                    edited = replace_activity(
+                        &edited,
+                        id,
+                        text(edit, "expectedActivity"),
+                        text(edit, "replacementActivity"),
+                    )?;
+                    edited = reconnect_step(&edited, id, next, via)?;
+                    edited = reconnect_step(&edited, id, via, next)?;
+                }
+                if let Some(edit) = script {
+                    edited = repin_script(
+                        &edited,
+                        text(edit, "stepId"),
+                        text(edit, "expectedDigest"),
+                        text(edit, "replacementDigest"),
+                    )?;
+                }
+                output["canonical"][name] = canonical_json(&edited)?.into();
+                output["workflows"][name] = edited;
+                continue;
+            }
             output["workflows"][name] = builder.build()?;
             output["canonical"][name] = builder.json()?.into();
         }

@@ -76,13 +76,17 @@ where
         progress: &mut ClaimProgress,
         watch: &dyn ClaimWatch,
     ) -> Result<Vec<ClaimedTask>, AppError> {
+        progress.probed += 1;
         let mut tx = match self
             .store
             .begin_current_path(session.tenant_id, run, path, Lock::SkipLocked)
             .await
         {
             Ok(Some(tx)) => tx,
-            Ok(None) => return Ok(Vec::new()),
+            Ok(None) => {
+                progress.contended = true;
+                return Ok(Vec::new());
+            }
             Err(StoreError::UnreadableDefinition) => {
                 metrics::counter!("worker_claim_skipped_total", "reason" => "definition_unreadable")
                     .increment(1);
@@ -154,6 +158,7 @@ where
                 })
                 .collect::<Vec<_>>()
         };
+        progress.contended = ready.is_empty();
         ready.sort_by(|left, right| {
             left.1
                 .as_str()

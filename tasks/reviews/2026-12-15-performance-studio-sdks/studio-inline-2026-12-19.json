@@ -1,0 +1,50 @@
+{
+  "environment": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "memoryGb": 48,
+    "os": "Darwin 25.6.0 arm64",
+    "node": "v26.13.1",
+    "browser": "Chromium 153.0.8010.12 (headless, the one Playwright installs)",
+    "studio": "the production build (vite build, minified), served by the platform",
+    "loadAverageAtStart": [
+      6.25,
+      6.6,
+      7.59
+    ],
+    "commit": "unknown",
+    "dirty": true,
+    "rounds": 3,
+    "floor": {
+      "openMs": 3000,
+      "medianFrameMs": 33.4,
+      "p95FrameMs": 50,
+      "rowsInDom": 100,
+      "cardsDrawnShare": 0.1,
+      "graphOpenMs": 10000,
+      "tableOpenMs": 3000,
+      "filterMs": 2000,
+      "heapMb": 512
+    }
+  },
+  "inline1k": {
+    "nodes": 1000,
+    "rounds": [
+      {
+        "createToSourceMs": 754,
+        "editMs": 231,
+        "editToSaveMs": 1676
+      },
+      {
+        "createToSourceMs": 555,
+        "editMs": 221,
+        "editToSaveMs": 1596
+      },
+      {
+        "createToSourceMs": 740,
+        "editMs": 230,
+        "editToSaveMs": 1661
+      }
+    ]
+  }
+}

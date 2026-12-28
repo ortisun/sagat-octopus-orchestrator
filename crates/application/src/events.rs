@@ -122,6 +122,9 @@ pub struct NewEvent {
     /// The trace the event was published in, when its publisher sent one: the run it starts
     /// continues it (G79).
     pub trace: Option<crate::identity::TraceLink>,
+    /// The authenticated API publisher. Webhooks and connectors have their own source identity.
+    /// Used only to keep another publisher's event id collision independent of the content.
+    pub publisher: Option<String>,
 }
 
 /// What admitting an event came to.
@@ -779,6 +782,7 @@ where
             ttl,
         );
         event.trace = ctx.link();
+        event.publisher = Some(principal.subject().as_str().to_owned());
         let audit = AuditRecord::by(
             principal,
             AuditAction::EventPublished,
@@ -1237,6 +1241,7 @@ pub fn new_event(
         digest,
         dedupe_ttl: ttl,
         trace: None,
+        publisher: None,
     }
 }
 

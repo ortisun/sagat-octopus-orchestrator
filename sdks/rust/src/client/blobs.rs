@@ -208,7 +208,7 @@ impl Client {
             .await?
             .parse(crate::BlobDescriptor::parse)?;
         let state = measured.lock().map_err(|_| protocol())?;
-        let digest = format!("{:x}", state.digest.clone().finalize());
+        let digest = hex::encode(state.digest.clone().finalize());
         if !state.eof
             || descriptor.size != state.size
             || descriptor.sha256 != digest

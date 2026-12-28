@@ -232,7 +232,7 @@ fn item_from(row: &PgRow) -> Result<ItemRecord, StoreError> {
 
 /// The first part of every statement that reads the runs a filter selector matches in a namespace, created at or before
 /// `$10`, the bound, which is always given: a filter's set is open-ended, and the bound freezes it against the runs committed
-/// after the job (D1033). The parameters are fixed: tenant, namespace, workflow, version, statuses, origin, schedule, created
+/// after the job (Decision 1033). The parameters are fixed: tenant, namespace, workflow, version, statuses, origin, schedule, created
 /// after, created before and the bound (`$1` to `$10`, `NULL` meaning "no restriction" for the third to the ninth). A
 /// selector of run ids is not read by these statements but by its own ([`SELECTION_BY_IDS_SQL`], [`PREVIEW_BY_IDS_SQL`]).
 macro_rules! matching_runs_base {
@@ -285,12 +285,12 @@ pub const SELECTION_BY_PREFIX_SQL: &str =
 /// not the lowest run ids; the contract promises "a few of them" and no order.
 pub const PREVIEW_BY_PREFIX_SQL: &str = matching_runs_by_prefix!("LIMIT $13");
 
-/// A page of the runs a job by a list of run ids selects (D2405, D2406): `$1` the tenant, `$2` the namespace, `$3` the ids,
+/// A page of the runs a job by a list of run ids selects (Decision 2405, Decision 2406): `$1` the tenant, `$2` the namespace, `$3` the ids,
 /// `$4` the cursor (the last run id, or `NULL`) and `$5` the size of the page. A text of its own, and not the filter's with
 /// an optional list: `r.id = ANY($3)` is a condition of the primary key in every plan, also the generic plan PostgreSQL may
 /// use after five executions, where an optional list (`$n IS NULL OR r.id = ANY($n)`) let it read every run of the namespace
 /// and filter them. No time bound: a list of ids is a closed set, and a backward step of the database clock must not leave a
-/// named run out (G2403). The tenant and the namespace bind it as they bind every selector. Public so that a test can ask the
+/// named run out (Gap 2403). The tenant and the namespace bind it as they bind every selector. Public so that a test can ask the
 /// planner about the very text the selection runs.
 pub const SELECTION_BY_IDS_SQL: &str = "SELECT r.id FROM runs r \
      WHERE r.id = ANY($3) AND r.tenant_id = $1 AND r.namespace_id = $2 \
@@ -689,7 +689,7 @@ impl BatchStore for PgBatchStore {
         let selector = selector_from_json(&selector).map_err(|_| corrupt("batch selector"))?;
         let take = i64::from(page).min(i64::from(max_items - selected)).max(0);
         let ids: Vec<Uuid> = match selector.kind() {
-            // the runs it names, with no time bound (D2405), by the primary key (D2406)
+            // the runs it names, with no time bound (Decision 2405), by the primary key (Decision 2406)
             SelectorKind::RunIds(named) => {
                 sqlx::query_scalar(SELECTION_BY_IDS_SQL)
                     .bind(tenant.as_uuid())

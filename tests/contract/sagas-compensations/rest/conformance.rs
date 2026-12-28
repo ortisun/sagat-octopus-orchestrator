@@ -449,7 +449,7 @@ fn every_way_a_run_can_end_is_in_the_run_finished_event_contract() {
     // name would be an undocumented value in a documented enumeration, for every consumer.
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../specs/001-platform-foundation/contracts/events.asyncapi.yaml"
+        "/../contracts/events.asyncapi.yaml"
     );
     let doc: Value = serde_saphyr::from_str(&std::fs::read_to_string(path).expect("asyncapi"))
         .expect("valid YAML");

@@ -7,5 +7,6 @@
 mod support;
 
 mod step_log_isolation;
+mod wake;
 mod window_order;
 mod work_budget;

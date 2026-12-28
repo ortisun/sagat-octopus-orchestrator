@@ -10,6 +10,7 @@ use sagat_domain::{
     database::{ConnectionId, OperationKind, RecordSource},
     execution::RunId,
     identity::{NamespaceId, Permission, Role, Subject, TenantId},
+    managed_catalog::matches_pin,
     workflow::{NodeId, WorkflowDefinition},
 };
 use sqlx::{PgConnection, Row};
@@ -295,12 +296,7 @@ async fn check_definition(
             .await?;
             resolved.entry(key).or_insert(found)
         };
-        if pin.is_some_and(|p| p != (*id, *revision))
-            || operation
-                .connection
-                .revision
-                .is_some_and(|r| i64::from(r) != i64::from(*revision))
-        {
+        if !matches_pin(pin, operation.connection.revision, (*id, *revision)) {
             return Err(StoreError::DatabaseUnavailable);
         }
         // A SQL node can only use a SQL connection; a lake connection is unusable here.
@@ -352,12 +348,7 @@ async fn check_definition(
             // A lake write can only use a lake connection; a SQL connection is unusable here, as a lake one is to a SQL node.
             let iceberg = config.as_iceberg().ok_or(StoreError::DatabaseUnavailable)?;
             // The pin is the connection and the revision the run was admitted with; nothing else stands in for it.
-            if pin.is_some_and(|p| p != (*id, *revision))
-                || write
-                    .connection()
-                    .revision
-                    .is_some_and(|r| i64::from(r) != i64::from(*revision))
-            {
+            if !matches_pin(pin, write.connection().revision, (*id, *revision)) {
                 return Err(StoreError::DatabaseUnavailable);
             }
             (*id, *revision, write.refusal_by(iceberg))

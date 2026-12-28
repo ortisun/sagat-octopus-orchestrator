@@ -327,6 +327,10 @@ fn install_crypto_provider() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         // An error means the process installed its own provider first, which is fine.
+        #[expect(
+            deprecated,
+            reason = "Keep the ring provider selected for this transport"
+        )]
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
 }

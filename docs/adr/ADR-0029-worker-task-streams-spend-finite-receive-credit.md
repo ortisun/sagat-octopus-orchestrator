@@ -1,6 +1,15 @@
-# ADR-0029 — Worker task streams spend finite receive credit
+---
+title: "Architecture decision 0029: Worker task streams spend finite receive credit"
+type: decision
+area: architecture
+number: 0029
+status: accepted
+date: 2026-10-12
+---
 
-Status: **Accepted and implemented; server/five-SDK integration verified, comparative measurement recorded with explicit limits** | Date: 2026-10-12 | Feature: 006 | Refines ADR-0015; preserves ADR-0002 and ADR-0023 | Decision 5 superseded in part by ADR-0098, for the leases the server never handed to the transport
+# Architecture decision 0029: Worker task streams spend finite receive credit
+
+Status: **Accepted and implemented; server/five-SDK integration verified, comparative measurement recorded with explicit limits** | Date: 2026-10-12 | Feature: 006 | Refines Architecture decision 0015; preserves Architecture decision 0002 and Architecture decision 0023 | Decision 5 superseded in part by Architecture decision 0098, for the leases the server never handed to the transport
 
 ## Context
 
@@ -23,14 +32,14 @@ changes. These facts require explicit stream lifetime limits and fresh authentic
 ## Decision
 
 **1. Protocol 1.4 adds `StreamTasks(PollTasksRequest) returns (stream PollTasksResponse)`.**
-The canonical schema remains `specs/001-platform-foundation/contracts/worker.proto`. Existing
+The canonical schema remains `contracts/worker.proto`. Existing
 message fields and methods retain their meanings. For this new method, `max_tasks` is positive
 finite receive credit, at most 64, for the entire call. Each nonempty frame spends credit by the
 number of leases it carries. The server may send several frames as work becomes available; it
 cannot replenish the credit itself. A stream closes after spending the credit, exhausting its
 aggregate 8 MiB serialized task-input budget, or a five-second receive window. A normal underfilled
 window ends with an empty frame carrying a positive `retry_after_ms`. The detailed wire and failure
-contract is [stream-completion.md](../../specs/006-sdk-multilanguage/stream-completion.md).
+contract is [stream-completion.md](../specs/006-sdk-multilanguage/stream-completion.md).
 
 **2. Every lease uses the canonical claim path.** Streaming passes its remaining task and byte
 budgets into the same application claim used by polling. It introduces no broker-based authority,
@@ -66,7 +75,7 @@ subsequent claim is observed before that claim; a claim already admitted may fin
 existing transactional fences. No zero-duration revocation guarantee is invented for a JWT provider
 that itself has no immediate revocation mechanism.
 
-**5. A disconnected stream leaves its committed leases to the existing recovery machinery.** (Superseded by ADR-0098,
+**5. A disconnected stream leaves its committed leases to the existing recovery machinery.** (Superseded by Architecture decision 0098,
 accepted on 2026-11-21, for the leases the server never handed to the transport; it still holds for a frame that was
 handed over.)
 Lease commitment precedes delivery. Losing the response can strand a lease until it expires;
@@ -130,7 +139,7 @@ contracts are reused; their guarantees must not be bypassed or silently changed.
 
 ## Review criteria
 
-Before marking G125 or NFR-006-PERF complete, execute the server security/fault matrix, all-five
+Before marking Gap 125 or NFR-006-PERF complete, execute the server security/fault matrix, all-five
 shared conformance and the comparative benchmark in the completion contract. Review any change to
 total credit, stream/body admission, claim transaction fences, partial-delivery semantics or minor
 fallback against this ADR. Replenishable or indefinitely live streams require a new decision with

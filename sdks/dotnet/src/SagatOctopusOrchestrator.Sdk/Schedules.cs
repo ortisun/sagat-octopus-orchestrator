@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using SagatOctopusOrchestrator.Sdk.Internal;
 using static SagatOctopusOrchestrator.Sdk.Internal.Answers;
 
@@ -123,6 +124,22 @@ public sealed record SchedulePolicies
 /// <summary>The run a schedule starts.</summary>
 public sealed record ScheduleAction
 {
+    /// <summary>Assign to Input on update to keep the input of the expected revision.</summary>
+    public static object KeepInput { get; } = new KeepInputMarker();
+
+    // Serializing a bare marker as {} would clear the stored input on replay.
+    [JsonConverter(typeof(KeepInputConverter))]
+    private sealed class KeepInputMarker { }
+
+    private sealed class KeepInputConverter : JsonConverter<KeepInputMarker>
+    {
+        public override KeepInputMarker Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            throw new JsonException("KeepInput is an SDK instruction");
+
+        public override void Write(Utf8JsonWriter writer, KeepInputMarker value, JsonSerializerOptions options) =>
+            throw new JsonException("Pass KeepInput directly to a schedule update");
+    }
+
     /// <summary>The workflow (a UUID).</summary>
     public required string WorkflowId { get; init; }
 
@@ -132,7 +149,7 @@ public sealed record ScheduleAction
     /// <summary>The pinned version.</summary>
     public string? VersionId { get; init; }
 
-    /// <summary>The input of every run, at most 64 KiB; anything System.Text.Json can write as an object. It is never returned: only its digest is.</summary>
+    /// <summary>The input of every run, at most 64 KiB; anything System.Text.Json can write as an object. Ordinary reads report only whether input exists.</summary>
     public required object Input { get; init; }
 
     /// <summary>The field of the input that receives the nominal time.</summary>
@@ -154,12 +171,12 @@ public sealed record ScheduleAction
     /// <summary>What a run does when a closed execution remembers its business id: see <see cref="BusinessIdReusePolicies"/> (<c>ALLOW_DUPLICATE</c> by default). Only with a prefix.</summary>
     public string? BusinessIdReusePolicy { get; init; }
 
-    // The text a record prints holds every member; the prefix is customer text and never appears in a text the SDK makes (SPEC section 10).
+    // Keep the input and the business identifier prefix out of diagnostics.
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
         builder.Append(
             CultureInfo.InvariantCulture,
-            $"WorkflowId = {WorkflowId}, VersionPolicy = {VersionPolicy}, VersionId = {VersionId}, Input = {Input}, NominalTimeField = {NominalTimeField}, RunTimeoutMs = {RunTimeoutMs}, BusinessIdConflictPolicy = {BusinessIdConflictPolicy}, BusinessIdReusePolicy = {BusinessIdReusePolicy}");
+            $"WorkflowId = {WorkflowId}, VersionPolicy = {VersionPolicy}, VersionId = {VersionId}, NominalTimeField = {NominalTimeField}, RunTimeoutMs = {RunTimeoutMs}, BusinessIdConflictPolicy = {BusinessIdConflictPolicy}, BusinessIdReusePolicy = {BusinessIdReusePolicy}");
         return true;
     }
 }
@@ -189,12 +206,16 @@ public sealed record ScheduleWrite
     public long? RemainingActions { get; init; }
 }
 
-/// <summary>The action of a schedule as the server keeps it: without the input, with its digest.</summary>
+/// <summary>
+/// The action of a schedule as the server keeps it: without the input and without any digest of it, which would let a
+/// reader confirm a guessed input (T016-066, G665). <see cref="HasInput"/> says only whether it has one; its values come
+/// out only through an input disclosure.
+/// </summary>
 public sealed record ScheduleActionSummary(
     string? WorkflowId,
     string? VersionPolicy,
     string? VersionId,
-    string? InputDigest,
+    bool HasInput,
     string? NominalTimeField,
     long? RunTimeoutMs,
     string? BusinessIdPrefix = null,
@@ -206,7 +227,7 @@ public sealed record ScheduleActionSummary(
     {
         builder.Append(
             CultureInfo.InvariantCulture,
-            $"WorkflowId = {WorkflowId}, VersionPolicy = {VersionPolicy}, VersionId = {VersionId}, InputDigest = {InputDigest}, NominalTimeField = {NominalTimeField}, RunTimeoutMs = {RunTimeoutMs}, BusinessIdConflictPolicy = {BusinessIdConflictPolicy}, BusinessIdReusePolicy = {BusinessIdReusePolicy}");
+            $"WorkflowId = {WorkflowId}, VersionPolicy = {VersionPolicy}, VersionId = {VersionId}, HasInput = {HasInput}, NominalTimeField = {NominalTimeField}, RunTimeoutMs = {RunTimeoutMs}, BusinessIdConflictPolicy = {BusinessIdConflictPolicy}, BusinessIdReusePolicy = {BusinessIdReusePolicy}");
         return true;
     }
 }
@@ -704,7 +725,7 @@ public sealed class SchedulesClient
                 writer.WriteEndObject();
             }
 
-            WriteAction(writer, write.Action);
+            WriteAction(writer, write.Action, expectedRevision.HasValue);
             if (write.Paused is { } paused)
             {
                 writer.WriteBoolean("paused", paused);
@@ -717,21 +738,33 @@ public sealed class SchedulesClient
         });
     }
 
-    private void WriteAction(Utf8JsonWriter writer, ScheduleAction action)
+    private void WriteAction(Utf8JsonWriter writer, ScheduleAction action, bool updating)
     {
         writer.WriteStartObject("action");
         writer.WriteString("workflowId", action.WorkflowId);
         WriteString(writer, "versionPolicy", action.VersionPolicy);
         WriteString(writer, "versionId", action.VersionId);
-        writer.WritePropertyName("input");
-        if (action.Input is null)
+        if (ReferenceEquals(action.Input, ScheduleAction.KeepInput))
         {
-            writer.WriteStartObject();
-            writer.WriteEndObject();
+            if (!updating)
+            {
+                throw SagatException.Invalid("only a schedule update can keep input");
+            }
+
+            writer.WriteBoolean("keepInput", true);
         }
         else
         {
-            Wire.WritePayload(writer, action.Input, json);
+            writer.WritePropertyName("input");
+            if (action.Input is null)
+            {
+                writer.WriteStartObject();
+                writer.WriteEndObject();
+            }
+            else
+            {
+                Wire.WritePayload(writer, action.Input, json);
+            }
         }
 
         WriteString(writer, "nominalTimeField", action.NominalTimeField);
@@ -876,7 +909,8 @@ public sealed class SchedulesClient
                 action.ValueKind == JsonValueKind.Object ? OptStr(action, "workflowId") : null,
                 action.ValueKind == JsonValueKind.Object ? OptStr(action, "versionPolicy") : null,
                 action.ValueKind == JsonValueKind.Object ? OptStr(action, "versionId") : null,
-                action.ValueKind == JsonValueKind.Object ? OptStr(action, "inputDigest") : null,
+                // An older server sends inputDigest instead: it only tells that there is an input, and is not kept.
+                action.ValueKind == JsonValueKind.Object && (Flag(action, "hasInput") || OptStr(action, "inputDigest") is not null),
                 action.ValueKind == JsonValueKind.Object ? OptStr(action, "nominalTimeField") : null,
                 action.ValueKind == JsonValueKind.Object ? OptNum(action, "runTimeoutMs") : null,
                 action.ValueKind == JsonValueKind.Object ? OptStr(action, "businessIdPrefix") : null,
@@ -888,8 +922,25 @@ public sealed class SchedulesClient
             NextActionAt = OptDate(raw, "nextActionAt"),
             CreatedAt = Date(raw, "createdAt"),
             UpdatedAt = OptDate(raw, "updatedAt"),
-            Raw = raw,
+            Raw = WithoutInputDigest(raw),
         };
+    }
+
+    /// <summary>
+    /// The answer without the digest of the input an older server still sends (<c>action.inputDigest</c>): it only tells that there is an
+    /// input, and nothing of it is kept, not even in <see cref="Schedule.Raw"/> (T016-066, G665).
+    /// </summary>
+    private static JsonElement WithoutInputDigest(JsonElement raw)
+    {
+        if (!raw.TryGetProperty("action", out var action) || action.ValueKind != JsonValueKind.Object || !action.TryGetProperty("inputDigest", out _))
+        {
+            return raw;
+        }
+
+        var copy = System.Text.Json.Nodes.JsonNode.Parse(raw.GetRawText())!.AsObject();
+        copy["action"]!.AsObject().Remove("inputDigest");
+        using var document = JsonDocument.Parse(copy.ToJsonString());
+        return document.RootElement.Clone();
     }
 
     private static ScheduleActionRecord ToActionRecord(JsonElement? value)

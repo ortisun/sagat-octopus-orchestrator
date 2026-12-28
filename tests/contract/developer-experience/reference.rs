@@ -28,7 +28,7 @@ fn check(page: &str, generated: &str) {
 
 #[test]
 fn the_api_reference_is_what_the_openapi_document_gives() {
-    let source = "specs/001-platform-foundation/contracts/openapi.yaml";
+    let source = "contracts/openapi.yaml";
     let text = std::fs::read_to_string(repo().join(source)).expect("openapi");
     let openapi: serde_json::Value = serde_saphyr::from_str(&text).expect("yaml");
     let page = api_reference(&openapi, source);
@@ -46,12 +46,17 @@ fn the_api_reference_is_what_the_openapi_document_gives() {
         .sum();
     assert!(operations > 100, "{operations}");
     assert_eq!(page.matches("\n| `").count(), operations);
+    let reference = &openapi["components"]["schemas"]["JournalEvent"]["properties"]["payloadRef"];
+    assert_eq!(reference["pattern"], "^journal:[0-9a-f-]{36}:[1-9][0-9]*$");
+    assert!(page.contains("Breaking change to `JournalEvent.payloadRef`"));
+    assert!(page.contains("`journal:<runId>:<seq>`"));
+    assert!(page.contains("digest"));
     check("api.md", &page);
 }
 
 #[test]
 fn the_workflow_reference_is_what_the_schema_gives() {
-    let source = "specs/001-platform-foundation/contracts/workflow.schema.json";
+    let source = "contracts/workflow.schema.json";
     let text = std::fs::read_to_string(repo().join(source)).expect("schema");
     let schema: serde_json::Value = serde_json::from_str(&text).expect("json");
     let page = workflow_reference(&schema, source);

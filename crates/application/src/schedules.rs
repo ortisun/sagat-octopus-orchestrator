@@ -25,6 +25,7 @@ use crate::clock::Clock;
 use crate::error::{AppError, StoreError};
 use crate::identity::RequestContext;
 use crate::quotas::QuotaLookup;
+use crate::run_input::FieldPolicy;
 use crate::schedule_codec::{CodecError, policies_from_json, spec_from_json, target_from_json};
 
 /// How many occurrences a single call may be asked for. A caller that needs more asks again from
@@ -485,6 +486,7 @@ pub struct Revise {
     pub record: ScheduleRecord,
     /// The head revision the caller saw. A different head is a conflict, not an overwrite.
     pub expected_revision: u32,
+    /// With no replacement the record must keep the input reference of the locked revision.
     pub input: Option<StoredInput>,
     pub request_id: Option<String>,
 }
@@ -1023,13 +1025,13 @@ pub const MAX_INPUT_BYTES: usize = 64 * 1024;
 
 /// What a caller writes to create or replace a schedule.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ScheduleWrite {
+pub struct ScheduleWrite<I = Value> {
     pub name: ScheduleName,
     pub spec: ScheduleSpec,
     pub policies: Policies,
     pub target: ScheduleTarget,
-    /// The input of every run, an object. Stored beside the revision as a payload.
-    pub input: Value,
+    /// Creation requires an object. Only an update may reuse the current revision's input.
+    pub input: I,
     /// Create or leave the schedule paused: it acts on no time until it is resumed.
     pub paused: bool,
     pub note: Option<Note>,
@@ -1192,6 +1194,11 @@ fn local_target<'a>(root: &'a Value, reference: &str) -> Option<&'a Value> {
     root.pointer(&decoded)
 }
 
+enum InputSource<'a> {
+    Supplied(&'a Value),
+    Retained(&'a ScheduleRecord),
+}
+
 /// The input as the payload that is stored: an object of at most [`MAX_INPUT_BYTES`].
 fn stored_input(input: &Value) -> Result<StoredInput, AppError> {
     if !input.is_object() {
@@ -1249,6 +1256,33 @@ pub fn decode_document(
     document: ScheduleDocument,
     ceilings: &Ceilings,
 ) -> Result<ScheduleWrite, AppError> {
+    decode_write(document, ceilings, |action| {
+        action
+            .remove("input")
+            .ok_or_else(|| invalid("SCHEDULE_INPUT_INVALID", "/action/input"))
+    })
+}
+
+/// Only an explicit retention request may omit input. A JSON null is still a supplied value.
+pub(crate) fn decode_update(
+    document: ScheduleDocument,
+    ceilings: &Ceilings,
+) -> Result<ScheduleWrite<Option<Value>>, AppError> {
+    decode_write(document, ceilings, |action| {
+        match (action.remove("keepInput"), action.remove("input")) {
+            (Some(Value::Bool(true)), None) => Ok(None),
+            (None, Some(input)) => Ok(Some(input)),
+            (None, None) => Err(invalid("SCHEDULE_INPUT_INVALID", "/action/input")),
+            _ => Err(invalid("SCHEDULE_SPEC_INVALID", "/action/keepInput")),
+        }
+    })
+}
+
+fn decode_write<I>(
+    document: ScheduleDocument,
+    ceilings: &Ceilings,
+    input_of: impl FnOnce(&mut serde_json::Map<String, Value>) -> Result<I, AppError>,
+) -> Result<ScheduleWrite<I>, AppError> {
     let name =
         ScheduleName::new(&document.name).map_err(|_| invalid("SCHEDULE_SPEC_INVALID", "/name"))?;
     let spec = spec_from_json(&document.spec, ceilings).map_err(|e| codec_error(&e))?;
@@ -1257,9 +1291,7 @@ pub fn decode_document(
     let Value::Object(mut action) = document.action else {
         return Err(invalid("SCHEDULE_SPEC_INVALID", "/action"));
     };
-    let input = action
-        .remove("input")
-        .ok_or_else(|| invalid("SCHEDULE_INPUT_INVALID", "/action/input"))?;
+    let input = input_of(&mut action)?;
     let target = target_from_json(&Value::Object(action)).map_err(|e| codec_error(&e))?;
     let note = document
         .note
@@ -1348,7 +1380,9 @@ where
         &self,
         principal: &Principal,
         namespace: NamespaceId,
-        write: &ScheduleWrite,
+        target: &ScheduleTarget,
+        spec: &ScheduleSpec,
+        source: InputSource<'_>,
         now: OffsetDateTime,
     ) -> Result<StoredInput, AppError> {
         if !self
@@ -1360,7 +1394,7 @@ where
         }
         match self
             .store
-            .target_check(principal.tenant_id(), namespace, &write.target)
+            .target_check(principal.tenant_id(), namespace, target)
             .await?
         {
             TargetCheck::Found => {}
@@ -1372,11 +1406,30 @@ where
             }
         }
         self.calendar
-            .validate(&write.spec, now, &self.ceilings)
+            .validate(spec, now, &self.ceilings)
             .map_err(calendar_error)?;
-        let stored = stored_input(&write.input)?;
-        self.check_input(principal, namespace, write, &stored, now)
-            .await?;
+        let stored = match source {
+            InputSource::Supplied(value) => stored_input(value)?,
+            InputSource::Retained(current) => self.retained_input(current, target).await?,
+        };
+        // Classify the generated nominal time first. Only the caller's own input can
+        // identify a failing property or validation rule in the response.
+        self.check_input(principal, namespace, target, spec, &stored, now)
+            .await
+            .map_err(|error| match (&source, error) {
+                (
+                    InputSource::Retained(_),
+                    AppError::InvalidRunInput {
+                        reason: "SCHEDULE_INPUT_INVALID",
+                        ..
+                    },
+                ) => AppError::InvalidRunInput {
+                    reason: "SCHEDULE_INPUT_INVALID",
+                    field: Some("/action/input".to_owned()),
+                    rule: Some("other"),
+                },
+                (_, error) => error,
+            })?;
         Ok(stored)
     }
 
@@ -1387,7 +1440,8 @@ where
         &self,
         principal: &Principal,
         namespace: NamespaceId,
-        write: &ScheduleWrite,
+        target: &ScheduleTarget,
+        spec: &ScheduleSpec,
         stored: &StoredInput,
         now: OffsetDateTime,
     ) -> Result<(), AppError> {
@@ -1396,7 +1450,7 @@ where
         };
         let Some((version, document)) = self
             .store
-            .target_version(principal.tenant_id(), namespace, &write.target)
+            .target_version(principal.tenant_id(), namespace, target)
             .await?
         else {
             // a workflow with no published version yet: the action is checked when it acts (D043-008)
@@ -1411,12 +1465,12 @@ where
         let Some(schema) = definition.input_schema() else {
             return Ok(());
         };
-        let field = write.target.nominal_time_field();
+        let field = target.nominal_time_field();
         // the next nominal time, as the first action will fill it (D043-008): the instant of the write would refuse a
         // time-shaped `pattern` that every action passes (correctness review of 2026-11-15, Major 3)
         let nominal = self
             .calendar
-            .next_after(&write.spec, now)
+            .next_after(spec, now)
             .map_err(calendar_error)?
             .unwrap_or(now);
         let input =
@@ -1428,7 +1482,7 @@ where
                 &definition,
                 input,
                 crate::run_input::Creator::Schedule,
-                crate::run_input::FieldPolicy::Show,
+                FieldPolicy::Show,
             )
             .await;
         match checked {
@@ -1506,7 +1560,16 @@ where
             return Err(invalid("SCHEDULE_NAME_RESERVED", "/name"));
         }
         let now = self.clock.now();
-        let input = self.check(principal, namespace, &write, now).await?;
+        let input = self
+            .check(
+                principal,
+                namespace,
+                &write.target,
+                &write.spec,
+                InputSource::Supplied(&write.input),
+                now,
+            )
+            .await?;
         let id = ScheduleId::generate();
         let state = if write.paused {
             ScheduleState::Paused
@@ -1745,6 +1808,31 @@ where
             .await?)
     }
 
+    /// Reuse only the payload referenced by the authorised revision. The store checks the
+    /// revision again under lock when committing the update.
+    async fn retained_input(
+        &self,
+        current: &ScheduleRecord,
+        target: &ScheduleTarget,
+    ) -> Result<StoredInput, AppError> {
+        if current.target.workflow() != target.workflow()
+            || current.target.version() != target.version()
+            || current.target.nominal_time_field() != target.nominal_time_field()
+        {
+            return Err(invalid("SCHEDULE_SPEC_INVALID", "/action/keepInput"));
+        }
+        let digest = current.input_digest.ok_or(AppError::Internal)?;
+        let bytes = self
+            .store
+            .input(current.tenant_id, &digest)
+            .await?
+            .ok_or(AppError::Internal)?;
+        if Sha256::digest(&bytes).as_slice() != digest.as_slice() {
+            return Err(AppError::Internal);
+        }
+        Ok(StoredInput { bytes, digest })
+    }
+
     /// Replaces a schedule with a new revision. The next time is the first one after the update; the
     /// updater becomes the authority of the schedule.
     ///
@@ -1755,7 +1843,7 @@ where
         &self,
         principal: &Principal,
         id: ScheduleId,
-        write: ScheduleWrite,
+        write: ScheduleWrite<impl Into<Option<Value>>>,
         expected_revision: u32,
         ctx: &RequestContext,
     ) -> Result<ScheduleRecord, AppError> {
@@ -1779,9 +1867,21 @@ where
                 current: u64::from(current.revision),
             });
         }
+        let replacement = write.input.into();
+        let source = match &replacement {
+            Some(value) => InputSource::Supplied(value),
+            None => InputSource::Retained(&current),
+        };
         let now = self.clock.now();
         let input = self
-            .check(principal, current.namespace_id, &write, now)
+            .check(
+                principal,
+                current.namespace_id,
+                &write.target,
+                &write.spec,
+                source,
+                now,
+            )
             .await?;
         let state = if write.paused {
             ScheduleState::Paused
@@ -1819,7 +1919,7 @@ where
                 &Revise {
                     record: desired,
                     expected_revision,
-                    input: Some(input),
+                    input: replacement.map(|_| input),
                     request_id: None,
                 },
                 &audit,

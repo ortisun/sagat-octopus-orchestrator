@@ -133,15 +133,26 @@ describe('the canvas', () => {
 describe('adding to the canvas', () => {
   it('has a palette of every kind that adds a node when pressed', async () => {
     const { canvas, user } = await opened();
+    await user.click(screen.getByRole('button', { name: 'Show node palette' }));
     const palette = screen.getByRole('region', { name: 'Palette' });
-    expect(within(palette).getAllByRole('button')).toHaveLength(12);
+    expect(within(palette).getAllByRole('button')).toHaveLength(16);
     await user.click(within(palette).getByRole('button', { name: 'Timer' }));
     await waitFor(() => expect(cards(canvas)).toContain('timer_1'));
     expect(screen.getByRole('heading', { level: 2, name: 'Timer: timer_1' })).toBeInTheDocument();
   });
 
+  it('filters the node palette by label or description', async () => {
+    const { user } = await opened();
+    await user.click(screen.getByRole('button', { name: 'Show node palette' }));
+    const palette = screen.getByRole('region', { name: 'Palette' });
+    await user.type(within(palette).getByRole('searchbox', { name: 'Find a node kind' }), 'approval');
+    expect(within(palette).getByRole('button', { name: 'Approval' })).toBeInTheDocument();
+    expect(within(palette).queryByRole('button', { name: 'Timer' })).not.toBeInTheDocument();
+  });
+
   it('lets the kinds be dragged, and a drop on the canvas adds the node where it was dropped', async () => {
-    const { canvas } = await opened();
+    const { canvas, user } = await opened();
+    await user.click(screen.getByRole('button', { name: 'Show node palette' }));
     const palette = screen.getByRole('region', { name: 'Palette' });
     expect(within(palette).getByRole('button', { name: 'Timer' })).toHaveAttribute('draggable', 'true');
     const data: Record<string, string> = {};
@@ -178,6 +189,26 @@ describe('adding to the canvas', () => {
 });
 
 describe('views and layout', () => {
+  it('lets the author give the canvas more room by collapsing the palette and inspector', async () => {
+    const { user } = await opened();
+    expect(screen.queryByRole('region', { name: 'Palette' })).not.toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Inspector' })).toBeInTheDocument();
+
+    const palette = screen.getByRole('button', { name: 'Show node palette' });
+    const inspector = screen.getByRole('button', { name: 'Hide inspector' });
+    expect(palette).toHaveAttribute('aria-expanded', 'false');
+    expect(inspector).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(palette);
+    expect(screen.getByRole('region', { name: 'Palette' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hide node palette' }));
+    await user.click(inspector);
+    expect(screen.queryByRole('region', { name: 'Palette' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: 'Inspector' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show node palette' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Show inspector' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('toggles between the canvas and the list, and opens the next time as it was left', async () => {
     const first = await opened();
     expect(screen.getByRole('button', { name: 'Canvas' })).toHaveAttribute('aria-pressed', 'true');
@@ -202,6 +233,7 @@ describe('views and layout', () => {
   it('turns the layout around and remembers it', async () => {
     const { canvas, user } = await opened();
     expect(card(canvas, 'check').querySelector('.wf-card')).toHaveAttribute('data-direction', 'LR');
+    expect(card(canvas, 'check').querySelector('[data-node-kind="branch"]')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Layout direction: left to right/ }));
     expect(card(canvas, 'check').querySelector('.wf-card')).toHaveAttribute('data-direction', 'TB');
     expect(screen.getByRole('button', { name: /Layout direction: top to bottom/ })).toBeInTheDocument();

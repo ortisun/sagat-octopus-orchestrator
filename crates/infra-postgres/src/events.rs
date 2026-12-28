@@ -491,9 +491,9 @@ pub(crate) async fn admit_within(
         "INSERT INTO inbox_events \
          (tenant_id, namespace_id, source, event_id, event_type, correlation_key, subject, \
           occurred_at, payload, payload_digest, received_at, expires_at, next_attempt_at, \
-          trace_id, trace_parent_span) \
+          trace_id, trace_parent_span, publisher) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, clock_timestamp(), \
-                 clock_timestamp() + make_interval(secs => $11), clock_timestamp(), $12, $13) \
+                 clock_timestamp() + make_interval(secs => $11), clock_timestamp(), $12, $13, $14) \
          ON CONFLICT (tenant_id, namespace_id, source, event_id) DO NOTHING",
     )
     .bind(event.tenant_id.as_uuid())
@@ -515,6 +515,7 @@ pub(crate) async fn admit_within(
     .bind(event.dedupe_ttl.as_secs_f64())
     .bind(event.trace.as_ref().map(|t| t.trace_id.as_str()))
     .bind(event.trace.as_ref().and_then(|t| t.parent_span.as_deref()))
+    .bind(event.publisher.as_deref())
     .execute(&mut *tx)
     .await
     .map_err(store_error)?
@@ -573,14 +574,16 @@ async fn lock_source(
 }
 
 /// What the inbox already says about this event's key: a retry (same content) or a reuse of the id.
+/// API publishers share the visible source `api`; another publisher's collision is always answered
+/// as a duplicate, without comparing its data with the stored digest (Task 016-068, Gap 016-003).
 async fn remembered(
     conn: &mut sqlx::PgConnection,
     event: &NewEvent,
 ) -> Result<Option<Admission>, StoreError> {
     let key = &event.envelope.key;
-    let existing: Option<Vec<u8>> = sqlx::query(
-        "SELECT payload_digest FROM inbox_events \
-         WHERE tenant_id = $1 AND namespace_id = $2 AND source = $3 AND event_id = $4",
+    let existing: Option<(Vec<u8>, Option<String>)> = sqlx::query(
+        "SELECT payload_digest, publisher FROM inbox_events \
+          WHERE tenant_id = $1 AND namespace_id = $2 AND source = $3 AND event_id = $4",
     )
     .bind(event.tenant_id.as_uuid())
     .bind(event.namespace_id.as_uuid())
@@ -589,9 +592,19 @@ async fn remembered(
     .fetch_optional(conn)
     .await
     .map_err(store_error)?
-    .map(|row| row.try_get("payload_digest").map_err(store_error))
+    .map(|row| {
+        Ok((
+            row.try_get("payload_digest").map_err(store_error)?,
+            row.try_get("publisher").map_err(store_error)?,
+        ))
+    })
     .transpose()?;
-    Ok(existing.map(|digest| {
+    Ok(existing.map(|(digest, publisher)| {
+        if event.publisher.is_some() && publisher.as_deref() != event.publisher.as_deref() {
+            // Missing publisher evidence is treated like another publisher too: fail closed rather
+            // than comparing a request with data whose owner cannot be established.
+            return Admission::Duplicate;
+        }
         if digest == event.digest {
             Admission::Duplicate
         } else {

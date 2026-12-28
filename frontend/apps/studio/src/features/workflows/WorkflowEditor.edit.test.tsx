@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { mountEditor, putsOf, settle } from '../../../test/workflowsHarness';
 
 const row = (id: string) => screen.getByTestId(`row-${id}`);
@@ -62,8 +62,8 @@ describe('opening a draft', () => {
     await waitFor(() => expect(putsOf(platform)).toHaveLength(1));
     expect(putsOf(platform)[0]?.body.ir['nodes']).toEqual([
       { id: 'done', type: 'end' },
-      { id: 'timer_1', type: 'timer', durationMs: 60_000 },
       { type: 'end', note: 'no id' },
+      { id: 'timer_1', type: 'timer', durationMs: 60_000 },
     ]);
   });
 });
@@ -73,7 +73,7 @@ describe('adding nodes', () => {
     const { user } = await opened();
     await user.keyboard('{Alt>}n{/Alt}');
     const dialog = await screen.findByRole('dialog', { name: 'Add a node' });
-    expect(within(dialog).getAllByRole('button')).toHaveLength(13);
+    expect(within(dialog).getAllByRole('button')).toHaveLength(17);
     await user.click(within(dialog).getByRole('button', { name: 'Timer' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add a node' })).not.toBeInTheDocument());
     expect(row('timer_1')).toBeInTheDocument();
@@ -84,10 +84,18 @@ describe('adding nodes', () => {
   it('clears what it said about a change once that is no longer news, and not before', async () => {
     const { user } = await opened({ timings: { validateMs: 15, autosaveMs: 60_000, noticeMs: 250 } });
     await user.keyboard('{Alt>}n{/Alt}');
-    await user.click(within(await screen.findByRole('dialog', { name: 'Add a node' })).getByRole('button', { name: 'Timer' }));
-    const notice = screen.getByTestId('edit-notice');
-    await waitFor(() => expect(notice).toHaveTextContent('Added Timer "timer_1"'));
-    await waitFor(() => expect(notice).toHaveTextContent(/^$/), { timeout: 2000 });
+    const add = within(await screen.findByRole('dialog', { name: 'Add a node' })).getByRole('button', { name: 'Timer' });
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(add);
+      const notice = screen.getByTestId('edit-notice');
+      await act(() => vi.advanceTimersByTimeAsync(249));
+      expect(notice).toHaveTextContent('Added Timer "timer_1"');
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(notice).toHaveTextContent(/^$/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('adds a node after the selected one, in its first free way out', async () => {

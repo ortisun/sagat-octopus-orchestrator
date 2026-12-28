@@ -12,6 +12,7 @@ pub mod ingest;
 pub mod kafka;
 pub mod nats;
 pub mod publish;
+mod relay;
 pub mod sqs;
 pub mod supervisor;
 pub mod webhook;

@@ -12,6 +12,7 @@ mod support;
 #[path = "../../contract/sdk-conformance/harness.rs"]
 mod harness;
 
+mod shared_saga;
 mod us01;
 mod us02;
 mod us03;

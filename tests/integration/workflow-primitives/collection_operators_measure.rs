@@ -1,6 +1,6 @@
 //! T042-9 (NFR-042-001, SC-042-008): what a chain adds to scope entry, measured, not asserted. Ignored by default; run
 //! with `cargo test -p sagat-tests --test integration_workflow_primitives -- --ignored collection_operators_measure
-//! --nocapture` and copy the printed lines into `specs/042-stream-operators/validation-report.md` with the machine.
+//! --nocapture` and copy the printed lines into `docs/specs/042-stream-operators/validation-report.md` with the machine.
 //!
 //! Three entries, each timed over `ROUNDS` runs: a `forEach` of 1,000 small elements without a chain, the same with
 //! eight stages, and the worst case at the ceilings (eight `map` stages over a blob of sixteen 256 KiB elements, each

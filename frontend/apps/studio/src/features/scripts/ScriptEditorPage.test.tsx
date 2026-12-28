@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -200,9 +200,11 @@ describe('ScriptEditorPage: the schemas', () => {
     const { server, user } = await openEditor(DEVELOPER, { script: aScript({ outputSchema: { type: 'string' } as never }) });
     await user.click(await screen.findByRole('tab', { name: 'Input and output schemas' }));
     const input = screen.getByRole('textbox', { name: 'Input schema (JSON)' });
-    await user.click(input);
-    await user.paste('{"type":"object"}');
-    await user.clear(screen.getByRole('textbox', { name: 'Output schema (JSON)' }));
+    const output = screen.getByRole('textbox', { name: 'Output schema (JSON)' });
+    // Dispatch both changes in one turn so the autosave timer cannot fire between them.
+    fireEvent.change(input, { target: { value: '{"type":"object"}' } });
+    fireEvent.change(output, { target: { value: '' } });
+    expect(patchesOf(server)).toHaveLength(0);
     await waitFor(() => expect(patchesOf(server)).toHaveLength(1));
     expect(patchesOf(server)[0]).toEqual({ revision: 1, inputSchema: { type: 'object' }, outputSchema: null });
   });

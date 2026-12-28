@@ -1,0 +1,258 @@
+{
+  "name": "scoped-retry",
+  "description": "A failed compensation needs the correct iteration and a current version. Lose the accepted response and check that only one new attempt is scheduled. The worker stops before the decision to keep the new task pending.",
+  "server": {
+    "iterationConcurrency": 4
+  },
+  "scopeEvidence": "ordered",
+  "workflows": {
+    "stuck": {
+      "apiVersion": "sagat-octopus-orchestrator.io/v1",
+      "name": "collection-compensation-stuck",
+      "bodies": {
+        "unit": {
+          "program": [
+            {
+              "op": "step",
+              "id": "reserve",
+              "activity": "coll.reserve",
+              "options": {
+                "compensateWith": "coll.release-broken",
+                "compensationRetry": {
+                  "maxAttempts": 1
+                }
+              }
+            },
+            {
+              "op": "step",
+              "id": "ship",
+              "activity": "coll.ship"
+            },
+            {
+              "op": "return",
+              "id": "returned",
+              "result": "steps.ship.output"
+            }
+          ]
+        }
+      },
+      "program": [
+        {
+          "op": "map",
+          "id": "lines",
+          "items": "input.items",
+          "body": "unit",
+          "result": "item.label",
+          "maxItems": 4,
+          "maxConcurrency": 1
+        },
+        {
+          "op": "end",
+          "id": "done",
+          "options": {
+            "outputExpr": "steps.lines.output"
+          }
+        }
+      ]
+    }
+  },
+  "workers": {
+    "w1": {
+      "workerName": "collection-compensation",
+      "protocolVersion": "1.5",
+      "transport": "poll",
+      "maxInflight": 1,
+      "autostart": false,
+      "activities": {
+        "coll.reserve": {
+          "behavior": {
+            "returns": {
+              "reservation": "r"
+            }
+          }
+        },
+        "coll.ship": {
+          "behavior": {
+            "fails": {
+              "code": "NO_STOCK",
+              "message": "nothing to ship",
+              "retryable": false
+            }
+          }
+        },
+        "coll.release-broken": {
+          "as": "compensation",
+          "behavior": {
+            "fails": {
+              "code": "PROVIDER_DOWN",
+              "message": "cannot release",
+              "retryable": false
+            }
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "id": "start-worker",
+      "op": "startWorker",
+      "worker": "w1"
+    },
+    {
+      "id": "stuck",
+      "op": "start",
+      "workflow": "stuck",
+      "input": {
+        "items": [
+          {
+            "label": "a"
+          },
+          {
+            "label": "b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "stuck-review",
+      "op": "awaitJournal",
+      "run": "stuck",
+      "eventType": "step.needs_review",
+      "timeoutMs": 60000
+    },
+    {
+      "id": "stop-worker",
+      "op": "stopWorker",
+      "worker": "w1"
+    },
+    {
+      "id": "stuck-state",
+      "op": "get",
+      "run": "stuck"
+    },
+    {
+      "id": "no-path",
+      "op": "operate",
+      "run": "stuck",
+      "action": "RETRY_COMPENSATION",
+      "stepId": "reserve~c",
+      "reason": "the reservation provider has recovered"
+    },
+    {
+      "id": "other-iteration",
+      "op": "operate",
+      "run": "stuck",
+      "action": "RETRY_COMPENSATION",
+      "stepId": "reserve~c",
+      "reason": "the reservation provider has recovered",
+      "instancePath": [
+        {
+          "scopeNodeId": "lines",
+          "iterationIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "stale-version",
+      "op": "operate",
+      "run": "stuck",
+      "action": "RETRY_COMPENSATION",
+      "stepId": "reserve~c",
+      "reason": "the reservation provider has recovered",
+      "instancePath": [
+        {
+          "scopeNodeId": "lines",
+          "iterationIndex": 0
+        }
+      ],
+      "expectedRunVersion": 0
+    },
+    {
+      "id": "retry",
+      "op": "operate",
+      "run": "stuck",
+      "action": "RETRY_COMPENSATION",
+      "stepId": "reserve~c",
+      "reason": "the reservation provider has recovered",
+      "instancePath": [
+        {
+          "scopeNodeId": "lines",
+          "iterationIndex": 0
+        }
+      ]
+    },
+    {
+      "id": "invalid-index",
+      "op": "operate",
+      "run": "stuck",
+      "action": "RETRY_COMPENSATION",
+      "stepId": "reserve~c",
+      "reason": "the reservation provider has recovered",
+      "instancePath": [
+        {
+          "scopeNodeId": "lines",
+          "iterationIndex": 10000
+        }
+      ]
+    },
+    {
+      "id": "invalid-run-scope",
+      "op": "operate",
+      "run": "stuck",
+      "action": "PAUSE",
+      "reason": "the reservation provider has recovered",
+      "instancePath": [
+        {
+          "scopeNodeId": "lines",
+          "iterationIndex": 0
+        }
+      ]
+    },
+    {
+      "id": "viewer-denied",
+      "op": "operate",
+      "run": "stuck",
+      "action": "RETRY_COMPENSATION",
+      "stepId": "reserve~c",
+      "reason": "the reservation provider has recovered",
+      "instancePath": [
+        {
+          "scopeNodeId": "lines",
+          "iterationIndex": 0
+        }
+      ],
+      "token": "viewer"
+    },
+    {
+      "id": "other-tenant",
+      "op": "operate",
+      "run": "stuck",
+      "action": "RETRY_COMPENSATION",
+      "stepId": "reserve~c",
+      "reason": "the reservation provider has recovered",
+      "instancePath": [
+        {
+          "scopeNodeId": "lines",
+          "iterationIndex": 0
+        }
+      ],
+      "token": "other"
+    },
+    {
+      "id": "stuck-journal",
+      "op": "events",
+      "run": "stuck"
+    }
+  ],
+  "faults": [
+    {
+      "channel": "http",
+      "match": "POST /runs/",
+      "action": "dropResponse",
+      "after": 3,
+      "times": 1
+    }
+  ],
+  "reviewEvidence": true
+}

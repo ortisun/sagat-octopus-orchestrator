@@ -8,7 +8,7 @@ The scheduler's work is split in 64 shards held by the {{ .Values.engine.replica
 
   kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "sagat.fullname" . }}-engine | grep -i "scheduler shards"
 
-Migrations are not run by this chart. Before an upgrade, run them as the database owner (see docs/runbooks/scaling.md#upgrade).
+Before an upgrade, complete the separate infra/helm-migrate release as the database owner (docs/runbooks/scaling.md#upgrade).
 {{- if eq (include "sagat.autoHandover.enabled" .) "true" }}
 
 The automatic handover of the cron triggers runs as the Job {{ include "sagat.autoHandover.jobName" . }} with the role
@@ -17,6 +17,7 @@ after the handover set schedules.autoHandover.enabled: false, retire the role an
 {{ (include "sagat.autoHandover.values" . | fromJson).databaseSecret }}. Watch it with:
 
   kubectl -n {{ .Release.Namespace }} logs job/{{ include "sagat.autoHandover.jobName" . }}
+  kubectl -n {{ .Release.Namespace }} wait --for=condition=complete job/{{ include "sagat.autoHandover.jobName" . }} --timeout={{ add (int (include "sagat.autoHandover.values" . | fromJson).waitSeconds) 360 }}s
 {{- else }}
 
 The automatic handover of the cron triggers is off: hand them over with schedule-trigger-handover --apply (docs/runbooks/schedules.md, 6.2).

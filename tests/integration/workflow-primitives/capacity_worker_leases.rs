@@ -415,6 +415,7 @@ async fn window(n: &NativeFixture, part: CapacityWindow, limit: u32) -> Vec<RunI
             100,
             "capacity-window",
             part,
+            &[],
         )
         .await
         .expect("candidate window")
@@ -714,4 +715,56 @@ async fn seed_scoped_binding(f: &super::super::scoped_worker::Fixture) -> (Uuid,
     .execute(&mut *owner).await.expect("chain capacity binding fixture");
     owner.commit().await.expect("owner fixture commits");
     (group, member)
+}
+
+#[test]
+fn the_ineligible_sample_is_walked_after_the_bound() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime");
+    let (telemetry, recorder) = sagat_telemetry::Metrics::detached(Duration::from_secs(60));
+    metrics::with_local_recorder(&recorder, || {
+        runtime.block_on(crate::support::bounded::within(
+            "capacity sample after two bounded scans",
+            crate::support::bounded::LIFECYCLE_LIMIT,
+            async {
+                let mut n = guarded_fixture().await;
+                n.f.w.workers = default_workers(&n)
+                    .with_child_root_capacity_guard()
+                    .with_poll_bound(8);
+                let (peer, _) = join_peer(&n).await;
+                let (workflow, _) = n.f.w.publish(chain("capacity-tail")).await;
+                for _ in 0..17 {
+                    n.f.w.start(workflow, &serde_json::json!({})).await;
+                }
+                let eligible = window(&n, CapacityWindow::Eligible, 20).await;
+                assert_eq!(eligible.len(), 18);
+                assert_eq!(window(&n, CapacityWindow::Ineligible, 4).await, vec![peer]);
+                let session = n.f.w.session(&["capacity.work", "act.a"]).await;
+                let mut held = n.f.w.db.pool.begin().await.expect("hold eligible runs");
+                for run in eligible {
+                    sqlx::query("SELECT id FROM runs WHERE id=$1 FOR UPDATE")
+                        .bind(run.as_uuid())
+                        .fetch_one(&mut *held)
+                        .await
+                        .expect("lock eligible run");
+                }
+                assert!(n.f.w.poll(&session, 5).await.is_empty());
+                let metrics = telemetry.render();
+                let probes = metrics
+                    .lines()
+                    .find(|line| {
+                        line.starts_with("worker_claim_candidates_total{")
+                            && line.contains("stage=\"probed\"")
+                    })
+                    .expect("probe count");
+                assert!(
+                    probes.ends_with(" 17"),
+                    "two sets of eight and the refused peer: {probes}"
+                );
+                held.rollback().await.expect("release");
+            },
+        ))
+    });
 }

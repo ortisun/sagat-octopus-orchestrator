@@ -132,7 +132,7 @@ fn every_failure_code_is_in_the_sdk_error_catalog_with_the_retry_flag_of_the_tab
 
 #[test]
 fn every_refusal_reason_is_written_in_the_openapi_error_schema() {
-    let path = repository_root().join("specs/001-platform-foundation/contracts/openapi.yaml");
+    let path = repository_root().join("contracts/openapi.yaml");
     let openapi: Value = serde_saphyr::from_str(&read_text(&path)).expect("OpenAPI is YAML");
     let error = serde_json::to_string(&openapi["components"]["schemas"]["Error"]).expect("JSON");
 

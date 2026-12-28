@@ -1,3 +1,4 @@
+import { isObject } from '../../model/ir';
 import type { DefinitionProblem, Validation } from '../../api/types';
 
 export interface ProblemView {
@@ -19,17 +20,23 @@ const NODE_POINTER = /^\/nodes\/(\d{1,6})(?:\/|$)/;
 
 /** The node a problem is about: the one the platform names, else the one at `/nodes/N` of the document that was checked. */
 export function resolveNodeId(problem: Pick<DefinitionProblem, 'nodeId' | 'path'>, nodeIds: readonly (string | undefined)[]): string | undefined {
-  if (typeof problem.nodeId === 'string' && problem.nodeId !== '') return problem.nodeId;
+  // The root canvas must never select a namesake from inside a body. The panel keeps the full path.
+  if (typeof problem.path === 'string' && problem.path.startsWith('/bodies/')) return undefined;
   const match = typeof problem.path === 'string' ? NODE_POINTER.exec(problem.path) : null;
+  if (match?.[1] !== undefined && nodeIds[Number(match[1])] === undefined) return undefined;
+  if (typeof problem.nodeId === 'string' && problem.nodeId !== '') return problem.nodeId;
   return match?.[1] === undefined ? undefined : nodeIds[Number(match[1])];
 }
 
 /** The ids of the nodes of a document in the order it holds them: what a `/nodes/N` pointer counts. */
 export function nodeIdsOf(wire: Record<string, unknown>): (string | undefined)[] {
   const nodes = Array.isArray(wire['nodes']) ? (wire['nodes'] as unknown[]) : [];
-  return nodes.map((n) =>
-    typeof n === 'object' && n !== null && typeof (n as Record<string, unknown>)['id'] === 'string' ? ((n as Record<string, unknown>)['id'] as string) : undefined,
-  );
+  const seen = new Set<string>();
+  return nodes.map(n => {
+    if (!isObject(n) || typeof n['id'] !== 'string' || typeof n['type'] !== 'string' || seen.has(n['id'])) return undefined;
+    seen.add(n['id']);
+    return n['id'];
+  });
 }
 
 export function viewOf(result: Validation, nodeIds: readonly (string | undefined)[]): ValidationView {
@@ -58,4 +65,15 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 /** "2 problems · 1 warning · 3 pieces of advice" */
 export function summaryLine(problems: number, warnings: number, advice: number): string {
   return [plural(problems, 'problem', 'problems'), plural(warnings, 'warning', 'warnings'), plural(advice, 'piece of advice', 'pieces of advice')].join(' · ');
+}
+
+/** The validation panel keeps the full report. Only nodes on the open canvas get a link. */
+export function inBody(view: ValidationView, name: string, ids: readonly (string | undefined)[]): ValidationView {
+  const prefix = '/bodies/' + name.replaceAll('~', '~0').replaceAll('/', '~1');
+  const locate = (p: ProblemView): ProblemView => {
+    const path = p.path?.startsWith(prefix + '/') ? p.path.slice(prefix.length) : '';
+    const match = NODE_POINTER.exec(path);
+    return { ...p, nodeId: match?.[1] === undefined ? undefined : ids[Number(match[1])] };
+  };
+  return { ...view, problems: view.problems.map(locate), warnings: view.warnings.map(locate) };
 }

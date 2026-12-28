@@ -36,7 +36,12 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 
 /** Joins path segments, each percent-encoded, so an id from the URL can never change the path. */
 export function path(strings: TemplateStringsArray, ...values: (string | number)[]): string {
-  return strings.reduce((out, text, i) => out + text + (i < values.length ? encodeURIComponent(String(values[i])) : ''), '');
+  return strings.reduce((out, text, i) => {
+    if (i === values.length) return out + text;
+    const segment = String(values[i]);
+    if (segment === '.' || segment === '..') throw new Error('Invalid path segment');
+    return out + text + encodeURIComponent(segment);
+  }, '');
 }
 
 /**

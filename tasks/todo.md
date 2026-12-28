@@ -1,121 +1,178 @@
-# Completion work
+# Fila de entregas da 1.0
 
-- [x] Reconcile stale gap records with integrated implementation and test evidence.
-- [x] T001-036: Generate a distinct server request id; return it on success and errors, correlate logs, update OpenAPI and verify repeated inbound trace ids do not reuse it.
-- [x] T001-037: Add optional idempotency keys to workspace/namespace creation; prove replay, mismatched payload, concurrency, audit atomicity and tenant isolation.
-- [x] T010-037: Supervise all critical engine loops; prove unexpected exit/panic stops service and requested shutdown stays clean.
-- [x] T010-038: Execute complete product Helm deployment and KEDA scale/recovery in a disposable cluster, record reproducible evidence.
-- [x] Classify remaining requirements from the independent architectural audit and implement the approved V1 slices.
-- [x] Run integrated gates and independent consequential-change review; see the recorded results below. Final PR CI remains the merge gate.
-- [x] Prepare release integration with the verified completion changes in [PR #22](https://github.com/ortisun/sagat-octopus-orchestrator/pull/22), targeting `develop`; readiness follows final CI.
+[Programa e critérios de saída](plan.md) · [Casos, fontes e provas esperadas](reviews/2026-12-27-competitive-parity/matriz.html) · [Roteiro](../docs/project/roadmap.md)
 
-## Remaining written requirements (independent architectural audit)
+## Primeiro ciclo de integração para 0.3
 
-The checklist below tracks the additional review findings and their completion evidence.
-Accepted limits (offline dependency catalog, no physical exactly-once, destructive retention
-without a policy) are not silently expanded or reclassified as implemented.
+Executar os itens 1 e 2 antes de fechar o candidato. Em paralelo, preparar 3 e 4. Só iniciar 5 com o conjunto integrado. As caixas registram trabalho de integração. A evidência de paridade pertence ao commit que será distribuído.
 
-- [x] FR-002-008: lease/tenant-scoped blob references, server inputs/results and five-SDK conformance; carefully port the existing draft without breaking protocol 1.2.
-- [x] FR-009-006: exact storage/log-byte, retention-ceiling and event-rate admission quotas with concurrent/crash tests; final activation migration passed enabled-by-default durable/security/script suites (176/95/54) and independent review.
-- [x] FR-010-002: per-activity concurrency quotas with fair retry and tenant isolation.
-- [x] FR-004-004: OIDC/mTLS webhook authentication profiles with replay/SSRF/failure tests.
-- [x] FR-004-005: durable outgoing NATS/Kafka/SQS deliveries with stable idempotency keys, ACK ambiguity and DLQ/redrive tests.
-- [x] NFR-006-OBS: real opt-in OTel integration for all five SDKs, redacted failures, trace propagation and unavailable-exporter tests.
-- [x] FR-006-008: reproducible package artifacts and install smoke tests; registry publication remains conditional on namespace and credentials (MIT selected by owner).
-- [x] FR-007-002: schema-aware workflow input/output editing.
-- [x] FR-007-005: authorized, audited `structure-only-v1` payload inspection through REST and Studio; real PostgreSQL/gRPC/blob E2E 2/2 and keyboard Chromium journey 1/1 passed. All values and keys remain hidden.
-- [x] FR-005-003: isolated Go and Java build/runtime runners with signed artifacts and conformance/fault tests.
-- [ ] SC-008-001 / SC-012-001: record real human evaluation under `docs/validation/human-acceptance.md` (N = 10 set by the owner on 2026-10-16: at most 9 counted interactions); never substitute an automated timing claim. Same criterion pair as the entry under "Completion follow-up"; both close on one shared evidence index.
-- [x] Owner selected MIT; apply it to the repository and distributable SDK packages.
-- [x] Record the owner's explicit ratification of constitution v1.0.0 on 2026-10-11.
+1. [x] **Agendas, 018.** Integrar a correção de preservação de entrada e verificar as edições concorrentes no banco, nos seis SDKs e no navegador. O [relatório local](reviews/2026-12-27-competitive-parity/first-cycle.md) identifica o código incorporado e os testes. Repetir no candidato de release.
+2. [ ] **Isolamento, 016 e 029.** Conferir as correções das solicitações 292, 304 e 312 na árvore candidata. Executar com cliente antigo, usuário sem acesso e dois tenants. Comparar a resposta e a auditoria para referências externas e ausentes. Conferir o bloqueio de exposição de dados e as restrições de destinos dos conectores. Rever os avisos de dependências e a [lista de segurança](../docs/project/roadmap.md).
+3. [ ] **Migração e recuperação, 01.1.** Confrontar versão e checksum das migrações locais com o inventário autorizado de cada destino. Bloquear conflitos de versões aplicadas. Reconciliar as numerações de 022 e 041 antes de incluir esses ramos. Restaurar uma cópia isolada de cada perfil suportado e cronometrar a retomada. Uma simulação local não comprova recuperação remota.
+4. [ ] **Versões e contrato.** Na branch de release, alinhar o workspace, `sdks/rust/Cargo.toml` e `contracts/events.asyncapi.yaml` à versão decidida para o corte. Executar os controles de versão, protocolo, migrações e notas abaixo. Medir o orçamento de 043 no executor da integração contínua. Revalidar chaves desligadas e compatibilidade 0.2.x.
+5. [ ] **Candidato.** Executar a lista completa na árvore integrada, inclusive como `sagat_app`. Registrar cada falha pelo teste e pela causa. Reexecutar o conjunto após corrigir. Vincular os artefatos à revisão testada. Submeter a decisão de corte ao proprietário.
 
-## Latest verification checkpoints
+### Aceite da correção de agendas
 
-- `ee2063a`: output blobs, bounded poll serialization and exact activity admission; per-feature task files contain real PostgreSQL/gRPC evidence.
-- `4aeb618`: Go/Java artifact-v3 runners; native AMD64 and ARM64 CI jobs passed on run 38200759888. Full native fault checks are now included in both jobs.
-- `64f1532`: schema viewer mutation regression and Clippy assertion corrected; full Studio unit suite subsequently passed 1035/1035.
-- Working webhook profiles: real PostgreSQL ingress 26/26, migration suite 5/5, HTTP contract 2/2, HTTP unit/real OIDC suite 8/8 and scoped Clippy pass; independent review subsequently closed as recorded below.
+1. Criar uma agenda com entrada não vazia em ambiente descartável. Alterar apenas o intervalo de um para dois minutos pelo Studio. Conferir que a requisição inclui `action.keepInput` igual a `true` e a revisão aberta em `expectedRevision`, sem `action.input`. Verificar o valor recebido pelo próximo worker sem enviá-lo ao editor.
+2. Resolver o conflito no [guia](../docs/runbooks/schedules.md) mantendo a leitura comum limitada a `action.hasInput`. Ela não deve retornar a entrada nem seu resumo criptográfico. Documentar a atualização da API antes do Studio. Se uma API antiga recusar a preservação, impedir nova tentativa com objeto vazio.
+3. Manter no [teste Go](../sdks/go/client/operations_test.go) a verificação de ausência do resumo e os dois testes de preservação da outra branch. Conferir que criar com `keepInput` é inválido e que a serialização de uma edição mantém a escolha explícita.
+4. Limpar a entrada deliberadamente com `{}`. Recusar revisão obsoleta, preservação com destino incompatível e requisição que pede para preservar e substituir ao mesmo tempo. Uma recusa deve manter a revisão anterior intacta.
 
-- Native CI run 38201472580: all five Go/Java production and resource tests passed on both AMD64 and ARM64.
-- Working integrated server: all workspace targets compile; generated Studio OpenAPI types and typecheck pass; HTTP shutdown fault suite 9/9 and real TLS/OIDC suite 8/8 pass.
-- Activity concurrency: deterministic ABBA/fence regressions 5/5 and existing concurrency suite 12/12 pass, including capped-backlog candidate starvation.
-- Outbound brokers: five real broker/fault/boundary/rollback tests pass; final read-only review found no outstanding blocker.
-- Human acceptance protocol and blank results are in `docs/validation/`; no human outcome is claimed.
+Na branch que contém a correção de agendas, com as seis ferramentas de SDK instaladas, executar da raiz do repositório.
 
-- Webhook security review closed: admission rechecks the endpoint under lock after verification; pause/replace/delete races 3/3 and full ingress 29/29 pass, with scoped Clippy.
+```sh
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --locked -p sagat-tests --test integration_schedules_bulk_operations
+SAGAT_SDK_SCENARIO=schedules-keep-input cargo test --locked -p sagat-tests --test sdk_conformance -- --ignored --nocapture
+```
 
-- SDK blob/input completion: real five-language round trip and early-response refusal pass; all package clean-consumer checks pass. Mixed protocol 1.2/1.3 admission tests pass 3/3 and rollback tests 2/2.
+Conferir a preparação em cada integração. Usar diretório de compilação privado para a verificação completa do candidato.
 
-- Latest Studio integration: 1,045 unit tests, lint, typecheck and production build passed; generated OpenAPI types and reference documentation refreshed.
-- Durable quota lock measurement: 2,000 committed operations across hot single-tenant and two-tenant cases, exact byte accounting; report `tests/performance/reports/durable-quotas.md`.
+```sh
+python3 scripts/check-migration-order.py --base origin/develop
+python3 scripts/check-upgrade-boundary.py
+python3 scripts/check-offered-minor.py
+python3 scripts/check-release-notes.py
+bash scripts/release-version.sh --release
+bash scripts/verify.sh --all --runtime-role
+```
 
-- Final five-SDK verification: 18 common scenarios × five languages (90 executions), E2E 6/6 and injected-fault suite 9/9 pass, including protocol 1.3 and older-minor compatibility.
-- SDK distribution CI [38210316160](https://github.com/ortisun/sagat-octopus-orchestrator/actions/runs/38210316160) passes after the Go telemetry-test formatting correction.
+## Pacotes por frente
 
-- Completion regressions: Go/C# formatting and C# span-finalization test ordering corrected; saga query-plan fixture now supplies protocol minor 1.3 (74/74 integration tests pass). New REST blob/payload scenarios and genuine leased-script provenance pass all three contract targets (2/1/1).
-- Studio initial run viewport now accounts for the visible canvas area; 3 geometry tests and unchanged light/dark/forced-color browser assertions pass. Linux CI [38211400544](https://github.com/ortisun/sagat-octopus-orchestrator/actions/runs/38211400544) passes the full Studio job, native AMD64/ARM64 runners, compose smoke and scale/recovery checks.
-- Local fresh-container resource profile is recorded in `docs/test-strategy.md`; two test threads avoid unrelated fixture pool exhaustion without reducing concurrency within a test.
+O primeiro número identifica a frente. O segundo ordena as entregas dentro dela. As versões indicam quando iniciar o trabalho correspondente no [programa](plan.md). Uma entrega que atravessa versões permanece aberta até a última prova. Consultar cada código na matriz para obter o comportamento específico e a fonte. Os números de três dígitos remetem ao [índice de especificações](../docs/specs/README.md).
 
-- Workspace validation with the documented local profile exercised 2,224 runnable tests: 2,223 passed and one telemetry fixture failed before correction; 47 opt-in tests/benchmarks were ignored by this command. The fixture stopped its exporter before the required request span closed. After correcting that ordering, the complete affected target passes 26/26 both with two threads and default parallelism, and its focused regression passes 1/1. Production telemetry is unchanged. The earlier unrestricted run and all failure logs are preserved locally; no failing run is reported as an all-green run.
-- Final full-workspace Clippy with warnings denied and formatting pass; the corrected telemetry target also passes scoped Clippy. Five-language opt-in SDK conformance/E2E/fault and native architecture gates run separately in CI; standalone performance benchmarks retain their explicit opt-in profile.
-- Independent consequential review is closed for activated durable byte quotas, runtime recovery, blob deletion claims, retention/provenance and audited structural payload inspection. Remaining human acceptance is the unchecked SC item above; registry publication is outside the owner-selected GitHub Releases channel (see FR-006-008 below).
+### 00 · Regressão contínua
 
-## Completion follow-up — 2026-10-12 (active)
+Responsabilidade de qualidade com cada equipe. Executar desde 0.3, repetir a cada contrato afetado e no candidato final em instalação própria.
 
-The earlier checked entries describe delivered slices, not total product completion.
+- **00.1** Recuperar etapas, filhos, esperas, compensações e tentativas após interrupção. Conferir identificação e deduplicação. · `T03 T09 T10 T11 T12 T20 D02 D05 D06 D07 D11 D51`
+- **00.2** Repetir comandos e leituras concorrentes com suspensão e cancelamento. Conferir histórico, resultado e retomada. · `T17 T18 T19 T21 D43 D44`
+- **00.3** Editar agendas, pausar, sobrepor disparos e recuperar atrasos. Reentregar webhook e mensagens dos brokers. · `T25 T26 T27 W16 W17 W18 D37`
+- **00.4** Publicar e reverter fluxos visuais pela interface e linha de comando. Conferir versões, SDKs, portabilidade e objetos grandes. · `T48 W07 W09 W10 W49 W50 W52 D03 D13 D20 D52`
+- **00.5** Revalidar namespaces, certificados, isolamento e integridade da exportação de auditoria. · `T55 T56 W60 D61 D62`
+- **00.6** Interromper executores locais e remotos. Observar filas, métricas e alertas em PostgreSQL real e na instalação de referência. · `T52 W63 D27 D41 D42 D54 D57 D58 D65`
 
-- [x] Reconcile `docs/traceability.md` against delivered code and named evidence; retain real limitations.
-- [x] T007-054: follow namespace cursors so the menu/selector include tenants with more than 200 namespaces; prove cancellation and no partial success after a later-page failure.
-- [x] T007-055 / G156: configure safe trace links at runtime, preserve copy fallback, validate URLs and trace identifiers, test serving/config/UI behavior.
-- [x] NFR-006-PERF / G125: implement and measure bounded worker task streaming with shared server semantics and five-language conformance, including disconnect/cancellation/backpressure/older-server behavior.
-- [x] FR-006-008: publish verified SDK artifacts through the owner-selected channel, GitHub Releases only (owner decision 2026-10-16, item 12; npm/PyPI/NuGet/Maven publication is not in scope). Evidence 2026-11-01: release [v0.2.0](https://github.com/ortisun/sagat-octopus-orchestrator/releases/tag/v0.2.0) from the `release` workflow run [40268722763](https://github.com/ortisun/sagat-octopus-orchestrator/actions/runs/40268722763) carries the five SDK packages, three CLI archives and `SHA256SUMS`; all 14 downloaded assets match `sha256sum -c SHA256SUMS`; the SLSA v1 provenance attestation for `SHA256SUMS` names `.github/workflows/release.yml` at `refs/tags/v0.2.0`; the downloaded wheel and npm tarball install into clean consumers and report `0.2.0`. The Rust SDK (034) postdates v0.2.0 and ships with the next tagged release.
-- [ ] SC-008-001 / SC-012-001: record genuine human usability evaluation under the existing protocol; no simulated human acceptance.
-- [x] Finish the architectural gap audit and add remaining justified slices with acceptance criteria before implementation.
-- [x] Run integrated checks for the resulting changes, review the diff, commit and push with traced Conventional Commits.
-- [x] T008-036 / G181: Operations menu for namespace alerts and audited worker drain/resume, including persistent drains and permission/context boundaries.
+### 01 · Recuperação e operação contínua
 
-- [x] T007-056 / G167: Send signal with explicit confirmation, permissions, payload limits and retry/context safety; nine component tests (including same-subject session replacement) and real browser journey passed.
+Operações e banco de dados. Início em 0.3 com 048 e 053. Sustenta 06, 10, 14 e 15.
 
-Completion verification in progress: UI commits `82b90bc` and `9ce14e1` include the reviewed Operations, signals, trace links and namespace pagination. Architecture gates pass (22 crates and eight checker tests). All five updated SDK package artifacts passed clean-consumer smoke checks; the later SDK receive-regression fixes require final artifact regeneration. Streamed-lease engine-runtime restart/reclaim tests passed 2/2; no OS-process crash is inferred.
+- **01.1** Restaurar dados, arquivo, chaves e configuração com trabalho pendente. Medir perda e tempo até a próxima conclusão. · `T67`
+- **01.2** Perder um nó na região e retomar sem dois escritores. Exercitar o console operacional instalado pelo cliente. · `T64 W66 D70`
+- **01.3** Atualizar servidor, aplicação e esquema sob carga. Reverter na janela suportada e concluir execuções antigas. · `T66 W70 D49`
 
-Protocol 1.4 integration: 19 common scenarios across five SDKs (95 executions), E2E 6/6 and fault suite 9/9 pass. The initial E2E run exposed two stale 1.3 assertions; both were corrected and the complete affected target passed. Dependency repair commit `71695d3` passes Rust/npm advisory gates, CLI 57/57, manifest contracts 3/3 and Studio 1105/1105.
+### 02 · Identidade, permissões e auditoria
 
-Protocol 1.4 completion: source commit `517c657`; five final package clean-consumer checks pass.
-The release poll/stream comparison passed all 30 rows (292.59s), with raw results and clock/counter
-attribution limitations in `tests/performance/reports/sdk-streaming.md`. A real held-subject-cap
-test proves heartbeat/completion and other-tenant progress; independent review is closed.
-The final local checkpoint and corrected fixture evidence are recorded below.
+Segurança e API. Isolamento desde 0.3, federação em 0.9. Usar 013, 015, 029, 040 e 050.
 
-## Integrated checkpoint — 2026-10-13
+- **02.1** Isolar aplicações, organizações e espaços. Propagar identidade e verificar auditoria de operações administrativas. · `T61 W56 D26`
+- **02.2** Emitir, limitar, rotacionar e revogar chaves de serviço. Testar expiração e OIDC. · `T57 W59 D59`
+- **02.3** Provisionar e remover acesso por SAML e SCIM com sessões já abertas. · `T58 T59 W58`
+- **02.4** Aplicar papéis, grupos e permissões por item na API e no SDK web. Recusar acesso após revogação. · `T60 W57 D60 D63`
 
-The full local Rust workspace run completed: 2,253 passed, one observability fixture failed, and
-48 opt-in cases were ignored. This is not reported as an all-green run. The failure was reproduced
-with two test threads and traced to process-wide tracing callsite interest caching during concurrent
-scoped subscriber installation. The test-only correction retains live-server span assertions, adds
-an empty global registry and scopes collector subscriber lifetimes. The complete affected 26-test
-target then passed with both two threads and default parallelism; independent review is closed.
+### 03 · Eventos de execução e prazos
 
-CI exposed namespace-dialog fixture state leaking through persisted localStorage. A one-line setup
-reset reproduced/fixed both failures; all six focused tests and the complete 1,105-test Studio suite
-pass. The subsequent CI Studio job also passed browser journeys and onboarding.
+Motor e protocolo. Início em 0.4 com 045 e 054. Desbloqueia replay, aprovações e chamadas remotas.
 
-`develop` release 0.4.0 was integrated without changing server/SDK/UI implementation; its version,
-chart, OpenAPI and release history are retained. Locked metadata, generated API checks, Helm lint,
-advisory gates, architecture and final full-workspace Clippy with warnings denied pass. All five
-services compile at 0.4.0. The local API/engine readiness checks, runner health, and four real
-Chromium signal/operations/trace journeys pass after updating the local processes. SDK packaging
-and clean consumers also pass in CI on the integrated source. Final Linux CI status is recorded
-in PR #22; the initial failing runs remain visible rather than being relabeled successful.
+- **03.1** Entregar sinal antes da espera, mensagem por tópico e evento legível depois de reiniciar. Arbitrar a corrida com o prazo sob trava. · `T15 D34 D35`
+- **03.2** Distinguir prazos de atividade, progresso, falhas recuperáveis e conclusão assíncrona. Recusar token vencido e resultado de tentativa anterior. · `T04 T05 T06 T07`
+- **03.3** Cobrir término forçado, repetição do fluxo, prazos hierárquicos, cancelamento global e primeira conclusão de um conjunto. · `T22 T24 T75 D24 D33`
+- **03.4** Reaplicar eventos e derivar execução de um ponto do histórico. Preservar a origem. Manter aberta a diferença de retrocesso no mesmo identificador até validar equivalência com o proprietário. · `T23 D45 D46`
 
-Remaining unchecked delivery items are public registry publication and genuine human acceptance.
-The accepted architecture/performance limitations in traceability remain explicit.
+### 04 · Logs e observabilidade
 
-## Release 0.1.0 integration
+Observabilidade e Studio. Começar com 041 em 0.4 e aplicar o isolamento de 02.1.
 
-The owner selected product version 0.1.0 and authorized replacing the old v0.4.0 tag.
-T001-041 records aligned metadata and local package/API/Helm checks. Release PR #25
-contains the dependency conflict resolutions from #3/#4 and awaits final CI before tagging.
-A TypeScript fixture timeout in the prior CI was reproduced with a controlled event-loop
-pause: the wall-clock waiter expired before a later activity timer could complete. The
-test-only waiter now counts runnable polling attempts; the regression and full TypeScript
-suite pass 111/111 on Node 22. Runtime SDK behavior and protocol 1.4 are unchanged.
+- **04.1** Capturar o último lote dos seis SDKs. Acompanhar logs por execução e serviço, excluir e negar leitura cruzada. · `T54 W68`
+- **04.2** Correlacionar traces, métricas e logs, interromper o coletor e disparar alerta sem expor conteúdo sensível. · `T53 W67 W69 D56`
+- **04.3** Investigar uma falha no Studio e exportar o histórico autorizado com paginação consistente. · `T47 T49`
+
+### 05 · Filas, controle de carga e escala
+
+Motor e infraestrutura. Iniciar limites em 0.4 com 022. Usar 019, 036 e 052 depois de medir com 04.
+
+- **05.1** Manter concorrência e taxa por chave, fila, worker e partição sob disputa. Deduplicar admissões simultâneas. · `T31 W13 D28 D29 D30 D32`
+- **05.2** Rotear por nome e grupo. Medir justiça ponderada e atraso sob prioridades, reconfiguração e agrupamento por inatividade. · `T28 T29 T30 W14 W64 D31 D78 D79`
+- **05.3** Comparar despacho imediato com a fila normal. Perder executor dedicado ou remoto e recuperar sem acesso direto do agente ao banco. · `T32 W15 W72`
+- **05.4** Escalar por fila e versão com e sem Kubernetes. Reverter redução excessiva e repetir em implantação sem servidor dedicado. · `T33 T34 W65 D50 D55`
+
+### 06 · Pesquisa, retenção e armazenamento
+
+Persistência. Começar com 020 e 049 em 0.5. Arquivamento depende de 01.1 e criptografia de 015 e 031.
+
+- **06.1** Atualizar atributos tipados, manter metadados privados fora do índice, filtrar, contar e repetir lote interrompido. · `T43 T44 T45 T46`
+- **06.2** Arquivar, consultar e reimportar histórico. Aplicar limites por idade e quantidade. Suspender expurgo se a restauração falhar. · `T50 T51 D22 D23`
+- **06.3** Rotacionar chaves com dados antigos e validar serializadores e armazenamento externo nos SDKs. · `T62 T73 D14 D21`
+- **06.4** Distribuir o banco de sistema e testar falha de uma partição sem perder a fronteira transacional. · `D25`
+
+### 07 · Código, versões e testes
+
+SDKs e ferramentas. Começar com 044 em 0.6. Integrar 019, 028 e 039 após 03. Usar 05.2 para distribuir versões.
+
+- **07.1** Executar funções e fluxos como código fora do plano de controle. Repetir com concorrência determinística, configuração de instância e validação da entrada. · `T01 W08 D01 D08 D09 D12`
+- **07.2** Registrar efeitos locais, mudanças de valor e escopos de cancelamento. Interromper a limpeza e conferir o replay. · `T08 T13 T74`
+- **07.3** Aplicar alterações compatíveis, fixar a versão, distribuir por percentual e reverter. Impedir migração incompatível de execuções antigas. · `T14 T35 T36 T37 D47 D48`
+- **07.4** Rodar a mesma suíte nos seis SDKs com interceptadores, teste isolado, histórico real em integração contínua e relógio virtual. · `T38 T39 T40 T41 T42 D64`
+
+### 08 · Etapas, scripts e dependências
+
+Execução isolada e Studio. Começar com 046 em 0.8. Aplicar 022 e 023 com limites de 05.1.
+
+- **08.1** Editar, testar, publicar e invocar scripts e atividades avulsas. Verificar worker ausente e quotas por linguagem. · `T71 W01 W02 W03`
+- **08.2** Fixar dependências, compartilhar pacotes e invalidar cache ao mudar entrada, versão ou identidade. · `W06 W12 W71`
+- **08.3** Interromper laço ou fluxo sob condição. Diferenciar compensação de tratamento geral e falhar durante o próprio tratamento. · `W73 W74`
+
+### 09 · Dados, recursos e conectores
+
+Integrações e dados. Começar em 0.8 com 021 e 08.1. Expandir com 024, 035, 037-04, 042 e 047.
+
+- **09.1** Versionar variáveis e recursos tipados, restaurar uma versão e renovar OAuth. Indisponibilizar o cofre sem revelar segredos. · `W26 W27 W28 W29 W30 W31`
+- **09.2** Executar consultas SQL, REST e GraphQL com dados tipados. Importar OpenAPI e revogar acesso à rota. · `W04 W05 W20`
+- **09.3** Recuperar ingestão de e-mail, alterações de banco, mensageria e eventos de nuvem. Validar individualmente cada origem listada. · `W19 W21 W22 W23`
+- **09.4** Repetir pré-processamento, retomar cursor e redistribuir partições sob duplicação, preservando ordem por chave. · `W24 W25 D38 D39`
+- **09.5** Rastrear tabelas, objetos e volumes até a execução produtora. Recuperar pipeline interrompido durante gravação. · `W32 W33 W34 W35`
+
+### 10 · Objetos, streams e integração transacional
+
+Persistência e SDKs. Especificar em paralelo com 03. Depende das decisões sobre Embedded e dos limites de recuperação de 01.
+
+- **10.1** Executar a aplicação embutida. Abortar e repetir escrita, checkpoint e admissão SQL na mesma transação PostgreSQL. · `D15 D16 D77`
+- **10.2** Reproduzir a prova transacional por adaptador JavaScript e JVM, inclusive perda de conexão durante o commit. · `D17 D18`
+- **10.3** Recuperar estado por objeto e retomar leitura de stream pelo cursor confirmado, inclusive após desconexão. · `D10 D36`
+
+### 11 · Formulários, aprovações e apps
+
+Studio e produto. Começar com 026 em 0.8 após 03.1 e 08.1. Aplicações de 027 usam 02.4 e 10.3.
+
+- **11.1** Gerar formulário e aguardar múltiplos aprovadores. Testar decisão duplicada, expirada e após revogação. · `W11 W38 D68`
+- **11.2** Publicar apps visuais e em código. Restringir convidados, revogar link e retomar transmissão de resultados e logs. · `W36 W37 W39 W40`
+
+### 12 · Colaboração e desenvolvimento local
+
+Ferramentas e Studio. Começar com 050 em 0.8. Integrar 011 e 028 com as versões de 07.
+
+- **12.1** Preservar rascunhos concorrentes e trechos de código em edição bidirecional. Detectar conflito com Git indisponível e reconciliar sem perder revisões. · `W48 W51`
+- **12.2** Bifurcar e promover entre ambientes, mesclar, etiquetar, excluir e restaurar com autoria preservada. · `W54 W55 W61 W62`
+- **12.3** Testar a extensão do editor e as instruções locais para agentes em um projeto novo sem credenciais embutidas. · `W53 D66`
+
+### 13 · Agentes e ferramentas de IA
+
+Automação e segurança. Especificação 025 após isolamento de 08, autorização de 02 e aprovações de 11.
+
+- **13.1** Inspecionar por MCP e invocar modelos e ferramentas. Limitar escrita, publicação e implantação por escopo e aprovação. · `W41 W42 W43 D53 D67`
+- **13.2** Revisar plano e diferenças no editor. Retomar sessão de agente, transmissão e volume em ambiente isolado. · `W44 W45 W47 D69`
+- **13.3** Comparar versões no mesmo conjunto de avaliação e identificar regressões por critério. · `W46`
+
+### 14 · Serviços entre espaços e regiões
+
+Redes e motor. Especificações 030 e 032 após 01.2, 02.4 e 03.2.
+
+- **14.1** Autorizar chamadas tipadas e operações avulsas entre espaços dos dois lados. Reentregar callback sem duplicar efeito. · `T68 T69 T70 T72`
+- **14.2** Interligar redes privadas e aplicações entre nuvens. Perder uma região e voltar sem dois escritores ativos. · `T63 T65 D40`
+
+### 15 · Capacidades da nuvem em instalação própria
+
+Plataforma e operações. Após 01, 02, 05 e 09.1. Documentar o procedimento equivalente de cada provedor no ambiente do cliente.
+
+- **15.1** Administrar conta, instalar por um comando e rotacionar segredos de ambiente com trilha de auditoria. · `T76 D75 D76`
+- **15.2** Provisionar PostgreSQL ou conectar banco do cliente. Verificar recuperação nos dois perfis e reversão de configuração inválida. · `D73 D74`
+- **15.3** Escalar e recuperar a hospedagem. Reconciliar consumo de CPU e custo atribuído com a medição independente. · `D71 D72`

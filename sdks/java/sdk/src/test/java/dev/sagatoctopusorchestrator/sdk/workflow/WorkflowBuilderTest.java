@@ -32,6 +32,40 @@ class WorkflowBuilderTest {
     }
 
     @Test
+    void localActivityEdits() {
+        ObjectNode doc = workflow("edit-flow").step("a", "old")
+                .script("s", "sha256:" + "a".repeat(64), ScriptOptions.create()).end("end").build();
+        doc.putObject("future").put("v", 1);
+        var before = WorkflowBuilder.readActivity(doc, "a");
+        var changed = WorkflowBuilder.replaceActivity(doc, "a", before.activity(), "new");
+        var moved = WorkflowBuilder.reconnectStep(changed, "a", before.next(), "end");
+        var after = WorkflowBuilder.readActivity(moved, "a");
+        assertEquals("new", after.activity());
+        assertEquals("end", after.next());
+        assertEquals(before, WorkflowBuilder.readActivity(doc, "a"));
+        assertFalse(moved.get("future") == doc.get("future"));
+        refused(() -> WorkflowBuilder.replaceActivity(changed, "a", "old", "new"), "stale");
+        refused(() -> WorkflowBuilder.replaceActivity(doc, "s", "old", "new"), "activity");
+        refused(() -> WorkflowBuilder.reconnectStep(moved, "a", "s", "end"), "stale");
+        doc.withArray("nodes").addObject().put("id", "end");
+        for (String target : List.of("a", "missing", "end")) {
+            refused(() -> WorkflowBuilder.reconnectStep(doc, "a", "s", target), "root|self");
+        }
+    }
+
+    @Test
+    void repinIsLocalAndRefusesStaleBindings() {
+        String before = "sha256:" + "a".repeat(64);
+        String after = "sha256:" + "b".repeat(64);
+        ObjectNode doc = workflow("edit-flow").script("s", before, ScriptOptions.create()).build();
+        doc.putObject("future").put("v", 1);
+        ObjectNode edited = WorkflowBuilder.repinScript(doc, "s", before, after);
+        assertEquals(doc.toString().replace(before, after), edited.toString());
+        assertEquals(before, doc.path("nodes").path(0).path("artifactDigest").textValue());
+        refused(() -> WorkflowBuilder.repinScript(edited, "s", before, after), "stale");
+    }
+
+    @Test
     void classifiedResultSchemasAndWorkflowLimitsUseTheirTypedCarriers() {
         JsonNode schema = json("{\"type\":\"object\",\"x-sagat-classification\":\"internal\",\"properties\":{\"value\":{\"type\":\"string\"}}}");
         JsonNode document = workflow("classified-flow").limits(new WorkflowLimits(23, 4)).outputSchema(schema)
@@ -115,6 +149,42 @@ class WorkflowBuilderTest {
         same(json("{\"id\":\"tx\",\"type\":\"saga\",\"begin\":\"reserve\",\"onCompensationFailure\":\"fail\",\"cancelPolicy\":\"abort_no_compensation\",\"next\":\"notify\"}"),
                 doc.get("nodes").get(0));
         assertEquals(List.of("tx", "notify", "reserve", "submit"), doc.get("nodes").findValuesAsText("id"));
+    }
+
+    @Test
+    void anEndAddedToASagaBodyAfterItWasJoinedIsRefusedByBuild() {
+        Flow body = Flow.create().step("reserve", "a.reserve", StepOptions.create().compensateWith("a.release"));
+        WorkflowBuilder builder = workflow("late-saga-end").saga("tx", SagaOptions.create(), body).step("notify", "a.notify");
+        body.end("late-end");
+
+        SagatException error = assertThrows(SagatException.class, builder::build);
+        assertEquals(ErrorCode.VALIDATION_FAILED, error.code());
+        assertTrue(error.getMessage().contains("end node"), error.getMessage());
+    }
+
+    @Test
+    void anIndirectJoinedFlowCycleIsAValidationError() {
+        Flow first = Flow.create().step("first", "a.first");
+        Flow second = Flow.create().step("second", "a.second");
+        Flow third = Flow.create().step("third", "a.third");
+        first.parallel("first-join", Flow.Join.ALL, second, Flow.create().step("first-side", "a.first-side"));
+        second.parallel("second-join", Flow.Join.ALL, third, Flow.create().step("second-side", "a.second-side"));
+
+        SagatException error = assertThrows(SagatException.class, () ->
+                third.parallel("third-join", Flow.Join.ALL, first, Flow.create().step("third-side", "a.third-side")));
+
+        assertEquals(ErrorCode.VALIDATION_FAILED, error.code());
+    }
+
+    @Test
+    void aBuiltDocumentOwnsNestedRetryValues() {
+        WorkflowBuilder builder = workflow("owned-build")
+                .step("attempt", "a.attempt", StepOptions.create().retry(RetryOptions.create().maxAttempts(2)));
+        ObjectNode firstRetry = (ObjectNode) builder.build().path("nodes").get(0).path("retry");
+        firstRetry.put("maxAttempts", 9);
+
+        JsonNode secondRetry = builder.build().path("nodes").get(0).path("retry");
+        same(json("{\"maxAttempts\":2}"), secondRetry);
     }
 
     @Test
@@ -256,6 +326,7 @@ class WorkflowBuilderTest {
         refused(() -> workflow("Bad Name"), "workflow name");
         refused(() -> workflow("ab"), "workflow name");
         refused(() -> workflow("empty-flow").build(), "at least one node");
+        refused(() -> workflow("bad-id").step("item~c", "x").build(), "invalid node id");
         refused(() -> workflow("dup-ids").step("a", "x").step("a", "y").build(), "used twice");
         refused(() -> workflow("dup-nested").step("a", "x")
                 .parallel("p", Flow.Join.ALL, Flow.create().step("a", "y"), Flow.create().step("b", "z")).build(), "used twice");

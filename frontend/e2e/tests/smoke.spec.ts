@@ -27,7 +27,7 @@ test('the Studio is served with its policy, signs a user in and shows the shell 
   expect(problems).toEqual([]);
 });
 
-test('the menu follows the hierarchy: only the namespaces until one is chosen, then what lives in it', async ({ page }) => {
+test('the menu follows the hierarchy: tenant links first, then the chosen namespace', async ({ page }) => {
   const problems = failOnBrowserErrors(page);
   await signIn(page, env.tokens.admin, { namespace: null });
   const menu = page.getByRole('navigation', { name: 'Main' });
@@ -35,7 +35,7 @@ test('the menu follows the hierarchy: only the namespaces until one is chosen, t
 
   // A first visit: the Studio chooses nothing, so the menu offers the tenant's namespaces and nothing of a namespace.
   await expect(select).toHaveValue('');
-  await expect(menu.getByRole('link')).toHaveText(['Namespaces']);
+  await expect(menu.getByRole('link')).toHaveText(['Namespaces', 'Audit log']);
   for (const name of ['Workflows', 'Scripts', 'Runs', 'Schedules', 'Batches', 'Operations', 'Ad hoc database', 'Connections', 'Secrets', 'Integrations']) await expect(menu.getByRole('link', { name, exact: true })).toHaveCount(0);
 
   // A page of a namespace, reached by its address, says how to choose one.

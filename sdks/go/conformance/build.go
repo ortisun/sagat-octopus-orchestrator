@@ -472,6 +472,37 @@ func build(scenario object) (object, error) {
 		if err != nil {
 			return nil, fmt.Errorf("workflow %s: %w", key, err)
 		}
+		activity := asObject(asObject(definition)["editActivity"])
+		edit := asObject(asObject(definition)["repinScript"])
+		if len(activity) > 0 {
+			id, next, via := asString(activity["stepId"]), asString(activity["expectedNext"]), asString(activity["via"])
+			document, err = workflow.ReplaceActivity(document, id, asString(activity["expectedActivity"]), asString(activity["replacementActivity"]))
+			if err != nil {
+				return nil, err
+			}
+			document, err = workflow.ReconnectStep(document, id, next, via)
+			if err != nil {
+				return nil, err
+			}
+			document, err = workflow.ReconnectStep(document, id, via, next)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if len(edit) > 0 {
+			document, err = workflow.RepinScript(document, asString(edit["stepId"]), asString(edit["expectedDigest"]), asString(edit["replacementDigest"]))
+			if err != nil {
+				return nil, err
+			}
+		}
+		if len(activity) > 0 || len(edit) > 0 {
+			text, err := workflow.CanonicalDocument(document)
+			if err != nil {
+				return nil, err
+			}
+			workflows[key], canonical[key] = document, text
+			continue
+		}
 		workflows[key] = document
 		// The canonical text (toJson, RFC 8785): the harness compares these bytes across the SDKs.
 		text, err := builder.JSON()

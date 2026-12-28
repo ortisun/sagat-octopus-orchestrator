@@ -9,7 +9,7 @@ an SDK does, not how it is written. `sdks/SPEC.md` is the behaviour; this file i
 ```text
 cargo test -p sagat-tests --test sdk_conformance -- --ignored --nocapture
 SAGAT_SDK_LANGS=go,python cargo test -p sagat-tests --test sdk_conformance -- --ignored        # some languages
-SAGAT_SDK_SCENARIO=run-lifecycle cargo test -p sagat-tests --test sdk_conformance -- --ignored # one scenario
+SAGAT_SDK_SCENARIO=run-lifecycle cargo test -p sagat-tests --test sdk_conformance -- --ignored # one scenario, or a comma separated list
 SAGAT_SDK_BLESS=1 …                                                              # write expected/ (review the diff!)
 SAGAT_SDK_REUSE=1 …                                                              # do not rebuild the SDKs
 ```
@@ -24,12 +24,54 @@ The five ordinary SDK workers consume typed results and never execute managed SQ
 Independent assertions check precise values, target effects and safe failure codes
 before goldens can be blessed. The CI SDK job builds the executable first.
 
-Prior-release compatibility may set `SAGAT_SDK_SOURCE_ROOT` to an absolute directory containing
-an exact archived release's `sdks/` tree. The clients and their checked-in prepare/run scripts then
-come from that directory; the real server, scenarios, normalization and reviewed goldens remain
-current. Record the source release commit and include its canonical contracts alongside the archived
-SDKs, because their preparation scripts synchronize shared protocol/catalog files. A previous client's
-successful run is separate from current-client conformance; it does not bless new goldens.
+## Local workflow edits
+
+`authoring-edits` is a build-only scenario for the six current SDKs. It changes the activity name, moves its successor from score to ship and back, and replaces the script digest. Its edited document and
+canonical text must match `classification` exactly. The same scenario checks the reserved
+identifier `item~c`. Keep the local edit instruction and this new rejection out of fixtures
+that ship with older clients.
+
+## The SDKs of the last release
+
+A worker of the last release stays connected while the servers are upgraded, and its owner upgrades it later. So for
+every release CI builds the SDKs of the last release from its tag and plays, against the server of this checkout,
+every scenario that the release had:
+
+```text
+CARGO_TARGET_DIR=/absolute/target scripts/test-released-sdk-compat.sh          # the last release
+scripts/test-released-sdk-compat.sh --plan                                     # what would be played
+```
+
+The server, the scenarios, the normalization and the golden files are those of this checkout; only the SDKs, their
+runners and the contracts they copy are the release's. A golden file therefore shows what today's SDKs return, and an
+SDK of the release can lack what was added after it. `released/<tag>.json` declares each such addition with its reason:
+
+- `absentFields`: a field of `observations`, what the SDK returned to its caller, that the release does not know. Only
+  its absence is allowed, only in the scenarios listed. Another value is a difference, and so is the same field
+  missing from what the server holds.
+- `absentOptions`: an option of one workflow that the builders of the release do not have. Only that option may be
+  missing from the document and from its canonical text.
+
+Every other difference fails, and so does an allowance that its scenarios did not need. Before adding one, show that
+the SDK of the release loses nothing it had: a field that changed its meaning, or a status it cannot read, is a
+breaking change and goes to the release notes and to the owner.
+
+Playing the scenarios cannot show a change that the golden files followed: an SDK that passes on what the server says
+agrees with the new golden file, while a worker that relied on the old answer is broken. So `changedFiles` lists every
+scenario and golden file the release had that is different now, with the reason and the git blob id of today's file.
+`scripts/check-released-scenarios.py` checks it on every pull request; a later change to a listed file has another id
+and is declared again. A golden result that differs only by its `absentFields` needs no entry.
+
+For a start with `deadlineInMs`, the SDK computes an absolute instant before sending the request.
+The fixture records when the first accepted `POST /v1/runs` reached its local HTTP listener,
+keyed by the returned run identifier. The existing `<createdAt+…s>` label compares the deadline
+to that first request, rounded to seconds. A slow admission cannot consume the measured duration,
+and repeating the start cannot move its origin. A changed deadline or wrong unit still fails.
+Chain segments keep the original instant. Runs created outside the listener use their creation time.
+Keep Docker and the host clocks aligned for the other comparisons, including the order of runs.
+
+The harness reads `SAGAT_SDK_SOURCE_ROOT` (the absolute path of the release's `sdks/`) and `SAGAT_SDK_RELEASE` (its
+tag), which the script sets. Such a run never writes golden files.
 
 ## Protocol compatibility
 
@@ -298,7 +340,8 @@ SAGAT_SDK_SCENARIO=chain-final-success cargo test -p sagat-tests --test sdk_conf
 SAGAT_SDK_SCENARIO=chain-state-final-success cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=chain-commands cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 
-# feature 018 (specs/018-schedules-bulk-operations/contracts/sdk-conformance.md)
+# feature 018 (docs/specs/018-schedules-bulk-operations/contracts/sdk-conformance.md)
+SAGAT_SDK_SCENARIO=schedules-keep-input cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=schedules-crud cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=schedules-operate cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
 SAGAT_SDK_SCENARIO=schedules-overlap cargo test -p sagat-tests --test sdk_conformance --locked -- --ignored --nocapture
@@ -495,7 +538,7 @@ stop the scenario.
 | `list` | `status?`, `limit?`, `all?`, `waitForCount?`, `countOnly?` | `list` / `listAll` | `{items: [runId…]}` in the order the server gave (newest first), also across pages (`countOnly`: `{count}` alone, for runs whose ids derive from their parent's and sort anywhere); `waitForCount` lists again (up to 100 times, 50 ms apart) until the page holds that many runs, for a state the scheduler produces (a hand-off) |
 | `listApprovals` | `run`, `cursor?`, `limit?`, `waitForItem?`, `traceparent?`, `token?` | `listApprovals` | the typed page in immutable opening order |
 | `cancel` | `run`, `reason`, `expectedRunVersion?` | `cancel` | `{accepted, runStatus}` |
-| `operate` | `run`, `action`, `reason`, … | `operate` | `{accepted, runStatus}`, plus `newRunId` for `RERUN_AS_NEW`; a later step may name that run with `"run": "<this step>"` |
+| `operate` | `run`, `action`, `reason`, optional `stepId`, `instancePath`, `expectedRunVersion`, `outcome`, `errorCode` | `operate` | `{accepted, runStatus}`, plus `newRunId` for `RERUN_AS_NEW`; a later step may name that run with `"run": "<this step>"` |
 | `decideApproval` | `approvalId` or `approval` (a list step), `decisionKey`, `decision`, `reasonCode?`, `traceparent?`, `token?` | `decideApproval` | the normalized durable receipt |
 | `query` | `run`, `name`, `args`, `traceparent?`, `token?` | `query` | `{runVersion, stateRevision, result}` |
 | `queryChain` | `namespaceId`, `chainId`, `name`, `args`, `expectedRunId?`, `traceparent?`, `token?` | `queryChain` | `{runId, runVersion, stateRevision, result}` |
@@ -526,7 +569,7 @@ reference for the field names:
 | `op` | Fields | Calls |
 |---|---|---|
 | `start` (extended) | `businessId?`, `businessIdConflictPolicy?`, `businessIdReusePolicy?`, `startDelayMs?` | `start`; the Run gains `businessId` and `startDelayedUntil` when present, and `started` when the step has a `businessId` |
-| `scheduleCreate` / `scheduleUpdate` | `write` (a schedule; its `action.workflowId` is `{{workflow:<key>}}`), `schedule` and `expectedRevision` for an update, `idempotencyKey?` | `schedules.create` / `update` |
+| `scheduleCreate` / `scheduleUpdate` | `write` (a schedule; its `action.workflowId` is `{{workflow:<key>}}`), `action.keepInput: true` instead of `action.input` only on update, `schedule` and `expectedRevision` for an update, `idempotencyKey?` | `schedules.create` / `update` |
 | `scheduleGet`, `scheduleDelete`, `schedulePause`, `scheduleResume` | `schedule` (the id of the step that created it), `nextCount?`/`recentCount?`, `expectedRevision`, `note` | `schedules.get` / `delete` / `pause` / `resume` |
 | `scheduleList` | `filter?`, `limit?`, `all?` | `schedules.list` / `listAll`; the items are `{name, state, origin, revision}` and a next page is the literal `<cursor>` |
 | `scheduleTrigger`, `scheduleBackfill`, `scheduleCancelBackfill`, `scheduleBackfills`, `scheduleActions` | `schedule`, `overlap?`, `start`/`end`, `backfill` (a step id), `outcome?`, `limit?` | `schedules.trigger` / `backfill` / `cancelBackfill` / `listBackfills` / `listActions` |
@@ -589,7 +632,10 @@ run, a wait that nothing wakes, `control` to move time).
 
 **Audit evidence and values that must not appear.** `"auditEvidence": true` adds the approval rows of the audit
 trail (action, actor, resource type, reason and trace), read from the table. `"reviewEvidence": true` adds
-committed saga step decisions as `{action, actor, reason}`; a refused retry does not create one. `"mustNotLeak"` lists texts that no
+committed saga step decisions as `{action, actor, reason}`; a refused retry does not create one. For both sets of evidence the private
+test database assigns an insertion sequence. The harness reads that sequence
+instead of comparing timestamps from different clocks. The sequence stays in
+the fixture and is absent from the answers and expected files. `"mustNotLeak"` lists texts that no
 error may repeat; `"mustNotAppear"` lists texts (a secret-shaped value a scenario puts into a run's input) that
 no observation, server state or evidence may contain. The worker's log is not searched: a handler is meant to
 see its input.
@@ -734,7 +780,7 @@ and final supported-public mapping review found no further missing observation a
 last focused fixtures; stale matrix wording was corrected. Actual tagged v0.1.0 lifecycle
 coverage remains separately scoped, with other historical features/versions untested.
 
-Evidence: [complete SDK60 aggregate](../../../tasks/project-completion/evidence/sdk60-current-20261018/reproduce.md).
+Evidence: complete SDK60 aggregate.
 This evidence does not accept general nested runtime, C0, production ceilings or final release gates.
 
 
@@ -792,3 +838,13 @@ No expected documents are read by the runner. Its authoring adapter is also exer
 standalone Rust unit suite against all 60 reviewed fixtures.
 Archived v0.1/v0.2 clients use their original five-language matrix explicitly; they do not have a
 Rust package. New six-language results do not rewrite historical evidence.
+
+### One saga across six SDKs
+
+Run `cargo test -p sagat-tests --test e2e_sdk_multilanguage --locked -- --ignored six_languages_share_one_saga`
+with all six toolchains and no language filter. This test uses the same runners,
+one platform and a common business identifier. Each language has its own
+request key. Python starts the run, C# signals it, Go and Java each complete
+one activity, TypeScript reads the journal and Rust handles failure and
+compensation. The test compares the original provider keys across processes
+before any normalization. A reduced language set cannot prove this property.

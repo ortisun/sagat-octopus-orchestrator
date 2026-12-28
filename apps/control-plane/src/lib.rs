@@ -9,10 +9,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use sagat_api_http::{
-    AppState, ExecState, GovState, HttpJwksFetcher, HttpLimits, ServerConfig, TokenVerifier,
-    protect, router_with_governance_and_approvals,
+    AppState, ExecState, GovState, HttpLimits, ServerConfig, TokenVerifier, protect,
+    router_with_governance_and_approvals,
 };
 use sagat_application::bindings::BindingService;
+use sagat_application::capabilities::{CapabilitySwitches, advertised_capabilities};
 use sagat_application::clock::SystemClock;
 use sagat_application::connectors::ConnectorService;
 use sagat_application::definitions::{DefinitionService, IrCodec};
@@ -49,6 +50,7 @@ pub mod handover_auto;
 pub mod handover_role;
 pub mod inventory;
 pub mod registry;
+pub mod wake;
 
 /// Parsed workflow versions kept in memory (they are immutable, so they never go stale).
 const DEFINITION_CACHE_ENTRIES: usize = 256;
@@ -608,8 +610,8 @@ pub async fn serve_with_admin(
         sagat_infra_ir::set_reset_reapply(true);
     }
     // Everything that can be checked without the database comes first.
-    let fetcher = HttpJwksFetcher::new(&serve.auth).map_err(|e| RunError::Auth(e.to_string()))?;
-    let verifier = TokenVerifier::new(Arc::new(fetcher), &serve.auth);
+    let verifier = TokenVerifier::from_config(&serve.auth, serve.limits.max_in_flight)
+        .map_err(|e| RunError::Auth(e.to_string()))?;
     if serve.migrate_on_start {
         run_migrations(&config.database).await?;
     }
@@ -657,6 +659,10 @@ pub async fn serve_with_admin(
     // budget that could panic or never admit a request.
     let state = AppState::with_rate_limit(service, verifier, serve.rate_limit)
         .map_err(|e| config::rate_limit_error(config::TENANT_RATE_VARS, e))?
+        .with_capabilities(advertised_capabilities(&CapabilitySwitches {
+            collection_operators: serve.collection_operators_enabled,
+            reset_reapply: sagat_infra_ir::reset_reapply_enabled(),
+        }))
         .with_subject_rate_limit(serve.subject_rate_limit)
         .map_err(|e| config::rate_limit_error(config::SUBJECT_RATE_VARS, e))?
         .with_serving_gate(Arc::clone(member.gate()));
@@ -665,6 +671,10 @@ pub async fn serve_with_admin(
     let cache = DefinitionCache::new(codec, DEFINITION_CACHE_ENTRIES);
     let executions =
         PgRunStore::new(pool.clone(), cache.clone()).with_lake_enabled(serve.lake_enabled);
+    let (executions, wake_transport) =
+        serve
+            .wake
+            .attach(executions, instance, Arc::default(), false)?;
     let mut governance = GovState::new(
         state.clone(),
         sagat_application::api_admission::ApiAdmissionService::new(executions.clone(), SystemClock),
@@ -1020,6 +1030,9 @@ pub async fn serve_with_admin(
         task.abort();
     }
     registry_pool.close().await;
+    if let Some(transport) = wake_transport {
+        transport.shutdown().await;
+    }
     pool.close().await;
     served?;
     Ok(())

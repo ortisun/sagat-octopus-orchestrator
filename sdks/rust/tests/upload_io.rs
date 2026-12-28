@@ -75,11 +75,11 @@ async fn a_large_source_is_measured_once_in_bounded_chunks_with_precondition_hea
     let captured = headers.clone();
     let router=Router::new().route("/v1/run-input-blobs",post(move |incoming:HeaderMap,bytes:Bytes|{let captured=captured.clone();async move {
         *captured.lock().expect("headers")=Some(incoming);
-        (axum::http::StatusCode::CREATED,axum::Json(serde_json::json!({"id":ID,"size":bytes.len(),"sha256":format!("{:x}",Sha256::digest(&bytes)),"contentType":"application/octet-stream"})))
+        (axum::http::StatusCode::CREATED,axum::Json(serde_json::json!({"id":ID,"size":bytes.len(),"sha256":hex::encode(Sha256::digest(&bytes)),"contentType":"application/octet-stream"})))
     }}));
     let server = serve(router).await;
     let payload = vec![7; 500_000];
-    let digest = format!("{:x}", Sha256::digest(&payload));
+    let digest = hex::encode(Sha256::digest(&payload));
     let probe = Arc::new(Probe::default());
     let source = Counted {
         source: std::io::Cursor::new(payload),

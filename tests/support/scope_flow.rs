@@ -167,12 +167,26 @@ impl Flow {
         lines: Value,
         statement_timeout: StdDuration,
     ) -> Self {
-        let api = super::api::start_with(super::api::Options {
-            runtime_role: true,
-            statement_timeout,
-            ..super::api::Options::default()
-        })
-        .await;
+        Self::start_with_options(
+            name,
+            document,
+            lines,
+            super::api::Options {
+                statement_timeout,
+                ..super::api::Options::default()
+            },
+        )
+        .await
+    }
+
+    pub async fn start_with_options(
+        name: &str,
+        document: Value,
+        lines: Value,
+        mut options: super::api::Options,
+    ) -> Self {
+        options.runtime_role = true;
+        let api = super::api::start_with(options).await;
         let tenant = api.tenant("acme", "alice").await;
         let workspace = api.create_workspace("alice", "acme", "compensation").await;
         let namespace = api
@@ -362,6 +376,7 @@ impl Flow {
             .complete_step(worker_request(
                 &self.api,
                 CompleteStepRequest {
+                    step_logs: None,
                     task_id: task.task_id.clone(),
                     run_id: task.run_id.clone(),
                     step_id: task.step_id.clone(),
@@ -397,6 +412,7 @@ impl Flow {
             .fail_step(worker_request(
                 &self.api,
                 FailStepRequest {
+                    step_logs: None,
                     task_id: task.task_id.clone(),
                     run_id: task.run_id.clone(),
                     step_id: task.step_id.clone(),

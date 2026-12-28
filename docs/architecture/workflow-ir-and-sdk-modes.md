@@ -1,3 +1,11 @@
+---
+title: "Authoring model: IR, SDK, inline scripts and execution graph"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "How Studio, declarative documents, SDK builders and isolated scripts work together, and how procedural workflows will join them."
+---
+
 # Authoring model: IR, SDK, inline scripts and execution graph
 
 ## Three experiences, a single engine
@@ -5,11 +13,15 @@
 | Experience | Flow definition | Orchestration logic executor | Executes arbitrary code | Rendering |
 |---|---|---|---|---|
 | Visual-first | JSON IR via Studio | Rust engine | Yes, in isolated Activity/Script nodes | Complete static graph + execution |
-| Declarative code-first | SDK builder compiles/publishes JSON IR | Rust engine | Yes, BYO worker Activities or Script | Complete static graph + execution |
-| Procedural code-first (release 0.3.0, design 044, not built) | Workflow function with deterministic commands, pinned by the digest of its code | SDK worker, replayed against the engine journal | The workflow function itself (deterministic, replayed, no effects); effects only in activities and steps | Observed dynamic graph, partial blueprint |
+| Declarative code-first | SDK builder produces JSON IR for publication | Rust engine | Yes, BYO worker Activities or Script | Complete static graph + execution |
+| Procedural code-first (planned in design 044) | Workflow function with deterministic commands, pinned by the digest of its code | SDK worker, replayed against the engine journal | The workflow function itself (deterministic, replayed, no effects); effects only in activities and steps | Observed dynamic graph, partial blueprint |
 
-The first two modes are built. The procedural mode enters release 0.3.0 (Owner decision 2026-11-24-3) under
-constitution principle IV (version 5.0.0):
+Studio and SDK builders produce declarative workflows today. The CLI reads JSON
+and YAML documents and converts YAML to JSON before submission. The CLI or REST API
+publishes the definition.
+
+Procedural workflows are planned. [Principle IV](principles.md#two-models-of-a-workflow)
+defines how a workflow function will run.
 
 - the workflow function runs in an SDK worker, never in a platform process;
 - it proposes commands; the server checks each against the version's envelope (activities, secrets, signals, child
@@ -22,9 +34,47 @@ constitution principle IV (version 5.0.0):
   applied with the run locked and no workflow task leased, only after the server finds that a replay of its own history
   against the target code matches); version markers in a later version let it branch for older histories.
 
-Design 044 (and its records ADR-0103 to ADR-0109) holds the mechanism. It starts with a determinism study per
+Design 044 (and its records Architecture decision 0103 to Architecture decision 0109) holds the mechanism. It starts with a determinism study per
 language, and the mode ships in an SDK only after that study and the shared replay conformance scenarios pass; an SDK
 without it says so in its capabilities. The declarative graph stays a first-class model beside it.
+
+## Hybrid authoring
+
+The [1.0.0 plan](../project/roadmap.md#hybrid-authoring) combines the two workflow models
+in one business process. Each published version still defines either a graph or a
+function. A graph can already call activities and run isolated scripts. Calling a
+procedural workflow from that graph remains planned.
+
+[Design 044](../specs/044-workflow-as-code/design.md#9-children-continue-as-new-and-mixing)
+uses a child run to cross between models. A graph can name a procedural child.
+A function can request a graph child at a declared version. The child keeps its own
+history. The parent records the outcome and applies the declared cancellation policy.
+
+Studio edits the graph. For a procedural run, Studio will display the commands recorded
+in its journal as `Code-orchestrated`. The source function stays in its SDK language.
+Authors edit an inline script as part of the workflow, but a separate sandbox runs its
+published artifact. The graph references that artifact by digest.
+
+## Editing code and graphs
+
+The [planned synchronisation](../project/roadmap.md#code-and-studio-synchronisation)
+will let authors edit supported structures in source or in Studio. A compatible
+structure has a mapping in both directions that preserves its behaviour.
+
+For example, an order workflow might call a custom risk function and then branch on
+the returned score. Studio could expose the threshold as an editable condition while
+showing the function as one code block. Changing the threshold must leave the function
+source and its connections intact. Editing the threshold in source must update the graph.
+
+The editor must identify which parts it can change. When it cannot preserve a construct,
+it must explain the limitation and leave the original source untouched.
+A procedural block can refer to source held outside Studio. Displaying the block does
+not require running user code in Studio or sending private source to the control plane.
+
+A runtime graph shows the path one execution took. It cannot recover branches that did
+not run. [Design 044](../specs/044-workflow-as-code/design.md#non-goals) covers procedural
+execution and excludes source conversion. Its observed graph cannot serve as the
+editable source for this feature.
 
 ## Compilation pipeline
 
@@ -43,7 +93,7 @@ flowchart LR
   E --> G[Runtime Journal Projection]
 ```
 
-The SDK pipeline may run client-side and publish IR to the server. It must not execute business side effects during compilation. JSON canonicalization defines stable sorting of objects, ordered preservation of arrays and explicit representation of decimals.
+SDK builders can generate the workflow document locally for publication through the CLI or REST API. It must not execute business side effects during compilation. JSON canonicalization defines stable sorting of objects, ordered preservation of arrays and explicit representation of decimals.
 
 ## v1 node kinds
 
@@ -68,12 +118,15 @@ and `humanApproval` remain in the schema but the converter rejects them as non-e
 placeholders. The structured parser can map more shapes than the production publication path
 accepts. Production parsing selects restricted collection/loop/continuation/state paths; the
 database node has additional root-only constraints. This table is an overview, not an exhaustive
-capability matrix. Consult the [schema](../../specs/001-platform-foundation/contracts/workflow.schema.json),
+capability matrix. Consult the [schema](../../contracts/workflow.schema.json),
 [parser gates](../../crates/infra-ir/src/lib.rs) and [converter](../../crates/infra-ir/src/convert.rs)
 before treating a graph as publishable. Do not enable a placeholder merely because it appears in
 the schema.
 
 ## TypeScript builder model (design API)
+
+This sketch illustrates composition. See the [TypeScript SDK](../../sdks/typescript/README.md)
+for the current API.
 
 ```typescript
 const flow = workflow('procure-to-pay')
@@ -90,10 +143,12 @@ const flow = workflow('procure-to-pay')
      }))
   .waitForEvent('payment.confirmed', { key: '$.input.paymentId', timeout: '5m' })
   .step('notify', script('customer-notification@sha256:...'));
-await client.definitions.publish(flow.compile());
 ```
 
 ## C# builder (design API)
+
+This sketch illustrates composition. See the [C# SDK](../../sdks/dotnet/README.md)
+for the current API.
 
 ```csharp
 var flow = Workflow.Define("procure-to-pay")
@@ -104,7 +159,6 @@ var flow = Workflow.Define("procure-to-pay")
        .Activity("send", "payments.submit", reconcileWith: "payments.getStatus"))
    .WaitForEvent("payment.confirmed", "$.input.paymentId", TimeSpan.FromMinutes(5))
    .Activity("notify", "customer.notify");
-await client.PublishAsync(flow.Compile(), cancellationToken);
 ```
 
 ## Canvas consistency
@@ -123,3 +177,10 @@ await client.PublishAsync(flow.Compile(), cancellationToken);
 4. Verify Saga compensations/reconcile for operations marked `external_effect`.
 5. Define capability/secret/egress and validate RBAC of dependencies.
 6. Normalize IR, compute digest, sign the version and publish atomically.
+
+## History
+
+| Date | Change |
+|---|---|
+| 2026-12-25 | Explain two-way editing and the boundary around preserved procedural code. |
+| 2026-12-24 | Distinguish current graph authoring from planned composition with procedural workflows. |

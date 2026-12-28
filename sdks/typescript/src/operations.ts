@@ -1,5 +1,5 @@
 // The client surface of feature 018: schedules, business identifiers, batch jobs, the with-start calls and
-// the reset of a run (`specs/018-schedules-bulk-operations/contracts/sdk-conformance.md`). One module, three
+// the reset of a run (`docs/specs/018-schedules-bulk-operations/contracts/sdk-conformance.md`). One module, three
 // groups reached from `SagatClient` (`schedules`, `batch`, `businessIds`).
 //
 // Rules shared with SPEC §3: every call that changes something carries one `Idempotency-Key`, given or
@@ -117,8 +117,9 @@ export interface ScheduleAction {
   workflowId: string;
   versionPolicy?: 'ACTIVE' | 'PINNED';
   versionId?: string;
-  /** The input of every run, at most 64 KiB. It is never returned: only its digest is. */
+  /** The input of every run, at most 64 KiB. Ordinary reads report only whether input exists. */
   input: Record<string, unknown>;
+  keepInput?: never;
   nominalTimeField?: string;
   runTimeoutMs?: number;
   /**
@@ -146,6 +147,11 @@ export interface ScheduleWrite {
   remainingActions?: number;
 }
 
+/** Keep the input of the expected revision or send a complete replacement. */
+export type ScheduleUpdate = Omit<ScheduleWrite, 'action'> & {
+  action: ScheduleAction | (Omit<ScheduleAction, 'input' | 'keepInput'> & { keepInput: true; input?: never });
+};
+
 export interface Schedule {
   scheduleId: string;
   name: string;
@@ -153,9 +159,12 @@ export interface Schedule {
   state: string;
   revision: number;
   exhausted: boolean;
-  /** The action as the server keeps it: without the input, with its digest. */
+  /**
+   * The action as the server keeps it, without the input and without any digest of it (a digest would let a reader confirm a
+   * guessed input: T016-066, G665). `hasInput` says whether it has one; its values come out only through an input disclosure.
+   */
   action: {
-    workflowId: string | null; versionPolicy: string | null; versionId: string | null; inputDigest: string | null; nominalTimeField: string | null; runTimeoutMs: number | null;
+    workflowId: string | null; versionPolicy: string | null; versionId: string | null; hasInput: boolean; nominalTimeField: string | null; runTimeoutMs: number | null;
     /** The business-id prefix of the action (customer text), or null when the schedule has none. */
     businessIdPrefix: string | null;
     /** As the server sent it (`FAIL` or `USE_EXISTING` today, another string when the server is newer); null without a prefix. */
@@ -226,9 +235,21 @@ function toDate(raw: Record<string, unknown>, field: string): Date {
   return value;
 }
 
+/**
+ * The answer without the digest of the input an older server still sends (`action.inputDigest`): it only tells that there
+ * is an input, and nothing of it is kept, not even in `raw` (T016-066, G665).
+ */
+function withoutInputDigest(raw: Record<string, unknown>): Record<string, unknown> {
+  const action = raw['action'];
+  if (!action || typeof action !== 'object' || Array.isArray(action) || !('inputDigest' in action)) return raw;
+  const { inputDigest: _dropped, ...kept } = action as Record<string, unknown>;
+  return { ...raw, action: kept };
+}
+
 function toSchedule(value: unknown): Schedule {
-  const raw = object(value, 'a schedule');
-  const action = raw['action'] && typeof raw['action'] === 'object' ? (raw['action'] as Record<string, unknown>) : {};
+  const answer = object(value, 'a schedule');
+  const action = answer['action'] && typeof answer['action'] === 'object' ? (answer['action'] as Record<string, unknown>) : {};
+  const raw = withoutInputDigest(answer);
   return {
     scheduleId: str(raw, 'scheduleId'),
     name: str(raw, 'name'),
@@ -238,7 +259,8 @@ function toSchedule(value: unknown): Schedule {
     exhausted: raw['exhausted'] === true,
     action: {
       workflowId: optStr(action, 'workflowId'), versionPolicy: optStr(action, 'versionPolicy'), versionId: optStr(action, 'versionId'),
-      inputDigest: optStr(action, 'inputDigest'), nominalTimeField: optStr(action, 'nominalTimeField'),
+      // An older server sends `inputDigest` instead: it only tells that there is an input, and is not kept.
+      hasInput: action['hasInput'] === true || typeof action['inputDigest'] === 'string', nominalTimeField: optStr(action, 'nominalTimeField'),
       runTimeoutMs: typeof action['runTimeoutMs'] === 'number' ? action['runTimeoutMs'] : null,
       businessIdPrefix: optStr(action, 'businessIdPrefix'), businessIdConflictPolicy: optStr(action, 'businessIdConflictPolicy'),
       businessIdReusePolicy: optStr(action, 'businessIdReusePolicy'),
@@ -309,7 +331,7 @@ function toBackfill(value: unknown): ScheduleBackfill {
 const BUSINESS_ID_KEYS = ['businessIdPrefix', 'businessIdConflictPolicy', 'businessIdReusePolicy'] as const;
 
 /** The write of a schedule on the wire: the instants of the spec are sent as `Z` instants. */
-function scheduleBody(write: ScheduleWrite): Record<string, unknown> {
+function scheduleBody(write: ScheduleUpdate, update = false): Record<string, unknown> {
   if (write === null || typeof write !== 'object') throw invalid('a schedule is an object');
   const spec: Record<string, unknown> = { ...write.spec };
   if (write.spec?.startAt !== undefined) spec['startAt'] = when(write.spec.startAt, 'startAt');
@@ -318,6 +340,11 @@ function scheduleBody(write: ScheduleWrite): Record<string, unknown> {
   if (write.action !== null && typeof write.action === 'object') {
     // Absent is absent: neither null nor an empty key. The prefix itself (even the empty string) goes as the caller gave it.
     const action: Record<string, unknown> = { ...write.action };
+    if ('keepInput' in action) {
+      if (!update || action['keepInput'] !== true || 'input' in action) {
+        throw invalid('keepInput must be true and is only allowed on an update without input');
+      }
+    }
     for (const name of BUSINESS_ID_KEYS) if (action[name] === undefined || action[name] === null) delete action[name];
     body['action'] = action;
   }
@@ -374,10 +401,10 @@ export class Schedules {
   }
 
   /** Replaces the spec, the policies and the action as a new revision; a stale `expectedRevision` is `REVISION_CONFLICT`. */
-  async update(namespaceId: string, scheduleId: string, write: ScheduleWrite, expectedRevision: number, options: MutationOptions = {}): Promise<Schedule> {
+  async update(namespaceId: string, scheduleId: string, write: ScheduleUpdate, expectedRevision: number, options: MutationOptions = {}): Promise<Schedule> {
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) throw invalid('expectedRevision is a positive integer');
     const response = await this.http.request({
-      method: 'PUT', path: this.path(namespaceId, scheduleId), body: { ...scheduleBody(write), expectedRevision },
+      method: 'PUT', path: this.path(namespaceId, scheduleId), body: { ...scheduleBody(write, true), expectedRevision },
       idempotencyKey: key(options.idempotencyKey), traceparent: trace(options.traceparent), signal: options.signal, safeToRepeat: true,
     });
     return toSchedule(response.body);

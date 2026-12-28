@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useApp } from '../../app/context';
@@ -45,7 +46,7 @@ export function SecretForm({ namespace, secret, onClose }: { namespace: string; 
         {secret ? <p className="hint">This replaces stored version {secret.version}. Update the PostgreSQL account separately when changing its password.</p> : null}
       </>}
     </fieldset>
-    {error ? <p className="error" role="alert">{error}</p> : null}
+    {error ? <ValidationMessage>{error}</ValidationMessage> : null}
     <div className="dialog-actions"><Button onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" variant="primary" disabled={busy || !valid}>{busy ? 'Saving…' : migration ? 'Migrate to OpenBao' : 'Save secret'}</Button></div>
   </form>;
 }

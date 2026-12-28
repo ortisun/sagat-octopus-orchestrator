@@ -254,10 +254,8 @@ async fn every_operation_of_the_contract_that_this_server_mounts_is_refused_by_a
     gate.open(1);
     let p = platform_with(gated(&gate)).await;
     gate.close(2, vec!["schedules-v1".to_owned()]);
-    let contract: Value = serde_saphyr::from_str(include_str!(
-        "../../../specs/001-platform-foundation/contracts/openapi.yaml"
-    ))
-    .expect("the contract");
+    let contract: Value = serde_saphyr::from_str(include_str!("../../../contracts/openapi.yaml"))
+        .expect("the contract");
     let mut refused = 0;
     let mut unmounted = Vec::new();
     for (path, item) in contract["paths"].as_object().expect("paths") {

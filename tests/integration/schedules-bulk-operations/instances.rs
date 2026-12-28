@@ -88,6 +88,31 @@ async fn a_process_registers_before_serving_and_its_row_says_what_it_is() {
     );
 }
 
+/// Architecture decision 0162: both kinds are receipt writers. A compatible binary therefore registers the capability
+/// under either kind, and the registry retains the exact token that an activation later counts.
+#[tokio::test]
+async fn both_process_kinds_register_caller_scoped_receipt_compatibility() {
+    let r = registry().await;
+    let capability = Capability::CallerScopedReceiptsV1;
+    for kind in InstanceKind::ALL {
+        let instance = Uuid::new_v4();
+        assert_eq!(
+            r.process
+                .register(&registration(instance, kind, &[capability]))
+                .await
+                .expect("register"),
+            Registered::Serving { epoch: 0 }
+        );
+        let stored: Vec<String> =
+            sqlx::query_scalar("SELECT capabilities FROM serving_instances WHERE instance_id = $1")
+                .bind(instance)
+                .fetch_one(&r.db.pool)
+                .await
+                .expect("stored capability");
+        assert_eq!(stored, vec!["caller-scoped-receipts-v1"]);
+    }
+}
+
 #[tokio::test]
 async fn a_binary_that_lacks_a_required_capability_is_refused_and_leaves_no_row() {
     let r = registry().await;
@@ -1531,7 +1556,8 @@ async fn the_capabilities_and_kinds_in_code_are_the_closed_values_of_the_schema_
     );
 
     // the data model's rule 5 names the same values (and no other)
-    let data_model = include_str!("../../../specs/018-schedules-bulk-operations/data-model.md");
+    let data_model =
+        include_str!("../../../docs/specs/018-schedules-bulk-operations/data-model.md");
     let rule = data_model
         .split("5. **Capability values**")
         .nth(1)

@@ -1,3 +1,11 @@
+---
+title: "SDK OpenTelemetry integration"
+type: runbook
+area: runbooks
+date: 2026-10-12
+summary: "The five SDKs emit or bridge the same bounded signals."
+---
+
 # SDK OpenTelemetry integration
 
 The five SDKs emit or bridge the same bounded signals. The application owns the OpenTelemetry provider, sampler, readers, processors, exporters, shutdown, and any global registration. The SDKs do not install an exporter and do not read exporter credentials.

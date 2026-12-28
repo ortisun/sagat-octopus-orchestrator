@@ -135,7 +135,7 @@ export function renameStepReference(source: string, from: string, to: string, te
 }
 
 /** The fields of a node that hold an expression, with whether each is a template. */
-export function expressionFields(node: IrNode): Array<{ field: string; template: boolean; value: string; parameterIndex?: number }> {
+export function expressionFields(node: IrNode): Array<{ field: string; template: boolean; value: string; parameterIndex?: number; caseIndex?: number }> {
   const spec = kindOf(node.type);
   if (!spec) return [];
   const fields = spec.fields
@@ -145,7 +145,12 @@ export function expressionFields(node: IrNode): Array<{ field: string; template:
       return typeof value === 'string' ? [{ field: f.name, template: f.name === 'idempotencyTemplate', value }] : [];
     });
   const bindings = node.type === 'database' && Array.isArray(node['parameters']) ? node['parameters'] : [];
-  return [...fields, ...bindings.flatMap((binding: unknown, parameterIndex: number) => {
+  const cases = node.type === 'switch' && Array.isArray(node['cases']) ? node['cases'] : [];
+  const conditions = cases.flatMap((item: unknown, caseIndex: number) => {
+    if (!item || typeof item !== 'object' || !('when' in item) || typeof item.when !== 'string') return [];
+    return [{ field: `cases[${caseIndex}].when`, template: false, value: item.when, caseIndex }];
+  });
+  return [...fields, ...conditions, ...bindings.flatMap((binding: unknown, parameterIndex: number) => {
     if (binding === null || typeof binding !== 'object' || !('expression' in binding) || typeof binding.expression !== 'string') return [];
     return [{ field: `parameters[${parameterIndex}].expression`, template: false, value: binding.expression, parameterIndex }];
   })];

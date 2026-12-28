@@ -7,12 +7,14 @@ import type { ConnectorInput } from './api';
 import { IntegrationsPage } from './IntegrationsPage';
 
 const canary = 'private-password-do-not-echo';
-async function mount(options: { permissions?: string[]; failure?: 'secret' | 'connector' } = {}) {
+async function mount(options: { permissions?: string[]; failure?: 'secret' | 'connector' | 'disabled' } = {}) {
   let saved: Record<string, unknown> | undefined;
   let policy = { rules: ['existing.example.com'], ports: [443], allowHttp: false };
   const platform = fakePlatform({
     'GET /namespaces': () => ({ items: [{ id: 'ns-1', slug: 'payments' }, { id: 'ns-2', slug: 'other' }] }),
-    'GET /namespaces/ns-1/connectors': () => ({ items: saved ? [saved] : [] }),
+    'GET /namespaces/ns-1/connectors': () => options.failure === 'disabled'
+      ? new Response(JSON.stringify({ code: 'NOT_FOUND', message: 'Not found.' }), { status: 404, headers: { 'content-type': 'application/json' } })
+      : { items: saved ? [saved] : [] },
     'GET /namespaces/ns-2/connectors': () => ({ items: [] }),
     'GET /namespaces/ns-1/egress-policy': () => policy,
     'PUT /namespaces/ns-1/egress-policy': (init) => { policy = JSON.parse(init.body as string) as typeof policy; return policy; },
@@ -42,6 +44,64 @@ async function credentials(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Integrations', () => {
+  it('explains invalid ports and integration fields without native validation bubbles', async () => {
+    const { user } = await mount({ permissions: ['event:read', 'event:manage', 'egress:manage'] });
+    await user.click(await screen.findByText('Network access'));
+    const ports = await screen.findByLabelText('Allowed ports');
+    await user.type(ports, ', 70000');
+    expect(ports).toHaveAccessibleDescription(/1 to 65535/);
+    expect(ports.closest('form')).toHaveAttribute('novalidate');
+    await user.click(screen.getByRole('button', { name: 'New integration' }));
+    const name = screen.getByLabelText('Name');
+    await user.type(name, 'ab--cd');
+    expect(name).toHaveAccessibleDescription(/consecutive hyphens/);
+    await user.click(screen.getByRole('button', { name: 'Review fields' }));
+    expect(name).toHaveFocus();
+    await user.clear(name);
+    await user.type(name, 'my-queue');
+    expect(name).not.toHaveAttribute('aria-invalid');
+  });
+  it('offers database connections without requesting event access', async () => {
+    const { platform } = await mount({ permissions: ['namespace:read'] });
+    expect(await screen.findByRole('link', { name: /Database connections/ })).toHaveAttribute('href', '/connections');
+    expect(platform.calls.some(call => call.url.includes('/connectors'))).toBe(false);
+  });
+  it('explains an unavailable connector route and keeps database management available', async () => {
+    const { user, platform } = await mount({ permissions: ['namespace:read', 'event:read', 'event:manage'], failure: 'disabled' });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/secret storage/);
+    expect(screen.getByRole('link', { name: /Database connections/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'New integration' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(platform.calls.filter(call => call.url.endsWith('/connectors'))).toHaveLength(2));
+  });
+  it.each([
+    ['Amazon SNS', 'sns.notification', /raw message delivery/i],
+    ['Amazon EventBridge', 'eventbridge.event', /rule target/i],
+    ['Amazon S3', 's3.notification', /bucket notification/i],
+  ] as const)('configures %s through a paused, authenticated SQS queue', async (label, eventType, instruction) => {
+    const { user, platform } = await mount();
+    await user.click(await screen.findByRole('button', { name: `Add ${label} via SQS` }));
+    expect(screen.getByText(instruction)).toBeVisible();
+    await user.type(screen.getByLabelText('Name'), 'incoming-payments');
+    const queue = screen.getByLabelText('Queue URL');
+    await user.type(queue, 'arn:aws:sns:us-east-1:123456789012:payments');
+    expect(screen.getByText(/Enter the HTTPS URL/)).toBeVisible();
+    await user.clear(queue);
+    const queueUrl = 'https://sqs.us-east-1.amazonaws.com/123456789012/payments';
+    await user.type(queue, queueUrl);
+    expect(screen.getByLabelText('AWS region')).toHaveValue('us-east-1');
+    const save = screen.getByRole('button', { name: 'Save integration' });
+    expect(save).toBeDisabled();
+    await user.type(screen.getByLabelText('Secret reference'), 'payments-aws');
+    await user.click(save);
+    await screen.findByRole('button', { name: 'Edit integration incoming-payments' });
+    const writes = platform.calls.filter(call => call.method !== 'GET');
+    expect(writes).toHaveLength(1);
+    expect(JSON.parse(writes[0]?.init.body as string) as unknown).toMatchObject({
+      kind: 'SQS', status: 'PAUSED', defaultEventType: eventType, secretName: 'payments-aws',
+      settings: { queueUrl, region: 'us-east-1' },
+    });
+  });
   it('stores credentials only through the secrets API, then attaches the reference to a paused connector', async () => {
     const { user, platform, app } = await mount(); await kafka(user); await credentials(user);
     await user.click(screen.getByRole('button', { name: 'Save integration' }));
@@ -86,6 +146,7 @@ describe('Integrations', () => {
     const { user, platform } = await mount({ failure: 'secret' }); await kafka(user); await credentials(user);
     await user.click(screen.getByRole('button', { name: 'Save integration' }));
     expect(await screen.findByText(/Credentials could not be saved/)).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('Credentials could not be saved');
     expect(document.body.textContent).not.toContain(canary);
     expect(platform.calls.some((call) => call.method === 'POST')).toBe(false);
   });

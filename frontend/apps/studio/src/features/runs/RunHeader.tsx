@@ -80,10 +80,17 @@ export function RunHeader({
     <header className="rn-header">
       <div className="rn-title">
         <div className="rn-heading-line">
-          <h1>
-            {originLabel(run.origin) ?? (workflowName ? clip(workflowName, 80) : 'Run')}
-            <span className="visually-hidden"> run {run.runId}</span>
-          </h1>
+          <div>
+            {run.businessId ? (
+              <p className="rn-run-kicker"><span>Business id</span> <strong>{clip(run.businessId, 200)}</strong></p>
+            ) : (
+              <p className="rn-run-kicker">Workflow run</p>
+            )}
+            <h1>
+              {originLabel(run.origin) ?? (workflowName ? clip(workflowName, 80) : 'Run')}
+              <span className="visually-hidden"> run {run.runId}</span>
+            </h1>
+          </div>
           <StatusBadge view={view} />
         </div>
         <div className="rn-run-reference">
@@ -122,7 +129,6 @@ export function RunHeader({
             )}
           </Fact>
           <Fact label="Started by">{run.startedBy ? clip(run.startedBy, 80) : 'unknown'}</Fact>
-          {run.businessId ? <Fact label="Business id">{clip(run.businessId, 200)}</Fact> : null}
           {run.schedule ? (
             <Fact label="Started by schedule">
               <ScheduleOrigin schedule={run.schedule} />

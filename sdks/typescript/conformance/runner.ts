@@ -4,9 +4,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import {
-  ActivityFailure, BlobOutput, SDK_VERSION, SagatClient, SagatError, WorkerHost, body, flow, ops, reconcile, workflow,
+  ActivityFailure, BlobOutput, SDK_VERSION, SagatClient, SagatError, WorkerHost, body, canonicalJson, flow, ops, reconcile, reconnectStep, replaceActivity, repinScript, workflow,
   type ActivityContext, type CollectionOptions, type Operator, type BatchJob, type Body, type Flow, type Reset, type Run, type Schedule,
-  type ScheduleBackfill, type StateDefinition, type UpdateWithStartReceipt, type WorkflowBuilder,
+  type ScheduleBackfill, type ScheduleUpdate, type StateDefinition, type UpdateWithStartReceipt, type WorkflowBuilder,
 } from '../src/index.js';
 import { FaultPlan, type Fault } from './faults.js';
 import { actionJson, descriptionJson, iso, scheduleJson } from './observe.js';
@@ -114,6 +114,21 @@ function build(scenario: Obj): Obj {
   const canonical: Record<string, string> = {};
   for (const [key, definition] of Object.entries<Obj>(scenario['workflows'] ?? {})) {
     const builder = builderOf(definition);
+    const edit = definition['repinScript'];
+    const activity = definition['editActivity'];
+    if (edit || activity) {
+      let edited = builder.build();
+      if (activity) {
+        const { stepId, expectedActivity, replacementActivity, expectedNext, via } = activity;
+        edited = replaceActivity(edited, stepId, expectedActivity, replacementActivity);
+        edited = reconnectStep(edited, stepId, expectedNext, via);
+        edited = reconnectStep(edited, stepId, via, expectedNext);
+      }
+      if (edit) edited = repinScript(edited, edit.stepId, edit.expectedDigest, edit.replacementDigest);
+      workflows[key] = edited;
+      canonical[key] = canonicalJson(edited);
+      continue;
+    }
     workflows[key] = builder.build();
     // The canonical text is part of the contract (SPEC §7): the same bytes in every language.
     canonical[key] = builder.toJson();
@@ -553,7 +568,7 @@ async function run(scenario: Obj, config: Obj): Promise<Obj> {
           result = { items: names, nextCursor: nextCursor === null ? null : '<cursor>' };
           break;
         }
-        case 'scheduleUpdate': result = scheduleJson(await client.schedules.update(namespaceId, stepResult(step['schedule'], 'scheduleId'), step['write'], step['expectedRevision'], { idempotencyKey: step['idempotencyKey'] })); break;
+        case 'scheduleUpdate': result = scheduleJson(await client.schedules.update(namespaceId, stepResult(step['schedule'], 'scheduleId'), step['write'] as ScheduleUpdate, step['expectedRevision'], { idempotencyKey: step['idempotencyKey'] })); break;
         case 'scheduleDelete': await client.schedules.delete(namespaceId, stepResult(step['schedule'], 'scheduleId'), step['expectedRevision'], { idempotencyKey: step['idempotencyKey'] }); result = { deleted: true }; break;
         case 'schedulePause': result = scheduleJson(await client.schedules.pause(namespaceId, stepResult(step['schedule'], 'scheduleId'), step['note'], { idempotencyKey: step['idempotencyKey'] })); break;
         case 'scheduleResume': result = scheduleJson(await client.schedules.resume(namespaceId, stepResult(step['schedule'], 'scheduleId'), step['note'], { idempotencyKey: step['idempotencyKey'] })); break;
@@ -710,7 +725,10 @@ async function run(scenario: Obj, config: Obj): Promise<Obj> {
           break;
         }
         case 'operate': {
-          const r = await client.operate(runOf(step), step['action'], step['reason'], { stepId: step['stepId'], outcome: step['outcome'], errorCode: step['errorCode'] });
+          const r = await client.operate(runOf(step), step['action'], step['reason'], {
+            stepId: step['stepId'], instancePath: step['instancePath'], expectedRunVersion: step['expectedRunVersion'],
+            outcome: step['outcome'], errorCode: step['errorCode'],
+          });
           // `newRunId` only for the action that starts a run, so the other operations observe as they did.
           result = { accepted: r.accepted, runStatus: r.runStatus, ...(r.newRunId ? { newRunId: r.newRunId } : {}) };
           break;

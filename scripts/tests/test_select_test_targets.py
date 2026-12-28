@@ -217,7 +217,7 @@ class Scope(unittest.TestCase):
                 self.assertEqual(self.decide(**kwargs)["lake"], "true")
 
     def test_runners_and_contract_files_select_no_suite(self):
-        for rel in ("runners/go/Dockerfile", "specs/001-platform-foundation/contracts/openapi.yaml"):
+        for rel in ("runners/go/Dockerfile", "contracts/openapi.yaml"):
             with self.subTest(rel=rel):
                 self.write(rel, "changed " + rel + "\n")
                 self.commit()
@@ -226,13 +226,13 @@ class Scope(unittest.TestCase):
                 self.base = git(self.root, "rev-parse", "HEAD")
 
     def test_a_contract_file_changed_with_the_suite_that_checks_it_selects_that_suite_only(self):
-        self.write("specs/001-platform-foundation/contracts/openapi.yaml", "changed\n")
+        self.write("contracts/openapi.yaml", "changed\n")
         self.write("tests/fault/b/x.rs", "// x\n")
         self.commit()
         self.assertEqual(self.chosen(), {"fault_b"})
 
     # -- a contract selects the suites and the packages that read it (review finding m7) -------
-    CONTRACTS = "specs/001-platform-foundation/contracts"
+    CONTRACTS = "contracts"
 
     def readers(self):
         """contract_a names the full path, contract_rest_a the directory in one module and the file in another,
@@ -290,7 +290,7 @@ class Scope(unittest.TestCase):
     def test_a_contract_file_nobody_names_selects_nothing(self):
         self.readers()
         self.write(f"{self.CONTRACTS}/events.asyncapi.yaml", "asyncapi: 3.0.0\n")
-        self.write("specs/018-other/contracts/openapi.yaml", "openapi: 3.1.0\n")
+        self.write("docs/specs/018-other/contracts/openapi.yaml", "openapi: 3.1.0\n")
         self.commit()
         decision = self.decide()
         self.assertEqual((decision["targets"], decision["crates"]), ("", ""))
@@ -308,7 +308,7 @@ class Scope(unittest.TestCase):
 
     def test_a_file_named_under_another_contracts_directory_is_not_a_read_of_this_one(self):
         self.readers()
-        self.write("tests/contract/a/errors.rs", 'const TABLE: &str = "specs/014-other/contracts/README.md";\n')
+        self.write("tests/contract/a/errors.rs", 'const TABLE: &str = "docs/specs/014-other/contracts/README.md";\n')
         self.base = self.commit("a reader of another README")
         self.write(f"{self.CONTRACTS}/README.md", "# changed\n")
         self.commit()
@@ -330,13 +330,20 @@ class Scope(unittest.TestCase):
         self.write("tasks/reviews/r.md", "x\n")
         self.write("tests/AGENTS.md", "# changed\n")
         self.write("crates/domain/README.md", "x\n")
-        self.write("infra/helm/values.yaml", "a: 1\n")
+        self.write("infra/helm/README.md", "a\n")
         self.commit()
         decision = self.decide()
         self.assertEqual(
             decision,
             {"full": "false", "crates": "", "sdks": "", "frontend": "false", "scripts": "false", "lake": "false",
              "targets": "", "any": "false", "all": "false", "shards": "[]"})
+
+    def test_each_helm_chart_selects_its_render_tests(self):
+        for chart in ("helm", "helm-migrate"):
+            with self.subTest(chart=chart):
+                self.write(f"infra/{chart}/values.yaml", "a: 1\n")
+                self.commit()
+                self.assertEqual(self.decide()["scripts"], "true")
 
     def test_frontend_journeys_select_the_browser_suites(self):
         self.write("frontend/e2e/journeys/login.spec.ts", "// x\n")
@@ -479,6 +486,31 @@ class Scope(unittest.TestCase):
         self.assertIn("select fault_b: tests/fault/b/x.rs", result.stdout)
 
     # -- the budget of the hot path (OD-2026-11-12-4) --------------------------------------
+    def test_throughput_gate_follows_the_budget_and_its_measurement(self):
+        for rel, expected in [
+            ("crates/infra-postgres/src/workers.rs", "true"),
+            ("crates/application/src/worker/poll_order.rs", "true"),
+            ("crates/application/src/execution.rs", "true"),
+            ("crates/application/src/runs.rs", "true"),
+            ("scripts/throughput-gate.py", "true"),
+            ("scripts/hot-path-campaign.py", "true"),
+            ("scripts/select-test-targets.py", "true"),
+            ("tests/performance/scalability-ha/transition_load.rs", "true"),
+            ("tests/performance/scalability-ha/README.md", "true"),
+            ("scripts/tests/test_throughput_gate.py", "true"),
+            ("scripts/tests/test_hot_path_campaign.py", "true"),
+            (".github/workflows/throughput-pilot.yml", "true"),
+            ("frontend/src/main.ts", "false"),
+            ("README.md", "false"),
+        ]:
+            with self.subTest(rel=rel):
+                self.write(rel, f"// {rel} changed\n")
+                self.commit()
+                result = self.run_select()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("throughput_gate=" + expected, result.stdout.splitlines())
+                self.base = git(self.root, "rev-parse", "HEAD")
+
     def test_a_change_of_the_postgresql_adapter_selects_the_budget_suite_only(self):
         # The execution module of the adapter also selects the step-log suite (the report path that stores a carry):
         # test_the_report_path_that_stores_a_carry_selects_the_step_log_suite_and_the_budget.
@@ -526,7 +558,7 @@ class Scope(unittest.TestCase):
                 self.base = git(self.root, "rev-parse", "HEAD")
 
     def test_the_worker_protocol_and_each_sdks_capture_code_select_the_step_log_suite_and_the_conformance(self):
-        for rel in ("specs/001-platform-foundation/contracts/worker.proto",
+        for rel in ("contracts/worker.proto",
                     "sdks/typescript/src/worker/step-logs.ts", "sdks/typescript/src/worker/activity.ts",
                     "sdks/typescript/src/worker/host.ts", "sdks/typescript/src/worker/grpc.ts",
                     "sdks/go/worker/steplogs.go", "sdks/go/worker/activity.go", "sdks/go/worker/task.go",
@@ -556,7 +588,7 @@ class Scope(unittest.TestCase):
 
     def test_other_sdk_files_and_other_contracts_select_no_step_log_suite(self):
         for rel in ("sdks/go/worker/other.go", "sdks/typescript/src/client.ts",
-                    "specs/001-platform-foundation/contracts/other.proto", "crates/domain/src/step_logging.rs"):
+                    "contracts/other.proto", "crates/domain/src/step_logging.rs"):
             with self.subTest(rel=rel):
                 self.write(rel, f"// {rel}\n")
                 self.commit()
@@ -586,6 +618,16 @@ class Scope(unittest.TestCase):
         self.commit()
         decision = self.decide()
         self.assertEqual((decision["frontend"], decision["scripts"]), ("true", "true"))
+
+    def test_parity_work_selects_scripts_even_for_markdown(self):
+        self.write("tasks/todo.md", "# Work\n")
+        self.commit()
+        self.assertEqual(self.decide()["scripts"], "true")
+
+    def test_parity_comparison_selects_scripts(self):
+        self.write("tasks/reviews/2026-12-27-competitive-parity/matriz.html", "<table></table>\n")
+        self.commit()
+        self.assertEqual(self.decide()["scripts"], "true")
 
     def test_a_change_elsewhere_flags_neither(self):
         self.write("crates/leaf/src/lib.rs", "// changed\n")
@@ -714,15 +756,15 @@ class RealRepository(unittest.TestCase):
     def test_the_canonical_openapi_selects_the_three_suites_of_finding_m7(self):
         self.assertLessEqual(
             {"contract_developer_experience", "contract_payload_classification", "contract_iceberg_writes"},
-            self.suites("specs/001-platform-foundation/contracts/openapi.yaml"))
+            self.suites("contracts/openapi.yaml"))
 
     def test_the_worker_protocol_selects_the_grpc_adapter_that_compiles_it(self):
         self.assertIn(("package", "sagat-api-grpc"),
-                      self.readers.of("specs/001-platform-foundation/contracts/worker.proto"))
+                      self.readers.of("contracts/worker.proto"))
 
     def test_only_contract_suites_are_selected_by_a_contract(self):
-        for rel in ("specs/001-platform-foundation/contracts/openapi.yaml",
-                    "specs/001-platform-foundation/contracts/events.asyncapi.yaml"):
+        for rel in ("contracts/openapi.yaml",
+                    "contracts/events.asyncapi.yaml"):
             with self.subTest(rel=rel):
                 for name in self.suites(rel):
                     self.assertTrue(self.targets[name].startswith("contract/"), name)

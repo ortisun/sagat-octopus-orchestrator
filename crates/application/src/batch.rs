@@ -80,7 +80,7 @@ pub struct JobRecord {
     /// The keyset cursor of the selection: the last run id looked at.
     pub select_cursor: Option<Uuid>,
     /// The selection of a filter looks at the runs created at or before this instant (the database clock); a selector of
-    /// run ids takes the runs it names whatever their recorded creation (D2405).
+    /// run ids takes the runs it names whatever their recorded creation (Decision 2405).
     pub selection_bound_at: OffsetDateTime,
     /// The earliest instant the next item may be applied.
     pub next_slot_at: OffsetDateTime,

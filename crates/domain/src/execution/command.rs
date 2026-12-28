@@ -1828,7 +1828,7 @@ pub fn expire_attempt(
     end_attempt(def, state, node, failure, now)
 }
 
-/// How many times one attempt may be withdrawn (feature 006, decision D006-031 of `specs/006-sdk-multilanguage/research.md`).
+/// How many times one attempt may be withdrawn (feature 006, decision D006-031 of `docs/specs/006-sdk-multilanguage/research.md`).
 /// One delivery is withdrawn at most once, and four causes can each end one delivery of an honest attempt before any handler
 /// runs: the consumer's call ending before the frame reached the transport, and a host that is stopping, a frame over its
 /// credit or a malformed frame. A cause that repeats for the same attempt is a property of the task, the host or the client,
@@ -2461,20 +2461,22 @@ pub fn retry_review(
     now: OffsetDateTime,
 ) -> Result<Progress, ExecutionError> {
     let step = require_step(state, node)?;
-    if step
+    let unknown = step
         .failure()
-        .is_some_and(FailureCode::leaves_outcome_unknown)
-        && matches!(step.waiting_on(), Some(WaitingOn::Operator { .. }))
-    {
+        .is_some_and(FailureCode::leaves_outcome_unknown);
+    let waits_for_operator = matches!(step.waiting_on(), Some(WaitingOn::Operator { .. }));
+    let reconciles_iceberg_effect = def
+        .node(node)
+        .is_some_and(|node| node.iceberg_write().is_some());
+    let reconciled_retry = unknown && waits_for_operator && reconciles_iceberg_effect;
+    if unknown && waits_for_operator && !reconciles_iceberg_effect {
         return Err(ExecutionError::OutcomeUnresolved(
             ExecutionInstanceId::root(node.clone()),
         ));
     }
     // The body of a saga that stopped going forward will not run it again: it would be cancelled the
     // moment it was granted, and the decision that matters there is whether the step happened.
-    if step
-        .failure()
-        .is_some_and(FailureCode::leaves_outcome_unknown)
+    if (unknown && !reconciled_retry)
         || (def
             .node(node)
             .is_some_and(|n| *n.origin() == NodeOrigin::Declared)

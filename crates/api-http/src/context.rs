@@ -224,6 +224,10 @@ mod tests {
             .expect("bind");
         let address = listener.local_addr().expect("address");
         let server = tokio::spawn(async move { axum::serve(listener, app).await });
+        #[expect(
+            deprecated,
+            reason = "Keep the ring provider selected for this transport"
+        )]
         let _ = rustls::crypto::ring::default_provider().install_default();
         let client = reqwest::Client::new();
         let mut ids = HashSet::new();

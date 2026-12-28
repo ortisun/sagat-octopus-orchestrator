@@ -4,6 +4,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 export interface TabSpec {
   id: string;
   label: string;
+  icon?: ReactNode;
   panel: ReactNode;
 }
 
@@ -50,7 +51,7 @@ export function Tabs({ tabs, selected, onSelect, label }: { tabs: TabSpec[]; sel
             onClick={() => onSelect(tab.id)}
             onKeyDown={onKeyDown}
           >
-            {tab.label}
+            {tab.icon}{tab.label}
           </button>
         ))}
       </div>

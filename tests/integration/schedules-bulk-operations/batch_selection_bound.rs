@@ -1,4 +1,4 @@
-//! The time bound of a batch job's selection (`FR-018-028`, `FR-018-029`, G2403, D2405, D2406): a selector of run ids
+//! The time bound of a batch job's selection (`FR-018-028`, `FR-018-029`, Gap 2403, Decision 2405, Decision 2406): a selector of run ids
 //! takes the runs of the namespace it names, up to `maxItems`, whatever their recorded creation, through a statement of its
 //! own on the primary key, and a filter selector takes the runs created at or before the instant the job was created
 //! (`selection_bound_at`).
@@ -6,7 +6,7 @@
 //! A backward step of the database clock between a run's commit and the creation of a job makes the run's `created_at`
 //! later than the job's bound. These tests make that state by moving `created_at` an hour away from the database's clock,
 //! which no step of the clock reaches: the virtual machine a laptop runs PostgreSQL in steps it back by up to two seconds
-//! (G2403), so no test here compares two readings of that clock that are closer than an hour.
+//! (Gap 2403), so no test here compares two readings of that clock that are closer than an hour.
 #![allow(clippy::expect_used, clippy::panic)]
 
 use sagat_domain::batch::{Action, JobState, Selector};
@@ -92,7 +92,7 @@ async fn a_job_that_names_a_run_by_id_selects_it_whatever_the_database_clock_say
             .expect("the run's recorded creation");
     assert!(
         created_at > job_.selection_bound_at,
-        "the state of G2403: the run is recorded as created after the job's bound"
+        "the state of Gap 2403: the run is recorded as created after the job's bound"
     );
 
     select(&f, &exec, &job_).await;
@@ -250,7 +250,7 @@ async fn a_prefix_selector_still_leaves_out_a_run_recorded_after_its_bound() {
 }
 
 /// The statements of a selector of run ids read the list from the primary key in every plan, also the generic plan
-/// PostgreSQL may use after five executions (D2406). The text the ids shared with the filter until then,
+/// PostgreSQL may use after five executions (Decision 2406). The text the ids shared with the filter until then,
 /// `($10::uuid[] IS NULL OR r.id = ANY($10))`, read every run and sorted them under a generic plan, so the last, short page
 /// of a job read the rest of the namespace under the round's statement timeout.
 #[tokio::test]

@@ -4,11 +4,12 @@
 Usage: python3 scripts/select-test-targets.py [--event E] [--ref-name N] [--ref-type T] [--base-ref B]
                                               --base SHA [--head REV] [--root DIR]
 
-The rule (docs/constitution.md, CI gates; docs/test-strategy.md):
+The rule (docs/architecture/principles.md, CI gates; docs/contributing/testing.md):
 
   * On a pull request the CI runs only the unit tests of the changed packages and of the packages that depend on them,
     the unit tests of the SDK, the Studio and the scripts whose files changed, and the integration suites (the
-    `sagat-tests` targets) that were themselves changed. Lints and the other verification jobs do not run.
+    `sagat-tests` targets) that were themselves changed. Beside them the workflow runs formatting, the lints of the
+    changed packages, the architecture rules and the document check; the other verification jobs do not run.
   * For a release the CI runs everything: every test, every lint, every verification job.
 
 A release is a push to main, release/** or hotfix/**, a push of a tag v*, a pull request into one of those
@@ -24,18 +25,18 @@ Scoped selection:
                 [[test]] entry, changed; or (b) a harness it drives changed (frontend/e2e, sdks/*/conformance, examples/,
                 runners/lake/ for the lake suites); or (c) for the budget of the hot path, a file of
                 crates/infra-postgres/ or of the claim and command path of crates/application changed
-                (OD-2026-11-12-4); or (d) for a contract suite (tests/contract/), a contract file under
-                specs/<feature>/contracts/ that the suite reads changed (constitution 4.6.0). Nothing else selects a
+                (Owner decision 2026-11-12-4); or (d) for a contract suite (tests/contract/), a contract file under
+                contracts/ or docs/specs/<feature>/contracts/ that the suite reads changed. Nothing else selects a
                 suite: not a changed package that the suite uses or that depends on it, and not a shared input
                 (tests/support, tests/fixtures, runners/ other than runners/lake/, a dependency of tests/Cargo.toml,
                 Cargo.lock): the integration suites are expensive, and the release runs all of them.
-  contracts     a changed file under specs/<feature>/contracts/ (Markdown included) selects the contract suites and the
+  contracts     a changed file under contracts/ or docs/specs/<feature>/contracts/ (Markdown included) selects the contract suites and the
                 workspace packages whose Rust sources read it, found from their string literals (Readers), and
                 nothing else; a package selected this way also selects its dependents, as a changed package does.
   SDKs, Studio  an SDK's unit tests run when a file under sdks/<language>/ changed; the Studio's when a file under
-                frontend/ changed; the scripts' when a file under scripts/ changed; the lake runtime's (Python,
+                frontend/ changed; the scripts' when scripts/ or the parity inputs changed; the lake runtime's (Python,
                 its lock and its image) when a file other than Markdown under runners/lake/ changed.
-  nothing       Markdown, docs/, tasks/, .claude/, infra/ and the rest select no test.
+  nothing       other Markdown, docs/, .claude/ and infra/ outside the two Helm charts select no test.
 
 Shards. The selected suites do not run one after another in one CI step (with every suite selected, that step outgrew
 its 110 minutes: run 44793165198). They are spread over parallel jobs, each of which builds `sagat-tests` once and runs
@@ -47,7 +48,7 @@ a shard overflows the budget, up to MAX_SHARDS. Which suites run is decided abov
 It prints the decision and appends it to $GITHUB_OUTPUT:
 
   full=true|false   crates=<package names|ALL>   sdks=<languages>   frontend=true|false   scripts=true|false
-  lake=true|false
+  lake=true|false   throughput_gate=true|false (hot path or throughput measurement changed)
   targets=<target names>   any=true|false   all=true|false
   shards=<JSON list of {"index", "count", "targets", "seconds"}, empty when no suite is selected>
 
@@ -75,6 +76,13 @@ BUDGET_SUITES = ("integration_claim_transition_efficiency",)
 LAKE_SUITES = ("integration_iceberg_writes", "fault_iceberg_writes", "e2e_iceberg_writes", "perf_iceberg_writes")
 STEP_LOG_SUITES = ("integration_step_logs",)
 STEP_LOG_SERVER_SUITES = STEP_LOG_SUITES + BUDGET_SUITES + ("contract_platform_foundation",)
+HOT_PATH = re.compile(r"crates/infra-postgres/|crates/application/src/(worker|execution)(\.rs$|/)|crates/application/src/runs\.rs$")
+THROUGHPUT_FILES = {
+    "scripts/select-test-targets.py", "scripts/throughput-gate.py", "scripts/hot-path-campaign.py",
+    "scripts/tests/test_throughput_gate.py", "scripts/tests/test_hot_path_campaign.py",
+    "tests/performance/scalability-ha/README.md",
+    "scripts/tests/test_select_test_targets.py", ".github/workflows/throughput-pilot.yml", ".github/workflows/ci.yml",
+}
 HARNESSES = (
     (re.compile(r"frontend/e2e/"), BROWSER_SUITES),
     (re.compile(r"sdks/[a-z]+/conformance/"), SDK_SUITES),
@@ -84,8 +92,7 @@ HARNESSES = (
     # The budget of the hot path (OD-2026-11-12-4, design 038): what a lease and a completion cost the database is a
     # property of the code that runs them, not of the suite that measures it, so the code selects the suite. Every
     # statement and trigger of the adapter can add to it, and so can the claim and the command path that drive it.
-    (re.compile(r"crates/infra-postgres/|crates/application/src/(worker|execution)(\.rs$|/)|crates/application/src/runs\.rs$"),
-     BUDGET_SUITES),
+    (HOT_PATH, BUDGET_SUITES),
     # The step logs of design 041 (constitution 4.5.0, OD-2026-11-15-10; task T041-32). The server's step-log code and
     # the files that call it select the step-log suite, the isolation and budget suite that holds the quota-lease tests,
     # and the fitness tests of the domain's closed sets.
@@ -101,7 +108,7 @@ HARNESSES = (
      STEP_LOG_SUITES),
     # The worker protocol and each SDK's capture code: what a worker sends is checked by the server's suite and by the
     # six-language conformance.
-    (re.compile(r"specs/001-platform-foundation/contracts/worker\.proto$"
+    (re.compile(r"contracts/worker\.proto$"
                 r"|sdks/typescript/src/worker/(step-logs|activity|host|grpc)\.ts$"
                 r"|sdks/go/worker/(steplogs|activity|task|host|rpc)\.go$|sdks/go/internal/safelog/safelog\.go$"
                 r"|sdks/python/sagat_octopus_orchestrator/worker/(_step_logs|host|activity|_grpc)\.py$"
@@ -122,9 +129,13 @@ RUST_ROOT_INPUTS = re.compile(r"Cargo\.toml|Cargo\.lock|rust-toolchain\.toml|cli
 SHARED_INPUTS = re.compile(r"runners/(?!lake/).*")
 # A contract file. It is not shared like the inputs above: a change of one selects the suites and the packages whose
 # Rust sources read it (Readers), so that a pull request that changes only a contract still runs what checks it.
-CONTRACT = re.compile(r"(specs/[^/]+/contracts)/(.+)")
+# The contracts of the platform are in `contracts/` at the root; those of one feature are in its folder.
+CONTRACT = re.compile(r"((?:docs/specs/[^/]+/)?contracts)/(.+)")
+PLATFORM_CONTRACTS = "contracts"
 # A path into some contracts directory (the file literal of a joined read must not be one: it names its own directory).
-CONTRACT_PATH = re.compile(r"specs/[^/]+/contracts/")
+CONTRACT_PATH = re.compile(r"(?:^|/)contracts/")
+# A path into the contracts of one feature, which is never a path into those of the platform.
+FEATURE_CONTRACT_PATH = re.compile(r"specs/[^/]+/contracts(?:/|$)")
 # A string literal of Rust source: what a suite reads is named in one (a path, a directory, a file name), and a comment
 # that names a contract is not a read.
 STRING_LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
@@ -263,10 +274,11 @@ class Readers:
 
     The readers are the contract suites (the `sagat-tests` targets under tests/contract/, the guards of the contracts)
     and the workspace packages; an integration, fault, e2e or performance suite that also reads a contract stays a
-    suite that only its own changes select (OD-2026-11-06-2). A reader reads `specs/<feature>/contracts/<file>` when a
-    string literal of its sources is a path that ends in `specs/<feature>/contracts/<file>`, or when one is a path that
-    ends in the directory `specs/<feature>/contracts` and another is `<file>` or ends in `/<file>` (a helper that joins
-    the two). A literal that only mentions a contract inside a sentence is not a path to it, and a comment is not a
+    suite that only its own changes select (OD-2026-11-06-2). A reader reads `<directory>/<file>`, where the directory
+    is `contracts` (the platform's) or `docs/specs/<feature>/contracts` (one feature's), when a string literal of its
+    sources is a path that ends in `<directory>/<file>`, or when one is a path that ends in the directory and another
+    is `<file>` or ends in `/<file>` (a helper that joins the two). A path into a feature's contracts is not a path
+    into the platform's. A literal that only mentions a contract inside a sentence is not a path to it, and a comment is not a
     literal. The literals of a suite are those of the files its directory owns (the deepest target directory, as for a
     changed file) and of a module of tests/support that it names (`contract::`, or `mod support` for
     tests/support/mod.rs); those of a package are those of every .rs file under its directory, `build.rs` and
@@ -326,10 +338,17 @@ class Readers:
         if not match:
             return set()
         directory, name = match.groups()
+        platform = directory == PLATFORM_CONTRACTS
+
+        def leads_to(literal, tail):
+            if literal != tail and not literal.endswith("/" + tail):
+                return False
+            return not (platform and FEATURE_CONTRACT_PATH.search(literal))
+
         found = set()
         for reader, literals in self.literals.items():
-            whole = any(literal.endswith(f"{directory}/{name}") for literal in literals)
-            joined = any(literal.rstrip("/").endswith(directory) for literal in literals) and any(
+            whole = any(leads_to(literal, f"{directory}/{name}") for literal in literals)
+            joined = any(leads_to(literal.rstrip("/"), directory) for literal in literals) and any(
                 literal == name or (literal.endswith("/" + name) and not CONTRACT_PATH.search(literal))
                 for literal in literals)
             if whole or joined:
@@ -381,6 +400,7 @@ class Decision:
     def __init__(self, targets):
         self.targets = targets
         self.full = False
+        self.throughput_gate = False
         self.crates, self.sdks, self.frontend, self.scripts, self.lake = set(), set(), False, False, False
         self.chosen, self.everything, self.reasons = set(), False, []
 
@@ -405,6 +425,10 @@ def scope(root, base, head, targets, workspace):
     if files is None:
         decision.run_everything("the diff against the base could not be read")
         return decision
+    decision.throughput_gate = any(
+        HOT_PATH.match(rel) or rel in THROUGHPUT_FILES or rel.startswith("tests/performance/scalability-ha/")
+        for rel in files
+    )
     if any(rel.startswith(".github/workflows/") for rel in files):
         decision.run_everything("the workflow itself changed, so it is checked by running all of it")
         return decision
@@ -438,6 +462,9 @@ def scope(root, base, head, targets, workspace):
             # A harness may also be tied to a contract (the worker protocol of design 041, task T041-32).
             harnesses(rel)
             continue
+        if rel in {"tasks/todo.md", "tasks/reviews/2026-12-27-competitive-parity/matriz.html"}:
+            decision.scripts = True
+            continue
         if MARKDOWN.fullmatch(rel):
             continue
         if RUST_ROOT_INPUTS.fullmatch(rel):
@@ -453,7 +480,7 @@ def scope(root, base, head, targets, workspace):
                 decision.sdks.add(language)
         if rel.startswith("frontend/"):
             decision.frontend = True
-        if rel.startswith("scripts/"):
+        if rel.startswith(("scripts/", "infra/helm/", "infra/helm-migrate/")):
             decision.scripts = True
         if LAKE_RUNTIME.fullmatch(rel):
             decision.lake = True
@@ -531,6 +558,7 @@ def emit(decision, durations):
         f"frontend={flag(frontend)}",
         f"scripts={flag(scripts)}",
         f"lake={flag(lake)}",
+        f"throughput_gate={flag(decision.throughput_gate)}",
         f"targets={' '.join(sorted(decision.chosen))}",
         f"any={flag(decision.chosen)}",
         f"all={flag(decision.everything)}",

@@ -444,7 +444,7 @@ impl Probe {
         let wal_bytes = d(self.before.wal_bytes, after.wal_bytes);
         #[allow(clippy::cast_precision_loss)]
         let per = |a: Option<f64>, b: Option<i64>| {
-            a.zip(b).and_then(|(a, b)| (b > 0).then(|| a / b as f64))
+            a.zip(b).filter(|&(_, b)| b > 0).map(|(a, b)| a / b as f64)
         };
         #[allow(clippy::cast_precision_loss)]
         let ratio = |a: Option<i64>, b: Option<i64>| per(a.map(|a| a as f64), b);

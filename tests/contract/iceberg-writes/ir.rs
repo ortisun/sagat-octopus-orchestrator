@@ -17,9 +17,7 @@ use super::{Edit, apply, fixtures, fragments, json_files, read_json, refusal, re
 fn canonical() -> &'static Validator {
     static VALIDATOR: OnceLock<Validator> = OnceLock::new();
     VALIDATOR.get_or_init(|| {
-        let schema = read_json(
-            &repository_root().join("specs/001-platform-foundation/contracts/workflow.schema.json"),
-        );
+        let schema = read_json(&repository_root().join("contracts/workflow.schema.json"));
         jsonschema::options()
             .build(&schema)
             .expect("the canonical workflow schema compiles without external retrieval")

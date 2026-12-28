@@ -96,7 +96,7 @@ built their own prepare/run scripts, and ran the reviewed current `run-lifecycle
 the real current server. It passed one aggregate / five languages in 145.91 s, without blessing
 (`/tmp/sagat-completion-old-sdks.log`). Input provenance: 361 source/contract files in
 `/Users/marcelo/Documents/Projects/sagat-octopus-compat016-artifacts/run.1mfG99/artifacts/sdk-source.sha256`.
-Reproduce from a fresh archive with `scripts/test-released-sdk-compat.sh`; its shell syntax and
+Reproduce from a fresh archive with `SAGAT_SDK_SCENARIO=run-lifecycle scripts/test-released-sdk-compat.sh v0.1.0`; its shell syntax and
 ShellCheck passed. The recorded Cargo invocation used the equivalent archived source directly.
 
 ### Immutable Studio preparation regression and rerun (2026-10-25)

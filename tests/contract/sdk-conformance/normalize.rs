@@ -13,6 +13,7 @@ pub struct Normalizer {
     uuids: HashMap<String, usize>,
     traces: HashMap<String, usize>,
     deadlines: HashMap<String, usize>,
+    pub(super) starts: HashMap<String, chrono::DateTime<chrono::Utc>>,
     unique: String,
     given_traces: Vec<String>,
 }
@@ -30,6 +31,7 @@ impl Normalizer {
             uuids: HashMap::new(),
             traces: HashMap::new(),
             deadlines: HashMap::new(),
+            starts: HashMap::new(),
             unique: unique.to_owned(),
             given_traces,
         }
@@ -50,7 +52,8 @@ impl Normalizer {
                 // creation, so a successor that moved the deadline (or reset it) shows as another one.
                 let in_chain = is_run && map.contains_key("chain");
                 let deadline_after = if is_run && !in_chain {
-                    deadline_after_creation(map)
+                    let arrival = map["runId"].as_str().and_then(|id| self.starts.get(id));
+                    deadline_after_start(map, arrival.copied())
                 } else {
                     None
                 };
@@ -73,8 +76,8 @@ impl Normalizer {
                         "version" if is_run && item.is_number() => {
                             out.insert(key.clone(), Value::String("<n>".into()));
                         }
-                        // The deadline of a run is "so long after it was created": that is what an SDK that
-                        // sends it in the wrong unit would get wrong, so that is what is compared.
+                        // Keep the existing golden label. The duration starts at the SDK call,
+                        // before the server admits the request and creates the run.
                         "deadline" if in_chain && item.is_string() => {
                             let known = self.deadlines.len() + 1;
                             let instant = item.as_str().unwrap_or_default().to_owned();
@@ -143,11 +146,37 @@ impl Normalizer {
     }
 }
 
-/// Seconds between `createdAt` and `deadline` of a Run, rounded, if it has a deadline.
-fn deadline_after_creation(run: &Map<String, Value>) -> Option<i64> {
+#[test]
+fn deadline_uses_the_first_start_request_even_when_admission_takes_seconds() {
+    use serde_json::json;
+    let mut normalizer = Normalizer::new("", vec![]);
+    let received = "2026-12-26T00:00:00.005Z".parse().expect("arrival");
+    normalizer.starts.insert("echo".into(), received);
+    let mut run = json!({
+        "runId": "echo", "createdAt": "2026-12-26T00:00:01.859Z",
+        "deadline": "2026-12-26T01:00:00Z"
+    });
+    assert_eq!(normalizer.value(&run)["deadline"], "<createdAt+3600s>");
+    run["deadline"] = json!("2026-12-26T01:00:02Z");
+    assert_eq!(normalizer.value(&run)["deadline"], "<createdAt+3602s>");
+    run["deadline"] = json!("2026-12-26T00:00:03.600Z");
+    assert_eq!(normalizer.value(&run)["deadline"], "<createdAt+4s>");
+    run["runId"] = json!("unrelated");
+    assert_eq!(normalizer.value(&run)["deadline"], "<createdAt+2s>");
+    run["chain"] = json!({});
+    assert_eq!(normalizer.value(&run)["deadline"], "<chain-deadline:1>");
+}
+
+/// For a duration supplied by the SDK, compare against the first observed start.
+/// For runs created outside this listener, keep using their creation instant.
+fn deadline_after_start(
+    run: &Map<String, Value>,
+    arrival: Option<chrono::DateTime<chrono::Utc>>,
+) -> Option<i64> {
     let created = chrono::DateTime::parse_from_rfc3339(run.get("createdAt")?.as_str()?).ok()?;
     let deadline = chrono::DateTime::parse_from_rfc3339(run.get("deadline")?.as_str()?).ok()?;
-    let millis = (deadline - created).num_milliseconds();
+    let millis =
+        (deadline.to_utc() - arrival.unwrap_or_else(|| created.to_utc())).num_milliseconds();
     Some((millis as f64 / 1000.0).round() as i64)
 }
 
@@ -161,6 +190,7 @@ pub fn compared(out: &Value, normalizer: &mut Normalizer) -> Value {
         "serverState",
         "blobEvidence",
         "databaseEvidence",
+        "scheduleInputEvidence",
         "runInputBlobEvidence",
         "scopeEvidence",
         "sourceEvidence",

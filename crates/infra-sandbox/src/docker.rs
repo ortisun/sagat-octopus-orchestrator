@@ -22,7 +22,7 @@ use bollard::container::LogOutput;
 use bollard::models::{ContainerCreateBody, HostConfig, HostConfigLogConfig, ResourcesUlimits};
 use bollard::query_parameters::{
     AttachContainerOptionsBuilder, CreateContainerOptionsBuilder, CreateImageOptionsBuilder,
-    RemoveContainerOptionsBuilder, StatsOptionsBuilder,
+    InspectImageOptions, RemoveContainerOptionsBuilder, StatsOptionsBuilder,
 };
 use futures_util::StreamExt as _;
 use sagat_application::sandbox::{
@@ -357,7 +357,11 @@ func Run(input any, client *octopus.Client) (any, error) {
     }
 
     async fn ensure_image(&self, reference: &str) -> Result<String, ()> {
-        if let Ok(found) = self.docker.inspect_image(reference).await {
+        if let Ok(found) = self
+            .docker
+            .inspect_image(reference, None::<InspectImageOptions>)
+            .await
+        {
             return found.id.ok_or(());
         }
         let options = if reference.contains('@') {
@@ -387,7 +391,7 @@ func Run(input any, client *octopus.Client) (any, error) {
             .map_err(|_| ())?
             .insert(reference.to_owned());
         self.docker
-            .inspect_image(reference)
+            .inspect_image(reference, None::<InspectImageOptions>)
             .await
             .map_err(|_| ())?
             .id
@@ -1040,10 +1044,14 @@ fn parse_artifact(
 
 impl Sandbox for DockerSandbox {
     async fn probe_language(&self, language: Language) -> Result<(), BuildFailure> {
-        if language == Language::Go {
-            self.probe_go().await
-        } else {
-            Ok(())
+        match language {
+            Language::Go => self.probe_go().await,
+            Language::Bash
+            | Language::PowerShell
+            | Language::Php
+            | Language::Rust
+            | Language::PythonData => Err(BuildFailure::Unsupported),
+            Language::TypeScript | Language::Python | Language::CSharp | Language::Java => Ok(()),
         }
     }
 
@@ -1108,6 +1116,11 @@ impl Sandbox for DockerSandbox {
                 "/opt/sagat/host:/opt/sagat/lib/*",
                 "sagat.host.BuildHost",
             ],
+            Language::Bash
+            | Language::PowerShell
+            | Language::Php
+            | Language::Rust
+            | Language::PythonData => return Err(BuildFailure::Unsupported),
         };
         let job = Job {
             image,
@@ -1284,6 +1297,16 @@ impl Sandbox for DockerSandbox {
                 "/opt/sagat/host:/opt/sagat/api/sagat-inline-api.jar:/opt/sagat/lib/*",
                 "sagat.host.RuntimeHost",
             ],
+            Language::Bash
+            | Language::PowerShell
+            | Language::Php
+            | Language::Rust
+            | Language::PythonData => {
+                return failed(
+                    Failure::Unavailable,
+                    "no runner for this language".to_owned(),
+                );
+            }
         };
         if self.ensure_image(&image).await.is_err() {
             return failed(
