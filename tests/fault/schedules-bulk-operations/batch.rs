@@ -1,4 +1,4 @@
-//! Batch jobs under failure (`T018-046`, `SC-018-009`, `FR-018-029..031`, `FR-018-033`): a process
+//! Batch jobs under failure (`T018-046`, `SC-018-009`, `Requirement 018-029..031`, `FR-018-033`): a process
 //! that dies at any write of a step of the executor commits nothing of it, and the next step does it
 //! exactly once; two steps at the same item count it once; a cancel that commits while an item is
 //! being recorded loses neither the item nor the cancel.
@@ -91,9 +91,9 @@ fn due(job: &JobRecord) -> DueJob {
 /// and, for two hours, by up to two seconds (`lima-guestagent` in the VM's journal, with journald's "Time jumped
 /// backwards"). The jobs of these tests are created a few milliseconds after their runs, so a step in between left the one
 /// run of a job outside it: `last item cut off: selected` was 0 for 1. The jobs built on this helper (`write_of`) name their
-/// runs by id, which since D2405 are selected with no time bound, so a step no longer leaves them out; the runs stay dated
+/// runs by id, which since Decision 2405 are selected with no time bound, so a step no longer leaves them out; the runs stay dated
 /// back so that what these tests prove is a death at a write and a restart whatever the selection rule. A fault test whose
-/// job selects by a filter is still exposed to a step of the clock (G2403, option (b) open): `batch_thousand` starts its own
+/// job selects by a filter is still exposed to a step of the clock (Gap 2403, option (b) open): `batch_thousand` starts its own
 /// runs a few seconds before its job and selects them with `Filter::default()`. The bound and a run that commits
 /// while a job is created are proved where they are the subject (`batch_selection_bound` and `batch_executor` of the
 /// integration suite).

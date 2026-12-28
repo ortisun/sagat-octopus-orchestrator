@@ -1,4 +1,4 @@
-//! The time bound of a batch job's selection (`FR-018-028`, `FR-018-029`, Gap 2403, Decision 2405, Decision 2406): a selector of run ids
+//! The time bound of a batch job's selection (`Requirement 018-028`, `Requirement 018-029`, Gap 2403, Decision 2405, Decision 2406): a selector of run ids
 //! takes the runs of the namespace it names, up to `maxItems`, whatever their recorded creation, through a statement of its
 //! own on the primary key, and a filter selector takes the runs created at or before the instant the job was created
 //! (`selection_bound_at`).
