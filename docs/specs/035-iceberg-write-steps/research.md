@@ -2029,16 +2029,12 @@ The other fixes were wording:
       slice list in Decision 035-110 (b) said "removal and zeroising at the end": zeroising is not here.
   - *Not done.* The zeroising of the token and of the encoded request line is the driver's, in `apps/database-runner` where `zeroize` is
     already a dependency (adding it here would change a manifest). Nothing calls staging yet.
-- **Owner question 035-006** — Should the attempt directories be 0750 instead of 0770? (Decision 035-086 chose 0770 in the runner's group.) *Recommendation: yes.*
-  The container reads `relay.token` and `in/*` and connects to `relay.sock`; it never writes in `<attempt>/` or `in/`. With 0770 a
-  compromised host can create a directory the runner cannot enter, which cannot be removed (Gap 035-060). With 0750 it cannot create
-  anything. The token (0640), the record files (0640) and the socket (0660) keep their modes. It changes the amended text of
-  `lake-runtime.md`, the isolation tests of Task 035-015 and the `container_config` test that states the group, so it needs the owner's word.
-  *Until answered:* 0770, as decided.
-- **Gap 035-060 — A compromised host can leave a tree on the work volume that the runner cannot remove.** See Owner question 035-006 and the review in
-  Decision 035-112. `AttemptDir::remove` keeps the handle on failure so the driver can retry and report; what the runner cannot enter, it cannot
-  delete. *Exit condition:* the owner answers Owner question 035-006 (0750 closes it), or a cleanup through the engine (a container as the slot's user
-  that deletes the directory) is built, and the work volume's free space is a metric.
+- **Owner question 035-006** — Owner decision 2026-12-28-2 sets both the attempt directory and `in/` to 0750.
+  The slot can traverse both and read its token and inputs. It can connect to the 0660 socket without
+  creating files or replacing entries in either directory. This amends Decision 035-086.
+- **Gap 035-060** — The runner owns both directories. Removing group write permission prevents a slot
+  from creating an inaccessible tree. Older attempts can still leave entries the runner cannot remove.
+  Keep the cleanup failure counter and retry for these entries.
 - **Gap 035-058 — A Parquet blob counts toward the bytes and not toward the records.** The runner does not parse a footer, so
   `max_records` is not enforced on Parquet input by the runner; the host's decoded-bytes budget (8 times the byte ceiling, Decision 035-107) is the
   bound. *Exit condition:* read the row count from the footer in the runner (a Thrift read of a bounded tail), or accept the budget as the
@@ -3199,12 +3195,11 @@ The other fixes were wording:
   (`retry_review`: `OutcomeUnresolved`, pinned by `operator_actions.rs`). The authorization matrix, Requirement 035-045 and Decision 035-069 promise an operator can
   `RETRY_STEP` a lake write whose outcome is unknown, with `saga:override`. Found by the design pass of Decision 035-142. Until Owner question 035-007 is answered the only ways
   out of an unknown outcome are the ones the code has: resolve it by decision (`saga:override`), or let the run go on to its compensation.
-- **Owner question 035-007** — May an operator retry a lake write whose outcome is unknown? *Recommendation: yes, for Iceberg writes only.* The effect key lets the next
-  attempt find the commit or prove it absent (Decision 035-030), so the retry does not write twice; it needs `run:operate` **and** `saga:override`, and the step is
-  leased again with `priorAttemptMayHaveLeftFiles`. SQL steps and everything else stay refused. It reverses, for one kind of step, a rule of the domain that
-  its tests pin ("an unknown outcome is never retried"), and it changes `retry_review` and the check in `review_instance`, so it is the owner's call. The
-  evidence on the waiting step (the target ref, the window searched, whether the key was found elsewhere) needs a closed reason on the wire, which is a
-  `worker.proto` change and a minor version: the same question.
+- **Owner question 035-007** — Owner decision 2026-12-28-3 permits an operator to request another
+  attempt of an Iceberg write with an unknown outcome only with both `run:operate` and `saga:override`.
+  The runner must reconcile the original effect key before writing. An existing commit is recovered,
+  an inconclusive check cannot authorize a write, and the exception does not apply to SQL or other steps.
+  The wire format for additional evidence remains a separate decision.
 - **Decision 035-143 — The lake runner's shell: the part of the runner that talks to the control plane around the driver (slice G of Decision 035-130; Task 035-058).**
   **Decided by: delegate**. Designed by an independent read-only pass over the code (2026-11-08), whose findings are the ground of this record.
   - *What was found.* The driver (`run_attempt`, `Driver`) already took a resolved connection and the two signals, but nothing in the binary called it: `Driver::new`
@@ -3540,11 +3535,11 @@ The other fixes were wording:
   it slows a scan and closes nothing. (c) **Refusing a cluster-local name when the connection is created or changed** (the deny list is the operator's and the platform keeps no copy of it, so this is a new rule with a
   new place to keep it). The owner picks: **Owner question 035-009**. *Until then:* a probe needs `database:write` on the connection and a run of its own (audited, with the tenant and the connection), the budget above holds, and
   the answers of the relay are as they were for every other egress of the platform. *Exit condition:* Owner question 035-009 answered and the chosen check written with its test, or the decision that the typed result is the product.
-- **Owner question 035-009** — Should a probe say the same thing for every refusal of the relay, and should a probe have a rate limit of its own? *Recommendation: (a) yes, for the two refusals that name the platform's own network
-  (a destination the deny list forbids and a name that does not resolve), and no rate limit now.* The typed result is what makes a probe useful (a tenant is told that the catalog said 401 or that TLS failed), and the
-  two answers whose difference reveals the network are the ones a tenant cannot act on anyway: an address the operator denies is not a thing a tenant mends. *Cost of yes:* a tenant who mistyped a host is told
-  "unavailable" and not "denied". *Cost of no:* the platform's internal names can be enumerated by anyone who may create a connection. *Decided by:* delegate; the default taken until it is answered is the
-  present behaviour, written as Gap 035-092.
+- **Owner question 035-009** — Owner decision 2026-12-28-4 retains the distinction between policy denial
+  and a failure to resolve the host. A denied destination gives `DATABASE_DESTINATION_DENIED`.
+  Resolution failure gives `CATALOG_UNAVAILABLE` or `STORAGE_UNAVAILABLE` for the corresponding check.
+  An authorized user can distinguish those situations. Keep the connection permission check and audit.
+  The decision changes no rate limit.
 - **Decision 035-148 — The pins of lake blobs are released by the retention job of the credential pins (closes Gap 035-080; Decision 035-147 item 4).** **Decided by: delegate.** `release_terminal_credential_pins`
   (`infra-postgres/src/secret_cleanup.rs`) selects a run that ended more than 24 hours ago and still holds a credential pin **or a blob pin**, and deletes both kinds in the transaction it
   already opens for the run, under the namespace's secrets lock. A run whose lake attempt never resolved its credentials holds blob pins and nothing else, which is why the selection is the

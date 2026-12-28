@@ -103,7 +103,7 @@ pub(crate) async fn work_volume_with_holder(
 }
 
 /// Two attempts of two slots in one work volume, prepared as the lake runner would leave them: a directory and a
-/// token each, owned by the user of the slot, readable by that user alone.
+/// token each, owned by the runner and readable by the slot through its group.
 ///
 /// A memory-backed volume keeps its content only while some container has it mounted, which in a deployment is the lake
 /// runner's own mount for as long as it runs. Here a holder container stands for the lake runner: it mounts the whole
@@ -162,15 +162,16 @@ impl Work {
     }
 
     /// The lake runner's part: make the two directories and their tokens, owned by the runner's user and group, the
-    /// directory 0770 and the token 0640 (D035-086). The runner is a plain user and cannot give a file to the user of a
+    /// directory 0750 and the token 0640 (D035-086). The runner is a plain user and cannot give a file to the user of a
     /// slot; the holder is root only because the test volume is created by root.
     async fn prepare(&self) {
         let (a, b) = (&self.attempt_a, &self.attempt_b);
         let script = format!(
-            "set -e; mkdir /w/{a} /w/{b}; \
+            "set -e; mkdir -p /w/{a}/in /w/{b}/in; \
+             chown {RUNNER_UID}:{GROUP} /w/{a}/in /w/{b}/in; chmod 0750 /w/{a}/in /w/{b}/in; \
              printf %s {TOKEN_A} > /w/{a}/relay.token; printf %s {TOKEN_B} > /w/{b}/relay.token; \
              chown {RUNNER_UID}:{GROUP} /w/{a} /w/{a}/relay.token /w/{b} /w/{b}/relay.token; \
-             chmod 0770 /w/{a} /w/{b}; chmod 0640 /w/{a}/relay.token /w/{b}/relay.token"
+             chmod 0750 /w/{a} /w/{b}; chmod 0640 /w/{a}/relay.token /w/{b}/relay.token"
         );
         let exit = self
             .holder
@@ -343,9 +344,30 @@ async fn an_attempt_sees_its_own_directory_and_not_another_attempts() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_slot_can_read_but_cannot_create_or_replace_staged_entries() {
+    let work = Work::new().await;
+    let script = r#"
+set -e
+cd /work/@A@
+test -r relay.token
+test -x in
+if mkdir leftover 2>/dev/null; then exit 10; fi
+if mkdir in/leftover 2>/dev/null; then exit 11; fi
+if rm relay.token 2>/dev/null; then exit 12; fi
+echo access=read
+"#;
+    let (exit, got) = work
+        .probe(&work.attempt_a.clone(), SLOT_A, limits(), script)
+        .await;
+    work.finish().await;
+    assert_eq!(exit.code, Some(0), "{exit:?}");
+    assert_eq!(got["access"], "read");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn only_the_group_of_the_runner_reads_what_the_runner_left_in_the_attempt_directory() {
     let work = Work::new().await;
-    // The container is in the attempt's mount and in another group: the directory is 0770 and the token 0640, so nothing
+    // The container is in the attempt's mount and in another group: the directory is 0750 and the token 0640, so nothing
     // is open to "others".
     let (exit, got) = work
         .probe_in_group(

@@ -46,8 +46,8 @@ fn the_attempt_directory_has_the_modes_of_the_decision_and_the_token_a_newline()
 
     let dir = work.path().join(ATTEMPT);
     assert_eq!(attempt.path(), dir);
-    assert_eq!(mode(&dir), 0o770);
-    assert_eq!(mode(&dir.join("in")), 0o770);
+    assert_eq!(mode(&dir), 0o750);
+    assert_eq!(mode(&dir.join("in")), 0o750);
     assert_eq!(mode(&dir.join("relay.token")), 0o640);
     // what `read_token` of the host reads: the token and a newline, nothing else
     assert_eq!(

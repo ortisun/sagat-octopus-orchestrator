@@ -11,8 +11,8 @@
 //!
 //! | Path | Mode | Content |
 //! |---|---|---|
-//! | `<attempt id>/` | 0770 | |
-//! | `in/` | 0770 | the record files |
+//! | `<attempt id>/` | 0750 | |
+//! | `in/` | 0750 | the record files |
 //! | `in/inline.ndjson` | 0640 | the inline records, one JSON value a line |
 //! | `in/blob-<n>.<ndjson\|parquet>` | 0640 | a blob, byte for byte |
 //! | `relay.token` | 0640 | the token and a newline |
@@ -34,9 +34,8 @@
 //!   up its name; the attempt is removed, not reused.
 //! - The work volume. The attempt directory takes the group of the work root if that is setgid, and nothing here checks that
 //!   it is the runner's: the volume's manifest says so.
-//! - A look at what the container left. The directories are 0770 in the runner's group (D035-086), so a compromised host can
-//!   create entries in them, among them a directory the runner cannot enter, which `remove` then cannot delete (O035-006,
-//!   G035-060). The host itself writes nothing there: it reads `relay.token` and `in/*` and connects to `relay.sock`.
+//! - The runner owns both directories. The slot uses group access to read the token and inputs and
+//!   connect to the socket. It cannot create, unlink or replace entries in either directory.
 
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{BufWriter, Write as _};
@@ -53,7 +52,7 @@ use crate::protocol::{InputFile, InputFormat, RelayToken};
 /// The longest attempt id the host reads (`_ATTEMPT_ID` of `request.py` is a letter or digit, then up to 59 letters, digits
 /// and hyphens) intersected with the lake profile's (lower-case hexadecimal digits and hyphens).
 const MAX_ATTEMPT_ID: usize = 60;
-const DIRECTORY_MODE: u32 = 0o770;
+const DIRECTORY_MODE: u32 = 0o750;
 const FILE_MODE: u32 = 0o640;
 /// How much of a blob is read at a time, and how many chunks wait for the writer.
 const CHUNK: usize = 64 * 1024;
@@ -431,10 +430,8 @@ impl AttemptDir {
 
     /// Removes the directory and everything in it, the token included.
     ///
-    /// The container had this directory read-write in the runner's group, so a compromised host can leave in it a directory
-    /// the runner cannot enter (the slot's user owns it, mode 0700) and the removal then fails. It fails **without
-    /// letting go of the attempt**: the handle stays, so the driver can retry, report the leftover and count it, and `Drop`
-    /// tries once more. What the runner cannot enter, it cannot remove; that is O035-006 and G035-060.
+    /// Keep the handle if removal fails. The driver can retry, report the leftover and count it.
+    /// Earlier attempts may still contain entries that the runner cannot remove.
     ///
     /// # Errors
     /// [`StagingError::Io`] when something could not be removed; a directory that is gone already is not an error.

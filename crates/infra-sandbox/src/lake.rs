@@ -14,7 +14,7 @@
 //!
 //! **The group, not the user, lets the container read what the runner left (D035-086, the owner's decision).** The
 //! runner is a plain user and cannot give a file to the user of a slot, which takes `CAP_CHOWN`. It makes the attempt
-//! directory 0770, the token 0640 and the socket 0660 in its own group, and the container runs as its slot's user in
+//! directory 0750, the token 0640 and the socket 0660 in its own group, and the container runs as its slot's user in
 //! that group. What separates two attempts is therefore the mount (each container is given only its own directory)
 //! and the token on the relay, not the user id of the slot: the user id gives each attempt a process identity of its
 //! own and nothing more. If the engine failed to keep a container to its sub-path, the files of another attempt would

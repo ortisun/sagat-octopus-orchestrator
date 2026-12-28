@@ -12,6 +12,14 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-28 — Iceberg staging and connection checks
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-28-2 | Set both the attempt directory and its input directory to 0750. Keep the relay socket accessible to the runner's group. | owner | Accepted | Owner question 035-006, Gap 035-060 |
+| Owner decision 2026-12-28-3 | Only Iceberg writes may be retried after an unknown outcome with both `run:operate` and `saga:override`. Reconcile the original effect key before any write. | owner | Accepted | Owner question 035-007, Gap 035-077 |
+| Owner decision 2026-12-28-4 | Keep distinct probe results for a destination denied by policy and a name that does not resolve. The caller can distinguish these two conditions. | owner | Accepted | Owner question 035-009, Gap 035-092 |
+
 ## 2026-12-27 — Croner
 
 > Pode atualizar o croner para a ultima versao. nao se limite aos agendamentos existentes

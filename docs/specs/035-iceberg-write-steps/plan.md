@@ -705,8 +705,8 @@ three conditions pass.
   *2026-11-07, fourth slice, left unticked (Decision 035-112):* "create `/work/<attempt-id>/`" and "stream inline records, `ReadBlob` blobs and 017
   results into `in/`, checking the effective limit while streaming; going over fails `ICEBERG_LIMIT_EXCEEDED` before any container
   starts" have `crates/infra-lake/src/staging.rs` (`AttemptDir`, `StagingLimits`). Not done there: the `ReadBlob` stream itself (a source
-  the driver gives it), the conversion of a 017 result into rows (Gap 035-059), Parquet record counting (Gap 035-058), zeroising. The modes
-  stay 0770 until the owner answers Owner question 035-006 (0750 would stop a compromised host from leaving a directory the runner cannot remove).
+  the driver gives it), the conversion of a 017 result into rows (Gap 035-059), Parquet record counting (Gap 035-058), zeroising. Owner decision 2026-12-28-2
+  requires 0750 on both directories. The [isolation test](../../../tests/integration/iceberg-writes/isolation.rs) checks the slot permissions.
 
   *2026-11-07, fifth slice, left unticked (Decision 035-113):* "open the relay and request the container; serve the request line; map heartbeats
   to lease heartbeats; kill the container on lease loss, cancellation, deadline, a missing heartbeat or `memory.max`; parse the result"
@@ -980,7 +980,7 @@ test to every catalog and storage type.
   *2026-11-09, slice S6b (partly done, not ticked):* **done** — the runner serves the probe (`apps/database-runner`): `prepare_probe` and the time of a probe (three checks and a margin, at most 22 s, counted from the admission,
   and the host told the time that fits what is left), `admit_probe` (probes hold at most half of the slots) and the driver's probe path with its answer held to the connection and the revision leased, the lease-to-report path
   with the result inline and a probe never counted as a write, and one session offering the write and the probe with a write-only fallback on `PERMISSION_DENIED`, seen in a counter and a gauge; reviewed by the security and the
-  correctness reviewer, whose findings are in research.md (S6b note) and fixed except Gap 035-092 (Owner question 035-009); the runner's library suite is 186 (141 before the slice), `probe_wire` 32, 33 hand mutations of the review batch
+  correctness reviewer, whose findings are in research.md (S6b note) and covered by Owner decision 2026-12-28-4 for Gap 035-092; the runner's library suite is 186 (141 before the slice), `probe_wire` 32, 33 hand mutations of the review batch
   (31 killed, 1 survived, 1 equivalent), the runbook updated. **Not done** — S6c, the REST start of an Iceberg probe and `GET /database-drivers` (Task 035-043); a real container's run of a probe (S8's canary); a test of the relay's
   deadline of a probe (the survivor); a re-offer of the probe when a binding is widened (the runner is restarted).
 - [x] Task 035-046 [P] [User story 035-01] Add the Iceberg connection to the Studio, in
