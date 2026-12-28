@@ -149,7 +149,7 @@ fn resource_status_is_terminal_after_delete() {
     );
     assert_eq!(
         ResourceStatus::Deleted.transition_to(ResourceStatus::Active),
-        Err(ResourceError::DeletedResourceIsTerminal)
+        Err(sagat_domain::managed_catalog::CatalogError::Missing)
     );
 }
 

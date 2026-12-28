@@ -616,10 +616,16 @@ async fn connection_catalog(w: &support::engine::World) {
             .fetch_one(&w.db.pool)
             .await
             .unwrap();
-    let first = catalog
-        .put(&w.admin, ns, write.clone(), &ctx())
-        .await
-        .unwrap();
+    let barrier = tokio::sync::Barrier::new(2);
+    let submit = || async {
+        barrier.wait().await;
+        catalog
+            .put(&w.admin, ns, write.clone(), &ctx())
+            .await
+            .unwrap()
+    };
+    let (first, duplicate) = tokio::join!(submit(), submit());
+    assert_eq!(duplicate, first);
     assert_eq!(first.revision, 1);
     assert_eq!(
         catalog
@@ -628,6 +634,18 @@ async fn connection_catalog(w: &support::engine::World) {
             .unwrap(),
         first
     );
+    let (revisions, audits): (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM database_connection_revisions WHERE tenant_id=$1 AND namespace_id=$2 AND connection_id=$3),
+                (SELECT count(*) FROM audit_records WHERE tenant_id=$1 AND action='database.connection_changed' AND resource_id=$4)",
+    )
+    .bind(w.admin.tenant_id().as_uuid())
+    .bind(ns.as_uuid())
+    .bind(first.id.as_uuid())
+    .bind(format!("{ns}/{name}"))
+    .fetch_one(&w.db.pool)
+    .await
+    .unwrap();
+    assert_eq!((revisions, audits), (1, 1));
     let after: i64 =
         sqlx::query_scalar("SELECT content_bytes FROM tenant_retained_usage WHERE tenant_id=$1")
             .bind(w.admin.tenant_id().as_uuid())

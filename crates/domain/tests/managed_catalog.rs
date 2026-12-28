@@ -29,6 +29,26 @@ fn connections_and_resources_share_one_lifecycle_and_cas_order() {
 }
 
 #[test]
+fn every_resource_transition_agrees_with_the_connection_writer() {
+    use CatalogStatus::{Active, Deleted, Paused};
+    for current in [Active, Paused, Deleted] {
+        for requested in [Active, Paused, Deleted] {
+            let allowed = current != Deleted;
+            assert_eq!(
+                ResourceStatus::transition_to(current, requested).is_ok(),
+                allowed,
+                "resource {current:?} to {requested:?}"
+            );
+            assert_eq!(
+                next_revision(Some((1, current)), 1, requested).is_ok(),
+                allowed,
+                "connection {current:?} to {requested:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn reaching_the_revision_limit_still_allows_a_tombstone() {
     use CatalogStatus::{Active, Deleted, Paused};
     for current in [Active, Paused] {

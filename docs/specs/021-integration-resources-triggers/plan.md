@@ -26,7 +26,11 @@ of each task (constitution VIII); a test is written first and seen failing.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] Task 021-004 Extract shared revision/receipt/lifecycle rules into `crates/domain/src/managed_catalog.rs`, used by `crates/domain/src/database.rs` — evidence: domain tests plus unchanged `tests/integration/database-connections` and `tests/contract/database-connections` — Requirement 021-005, Success criterion 021-003.
+- [x] Task 021-004 Share [revision, receipt, lifecycle and pin checks](../../../crates/domain/src/managed_catalog.rs)
+  between connections and integration resources. The [domain tests](../../../crates/domain/tests/managed_catalog.rs)
+  cover conflicting writes, tombstones and admission pins. The [database contract](../../../crates/infra-ir/tests/database.rs)
+  and [connection suite](../../../tests/integration/database-connections/main.rs) exercise the existing wire format
+  and connection store. Requirement 021-005, Success criterion 021-003.
 - [x] Task 021-005 [P] Resource types v1, settings, slots, status, limits in `crates/domain/src/resources.rs` and `crates/domain/src/resources/catalog.rs` — evidence: unit tests per bound and `CREDENTIAL_IN_SETTINGS` — Requirement 021-001..003.
 - [x] Task 021-006 [P] Operations, safe/effect class, effect-key rule, failure vocabulary in `crates/domain/src/resources/{operations,failure}.rs` — evidence: unit tests — Requirement 021-010..015, Requirement 021-017.
 - [x] Task 021-007 [P] Variables in `crates/domain/src/variables.rs` (types, levels, bounds, static references) — evidence: unit tests — Requirement 021-018, Requirement 021-019.

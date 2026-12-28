@@ -78,20 +78,6 @@ impl Default for ResourceLimits {
 
 pub use crate::managed_catalog::CatalogStatus as ResourceStatus;
 
-impl ResourceStatus {
-    /// Checks a requested lifecycle transition without performing persistence.
-    ///
-    /// # Errors
-    /// Returns [`ResourceError::DeletedResourceIsTerminal`] when a tombstone would be revived.
-    pub const fn transition_to(self, next: Self) -> Result<(), ResourceError> {
-        if matches!(self, Self::Deleted) && !matches!(next, Self::Deleted) {
-            Err(ResourceError::DeletedResourceIsTerminal)
-        } else {
-            Ok(())
-        }
-    }
-}
-
 /// Closed, value-free resource validation errors. API adapters map these to stable reasons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ResourceError {
@@ -99,6 +85,4 @@ pub enum ResourceError {
     CredentialInSettings,
     #[error("resource limits must be positive and within platform ceilings")]
     InvalidLimits,
-    #[error("a deleted resource is a terminal tombstone")]
-    DeletedResourceIsTerminal,
 }

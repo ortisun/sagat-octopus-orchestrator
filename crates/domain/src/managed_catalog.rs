@@ -9,6 +9,14 @@ pub enum CatalogStatus {
 }
 
 impl CatalogStatus {
+    /// A tombstone is final. Replays use their receipt instead of applying a transition.
+    pub const fn transition_to(self, requested: Self) -> Result<(), CatalogError> {
+        match (self, requested) {
+            (Self::Deleted, _) => Err(CatalogError::Missing),
+            (Self::Active | Self::Paused, Self::Active | Self::Paused | Self::Deleted) => Ok(()),
+        }
+    }
+
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -49,8 +57,10 @@ pub fn next_revision(
     requested: CatalogStatus,
 ) -> Result<u32, CatalogError> {
     let revision = match head {
-        Some((_, CatalogStatus::Deleted)) => return Err(CatalogError::Missing),
-        Some((revision, _)) => revision,
+        Some((revision, status)) => {
+            status.transition_to(requested)?;
+            revision
+        }
         None => 0,
     };
     if revision != expected {
