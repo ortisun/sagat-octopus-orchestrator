@@ -268,6 +268,10 @@ Rules (D1034, G1607):
    `step.lease_withdrawn`, `NOT_ACKNOWLEDGED` of protocol 1.8 included, and whose engine serves no capability call while its
    registry is silent; activated only after `lease-withdrawal-v1` is recorded for both kinds, and a replay floor once a
    journal holds a `NOT_ACKNOWLEDGED` withdrawal: D006-059 request (9), D006-096, ADR-0099).
+   `caller-scoped-receipts-v1` (016, `CONTROL_PLANE` and `EXECUTION_ENGINE`) is listed unconditionally by a process that can
+   read both the legacy and caller-scoped receipt formats and can switch its writes to caller-scoped receipts. Its activation
+   requires a live process of each kind and every live writer compatible; the database write fence makes the format switch in
+   the requirement transaction. Removal is refused while any caller-scoped receipt survives (Architecture decision 0162).
 
 `scheduler_members` is unchanged (shard membership and the replica count for shard shares); adding
 control-plane rows or capabilities to it would distort the shard-share computation of ADR-0020.

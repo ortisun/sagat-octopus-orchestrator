@@ -474,11 +474,21 @@ async fn operation_snapshot(
     .map_err(Into::into)
 }
 
-fn address_parts(scope: &OperationScope) -> (&'static str, uuid::Uuid) {
-    match scope.address() {
+fn address_parts(
+    scope: &OperationScope,
+    caller_scoped: bool,
+    actor: &str,
+) -> (String, &'static str, uuid::Uuid) {
+    let (base, target) = match scope.address() {
         OperationAddress::Run(run_id) => ("RUN", run_id.as_uuid()),
         OperationAddress::Chain(chain_id) => ("CHAIN", chain_id.as_uuid()),
-    }
+    };
+    let address = if caller_scoped {
+        format!("{base}_CALLER:{actor}")
+    } else {
+        base.to_owned()
+    };
+    (address, base, target)
 }
 
 fn restored_receipt(row: &PgRow, scope: OperationScope) -> Result<UpdateReceipt, StoreError> {
@@ -537,22 +547,53 @@ fn restored_receipt(row: &PgRow, scope: OperationScope) -> Result<UpdateReceipt,
 async fn find_receipt(
     tx: &mut Transaction<'_, Postgres>,
     update: &DeclaredUpdate,
+    caller_scoped: bool,
 ) -> Result<Option<UpdateReceipt>, DeclaredOperationStoreError> {
     let request = update.request();
-    let (address_scope, target_id) = address_parts(request.scope());
+    let (address_scope, legacy_scope, target_id) =
+        address_parts(request.scope(), caller_scoped, request.actor().as_str());
+    if !caller_scoped {
+        // The released key has no actor in its uniqueness constraint. Establish ownership without
+        // selecting or decoding the request hash, so a foreign caller gets the same conflict for
+        // every content guess.
+        let actor: Option<String> = sqlx::query_scalar(
+            "SELECT actor FROM operation_update_receipts \
+             WHERE tenant_id = $1 AND namespace_id = $2 AND address_scope = $3 \
+               AND target_id = $4 AND update_key = $5",
+        )
+        .bind(request.scope().tenant_id().as_uuid())
+        .bind(request.scope().namespace_id().as_uuid())
+        .bind(legacy_scope)
+        .bind(target_id)
+        .bind(request.update_key().as_str())
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(store_error)?;
+        if actor
+            .as_deref()
+            .is_some_and(|actor| actor != request.actor().as_str())
+        {
+            return Err(OperationError::UpdateKeyReused.into());
+        }
+    }
     let row = sqlx::query(
         "SELECT resolved_run_id, operation_name, update_key, request_hash, status, rejection_code, \
                 rejection_expected, rejection_actual, result_digest, result_schema_digest, \
                 result_size_bytes, before_state_revision, after_state_revision, run_version, actor \
          FROM operation_update_receipts \
-         WHERE tenant_id = $1 AND namespace_id = $2 AND address_scope = $3 \
-           AND target_id = $4 AND update_key = $5",
+         WHERE tenant_id = $1 AND namespace_id = $2 \
+           AND target_id = $4 AND update_key = $5 AND actor = $6 \
+           AND (($7 AND address_scope IN ($3,$8)) OR (NOT $7 AND address_scope = $8)) \
+         ORDER BY CASE WHEN address_scope = $3 THEN 0 ELSE 1 END LIMIT 1",
     )
     .bind(request.scope().tenant_id().as_uuid())
     .bind(request.scope().namespace_id().as_uuid())
     .bind(address_scope)
     .bind(target_id)
     .bind(request.update_key().as_str())
+    .bind(request.actor().as_str())
+    .bind(caller_scoped)
+    .bind(legacy_scope)
     .fetch_optional(&mut **tx)
     .await
     .map_err(store_error)?;
@@ -565,8 +606,10 @@ async fn insert_rejected_receipt(
     tx: &mut Transaction<'_, Postgres>,
     update: &DeclaredUpdate,
     receipt: &UpdateReceipt,
+    caller_scoped: bool,
 ) -> Result<(), DeclaredOperationStoreError> {
-    let (address_scope, target_id) = address_parts(receipt.scope());
+    let (address_scope, _, target_id) =
+        address_parts(receipt.scope(), caller_scoped, receipt.actor().as_str());
     let (code, expected, actual) = match receipt.rejection() {
         Some(UpdateRejection::RevisionConflict { expected, actual }) => (
             Some("REVISION_CONFLICT"),
@@ -666,6 +709,7 @@ async fn commit_applied(
     state: &DeclaredOperationsState,
     receipt: &UpdateReceipt,
     arguments: Option<Digest>,
+    caller_scoped: bool,
 ) -> Result<(), DeclaredOperationStoreError> {
     let new_state = state.state();
     let result = receipt
@@ -763,7 +807,8 @@ async fn commit_applied(
     .await
     .map_err(store_error)?;
 
-    let (address_scope, target_id) = address_parts(receipt.scope());
+    let (address_scope, _, target_id) =
+        address_parts(receipt.scope(), caller_scoped, receipt.actor().as_str());
     sqlx::query(
         "INSERT INTO operation_update_receipts \
          (tenant_id, namespace_id, address_scope, target_id, update_key, resolved_run_id, \
@@ -973,6 +1018,7 @@ where
         Permission::RunUpdate,
     )
     .await?;
+    let caller_scoped = crate::definitions::caller_receipts_active(tx).await?;
     let (resolved_run_id, run, prior) = match request.scope().address() {
         OperationAddress::Run(run_id) => {
             crate::execution::lock_member_chain(
@@ -983,14 +1029,15 @@ where
             )
             .await?;
             let run = lock_run(tx, request.scope(), *run_id, true).await?;
-            let prior = find_receipt(tx, update).await?;
+            let prior = find_receipt(tx, update, caller_scoped).await?;
             (*run_id, run, prior)
         }
         OperationAddress::Chain(chain_id) => {
             let head = lock_chain_head(tx, request.scope(), *chain_id, true).await?;
-            let prior = find_receipt(tx, update).await?;
+            let prior = find_receipt(tx, update, caller_scoped).await?;
             if prior.as_ref().is_some_and(|receipt| {
-                receipt.operation() != request.operation()
+                receipt.actor() != request.actor()
+                    || receipt.operation() != request.operation()
                     || receipt.request_hash() != request.request_hash()
             }) {
                 return Err(OperationError::UpdateKeyReused.into());
@@ -1010,7 +1057,10 @@ where
         }
     };
     if prior.as_ref().is_some_and(|receipt| {
-        receipt.operation() != request.operation()
+        // Compare the durable actor before the request hash so another caller's right and wrong
+        // argument guesses receive the same conflict.
+        receipt.actor() != request.actor()
+            || receipt.operation() != request.operation()
             || receipt.request_hash() != request.request_hash()
             || receipt.resolved_run_id() != resolved_run_id
     }) {
@@ -1093,7 +1143,7 @@ where
     }
     match resolution.receipt().status() {
         UpdateReceiptStatus::Rejected => {
-            insert_rejected_receipt(tx, update, resolution.receipt()).await?;
+            insert_rejected_receipt(tx, update, resolution.receipt(), caller_scoped).await?;
             let audit = operation_audit(
                 update.audit(),
                 resolved_run_id,
@@ -1140,6 +1190,7 @@ where
                 &state,
                 resolution.receipt(),
                 arguments.map(|arguments| arguments.value().digest()),
+                caller_scoped,
             )
             .await?;
             let audit = operation_audit(
@@ -1172,17 +1223,18 @@ pub(crate) async fn update_result_in_tx(
         Permission::RunUpdate,
     )
     .await?;
+    let caller_scoped = crate::definitions::caller_receipts_active(tx).await?;
     let (resolved_run_id, run, receipt) = match request.scope().address() {
         OperationAddress::Run(run_id) => {
             let run = lock_run(tx, request.scope(), *run_id, false).await?;
-            let receipt = find_receipt(tx, update)
+            let receipt = find_receipt(tx, update, caller_scoped)
                 .await?
                 .ok_or(OperationError::InvalidStoredOperation)?;
             (*run_id, run, receipt)
         }
         OperationAddress::Chain(chain_id) => {
             lock_chain_head(tx, request.scope(), *chain_id, false).await?;
-            let receipt = find_receipt(tx, update)
+            let receipt = find_receipt(tx, update, caller_scoped)
                 .await?
                 .ok_or(OperationError::InvalidStoredOperation)?;
             let resolved_run_id = receipt.resolved_run_id();

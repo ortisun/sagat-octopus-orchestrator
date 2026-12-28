@@ -366,7 +366,8 @@ COMMANDS:
                   [--wait D] [--retire-role] [--run-id UUID] [--dry-run], as sagat_handover
     capability-activate  Record a fleet requirement of the instance-capability registry (lease-withdrawal-v1: the engines
                   withdraw the leases they never handed to a host; lease-withdrawal-v2, after it: the floor of protocol
-                  1.8; run-input-validation-v1: no process in report mode serves); with the owner role:
+                  1.8; run-input-validation-v1: no process in report mode serves; caller-scoped-receipts-v1: cut receipt
+                  writes over only after both process kinds are live and every live writer is compatible); with the owner role:
                   capability-activate <capability> --operator NAME [--expect-live N] [--dry-run]
     input-schema-inventory [--all]  List the stored workflow versions whose inputSchema is outside the supported subset (every
                   start of them is refused in enforce mode), and for information those with an inputSchema and a trigger;
@@ -521,6 +522,28 @@ mod tests {
     }
 
     const RUN: &str = "0b7c4c1e-2f4d-4f7a-9a0e-3c1b2d4e5f60";
+
+    #[test]
+    fn caller_scoped_receipts_are_an_operator_activation() {
+        let command = parse(&[
+            "capability-activate".to_owned(),
+            "caller-scoped-receipts-v1".to_owned(),
+            "--operator".to_owned(),
+            "operator:release".to_owned(),
+            "--expect-live".to_owned(),
+            "4".to_owned(),
+            "--dry-run".to_owned(),
+        ])
+        .expect("the receipt cutover command");
+        let Command::CapabilityActivate(args) = command else {
+            panic!("the activation command");
+        };
+        assert_eq!(args.capability, "caller-scoped-receipts-v1");
+        assert_eq!(args.operator.as_deref(), Some("operator:release"));
+        assert_eq!(args.expect_live, Some(4));
+        assert!(args.dry_run);
+        assert!(USAGE.contains("caller-scoped-receipts-v1"));
+    }
 
     #[test]
     fn the_run_id_is_a_flag_of_the_job_and_a_uuid() {

@@ -1597,6 +1597,13 @@ pub trait RunTx: Send {
         idempotency: &Idempotency,
     ) -> impl Future<Output = Result<Option<String>, StoreError>> + Send;
 
+    /// Whether a receipt exists, without comparing its request fingerprint. Used only to refuse
+    /// ambiguous receipts written before caller identity entered signal scopes.
+    fn receipt_exists(
+        &mut self,
+        idempotency: &Idempotency,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send;
+
     /// Latches cancellation on a containing execution chain while that chain is locked. Stores
     /// without chain membership keep the compatibility no-op.
     fn latch_chain_cancel(&mut self) -> impl Future<Output = Result<(), StoreError>> + Send {

@@ -181,6 +181,38 @@ tracking, a membership surface) is listed at the end of `research.md`.
 
 ## Rollout, compatibility and rollback
 
+The caller-specific receipt format remains inactive until every control plane and execution engine is upgraded and the operator
+activates `caller-scoped-receipts-v1` under the mixed-version checks of
+[Architecture decision 0162](../../adr/ADR-0162-caller-scoped-receipts-require-a-write-fence.md). The operator command requires
+at least one live writer of each kind and every live writer compatible, then the database switches the write format in the same
+transaction. The requirement cannot be removed while any caller-scoped receipt survives.
+Before activation, upgraded writers store the authenticated subject with the original key. A different
+subject gets a conflict independent of the input. After activation, the command scope includes the subject.
+For Updates, the run or chain lock still serializes the revision check. The new addresses are
+`RUN_CALLER:<subject>` and `CHAIN_CALLER:<subject>`. The address is already part of the primary key.
+This preserves the old uniqueness rule without rebuilding either receipt table or index. A proven
+owner can still retry a pre-activation command or Update. The new checks apply to incoming writes.
+The expansion bounds lock and statement waits to two seconds. Run it with writers stopped.
+The [validation migration](../../../crates/infra-postgres/migrations/20270223000100_caller_receipts_validate.up.sql)
+then scans existing rows in a separate transaction with a two-second lock timeout. It releases the
+expansion's exclusive locks before the scans and leaves the constraints enforced on new writes.
+
+The runtime role reads through row security. Upgraded receipt transactions identify the format
+locally while holding the epoch lock. An old process returning before its heartbeat cannot use a
+legacy receipt to compare inputs. The marker distinguishes versions. It grants no identity or
+permission. The [two-version test](../../../tests/integration/payload-classification/rolling_receipts.rs)
+holds the old heartbeat behind a database lock through activation and a replay.
+
+When a new process reads a receipt written by a previous release, a start receipt is replayed only
+when the referenced run's `started_by` proves the caller. A pending reset receipt is replayed only when the referenced
+register row proves the actor. An unowned legacy signal or chain-signal receipt is detected by tenant, old scope and
+key without reading its request hash, then refused uniformly before a second effect. The signal receipt of a legacy
+signal-with-start can be compared only after the start receipt proves the same caller; the two receipts and the run
+were committed together. A paired `.served` marker distinguishes a legacy receipt written for a pre-existing
+business-id holder; `started_by` does not prove who made that later request, so such a receipt is not replayed through
+the legacy fallback. Keeping old rows is insufficient for rollback. A previous binary cannot locate a
+new subject-specific scope.
+
 The inbox records the authenticated subject of an API publisher in the admission
 transaction. The key remains tenant, namespace, source and event id. Within the
 deduplication window only that subject can detect a changed body. An API caller

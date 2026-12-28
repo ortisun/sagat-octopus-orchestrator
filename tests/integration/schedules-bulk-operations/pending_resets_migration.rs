@@ -16,6 +16,24 @@ const PREVIOUS: i64 = 20_270_107_000_000;
 
 pub(crate) const CHECK_VIOLATION: &str = "23514";
 
+/// Simulate the receipt a writer from before the caller migration left behind.
+/// New caller evidence would correctly stop the rollback before the reset guard.
+pub(crate) async fn legacy_source(f: &Fixture) -> Uuid {
+    let source = f.w.start(f.workflow, &json!({})).await.as_uuid();
+    let changed = sqlx::query(
+        "UPDATE command_dedupe SET receipt_actor = NULL \
+         WHERE tenant_id = $1 AND resource_id = $2 AND scope = $3 AND receipt_actor IS NOT NULL",
+    )
+    .bind(f.w.admin.tenant_id().as_uuid())
+    .bind(source.to_string())
+    .bind(format!("run.start:{}", f.w.namespace.id().as_uuid()))
+    .execute(&f.w.db.pool)
+    .await
+    .expect("simulate a legacy start receipt");
+    assert_eq!(changed.rows_affected(), 1);
+    source
+}
+
 pub(crate) fn code<T>(result: Result<T, sqlx::Error>) -> String {
     match result {
         Ok(_) => panic!("the statement was expected to fail"),
@@ -77,7 +95,7 @@ async fn remove(f: &Fixture, id: Uuid) {
 #[tokio::test]
 async fn the_rollback_is_refused_for_each_thing_the_migration_added_while_it_is_in_use() {
     let f = fixture().await;
-    let source = f.w.start(f.workflow, &json!({})).await.as_uuid();
+    let source = legacy_source(&f).await;
 
     // each case isolates one clause of the guard: the others are at their old values
     let entries: [(&str, &str, &str, Option<&str>, bool); 4] = [
@@ -213,7 +231,7 @@ const HAS_INDEX: &str = "SELECT to_regclass('public.run_resets_pending_namespace
 async fn on_a_clean_schema_the_rollback_restores_the_checks_and_the_trigger_and_the_up_applies_again()
  {
     let f = fixture().await;
-    let source = f.w.start(f.workflow, &json!({})).await.as_uuid();
+    let source = legacy_source(&f).await;
     // an entry as the migration before it allowed: it is not in the way of the rollback
     entry(
         &f,

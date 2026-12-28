@@ -1130,13 +1130,8 @@ impl RunStore for PgRunStore {
         idempotency: &Idempotency,
     ) -> Result<Option<String>, StoreError> {
         let mut tx = self.pool.begin_safely().await.map_err(store_error)?;
-        let result = replay(
-            &mut tx,
-            tenant,
-            idempotency,
-            &hash(&idempotency.fingerprint),
-        )
-        .await?;
+        let request_hash = hash(&idempotency.fingerprint);
+        let result = replay(&mut tx, tenant, idempotency, &request_hash).await?;
         if let Some(run) = &result {
             self.check_database_replay(&mut tx, tenant, subject, run)
                 .await?;
@@ -5133,6 +5128,19 @@ impl RunTx for PgRunTx {
             &hash(&idempotency.fingerprint),
         )
         .await
+    }
+
+    async fn receipt_exists(&mut self, idempotency: &Idempotency) -> Result<bool, StoreError> {
+        sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM command_dedupe \
+             WHERE tenant_id = $1 AND scope = $2 AND idempotency_key = $3 AND receipt_actor IS NULL)",
+        )
+        .bind(self.info.tenant_id.as_uuid())
+        .bind(&idempotency.scope)
+        .bind(&idempotency.key)
+        .fetch_one(&mut *self.tx)
+        .await
+        .map_err(store_error)
     }
 
     async fn latch_chain_cancel(&mut self) -> Result<(), StoreError> {

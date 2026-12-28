@@ -93,7 +93,7 @@ fn this_migration_is_the_one_the_rollbacks_of_this_file_start_from() {
 async fn the_rollback_is_refused_while_an_entry_that_expired_exists_and_restores_the_list_when_none_does()
  {
     let f = fixture().await;
-    let source = f.w.start(f.workflow, &json!({})).await.as_uuid();
+    let source = crate::pending_resets_migration::legacy_source(&f).await;
     let before = definition(&f).await;
     assert!(before.contains("SOURCE_DID_NOT_END"));
 

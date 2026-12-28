@@ -87,6 +87,7 @@ async fn zero_policy_schema_retains_its_value_until_a_safe_downgrade() {
     use sagat_infra_postgres::{MIGRATOR, migrate};
     use sqlx::{Connection, PgConnection};
     let flow = super::collection_timers::waiting_timer("zero-policy-schema").await;
+    crate::legacy_starts(&flow.api.db).await;
     for value in [0_i32, 1, 1_000_000_000] {
         sqlx::query(
             "UPDATE tenant_collection_policies SET max_active_iterations=$2 WHERE tenant_id=$1",
@@ -326,6 +327,7 @@ async fn zero_policy_writer_and_downgrade_obey_both_relation_lock_orders() {
             "zero-policy-down-order-{writer_first}"
         ))
         .await;
+        crate::legacy_starts(&flow.api.db).await;
         let runtime = flow.api.db.runtime_pool().await;
         let mut writer = runtime.acquire().await.expect("runtime policy writer");
         let role: String = sqlx::query_scalar("SELECT current_user")

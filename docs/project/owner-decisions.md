@@ -12,6 +12,12 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-28 — Caller receipt activation
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-28-6 | Activate caller-scoped receipts only after upgrading every writer. Refuse an incompatible rollback while any new-format receipt remains. | owner | Accepted | Task 016-067, [Architecture decision 0162](../adr/ADR-0162-caller-scoped-receipts-require-a-write-fence.md) |
+
 ## 2026-12-28 — Legacy signal receipts
 
 | ID | Decision | Decided by | Status | Covers |
