@@ -192,7 +192,10 @@ For Updates, the run or chain lock still serializes the revision check. The new 
 `RUN_CALLER:<subject>` and `CHAIN_CALLER:<subject>`. The address is already part of the primary key.
 This preserves the old uniqueness rule without rebuilding either receipt table or index. A proven
 owner can still retry a pre-activation command or Update. The new checks apply to incoming writes.
-The migration bounds lock and statement waits to two seconds. Run it with writers stopped.
+The expansion bounds lock and statement waits to two seconds. Run it with writers stopped.
+The [validation migration](../../../crates/infra-postgres/migrations/20270223000100_caller_receipts_validate.up.sql)
+then scans existing rows in a separate transaction with a two-second lock timeout. It releases the
+expansion's exclusive locks before the scans and leaves the constraints enforced on new writes.
 
 The runtime role reads through row security. Upgraded receipt transactions identify the format
 locally while holding the epoch lock. An old process returning before its heartbeat cannot use a

@@ -218,10 +218,15 @@ the phases; existing IDs were kept so that references stay valid.
   [Studio](../../../frontend/apps/studio/src/features/runs/display.test.ts) keep a legacy digest out of the view.
   All six clients read the journal after a completed activity in
   [the chain commands scenario](../../../tests/contract/sdk-conformance/scenarios/chain-commands.json).
-- [ ] Task 016-067 Put the caller into the idempotency scope of a start, a signal (and signal-with-start, reset, chain) and a declared
+- [x] Task 016-067 Put the caller into the idempotency scope of a start, a signal (and signal-with-start, reset, chain) and a declared
   Update (Gap 016-002, severity High). Tests first, seen failing: un-ignore
   `write_oracles::another_caller_reusing_a_start_key_learns_nothing_of_the_input` and add the signal and Update cases; a retry
   by the same caller still replays, also across the upgrade (a record written before the change). Refs: Requirement 016-030, Gap 016-002
+  The [API tests](../../../tests/integration/payload-classification/write_oracles.rs) cover caller
+  isolation and legacy keys. A signal without a proven author returns the same conflict for every body.
+  The [database tests](../../../tests/integration/payload-classification/receipt_fence.rs) exercise activation
+  races and rollback. The [two-version test](../../../tests/integration/payload-classification/rolling_receipts.rs)
+  checks effects in both upgrade orders using the [runbook command](../../runbooks/instance-registry.md#activating-caller-scoped-receipts).
 - [x] Task 016-068 Deduplicate an API event per publisher, or answer a collision from another subject without regard to its content
   (Gap 016-003, severity High). Tests first, seen failing: un-ignore
   `write_oracles::another_publisher_reusing_an_event_id_learns_nothing_of_the_data`; a publisher's own retry is still a duplicate.

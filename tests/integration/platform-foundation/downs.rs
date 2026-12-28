@@ -274,7 +274,11 @@ const CASES: &[Case] = &[
     (
         20_270_223_000_000,
         "operation_update_receipts",
-        &[("address_scope", "'RUN_CALLER:x'")],
+        &[
+            ("address_scope", "'RUN_CALLER:x'"),
+            ("target_id", ONE_ID),
+            ("resolved_run_id", ONE_ID),
+        ],
     ),
     (
         20_270_223_000_000,
@@ -319,16 +323,6 @@ const RESOURCES: &[(i64, &[&str])] = &[
 /// some version is left out there.
 pub const VALID: &[(&str, &[(&str, &str)])] = &[
     ("command_dedupe", &[("idempotency_key", "'example-key'")]),
-    (
-        "operation_update_receipts",
-        &[
-            ("address_scope", "'RUN'"),
-            ("target_id", ONE_ID),
-            ("resolved_run_id", ONE_ID),
-            ("status", "'REJECTED'"),
-            ("rejection_code", "'UPDATE_REJECTED'"),
-        ],
-    ),
     (
         "inbox_events",
         &[
@@ -806,6 +800,7 @@ pub const NOTHING_STORED: &[(i64, &str)] = &[
     (20_270_211_000_200, "constraints stay valid"),
     (20_270_211_000_300, "a function"),
     (20_270_221_000_000, "a function"),
+    (20_270_223_000_100, "constraints stay valid"),
 ];
 
 /// The downs after 0.2.0, without comments, by version.

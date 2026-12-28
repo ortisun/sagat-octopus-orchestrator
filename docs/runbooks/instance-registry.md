@@ -251,8 +251,10 @@ SELECT EXISTS (SELECT 1 FROM command_dedupe
                WHERE 'caller-scoped-receipts-v1' = ANY(capabilities)) AS registered;
 ```
 
-Run the migration with writers stopped. The migration waits at most two seconds for a lock and
-limits each statement to two seconds. The evidence checks may scan both receipt tables. Rehearse
+Run the expansion with writers stopped. The expansion and its rollback limit each statement to
+two seconds. A separate migration validates the six checks on existing rows after the expansion
+commits. Its scans permit concurrent writes and use the session's statement timeout. All three
+operations wait at most two seconds for a lock. The evidence checks may scan both receipt tables. Rehearse
 on a restored copy with representative retention. If a check times out, keep the requirement
 and inspect locks before rescheduling. Runtime processes must use `sagat_app` without ownership
 or `BYPASSRLS`. Only the migration Job uses the schema owner.

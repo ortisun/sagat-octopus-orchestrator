@@ -147,16 +147,16 @@ ALTER TABLE serving_instances
     ADD CONSTRAINT serving_instances_capabilities_known CHECK (
         capabilities <@ ARRAY['schedules-v1', 'access-narrowing-v1', 'payload-encoding-v1', 'run-input-validation-v1',
                               'lease-withdrawal-v1', 'lease-withdrawal-v2', 'caller-scoped-receipts-v1']::text[]
-        AND cardinality(capabilities) <= 32);
+        AND cardinality(capabilities) <= 32) NOT VALID;
 
 ALTER TABLE platform_requirements
     DROP CONSTRAINT platform_requirements_capability_known,
     ADD CONSTRAINT platform_requirements_capability_known CHECK (
         capability IN ('schedules-v1', 'access-narrowing-v1', 'payload-encoding-v1', 'run-input-validation-v1',
-                       'lease-withdrawal-v1', 'lease-withdrawal-v2', 'caller-scoped-receipts-v1'));
+                       'lease-withdrawal-v1', 'lease-withdrawal-v2', 'caller-scoped-receipts-v1')) NOT VALID;
 
 ALTER TABLE platform_requirement_history
     DROP CONSTRAINT platform_requirement_history_capability_known,
     ADD CONSTRAINT platform_requirement_history_capability_known CHECK (
         capability IN ('schedules-v1', 'access-narrowing-v1', 'payload-encoding-v1', 'run-input-validation-v1',
-                       'lease-withdrawal-v1', 'lease-withdrawal-v2', 'caller-scoped-receipts-v1'));
+                       'lease-withdrawal-v1', 'lease-withdrawal-v2', 'caller-scoped-receipts-v1')) NOT VALID;
