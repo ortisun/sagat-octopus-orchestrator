@@ -96,6 +96,28 @@ impl std::fmt::Debug for pb::database_value::Value {
     }
 }
 
+// Model input, tool arguments, endpoint details and credentials stay out of diagnostics.
+impl std::fmt::Debug for pb::ResolvedModelCall {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ResolvedModelCall { <redacted> }")
+    }
+}
+impl std::fmt::Debug for pb::ResolvedMcpCall {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ResolvedMcpCall { <redacted> }")
+    }
+}
+impl std::fmt::Debug for pb::AiEndpoint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AiEndpoint { <redacted> }")
+    }
+}
+impl std::fmt::Debug for pb::McpEndpoint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("McpEndpoint { <redacted> }")
+    }
+}
+
 // A step-log batch (feature 041): only counts print, never a message, an exception, a field, a token
 // or the identity of the attempt (FR-041-007 (d)).
 impl std::fmt::Debug for pb::AppendStepLogsRequest {

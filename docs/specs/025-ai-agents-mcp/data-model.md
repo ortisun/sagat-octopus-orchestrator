@@ -7,9 +7,8 @@ date: 2026-10-27
 
 # Data model — feature 025
 
-Status: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision
-2026-11-24-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
-and 2026-11-26-124); not started. Nothing below exists yet. Revised 2026-11-26 against `develop` at
+Status: Approved for implementation (Owner decision 2026-11-11-1), subject to the [release roadmap](../../project/roadmap.md) (Owner decision 2026-12-12-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
+and 2026-11-26-124); contracts in progress. Nothing below exists yet. Revised 2026-11-26 against `develop` at
 `3f22b612`.
 
 Every table is tenant-keyed: the primary key starts with `tenant_id`, every foreign key is composite

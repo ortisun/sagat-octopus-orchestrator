@@ -259,14 +259,14 @@ components:
             region: {type: string, pattern: '^[a-z]{2}(-[a-z]+)+-[0-9]$'}
             apiVersion: {type: string, maxLength: 32}
             deployments: {type: object, maxProperties: 64, additionalProperties: {type: string, maxLength: 128}, description: azure-openai model id -> deployment name}
-            promptCaching: {type: boolean, description: Default true for anthropic, otherwise false.}
+            promptCaching: {type: boolean, description: "Default true for anthropic, otherwise false."}
         credential:
           type: object
           additionalProperties: false
           required: [mode, secrets]
           properties:
             mode: {enum: [api-key, bearer, aws-access-key, azure-entra-client-credentials], description: 'api-key and bearer deliver a static API key or bearer token (aws-bedrock uses bearer with an Amazon Bedrock API key). aws-access-key (a signing key) and azure-entra-client-credentials (a client secret) are refused with 422 AI_CREDENTIAL_MODE_UNAVAILABLE until design 047''s broker issues access tokens (Gap 025-001).'}
-            secrets: {type: object, maxProperties: 4, additionalProperties: {type: string, pattern: '^[a-z][a-z0-9._-]{0,63}$'}, description: Slot name -> logical secret name (OpenBao-backed, feature 017). Never a value.}
+            secrets: {type: object, maxProperties: 4, additionalProperties: {type: string, pattern: '^[a-z][a-z0-9._-]{0,63}$'}, description: "Slot name -> logical secret name (OpenBao-backed, feature 017). Never a value."}
             entraAuthority: {type: string, format: uri, maxLength: 256, description: 'HTTPS Entra authority host, required for azure-entra-client-credentials once that mode is enabled; confirmed by the saving administrator, never discovered; the only host a token request goes to.'}
         models: {type: array, minItems: 1, maxItems: 64, items: {$ref: '#/components/schemas/AiModelEntry'}}
         maxPromptClassification: {enum: [public, internal, pii]}
@@ -340,7 +340,7 @@ components:
         title: {type: string, maxLength: 128}
         description: {type: string, minLength: 1, maxLength: 4096}
         resultProjection: {type: string, maxLength: 1024, description: Bounded expression over the run result (`result`).}
-        resultSchema: {type: object, description: Closed bounded schema (agent-node.schema.json agentClosedSchema), max 256 KiB serialized result.}
+        resultSchema: {type: object, description: "Closed bounded schema (agent-node.schema.json agentClosedSchema), max 256 KiB serialized result."}
         maxResultClassification: {enum: [public, internal, pii]}
         disclosure: {const: declared-mcp-result-v1}
         waitMs: {type: integer, minimum: 0, maximum: 30000, default: 10000}
@@ -355,8 +355,8 @@ components:
         label: {type: string, minLength: 1, maxLength: 64}
         exposures: {type: array, minItems: 1, maxItems: 64, uniqueItems: true, items: {type: string, pattern: '^[a-zA-Z0-9_-]{1,64}$'}, description: Exposure tool names; resolved to exposure identifiers at mint.}
         expiresInDays: {type: integer, minimum: 1, maximum: 90}
-    MintedMcpToken: {type: object, required: [tokenId, token, expiresAt], properties: {tokenId: {type: string, format: uuid}, token: {type: string, description: Shown once. Send only in the Authorization header.}, expiresAt: {type: string, format: date-time}}}
-    McpTokenMetadata: {type: object, required: [tokenId, expiresAt, replayed], properties: {tokenId: {type: string, format: uuid}, expiresAt: {type: string, format: date-time}, replayed: {const: true}}}
+    MintedMcpToken: {type: object, additionalProperties: false, required: [tokenId, token, expiresAt], properties: {tokenId: {type: string, format: uuid}, token: {type: string, description: Shown once. Send only in the Authorization header.}, expiresAt: {type: string, format: date-time}}}
+    McpTokenMetadata: {type: object, additionalProperties: false, required: [tokenId, expiresAt, replayed], properties: {tokenId: {type: string, format: uuid}, expiresAt: {type: string, format: date-time}, replayed: {const: true}}}
     McpTokenList: {type: object, properties: {items: {type: array, items: {type: object, properties: {tokenId: {type: string}, label: {type: string}, minter: {type: string}, exposures: {type: array, items: {type: object, properties: {exposureId: {type: string, format: uuid}, toolName: {type: [string, 'null'], description: Null when that exposure was deleted.}}}}, expiresAt: {type: string}, revokedAt: {type: [string, 'null']}}}}}}
     AgentTranscriptPage:
       type: object

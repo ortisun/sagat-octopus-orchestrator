@@ -20,6 +20,7 @@ An architectural rule that nothing checks is a wish. Each row is a rule and what
 
 | Rule | Check that fails |
 |---|---|
+| Only the control plane and tests can depend on the MCP server. Only the agent runner and tests can depend on provider adapters. Neither the agent runner nor its adapters can link the container engine. | `scripts/check-architecture.py` checks the dependencies and reports the path to a forbidden engine. Negative fixtures live in `scripts/tests/test_check_architecture.py`. |
 | Domain has no framework, SQL driver or broker dependency; layers point inwards; no cycles | `scripts/check-architecture.py` (CI `architecture`), tests in `scripts/tests/` |
 | Every run is created with an input the gate checked (design 043): an `INSERT INTO runs` only in its three places; the legacy continue-as-new only in its forwarder; `test-support` only in dev-dependencies; `CheckedRunInput` built only by the gate; no `jsonschema` in the run-input validator; `tokio` in `sagat-application` only in `collection_source.rs` (Architecture decision 0092); every creator a composition root builds given the gate | `scripts/check-architecture.py` (`run_creator_errors`, `test_support_errors`, `run_input_errors`, `application_runtime_errors`, `run_input_runtime_errors`, `gate_wiring_errors`), fixtures in `scripts/tests/test_check_architecture.py` |
 | Every store statement is within the runtime role's privileges | `tests/integration/platform-foundation/runtime_privileges`; [supported static SQL forms](sql-privilege-audit.md) |

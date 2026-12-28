@@ -339,6 +339,26 @@ name = "contract_developer_experience"
 path = "contract/developer-experience/main.rs"
 
 [[test]]
+name = "contract_ai_agents_mcp"
+path = "contract/ai-agents-mcp/main.rs"
+
+[[test]]
+name = "integration_ai_agents_mcp"
+path = "integration/ai-agents-mcp/main.rs"
+
+[[test]]
+name = "fault_ai_agents_mcp"
+path = "fault/ai-agents-mcp/main.rs"
+
+[[test]]
+name = "e2e_ai_agents_mcp"
+path = "e2e/ai-agents-mcp/main.rs"
+
+[[test]]
+name = "perf_ai_agents_mcp"
+path = "performance/ai-agents-mcp/main.rs"
+
+[[test]]
 name = "contract_payload_classification"
 path = "contract/payload-classification/main.rs"
 

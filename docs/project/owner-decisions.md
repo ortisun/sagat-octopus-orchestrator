@@ -12,6 +12,14 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-28 — Access for external agents
+
+> Seguir a sequência completa do plano 025
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-28-1 | Keep the delivery order of feature 025, including the prerequisites for the MCP server and its activation checks. | owner | Decided | [Build slices](../specs/025-ai-agents-mcp/plan.md#build-slices) |
+
 ## 2026-12-27 — Croner
 
 > Pode atualizar o croner para a ultima versao. nao se limite aos agendamentos existentes

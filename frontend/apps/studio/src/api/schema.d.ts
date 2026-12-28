@@ -3280,6 +3280,325 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/namespaces/{namespaceId}/ai-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the namespace's model providers
+         * @description Requires namespace:read. Deleted providers are omitted. Saving does not prove connectivity.
+         */
+        get: operations["listAiProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespaceId}/ai-providers/{providerName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                providerName: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a model provider
+         * @description Requires namespace:read. Optional ?revision selects an immutable revision; status is always current.
+         */
+        get: operations["getAiProvider"];
+        /**
+         * Create or revise a model provider
+         * @description Requires ai:manage and secret:use plus the access list of each referenced secret (the secrets become declared secrets of every task definition that pins the revision; Requirement 025-003); a secret the caller may not use is 403 SECRET_NOT_USABLE. expectedRevision 0 creates. Retries keep requestId; changed content under the same requestId is 409 IDEMPOTENCY_KEY_REUSED. Revision, head and audit ai.provider_created|changed|paused commit together. maxPromptClassification is required (an EgressCeiling; setting pii needs the namespace reveal grant, 403 REVEAL_GRANT_REQUIRED) and secret is not accepted. No provider call is made.
+         */
+        put: operations["putAiProvider"];
+        post?: never;
+        /**
+         * Retire a model provider
+         * @description Requires ai:manage and expectedRevision. Tombstone; pinned revisions remain for run history; later resolution fails closed.
+         */
+        delete: operations["deleteAiProvider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespaceId}/ai-providers/{providerName}/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a durable model provider probe
+         * @description Requires ai:manage and run:start. Admits a durable private probe run (origin AI_PROVIDER_PROBE, created by start_private, row 13 of the design 043 run-input gate) executed by the agent runner; it lists models and generates no tokens. Idempotency-Key replays the same run. A paused provider refuses with 409 reason AI_PROVIDER_PAUSED.
+         */
+        post: operations["probeAiProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespaceId}/mcp-servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List registered MCP servers
+         * @description Requires namespace:read.
+         */
+        get: operations["listMcpServers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespaceId}/mcp-servers/{serverName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                serverName: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a registered MCP server
+         * @description Requires namespace:read. Optional ?revision selects an immutable revision; status is always current.
+         */
+        get: operations["getMcpServer"];
+        /**
+         * Create or revise an MCP server
+         * @description Requires ai:manage and secret:use plus the access list of each referenced secret, as putAiProvider. Same revision and receipt rules. auth.mode oauth-client-credentials is refused with 422 MCP_AUTH_MODE_UNAVAILABLE until constitution 5.1.0 (its third declared set of Principle V, approved by the owner in Owner decision 2026-11-25-3) merges and design 047's broker is built (Gap 025-001). No network call.
+         */
+        put: operations["putMcpServer"];
+        post?: never;
+        /**
+         * Retire an MCP server
+         * @description Requires ai:manage and expectedRevision. Tombstone; pinned revisions and snapshots remain for run history.
+         */
+        delete: operations["deleteMcpServer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespaceId}/mcp-servers/{serverName}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh the tool snapshot of an MCP server
+         * @description Requires ai:manage and run:start. Admits a durable private refresh run (origin MCP_TOOL_REFRESH, start_private) in the agent runner; completion stores an immutable snapshot and moves the head pointer. Idempotency-Key replays.
+         */
+        post: operations["refreshMcpServerTools"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespaceId}/mcp-servers/{serverName}/snapshots/{snapshotId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a pinned tool snapshot
+         * @description Requires namespace:read and ai:use. Returns names, titles, descriptions and schemas of the snapshot, marked untrusted, with their digests.
+         */
+        get: operations["getMcpToolSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespaceId}/mcp-exposures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List tools exposed to MCP clients
+         * @description Requires namespace:read.
+         */
+        get: operations["listMcpExposures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespaceId}/mcp-exposures/{toolName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                toolName: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read an MCP tool exposure
+         * @description Requires namespace:read.
+         */
+        get: operations["getMcpExposure"];
+        /**
+         * Create or revise an MCP tool exposure
+         * @description Requires mcp:expose, run:start on the target and the rights of maxResultClassification (payload:read-internal for internal; the reveal grant for pii). The projection is compiled and its result validated against the closed resultSchema; every field's level must be <= maxResultClassification and none secret (422 MCP_RESULT_CLASSIFICATION_EXCEEDED), where a field's level is the effective level the target version recorded at publication (the stricter of its outputSchema annotation and the level it inherits from agent and child outputs, Requirement 025-019). SCRIPT and OPERATION targets return 422 UNSUPPORTED_NODE with details.dependency=STANDALONE_STEPS until feature 022 exists. An unattended target version (an agent write tool acknowledged approval "none" in it or in any child workflow it can start, at any depth) is refused (422 UNATTENDED_WRITE_TOOL), including when an ACTIVE-policy exposure, or an active-version child, later resolves to such a version at call time. A target version whose inputSchema is outside the design 043 subset is refused (422 RUN_INPUT_SCHEMA_UNUSABLE).
+         */
+        put: operations["putMcpExposure"];
+        post?: never;
+        /**
+         * Retire an MCP tool exposure
+         * @description Requires mcp:expose and expectedRevision. Tombstone; audit mcp.exposure_deleted; scoped tokens keep the deleted exposure's identifier, so a new exposure of the same name is outside their scope.
+         */
+        delete: operations["deleteMcpExposure"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespaceId}/mcp-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List scoped MCP token metadata
+         * @description Requires mcp:token:manage; an ai:manage holder sees every token of the namespace, others only their own. Never returns a token value.
+         */
+        get: operations["listMcpTokens"];
+        put?: never;
+        /**
+         * Mint a scoped MCP token
+         * @description Requires mcp:token:manage; every listed exposure must be callable by the minter now. The exposure names are resolved to exposure identifiers at mint and the token stores the identifiers. The token value is returned once with Cache-Control private, no-store, stored only as SHA-256; audit mcp.token_minted. A replay with the same Idempotency-Key and content returns 200 with the token's metadata and no token (no receipt keeps the plaintext); changed content under the same key is 409 IDEMPOTENCY_KEY_REUSED.
+         */
+        post: operations["mintMcpToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespaceId}/mcp-tokens/{tokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a scoped MCP token
+         * @description Requires mcp:token:manage (own token) or ai:manage. Effective on the next call; audit mcp.token_revoked.
+         */
+        delete: operations["revokeMcpToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespaceId}/runs/{runId}/agent-transcripts/{nodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a page of an agent transcript
+         * @description Requires run:read, payload:read-internal and the namespace payload:reveal-pii grant (the feature-016 pii audience), all current. The read is audited (payload.pii_revealed with reason agent-transcript-v1:<node>, never collapsed; denials payload.reveal_denied) in the transaction that selects the entries, before any byte is returned; an audit failure returns no bytes. Bounded to 16 MiB and 30 s; paginated by entry. Opaque provider blocks are returned as {type: opaque, blockType} without bytes. This is the only route that returns a transcript entry or an agent derived-step payload: the run routes payload-disclosures and payload-inspections (feature 016) refuse them as payloads that do not exist.
+         */
+        get: operations["getAgentTranscript"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/{approvalId}/agent-tool-call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inspect a pending tool call for approval
+         * @description Requires approval:read and current eligibility for the request. Returns tool name, kind, effect and the input disclosed per ADR-0033 with the tool's inputSchema as carrier, every field at least the agent's transcript level (withheld nodes for fields above the caller's level; no field is secret, publication refuses SECRET_TOOL_INPUT) and decidable, false when any field was withheld from the caller. A decision through POST /approvals/{approvalId}/decisions by a caller to whom any field would be withheld is refused with 403 APPROVAL_INPUT_WITHHELD, nothing applied, audited ai.approval_input_withheld. Audited as payload.disclosed or payload.pii_revealed.
+         */
+        get: operations["getAgentToolCallForApproval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespaceId}/authoring-assistant/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a workflow draft for review
+         * @description P3. Requires definition:write and ai:use. Admits an internal private run (origin AUTHORING_ASSISTANT, start_private) on the namespace's assistant provider; the result is a proposal, never a saved draft or version.
+         */
+        post: operations["requestAuthoringProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3521,7 +3840,7 @@ export interface components {
             requestId?: string;
             /** @description What can be done about it, in a sentence from a closed table: the same for every error of a `code`, refined by `details.reason` when that changes what to do. It never carries a payload, a secret or another tenant's data. Absent from the errors of a platform older than feature 008. */
             remediation?: string;
-            /** @description Extra, safe context. `reason` is a stable machine-readable refinement of `code` (for example `IDEMPOTENCY_KEY_REUSED`, `STATE_CONFLICT`). A call the server does not have is `NOT_FOUND` with the reason `ROUTE_NOT_FOUND` (an unknown path) or `BAD_REQUEST` with `METHOD_NOT_ALLOWED` (a known path, another method): an SDK newer than the server tells that from a resource that does not exist, which is `NOT_FOUND` without those reasons. Structured workflow capabilities refine existing codes with `INVALID_SCOPE`, `INVALID_OPERATION_STATE`, `NOT_ELIGIBLE`, `INITIATOR_CANNOT_DECIDE`, `CHAIN_HEAD_CHANGED`, `RUN_NOT_MUTABLE`, `RUN_CONTINUED`, `INVALID_ARGUMENTS`, `INVALID_UPDATE_KEY`, `INVALID_DECISION_KEY`, `INVALID_REASON_CODE`, `REVISION_CONFLICT` and `UPDATE_REJECTED`; payload classification refines existing codes with `PII_REVEAL_NOT_GRANTED`, `CLASSIFICATION`, `UNKNOWN_SUBJECT`, `ROLE_CANNOT_REVEAL` and `GRANT_LIMIT`; compensation safety (feature 037) refines `CONFLICT` with `OUTCOME_UNRESOLVED` (another attempt was asked of a step whose last outcome is unknown); schedules, batch operations, business identifiers and start options (feature 018) refine `VALIDATION_FAILED` with `SCHEDULE_SPEC_INVALID`, `SCHEDULE_NEVER_FIRES`, `SCHEDULE_TOO_FREQUENT`, `SCHEDULE_ZONE_UNKNOWN`, `SCHEDULE_INPUT_INVALID`, `BACKFILL_RANGE_INVALID`, `BACKFILL_LIMIT`, `BUSINESS_ID_INVALID`, `START_DELAY_INVALID`, `START_DELAY_WITH_SIGNAL`, `BATCH_SELECTOR_INVALID`, `QUERY_UNSUPPORTED_OPERATOR`, `BATCH_ACTION_UNAVAILABLE`, `BATCH_LIMITS_INVALID`, `BATCH_REASON_INVALID`, `BATCH_PAYLOAD_INVALID`, `BATCH_PAYLOAD_TOO_LARGE`, `BATCH_SELECTOR_UNSUPPORTED`, `BATCH_ACTION_PARAMETERS`, `RESET_NOT_SUPPORTED_FOR_SOURCE`, `RESET_POINT_NOT_ELIGIBLE`, `RESET_PREFIX_TOO_LONG`, `RESET_REEXECUTION_NOT_ACKNOWLEDGED`, `RESET_RULE_MISSING`, `RESET_REAPPLY_NOT_AVAILABLE`, `RESET_REAPPLY_TOO_MANY` and `RESET_CANCEL_SOURCE_NOT_AVAILABLE`, `CONFLICT` with `SCHEDULE_TRIGGER_OWNED`, `SCHEDULE_TRIGGER_GONE`, `SCHEDULE_TRIGGER_HANDOVER_PENDING`, `BUSINESS_ID_IN_USE`, `BUSINESS_ID_REUSE_REJECTED`, `NOT_WAITING`, `SIGNAL_NOT_ACCEPTED_AT_START`, `BATCH_NOT_CANCELLABLE` and `RESET_SOURCE_NOT_TERMINAL`, and `QUOTA_EXCEEDED` with `SCHEDULE_LIMIT`, `BACKFILL_CONCURRENCY`, `BATCH_LIMIT` and `PENDING_RESET_LIMIT`, and `UNAVAILABLE` with `BINARY_CAPABILITY_MISSING` (the replica that answered runs a version that lacks a capability the platform now requires of it, `FR-018-052`: every call but `GET /v1/health` is refused, with `Retry-After`; another replica serves the call); run input validation (design 043) refines `VALIDATION_FAILED` (`retryable: false`) with `RUN_INPUT_INVALID` (with `details.field` and `details.rule`), `RUN_INPUT_SCHEMA_UNUSABLE` and `NOMINAL_TIME_FIELD_INVALID`; Iceberg writes and step-output destinations (feature 035) refine `VALIDATION_FAILED` with `ICEBERG_NODE_NOT_ROOT`, `DESTINATION_NOT_ROOT`, `MODE_NOT_ALLOWED`, `CLASSIFICATION_EGRESS_REFUSED`, `UNKNOWN_CONNECTION_KIND`, `BROKER_SOURCE_NOT_INLINE`, `FILTER_TOO_DEEP` (more than 8 levels or 64 comparisons), `LAKE_DISABLED` (the deployment's lake switch is off) and `CREDENTIAL_IN_URI` (a connection URI that carries user information or query credentials); collection operators (design 042) refine `VALIDATION_FAILED` with `COLLECTION_OPERATORS_DISABLED` (the deployment's collection-operators switch is off; `node`) and `INVALID_OPERATOR` (a stage of a `forEach` chain is refused; `node`, `stage`, `operator` and `refusal`, one of `UNKNOWN`, `SURFACE`, `RANGE`, `EXPRESSION` and `VARIABLE`); they do not add a new `Error.code` value. An `UNSUPPORTED_NODE` for a combination the design accepts but whose prerequisite is not built yet also carries `dependency`, a closed name of what has to exist first (`SCOPED_COMPENSATION`: an approval inside a collection or loop body), next to `node` and `kind`. */
+            /** @description Agent validation uses reasons such as AI_MODEL_NOT_ALLOWED, INVALID_TOOL and UNATTENDED_WRITE_TOOL. MCP_ARGUMENT_CLASSIFICATION_EXCEEDED and MCP_RESULT_CLASSIFICATION_EXCEEDED identify a data policy refusal. Never include arguments, outputs, prompts or credentials in error details. Extra, safe context. `reason` is a stable machine-readable refinement of `code` (for example `IDEMPOTENCY_KEY_REUSED`, `STATE_CONFLICT`). A call the server does not have is `NOT_FOUND` with the reason `ROUTE_NOT_FOUND` (an unknown path) or `BAD_REQUEST` with `METHOD_NOT_ALLOWED` (a known path, another method): an SDK newer than the server tells that from a resource that does not exist, which is `NOT_FOUND` without those reasons. Structured workflow capabilities refine existing codes with `INVALID_SCOPE`, `INVALID_OPERATION_STATE`, `NOT_ELIGIBLE`, `INITIATOR_CANNOT_DECIDE`, `CHAIN_HEAD_CHANGED`, `RUN_NOT_MUTABLE`, `RUN_CONTINUED`, `INVALID_ARGUMENTS`, `INVALID_UPDATE_KEY`, `INVALID_DECISION_KEY`, `INVALID_REASON_CODE`, `REVISION_CONFLICT` and `UPDATE_REJECTED`; payload classification refines existing codes with `PII_REVEAL_NOT_GRANTED`, `CLASSIFICATION`, `UNKNOWN_SUBJECT`, `ROLE_CANNOT_REVEAL` and `GRANT_LIMIT`; compensation safety (feature 037) refines `CONFLICT` with `OUTCOME_UNRESOLVED` (another attempt was asked of a step whose last outcome is unknown); schedules, batch operations, business identifiers and start options (feature 018) refine `VALIDATION_FAILED` with `SCHEDULE_SPEC_INVALID`, `SCHEDULE_NEVER_FIRES`, `SCHEDULE_TOO_FREQUENT`, `SCHEDULE_ZONE_UNKNOWN`, `SCHEDULE_INPUT_INVALID`, `BACKFILL_RANGE_INVALID`, `BACKFILL_LIMIT`, `BUSINESS_ID_INVALID`, `START_DELAY_INVALID`, `START_DELAY_WITH_SIGNAL`, `BATCH_SELECTOR_INVALID`, `QUERY_UNSUPPORTED_OPERATOR`, `BATCH_ACTION_UNAVAILABLE`, `BATCH_LIMITS_INVALID`, `BATCH_REASON_INVALID`, `BATCH_PAYLOAD_INVALID`, `BATCH_PAYLOAD_TOO_LARGE`, `BATCH_SELECTOR_UNSUPPORTED`, `BATCH_ACTION_PARAMETERS`, `RESET_NOT_SUPPORTED_FOR_SOURCE`, `RESET_POINT_NOT_ELIGIBLE`, `RESET_PREFIX_TOO_LONG`, `RESET_REEXECUTION_NOT_ACKNOWLEDGED`, `RESET_RULE_MISSING`, `RESET_REAPPLY_NOT_AVAILABLE`, `RESET_REAPPLY_TOO_MANY` and `RESET_CANCEL_SOURCE_NOT_AVAILABLE`, `CONFLICT` with `SCHEDULE_TRIGGER_OWNED`, `SCHEDULE_TRIGGER_GONE`, `SCHEDULE_TRIGGER_HANDOVER_PENDING`, `BUSINESS_ID_IN_USE`, `BUSINESS_ID_REUSE_REJECTED`, `NOT_WAITING`, `SIGNAL_NOT_ACCEPTED_AT_START`, `BATCH_NOT_CANCELLABLE` and `RESET_SOURCE_NOT_TERMINAL`, and `QUOTA_EXCEEDED` with `SCHEDULE_LIMIT`, `BACKFILL_CONCURRENCY`, `BATCH_LIMIT` and `PENDING_RESET_LIMIT`, and `UNAVAILABLE` with `BINARY_CAPABILITY_MISSING` (the replica that answered runs a version that lacks a capability the platform now requires of it, `FR-018-052`: every call but `GET /v1/health` is refused, with `Retry-After`; another replica serves the call); run input validation (design 043) refines `VALIDATION_FAILED` (`retryable: false`) with `RUN_INPUT_INVALID` (with `details.field` and `details.rule`), `RUN_INPUT_SCHEMA_UNUSABLE` and `NOMINAL_TIME_FIELD_INVALID`; Iceberg writes and step-output destinations (feature 035) refine `VALIDATION_FAILED` with `ICEBERG_NODE_NOT_ROOT`, `DESTINATION_NOT_ROOT`, `MODE_NOT_ALLOWED`, `CLASSIFICATION_EGRESS_REFUSED`, `UNKNOWN_CONNECTION_KIND`, `BROKER_SOURCE_NOT_INLINE`, `FILTER_TOO_DEEP` (more than 8 levels or 64 comparisons), `LAKE_DISABLED` (the deployment's lake switch is off) and `CREDENTIAL_IN_URI` (a connection URI that carries user information or query credentials); collection operators (design 042) refine `VALIDATION_FAILED` with `COLLECTION_OPERATORS_DISABLED` (the deployment's collection-operators switch is off; `node`) and `INVALID_OPERATOR` (a stage of a `forEach` chain is refused; `node`, `stage`, `operator` and `refusal`, one of `UNKNOWN`, `SURFACE`, `RANGE`, `EXPRESSION` and `VARIABLE`); they do not add a new `Error.code` value. An `UNSUPPORTED_NODE` for a combination the design accepts but whose prerequisite is not built yet also carries `dependency`, a closed name of what has to exist first (`SCOPED_COMPENSATION`: an approval inside a collection or loop body), next to `node` and `kind`. */
             details?: {
                 /**
                  * @description With `reason` `RUN_INPUT_INVALID` or `SCHEDULE_INPUT_INVALID` (design 043): the keyword of the input schema that failed, from a closed set; `workLimit` is the validation's work budget and `maxDepth` the input's nesting limit, both final. Never a value of the input.
@@ -4232,6 +4551,7 @@ export interface components {
             chain?: components["schemas"]["RuntimeChain"] | null;
         };
         RuntimeNode: {
+            agentProgress?: components["schemas"]["AgentProgress"];
             /** @description Root node id or a scoped execution id such as items[2]/charge. Stable across retries. */
             id: string;
             /** @description Local definition node id for a scoped instance; absent for an unscoped root node. */
@@ -6880,6 +7200,343 @@ export interface components {
              * @description Decision time, newest first in recentActions. Manual triggers use the database clock even when no run starts.
              */
             decidedAt: string;
+        };
+        ExpectedRevision: {
+            expectedRevision: number;
+            /** Format: uuid */
+            requestId: string;
+        };
+        AiModelEntry: {
+            /**
+             * @example claude-opus-5-5
+             * @example claude-sonnet-5-5
+             * @example claude-haiku-5-5
+             */
+            id: string;
+            alias?: string;
+            maxOutputTokens?: number;
+            contextTokens?: number;
+            capabilities?: {
+                nativeStructuredOutput?: boolean;
+                parallelToolCalls?: boolean;
+                streaming?: boolean;
+                effort?: boolean;
+            };
+            /** @description Declared by the operator; used only to estimate cost. Decimal strings in millionths of the currency unit per million tokens. */
+            prices?: {
+                currency: string;
+                inputPerMTokMicros: string;
+                outputPerMTokMicros: string;
+                cacheReadPerMTokMicros?: string;
+                cacheWritePerMTokMicros?: string;
+            };
+        };
+        PutAiProviderRequest: {
+            expectedRevision: number;
+            /** Format: uuid */
+            requestId: string;
+            /**
+             * @default ACTIVE
+             * @enum {unknown}
+             */
+            status: "ACTIVE" | "PAUSED";
+            /** @enum {unknown} */
+            kind: "anthropic" | "openai-compatible" | "aws-bedrock" | "azure-openai";
+            /** @description Closed per kind. baseUrl must be https, without userinfo or query, and allowed by deployment and namespace egress policy. */
+            settings: {
+                /** Format: uri */
+                baseUrl?: string;
+                region?: string;
+                apiVersion?: string;
+                /** @description azure-openai model id -> deployment name */
+                deployments?: {
+                    [key: string]: string;
+                };
+                /** @description Default true for anthropic, otherwise false. */
+                promptCaching?: boolean;
+            };
+            credential: {
+                /**
+                 * @description api-key and bearer deliver a static API key or bearer token (aws-bedrock uses bearer with an Amazon Bedrock API key). aws-access-key (a signing key) and azure-entra-client-credentials (a client secret) are refused with 422 AI_CREDENTIAL_MODE_UNAVAILABLE until design 047's broker issues access tokens (Gap 025-001).
+                 * @enum {unknown}
+                 */
+                mode: "api-key" | "bearer" | "aws-access-key" | "azure-entra-client-credentials";
+                /** @description Slot name -> logical secret name (OpenBao-backed, feature 017). Never a value. */
+                secrets: {
+                    [key: string]: string;
+                };
+                /**
+                 * Format: uri
+                 * @description HTTPS Entra authority host, required for azure-entra-client-credentials once that mode is enabled; confirmed by the saving administrator, never discovered; the only host a token request goes to.
+                 */
+                entraAuthority?: string;
+            };
+            models: components["schemas"]["AiModelEntry"][];
+            /** @enum {unknown} */
+            maxPromptClassification: "public" | "internal" | "pii";
+            limits?: {
+                maxConcurrentCalls?: number;
+                attemptTimeoutMs?: number;
+            };
+        };
+        AiProvider: {
+            name: string;
+            revision: number;
+            /** @enum {unknown} */
+            status: "ACTIVE" | "PAUSED" | "DELETED";
+            kind: string;
+            settings?: Record<string, never>;
+            /** @description Mode and logical secret names only. */
+            credential?: Record<string, never>;
+            models: components["schemas"]["AiModelEntry"][];
+            maxPromptClassification: string;
+            lastProbe?: {
+                /** Format: uuid */
+                runId?: string;
+                revision?: number;
+                outcome?: string;
+                /** Format: date-time */
+                at?: string;
+            };
+        };
+        AiProviderList: {
+            items?: components["schemas"]["AiProvider"][];
+        };
+        PutMcpServerRequest: {
+            expectedRevision: number;
+            /** Format: uuid */
+            requestId: string;
+            /** @enum {unknown} */
+            status?: "ACTIVE" | "PAUSED";
+            /** Format: uri */
+            url: string;
+            /**
+             * @description Most sensitive level the model may send to this server as tool arguments; no default. Publication refuses an mcp tool whose agent transcript level is above it.
+             * @enum {unknown}
+             */
+            maxArgumentClassification: "public" | "internal" | "pii";
+            /**
+             * @default 2026-07-28
+             * @enum {unknown}
+             */
+            protocolPreference: "2026-07-28" | "2025-11-25";
+            auth: {
+                /**
+                 * @description oauth-client-credentials is refused (MCP_AUTH_MODE_UNAVAILABLE) until Gap 025-001 closes.
+                 * @enum {unknown}
+                 */
+                mode: "none" | "bearer" | "oauth-client-credentials";
+                secrets?: {
+                    [key: string]: string;
+                };
+                clientId?: string;
+                /**
+                 * Format: uri
+                 * @description Required for oauth-client-credentials. Recorded and confirmed by the saving ai:manage holder (a refresh shows the discovered value); never replaced by discovery.
+                 */
+                issuer?: string;
+                /**
+                 * Format: uri
+                 * @description Required for oauth-client-credentials, HTTPS. The client secret is sent only here; a server advertising another endpoint is refused (AI_MCP_AUTH, audit mcp.oauth_metadata_changed).
+                 */
+                tokenEndpoint?: string;
+                /**
+                 * Format: uri
+                 * @description RFC 8707 resource indicator; defaults to the server's canonical URI.
+                 */
+                resource?: string;
+                scopes?: string[];
+            };
+            limits?: {
+                callTimeoutMs?: number;
+                maxResultBytes?: number;
+            };
+        };
+        McpServer: {
+            name?: string;
+            revision?: number;
+            status?: string;
+            url?: string;
+            maxArgumentClassification?: string;
+            /** @description Mode, client id, issuer, token endpoint, resource, scopes and logical secret names; never a value. */
+            auth?: Record<string, never>;
+            /** Format: uuid */
+            currentSnapshotId?: string | null;
+            /** @description True when the latest refresh discovered an issuer or token endpoint other than the recorded ones; calls are refused until the revision is updated. */
+            oauthMetadataMismatch?: boolean;
+        };
+        McpServerList: {
+            items?: components["schemas"]["McpServer"][];
+        };
+        McpToolSnapshot: {
+            /** Format: uuid */
+            snapshotId?: string;
+            protocolVersion?: string;
+            discoveredIssuer?: string | null;
+            discoveredTokenEndpoint?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
+            tools?: {
+                name?: string;
+                title?: string;
+                description?: string;
+                inputSchema?: Record<string, never>;
+                descriptionSha256?: string;
+                inputSchemaSha256?: string;
+                outputSchemaSha256?: string | null;
+                /** @description False when the schema is outside the closed vocabulary; such a tool cannot be allowed in an agent. */
+                closedInput?: boolean;
+            }[];
+        };
+        PutMcpExposureRequest: {
+            expectedRevision: number;
+            /** Format: uuid */
+            requestId: string;
+            /** @enum {unknown} */
+            status?: "ENABLED" | "DISABLED";
+            target: {
+                /** @enum {unknown} */
+                kind: "WORKFLOW" | "SCRIPT" | "OPERATION";
+                ref: string;
+                /**
+                 * @default ACTIVE
+                 * @enum {unknown}
+                 */
+                versionPolicy: "ACTIVE" | "PINNED";
+                version?: number;
+            };
+            title?: string;
+            description: string;
+            /** @description Bounded expression over the run result (`result`). */
+            resultProjection: string;
+            /** @description Closed bounded schema (agent-node.schema.json agentClosedSchema), max 256 KiB serialized result. */
+            resultSchema: Record<string, never>;
+            /** @enum {unknown} */
+            maxResultClassification: "public" | "internal" | "pii";
+            /** @constant */
+            disclosure: "declared-mcp-result-v1";
+            /** @default 10000 */
+            waitMs: number;
+            /** @description Optional per-UTC-day token budget of every run this exposure admits and of its descendants, charged beside the namespace budget; at most the namespace daily token limit. */
+            maxDailyTokens?: number;
+        };
+        McpExposure: {
+            /** Format: uuid */
+            exposureId?: string;
+            toolName?: string;
+            revision?: number;
+            status?: string;
+            target?: Record<string, never>;
+            /** @description Derived from the target's inputSchema. */
+            inputSchema?: Record<string, never>;
+            resultSchema?: Record<string, never>;
+            maxResultClassification?: string;
+            maxDailyTokens?: number | null;
+        };
+        McpExposureList: {
+            items?: components["schemas"]["McpExposure"][];
+        };
+        MintMcpTokenRequest: {
+            label: string;
+            /** @description Exposure tool names; resolved to exposure identifiers at mint. */
+            exposures: string[];
+            expiresInDays: number;
+        };
+        MintedMcpToken: {
+            /** Format: uuid */
+            tokenId: string;
+            /** @description Shown once. Send only in the Authorization header. */
+            token: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        McpTokenMetadata: {
+            /** Format: uuid */
+            tokenId: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @constant */
+            replayed: true;
+        };
+        McpTokenList: {
+            items?: {
+                tokenId?: string;
+                label?: string;
+                minter?: string;
+                exposures?: {
+                    /** Format: uuid */
+                    exposureId?: string;
+                    /** @description Null when that exposure was deleted. */
+                    toolName?: string | null;
+                }[];
+                expiresAt?: string;
+                revokedAt?: string | null;
+            }[];
+        };
+        AgentTranscriptPage: {
+            /** Format: uuid */
+            runId: string;
+            nodeId: string;
+            entries: {
+                entry: number;
+                /** @enum {unknown} */
+                kind: "REQUEST_PREFIX" | "ASSISTANT" | "TOOL_RESULTS" | "REPAIR_FEEDBACK";
+                turn: number;
+                /** @description model-turn.schema.json (opaque blocks without bytes) */
+                body?: unknown;
+            }[];
+            nextEntry?: number | null;
+        };
+        AgentToolCallView: {
+            /** Format: uuid */
+            runId?: string;
+            nodeId?: string;
+            turn?: number;
+            callIndex?: number;
+            toolName?: string;
+            kind?: string;
+            /** @enum {unknown} */
+            effect?: "read" | "write";
+            /** @description Classified disclosure result (feature-016 shape with disclosed and withheld nodes). */
+            input?: unknown;
+            /** @description False when any field was withheld from the caller; a decision by that caller is refused with APPROVAL_INPUT_WITHHELD. */
+            decidable?: boolean;
+        };
+        /** @description Additive, payload-free field of runtime-graph agent nodes (merged into the existing graph node schema), readable with run:read. It carries no string a model or a provider wrote: tool names are declared names or the fixed marker UNKNOWN_TOOL, the provider's tool-use id is absent, and the reported model appears only as modelSubstituted (Decision 025-016). */
+        AgentProgress: {
+            /** @enum {unknown} */
+            status?: "RUNNING" | "WAITING_TOOLS" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+            turns?: number;
+            /** @description True when a turn's provider-reported model differs from the pinned model id and its aliases. */
+            modelSubstituted?: boolean;
+            toolCalls?: {
+                turn?: number;
+                call?: number;
+                /** @description A tool name the node declares, or UNKNOWN_TOOL. */
+                name?: string;
+                kind?: string | null;
+                status?: string;
+                approvalId?: string | null;
+            }[];
+            usage?: {
+                inputTokens?: number;
+                outputTokens?: number;
+                cacheReadTokens?: number;
+                cacheWriteTokens?: number;
+                estimatedCostMicros?: string | null;
+                currency?: string | null;
+                reservedInputTokens?: number;
+                reservedOutputTokens?: number;
+            };
+            failureCode?: string | null;
+        };
+        AuthoringRequest: {
+            description: string;
+            /**
+             * Format: uuid
+             * @description Draft to improve; optional.
+             */
+            workflowId?: string;
         };
     };
     responses: {
@@ -13815,6 +14472,776 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    listAiProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the namespace's model providers. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProviderList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                providerName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a model provider. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvider"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    putAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                providerName: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutAiProviderRequest"];
+            };
+        };
+        responses: {
+            /** @description Create or revise a model provider. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvider"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    deleteAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                providerName: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpectedRevision"];
+            };
+        };
+        responses: {
+            /** @description Retire a model provider. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvider"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    probeAiProvider: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                providerName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    revision?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Durable probe run */
+            201: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    listMcpServers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List registered MCP servers. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServerList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getMcpServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                serverName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a registered MCP server. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    putMcpServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                serverName: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutMcpServerRequest"];
+            };
+        };
+        responses: {
+            /** @description Create or revise an MCP server. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    deleteMcpServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                serverName: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpectedRevision"];
+            };
+        };
+        responses: {
+            /** @description Retire an MCP server. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    refreshMcpServerTools: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                serverName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description New scoped token. Save the credential now. */
+            201: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getMcpToolSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                serverName: string;
+                snapshotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a pinned tool snapshot. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpToolSnapshot"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    listMcpExposures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List tools exposed to MCP clients. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpExposureList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getMcpExposure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                toolName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read an MCP tool exposure. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpExposure"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    putMcpExposure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                toolName: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutMcpExposureRequest"];
+            };
+        };
+        responses: {
+            /** @description Create or revise an MCP tool exposure. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpExposure"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    deleteMcpExposure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                toolName: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpectedRevision"];
+            };
+        };
+        responses: {
+            /** @description Retire an MCP tool exposure. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpExposure"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    listMcpTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List scoped MCP token metadata. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpTokenList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    mintMcpToken: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MintMcpTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an earlier mint; metadata only, never the token. */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpTokenMetadata"];
+                };
+            };
+            /** @description New scoped token. Save the credential now. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MintedMcpToken"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    revokeMcpToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            204: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getAgentTranscript: {
+        parameters: {
+            query?: {
+                afterEntry?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+                runId: components["parameters"]["RunId"];
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a page of an agent transcript. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentTranscriptPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getAgentToolCallForApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inspect a pending tool call for approval. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentToolCallView"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    requestAuthoringProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                namespaceId: components["parameters"]["NamespaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthoringRequest"];
+            };
+        };
+        responses: {
+            /** @description New scoped token. Save the credential now. */
+            201: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["TraceId"];
+                    "X-Request-Id": components["headers"]["HttpRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
             429: components["responses"]["TooManyRequests"];
             503: components["responses"]["Unavailable"];
             default: components["responses"]["InternalError"];

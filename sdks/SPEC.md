@@ -90,6 +90,13 @@ file. Codes:
   the code of a failed step; `ICEBERG_COMMIT_CONFLICT`, `CATALOG_UNAVAILABLE`, `STORAGE_UNAVAILABLE`,
   `DESTINATION_UNAVAILABLE`, `LAKE_HOST_PROTOCOL` and `LAKE_SANDBOX_UNAVAILABLE` are retryable by default.
 
+The [managed agent failures](../docs/specs/025-ai-agents-mcp/contracts/errors.md#durable-failure-codes-closed-aifailure-vocabulary)
+are worker codes. They have no HTTP status. The retry defaults are true only for
+`AI_RATE_LIMITED`, `AI_PROVIDER_UNAVAILABLE`, `AI_RESPONSE_INCOMPLETE`, `AI_CREDENTIAL_UNAVAILABLE`, `AI_MCP_UNAVAILABLE`.
+For an MCP protocol error the default is false. Only a classified transient failure, such
+as JSON-RPC code -32603, permits the executor to retry. A write with an unknown outcome
+requires reconciliation. A retry of a model turn may incur another charge.
+
 gRPC mapping (the trailer `x-sagat-error` wins when present): `UNAUTHENTICATED` → `UNAUTHENTICATED`;
 `PERMISSION_DENIED` → `NOT_BOUND` / `SECRET_NOT_USABLE` / `FORBIDDEN`; `INVALID_ARGUMENT` →
 `VALIDATION_FAILED` (`UNSUPPORTED_PROTOCOL` when `x-sagat-error` says so: `RegisterWorker` refused the
@@ -852,7 +859,8 @@ where the language can express one. The shared scenario is `collection-operators
   | 1.8 | Delivery acknowledgement (`TaskLease.acknowledge_before_start` field 23 and `attempt_deadline_epoch_ms` field 24, `WorkerCapabilities.declines_acknowledgement` field 10, `AcknowledgeTasks`; a flagged lease is provisional until acknowledged); the minor at which `TASK_NOT_STARTED` is reserved for the host | feature 006, Architecture decision 0099, Owner decision 2026-11-20-12; reserved by its design on 2026-11-20 at the coordinator's instruction, an exception to this register's rule that the owner approved (Owner decision 2026-11-21-6, which answered Owner question 006-002); offered from Task 006-057, after its gate, and only after 1.7 is served by the server and spoken by the SDK |
   | 1.9 | Activity timeouts (`TaskLease.heartbeat_timeout_ms` and `heartbeat_from_handler`, `FailStepRequest.next_retry_delay_ms`) | design 045 (named; taken when its contract merges) |
   | 1.10 to 1.12 | Deployment identity and dispatch facts; heartbeat checkpoints; `DetachStep` | draft 019 (named; the next free minors when its contract merges) |
-  | next | Design 044's workflow tasks (Architecture decision 0109), draft 031's codec minor (`TaskLease.payload_plan` field 25, `WorkerCapabilities.payload_codec` field 7) and drafts 020, 021, 023, 024, 025, 026, 032 and 035 each name a minor; each takes the next free one when its contract merges, and a host of a later minor carries 1.7, the 1.8 host procedure and 1.9 | |
+  | 1.13 | Managed agent leases (`ResolveModelCall` and `ResolveMcpCall`) | feature 025, contract only |
+  | next | Design 044's workflow tasks (Architecture decision 0109), draft 031's codec minor (`TaskLease.payload_plan` field 25, `WorkerCapabilities.payload_codec` field 7) and drafts 020, 021, 023, 024, 026, 032 and 035 each name a minor; each takes the next free one when its contract merges, and a host of a later minor carries 1.7, the 1.8 host procedure and 1.9 | |
 
   **The minor this server offers is `1.6`** (`PROTOCOL_MINOR` in `crates/application/src/worker.rs`). A minor above
   it may be defined, with its own `*_PROTOCOL_MINOR` constant, before the server reads everything it carries; until

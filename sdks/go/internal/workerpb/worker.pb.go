@@ -459,6 +459,116 @@ func (StepLogStopReason) EnumDescriptor() ([]byte, []int) {
 	return file_sagat_octopus_orchestrator_v1_worker_proto_rawDescGZIP(), []int{7}
 }
 
+type AiProviderKind int32
+
+const (
+	AiProviderKind_AI_PROVIDER_UNSPECIFIED       AiProviderKind = 0
+	AiProviderKind_AI_PROVIDER_ANTHROPIC         AiProviderKind = 1
+	AiProviderKind_AI_PROVIDER_OPENAI_COMPATIBLE AiProviderKind = 2
+	AiProviderKind_AI_PROVIDER_AWS_BEDROCK       AiProviderKind = 3
+	AiProviderKind_AI_PROVIDER_AZURE_OPENAI      AiProviderKind = 4
+)
+
+// Enum value maps for AiProviderKind.
+var (
+	AiProviderKind_name = map[int32]string{
+		0: "AI_PROVIDER_UNSPECIFIED",
+		1: "AI_PROVIDER_ANTHROPIC",
+		2: "AI_PROVIDER_OPENAI_COMPATIBLE",
+		3: "AI_PROVIDER_AWS_BEDROCK",
+		4: "AI_PROVIDER_AZURE_OPENAI",
+	}
+	AiProviderKind_value = map[string]int32{
+		"AI_PROVIDER_UNSPECIFIED":       0,
+		"AI_PROVIDER_ANTHROPIC":         1,
+		"AI_PROVIDER_OPENAI_COMPATIBLE": 2,
+		"AI_PROVIDER_AWS_BEDROCK":       3,
+		"AI_PROVIDER_AZURE_OPENAI":      4,
+	}
+)
+
+func (x AiProviderKind) Enum() *AiProviderKind {
+	p := new(AiProviderKind)
+	*p = x
+	return p
+}
+
+func (x AiProviderKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AiProviderKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_sagat_octopus_orchestrator_v1_worker_proto_enumTypes[8].Descriptor()
+}
+
+func (AiProviderKind) Type() protoreflect.EnumType {
+	return &file_sagat_octopus_orchestrator_v1_worker_proto_enumTypes[8]
+}
+
+func (x AiProviderKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AiProviderKind.Descriptor instead.
+func (AiProviderKind) EnumDescriptor() ([]byte, []int) {
+	return file_sagat_octopus_orchestrator_v1_worker_proto_rawDescGZIP(), []int{8}
+}
+
+type AiTaskKind int32
+
+const (
+	AiTaskKind_AI_TASK_UNSPECIFIED AiTaskKind = 0
+	AiTaskKind_AI_TASK_MODEL_CALL  AiTaskKind = 1
+	AiTaskKind_AI_TASK_PROBE       AiTaskKind = 2
+	AiTaskKind_AI_TASK_MCP_CALL    AiTaskKind = 3
+	AiTaskKind_AI_TASK_MCP_REFRESH AiTaskKind = 4
+)
+
+// Enum value maps for AiTaskKind.
+var (
+	AiTaskKind_name = map[int32]string{
+		0: "AI_TASK_UNSPECIFIED",
+		1: "AI_TASK_MODEL_CALL",
+		2: "AI_TASK_PROBE",
+		3: "AI_TASK_MCP_CALL",
+		4: "AI_TASK_MCP_REFRESH",
+	}
+	AiTaskKind_value = map[string]int32{
+		"AI_TASK_UNSPECIFIED": 0,
+		"AI_TASK_MODEL_CALL":  1,
+		"AI_TASK_PROBE":       2,
+		"AI_TASK_MCP_CALL":    3,
+		"AI_TASK_MCP_REFRESH": 4,
+	}
+)
+
+func (x AiTaskKind) Enum() *AiTaskKind {
+	p := new(AiTaskKind)
+	*p = x
+	return p
+}
+
+func (x AiTaskKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AiTaskKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_sagat_octopus_orchestrator_v1_worker_proto_enumTypes[9].Descriptor()
+}
+
+func (AiTaskKind) Type() protoreflect.EnumType {
+	return &file_sagat_octopus_orchestrator_v1_worker_proto_enumTypes[9]
+}
+
+func (x AiTaskKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AiTaskKind.Descriptor instead.
+func (AiTaskKind) EnumDescriptor() ([]byte, []int) {
+	return file_sagat_octopus_orchestrator_v1_worker_proto_rawDescGZIP(), []int{9}
+}
+
 type WorkerCapabilities struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Languages   []string               `protobuf:"bytes,1,rep,name=languages,proto3" json:"languages,omitempty"`
@@ -4381,6 +4491,599 @@ func (x *StepLogPolicy) GetEnabled() bool {
 	return false
 }
 
+type AiEndpoint struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          AiProviderKind         `protobuf:"varint,1,opt,name=kind,proto3,enum=sagat_octopus_orchestrator.v1.AiProviderKind" json:"kind,omitempty"`
+	BaseUrl       string                 `protobuf:"bytes,2,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`          // https; pinned revision; checked again by the runner's egress guard
+	Region        string                 `protobuf:"bytes,3,opt,name=region,proto3" json:"region,omitempty"`                           // aws-bedrock
+	ApiVersion    string                 `protobuf:"bytes,4,opt,name=api_version,json=apiVersion,proto3" json:"api_version,omitempty"` // azure-openai
+	Deployment    string                 `protobuf:"bytes,5,opt,name=deployment,proto3" json:"deployment,omitempty"`                   // azure-openai deployment of model_id
+	PromptCaching bool                   `protobuf:"varint,6,opt,name=prompt_caching,json=promptCaching,proto3" json:"prompt_caching,omitempty"`
+	// Reserved for azure-entra-client-credentials once Gap 025-001 closes: the Entra authority host
+	// recorded in the revision; the token request goes only there.
+	EntraAuthority string `protobuf:"bytes,7,opt,name=entra_authority,json=entraAuthority,proto3" json:"entra_authority,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *AiEndpoint) Reset() {
+	*x = AiEndpoint{}
+	mi := &file_sagat_octopus_orchestrator_v1_worker_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AiEndpoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AiEndpoint) ProtoMessage() {}
+
+func (x *AiEndpoint) ProtoReflect() protoreflect.Message {
+	mi := &file_sagat_octopus_orchestrator_v1_worker_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AiEndpoint.ProtoReflect.Descriptor instead.
+func (*AiEndpoint) Descriptor() ([]byte, []int) {
+	return file_sagat_octopus_orchestrator_v1_worker_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *AiEndpoint) GetKind() AiProviderKind {
+	if x != nil {
+		return x.Kind
+	}
+	return AiProviderKind_AI_PROVIDER_UNSPECIFIED
+}
+
+func (x *AiEndpoint) GetBaseUrl() string {
+	if x != nil {
+		return x.BaseUrl
+	}
+	return ""
+}
+
+func (x *AiEndpoint) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *AiEndpoint) GetApiVersion() string {
+	if x != nil {
+		return x.ApiVersion
+	}
+	return ""
+}
+
+func (x *AiEndpoint) GetDeployment() string {
+	if x != nil {
+		return x.Deployment
+	}
+	return ""
+}
+
+func (x *AiEndpoint) GetPromptCaching() bool {
+	if x != nil {
+		return x.PromptCaching
+	}
+	return false
+}
+
+func (x *AiEndpoint) GetEntraAuthority() string {
+	if x != nil {
+		return x.EntraAuthority
+	}
+	return ""
+}
+
+type AiLimits struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	AttemptTimeoutMs uint32                 `protobuf:"varint,1,opt,name=attempt_timeout_ms,json=attemptTimeoutMs,proto3" json:"attempt_timeout_ms,omitempty"` // the runner also stops at lease_expires_at
+	MaxResponseBytes uint64                 `protobuf:"varint,2,opt,name=max_response_bytes,json=maxResponseBytes,proto3" json:"max_response_bytes,omitempty"`
+	MaxStreamEvents  uint32                 `protobuf:"varint,3,opt,name=max_stream_events,json=maxStreamEvents,proto3" json:"max_stream_events,omitempty"`
+	MaxOutputTokens  uint32                 `protobuf:"varint,4,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *AiLimits) Reset() {
+	*x = AiLimits{}
+	mi := &file_sagat_octopus_orchestrator_v1_worker_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AiLimits) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AiLimits) ProtoMessage() {}
+
+func (x *AiLimits) ProtoReflect() protoreflect.Message {
+	mi := &file_sagat_octopus_orchestrator_v1_worker_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AiLimits.ProtoReflect.Descriptor instead.
+func (*AiLimits) Descriptor() ([]byte, []int) {
+	return file_sagat_octopus_orchestrator_v1_worker_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *AiLimits) GetAttemptTimeoutMs() uint32 {
+	if x != nil {
+		return x.AttemptTimeoutMs
+	}
+	return 0
+}
+
+func (x *AiLimits) GetMaxResponseBytes() uint64 {
+	if x != nil {
+		return x.MaxResponseBytes
+	}
+	return 0
+}
+
+func (x *AiLimits) GetMaxStreamEvents() uint32 {
+	if x != nil {
+		return x.MaxStreamEvents
+	}
+	return 0
+}
+
+func (x *AiLimits) GetMaxOutputTokens() uint32 {
+	if x != nil {
+		return x.MaxOutputTokens
+	}
+	return 0
+}
+
+type ResolvedModelCall struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Task     AiTaskKind             `protobuf:"varint,1,opt,name=task,proto3,enum=sagat_octopus_orchestrator.v1.AiTaskKind" json:"task,omitempty"` // MODEL_CALL or PROBE
+	Endpoint *AiEndpoint            `protobuf:"bytes,2,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	ModelId  string                 `protobuf:"bytes,3,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	Effort   string                 `protobuf:"bytes,4,opt,name=effort,proto3" json:"effort,omitempty"` // empty = provider default
+	// Canonical rendered request (instructions, messages, tools, output schema), rendered by the
+	// server. Inline up to 256 KiB, otherwise a blob the runner reads under this lease.
+	RequestJson            string            `protobuf:"bytes,5,opt,name=request_json,json=requestJson,proto3" json:"request_json,omitempty"`
+	RequestBlobRef         string            `protobuf:"bytes,6,opt,name=request_blob_ref,json=requestBlobRef,proto3" json:"request_blob_ref,omitempty"`
+	RequestSha256          []byte            `protobuf:"bytes,7,opt,name=request_sha256,json=requestSha256,proto3" json:"request_sha256,omitempty"`
+	NativeStructuredOutput bool              `protobuf:"varint,8,opt,name=native_structured_output,json=nativeStructuredOutput,proto3" json:"native_structured_output,omitempty"`
+	StreamTokens           bool              `protobuf:"varint,9,opt,name=stream_tokens,json=streamTokens,proto3" json:"stream_tokens,omitempty"`
+	Limits                 *AiLimits         `protobuf:"bytes,10,opt,name=limits,proto3" json:"limits,omitempty"`
+	Credentials            []*ResolvedSecret `protobuf:"bytes,11,rep,name=credentials,proto3" json:"credentials,omitempty"` // slot name in ResolvedSecret.name
+	LeaseExpiresAtEpochMs  int64             `protobuf:"varint,12,opt,name=lease_expires_at_epoch_ms,json=leaseExpiresAtEpochMs,proto3" json:"lease_expires_at_epoch_ms,omitempty"`
+	NamespaceId            string            `protobuf:"bytes,13,opt,name=namespace_id,json=namespaceId,proto3" json:"namespace_id,omitempty"` // verified scope for the runner's destination policy
+	TenantId               string            `protobuf:"bytes,14,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`          // trusted correlation; never a metric label
+	ProviderName           string            `protobuf:"bytes,15,opt,name=provider_name,json=providerName,proto3" json:"provider_name,omitempty"`
+	ProviderRevision       uint32            `protobuf:"varint,16,opt,name=provider_revision,json=providerRevision,proto3" json:"provider_revision,omitempty"`
+	Turn                   uint32            `protobuf:"varint,17,opt,name=turn,proto3" json:"turn,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ResolvedModelCall) Reset() {
+	*x = ResolvedModelCall{}
+	mi := &file_sagat_octopus_orchestrator_v1_worker_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolvedModelCall) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolvedModelCall) ProtoMessage() {}
+
+func (x *ResolvedModelCall) ProtoReflect() protoreflect.Message {
+	mi := &file_sagat_octopus_orchestrator_v1_worker_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolvedModelCall.ProtoReflect.Descriptor instead.
+func (*ResolvedModelCall) Descriptor() ([]byte, []int) {
+	return file_sagat_octopus_orchestrator_v1_worker_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *ResolvedModelCall) GetTask() AiTaskKind {
+	if x != nil {
+		return x.Task
+	}
+	return AiTaskKind_AI_TASK_UNSPECIFIED
+}
+
+func (x *ResolvedModelCall) GetEndpoint() *AiEndpoint {
+	if x != nil {
+		return x.Endpoint
+	}
+	return nil
+}
+
+func (x *ResolvedModelCall) GetModelId() string {
+	if x != nil {
+		return x.ModelId
+	}
+	return ""
+}
+
+func (x *ResolvedModelCall) GetEffort() string {
+	if x != nil {
+		return x.Effort
+	}
+	return ""
+}
+
+func (x *ResolvedModelCall) GetRequestJson() string {
+	if x != nil {
+		return x.RequestJson
+	}
+	return ""
+}
+
+func (x *ResolvedModelCall) GetRequestBlobRef() string {
+	if x != nil {
+		return x.RequestBlobRef
+	}
+	return ""
+}
+
+func (x *ResolvedModelCall) GetRequestSha256() []byte {
+	if x != nil {
+		return x.RequestSha256
+	}
+	return nil
+}
+
+func (x *ResolvedModelCall) GetNativeStructuredOutput() bool {
+	if x != nil {
+		return x.NativeStructuredOutput
+	}
+	return false
+}
+
+func (x *ResolvedModelCall) GetStreamTokens() bool {
+	if x != nil {
+		return x.StreamTokens
+	}
+	return false
+}
+
+func (x *ResolvedModelCall) GetLimits() *AiLimits {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
+}
+
+func (x *ResolvedModelCall) GetCredentials() []*ResolvedSecret {
+	if x != nil {
+		return x.Credentials
+	}
+	return nil
+}
+
+func (x *ResolvedModelCall) GetLeaseExpiresAtEpochMs() int64 {
+	if x != nil {
+		return x.LeaseExpiresAtEpochMs
+	}
+	return 0
+}
+
+func (x *ResolvedModelCall) GetNamespaceId() string {
+	if x != nil {
+		return x.NamespaceId
+	}
+	return ""
+}
+
+func (x *ResolvedModelCall) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *ResolvedModelCall) GetProviderName() string {
+	if x != nil {
+		return x.ProviderName
+	}
+	return ""
+}
+
+func (x *ResolvedModelCall) GetProviderRevision() uint32 {
+	if x != nil {
+		return x.ProviderRevision
+	}
+	return 0
+}
+
+func (x *ResolvedModelCall) GetTurn() uint32 {
+	if x != nil {
+		return x.Turn
+	}
+	return 0
+}
+
+type McpEndpoint struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Url             string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	ProtocolVersion string                 `protobuf:"bytes,2,opt,name=protocol_version,json=protocolVersion,proto3" json:"protocol_version,omitempty"` // "2026-07-28" or "2025-11-25"
+	AuthMode        string                 `protobuf:"bytes,3,opt,name=auth_mode,json=authMode,proto3" json:"auth_mode,omitempty"`                      // none | bearer (oauth-client-credentials reserved, Gap 025-001)
+	// Fields 4 to 8 stay empty until the token broker of feature 047 is available.
+	ClientId      string   `protobuf:"bytes,4,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	TokenEndpoint string   `protobuf:"bytes,5,opt,name=token_endpoint,json=tokenEndpoint,proto3" json:"token_endpoint,omitempty"` // recorded in the server revision; never discovered at call time
+	Resource      string   `protobuf:"bytes,6,opt,name=resource,proto3" json:"resource,omitempty"`                                // RFC 8707 resource indicator
+	Scopes        []string `protobuf:"bytes,7,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	Issuer        string   `protobuf:"bytes,8,opt,name=issuer,proto3" json:"issuer,omitempty"` // recorded issuer; resolution refuses while a refresh reported a mismatch
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *McpEndpoint) Reset() {
+	*x = McpEndpoint{}
+	mi := &file_sagat_octopus_orchestrator_v1_worker_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *McpEndpoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*McpEndpoint) ProtoMessage() {}
+
+func (x *McpEndpoint) ProtoReflect() protoreflect.Message {
+	mi := &file_sagat_octopus_orchestrator_v1_worker_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use McpEndpoint.ProtoReflect.Descriptor instead.
+func (*McpEndpoint) Descriptor() ([]byte, []int) {
+	return file_sagat_octopus_orchestrator_v1_worker_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *McpEndpoint) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *McpEndpoint) GetProtocolVersion() string {
+	if x != nil {
+		return x.ProtocolVersion
+	}
+	return ""
+}
+
+func (x *McpEndpoint) GetAuthMode() string {
+	if x != nil {
+		return x.AuthMode
+	}
+	return ""
+}
+
+func (x *McpEndpoint) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *McpEndpoint) GetTokenEndpoint() string {
+	if x != nil {
+		return x.TokenEndpoint
+	}
+	return ""
+}
+
+func (x *McpEndpoint) GetResource() string {
+	if x != nil {
+		return x.Resource
+	}
+	return ""
+}
+
+func (x *McpEndpoint) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+func (x *McpEndpoint) GetIssuer() string {
+	if x != nil {
+		return x.Issuer
+	}
+	return ""
+}
+
+type ResolvedMcpCall struct {
+	state                      protoimpl.MessageState `protogen:"open.v1"`
+	Task                       AiTaskKind             `protobuf:"varint,1,opt,name=task,proto3,enum=sagat_octopus_orchestrator.v1.AiTaskKind" json:"task,omitempty"` // MCP_CALL or MCP_REFRESH
+	Endpoint                   *McpEndpoint           `protobuf:"bytes,2,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	ToolName                   string                 `protobuf:"bytes,3,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
+	ArgumentsJson              string                 `protobuf:"bytes,4,opt,name=arguments_json,json=argumentsJson,proto3" json:"arguments_json,omitempty"` // validated by the server against the pinned closed schema
+	ExpectedDescriptionSha256  []byte                 `protobuf:"bytes,5,opt,name=expected_description_sha256,json=expectedDescriptionSha256,proto3" json:"expected_description_sha256,omitempty"`
+	ExpectedInputSchemaSha256  []byte                 `protobuf:"bytes,6,opt,name=expected_input_schema_sha256,json=expectedInputSchemaSha256,proto3" json:"expected_input_schema_sha256,omitempty"`
+	ExpectedOutputSchemaSha256 []byte                 `protobuf:"bytes,7,opt,name=expected_output_schema_sha256,json=expectedOutputSchemaSha256,proto3" json:"expected_output_schema_sha256,omitempty"` // empty when the snapshot had none
+	IdempotencyKey             string                 `protobuf:"bytes,8,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`                                         // agent:{runId}:{node}:{turn}:{call}; sent in _meta when the server accepts it
+	Limits                     *AiLimits              `protobuf:"bytes,9,opt,name=limits,proto3" json:"limits,omitempty"`
+	Credentials                []*ResolvedSecret      `protobuf:"bytes,10,rep,name=credentials,proto3" json:"credentials,omitempty"`
+	LeaseExpiresAtEpochMs      int64                  `protobuf:"varint,11,opt,name=lease_expires_at_epoch_ms,json=leaseExpiresAtEpochMs,proto3" json:"lease_expires_at_epoch_ms,omitempty"`
+	NamespaceId                string                 `protobuf:"bytes,12,opt,name=namespace_id,json=namespaceId,proto3" json:"namespace_id,omitempty"`
+	TenantId                   string                 `protobuf:"bytes,13,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	ServerName                 string                 `protobuf:"bytes,14,opt,name=server_name,json=serverName,proto3" json:"server_name,omitempty"`
+	ServerRevision             uint32                 `protobuf:"varint,15,opt,name=server_revision,json=serverRevision,proto3" json:"server_revision,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
+}
+
+func (x *ResolvedMcpCall) Reset() {
+	*x = ResolvedMcpCall{}
+	mi := &file_sagat_octopus_orchestrator_v1_worker_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolvedMcpCall) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolvedMcpCall) ProtoMessage() {}
+
+func (x *ResolvedMcpCall) ProtoReflect() protoreflect.Message {
+	mi := &file_sagat_octopus_orchestrator_v1_worker_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolvedMcpCall.ProtoReflect.Descriptor instead.
+func (*ResolvedMcpCall) Descriptor() ([]byte, []int) {
+	return file_sagat_octopus_orchestrator_v1_worker_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *ResolvedMcpCall) GetTask() AiTaskKind {
+	if x != nil {
+		return x.Task
+	}
+	return AiTaskKind_AI_TASK_UNSPECIFIED
+}
+
+func (x *ResolvedMcpCall) GetEndpoint() *McpEndpoint {
+	if x != nil {
+		return x.Endpoint
+	}
+	return nil
+}
+
+func (x *ResolvedMcpCall) GetToolName() string {
+	if x != nil {
+		return x.ToolName
+	}
+	return ""
+}
+
+func (x *ResolvedMcpCall) GetArgumentsJson() string {
+	if x != nil {
+		return x.ArgumentsJson
+	}
+	return ""
+}
+
+func (x *ResolvedMcpCall) GetExpectedDescriptionSha256() []byte {
+	if x != nil {
+		return x.ExpectedDescriptionSha256
+	}
+	return nil
+}
+
+func (x *ResolvedMcpCall) GetExpectedInputSchemaSha256() []byte {
+	if x != nil {
+		return x.ExpectedInputSchemaSha256
+	}
+	return nil
+}
+
+func (x *ResolvedMcpCall) GetExpectedOutputSchemaSha256() []byte {
+	if x != nil {
+		return x.ExpectedOutputSchemaSha256
+	}
+	return nil
+}
+
+func (x *ResolvedMcpCall) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *ResolvedMcpCall) GetLimits() *AiLimits {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
+}
+
+func (x *ResolvedMcpCall) GetCredentials() []*ResolvedSecret {
+	if x != nil {
+		return x.Credentials
+	}
+	return nil
+}
+
+func (x *ResolvedMcpCall) GetLeaseExpiresAtEpochMs() int64 {
+	if x != nil {
+		return x.LeaseExpiresAtEpochMs
+	}
+	return 0
+}
+
+func (x *ResolvedMcpCall) GetNamespaceId() string {
+	if x != nil {
+		return x.NamespaceId
+	}
+	return ""
+}
+
+func (x *ResolvedMcpCall) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *ResolvedMcpCall) GetServerName() string {
+	if x != nil {
+		return x.ServerName
+	}
+	return ""
+}
+
+func (x *ResolvedMcpCall) GetServerRevision() uint32 {
+	if x != nil {
+		return x.ServerRevision
+	}
+	return 0
+}
+
 var File_sagat_octopus_orchestrator_v1_worker_proto protoreflect.FileDescriptor
 
 const file_sagat_octopus_orchestrator_v1_worker_proto_rawDesc = "" +
@@ -4758,7 +5461,70 @@ const file_sagat_octopus_orchestrator_v1_worker_proto_rawDesc = "" +
 	"\x17stored_through_sequence\x18\x03 \x01(\x04R\x15storedThroughSequence\x12$\n" +
 	"\x0eretry_after_ms\x18\x04 \x01(\x05R\fretryAfterMs\")\n" +
 	"\rStepLogPolicy\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled*e\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\"\x93\x02\n" +
+	"\n" +
+	"AiEndpoint\x12A\n" +
+	"\x04kind\x18\x01 \x01(\x0e2-.sagat_octopus_orchestrator.v1.AiProviderKindR\x04kind\x12\x19\n" +
+	"\bbase_url\x18\x02 \x01(\tR\abaseUrl\x12\x16\n" +
+	"\x06region\x18\x03 \x01(\tR\x06region\x12\x1f\n" +
+	"\vapi_version\x18\x04 \x01(\tR\n" +
+	"apiVersion\x12\x1e\n" +
+	"\n" +
+	"deployment\x18\x05 \x01(\tR\n" +
+	"deployment\x12%\n" +
+	"\x0eprompt_caching\x18\x06 \x01(\bR\rpromptCaching\x12'\n" +
+	"\x0fentra_authority\x18\a \x01(\tR\x0eentraAuthority\"\xbe\x01\n" +
+	"\bAiLimits\x12,\n" +
+	"\x12attempt_timeout_ms\x18\x01 \x01(\rR\x10attemptTimeoutMs\x12,\n" +
+	"\x12max_response_bytes\x18\x02 \x01(\x04R\x10maxResponseBytes\x12*\n" +
+	"\x11max_stream_events\x18\x03 \x01(\rR\x0fmaxStreamEvents\x12*\n" +
+	"\x11max_output_tokens\x18\x04 \x01(\rR\x0fmaxOutputTokens\"\x91\x06\n" +
+	"\x11ResolvedModelCall\x12=\n" +
+	"\x04task\x18\x01 \x01(\x0e2).sagat_octopus_orchestrator.v1.AiTaskKindR\x04task\x12E\n" +
+	"\bendpoint\x18\x02 \x01(\v2).sagat_octopus_orchestrator.v1.AiEndpointR\bendpoint\x12\x19\n" +
+	"\bmodel_id\x18\x03 \x01(\tR\amodelId\x12\x16\n" +
+	"\x06effort\x18\x04 \x01(\tR\x06effort\x12!\n" +
+	"\frequest_json\x18\x05 \x01(\tR\vrequestJson\x12(\n" +
+	"\x10request_blob_ref\x18\x06 \x01(\tR\x0erequestBlobRef\x12%\n" +
+	"\x0erequest_sha256\x18\a \x01(\fR\rrequestSha256\x128\n" +
+	"\x18native_structured_output\x18\b \x01(\bR\x16nativeStructuredOutput\x12#\n" +
+	"\rstream_tokens\x18\t \x01(\bR\fstreamTokens\x12?\n" +
+	"\x06limits\x18\n" +
+	" \x01(\v2'.sagat_octopus_orchestrator.v1.AiLimitsR\x06limits\x12O\n" +
+	"\vcredentials\x18\v \x03(\v2-.sagat_octopus_orchestrator.v1.ResolvedSecretR\vcredentials\x128\n" +
+	"\x19lease_expires_at_epoch_ms\x18\f \x01(\x03R\x15leaseExpiresAtEpochMs\x12!\n" +
+	"\fnamespace_id\x18\r \x01(\tR\vnamespaceId\x12\x1b\n" +
+	"\ttenant_id\x18\x0e \x01(\tR\btenantId\x12#\n" +
+	"\rprovider_name\x18\x0f \x01(\tR\fproviderName\x12+\n" +
+	"\x11provider_revision\x18\x10 \x01(\rR\x10providerRevision\x12\x12\n" +
+	"\x04turn\x18\x11 \x01(\rR\x04turn\"\xf7\x01\n" +
+	"\vMcpEndpoint\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12)\n" +
+	"\x10protocol_version\x18\x02 \x01(\tR\x0fprotocolVersion\x12\x1b\n" +
+	"\tauth_mode\x18\x03 \x01(\tR\bauthMode\x12\x1b\n" +
+	"\tclient_id\x18\x04 \x01(\tR\bclientId\x12%\n" +
+	"\x0etoken_endpoint\x18\x05 \x01(\tR\rtokenEndpoint\x12\x1a\n" +
+	"\bresource\x18\x06 \x01(\tR\bresource\x12\x16\n" +
+	"\x06scopes\x18\a \x03(\tR\x06scopes\x12\x16\n" +
+	"\x06issuer\x18\b \x01(\tR\x06issuer\"\x9f\x06\n" +
+	"\x0fResolvedMcpCall\x12=\n" +
+	"\x04task\x18\x01 \x01(\x0e2).sagat_octopus_orchestrator.v1.AiTaskKindR\x04task\x12F\n" +
+	"\bendpoint\x18\x02 \x01(\v2*.sagat_octopus_orchestrator.v1.McpEndpointR\bendpoint\x12\x1b\n" +
+	"\ttool_name\x18\x03 \x01(\tR\btoolName\x12%\n" +
+	"\x0earguments_json\x18\x04 \x01(\tR\rargumentsJson\x12>\n" +
+	"\x1bexpected_description_sha256\x18\x05 \x01(\fR\x19expectedDescriptionSha256\x12?\n" +
+	"\x1cexpected_input_schema_sha256\x18\x06 \x01(\fR\x19expectedInputSchemaSha256\x12A\n" +
+	"\x1dexpected_output_schema_sha256\x18\a \x01(\fR\x1aexpectedOutputSchemaSha256\x12'\n" +
+	"\x0fidempotency_key\x18\b \x01(\tR\x0eidempotencyKey\x12?\n" +
+	"\x06limits\x18\t \x01(\v2'.sagat_octopus_orchestrator.v1.AiLimitsR\x06limits\x12O\n" +
+	"\vcredentials\x18\n" +
+	" \x03(\v2-.sagat_octopus_orchestrator.v1.ResolvedSecretR\vcredentials\x128\n" +
+	"\x19lease_expires_at_epoch_ms\x18\v \x01(\x03R\x15leaseExpiresAtEpochMs\x12!\n" +
+	"\fnamespace_id\x18\f \x01(\tR\vnamespaceId\x12\x1b\n" +
+	"\ttenant_id\x18\r \x01(\tR\btenantId\x12\x1f\n" +
+	"\vserver_name\x18\x0e \x01(\tR\n" +
+	"serverName\x12'\n" +
+	"\x0fserver_revision\x18\x0f \x01(\rR\x0eserverRevision*e\n" +
 	"\x15DatabaseOperationKind\x12\"\n" +
 	"\x1eDATABASE_OPERATION_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eDATABASE_QUERY\x10\x01\x12\x14\n" +
@@ -4802,8 +5568,20 @@ const file_sagat_octopus_orchestrator_v1_worker_proto_rawDesc = "" +
 	"\x1eSTEP_LOG_STOP_REASON_AUTHORITY\x10\x03\x12 \n" +
 	"\x1cSTEP_LOG_STOP_REASON_REMOVED\x10\x04\x12$\n" +
 	" STEP_LOG_STOP_REASON_CAPTURE_OFF\x10\x05\x12 \n" +
-	"\x1cSTEP_LOG_STOP_REASON_SESSION\x10\x062\xa3\n" +
+	"\x1cSTEP_LOG_STOP_REASON_SESSION\x10\x06*\xa6\x01\n" +
+	"\x0eAiProviderKind\x12\x1b\n" +
+	"\x17AI_PROVIDER_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15AI_PROVIDER_ANTHROPIC\x10\x01\x12!\n" +
+	"\x1dAI_PROVIDER_OPENAI_COMPATIBLE\x10\x02\x12\x1b\n" +
+	"\x17AI_PROVIDER_AWS_BEDROCK\x10\x03\x12\x1c\n" +
+	"\x18AI_PROVIDER_AZURE_OPENAI\x10\x04*\x7f\n" +
 	"\n" +
+	"AiTaskKind\x12\x17\n" +
+	"\x13AI_TASK_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12AI_TASK_MODEL_CALL\x10\x01\x12\x11\n" +
+	"\rAI_TASK_PROBE\x10\x02\x12\x14\n" +
+	"\x10AI_TASK_MCP_CALL\x10\x03\x12\x17\n" +
+	"\x13AI_TASK_MCP_REFRESH\x10\x042\x97\f\n" +
 	"\rWorkerService\x12}\n" +
 	"\x0eRegisterWorker\x124.sagat_octopus_orchestrator.v1.RegisterWorkerRequest\x1a5.sagat_octopus_orchestrator.v1.RegisterWorkerResponse\x12n\n" +
 	"\tPollTasks\x12/.sagat_octopus_orchestrator.v1.PollTasksRequest\x1a0.sagat_octopus_orchestrator.v1.PollTasksResponse\x12r\n" +
@@ -4812,7 +5590,9 @@ const file_sagat_octopus_orchestrator_v1_worker_proto_rawDesc = "" +
 	"\fCompleteStep\x122.sagat_octopus_orchestrator.v1.CompleteStepRequest\x1a2.sagat_octopus_orchestrator.v1.StepCommandResponse\x12n\n" +
 	"\bFailStep\x12..sagat_octopus_orchestrator.v1.FailStepRequest\x1a2.sagat_octopus_orchestrator.v1.StepCommandResponse\x12}\n" +
 	"\x0eResolveSecrets\x124.sagat_octopus_orchestrator.v1.ResolveSecretsRequest\x1a5.sagat_octopus_orchestrator.v1.ResolveSecretsResponse\x12x\n" +
-	"\x0fResolveDatabase\x124.sagat_octopus_orchestrator.v1.ResolveSecretsRequest\x1a/.sagat_octopus_orchestrator.v1.ResolvedDatabase\x12p\n" +
+	"\x0fResolveDatabase\x124.sagat_octopus_orchestrator.v1.ResolveSecretsRequest\x1a/.sagat_octopus_orchestrator.v1.ResolvedDatabase\x12z\n" +
+	"\x10ResolveModelCall\x124.sagat_octopus_orchestrator.v1.ResolveSecretsRequest\x1a0.sagat_octopus_orchestrator.v1.ResolvedModelCall\x12v\n" +
+	"\x0eResolveMcpCall\x124.sagat_octopus_orchestrator.v1.ResolveSecretsRequest\x1a..sagat_octopus_orchestrator.v1.ResolvedMcpCall\x12p\n" +
 	"\tWriteBlob\x12/.sagat_octopus_orchestrator.v1.WriteBlobRequest\x1a0.sagat_octopus_orchestrator.v1.WriteBlobResponse(\x01\x12m\n" +
 	"\bReadBlob\x12..sagat_octopus_orchestrator.v1.ReadBlobRequest\x1a/.sagat_octopus_orchestrator.v1.ReadBlobResponse0\x01\x12}\n" +
 	"\x0eAppendStepLogs\x124.sagat_octopus_orchestrator.v1.AppendStepLogsRequest\x1a5.sagat_octopus_orchestrator.v1.AppendStepLogsResponseB\xbf\x01\n" +
@@ -4830,8 +5610,8 @@ func file_sagat_octopus_orchestrator_v1_worker_proto_rawDescGZIP() []byte {
 	return file_sagat_octopus_orchestrator_v1_worker_proto_rawDescData
 }
 
-var file_sagat_octopus_orchestrator_v1_worker_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_sagat_octopus_orchestrator_v1_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
+var file_sagat_octopus_orchestrator_v1_worker_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
+var file_sagat_octopus_orchestrator_v1_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
 var file_sagat_octopus_orchestrator_v1_worker_proto_goTypes = []any{
 	(DatabaseOperationKind)(0),        // 0: sagat_octopus_orchestrator.v1.DatabaseOperationKind
 	(DatabaseTlsMode)(0),              // 1: sagat_octopus_orchestrator.v1.DatabaseTlsMode
@@ -4841,136 +5621,156 @@ var file_sagat_octopus_orchestrator_v1_worker_proto_goTypes = []any{
 	(StepLogLevel)(0),                 // 5: sagat_octopus_orchestrator.v1.StepLogLevel
 	(StepLogVerdict)(0),               // 6: sagat_octopus_orchestrator.v1.StepLogVerdict
 	(StepLogStopReason)(0),            // 7: sagat_octopus_orchestrator.v1.StepLogStopReason
-	(*WorkerCapabilities)(nil),        // 8: sagat_octopus_orchestrator.v1.WorkerCapabilities
-	(*RegisterWorkerRequest)(nil),     // 9: sagat_octopus_orchestrator.v1.RegisterWorkerRequest
-	(*RegisterWorkerResponse)(nil),    // 10: sagat_octopus_orchestrator.v1.RegisterWorkerResponse
-	(*PollTasksRequest)(nil),          // 11: sagat_octopus_orchestrator.v1.PollTasksRequest
-	(*ScopePathSegment)(nil),          // 12: sagat_octopus_orchestrator.v1.ScopePathSegment
-	(*ExecutionInstanceIdentity)(nil), // 13: sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
-	(*TaskLease)(nil),                 // 14: sagat_octopus_orchestrator.v1.TaskLease
-	(*PollTasksResponse)(nil),         // 15: sagat_octopus_orchestrator.v1.PollTasksResponse
-	(*HeartbeatRequest)(nil),          // 16: sagat_octopus_orchestrator.v1.HeartbeatRequest
-	(*HeartbeatResponse)(nil),         // 17: sagat_octopus_orchestrator.v1.HeartbeatResponse
-	(*CompleteStepRequest)(nil),       // 18: sagat_octopus_orchestrator.v1.CompleteStepRequest
-	(*FailStepRequest)(nil),           // 19: sagat_octopus_orchestrator.v1.FailStepRequest
-	(*ResolveSecretsRequest)(nil),     // 20: sagat_octopus_orchestrator.v1.ResolveSecretsRequest
-	(*ResolvedSecret)(nil),            // 21: sagat_octopus_orchestrator.v1.ResolvedSecret
-	(*ResolveSecretsResponse)(nil),    // 22: sagat_octopus_orchestrator.v1.ResolveSecretsResponse
-	(*WriteBlobRequest)(nil),          // 23: sagat_octopus_orchestrator.v1.WriteBlobRequest
-	(*WriteBlobHeader)(nil),           // 24: sagat_octopus_orchestrator.v1.WriteBlobHeader
-	(*WriteBlobResponse)(nil),         // 25: sagat_octopus_orchestrator.v1.WriteBlobResponse
-	(*ReadBlobRequest)(nil),           // 26: sagat_octopus_orchestrator.v1.ReadBlobRequest
-	(*ReadBlobResponse)(nil),          // 27: sagat_octopus_orchestrator.v1.ReadBlobResponse
-	(*ReadBlobHeader)(nil),            // 28: sagat_octopus_orchestrator.v1.ReadBlobHeader
-	(*StepCommandResponse)(nil),       // 29: sagat_octopus_orchestrator.v1.StepCommandResponse
-	(*DatabaseValue)(nil),             // 30: sagat_octopus_orchestrator.v1.DatabaseValue
-	(*PostgresConnection)(nil),        // 31: sagat_octopus_orchestrator.v1.PostgresConnection
-	(*DatabaseLimits)(nil),            // 32: sagat_octopus_orchestrator.v1.DatabaseLimits
-	(*LakeLimits)(nil),                // 33: sagat_octopus_orchestrator.v1.LakeLimits
-	(*IcebergRestCatalog)(nil),        // 34: sagat_octopus_orchestrator.v1.IcebergRestCatalog
-	(*IcebergGlueCatalog)(nil),        // 35: sagat_octopus_orchestrator.v1.IcebergGlueCatalog
-	(*IcebergHiveCatalog)(nil),        // 36: sagat_octopus_orchestrator.v1.IcebergHiveCatalog
-	(*IcebergJdbcCatalog)(nil),        // 37: sagat_octopus_orchestrator.v1.IcebergJdbcCatalog
-	(*LakeS3Storage)(nil),             // 38: sagat_octopus_orchestrator.v1.LakeS3Storage
-	(*LakeGcsStorage)(nil),            // 39: sagat_octopus_orchestrator.v1.LakeGcsStorage
-	(*LakeAdlsStorage)(nil),           // 40: sagat_octopus_orchestrator.v1.LakeAdlsStorage
-	(*LakeStorage)(nil),               // 41: sagat_octopus_orchestrator.v1.LakeStorage
-	(*IcebergConnection)(nil),         // 42: sagat_octopus_orchestrator.v1.IcebergConnection
-	(*ObjectStorageConnection)(nil),   // 43: sagat_octopus_orchestrator.v1.ObjectStorageConnection
-	(*ClickHouseConnection)(nil),      // 44: sagat_octopus_orchestrator.v1.ClickHouseConnection
-	(*ResolvedDatabase)(nil),          // 45: sagat_octopus_orchestrator.v1.ResolvedDatabase
-	(*AppendStepLogsRequest)(nil),     // 46: sagat_octopus_orchestrator.v1.AppendStepLogsRequest
-	(*StepLogCarry)(nil),              // 47: sagat_octopus_orchestrator.v1.StepLogCarry
-	(*StepLogRecord)(nil),             // 48: sagat_octopus_orchestrator.v1.StepLogRecord
-	(*StepLogField)(nil),              // 49: sagat_octopus_orchestrator.v1.StepLogField
-	(*AppendStepLogsResponse)(nil),    // 50: sagat_octopus_orchestrator.v1.AppendStepLogsResponse
-	(*StepLogPolicy)(nil),             // 51: sagat_octopus_orchestrator.v1.StepLogPolicy
-	nil,                               // 52: sagat_octopus_orchestrator.v1.IcebergConnection.CredentialsEntry
-	nil,                               // 53: sagat_octopus_orchestrator.v1.ObjectStorageConnection.CredentialsEntry
-	nil,                               // 54: sagat_octopus_orchestrator.v1.ClickHouseConnection.CredentialsEntry
+	(AiProviderKind)(0),               // 8: sagat_octopus_orchestrator.v1.AiProviderKind
+	(AiTaskKind)(0),                   // 9: sagat_octopus_orchestrator.v1.AiTaskKind
+	(*WorkerCapabilities)(nil),        // 10: sagat_octopus_orchestrator.v1.WorkerCapabilities
+	(*RegisterWorkerRequest)(nil),     // 11: sagat_octopus_orchestrator.v1.RegisterWorkerRequest
+	(*RegisterWorkerResponse)(nil),    // 12: sagat_octopus_orchestrator.v1.RegisterWorkerResponse
+	(*PollTasksRequest)(nil),          // 13: sagat_octopus_orchestrator.v1.PollTasksRequest
+	(*ScopePathSegment)(nil),          // 14: sagat_octopus_orchestrator.v1.ScopePathSegment
+	(*ExecutionInstanceIdentity)(nil), // 15: sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
+	(*TaskLease)(nil),                 // 16: sagat_octopus_orchestrator.v1.TaskLease
+	(*PollTasksResponse)(nil),         // 17: sagat_octopus_orchestrator.v1.PollTasksResponse
+	(*HeartbeatRequest)(nil),          // 18: sagat_octopus_orchestrator.v1.HeartbeatRequest
+	(*HeartbeatResponse)(nil),         // 19: sagat_octopus_orchestrator.v1.HeartbeatResponse
+	(*CompleteStepRequest)(nil),       // 20: sagat_octopus_orchestrator.v1.CompleteStepRequest
+	(*FailStepRequest)(nil),           // 21: sagat_octopus_orchestrator.v1.FailStepRequest
+	(*ResolveSecretsRequest)(nil),     // 22: sagat_octopus_orchestrator.v1.ResolveSecretsRequest
+	(*ResolvedSecret)(nil),            // 23: sagat_octopus_orchestrator.v1.ResolvedSecret
+	(*ResolveSecretsResponse)(nil),    // 24: sagat_octopus_orchestrator.v1.ResolveSecretsResponse
+	(*WriteBlobRequest)(nil),          // 25: sagat_octopus_orchestrator.v1.WriteBlobRequest
+	(*WriteBlobHeader)(nil),           // 26: sagat_octopus_orchestrator.v1.WriteBlobHeader
+	(*WriteBlobResponse)(nil),         // 27: sagat_octopus_orchestrator.v1.WriteBlobResponse
+	(*ReadBlobRequest)(nil),           // 28: sagat_octopus_orchestrator.v1.ReadBlobRequest
+	(*ReadBlobResponse)(nil),          // 29: sagat_octopus_orchestrator.v1.ReadBlobResponse
+	(*ReadBlobHeader)(nil),            // 30: sagat_octopus_orchestrator.v1.ReadBlobHeader
+	(*StepCommandResponse)(nil),       // 31: sagat_octopus_orchestrator.v1.StepCommandResponse
+	(*DatabaseValue)(nil),             // 32: sagat_octopus_orchestrator.v1.DatabaseValue
+	(*PostgresConnection)(nil),        // 33: sagat_octopus_orchestrator.v1.PostgresConnection
+	(*DatabaseLimits)(nil),            // 34: sagat_octopus_orchestrator.v1.DatabaseLimits
+	(*LakeLimits)(nil),                // 35: sagat_octopus_orchestrator.v1.LakeLimits
+	(*IcebergRestCatalog)(nil),        // 36: sagat_octopus_orchestrator.v1.IcebergRestCatalog
+	(*IcebergGlueCatalog)(nil),        // 37: sagat_octopus_orchestrator.v1.IcebergGlueCatalog
+	(*IcebergHiveCatalog)(nil),        // 38: sagat_octopus_orchestrator.v1.IcebergHiveCatalog
+	(*IcebergJdbcCatalog)(nil),        // 39: sagat_octopus_orchestrator.v1.IcebergJdbcCatalog
+	(*LakeS3Storage)(nil),             // 40: sagat_octopus_orchestrator.v1.LakeS3Storage
+	(*LakeGcsStorage)(nil),            // 41: sagat_octopus_orchestrator.v1.LakeGcsStorage
+	(*LakeAdlsStorage)(nil),           // 42: sagat_octopus_orchestrator.v1.LakeAdlsStorage
+	(*LakeStorage)(nil),               // 43: sagat_octopus_orchestrator.v1.LakeStorage
+	(*IcebergConnection)(nil),         // 44: sagat_octopus_orchestrator.v1.IcebergConnection
+	(*ObjectStorageConnection)(nil),   // 45: sagat_octopus_orchestrator.v1.ObjectStorageConnection
+	(*ClickHouseConnection)(nil),      // 46: sagat_octopus_orchestrator.v1.ClickHouseConnection
+	(*ResolvedDatabase)(nil),          // 47: sagat_octopus_orchestrator.v1.ResolvedDatabase
+	(*AppendStepLogsRequest)(nil),     // 48: sagat_octopus_orchestrator.v1.AppendStepLogsRequest
+	(*StepLogCarry)(nil),              // 49: sagat_octopus_orchestrator.v1.StepLogCarry
+	(*StepLogRecord)(nil),             // 50: sagat_octopus_orchestrator.v1.StepLogRecord
+	(*StepLogField)(nil),              // 51: sagat_octopus_orchestrator.v1.StepLogField
+	(*AppendStepLogsResponse)(nil),    // 52: sagat_octopus_orchestrator.v1.AppendStepLogsResponse
+	(*StepLogPolicy)(nil),             // 53: sagat_octopus_orchestrator.v1.StepLogPolicy
+	(*AiEndpoint)(nil),                // 54: sagat_octopus_orchestrator.v1.AiEndpoint
+	(*AiLimits)(nil),                  // 55: sagat_octopus_orchestrator.v1.AiLimits
+	(*ResolvedModelCall)(nil),         // 56: sagat_octopus_orchestrator.v1.ResolvedModelCall
+	(*McpEndpoint)(nil),               // 57: sagat_octopus_orchestrator.v1.McpEndpoint
+	(*ResolvedMcpCall)(nil),           // 58: sagat_octopus_orchestrator.v1.ResolvedMcpCall
+	nil,                               // 59: sagat_octopus_orchestrator.v1.IcebergConnection.CredentialsEntry
+	nil,                               // 60: sagat_octopus_orchestrator.v1.ObjectStorageConnection.CredentialsEntry
+	nil,                               // 61: sagat_octopus_orchestrator.v1.ClickHouseConnection.CredentialsEntry
 }
 var file_sagat_octopus_orchestrator_v1_worker_proto_depIdxs = []int32{
-	8,  // 0: sagat_octopus_orchestrator.v1.RegisterWorkerRequest.capabilities:type_name -> sagat_octopus_orchestrator.v1.WorkerCapabilities
-	51, // 1: sagat_octopus_orchestrator.v1.RegisterWorkerResponse.step_logs:type_name -> sagat_octopus_orchestrator.v1.StepLogPolicy
-	12, // 2: sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity.instance_path:type_name -> sagat_octopus_orchestrator.v1.ScopePathSegment
-	13, // 3: sagat_octopus_orchestrator.v1.TaskLease.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
-	13, // 4: sagat_octopus_orchestrator.v1.TaskLease.target_instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
-	14, // 5: sagat_octopus_orchestrator.v1.PollTasksResponse.tasks:type_name -> sagat_octopus_orchestrator.v1.TaskLease
-	13, // 6: sagat_octopus_orchestrator.v1.HeartbeatRequest.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
-	13, // 7: sagat_octopus_orchestrator.v1.CompleteStepRequest.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
-	47, // 8: sagat_octopus_orchestrator.v1.CompleteStepRequest.step_logs:type_name -> sagat_octopus_orchestrator.v1.StepLogCarry
-	13, // 9: sagat_octopus_orchestrator.v1.FailStepRequest.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
-	47, // 10: sagat_octopus_orchestrator.v1.FailStepRequest.step_logs:type_name -> sagat_octopus_orchestrator.v1.StepLogCarry
-	13, // 11: sagat_octopus_orchestrator.v1.ResolveSecretsRequest.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
-	21, // 12: sagat_octopus_orchestrator.v1.ResolveSecretsResponse.secrets:type_name -> sagat_octopus_orchestrator.v1.ResolvedSecret
-	24, // 13: sagat_octopus_orchestrator.v1.WriteBlobRequest.header:type_name -> sagat_octopus_orchestrator.v1.WriteBlobHeader
-	13, // 14: sagat_octopus_orchestrator.v1.WriteBlobHeader.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
-	13, // 15: sagat_octopus_orchestrator.v1.ReadBlobRequest.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
-	28, // 16: sagat_octopus_orchestrator.v1.ReadBlobResponse.header:type_name -> sagat_octopus_orchestrator.v1.ReadBlobHeader
+	10, // 0: sagat_octopus_orchestrator.v1.RegisterWorkerRequest.capabilities:type_name -> sagat_octopus_orchestrator.v1.WorkerCapabilities
+	53, // 1: sagat_octopus_orchestrator.v1.RegisterWorkerResponse.step_logs:type_name -> sagat_octopus_orchestrator.v1.StepLogPolicy
+	14, // 2: sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity.instance_path:type_name -> sagat_octopus_orchestrator.v1.ScopePathSegment
+	15, // 3: sagat_octopus_orchestrator.v1.TaskLease.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
+	15, // 4: sagat_octopus_orchestrator.v1.TaskLease.target_instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
+	16, // 5: sagat_octopus_orchestrator.v1.PollTasksResponse.tasks:type_name -> sagat_octopus_orchestrator.v1.TaskLease
+	15, // 6: sagat_octopus_orchestrator.v1.HeartbeatRequest.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
+	15, // 7: sagat_octopus_orchestrator.v1.CompleteStepRequest.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
+	49, // 8: sagat_octopus_orchestrator.v1.CompleteStepRequest.step_logs:type_name -> sagat_octopus_orchestrator.v1.StepLogCarry
+	15, // 9: sagat_octopus_orchestrator.v1.FailStepRequest.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
+	49, // 10: sagat_octopus_orchestrator.v1.FailStepRequest.step_logs:type_name -> sagat_octopus_orchestrator.v1.StepLogCarry
+	15, // 11: sagat_octopus_orchestrator.v1.ResolveSecretsRequest.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
+	23, // 12: sagat_octopus_orchestrator.v1.ResolveSecretsResponse.secrets:type_name -> sagat_octopus_orchestrator.v1.ResolvedSecret
+	26, // 13: sagat_octopus_orchestrator.v1.WriteBlobRequest.header:type_name -> sagat_octopus_orchestrator.v1.WriteBlobHeader
+	15, // 14: sagat_octopus_orchestrator.v1.WriteBlobHeader.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
+	15, // 15: sagat_octopus_orchestrator.v1.ReadBlobRequest.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
+	30, // 16: sagat_octopus_orchestrator.v1.ReadBlobResponse.header:type_name -> sagat_octopus_orchestrator.v1.ReadBlobHeader
 	1,  // 17: sagat_octopus_orchestrator.v1.PostgresConnection.tls:type_name -> sagat_octopus_orchestrator.v1.DatabaseTlsMode
 	3,  // 18: sagat_octopus_orchestrator.v1.IcebergRestCatalog.auth:type_name -> sagat_octopus_orchestrator.v1.LakeRestAuth
 	1,  // 19: sagat_octopus_orchestrator.v1.IcebergJdbcCatalog.tls:type_name -> sagat_octopus_orchestrator.v1.DatabaseTlsMode
-	38, // 20: sagat_octopus_orchestrator.v1.LakeStorage.s3:type_name -> sagat_octopus_orchestrator.v1.LakeS3Storage
-	39, // 21: sagat_octopus_orchestrator.v1.LakeStorage.gcs:type_name -> sagat_octopus_orchestrator.v1.LakeGcsStorage
-	40, // 22: sagat_octopus_orchestrator.v1.LakeStorage.adls:type_name -> sagat_octopus_orchestrator.v1.LakeAdlsStorage
-	34, // 23: sagat_octopus_orchestrator.v1.IcebergConnection.rest:type_name -> sagat_octopus_orchestrator.v1.IcebergRestCatalog
-	35, // 24: sagat_octopus_orchestrator.v1.IcebergConnection.glue:type_name -> sagat_octopus_orchestrator.v1.IcebergGlueCatalog
-	36, // 25: sagat_octopus_orchestrator.v1.IcebergConnection.hive:type_name -> sagat_octopus_orchestrator.v1.IcebergHiveCatalog
-	37, // 26: sagat_octopus_orchestrator.v1.IcebergConnection.jdbc:type_name -> sagat_octopus_orchestrator.v1.IcebergJdbcCatalog
-	41, // 27: sagat_octopus_orchestrator.v1.IcebergConnection.storage:type_name -> sagat_octopus_orchestrator.v1.LakeStorage
+	40, // 20: sagat_octopus_orchestrator.v1.LakeStorage.s3:type_name -> sagat_octopus_orchestrator.v1.LakeS3Storage
+	41, // 21: sagat_octopus_orchestrator.v1.LakeStorage.gcs:type_name -> sagat_octopus_orchestrator.v1.LakeGcsStorage
+	42, // 22: sagat_octopus_orchestrator.v1.LakeStorage.adls:type_name -> sagat_octopus_orchestrator.v1.LakeAdlsStorage
+	36, // 23: sagat_octopus_orchestrator.v1.IcebergConnection.rest:type_name -> sagat_octopus_orchestrator.v1.IcebergRestCatalog
+	37, // 24: sagat_octopus_orchestrator.v1.IcebergConnection.glue:type_name -> sagat_octopus_orchestrator.v1.IcebergGlueCatalog
+	38, // 25: sagat_octopus_orchestrator.v1.IcebergConnection.hive:type_name -> sagat_octopus_orchestrator.v1.IcebergHiveCatalog
+	39, // 26: sagat_octopus_orchestrator.v1.IcebergConnection.jdbc:type_name -> sagat_octopus_orchestrator.v1.IcebergJdbcCatalog
+	43, // 27: sagat_octopus_orchestrator.v1.IcebergConnection.storage:type_name -> sagat_octopus_orchestrator.v1.LakeStorage
 	2,  // 28: sagat_octopus_orchestrator.v1.IcebergConnection.egress_ceiling:type_name -> sagat_octopus_orchestrator.v1.EgressCeiling
-	33, // 29: sagat_octopus_orchestrator.v1.IcebergConnection.limits:type_name -> sagat_octopus_orchestrator.v1.LakeLimits
-	52, // 30: sagat_octopus_orchestrator.v1.IcebergConnection.credentials:type_name -> sagat_octopus_orchestrator.v1.IcebergConnection.CredentialsEntry
-	41, // 31: sagat_octopus_orchestrator.v1.ObjectStorageConnection.storage:type_name -> sagat_octopus_orchestrator.v1.LakeStorage
+	35, // 29: sagat_octopus_orchestrator.v1.IcebergConnection.limits:type_name -> sagat_octopus_orchestrator.v1.LakeLimits
+	59, // 30: sagat_octopus_orchestrator.v1.IcebergConnection.credentials:type_name -> sagat_octopus_orchestrator.v1.IcebergConnection.CredentialsEntry
+	43, // 31: sagat_octopus_orchestrator.v1.ObjectStorageConnection.storage:type_name -> sagat_octopus_orchestrator.v1.LakeStorage
 	4,  // 32: sagat_octopus_orchestrator.v1.ObjectStorageConnection.conditional_create:type_name -> sagat_octopus_orchestrator.v1.LakeConditionalCreate
 	2,  // 33: sagat_octopus_orchestrator.v1.ObjectStorageConnection.egress_ceiling:type_name -> sagat_octopus_orchestrator.v1.EgressCeiling
-	33, // 34: sagat_octopus_orchestrator.v1.ObjectStorageConnection.limits:type_name -> sagat_octopus_orchestrator.v1.LakeLimits
-	53, // 35: sagat_octopus_orchestrator.v1.ObjectStorageConnection.credentials:type_name -> sagat_octopus_orchestrator.v1.ObjectStorageConnection.CredentialsEntry
+	35, // 34: sagat_octopus_orchestrator.v1.ObjectStorageConnection.limits:type_name -> sagat_octopus_orchestrator.v1.LakeLimits
+	60, // 35: sagat_octopus_orchestrator.v1.ObjectStorageConnection.credentials:type_name -> sagat_octopus_orchestrator.v1.ObjectStorageConnection.CredentialsEntry
 	2,  // 36: sagat_octopus_orchestrator.v1.ClickHouseConnection.egress_ceiling:type_name -> sagat_octopus_orchestrator.v1.EgressCeiling
-	33, // 37: sagat_octopus_orchestrator.v1.ClickHouseConnection.limits:type_name -> sagat_octopus_orchestrator.v1.LakeLimits
-	54, // 38: sagat_octopus_orchestrator.v1.ClickHouseConnection.credentials:type_name -> sagat_octopus_orchestrator.v1.ClickHouseConnection.CredentialsEntry
-	31, // 39: sagat_octopus_orchestrator.v1.ResolvedDatabase.postgres:type_name -> sagat_octopus_orchestrator.v1.PostgresConnection
+	35, // 37: sagat_octopus_orchestrator.v1.ClickHouseConnection.limits:type_name -> sagat_octopus_orchestrator.v1.LakeLimits
+	61, // 38: sagat_octopus_orchestrator.v1.ClickHouseConnection.credentials:type_name -> sagat_octopus_orchestrator.v1.ClickHouseConnection.CredentialsEntry
+	33, // 39: sagat_octopus_orchestrator.v1.ResolvedDatabase.postgres:type_name -> sagat_octopus_orchestrator.v1.PostgresConnection
 	0,  // 40: sagat_octopus_orchestrator.v1.ResolvedDatabase.operation:type_name -> sagat_octopus_orchestrator.v1.DatabaseOperationKind
-	30, // 41: sagat_octopus_orchestrator.v1.ResolvedDatabase.parameters:type_name -> sagat_octopus_orchestrator.v1.DatabaseValue
-	32, // 42: sagat_octopus_orchestrator.v1.ResolvedDatabase.limits:type_name -> sagat_octopus_orchestrator.v1.DatabaseLimits
-	21, // 43: sagat_octopus_orchestrator.v1.ResolvedDatabase.credential:type_name -> sagat_octopus_orchestrator.v1.ResolvedSecret
-	42, // 44: sagat_octopus_orchestrator.v1.ResolvedDatabase.iceberg:type_name -> sagat_octopus_orchestrator.v1.IcebergConnection
-	43, // 45: sagat_octopus_orchestrator.v1.ResolvedDatabase.object_storage:type_name -> sagat_octopus_orchestrator.v1.ObjectStorageConnection
-	44, // 46: sagat_octopus_orchestrator.v1.ResolvedDatabase.clickhouse:type_name -> sagat_octopus_orchestrator.v1.ClickHouseConnection
-	13, // 47: sagat_octopus_orchestrator.v1.AppendStepLogsRequest.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
-	48, // 48: sagat_octopus_orchestrator.v1.AppendStepLogsRequest.records:type_name -> sagat_octopus_orchestrator.v1.StepLogRecord
-	48, // 49: sagat_octopus_orchestrator.v1.StepLogCarry.records:type_name -> sagat_octopus_orchestrator.v1.StepLogRecord
+	32, // 41: sagat_octopus_orchestrator.v1.ResolvedDatabase.parameters:type_name -> sagat_octopus_orchestrator.v1.DatabaseValue
+	34, // 42: sagat_octopus_orchestrator.v1.ResolvedDatabase.limits:type_name -> sagat_octopus_orchestrator.v1.DatabaseLimits
+	23, // 43: sagat_octopus_orchestrator.v1.ResolvedDatabase.credential:type_name -> sagat_octopus_orchestrator.v1.ResolvedSecret
+	44, // 44: sagat_octopus_orchestrator.v1.ResolvedDatabase.iceberg:type_name -> sagat_octopus_orchestrator.v1.IcebergConnection
+	45, // 45: sagat_octopus_orchestrator.v1.ResolvedDatabase.object_storage:type_name -> sagat_octopus_orchestrator.v1.ObjectStorageConnection
+	46, // 46: sagat_octopus_orchestrator.v1.ResolvedDatabase.clickhouse:type_name -> sagat_octopus_orchestrator.v1.ClickHouseConnection
+	15, // 47: sagat_octopus_orchestrator.v1.AppendStepLogsRequest.instance:type_name -> sagat_octopus_orchestrator.v1.ExecutionInstanceIdentity
+	50, // 48: sagat_octopus_orchestrator.v1.AppendStepLogsRequest.records:type_name -> sagat_octopus_orchestrator.v1.StepLogRecord
+	50, // 49: sagat_octopus_orchestrator.v1.StepLogCarry.records:type_name -> sagat_octopus_orchestrator.v1.StepLogRecord
 	5,  // 50: sagat_octopus_orchestrator.v1.StepLogRecord.level:type_name -> sagat_octopus_orchestrator.v1.StepLogLevel
-	49, // 51: sagat_octopus_orchestrator.v1.StepLogRecord.fields:type_name -> sagat_octopus_orchestrator.v1.StepLogField
+	51, // 51: sagat_octopus_orchestrator.v1.StepLogRecord.fields:type_name -> sagat_octopus_orchestrator.v1.StepLogField
 	6,  // 52: sagat_octopus_orchestrator.v1.AppendStepLogsResponse.verdict:type_name -> sagat_octopus_orchestrator.v1.StepLogVerdict
 	7,  // 53: sagat_octopus_orchestrator.v1.AppendStepLogsResponse.stop_reason:type_name -> sagat_octopus_orchestrator.v1.StepLogStopReason
-	9,  // 54: sagat_octopus_orchestrator.v1.WorkerService.RegisterWorker:input_type -> sagat_octopus_orchestrator.v1.RegisterWorkerRequest
-	11, // 55: sagat_octopus_orchestrator.v1.WorkerService.PollTasks:input_type -> sagat_octopus_orchestrator.v1.PollTasksRequest
-	11, // 56: sagat_octopus_orchestrator.v1.WorkerService.StreamTasks:input_type -> sagat_octopus_orchestrator.v1.PollTasksRequest
-	16, // 57: sagat_octopus_orchestrator.v1.WorkerService.Heartbeat:input_type -> sagat_octopus_orchestrator.v1.HeartbeatRequest
-	18, // 58: sagat_octopus_orchestrator.v1.WorkerService.CompleteStep:input_type -> sagat_octopus_orchestrator.v1.CompleteStepRequest
-	19, // 59: sagat_octopus_orchestrator.v1.WorkerService.FailStep:input_type -> sagat_octopus_orchestrator.v1.FailStepRequest
-	20, // 60: sagat_octopus_orchestrator.v1.WorkerService.ResolveSecrets:input_type -> sagat_octopus_orchestrator.v1.ResolveSecretsRequest
-	20, // 61: sagat_octopus_orchestrator.v1.WorkerService.ResolveDatabase:input_type -> sagat_octopus_orchestrator.v1.ResolveSecretsRequest
-	23, // 62: sagat_octopus_orchestrator.v1.WorkerService.WriteBlob:input_type -> sagat_octopus_orchestrator.v1.WriteBlobRequest
-	26, // 63: sagat_octopus_orchestrator.v1.WorkerService.ReadBlob:input_type -> sagat_octopus_orchestrator.v1.ReadBlobRequest
-	46, // 64: sagat_octopus_orchestrator.v1.WorkerService.AppendStepLogs:input_type -> sagat_octopus_orchestrator.v1.AppendStepLogsRequest
-	10, // 65: sagat_octopus_orchestrator.v1.WorkerService.RegisterWorker:output_type -> sagat_octopus_orchestrator.v1.RegisterWorkerResponse
-	15, // 66: sagat_octopus_orchestrator.v1.WorkerService.PollTasks:output_type -> sagat_octopus_orchestrator.v1.PollTasksResponse
-	15, // 67: sagat_octopus_orchestrator.v1.WorkerService.StreamTasks:output_type -> sagat_octopus_orchestrator.v1.PollTasksResponse
-	17, // 68: sagat_octopus_orchestrator.v1.WorkerService.Heartbeat:output_type -> sagat_octopus_orchestrator.v1.HeartbeatResponse
-	29, // 69: sagat_octopus_orchestrator.v1.WorkerService.CompleteStep:output_type -> sagat_octopus_orchestrator.v1.StepCommandResponse
-	29, // 70: sagat_octopus_orchestrator.v1.WorkerService.FailStep:output_type -> sagat_octopus_orchestrator.v1.StepCommandResponse
-	22, // 71: sagat_octopus_orchestrator.v1.WorkerService.ResolveSecrets:output_type -> sagat_octopus_orchestrator.v1.ResolveSecretsResponse
-	45, // 72: sagat_octopus_orchestrator.v1.WorkerService.ResolveDatabase:output_type -> sagat_octopus_orchestrator.v1.ResolvedDatabase
-	25, // 73: sagat_octopus_orchestrator.v1.WorkerService.WriteBlob:output_type -> sagat_octopus_orchestrator.v1.WriteBlobResponse
-	27, // 74: sagat_octopus_orchestrator.v1.WorkerService.ReadBlob:output_type -> sagat_octopus_orchestrator.v1.ReadBlobResponse
-	50, // 75: sagat_octopus_orchestrator.v1.WorkerService.AppendStepLogs:output_type -> sagat_octopus_orchestrator.v1.AppendStepLogsResponse
-	65, // [65:76] is the sub-list for method output_type
-	54, // [54:65] is the sub-list for method input_type
-	54, // [54:54] is the sub-list for extension type_name
-	54, // [54:54] is the sub-list for extension extendee
-	0,  // [0:54] is the sub-list for field type_name
+	8,  // 54: sagat_octopus_orchestrator.v1.AiEndpoint.kind:type_name -> sagat_octopus_orchestrator.v1.AiProviderKind
+	9,  // 55: sagat_octopus_orchestrator.v1.ResolvedModelCall.task:type_name -> sagat_octopus_orchestrator.v1.AiTaskKind
+	54, // 56: sagat_octopus_orchestrator.v1.ResolvedModelCall.endpoint:type_name -> sagat_octopus_orchestrator.v1.AiEndpoint
+	55, // 57: sagat_octopus_orchestrator.v1.ResolvedModelCall.limits:type_name -> sagat_octopus_orchestrator.v1.AiLimits
+	23, // 58: sagat_octopus_orchestrator.v1.ResolvedModelCall.credentials:type_name -> sagat_octopus_orchestrator.v1.ResolvedSecret
+	9,  // 59: sagat_octopus_orchestrator.v1.ResolvedMcpCall.task:type_name -> sagat_octopus_orchestrator.v1.AiTaskKind
+	57, // 60: sagat_octopus_orchestrator.v1.ResolvedMcpCall.endpoint:type_name -> sagat_octopus_orchestrator.v1.McpEndpoint
+	55, // 61: sagat_octopus_orchestrator.v1.ResolvedMcpCall.limits:type_name -> sagat_octopus_orchestrator.v1.AiLimits
+	23, // 62: sagat_octopus_orchestrator.v1.ResolvedMcpCall.credentials:type_name -> sagat_octopus_orchestrator.v1.ResolvedSecret
+	11, // 63: sagat_octopus_orchestrator.v1.WorkerService.RegisterWorker:input_type -> sagat_octopus_orchestrator.v1.RegisterWorkerRequest
+	13, // 64: sagat_octopus_orchestrator.v1.WorkerService.PollTasks:input_type -> sagat_octopus_orchestrator.v1.PollTasksRequest
+	13, // 65: sagat_octopus_orchestrator.v1.WorkerService.StreamTasks:input_type -> sagat_octopus_orchestrator.v1.PollTasksRequest
+	18, // 66: sagat_octopus_orchestrator.v1.WorkerService.Heartbeat:input_type -> sagat_octopus_orchestrator.v1.HeartbeatRequest
+	20, // 67: sagat_octopus_orchestrator.v1.WorkerService.CompleteStep:input_type -> sagat_octopus_orchestrator.v1.CompleteStepRequest
+	21, // 68: sagat_octopus_orchestrator.v1.WorkerService.FailStep:input_type -> sagat_octopus_orchestrator.v1.FailStepRequest
+	22, // 69: sagat_octopus_orchestrator.v1.WorkerService.ResolveSecrets:input_type -> sagat_octopus_orchestrator.v1.ResolveSecretsRequest
+	22, // 70: sagat_octopus_orchestrator.v1.WorkerService.ResolveDatabase:input_type -> sagat_octopus_orchestrator.v1.ResolveSecretsRequest
+	22, // 71: sagat_octopus_orchestrator.v1.WorkerService.ResolveModelCall:input_type -> sagat_octopus_orchestrator.v1.ResolveSecretsRequest
+	22, // 72: sagat_octopus_orchestrator.v1.WorkerService.ResolveMcpCall:input_type -> sagat_octopus_orchestrator.v1.ResolveSecretsRequest
+	25, // 73: sagat_octopus_orchestrator.v1.WorkerService.WriteBlob:input_type -> sagat_octopus_orchestrator.v1.WriteBlobRequest
+	28, // 74: sagat_octopus_orchestrator.v1.WorkerService.ReadBlob:input_type -> sagat_octopus_orchestrator.v1.ReadBlobRequest
+	48, // 75: sagat_octopus_orchestrator.v1.WorkerService.AppendStepLogs:input_type -> sagat_octopus_orchestrator.v1.AppendStepLogsRequest
+	12, // 76: sagat_octopus_orchestrator.v1.WorkerService.RegisterWorker:output_type -> sagat_octopus_orchestrator.v1.RegisterWorkerResponse
+	17, // 77: sagat_octopus_orchestrator.v1.WorkerService.PollTasks:output_type -> sagat_octopus_orchestrator.v1.PollTasksResponse
+	17, // 78: sagat_octopus_orchestrator.v1.WorkerService.StreamTasks:output_type -> sagat_octopus_orchestrator.v1.PollTasksResponse
+	19, // 79: sagat_octopus_orchestrator.v1.WorkerService.Heartbeat:output_type -> sagat_octopus_orchestrator.v1.HeartbeatResponse
+	31, // 80: sagat_octopus_orchestrator.v1.WorkerService.CompleteStep:output_type -> sagat_octopus_orchestrator.v1.StepCommandResponse
+	31, // 81: sagat_octopus_orchestrator.v1.WorkerService.FailStep:output_type -> sagat_octopus_orchestrator.v1.StepCommandResponse
+	24, // 82: sagat_octopus_orchestrator.v1.WorkerService.ResolveSecrets:output_type -> sagat_octopus_orchestrator.v1.ResolveSecretsResponse
+	47, // 83: sagat_octopus_orchestrator.v1.WorkerService.ResolveDatabase:output_type -> sagat_octopus_orchestrator.v1.ResolvedDatabase
+	56, // 84: sagat_octopus_orchestrator.v1.WorkerService.ResolveModelCall:output_type -> sagat_octopus_orchestrator.v1.ResolvedModelCall
+	58, // 85: sagat_octopus_orchestrator.v1.WorkerService.ResolveMcpCall:output_type -> sagat_octopus_orchestrator.v1.ResolvedMcpCall
+	27, // 86: sagat_octopus_orchestrator.v1.WorkerService.WriteBlob:output_type -> sagat_octopus_orchestrator.v1.WriteBlobResponse
+	29, // 87: sagat_octopus_orchestrator.v1.WorkerService.ReadBlob:output_type -> sagat_octopus_orchestrator.v1.ReadBlobResponse
+	52, // 88: sagat_octopus_orchestrator.v1.WorkerService.AppendStepLogs:output_type -> sagat_octopus_orchestrator.v1.AppendStepLogsResponse
+	76, // [76:89] is the sub-list for method output_type
+	63, // [63:76] is the sub-list for method input_type
+	63, // [63:63] is the sub-list for extension type_name
+	63, // [63:63] is the sub-list for extension extendee
+	0,  // [0:63] is the sub-list for field type_name
 }
 
 func init() { file_sagat_octopus_orchestrator_v1_worker_proto_init() }
@@ -5020,8 +5820,8 @@ func file_sagat_octopus_orchestrator_v1_worker_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sagat_octopus_orchestrator_v1_worker_proto_rawDesc), len(file_sagat_octopus_orchestrator_v1_worker_proto_rawDesc)),
-			NumEnums:      8,
-			NumMessages:   47,
+			NumEnums:      10,
+			NumMessages:   52,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

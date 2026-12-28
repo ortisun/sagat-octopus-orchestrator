@@ -100,6 +100,31 @@ class ArchitectureRules(unittest.TestCase):
         # application -> application is allowed; this documents that it is not an adapter edge.
         self.assertEqual(code, 0, out)
 
+    def test_mcp_and_model_adapters_have_separate_callers(self):
+        for adapter, owner, forbidden in (
+            ("sagat-api-mcp", "sagat-control-plane", "sagat-agent-runner"),
+            ("sagat-infra-ai", "sagat-agent-runner", "sagat-control-plane"),
+        ):
+            for kind in ("normal", "dev", "build"):
+                with self.subTest(adapter=adapter, kind=kind):
+                    deps = [(adapter, kind)]
+                    code, out = run_check([pkg(owner, "apps/owner", deps), pkg("sagat-tests", "tests", deps)])
+                    self.assertEqual(code, 0, out)
+                    code, out = run_check([pkg(forbidden, "apps/forbidden", deps)])
+                    self.assertEqual(code, 1, out)
+                    self.assertIn(f"'{forbidden}' must not depend on '{adapter}'", out)
+
+    def test_agent_code_cannot_reach_the_container_engine_through_a_helper(self):
+        for holder in ("sagat-agent-runner", "sagat-infra-ai"):
+            for engine in ("sagat-infra-sandbox", "bollard"):
+                with self.subTest(holder=holder, engine=engine):
+                    code, out = run_check([
+                        pkg(holder, "apps/runner", ["helper"]),
+                        pkg("helper", "crates/helper", [engine]),
+                    ])
+                    self.assertEqual(code, 1, out)
+                    self.assertIn(f"'{holder}' must not reach '{engine}'", out)
+
     def test_the_iceberg_crate_is_allowed_as_a_test_only_dependency(self):
         # The independent reader of feature 035 (D035-026) lives in the test package only.
         code, out = run_check([

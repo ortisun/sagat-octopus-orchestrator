@@ -15,6 +15,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     // skipped here and replaced by a redacting one in `lib.rs`.
     let mut config = tonic_prost_build::Config::new();
     config.skip_debug([
+        "sagat_octopus_orchestrator.v1.ResolvedModelCall",
+        "sagat_octopus_orchestrator.v1.ResolvedMcpCall",
+        "sagat_octopus_orchestrator.v1.AiEndpoint",
+        "sagat_octopus_orchestrator.v1.McpEndpoint",
         "sagat_octopus_orchestrator.v1.ResolvedSecret",
         "sagat_octopus_orchestrator.v1.ResolvedDatabase",
         "sagat_octopus_orchestrator.v1.DatabaseValue",

@@ -46,6 +46,73 @@ impl ErrorCode {
     #[must_use]
     pub fn remediation(self, reason: Option<&str>) -> &'static str {
         match (self, reason.unwrap_or_default()) {
+            (Self::ValidationFailed, "AI_MODEL_NOT_ALLOWED") => {
+                "Choose a model allowed by the pinned provider revision."
+            }
+            (Self::ValidationFailed, "UNPRICED_MODEL") => {
+                "Set the model's prices in the budget currency before setting a cost limit."
+            }
+            (Self::ValidationFailed, "PROMPT_CLASSIFICATION_EXCEEDED") => {
+                "Remove fields above the provider's classification limit from the prompt and context."
+            }
+            (Self::ValidationFailed, "MCP_ARGUMENT_CLASSIFICATION_EXCEEDED") => {
+                "Use a tool whose server can receive the transcript's classification."
+            }
+            (Self::ValidationFailed, "CLASSIFICATION_LOOSENED") => {
+                "Keep the highest classification inherited from fields used by this output."
+            }
+            (Self::ValidationFailed, "SECRET_TOOL_INPUT") => {
+                "Remove secret values from tool arguments. Bind credentials through a declared secret."
+            }
+            (Self::ValidationFailed, "WRITE_TOOL_APPROVAL_REQUIRED" | "UNATTENDED_WRITE_TOOL") => {
+                "Require approval before every reachable tool that can write, including tools in child workflows."
+            }
+            (Self::Conflict, "AI_DESTINATION_RESTRICTED") => {
+                "Review the destination and its classification policy before publishing a new revision."
+            }
+            (Self::Forbidden, "APPROVAL_INPUT_WITHHELD") => {
+                "Ask an approver with permission to view all the tool arguments to review the request."
+            }
+            (
+                Self::ValidationFailed,
+                "AI_CREDENTIAL_MODE_UNAVAILABLE" | "MCP_AUTH_MODE_UNAVAILABLE",
+            ) => "Choose a credential mode supported by this deployment.",
+            (Self::ValidationFailed, "RESERVED_ACTIVITY_NAME") => {
+                "Choose an activity name outside the reserved sagat.ai. prefix."
+            }
+            (Self::ValidationFailed, "MCP_OAUTH_ENDPOINT_REQUIRED") => {
+                "Record the trusted issuer and token endpoint in the MCP server revision."
+            }
+            (Self::Forbidden, "SECRET_NOT_USABLE") => {
+                "Check your permission to use the declared secret in this namespace."
+            }
+            (Self::Forbidden, "REVEAL_GRANT_REQUIRED") => {
+                "Ask a holder of the namespace reveal grant to review the data policy."
+            }
+            (Self::ValidationFailed, "ENCODING") => {
+                "Remove references to encoded fields that the service cannot read."
+            }
+            (Self::ValidationFailed, "SCHEMA_NOT_CLOSED") => {
+                "Declare all object fields, forbid additional properties and stay within the schema limits."
+            }
+            (Self::ValidationFailed, "INVALID_TOOL") => {
+                "Give each tool a unique name using letters, digits, underscores or hyphens."
+            }
+            (Self::ValidationFailed, "MCP_TOOL_NOT_ALLOWED") => {
+                "Choose a tool with a closed schema from the approved snapshot."
+            }
+            (Self::ValidationFailed, "MCP_RESULT_CLASSIFICATION_EXCEEDED") => {
+                "Project only fields within the exposure's classification limit and exclude all secrets."
+            }
+            (Self::ValidationFailed, "INVALID_DATA_POLICY") => {
+                "Declare a classification limit of public, internal or pii."
+            }
+            (Self::ValidationFailed, "CREDENTIAL_IN_SETTINGS") => {
+                "Remove credentials from settings and URLs. Use a secret reference."
+            }
+            (Self::Conflict, "AI_PROVIDER_PAUSED" | "MCP_SERVER_PAUSED") => {
+                "Ask an administrator to review the paused resource before resuming it."
+            }
             (Self::Conflict, "IDEMPOTENCY_KEY_REUSED") => {
                 "Use a new Idempotency-Key for a different request, or send the same request again with its key."
             }

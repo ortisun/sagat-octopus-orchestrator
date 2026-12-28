@@ -93,6 +93,16 @@ class WorkerServiceStub:
                 request_serializer=sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolveSecretsRequest.SerializeToString,
                 response_deserializer=sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolvedDatabase.FromString,
                 _registered_method=True)
+        self.ResolveModelCall = channel.unary_unary(
+                '/sagat_octopus_orchestrator.v1.WorkerService/ResolveModelCall',
+                request_serializer=sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolveSecretsRequest.SerializeToString,
+                response_deserializer=sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolvedModelCall.FromString,
+                _registered_method=True)
+        self.ResolveMcpCall = channel.unary_unary(
+                '/sagat_octopus_orchestrator.v1.WorkerService/ResolveMcpCall',
+                request_serializer=sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolveSecretsRequest.SerializeToString,
+                response_deserializer=sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolvedMcpCall.FromString,
+                _registered_method=True)
         self.WriteBlob = channel.stream_unary(
                 '/sagat_octopus_orchestrator.v1.WorkerService/WriteBlob',
                 request_serializer=sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.WriteBlobRequest.SerializeToString,
@@ -194,6 +204,20 @@ class WorkerServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ResolveModelCall(self, request, context):
+        """Protocol 1.13. Only the isolated agent runner holding the current lease may resolve a
+        request. Check authority before and after credential retrieval. Never log these responses.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ResolveMcpCall(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def WriteBlob(self, request_iterator, context):
         """Added in 1.3 (additive, FR-002-008): payloads too large to travel in a message. The engine never
         carries them; a step's input holds a small descriptor `{"$blob": {"id", "size", "sha256",
@@ -279,6 +303,16 @@ def add_WorkerServiceServicer_to_server(servicer, server):
                     servicer.ResolveDatabase,
                     request_deserializer=sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolveSecretsRequest.FromString,
                     response_serializer=sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolvedDatabase.SerializeToString,
+            ),
+            'ResolveModelCall': grpc.unary_unary_rpc_method_handler(
+                    servicer.ResolveModelCall,
+                    request_deserializer=sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolveSecretsRequest.FromString,
+                    response_serializer=sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolvedModelCall.SerializeToString,
+            ),
+            'ResolveMcpCall': grpc.unary_unary_rpc_method_handler(
+                    servicer.ResolveMcpCall,
+                    request_deserializer=sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolveSecretsRequest.FromString,
+                    response_serializer=sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolvedMcpCall.SerializeToString,
             ),
             'WriteBlob': grpc.stream_unary_rpc_method_handler(
                     servicer.WriteBlob,
@@ -531,6 +565,60 @@ class WorkerService:
             '/sagat_octopus_orchestrator.v1.WorkerService/ResolveDatabase',
             sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolveSecretsRequest.SerializeToString,
             sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolvedDatabase.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ResolveModelCall(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/sagat_octopus_orchestrator.v1.WorkerService/ResolveModelCall',
+            sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolveSecretsRequest.SerializeToString,
+            sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolvedModelCall.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ResolveMcpCall(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/sagat_octopus_orchestrator.v1.WorkerService/ResolveMcpCall',
+            sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolveSecretsRequest.SerializeToString,
+            sagat__octopus__orchestrator_dot___proto_dot_worker__pb2.ResolvedMcpCall.FromString,
             options,
             channel_credentials,
             insecure,
