@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FILES = [
     "Cargo.toml", "scripts/package-sdks.sh", "frontend/apps/studio/package.json",
     "frontend/package-lock.json", "infra/helm/Chart.yaml", "contracts/openapi.yaml",
+    "infra/helm-migrate/Chart.yaml",
     "contracts/events.asyncapi.yaml", "runners/lake/pyproject.toml", "sdks/rust/Cargo.toml",
     "sdks/typescript/package.json", "sdks/typescript/package-lock.json",
     "sdks/typescript/src/config.ts", "sdks/python/pyproject.toml",

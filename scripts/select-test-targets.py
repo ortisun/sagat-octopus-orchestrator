@@ -36,7 +36,7 @@ Scoped selection:
   SDKs, Studio  an SDK's unit tests run when a file under sdks/<language>/ changed; the Studio's when a file under
                 frontend/ changed; the scripts' when scripts/ or the parity inputs changed; the lake runtime's (Python,
                 its lock and its image) when a file other than Markdown under runners/lake/ changed.
-  nothing       other Markdown, docs/, .claude/, infra/ and the rest select no test.
+  nothing       other Markdown, docs/, .claude/ and infra/ outside the two Helm charts select no test.
 
 Shards. The selected suites do not run one after another in one CI step (with every suite selected, that step outgrew
 its 110 minutes: run 44793165198). They are spread over parallel jobs, each of which builds `sagat-tests` once and runs
@@ -480,7 +480,7 @@ def scope(root, base, head, targets, workspace):
                 decision.sdks.add(language)
         if rel.startswith("frontend/"):
             decision.frontend = True
-        if rel.startswith("scripts/"):
+        if rel.startswith(("scripts/", "infra/helm/", "infra/helm-migrate/")):
             decision.scripts = True
         if LAKE_RUNTIME.fullmatch(rel):
             decision.lake = True

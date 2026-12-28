@@ -68,7 +68,7 @@ spec:
       {{- end }}
       containers:
         - name: schedule-trigger-handover
-          image: {{ include "sagat.image" (dict "root" . "repository" .Values.image.controlPlane) | quote }}
+          image: {{ include "sagat.image" (dict "root" . "repository" .Values.image.controlPlane "digest" .Values.image.controlPlaneDigest) | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - schedule-trigger-handover
@@ -108,6 +108,12 @@ spec:
             requests: {cpu: 20m, memory: 32Mi}
             limits: {cpu: 200m, memory: 128Mi}
           {{- include "sagat.containerSecurity" . | nindent 10 }}
+          {{- if .Values.database.caSecret }}
+          volumeMounts:
+            {{- include "sagat.databaseCaMount" . | nindent 12 }}
+      volumes:
+        {{- include "sagat.databaseCaVolume" . | nindent 8 }}
+          {{- end }}
 {{- if .Values.networkPolicy.enabled }}
 ---
 apiVersion: networking.k8s.io/v1

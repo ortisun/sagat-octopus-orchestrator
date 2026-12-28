@@ -53,6 +53,7 @@ def declarations():
     yield f"{DOTNET}/SagatOctopusOrchestrator.Sdk.csproj", lambda text: ET.fromstring(text).findtext("PropertyGroup/Version")
     for field in ("version", "appVersion"):
         yield "infra/helm/Chart.yaml", lambda text, field=field: yaml_version(text, field)
+    yield "infra/helm-migrate/Chart.yaml", lambda text: yaml_version(text, "version")
     for path in ("contracts/openapi.yaml", "contracts/events.asyncapi.yaml"):
         yield path, lambda text: yaml_version(single(text, r"^info:[ \t]*\n((?:[ \t].*(?:\n|$)|\n)+)"), "  version")
 
