@@ -38,7 +38,7 @@ sagat-dev-idp = { path = "apps/dev-idp" }
 sagat-execution-engine = { path = "apps/execution-engine" }
 sagat-sandbox-runner = { path = "apps/sandbox-runner" }
 sagat-database-runner = { path = "apps/database-runner" }
-sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "migrate", "macros", "uuid", "time", "json"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "migrate", "macros", "uuid", "time", "json"] }
 testcontainers-modules = { version = "0.16", features = ["postgres", "nats", "kafka", "elasticmq", "watchdog"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query", "matched-path"] }
 hyper = { version = "1", default-features = false, features = ["http1", "server"] }
