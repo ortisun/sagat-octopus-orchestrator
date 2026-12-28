@@ -653,6 +653,24 @@
     },
     {
       "table": "command_dedupe",
+      "column": "receipt_actor",
+      "sql_type": "text",
+      "class": "protected_system",
+      "tenant_key": {
+        "kind": "column",
+        "column": "tenant_id"
+      },
+      "measurement": {
+        "kind": "protected_bound",
+        "expression": null,
+        "evidence": "Authenticated subject bounded to 255 characters by the database check. Absent on legacy requests. Writer/source: `crates/infra-postgres/src/definitions.rs`."
+      },
+      "owner_paths": [
+        "crates/infra-postgres/src/definitions.rs"
+      ]
+    },
+    {
+      "table": "command_dedupe",
       "column": "request_hash",
       "sql_type": "bytea",
       "class": "protected_system",

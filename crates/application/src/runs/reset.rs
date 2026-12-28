@@ -761,7 +761,10 @@ where
                         entry.reason = Some(ReapplyReason::PreviousSignalNotDelivered);
                     } else {
                         let idempotency = Idempotency {
-                            scope: format!("run.signal:{run_id}"),
+                            scope: caller_idempotency_scope(
+                                format_args!("run.signal:{run_id}"),
+                                principal,
+                            ),
                             key,
                             fingerprint: fingerprint(&[entry.name.as_bytes(), payload]),
                         };

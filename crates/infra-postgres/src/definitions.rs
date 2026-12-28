@@ -810,24 +810,101 @@ pub(crate) fn hash(fingerprint: &[u8]) -> Vec<u8> {
     Sha256::digest(fingerprint).to_vec()
 }
 
-/// Looks for an earlier request with the same key. `Some(resource)` is a replay; a different
-/// request under the same key is an error.
+/// Read the writer mode while holding the epoch through the receipt transaction. An operator
+/// cannot change it between the idempotency lookup and the write.
+pub(crate) async fn caller_receipts_active(conn: &mut PgConnection) -> Result<bool, StoreError> {
+    sqlx::query_scalar("SELECT public.caller_receipts_active()")
+        .fetch_one(conn)
+        .await
+        .map_err(store_error)
+}
+
+/// Only these operation prefixes use authenticated subjects. Their base ends in a UUID
+/// (or the holder marker). Nothing after the first delimiter is parsed as scope syntax.
+fn caller_key(scope: &str) -> Option<(&str, &str)> {
+    let (operation, _) = scope.split_once(':')?;
+    match operation {
+        "run.start" | "run.signal" | "chain.signal" | "run.reset" => scope.split_once(":caller:"),
+        _ => None,
+    }
+}
+
+/// A request with the same key and contents replays the earlier resource.
 pub(crate) async fn replay(
     conn: &mut PgConnection,
     tenant: TenantId,
     idempotency: &Idempotency,
     hash: &[u8],
 ) -> Result<Option<String>, StoreError> {
-    let row = sqlx::query(
-        "SELECT request_hash, resource_id FROM command_dedupe \
-         WHERE tenant_id = $1 AND scope = $2 AND idempotency_key = $3",
-    )
-    .bind(tenant.as_uuid())
-    .bind(&idempotency.scope)
-    .bind(&idempotency.key)
-    .fetch_optional(conn)
-    .await
-    .map_err(store_error)?;
+    let row = if let Some((base, actor)) = caller_key(&idempotency.scope) {
+        let active = caller_receipts_active(conn).await?;
+        let scoped = sqlx::query(
+            "SELECT request_hash, resource_id FROM command_dedupe \
+             WHERE tenant_id=$1 AND scope=$2 AND idempotency_key=$3 AND receipt_actor=$4",
+        )
+        .bind(tenant.as_uuid())
+        .bind(&idempotency.scope)
+        .bind(&idempotency.key)
+        .bind(actor)
+        .fetch_optional(&mut *conn)
+        .await
+        .map_err(store_error)?;
+        if scoped.is_some() {
+            scoped
+        } else {
+            // Read the old key again under the epoch. In particular, an old start may have
+            // committed between the caller's preflight and this transaction. It is safe to
+            // compare only when the owner is known. A holder is not its requester's identity.
+            let prior = sqlx::query(
+                "SELECT owner, CASE WHEN owner=$4 THEN request_hash END AS request_hash, \
+                        CASE WHEN owner=$4 THEN resource_id END AS resource_id \
+                 FROM (SELECT d.request_hash, d.resource_id, \
+                    CASE WHEN d.receipt_actor IS NOT NULL THEN d.receipt_actor \
+                         WHEN $2 LIKE 'run.start:%' AND NOT EXISTS ( \
+                             SELECT 1 FROM command_dedupe m WHERE m.tenant_id=d.tenant_id \
+                             AND m.scope=d.scope || '.served' AND m.idempotency_key=d.idempotency_key) \
+                         THEN (SELECT r.started_by FROM runs r WHERE r.tenant_id=d.tenant_id \
+                             AND r.id=d.resource_id::uuid) \
+                         WHEN $2 LIKE 'run.reset:%' THEN (SELECT r.actor FROM run_resets r \
+                             WHERE r.tenant_id=d.tenant_id AND r.id=d.resource_id::uuid) END AS owner \
+                 FROM command_dedupe d WHERE d.tenant_id=$1 AND d.scope=$2 AND d.idempotency_key=$3) prior",
+            )
+            .bind(tenant.as_uuid())
+            .bind(base)
+            .bind(&idempotency.key)
+            .bind(actor)
+            .fetch_optional(&mut *conn)
+            .await
+            .map_err(store_error)?;
+            if let Some(prior) = prior {
+                match col::<Option<String>>(&prior, "owner")?.as_deref() {
+                    Some(owner) if owner == actor => Some(prior),
+                    Some(_) if active => None,
+                    // The signal of a proven signal-with-start may be read via its start
+                    // receipt. Standalone callers check the legacy key before any effect.
+                    None if base.starts_with("run.signal:")
+                        || base.starts_with("chain.signal:") =>
+                    {
+                        None
+                    }
+                    _ => return Err(StoreError::IdempotencyKeyReused),
+                }
+            } else {
+                None
+            }
+        }
+    } else {
+        sqlx::query(
+            "SELECT request_hash, resource_id FROM command_dedupe \
+             WHERE tenant_id = $1 AND scope = $2 AND idempotency_key = $3",
+        )
+        .bind(tenant.as_uuid())
+        .bind(&idempotency.scope)
+        .bind(&idempotency.key)
+        .fetch_optional(conn)
+        .await
+        .map_err(store_error)?
+    };
     let Some(row) = row else {
         return Ok(None);
     };
@@ -848,15 +925,26 @@ pub(crate) async fn remember(
     hash: &[u8],
     resource: &str,
 ) -> Result<bool, StoreError> {
+    let (scope, actor) = if let Some((base, actor)) = caller_key(&idempotency.scope) {
+        let scope = if caller_receipts_active(conn).await? {
+            idempotency.scope.as_str()
+        } else {
+            base
+        };
+        (scope, Some(actor))
+    } else {
+        (idempotency.scope.as_str(), None)
+    };
     let inserted = sqlx::query(
-        "INSERT INTO command_dedupe (tenant_id, scope, idempotency_key, request_hash, resource_id) \
-         VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING",
+        "INSERT INTO command_dedupe (tenant_id, scope, idempotency_key, request_hash, resource_id, receipt_actor) \
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
     )
     .bind(tenant.as_uuid())
-    .bind(&idempotency.scope)
+    .bind(scope)
     .bind(&idempotency.key)
     .bind(hash)
     .bind(resource)
+    .bind(actor)
     .execute(conn)
     .await
     .map_err(store_error)?

@@ -52,6 +52,7 @@ async fn signal_effects(p: &Platform, run: &str) -> i64 {
 #[tokio::test]
 async fn another_caller_reusing_a_start_key_learns_nothing_of_the_input() {
     let p = platform().await;
+    super::activate_caller_receipts(&p.api.db.pool).await;
     // Two callers who are not the author each try one guess once, so the test holds whichever way the key is scoped
     // by T016-067: neither may learn more than the other.
     p.grant(p.tenant, "olivia", Role::Operator).await;
@@ -76,6 +77,7 @@ async fn another_caller_reusing_a_start_key_learns_nothing_of_the_input() {
         right_status, wrong_status,
         "a right and a wrong guess of a pii input are told apart: {right} / {wrong}"
     );
+    assert_eq!(right_status, 202, "{right}");
     for answer in [&right, &wrong] {
         assert_ne!(
             answer["runId"], first["runId"],
@@ -89,6 +91,7 @@ async fn another_caller_reusing_a_start_key_learns_nothing_of_the_input() {
 #[tokio::test]
 async fn legacy_signal_is_refused_without_comparison_or_another_effect() {
     let p = platform().await;
+    super::activate_caller_receipts(&p.api.db.pool).await;
     p.grant(p.tenant, "olivia", Role::Operator).await;
     let ir = super::support::engine::document(
         "legacy-signal-key",
@@ -110,7 +113,7 @@ async fn legacy_signal_is_refused_without_comparison_or_another_effect() {
     assert_eq!(status, 202);
     let legacy_scope = format!("run.signal:{run}");
     let moved = sqlx::query(
-        "UPDATE command_dedupe SET scope=$3 WHERE tenant_id=$1 AND idempotency_key=$2 \
+        "UPDATE command_dedupe SET receipt_actor=NULL, scope=$3 WHERE tenant_id=$1 AND idempotency_key=$2 \
          AND scope=$3 || ':caller:alice'",
     )
     .bind(p.tenant.as_uuid())
@@ -143,6 +146,7 @@ async fn legacy_signal_is_refused_without_comparison_or_another_effect() {
 #[tokio::test]
 async fn legacy_signal_with_start_replays_for_its_proven_starter() {
     let p = platform().await;
+    super::activate_caller_receipts(&p.api.db.pool).await;
     let ir = super::support::engine::document(
         "legacy-signal-with-start",
         "wait",
@@ -165,7 +169,7 @@ async fn legacy_signal_with_start_replays_for_its_proven_starter() {
     let (status, first) = post_keyed(&p, HUMAN, "/runs/signal-with-start", key, &body).await;
     assert_eq!(status, 202, "{first}");
     let moved = sqlx::query(
-        "UPDATE command_dedupe SET scope=regexp_replace(scope, ':caller:alice$', '') \
+        "UPDATE command_dedupe SET receipt_actor=NULL, scope=regexp_replace(scope, ':caller:alice$', '') \
          WHERE tenant_id=$1 AND idempotency_key=$2 AND scope LIKE '%:caller:alice'",
     )
     .bind(p.tenant.as_uuid())
@@ -186,6 +190,7 @@ async fn legacy_signal_with_start_replays_for_its_proven_starter() {
 #[tokio::test]
 async fn legacy_pending_reset_replays_for_its_proven_actor() {
     let p = platform().await;
+    super::activate_caller_receipts(&p.api.db.pool).await;
     let ir = super::support::engine::document(
         "legacy-reset-key",
         "wait",
@@ -210,7 +215,7 @@ async fn legacy_pending_reset_replays_for_its_proven_actor() {
     let (status, first) = post_keyed(&p, HUMAN, &path, key, &body).await;
     assert_eq!(status, 202, "{first}");
     let moved = sqlx::query(
-        "UPDATE command_dedupe SET scope=regexp_replace(scope, ':caller:alice$', '') \
+        "UPDATE command_dedupe SET receipt_actor=NULL, scope=regexp_replace(scope, ':caller:alice$', '') \
          WHERE tenant_id=$1 AND idempotency_key=$2 AND scope LIKE 'run.reset:%:caller:alice'",
     )
     .bind(p.tenant.as_uuid())
@@ -230,6 +235,7 @@ async fn legacy_pending_reset_replays_for_its_proven_actor() {
 #[tokio::test]
 async fn legacy_chain_signal_is_refused_uniformly() {
     let p = platform().await;
+    super::activate_caller_receipts(&p.api.db.pool).await;
     p.grant(p.tenant, "olivia", Role::Operator).await;
     let ir = super::support::engine::document(
         "legacy-chain-signal",
@@ -276,7 +282,7 @@ async fn legacy_chain_signal_is_refused_uniformly() {
     let (status, _) = post_keyed(&p, HUMAN, &path, key, &body).await;
     assert_eq!(status, 202);
     let moved = sqlx::query(
-        "UPDATE command_dedupe SET scope=$3 WHERE tenant_id=$1 AND idempotency_key=$2 \
+        "UPDATE command_dedupe SET receipt_actor=NULL, scope=$3 WHERE tenant_id=$1 AND idempotency_key=$2 \
          AND scope=$3 || ':caller:alice'",
     )
     .bind(p.tenant.as_uuid())
@@ -389,4 +395,37 @@ async fn event_retries_do_not_depend_on_the_presence_of_a_trace() {
     let (other, result) = post_keyed(&p, "dana", "/events", "other-event-key", &event(8)).await;
     assert_eq!(other, 202, "{result}");
     assert_eq!(result["status"], "DUPLICATE");
+}
+
+#[tokio::test]
+async fn a_request_from_the_mixed_fleet_replays_after_activation_without_another_run() {
+    let p = platform().await;
+    let ir = super::support::engine::document(
+        "mixed-start",
+        "done",
+        vec![super::support::engine::end_node("done")],
+    );
+    let workflow = p.publish("mixed-start", &ir).await;
+    let body = json!({"workflowId":workflow,"input":{}});
+    let key = "mixed-start-key";
+    let (status, first) = post_keyed(&p, HUMAN, "/runs", key, &body).await;
+    assert_eq!(status, 202, "{first}");
+    let scope = format!("run.start:{}", p.namespace_id().await);
+    let original: String = sqlx::query_scalar(
+        "SELECT resource_id FROM command_dedupe WHERE tenant_id=$1 AND scope=$2 AND idempotency_key=$3"
+    ).bind(p.tenant.as_uuid()).bind(scope).bind(key).fetch_one(&p.api.db.pool).await.unwrap();
+    assert_eq!(first["runId"], original);
+    super::activate_caller_receipts(&p.api.db.pool).await;
+    let (status, replay) = post_keyed(&p, HUMAN, "/runs", key, &body).await;
+    assert_eq!(status, 202, "{replay}");
+    assert_eq!(replay["runId"], first["runId"]);
+    let count: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM command_dedupe WHERE tenant_id=$1 AND idempotency_key=$2",
+    )
+    .bind(p.tenant.as_uuid())
+    .bind(key)
+    .fetch_one(&p.api.db.pool)
+    .await
+    .unwrap();
+    assert_eq!(count, 1);
 }

@@ -20,6 +20,7 @@ const ONE_ID: &str = "'018f0000-0000-7000-8000-000000000001'";
 const VALIDATION: &str = "'run-input-validation-v1'";
 const WITHDRAWAL: &str = "'lease-withdrawal-v1'";
 const WITHDRAWAL_V2: &str = "'lease-withdrawal-v2'";
+const CALLER_RECEIPTS: &str = "'caller-scoped-receipts-v1'";
 const ENGINES: (&str, &str) = ("kinds", "ARRAY['EXECUTION_ENGINE']");
 const WITHDRAWN: (&str, &str) = ("event_type", "'step.lease_withdrawn'");
 const FAILED: (&str, &str) = ("state", "'FAILED'");
@@ -265,6 +266,36 @@ const CASES: &[Case] = &[
         "inbox_events",
         &[("publisher", "'alice'")],
     ),
+    (
+        20_270_223_000_000,
+        "command_dedupe",
+        &[("receipt_actor", "'alice'")],
+    ),
+    (
+        20_270_223_000_000,
+        "operation_update_receipts",
+        &[("address_scope", "'RUN_CALLER'")],
+    ),
+    (
+        20_270_223_000_000,
+        "operation_update_receipts",
+        &[("address_scope", "'CHAIN_CALLER'")],
+    ),
+    (
+        20_270_223_000_000,
+        "platform_requirements",
+        &[("capability", CALLER_RECEIPTS), ENGINES],
+    ),
+    (
+        20_270_223_000_000,
+        "platform_requirement_history",
+        &[("capability", CALLER_RECEIPTS), ENGINES],
+    ),
+    (
+        20_270_223_000_000,
+        "serving_instances",
+        &[("capabilities", "ARRAY['caller-scoped-receipts-v1']")],
+    ),
 ];
 
 /// The quota resources a down takes away. Each is a case in the limits and in the ceilings.
@@ -287,6 +318,17 @@ const RESOURCES: &[(i64, &[&str])] = &[
 /// it, so no down may refuse it unless its guard protects the whole table. A column that the table does not have yet at
 /// some version is left out there.
 pub const VALID: &[(&str, &[(&str, &str)])] = &[
+    ("command_dedupe", &[("idempotency_key", "'example-key'")]),
+    (
+        "operation_update_receipts",
+        &[
+            ("address_scope", "'RUN'"),
+            ("target_id", ONE_ID),
+            ("resolved_run_id", ONE_ID),
+            ("status", "'REJECTED'"),
+            ("rejection_code", "'UPDATE_REJECTED'"),
+        ],
+    ),
     (
         "inbox_events",
         &[
@@ -699,6 +741,26 @@ pub const UNGUARDED: &[(i64, &str, Fate)] = &[
     (
         20_270_211_000_100,
         "ALTER serving_instances",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_223_000_000,
+        "ALTER platform_requirement_history",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_223_000_000,
+        "ALTER platform_requirements",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_223_000_000,
+        "ALTER serving_instances",
+        Safe(ONLY_NEW_VALUES),
+    ),
+    (
+        20_270_223_000_000,
+        "ALTER operation_update_receipts",
         Safe(ONLY_NEW_VALUES),
     ),
     (

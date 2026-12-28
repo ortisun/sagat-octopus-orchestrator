@@ -238,11 +238,7 @@ where
         ctx: &RequestContext,
     ) -> Result<Option<ResetMade>, AppError> {
         let tenant = principal.tenant_id();
-        let Some(stored) = self
-            .store
-            .reset_receipt(tenant, principal.subject().as_str(), receipt)
-            .await?
-        else {
+        let Some(stored) = self.store.reset_receipt(tenant, receipt).await? else {
             return Ok(None);
         };
         self.made_from_receipt(principal, source, &stored, ctx)

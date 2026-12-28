@@ -257,7 +257,12 @@ async fn commit_with_item<T: RunTx>(
 
 fn served_marker(start: &Idempotency) -> Idempotency {
     Idempotency {
-        scope: format!("{}.served", start.scope),
+        // The marker belongs to the operation. A subject ending in ".served" must not
+        // collide with another subject's marker.
+        scope: start.scope.split_once(":caller:").map_or_else(
+            || format!("{}.served", start.scope),
+            |(base, actor)| format!("{base}.served:caller:{actor}"),
+        ),
         key: start.key.clone(),
         fingerprint: start.fingerprint.clone(),
     }
@@ -594,7 +599,6 @@ pub trait RunStore:
     fn reset_receipt(
         &self,
         tenant: TenantId,
-        subject: &str,
         idempotency: &Idempotency,
     ) -> impl Future<Output = Result<Option<String>, StoreError>> + Send;
 
@@ -1827,7 +1831,7 @@ where
                 )
             })?;
         // A receipt from the release before caller-scoped keys still replays for its own starter.
-        // The store filters by `runs.started_by` before comparing the fingerprint, so consulting
+        // The store verifies the receipt owner before comparing the fingerprint, so consulting
         // the legacy scope cannot become an oracle for another caller's input.
         if scheduled.is_none()
             && let Some(existing) = self
@@ -2378,7 +2382,7 @@ where
         idempotency: &Idempotency,
         ctx: &RequestContext,
     ) -> Result<Option<String>, AppError> {
-        let mut result = self
+        let result = self
             .store
             .replay_start(
                 principal.tenant_id(),
@@ -2386,14 +2390,6 @@ where
                 idempotency,
             )
             .await;
-        if matches!(result, Ok(None))
-            && let Some(legacy) = legacy_idempotency(idempotency, principal)
-        {
-            result = self
-                .store
-                .replay_start(principal.tenant_id(), principal.subject().as_str(), &legacy)
-                .await;
-        }
         if let Err(error) = &result {
             self.audit_database_denial(principal, workflow, error, ctx)
                 .await;
@@ -3160,6 +3156,7 @@ where
         let mut delivered = tx.replay(&idempotency).await?;
         if delivered.is_none()
             && let Some(legacy) = legacy_idempotency(&idempotency, principal)
+            && tx.receipt_exists(&legacy).await?
         {
             // The legacy start was already proven to belong to this caller through
             // `runs.started_by`; its signal receipt committed in the same transaction.

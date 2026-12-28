@@ -1131,56 +1131,7 @@ impl RunStore for PgRunStore {
     ) -> Result<Option<String>, StoreError> {
         let mut tx = self.pool.begin_safely().await.map_err(store_error)?;
         let request_hash = hash(&idempotency.fingerprint);
-        let caller_suffix = format!(":caller:{subject}");
-        let result = if idempotency.scope.ends_with(&caller_suffix) {
-            replay(&mut tx, tenant, idempotency, &request_hash).await?
-        } else {
-            let served: bool = sqlx::query_scalar(
-                "SELECT EXISTS (SELECT 1 FROM command_dedupe d \
-                 JOIN command_dedupe marker ON marker.tenant_id=d.tenant_id \
-                   AND marker.scope=d.scope || '.served' \
-                   AND marker.idempotency_key=d.idempotency_key \
-                   AND marker.resource_id=d.resource_id \
-                 WHERE d.tenant_id=$1 AND d.scope=$2 AND d.idempotency_key=$3)",
-            )
-            .bind(tenant.as_uuid())
-            .bind(&idempotency.scope)
-            .bind(&idempotency.key)
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(store_error)?;
-            if served {
-                // The holder's starter is not necessarily the actor who later made this request.
-                // Its paired marker proves only that identity is ambiguous: refuse without reading
-                // the request hash so an upgrade cannot repeat the signal or Update it carried.
-                return Err(StoreError::IdempotencyKeyReused);
-            }
-            // A legacy receipt has no caller in its scope. Establish ownership from the run before
-            // comparing hashes, so another caller cannot test a guessed input against it.
-            let row = sqlx::query(
-                "SELECT d.request_hash, d.resource_id FROM command_dedupe d \
-                 JOIN runs r ON r.tenant_id = d.tenant_id AND r.id::text = d.resource_id \
-                 WHERE d.tenant_id = $1 AND d.scope = $2 AND d.idempotency_key = $3 \
-                   AND r.started_by = $4",
-            )
-            .bind(tenant.as_uuid())
-            .bind(&idempotency.scope)
-            .bind(&idempotency.key)
-            .bind(subject)
-            .fetch_optional(&mut *tx)
-            .await
-            .map_err(store_error)?;
-            match row {
-                None => None,
-                Some(row) => {
-                    let stored: Vec<u8> = col(&row, "request_hash")?;
-                    if stored != request_hash {
-                        return Err(StoreError::IdempotencyKeyReused);
-                    }
-                    Some(col::<String>(&row, "resource_id")?)
-                }
-            }
-        };
+        let result = replay(&mut tx, tenant, idempotency, &request_hash).await?;
         if let Some(run) = &result {
             self.check_database_replay(&mut tx, tenant, subject, run)
                 .await?;
@@ -1904,10 +1855,9 @@ impl RunStore for PgRunStore {
     async fn reset_receipt(
         &self,
         tenant: TenantId,
-        subject: &str,
         idempotency: &Idempotency,
     ) -> Result<Option<String>, StoreError> {
-        resets::receipt(&self.pool, tenant, subject, idempotency).await
+        resets::receipt(&self.pool, tenant, idempotency).await
     }
 
     async fn payload_contents(
@@ -5183,7 +5133,7 @@ impl RunTx for PgRunTx {
     async fn receipt_exists(&mut self, idempotency: &Idempotency) -> Result<bool, StoreError> {
         sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM command_dedupe \
-             WHERE tenant_id = $1 AND scope = $2 AND idempotency_key = $3)",
+             WHERE tenant_id = $1 AND scope = $2 AND idempotency_key = $3 AND receipt_actor IS NULL)",
         )
         .bind(self.info.tenant_id.as_uuid())
         .bind(&idempotency.scope)

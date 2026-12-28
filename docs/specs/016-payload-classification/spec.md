@@ -452,10 +452,11 @@ viewer, an operator, a developer without a grant and a developer with a grant, w
   content (the `payloads` table is addressed by it). It never leaves through the API, the event stream, the CLI, the
   Studio, the SDKs, an export or an example of the contracts.
   A start, run or chain signal, signal-with-start, reset and declared Update MUST likewise never let one caller use
-  another caller's idempotency key or Update key to compare a guessed input, signal payload or Update argument. New
-  `command_dedupe` receipts include the authenticated subject in their idempotency scope; declared Update receipts
-  compare their durable actor before their request hash. A retry whose stored actor is proven to be the same caller
-  replays.
+  another caller's idempotency key or Update key to compare a guessed input, signal payload or Update argument. Until all control planes
+  and execution engines are upgraded and the operator activates the requirement, upgraded writers MUST keep
+  the previous key and record the authenticated subject. After activation, both command and declared Update
+  keys MUST include that subject. A proven same-caller retry replays across the switch. The database MUST
+  refuse incompatible writes and prevent removal of the requirement while caller-specific receipts remain.
   During a rolling upgrade, a legacy start is owned only when the created run's `started_by` proves it, and a pending
   reset only when its register actor proves it. A legacy signal receipt has no trustworthy actor evidence: every
   caller receives the same idempotency conflict without a payload comparison or another signal effect. A legacy

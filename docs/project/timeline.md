@@ -445,4 +445,4 @@ of the pages it lists. It is not edited by hand.
 
 ## 2026-12-28
 
-*   **Decided.** [Architecture decision 0162: Proposed write fence for caller-scoped receipts](../adr/ADR-0162-caller-scoped-receipts-require-a-write-fence.md)
+*   **Decided.** [Architecture decision 0162: Write fence for caller-scoped receipts](../adr/ADR-0162-caller-scoped-receipts-require-a-write-fence.md)

@@ -186,8 +186,11 @@ activates `caller-scoped-receipts-v1` under the mixed-version checks of
 [Architecture decision 0162](../../adr/ADR-0162-caller-scoped-receipts-require-a-write-fence.md). The operator command requires
 at least one live writer of each kind and every live writer compatible, then the database switches the write format in the same
 transaction. The requirement cannot be removed while any caller-scoped receipt survives.
-An actor check before a comparison prevents disclosure but does not give two callers independent Update keys.
-Update uniqueness needs the actor, with the run or chain lock retained.
+Before activation, upgraded writers store the authenticated subject with the original key. A different
+subject gets a conflict independent of the input. After activation, the command scope includes the subject.
+For Updates, the run or chain lock still serializes the revision check. The new addresses are
+`RUN_CALLER` and `CHAIN_CALLER`. The primary key includes the actor, and a partial unique index preserves the
+old key for the original addresses. A proven owner can still retry a pre-activation command or Update.
 
 When a new process reads a receipt written by a previous release, a start receipt is replayed only
 when the referenced run's `started_by` proves the caller. A pending reset receipt is replayed only when the referenced

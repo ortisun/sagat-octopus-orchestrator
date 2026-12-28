@@ -1,18 +1,18 @@
 ---
-title: "Architecture decision 0162: Proposed write fence for caller-scoped receipts"
+title: "Architecture decision 0162: Write fence for caller-scoped receipts"
 type: decision
 area: architecture
 number: 0162
-status: proposed
+status: accepted
 date: 2026-12-28
 ---
 
-# Architecture decision 0162: Proposed write fence for caller-scoped receipts
+# Architecture decision 0162: Write fence for caller-scoped receipts
 
-Decided by: pending the owner's cutover decision. [Owner decision 2026-12-28-5](../project/owner-decisions.md#2026-12-28--legacy-signal-receipts)
+Decided by: the owner, [Owner decision 2026-12-28-6](../project/owner-decisions.md#2026-12-28--caller-receipt-activation). [Owner decision 2026-12-28-5](../project/owner-decisions.md#2026-12-28--legacy-signal-receipts)
 governs receipts with no proof of the signal's author.
 Supersedes: nothing.
-Enforced by: review only while the mixed-version and activation tests below are pending.
+Enforced by: the [database fence](../../crates/infra-postgres/migrations/20270223000000_caller_receipts.up.sql).
 
 ## Context
 
