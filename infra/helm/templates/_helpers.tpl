@@ -28,7 +28,30 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
 {{- define "sagat.image" -}}
-{{- printf "%s%s:%s" .root.Values.image.registry .repository (default .root.Chart.AppVersion .root.Values.image.tag) -}}
+{{- $image := .root.Values.image -}}
+{{- if or $image.requireDigests .digest -}}
+{{- if not (regexMatch "^sha256:[a-f0-9]{64}$" (default "" .digest)) -}}
+{{- fail (printf "set a SHA-256 image digest for %s" .repository) -}}
+{{- end -}}
+{{- printf "%s%s@%s" $image.registry .repository .digest -}}
+{{- else -}}
+{{- printf "%s%s:%s" $image.registry .repository (default .root.Chart.AppVersion $image.tag) -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "sagat.databaseCaMount" -}}
+{{- if .Values.database.caSecret }}
+- {name: postgres-ca, mountPath: /etc/sagat/postgres-ca, readOnly: true}
+{{- end }}
+{{- end -}}
+
+{{- define "sagat.databaseCaVolume" -}}
+{{- with .Values.database.caSecret }}
+- name: postgres-ca
+  secret:
+    secretName: {{ . | quote }}
+    items: [{key: ca.crt, path: ca.crt}]
+{{- end }}
 {{- end -}}
 
 {{/* Fails the render for a value the platform would refuse at start, so that it fails here instead. */}}

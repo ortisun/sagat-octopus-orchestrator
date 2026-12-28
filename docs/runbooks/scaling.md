@@ -79,7 +79,9 @@ first; missing, empty or global peers are refused.
    Stop admissions and drain or stop control-plane, engine and runner writers; mixed old/new
    writers are unsupported by the coordinated security upgrade.
 2. Run migrations as the database owner once, before new writers: `control-plane migrate`.
-   The chart does not run this command. Migration/index/backfill locks can block writers, so
+   The [migration chart](../../infra/helm-migrate/README.md) runs this command as a separate release.
+   Wait for its Job to complete before installing the [application chart](../../infra/helm/README.md).
+   Migration, index and backfill locks can block writers, so
    budget a maintenance window rather than assuming all additive changes are nonblocking.
 3. Deploy compatible engines, control plane, runners, workers and Studio. Hold new-capability
    publication and starts until their engines and readers are available, then resume admissions.

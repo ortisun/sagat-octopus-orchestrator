@@ -53,7 +53,7 @@ spec:
       {{- end }}
       containers:
         - name: execution-engine
-          image: {{ include "sagat.image" (dict "root" . "repository" .Values.image.executionEngine) | quote }}
+          image: {{ include "sagat.image" (dict "root" . "repository" .Values.image.executionEngine "digest" .Values.image.executionEngineDigest) | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: [serve]
           env:
@@ -131,6 +131,7 @@ spec:
             {{- toYaml $e.resources | nindent 12 }}
           {{- include "sagat.containerSecurity" . | nindent 10 }}
           volumeMounts:
+            {{- include "sagat.databaseCaMount" . | nindent 12 }}
             {{- include "sagat.openbao.mounts" $ctx | nindent 12 }}
             - {name: tmp, mountPath: /tmp}
             {{- if $e.grpc.tlsSecret }}
@@ -143,6 +144,7 @@ spec:
             - {name: nats-wake-creds, mountPath: /etc/sagat/nats-wake, readOnly: true}
             {{- end }}
       volumes:
+        {{- include "sagat.databaseCaVolume" . | nindent 8 }}
         {{- include "sagat.openbao.volumes" $ctx | nindent 8 }}
         - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
         {{- if $e.grpc.tlsSecret }}

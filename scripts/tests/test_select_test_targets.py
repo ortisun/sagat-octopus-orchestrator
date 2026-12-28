@@ -330,13 +330,20 @@ class Scope(unittest.TestCase):
         self.write("tasks/reviews/r.md", "x\n")
         self.write("tests/AGENTS.md", "# changed\n")
         self.write("crates/domain/README.md", "x\n")
-        self.write("infra/helm/values.yaml", "a: 1\n")
+        self.write("infra/helm/README.md", "a\n")
         self.commit()
         decision = self.decide()
         self.assertEqual(
             decision,
             {"full": "false", "crates": "", "sdks": "", "frontend": "false", "scripts": "false", "lake": "false",
              "targets": "", "any": "false", "all": "false", "shards": "[]"})
+
+    def test_each_helm_chart_selects_its_render_tests(self):
+        for chart in ("helm", "helm-migrate"):
+            with self.subTest(chart=chart):
+                self.write(f"infra/{chart}/values.yaml", "a: 1\n")
+                self.commit()
+                self.assertEqual(self.decide()["scripts"], "true")
 
     def test_frontend_journeys_select_the_browser_suites(self):
         self.write("frontend/e2e/journeys/login.spec.ts", "// x\n")
