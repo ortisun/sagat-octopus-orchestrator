@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
@@ -216,9 +217,7 @@ function DecisionForm({ decision, run, live, runId, onDone }: { decision: Decisi
             <input type="radio" name="outcome" value="FAILED" checked={outcome === 'FAILED'} onChange={() => setOutcome('FAILED')} /> It did not happen: declare the step failed
           </label>
           {outcomeProblem ? (
-            <span id="rn-outcome-error" className="error" role="alert">
-              {outcomeProblem}
-            </span>
+            <ValidationMessage id="rn-outcome-error">{outcomeProblem}</ValidationMessage>
           ) : null}
         </fieldset>
       ) : null}

@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useMemo } from 'react';
 import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
@@ -69,9 +70,7 @@ export function TryPanel({ script, inputSchemaText, inputText, onInputText, test
         </p>
         <CodeEditor label="Test input (JSON)" describedBy="test-input-hint" model="testInput" language="json" value={inputText} onChange={onInputText} jsonSchema={schema} height="10rem" />
         {input.kind === 'invalid' ? (
-          <span className="error" role="alert">
-            {input.message}
-          </span>
+          <ValidationMessage>{input.message}</ValidationMessage>
         ) : null}
       </div>
       <div className="toolbar">

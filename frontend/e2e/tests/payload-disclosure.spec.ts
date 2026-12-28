@@ -13,6 +13,11 @@ const SECRET = 'SECRET-DISCLOSURE-CANARY';
 
 async function openValues(page: Page, run: string): Promise<string> {
   await goTo(page, `/runs/${run}`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(run);
+  const panel = page.locator('details.rn-run-data-tools');
+  if (!(await panel.evaluate(element => element.hasAttribute('open')))) {
+    await panel.getByText('Input and result data', { exact: true }).click();
+  }
   const action = page.getByRole('button', { name: 'View permitted run input values' });
   await expect(action).toBeVisible();
   await action.focus();
@@ -160,6 +165,8 @@ test('viewer, developer, operator and revealer see only the classified projectio
   await openValues(page, run);
   await revealValues(page, run);
   await goTo(page, `/runs/${secondRun}`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(secondRun);
+  await page.getByText('Input and result data', { exact: true }).click();
   await expect(page.getByRole('button', { name: 'View permitted run input values' })).toBeVisible();
   await expect(page.getByText(new RegExp(PII))).toHaveCount(0);
   expect(await browserStores(page)).not.toContain(PII);

@@ -2,6 +2,24 @@ import { InspectorProblems } from './FieldProblems';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { FocusEvent } from 'react';
+import {
+  ArrowDownUp,
+  CirclePlus,
+  Columns3,
+  HelpCircle,
+  LayoutDashboard,
+  List,
+  Maximize2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Redo2,
+  Rocket,
+  Save,
+  Undo2,
+  Workflow as WorkflowIcon,
+} from 'lucide-react';
 import { isApiError } from '../../api/errors';
 import type { Workflow, WorkflowVersion } from '../../api/types';
 import { useIceberg } from './useIceberg';
@@ -147,6 +165,8 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   const [publishOpen, setPublishOpen] = useState(false);
   const [connectFrom, setConnectFrom] = useState<string | undefined>();
   const [dockOpen, setDockOpen] = useState(true);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
   const [dockTab, setDockTab] = useState('validation');
   const [validationFocus, setValidationFocus] = useState(0);
   const [inspectorFocus, setInspectorFocus] = useState(0);
@@ -158,6 +178,9 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   const canvasApi = useRef<CanvasApi | null>(null);
   const validationPanel = useRef<ValidationPanelHandle>(null);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
+  const inspectorPanel = useRef<HTMLElement>(null);
+  const paletteToggle = useRef<HTMLButtonElement>(null);
+  const inspectorToggle = useRef<HTMLButtonElement>(null);
   const tableHeading = useRef<HTMLHeadingElement>(null);
 
   const switchGraph = useCallback((name?: string) => {
@@ -199,6 +222,15 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   useEffect(() => {
     if (validationFocus > 0) validationPanel.current?.focus();
   }, [validationFocus]);
+  useEffect(() => {
+    const closeInspector = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !inspectorPanel.current?.contains(document.activeElement)) return;
+      setInspectorOpen(false);
+      requestAnimationFrame(() => inspectorToggle.current?.focus());
+    };
+    document.addEventListener('keydown', closeInspector);
+    return () => document.removeEventListener('keydown', closeInspector);
+  }, []);
 
   // ------------------------------------------------------------------ editing
   /** Runs a change of the document; a refused one changes nothing and says why. Returns the reason, if refused. */
@@ -317,9 +349,10 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   const openInspector = useCallback(
     (id: string) => {
       store.select(id);
+      setInspectorOpen(true);
       setInspectorFocus((n) => n + 1);
     },
-    [store, setInspectorFocus],
+    [store, setInspectorFocus, setInspectorOpen],
   );
 
   // ------------------------------------------------------------------ saving
@@ -517,8 +550,9 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   const onSelectCard = useCallback((id: string | undefined) => store.select(id), [store]);
   const onOpenTriggers = useCallback(() => {
     store.select(undefined);
+    setInspectorOpen(true);
     setInspectorFocus((n) => n + 1);
-  }, [store, setInspectorFocus]);
+  }, [store, setInspectorFocus, setInspectorOpen]);
   const onStartAt = useCallback((to: string) => setFirst(to), [setFirst]);
   const onConnectCards = useCallback((from: string, field: string, to: string) => void connectNodes(from, field, to), [connectNodes]);
   const onDropKind = useCallback((type: string, at: Point | undefined) => addNodeOfKind(type, at), [addNodeOfKind]);
@@ -548,9 +582,12 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   return (
     <div className="wf-editor" onBlur={onBlur} data-testid="editor">
       <div className="wf-head">
-        <h1>{root.metadata.name || workflow.name}</h1>
-        {activeBody && <nav aria-label="Workflow path">
-          <Button onClick={() => switchGraph()}>Back to workflow</Button> › Body <strong>{activeBody}</strong>
+        <div className="wf-title-block">
+          <span className="wf-eyebrow"><WorkflowIcon size={14} aria-hidden="true" /> Workflow</span>
+          <h1>{root.metadata.name || workflow.name}</h1>
+        </div>
+        {activeBody && <nav className="wf-path" aria-label="Workflow path">
+          <Button onClick={() => switchGraph()}>Back to workflow</Button><span aria-hidden="true">/</span> Body <strong>{activeBody}</strong>
         </nav>}
         {bodyNames.length > 0 && <label>Bodies{' '}
           <select value={activeBody ?? ''} onChange={event => event.target.value ? openBody(event.target.value) : switchGraph()}>
@@ -590,37 +627,77 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
       ) : null}
 
       <div className="wf-toolbar" role="group" aria-label="Editor tools">
-        <div className="wf-tools">
+        <div className="wf-tools wf-tools-primary">
           <div role="group" aria-label="View" className="wf-toggle">
             <Button aria-pressed={!showList} onClick={() => chooseView('canvas')}>
-              Canvas
+              <LayoutDashboard size={15} aria-hidden="true" /> Canvas
             </Button>
             <Button aria-pressed={showList} onClick={() => chooseView('list')}>
-              List
+              <List size={15} aria-hidden="true" /> List
             </Button>
           </div>
           {canWrite ? (
             <>
-              <Button onClick={() => setAddOpen(true)}>Add node</Button>
-              <Button onClick={undo} disabled={!canUndo} aria-keyshortcuts="Control+Z Meta+Z">
-                Undo
-              </Button>
-              <Button onClick={redo} disabled={!canRedo} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y">
-                Redo
-              </Button>
+              <Button className="wf-add-node" onClick={() => setAddOpen(true)}><CirclePlus size={15} aria-hidden="true" /> Add node</Button>
+              <span className="wf-tool-pair" role="group" aria-label="History">
+                <Button className="wf-icon-action" onClick={undo} disabled={!canUndo} aria-keyshortcuts="Control+Z Meta+Z" title="Undo">
+                  <Undo2 size={15} aria-hidden="true" /><span className="wf-action-label">Undo</span>
+                </Button>
+                <Button className="wf-icon-action" onClick={redo} disabled={!canRedo} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" title="Redo">
+                  <Redo2 size={15} aria-hidden="true" /><span className="wf-action-label">Redo</span>
+                </Button>
+              </span>
             </>
           ) : null}
           {!showList ? (
             <>
+              {canWrite ? <Button
+                ref={paletteToggle}
+                className="wf-icon-action"
+                onClick={() => setPaletteOpen((open) => !open)}
+                aria-expanded={paletteOpen}
+                aria-controls="wf-node-palette"
+                aria-label={paletteOpen ? 'Hide node palette' : 'Show node palette'}
+                title={paletteOpen ? 'Hide node palette' : 'Show node palette'}
+              >
+                {paletteOpen ? <PanelLeftClose size={15} aria-hidden="true" /> : <PanelLeftOpen size={15} aria-hidden="true" />}
+                <span className="wf-action-label">Nodes</span>
+              </Button> : null}
               <Button
+                ref={inspectorToggle}
+                className="wf-icon-action"
+                onClick={() => setInspectorOpen((open) => !open)}
+                aria-expanded={inspectorOpen}
+                aria-controls="wf-inspector"
+                aria-label={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
+                title={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
+              >
+                {inspectorOpen ? <PanelRightClose size={15} aria-hidden="true" /> : <PanelRightOpen size={15} aria-hidden="true" />}
+                <span className="wf-action-label">Inspector</span>
+              </Button>
+              <Button
+                className="wf-icon-action"
                 onClick={() => chooseDirection(direction === 'LR' ? 'TB' : 'LR')}
                 aria-label={`Layout direction: ${direction === 'LR' ? 'left to right' : 'top to bottom'}. Switch to ${direction === 'LR' ? 'top to bottom' : 'left to right'}.`}
+                title={direction === 'LR' ? 'Left to right' : 'Top to bottom'}
               >
-                {direction === 'LR' ? 'Left to right' : 'Top to bottom'}
+                {direction === 'LR' ? <Columns3 size={15} aria-hidden="true" /> : <ArrowDownUp size={15} aria-hidden="true" />}
+                <span className="wf-action-label">{direction === 'LR' ? 'Left to right' : 'Top to bottom'}</span>
               </Button>
-              <Button onClick={relayout}>Re-layout</Button>
+              <Button className="wf-icon-action" onClick={() => canvasApi.current?.fit()} title="Fit workflow"><Maximize2 size={15} aria-hidden="true" /><span className="wf-action-label">Fit workflow</span></Button>
+              <Button className="wf-icon-action" onClick={relayout} title="Re-layout canvas"><WorkflowIcon size={15} aria-hidden="true" /><span className="wf-action-label">Re-layout</span></Button>
             </>
-          ) : null}
+          ) : <Button
+            ref={inspectorToggle}
+            className="wf-icon-action"
+            onClick={() => setInspectorOpen((open) => !open)}
+            aria-expanded={inspectorOpen}
+            aria-controls="wf-inspector"
+            aria-label={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
+          >
+            {inspectorOpen ? <PanelRightClose size={15} aria-hidden="true" /> : <PanelRightOpen size={15} aria-hidden="true" />}
+            <span className="wf-action-label">Inspector</span>
+          </Button>}
         </div>
         {/* A second group, so that when the bar needs two rows the save and publish controls move together. */}
         <div className="wf-tools wf-tools-save">
@@ -630,10 +707,10 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
           <span className="wf-save" data-state={saveLabel.state}>
             <span aria-hidden="true">{saveLabel.shape}</span> <span data-testid="save-state">{saveLabel.text}</span>
           </span>
-          {canWrite ? <Button onClick={() => void saveNow()}>Save now</Button> : null}
+          {canWrite ? <Button className="wf-icon-action" onClick={() => void saveNow()} title="Save now"><Save size={15} aria-hidden="true" /><span className="wf-action-label">Save now</span></Button> : null}
           {save.phase === 'conflict' && dismissedTheirs === theirs ? <Button onClick={() => setDismissedTheirs(undefined)}>Resolve conflict…</Button> : null}
           <Button onClick={() => setHelpOpen(true)} aria-keyshortcuts="?">
-            Keyboard help
+            <HelpCircle size={15} aria-hidden="true" /> <span className="wf-action-label">Keyboard help</span>
           </Button>
           {canPublish ? (
             <>
@@ -644,7 +721,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
                 aria-describedby={blockedReason !== undefined ? 'wf-publish-reason' : undefined}
                 title={blockedReason}
               >
-                Publish…
+                <Rocket size={15} aria-hidden="true" /> Publish…
               </Button>
             </>
           ) : null}
@@ -660,8 +737,18 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
         <span key={notice.n}>{notice.text}</span>
       </div>
 
-      <div className="wf-body">
-        {!showList && canWrite ? <Palette kinds={kinds} onPick={(type) => addNodeOfKind(type)} /> : null}
+      <div className="wf-body" data-palette={paletteOpen && !showList && canWrite ? 'open' : 'closed'} data-inspector={inspectorOpen ? 'open' : 'closed'}>
+        {!showList && canWrite && paletteOpen ? (
+          <Palette
+            id="wf-node-palette"
+            kinds={kinds}
+            onPick={(type) => addNodeOfKind(type)}
+            onDismiss={() => {
+              setPaletteOpen(false);
+              requestAnimationFrame(() => paletteToggle.current?.focus());
+            }}
+          />
+        ) : null}
         <div className="wf-main">
           {showList ? (
             <section aria-labelledby="wf-nodes-heading">
@@ -728,8 +815,12 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
           )}
         </div>
 
-        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the inspector scrolls, and for a reader who cannot edit it has nothing else to focus (WCAG 2.1.1) */}
-        <aside className="wf-inspector" aria-label="Inspector" tabIndex={0}>
+        {inspectorOpen ? <aside
+          id="wf-inspector"
+          className="wf-inspector"
+          aria-label="Inspector"
+          ref={inspectorPanel}
+        >
           <InspectorProblems problems={report.current ? viewReport?.problems : undefined} selected={selectedId}>
             {selectedNode ? (
               <NodeInspector
@@ -751,7 +842,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
               </section> : <WorkflowSettings ref={inspectorHeading} doc={doc} disabled={!canWrite} change={change} />
             )}
           </InspectorProblems>
-        </aside>
+        </aside> : null}
       </div>
 
       <section className="wf-dock" aria-label="Checks and versions">

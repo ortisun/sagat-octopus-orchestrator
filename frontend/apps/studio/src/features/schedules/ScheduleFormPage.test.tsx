@@ -15,6 +15,28 @@ async function fillMinimum(user: Awaited<ReturnType<typeof create>>['user'], nam
 }
 
 describe('Creating a schedule', () => {
+  it('groups the time window separately from workflow inputs and policies', async () => {
+    await create();
+    const timing = within(await screen.findByRole('group', { name: 'Timing' }));
+    expect(timing.getByLabelText('Not before')).toBeInTheDocument();
+    expect(timing.getByLabelText('Not at or after')).toBeInTheDocument();
+    expect(timing.queryByLabelText('Input')).toBeNull();
+    expect(within(screen.getByRole('group', { name: 'Run policies' })).getByLabelText('Catching up')).toBeInTheDocument();
+  });
+
+  it('finds a published workflow and a time zone without submitting the form', async () => {
+    const { user, platform } = await create();
+    await screen.findByRole('option', { name: 'nightly-report' });
+    await user.click(screen.getByRole('button', { name: 'Search workflows' }));
+    expect(screen.queryByText('unpublished')).not.toBeInTheDocument();
+    await user.type(screen.getByRole('combobox', { name: 'Search workflows' }), 'night{Enter}');
+    expect(screen.getByLabelText('Workflow')).toHaveValue(WORKFLOW);
+    await user.click(screen.getByRole('button', { name: 'Search time zones' }));
+    await user.type(screen.getByRole('combobox', { name: 'Search time zones' }), 'São Paulo{Enter}');
+    expect(screen.getByLabelText('Time zone')).toHaveValue('America/Sao_Paulo');
+    expect(writes(platform)).toEqual([]);
+  });
+
   it('offers only the workflows that have a published version', async () => {
     await create();
     const select = await screen.findByLabelText('Workflow');

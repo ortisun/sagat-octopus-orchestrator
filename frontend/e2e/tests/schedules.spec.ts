@@ -192,7 +192,7 @@ test('SCHEDULES a refusal of the platform is read in words: a name in use, a quo
     await choose(page, page.getByLabel('Workflow', { exact: true }), target);
     await choose(page, page.getByLabel('Repeat by'), 'Cron expressions');
     await typeInto(page, page.getByLabel('Cron expressions', { exact: true }), '0 9 * * 1-5');
-    await typeInto(page, page.getByLabel('Time zone'), 'Europe/Lisbon');
+    await typeInto(page, page.getByLabel('Time zone', { exact: true }), 'Europe/Lisbon');
     await activate(page, page.getByRole('button', { name: 'Create schedule' }));
   };
   await create(dup);
@@ -226,7 +226,7 @@ test('SCHEDULES a refusal of the platform is read in words: a name in use, a quo
   await activate(page, page.getByRole('link', { name: 'Edit', exact: true }));
   await expect(page.getByRole('heading', { level: 1, name: `Edit ${dup}` })).toBeVisible();
   await expect(page.getByLabel('Cron expressions', { exact: true })).toHaveValue('0 9 * * 1-5');
-  await expect(page.getByLabel('Time zone')).toHaveValue('Europe/Lisbon');
+  await expect(page.getByLabel('Time zone', { exact: true })).toHaveValue('Europe/Lisbon');
   const theirs = await api.call<ScheduleBody>('PUT', `${base}/${made.body.scheduleId}`, {
     name: dup, spec: { cron: ['0 8 * * *'], timezone: 'Europe/Lisbon' }, action: { workflowId: workflow.id, input: { region: 'west' } }, expectedRevision: made.body.revision,
   }, 200);
@@ -350,11 +350,19 @@ test('SCHEDULES a backfill acts on the times of a past range: asked for in a dia
   const dialog = await openDialog(page, opener, 'Backfill a range');
   expect(await inspectDialog(page, dialog)).toEqual(expect.arrayContaining(['textbox: From', 'textbox: Up to, not including', 'combobox: If a run is still open', 'button: Start the backfill', 'button: Close']));
   await expectAccessible(page, 'the backfill dialog');
+  const calendarButton = dialog.getByRole('button', { name: 'Open date and time picker for From', exact: true });
+  await activate(page, calendarButton);
+  const calendar = page.getByRole('dialog', { name: 'Choose date and time' });
+  await expect(calendar).toBeVisible();
+  await page.keyboard.press('Tab');
+  await closeWithEscape(page, calendar, calendarButton);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('From', { exact: true })).toHaveValue('');
   await activate(page, dialog.getByRole('button', { name: 'Start the backfill' }));
   await expect(dialog.getByRole('alert')).toContainText('Write the start and the end as dates, such as 2026-12-01T09:00:00Z.');
   await expectAccessible(page, 'the backfill dialog, no range');
-  await typeInto(page, dialog.getByLabel('From'), iso(start));
-  await typeInto(page, dialog.getByLabel('Up to, not including'), iso(new Date(Date.now() + hour)));
+  await typeInto(page, dialog.getByLabel('From', { exact: true }), iso(start));
+  await typeInto(page, dialog.getByLabel('Up to, not including', { exact: true }), iso(new Date(Date.now() + hour)));
   await activate(page, dialog.getByRole('button', { name: 'Start the backfill' }));
   await expect(dialog.getByRole('alert')).toContainText('The end cannot be in the future: a backfill covers times that have passed.');
   await closeWithEscape(page, dialog, opener);
@@ -362,8 +370,8 @@ test('SCHEDULES a backfill acts on the times of a past range: asked for in a dia
   // The range: the backfill is accepted, goes on, and ends having started a run for each time.
   const ask = async () => {
     await openDialog(page, opener, 'Backfill a range');
-    await typeInto(page, dialog.getByLabel('From'), iso(start));
-    await typeInto(page, dialog.getByLabel('Up to, not including'), iso(end));
+    await typeInto(page, dialog.getByLabel('From', { exact: true }), iso(start));
+    await typeInto(page, dialog.getByLabel('Up to, not including', { exact: true }), iso(end));
     await activate(page, dialog.getByRole('button', { name: 'Start the backfill' }));
     await expect(dialog).toBeHidden();
   };
@@ -433,9 +441,43 @@ test('SCHEDULES the run a schedule makes carries the business id of its prefix: 
   // the address of the schedule ends in an identifier too: the run is the one it moves to
   const runId = await landedOn(page, scheduleId);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(runId);
-  const fact =page.locator('dl.rn-facts > div').filter({ hasText: 'Business id' }).filter({ hasNotText: 'Started by schedule' });
-  await expect(fact.locator('dd')).toHaveText(businessId);
+  const identifier = page.locator('.rn-run-kicker').filter({ hasText: 'Business id' });
+  await expect(identifier.locator('strong')).toHaveText(businessId);
   expect((await api.call<{ businessId?: string }>('GET', `/runs/${runId}`, undefined, 200)).body.businessId).toMatch(businessId);
   await expectAccessible(page, 'the run a schedule started, with its business id');
+  expect(problems).toEqual([]);
+});
+
+test('SCHEDULES search a zone and set a UTC boundary from the calendar', async ({ page }) => {
+  const problems = failOnBrowserErrors(page);
+  await signInByKeyboard(page, env.tokens.admin, env.namespace);
+  await openFromMenu(page, 'Schedules', 'Schedules');
+  await activate(page, page.getByRole('link', { name: 'New schedule' }));
+  await page.getByRole('button', { name: 'Search time zones' }).click();
+  const search = page.getByRole('combobox', { name: 'Search time zones' });
+  await search.fill('Nonexistent/Zone');
+  await expect(page.getByText('No matches', { exact: true })).toBeVisible();
+  await search.press('Enter');
+  await expect(search).toBeFocused();
+  await search.fill('São Paulo');
+  await expectAccessible(page, 'time zone search');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Time zone', { exact: true })).toHaveValue('America/Sao_Paulo');
+
+  const open = page.getByRole('button', { name: 'Open date and time picker for Not before', exact: true });
+  await open.click();
+  const panel = page.getByRole('dialog', { name: 'Choose date and time' });
+  await expect(panel).toBeVisible();
+  await expectAccessible(page, 'schedule boundary calendar');
+  await panel.getByRole('button', { name: 'Use date and time' }).click();
+  const start = page.getByLabel('Not before', { exact: true });
+  await expect(start).toHaveValue(/Z$/);
+  const saved = await start.inputValue();
+  await open.click();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(start).toHaveValue(saved);
+  await expect(open).toBeFocused();
   expect(problems).toEqual([]);
 });

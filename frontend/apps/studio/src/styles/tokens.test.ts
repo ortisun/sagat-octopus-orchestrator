@@ -73,7 +73,7 @@ describe('design token accessibility (FR-007-009)', () => {
       'space-page-x': '1.5rem',
       'sidebar-width': '13.5rem',
       'topbar-height': '3.5rem',
-      'runs-master-width': '24.5rem',
+      'runs-master-width': '19rem',
       'graph-node-width': '20rem',
       'graph-node-height': '11rem',
       'graph-grid-size': '1.125rem',

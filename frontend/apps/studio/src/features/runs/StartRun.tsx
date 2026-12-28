@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router';
@@ -10,6 +11,7 @@ import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { ErrorState } from '../../ui/ErrorState';
 import { Field } from '../../ui/Field';
+import { ChoiceSearch } from '../../ui/ChoiceSearch';
 import { CONFLICTS, REUSES, businessFields, businessIdProblem } from './businessId';
 import type { Conflict, Reuse } from './businessId';
 import { DELAY_UNITS, describeDelay, startDelayFields, startDelayProblem } from './startDelay';
@@ -146,7 +148,7 @@ function StartForm({ choices, initialId, onClose }: { choices: readonly Startabl
   };
 
   return (
-    <form
+    <form noValidate
       onSubmit={(event) => {
         void submit(event);
       }}
@@ -154,7 +156,7 @@ function StartForm({ choices, initialId, onClose }: { choices: readonly Startabl
       <p>
         This starts a new run of the workflow's active version. It runs at once, unless you give it a delay, and is recorded with your name; steps with effects outside the platform will run.
       </p>
-      <Field label="Workflow">
+      <Field label="Workflow" action={choices.length > 1 ? <ChoiceSearch group="workflows" choices={choices} value={workflowId} disabled={starting} onChoose={setWorkflowId} /> : null}>
         <select value={workflowId} disabled={starting || choices.length === 1} onChange={(event) => setWorkflowId(event.target.value)}>
           {choices.map((choice) => (
             <option key={choice.id} value={choice.id}>
@@ -208,9 +210,7 @@ function StartForm({ choices, initialId, onClose }: { choices: readonly Startabl
         </select>
       </Field>
       {problem ? (
-        <p role="alert" className="error">
-          {problem}
-        </p>
+        <ValidationMessage>{problem}</ValidationMessage>
       ) : null}
       {error ? <ErrorState error={error} what="Starting the run" /> : null}
       <div className="dialog-actions">

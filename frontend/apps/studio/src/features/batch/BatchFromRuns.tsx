@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -210,9 +211,7 @@ function BatchForm({ filters, workflowName, onClose }: { filters: RunFilters; wo
         <textarea rows={3} autoComplete="off" value={reason} disabled={!idle} onChange={(event) => setReason(event.target.value)} />
       </Field>
       {problem ? (
-        <p role="alert" className="error">
-          {problem}
-        </p>
+        <ValidationMessage>{problem}</ValidationMessage>
       ) : null}
       {error && notServed(error) ? (
         <Banner tone="info">Batch operations are not enabled on this deployment.</Banner>

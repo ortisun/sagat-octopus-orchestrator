@@ -156,7 +156,7 @@ export function VersionsPanel({
       ) : null}
 
       {versions.length > 0 ? (
-        <form
+        <form noValidate
           className="wf-compare"
           onSubmit={(event) => {
             event.preventDefault();

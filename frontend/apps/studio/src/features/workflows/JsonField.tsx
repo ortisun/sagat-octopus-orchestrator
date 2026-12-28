@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useEffect, useId, useRef, useState } from 'react';
 import { canonical } from '../../model/ir';
 import { CodeEditor } from '../scripts/CodeEditor';
@@ -69,7 +70,7 @@ export function JsonField({
           onCommit(parsed as Record<string, unknown>);
         }}
       />
-      {typing?.error ? <span id={errorId} className="error" role="alert">{typing.error}</span> : null}
+      {typing?.error ? <ValidationMessage id={errorId}>{typing.error}</ValidationMessage> : null}
     </div>
   );
 }

@@ -1016,9 +1016,13 @@ describe('the run page: what the platform sends is only ever text', () => {
     expect(within(grid).getByText('"><svg onload=alert(3)>')).toBeInTheDocument();
     expect(screen.getByText('<b>bold</b>')).toBeInTheDocument();
     expect(screen.getByText('<i>eve</i>')).toBeInTheDocument();
-    // Nothing the platform sent became markup.
+    // The only SVGs outside React Flow are the three static tab icons.
+    expect(document.querySelectorAll('[role="tab"] > svg.lucide[aria-hidden="true"]')).toHaveLength(3);
+    expect(document.querySelector('svg[onload]')).toBeNull();
     for (const tag of ['img', 'script', 'svg', 'b', 'i', 'u']) {
-      const found = Array.from(document.querySelectorAll(tag)).filter((el) => !el.closest('.react-flow__controls, .react-flow__minimap, .react-flow__edges, .react-flow__attribution'));
+      const found = Array.from(document.querySelectorAll(tag)).filter((el) =>
+        !el.matches('[role="tab"] > svg.lucide[aria-hidden="true"]') &&
+        !el.closest('.react-flow__controls, .react-flow__minimap, .react-flow__edges, .react-flow__attribution'));
       expect(found).toHaveLength(0);
     }
   });

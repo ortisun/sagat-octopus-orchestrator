@@ -55,11 +55,11 @@ execution. The default command and CI still require real Docker containers; this
 
 ## Visual direction
 
-The [recorded design](../docs/specs/007-workflow-studio/design/README.md) supplies the dark palette, type, spacing and shapes. The
-Studio follows the system's light/dark preference and supports forced colours. Geist and Geist Mono `5.3.0` are bundled on the
+The Studio follows the system theme until you choose light or dark for this session.
+It also supports forced colours. Geist and Geist Mono `5.3.0` are bundled on the
 same origin with their SIL OFL licence in `apps/studio/public/licenses/geist-OFL.txt`; system fonts remain the fallback.
 
-The sidebar follows the hierarchy: **Namespaces** (the tenant's own page), the namespace selector and, under it and only while a
+The sidebar follows the hierarchy: **Namespaces** and **Audit log** (when permitted), the namespace selector and, under it and only while a
 namespace is chosen, Workflows, Runs, Operations, Scripts and Integrations. Nothing is chosen for you; a page of a namespace opened without
 one says *Choose a namespace*. On wide screens, `/runs/:runId` keeps a filtered,
 virtualized Runs list beside the selected run; choosing another run retains the list's state. Narrow screens keep the separate
@@ -67,10 +67,14 @@ list and detail routes. The Runs filters are query parameters (`status`, `workfl
 them. Facts come from the API: missing terminal duration is unknown, and queue, worker, trigger-kind and
 global counts are not invented. Graph, Table and Timeline remain available; Timeline means the journal, not per-step bars.
 
-Graphs open at a readable 1:1 scale on their starting node; **Fit View** shows the whole graph on
-request. Run **details** keeps technical identifiers available without crowding the graph. The
-editor reflows its palette before squeezing the canvas, and populated Scripts tables scroll inside
-an accessible region on small screens. The `VISUAL` browser journeys measure these layouts at
+Small graphs open in an overview when space permits. Larger graphs open at reading size.
+Use **Fit graph** or **Fit workflow** for the whole diagram. **Enter full screen** beside
+the zoom controls fits it to the screen. **Re-layout** restores automatic placement in
+the editor, preserving port order on simple forks. Toggle **Nodes** and **Inspector**
+to change the space available for editing. **Run details** expands technical identifiers.
+Searchable choices complement the standard selectors. The [Studio guide](../docs/runbooks/studio.md#finding-a-choice-and-setting-a-time)
+explains how calendar input relates to the cron time zone and the audit filters.
+Scripts tables scroll inside an accessible region on small screens. The `VISUAL` browser journeys measure these layouts at
 320, 768, 1024, 1280 and 1470px, in addition to the accessibility suite.
 
 The workflow editor, Scripts, sign-in and light theme are derived proposals. The owner approved the visual proposal on 2026-10-11. Current test results and remaining gaps are in
@@ -78,6 +82,11 @@ The workflow editor, Scripts, sign-in and light theme are derived proposals. The
 [ten review captures](../docs/specs/007-workflow-studio/design/README.md#owner-review-captures--2026-10-11) are available for the owner.
 
 ## Rules this code keeps
+
+- Set `noValidate` on each form. Keep validation in the Studio with `Field` for a control,
+  `ValidationMessage` for an inline error and `Banner` or `ErrorState` for a request failure.
+  Explain how to correct the input and keep credential values out of messages.
+  The integration form's **Review fields** action focuses the first invalid control.
 
 - The platform decides; the page asks it and shows what it said (validation, the diff of two versions, what an operator may do).
 - A token is held in memory and sent to the page's own origin only. Text that comes from outside (a name, a description, a

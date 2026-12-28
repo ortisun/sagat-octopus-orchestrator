@@ -1,0 +1,129 @@
+.schedule-editor {
+  max-width: 76rem;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
+.schedule-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  color: var(--fg-muted);
+  text-decoration: none;
+  min-height: 1.5rem;
+}
+
+.schedule-back:hover {
+  text-decoration: underline;
+}
+
+.schedule-editor h1 {
+  margin-bottom: var(--space-10);
+  overflow-wrap: anywhere;
+}
+
+.schedule-editor form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+.schedule-editor fieldset {
+  margin: 0;
+  min-width: 0;
+  padding: var(--space-10);
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-control);
+  background: var(--bg-raised);
+}
+
+.schedule-editor legend {
+  float: left;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+  font-size: var(--font-size-list-title);
+  font-weight: var(--weight-semibold);
+  width: 100%;
+}
+
+.schedule-editor legend svg {
+  color: var(--accent);
+}
+
+.schedule-editor legend + * {
+  clear: both;
+}
+
+.schedule-editor .toolbar {
+  align-items: start;
+  margin: 0;
+  gap: var(--space-6);
+}
+
+.schedule-editor .toolbar > .field {
+  flex: 1 1 12rem;
+}
+
+.schedule-editor .field:last-child:not(.toolbar > .field),
+.schedule-editor .toolbar:last-child .field {
+  margin-bottom: 0;
+}
+
+.schedule-submit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  padding-bottom: var(--space-8);
+}
+
+.schedule-submit > p {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+.schedule-submit > .toolbar {
+  margin-left: auto;
+}
+
+.schedule-submit > :is([role='alert'], .banner) {
+  flex-basis: 100%;
+  color: var(--danger);
+}
+
+.schedule-editor input[type='checkbox'] {
+  accent-color: var(--accent);
+  vertical-align: middle;
+}
+
+@container (min-width: 54rem) {
+  .schedule-editor form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .schedule-policies,
+  .schedule-submit {
+    grid-column: 1 / -1;
+  }
+
+  .schedule-policies {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    column-gap: var(--space-8);
+  }
+
+  .schedule-policies legend {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (max-width: 26rem) {
+  .schedule-editor fieldset {
+    padding: var(--space-6);
+  }
+}

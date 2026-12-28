@@ -1,0 +1,154 @@
+.field-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
+}
+
+.choice-search,
+.choice-query button {
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--border-subtle);
+  min-height: var(--control-height);
+  width: var(--control-height);
+  border-radius: var(--radius-nav);
+  background: var(--bg-raised);
+  color: var(--fg-muted);
+}
+
+.choice-search:hover:enabled,
+.choice-query button:hover {
+  color: var(--accent);
+  background: var(--bg-subtle);
+}
+
+.choice-search:disabled {
+  opacity: 0.55;
+}
+
+dialog:has(.choice-browser) {
+  max-width: min(29rem, 94vw);
+  padding: var(--space-8);
+}
+
+.choice-query {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-6);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg-muted);
+}
+
+.choice-query:has(input:focus) {
+  outline: 2px solid var(--focus);
+}
+
+.choice-query input {
+  flex: 1;
+  outline: none;
+  background: transparent;
+  border: 0;
+  color: var(--fg);
+}
+
+.choice-browser [role='listbox'] {
+  margin-block: var(--space-6);
+  max-height: min(22rem, 50dvh);
+  overflow-y: auto;
+}
+
+.choice-browser [role='option'] {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  text-align: left;
+  width: 100%;
+  overflow-wrap: anywhere;
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid transparent;
+  border-radius: var(--radius-nav);
+}
+
+.choice-browser [aria-selected='true'] {
+  font-weight: var(--weight-semibold);
+  color: var(--ok);
+}
+
+.choice-browser [role='option']:hover {
+  background: var(--bg-subtle);
+}
+
+.choice-browser [data-current='true'] {
+  background: var(--ok-bg);
+  border-color: var(--accent);
+}
+
+.choice-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-6);
+  color: var(--fg-muted);
+  font-size: var(--font-size-meta);
+}
+
+/* Keep the native menu and keyboard interaction where customisable selects are unavailable. */
+@supports (appearance: base-select) {
+  :is(.field, .shell-picker) select:not([multiple]):not([size]),
+  :is(.field, .shell-picker) select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+
+  .shell-picker select::picker-icon {
+    display: none;
+  }
+
+  :is(.field, .shell-picker) select::picker(select) {
+    padding: var(--space-2);
+    margin-block: var(--space-2);
+    background: var(--bg-raised);
+    color: var(--fg);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-panel);
+    max-height: min(20rem, 50dvh);
+    max-width: calc(100vw - var(--space-8));
+  }
+
+  :is(.field, .shell-picker) select option {
+    min-height: var(--control-height);
+    border-radius: var(--radius-nav);
+    padding: var(--space-4) var(--space-5);
+    gap: var(--space-4);
+    overflow-wrap: anywhere;
+  }
+
+  :is(.field, .shell-picker) select option:checked {
+    background: var(--ok-bg);
+    color: var(--ok);
+    font-weight: var(--weight-semibold);
+  }
+
+  :is(.field, .shell-picker) select option:is(:hover, :focus-visible) {
+    background: var(--bg-subtle);
+    color: var(--fg);
+    outline-offset: -2px;
+  }
+}
+
+@media (forced-colors: active) {
+  .choice-browser [data-current='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

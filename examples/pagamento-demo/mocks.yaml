@@ -1,0 +1,20 @@
+# Respostas locais. A primeira cobrança é recusada e as seguintes são aprovadas.
+activities:
+  demo.validar-pedido:
+    output: { valido: true, loja: "Livraria Aurora" }
+  demo.reservar-limite:
+    output: { limiteReservado: true }
+  demo.cobrar-cartao:
+    sequence:
+      - fail: { code: CARTAO_RECUSADO, retryable: false, message: "Cartão recusado na simulação" }
+      - output: { status: APROVADO, simulacao: true }
+  demo.emitir-recibo:
+    output: { reciboEmitido: true, simulacao: true }
+compensations:
+  demo.liberar-limite:
+    output: { limiteLiberado: true }
+  demo.estornar:
+    output: { estornado: true }
+reconcilers:
+  demo.consultar-cobranca:
+    effect: not_applied

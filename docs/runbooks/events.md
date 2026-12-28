@@ -304,6 +304,34 @@ mean that a live connection succeeded: inspect runtime health and message receip
 quickstart for the supported auth modes and the full UI procedure. Outbound subscriptions and the
 platform's internal broker retain their existing configuration paths.
 
+Use **Database connections** to open the [database catalog](database-connections.md) for the
+same namespace. Reading the catalog requires `namespace:read` and works independently of
+`event:read`. If the connector list returns HTTP 404, check that the namespace still exists.
+Check the deployment's [secret storage](security-governance.md) on the API and engine.
+For local encrypted secrets both processes need the same persistent `SAGAT_SECRETS_KEYS`.
+Restart the affected processes after configuration and select **Try again**.
+
+### Receive AWS events through SQS
+
+Choose a source under **Add an event source** or in the **Type** menu. Each setup saves a
+paused SQS connector. The source and queue permissions are configured separately in AWS.
+
+| Source | In AWS | Suggested default event type |
+|---|---|---|
+| Amazon SNS | [Subscribe a queue](https://docs.aws.amazon.com/sns/latest/dg/subscribe-sqs-queue-to-sns-topic.html), enable [raw message delivery](https://docs.aws.amazon.com/sns/latest/dg/sns-large-payload-raw-message-delivery.html) and publish a JSON object. | `sns.notification` |
+| Amazon EventBridge | Choose the queue as the [rule target](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-targets.html) and forward the full event. | `eventbridge.event` |
+| Amazon S3 | Configure [bucket notifications](https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-how-to-event-types-and-destinations.html) for a standard queue in the bucket's region. | `s3.notification` |
+
+1. Allow the queue host and port 443 in **Network access**. Preserve existing rules.
+2. Enter the HTTPS queue URL. A topic ARN fails validation. Check the detected region and
+   provide a namespace secret reference or enter AWS credentials for the queue reader.
+3. Set the default event type to the value your workflow expects. The `eventType` message
+   attribute overrides that default. Fields inside the JSON body do not override it.
+4. Select **Review fields** to locate invalid values. Save and check that the row shows
+   **SQS** and **Paused**. Editing uses the saved SQS settings.
+5. When ready, activate the connector and send a test event through the source. Check the
+   runtime column for receipt. If no event arrives, check the source destination, queue policy
+   and reader access. For rejected messages inspect the connector's dead letters.
 
 ## Wake parked workers after a commit
 

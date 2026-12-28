@@ -42,7 +42,7 @@ describe('flowNodes', () => {
   ];
 
   it('draws one card per node with the size the layout reserved, named for assistive technology', () => {
-    expect(CARD_SIZE).toEqual({ width: 320, height: 176 });
+    expect(CARD_SIZE).toEqual({ width: 200, height: 104 });
     const { model, order, positions } = setup(nodes, edges);
     const out = flowNodes({ nodes: model.nodes, order, positions, detail: 'full', selectedId: undefined, flash: NO_FLASH });
     expect(out.map((n) => n.id)).toEqual(['a', 'b', 'c']);
@@ -54,11 +54,20 @@ describe('flowNodes', () => {
   });
 
   it('draws chips in the simplified mode', () => {
-    expect(CHIP_SIZE).toEqual({ width: 248, height: 88 });
+    expect(CHIP_SIZE).toEqual({ width: 176, height: 64 });
     const { model, order } = setup(nodes, edges);
     const positions = layoutGraph(layoutNodes(order, 'simple'), edges, 'LR');
     const out = flowNodes({ nodes: model.nodes, order, positions, detail: 'simple', selectedId: undefined, flash: NO_FLASH });
     expect(out.every((n) => n.type === 'run-chip' && n.width === CHIP_SIZE.width)).toBe(true);
+  });
+
+  it('reserves a larger full card for an identifier that needs three lines', () => {
+    const id = 'step-'.repeat(13).slice(0, 64);
+    const value = node(id, 'SUCCEEDED');
+    const model = modelFromGraph({ runId: RUN, projectionSeq: 1, nodes: [value], edges: [] });
+    const positions = layoutGraph(layoutNodes([id], 'full'), [], 'LR');
+    const [card] = flowNodes({ nodes: model.nodes, order: [id], positions, detail: 'full', selectedId: undefined, flash: NO_FLASH });
+    expect(card).toMatchObject({ width: 320, height: 164 });
   });
 
   it('keeps the cards that did not change as the very same objects, and replaces only the ones the update touched', () => {
@@ -126,12 +135,27 @@ describe('flowEdges', () => {
   ];
   const map = new Map(nodes.map((n) => [n.id, n]));
 
+  it('routes lookups down and reverse compensations left without crossing the cards', () => {
+    const edges: RuntimeEdge[] = [
+      { from: 'charge', to: 'charge~r', kind: 'reconcile' },
+      { from: 'charge~c', to: 'reserve~c', kind: 'compensation' },
+    ];
+    const positions = new Map([
+      ['charge', { x: 300, y: 0 }], ['charge~r', { x: 300, y: 160 }],
+      ['charge~c', { x: 300, y: 320 }], ['reserve~c', { x: 0, y: 320 }],
+    ]);
+    const routed = flowEdges(edges, map, true, positions);
+    expect(routed[0]).toMatchObject({ sourceHandle: 'bottom', targetHandle: 'top' });
+    expect(routed[1]).toMatchObject({ sourceHandle: 'left', targetHandle: 'right' });
+    expect(flowEdges(edges, map, false)[0]?.sourceHandle).toBeUndefined();
+  });
+
   it('styles each edge by what happened to it and says the same in words', () => {
     const out = flowEdges(edges, map, true);
     expect(out.map((e) => e.className)).toEqual(['edge-taken edge-kind-true', 'edge-not-taken edge-kind-false', 'edge-pending edge-kind-next']);
     expect(out.map((e) => e.label)).toEqual(['If true', 'If false (omitted)', 'Next']);
     expect(out.map((e) => e.ariaLabel)).toEqual(['check to pay: If true, taken', 'check to skip: If false, omitted', 'pay to later: Next, not decided yet']);
-    expect(out.every((edge) => edge.type === 'default')).toBe(true);
+    expect(out.every((edge) => edge.type === 'smoothstep')).toBe(true);
   });
 
   it('has ids that are unique even for two links of the same kind between the same nodes', () => {

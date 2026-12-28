@@ -12,6 +12,7 @@ import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
 import { ErrorState } from '../../ui/ErrorState';
 import { Field } from '../../ui/Field';
+import { ChoiceSearch } from '../../ui/ChoiceSearch';
 import { StatusBadge } from '../../ui/StatusBadge';
 import { readBusinessPrefix } from './businessId';
 import { RUN_STATUSES, shortId } from './display';
@@ -94,42 +95,62 @@ export function RunsPage({ variant = 'page', selectedRunId }: RunsPageProps = {}
     // `setFilter` is made anew each render and only reads the current address
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [typed, business]);
+  const activeFilters = [status, workflowId, origin, business].filter(Boolean).length;
+  const [filtersOpen, setFiltersOpen] = useState(variant === 'page' || activeFilters > 0);
   if (!allowed) return <NotAllowed what="Runs" permission="run:read" />;
   return (
     <section className={variant === 'master' ? 'rn-runs-page rn-runs-master-page' : 'rn-runs-page'}>
-      {variant === 'master' ? <h2>Runs</h2> : <h1>Runs</h1>}
-      <div className="toolbar rn-filters">
-        <Field label="Status">
-          <select value={status} onChange={(event) => setFilter('status', event.target.value)}>
-            <option value="">All statuses</option>
-            {RUN_STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {runStatus(value).label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Origin"><select value={origin} onChange={e => setOrigin(e.target.value)}><option value="">All origins</option><option value="AD_HOC_STEP">Ad hoc database step</option><option value="AD_HOC_WORKFLOW">Ad hoc database workflow</option><option value="CONNECTION_PROBE">Connection probe</option></select></Field>
-        <Field label="Workflow" hint={workflows.isError ? 'The workflows could not be listed; runs show their ids.' : workflows.data?.truncated ? 'Only the first workflows are listed.' : undefined}>
-          <select value={workflowId} onChange={(event) => setFilter('workflow', event.target.value)} disabled={workflows.data === undefined}>
-            <option value="">All workflows</option>
-            {(workflows.data?.list ?? []).map((workflow) => (
-              <option key={workflow.id} value={workflow.id}>
-                {clip(workflow.name, 80)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Business id starts with" hint="Your own identifier for a run, such as an order number.">
-          <input type="search" autoComplete="off" spellCheck={false} maxLength={200} value={typed} onChange={(event) => setTyped(event.target.value)} />
-        </Field>
-        {status !== '' || workflowId !== '' || origin !== '' || business !== '' ? (
-          <Button onClick={() => { setOrigin(''); setTyped(''); setParams((current) => { const next = new URLSearchParams(current); next.delete('status'); next.delete('workflow'); next.delete('business'); return next; }); }}>Clear filters</Button>
+      <header className="rn-runs-heading">
+        <div>
+          {variant === 'master' ? <h2>Runs</h2> : <h1>Runs</h1>}
+          {variant === 'page' ? <p>Monitor, inspect and operate workflow executions.</p> : null}
+        </div>
+        {variant === 'page' ? (
+          <div className="rn-runs-actions">
+            <StartRun choices={(workflows.data?.list ?? []).filter((workflow) => workflow.activeVersion)} />
+            <BatchFromRuns filters={{ status, workflowId, origin, businessIdPrefix: business }}{...(workflowId ? { workflowName: workflows.data?.list.find((workflow) => workflow.id === workflowId)?.name } : {})} />
+          </div>
         ) : null}
-        {variant === 'page' ? <OpenRun /> : null}
-        {variant === 'page' ? <StartRun choices={(workflows.data?.list ?? []).filter((workflow) => workflow.activeVersion)} /> : null}
-        {variant === 'page' ? <BatchFromRuns filters={{ status, workflowId, origin, businessIdPrefix: business }}{...(workflowId ? { workflowName: workflows.data?.list.find((workflow) => workflow.id === workflowId)?.name } : {})} /> : null}
-      </div>
+      </header>
+      <details className="rn-filter-panel" open={filtersOpen} onToggle={(event) => setFiltersOpen(event.currentTarget.open)}>
+        <summary>
+          <span>Filters</span>
+          {activeFilters > 0 ? <span className="rn-filter-count">{activeFilters} active</span> : <span className="hint">All runs</span>}
+        </summary>
+        <div className="rn-filters">
+          <Field label="Status">
+            <select value={status} onChange={(event) => setFilter('status', event.target.value)}>
+              <option value="">All statuses</option>
+              {RUN_STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {runStatus(value).label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Origin"><select value={origin} onChange={e => setOrigin(e.target.value)}><option value="">All origins</option><option value="AD_HOC_STEP">Ad hoc database step</option><option value="AD_HOC_WORKFLOW">Ad hoc database workflow</option><option value="CONNECTION_PROBE">Connection probe</option></select></Field>
+          <Field label="Workflow" hint={workflows.isError ? 'The workflows could not be listed; runs show their ids.' : workflows.data?.truncated ? 'Only the first workflows are listed.' : undefined}
+            action={<ChoiceSearch group="workflows" choices={workflows.data?.list ?? []} value={workflowId} onChoose={id => setFilter('workflow', id)} />}>
+            <select value={workflowId} onChange={(event) => setFilter('workflow', event.target.value)} disabled={workflows.data === undefined}>
+              <option value="">All workflows</option>
+              {(workflows.data?.list ?? []).map((workflow) => (
+                <option key={workflow.id} value={workflow.id}>
+                  {clip(workflow.name, 80)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Business id starts with" hint="Your own identifier for a run, such as an order number.">
+            <input type="search" autoComplete="off" spellCheck={false} maxLength={200} value={typed} onChange={(event) => setTyped(event.target.value)} />
+          </Field>
+          <div className="rn-filter-actions">
+            {activeFilters > 0 ? (
+              <Button onClick={() => { setOrigin(''); setTyped(''); setParams((current) => { const next = new URLSearchParams(current); next.delete('status'); next.delete('workflow'); next.delete('business'); return next; }); }}>Clear filters</Button>
+            ) : null}
+            {variant === 'page' ? <OpenRun /> : null}
+          </div>
+        </div>
+      </details>
       {namespace === undefined ? (
         <p role="status">Waiting for a namespace…</p>
       ) : (
@@ -195,11 +216,11 @@ function RunList({
 
   return (
     <NowProvider intervalMs={1000} enabled={running}>
-      <div className="toolbar">
+      <div className="rn-list-status">
         <Button onClick={() => void store.refresh()} disabled={snapshot.refreshing || snapshot.phase === 'loading'}>
           {snapshot.refreshing ? 'Refreshing…' : 'Refresh'}
         </Button>
-        <span className="hint">
+        <span className="hint" role="status">
           {snapshot.updatedAt === undefined ? 'Reading the runs…' : `Updated ${new Date(snapshot.updatedAt).toLocaleTimeString()}. The newest runs refresh every 5 seconds while this tab is visible.`}
         </span>
       </div>
@@ -285,21 +306,22 @@ function RunMasterRow({
   selected: boolean;
 }) {
   const finished = isTerminal(run.status);
+  const workflowLabel = originLabel(run.origin) ?? (workflow ? clip(workflow.name, 80) : `workflow ${shortId(run.workflowId)}`);
   // Opening a run keeps the filters, so the list beside it stays the list that was chosen.
   const { search } = useLocation();
   return (
     <li ref={measure} data-index={index} data-status={run.status} className="rn-master-row">
       <Link to={{ pathname: path`/runs/${run.runId}`, search }} aria-current={selected ? 'page' : undefined}>
-        <span className="rn-master-name" title={workflow?.name}>
-          {originLabel(run.origin) ?? (workflow ? clip(workflow.name, 80) : `workflow ${shortId(run.workflowId)}`)}
+        <span className="rn-master-name" title={run.businessId ?? workflowLabel}>
+          {run.businessId ? clip(run.businessId, 100) : workflowLabel}
         </span>
         <StatusBadge view={runStatus(run.status)} />
-        <code title={run.runId}>{shortId(run.runId)}</code>
+        <span className="rn-master-workflow">{run.businessId ? workflowLabel : `Run ${shortId(run.runId)}`}</span>
         <span className="rn-master-duration">
           {finished ? (run.finishedAt ? <Elapsed from={run.createdAt} to={run.finishedAt} /> : '—') : <Elapsed from={run.createdAt} />}
         </span>
         <span className="rn-master-meta">
-          <Moment at={run.createdAt} /> · {run.startedBy ? clip(run.startedBy, 40) : 'unknown starter'}
+          <Moment at={run.createdAt} /> · <code title={run.runId}>{shortId(run.runId)}</code>
         </span>
       </Link>
     </li>
@@ -375,7 +397,7 @@ function OpenRun() {
   const [text, setText] = useState('');
   const [invalid, setInvalid] = useState(false);
   return (
-    <form
+    <form noValidate
       className="rn-open-run"
       role="search"
       aria-label="Open a run"

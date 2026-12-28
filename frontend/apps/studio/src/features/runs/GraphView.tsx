@@ -1,11 +1,16 @@
 import { Controls, MiniMap, ReactFlow } from '@xyflow/react';
-import type { NodeChange } from '@xyflow/react';
+import type { NodeChange, ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import '../../styles/graphs.css';
+import { GraphFullscreen } from '../../ui/GraphFullscreen';
+import { useMediaQuery } from '../../ui/useMediaQuery';
+import { Map as MapIcon, Maximize2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import type { RuntimeNode } from '../../api/types';
 import { readableInitialViewport } from '../../model/initialViewport';
-import { layoutGraph } from '../../model/layout';
+import { layoutRun } from './runLayout';
 import type { Point } from '../../model/layout';
+import { visualRowCount } from '../../model/graphFraming';
 import type { RunModel } from '../../model/runGraph';
 import { flowEdges, flowNodes, layoutNodes } from './canvas';
 import type { CardNode, ViewPolicy } from './canvas';
@@ -18,6 +23,10 @@ const ARIA = {
   'controls.ariaLabel': 'Graph view controls',
   'minimap.ariaLabel': 'Overview of the graph',
 };
+
+export function shouldFitRunGraph(nodeCount: number, rowCount = 1): boolean {
+  return nodeCount > 1 && nodeCount <= 60 && rowCount <= 3;
+}
 
 export function initialRunViewport(
   order: readonly string[],
@@ -70,15 +79,18 @@ export function GraphView({
   onShowTable: () => void;
 }) {
   const after = useRef<HTMLDivElement>(null);
+  const [flow, setFlow] = useState<ReactFlowInstance<CardNode> | null>(null);
   // The overview map sits over the corner of the graph, where a card may be: it is there when asked for (UX review 2026-10-14).
   const [overview, setOverview] = useState(false);
-  const positions = useMemo(() => layoutGraph(layoutNodes(order, policy.detail), model.edges, 'LR'), [order, model.edges, policy.detail]);
+  const narrow = useMediaQuery('(max-width: 48rem)');
+  const positions = useMemo(() => layoutRun(layoutNodes(order, policy.detail), model.edges), [order, model.edges, policy.detail]);
   const initialViewport = useMemo(() => initialRunViewport(order, positions, model.edges, model.nodes), [order, positions, model.edges, model.nodes]);
   const nodes = useMemo<CardNode[]>(
     () => flowNodes({ nodes: model.nodes, order, positions, detail: policy.detail, selectedId, flash }),
     [model.nodes, order, positions, policy.detail, selectedId, flash],
   );
-  const edges = useMemo(() => flowEdges(model.edges, model.nodes, policy.edgeLabels), [model.edges, model.nodes, policy.edgeLabels]);
+  const rowCount = useMemo(() => visualRowCount(nodes), [nodes]);
+  const edges = useMemo(() => flowEdges(model.edges, model.nodes, policy.edgeLabels, positions), [model.edges, model.nodes, policy.edgeLabels, positions]);
 
   // The selection is the page's: a click or Enter on a card asks for it, nothing is selected inside the canvas.
   const onNodesChange = (changes: NodeChange<CardNode>[]) => {
@@ -92,35 +104,36 @@ export function GraphView({
           {model.nodes.size} steps, {model.edges.length} links.
           {policy.detail === 'simple' ? ' Large graph: simplified cards.' : ''}
         </span>
-        <button type="button" className="btn" onClick={onShowTable}>
+        <button type="button" className="btn rn-graph-shortcut" onClick={onShowTable}>
           Open the table view
+        </button>
+        <button type="button" className="btn rn-fit" onClick={() => void flow?.fitView({ padding: 0.18, maxZoom: 1, duration: 0 })}>
+          <Maximize2 size={15} aria-hidden="true" /> Fit graph
         </button>
         {policy.minimap ? (
           <button type="button" className="btn" aria-pressed={overview} onClick={() => setOverview((value) => !value)}>
-            Overview map
+            <MapIcon size={15} aria-hidden="true" /> Overview map
           </button>
         ) : null}
-        <button type="button" className="btn" onClick={() => after.current?.focus()}>
+        <button type="button" className="btn rn-graph-shortcut" onClick={() => after.current?.focus()}>
           Skip the graph
         </button>
+        <details className="rn-legend-details">
+          <summary>Graph key</summary>
+          <ul className="rn-legend" aria-label="How links are drawn">
+            <li><span className="rn-swatch taken" aria-hidden="true" /> Solid: the run went this way</li>
+            <li><span className="rn-swatch pending" aria-hidden="true" /> Dashed: not decided yet</li>
+            <li><span className="rn-swatch omitted" aria-hidden="true" /> Dotted: omitted</li>
+            <li>Dashed card: an undo or a lookup the platform added</li>
+          </ul>
+        </details>
       </div>
-      <ul className="rn-legend" aria-label="How links are drawn">
-        <li>
-          <span className="rn-swatch taken" aria-hidden="true" /> Solid: the run went this way
-        </li>
-        <li>
-          <span className="rn-swatch pending" aria-hidden="true" /> Dashed: not decided yet
-        </li>
-        <li>
-          <span className="rn-swatch omitted" aria-hidden="true" /> Dotted: omitted
-        </li>
-        <li>Dashed card: an undo or a lookup the platform added</li>
-      </ul>
       <div className="rn-canvas" role="group" aria-label="Graph of the run">
         <ReactFlow<CardNode>
           nodes={nodes}
           edges={edges}
           nodeTypes={NODE_TYPES}
+          onInit={setFlow}
           onNodesChange={onNodesChange}
           onNodeClick={(_, node) => onSelect(node.id)}
           onPaneClick={() => onSelect(undefined)}
@@ -130,6 +143,8 @@ export function GraphView({
           elementsSelectable
           deleteKeyCode={null}
           defaultViewport={initialViewport}
+          fitView={!narrow && shouldFitRunGraph(nodes.length, rowCount)}
+          fitViewOptions={{ padding: 0.1, minZoom: 0.55, maxZoom: 1 }}
           minZoom={0.02}
           maxZoom={1.5}
           onlyRenderVisibleElements
@@ -137,7 +152,7 @@ export function GraphView({
           colorMode="system"
           attributionPosition="bottom-center"
         >
-          <Controls position="top-right" showInteractive={false} />
+          <Controls position="top-right" showInteractive={false}><GraphFullscreen /></Controls>
           {policy.minimap && overview ? <MiniMap pannable zoomable nodeColor={overviewColor} style={{ width: 150, height: 96 }} /> : null}
         </ReactFlow>
       </div>

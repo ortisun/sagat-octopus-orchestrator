@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -58,7 +59,7 @@ function AuditLog() {
       <h1 id="audit-title">Audit log</h1>
       <p>All namespaces in this tenant. Times are local. Reading this log is recorded.</p>
     </header>
-    <form onSubmit={submit} onReset={() => apply({})} autoComplete="off">
+    <form noValidate onSubmit={submit} onReset={() => apply({})} autoComplete="off">
       <div className="audit-fields">
         <FilterField name="action" label="Action" choices={actions.filter(a => a !== 'access.denied.cross_tenant')} />
         <FilterField name="actor" label="Actor" />
@@ -67,7 +68,7 @@ function AuditLog() {
         <FilterField name="from" label="From (inclusive)" time />
         <FilterField name="to" label="Until (exclusive)" time />
       </div>
-      {invalid ? <p role="alert">Choose a valid start time before the end time.</p> : null}
+      {invalid ? <ValidationMessage>Choose a valid start time before the end time.</ValidationMessage> : null}
       <div className="audit-controls">
         <Button variant="primary" type="submit">Apply filters</Button>
         <Button type="reset">Clear filters</Button>

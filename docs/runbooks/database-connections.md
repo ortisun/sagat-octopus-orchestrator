@@ -15,7 +15,8 @@ authorized managed attempt. See [execution](../guides/managed-database-execution
 
 ## Configure a connection in Studio
 
-1. Select the namespace and open **Connections → New connection**. Management requires
+1. Select the namespace, open **Connections** or **Integrations → Database connections**,
+   then select **New connection**. Management requires
    `database:manage`; viewers can inspect nonsecret metadata.
 2. Enter the logical name, bare hostname/IP, port and database. Keep certificate and hostname
    verification enabled; optionally add public CA certificates. Plaintext appears only for a

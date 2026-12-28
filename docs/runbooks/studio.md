@@ -77,12 +77,24 @@ Scripts and Integrations appear under the selector only once a namespace is chos
 namespace list): choose one in the selector or with **Use namespace**. The choice is remembered in the browser as a slug (`studio.namespace`) and
 dropped if the tenant does not list it.
 
+Open [Integrations](events.md#studio-configuration) for event sources and database connections.
+Studio shows validation messages alongside the controls and uses banners for request errors.
+When saving an integration is disabled, choose **Review fields** to focus the first invalid
+control. Correct the highlighted values and save again. An unavailable connector service
+does not block the database catalog.
+
+Use **Hide sidebar** beside the current location to give the workspace the full window.
+**Show sidebar** restores the menu without changing the namespace. On a phone, open
+**Navigation** to see the destinations. Press Escape to close the menu and return to its button.
+The namespace selector stays visible. The **Theme** control follows the system by default.
+Choosing **Light** or **Dark** overrides it for this tab until sign-out or reload.
 
 - **Sign in**: paste a token, or use your organisation's single sign-on. The header shows who you are and your role; what you cannot do is not hidden but explained.
-- **Build a workflow**: add steps from the palette (or the *Add node* menu with the keyboard), connect them (drag, or choose in the inspector), set their fields. The checks of the
+- **Build a workflow** with **Add node** or open **Nodes** to browse the palette.
+  Drag a connection or choose a destination in **Inspector**. Hide either panel to give the graph more room. The checks of the
   platform run as you work and are listed with the node each is about; advice the platform does not give is listed apart. The draft is saved by itself; if someone else saved first you are
   shown the difference and nothing is overwritten without it. *Publish…* shows what changes against the active version and which changes can break callers.
-- **Watch a run**: on wide screens the filtered Runs list stays beside the detail; selecting another run preserves its filters,
+- **Watch a run** using **Filters** to narrow the list. Expand **Input and result data** to inspect the available data. On wide screens the filtered Runs list stays beside the detail; selecting another run preserves its filters,
   loaded rows and scroll position. The filters are in the address (`/runs?status=FAILED&workflow=<id>`), so a link carries them;
   *Open a run by id* takes a pasted id. Below 74rem the list is cards, and on narrow screens use the separate Runs list and detail
   routes. Where the page area is 62rem or wider the selected step opens beside the graph, not under it; the *Overview map* toggle
@@ -94,11 +106,33 @@ dropped if the tenant does not list it.
 - **Act on a failure**: choose the step, *Retry*, *Retry compensation*, *Skip compensation* or *Resolve*; each asks for a reason, says what it will do, and is recorded with your name.
   Skipping or resolving needs the administrator permission `saga:override`.
 - **Everything the canvas does, the list view does** (*Canvas | List* toggle), for keyboard and screen-reader use.
-- Graphs initially open at reading size on their starting node; **Fit View** shows the complete
-  overview. In a run, **Run details** expands tenant/namespace, correlation, trace, deadline and
+- Small graphs open with an overview when space allows. Larger graphs start at reading size.
+  On a phone, the view starts at the first card. Pan to follow a branch or choose **Fit workflow**
+  or **Fit graph** to see the whole diagram. When the browser supports
+  **Enter full screen**, use it beside the zoom controls. Press Escape to return to the editor.
+  **Re-layout** clears manual positions and arranges the cards in the selected direction.
+  In a simple fork, the first exit leads to the upper branch in a horizontal diagram and to the
+  left branch in a vertical diagram. Run graphs place lookup and undo cards below the matching
+  step when space permits. An arrow shows an actual connection, even when it points back
+  along the compensation path.
+- In a run, **Run details** expands tenant/namespace, correlation, trace, deadline and
   parent facts. Small-screen Scripts tables can be focused and scrolled horizontally with the keyboard.
 - **A reader** (`definition:read` without `definition:write`) can open every workflow but is not sent to the platform's checks, which answer only people who can change a workflow; the
   validation panel says so. The same reader on a run sees every action, disabled, with the permission it needs.
+
+### Finding a choice and setting a time
+
+Use the search button beside a namespace, workflow or time zone to find a choice in a long list.
+Type part of a name, move with the arrow keys and press Enter. If no match appears,
+shorten the search or press Escape to keep the current choice.
+
+Under **Schedules**, choose **New schedule**. The time zone sets the clock for the cron
+expression. Searching for `São Paulo` finds `America/Sao_Paulo`. The calendar for **Not before**
+and **Not at or after** uses the browser's local clock independently of the cron time zone.
+Move by day or week with the arrows and by month with Page Up and Page Down. Choose
+**Use date and time** to write the instant in UTC. Escape leaves the previous value intact.
+You can also enter an instant with an explicit offset, for example `2026-12-01T09:00:00-03:00`.
+If a clock change skips a local time, choose a valid time or enter the exact instant.
 
 ## 4. Operating it
 
@@ -120,7 +154,7 @@ the menu hides the page and a direct visit shows **Page not found**.
 
 For a policy change, enter `publication.policy_changed` under **Action**.
 You can also enter an action missing from the suggestions. Add an actor, resource
-type or identifier to narrow the results. Times are local. **From** includes the
+type or identifier to narrow the results. Enter local times or choose them in the calendar. **From** includes the
 instant you enter and **Until** excludes it. Choose **Apply filters**. The filters
 stay off the Studio address bar. The API receives them as query parameters, so
 keep query strings out of proxy logs. Repeated reads with the same caller and

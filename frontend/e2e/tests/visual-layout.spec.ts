@@ -256,3 +256,65 @@ test('VISUAL a populated Scripts list remains reachable at 320px', async ({ page
   await page.screenshot({ path: test.info().outputPath('visual-scripts-populated-light-320x812.png'), fullPage: true });
   expect(problems).toEqual([]);
 });
+
+test('VISUAL the saga body follows the first port and the receipt follows the second in both directions', async ({ page }) => {
+  const api = new Api('admin');
+  const name = 'visual-payment-branches';
+  const ir = {
+    ...IR_BASE, metadata: { name }, entrypoint: 'verify', triggers: [{ kind: 'manual' }],
+    nodes: [
+      { id: 'receipt', type: 'end' },
+      { id: 'charge', type: 'activity', activity: 'payment.charge' },
+      { id: 'reserve', type: 'activity', activity: 'payment.reserve', next: 'charge' },
+      { id: 'payment', type: 'saga', begin: 'reserve', next: 'receipt' },
+      { id: 'verify', type: 'activity', activity: 'payment.verify', next: 'payment' },
+    ],
+  };
+  const { body } = await api.call<{ id: string }>('POST', '/workflows', { name, ir }, 201);
+  await signIn(page, env.tokens.admin);
+  await page.setViewportSize({ width: 320, height: DESKTOP_HEIGHT });
+  await goTo(page, `/workflows/${body.id}`);
+  const canvas = page.locator('.wf-canvas');
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(canvas.locator('[data-id="@trigger:0"]')).toBeInViewport({ ratio: 0.95 });
+  await goTo(page, '/workflows');
+  await expect(canvas).toHaveCount(0);
+  await page.setViewportSize({ width: 1480, height: 900 });
+  await goTo(page, `/workflows/${body.id}`);
+  await expect(canvas.locator('.react-flow__node')).toHaveCount(6);
+  const expand = canvas.getByRole('button', { name: 'Enter full screen' });
+  await expand.click({ timeout: 4000 });
+  await expect(page.locator('.wf-canvas:fullscreen')).toHaveCount(1);
+  // The browser enters full screen before React Flow fits the new bounds.
+  await expect.poll(() => canvas.locator('.react-flow__viewport').evaluate(el =>
+    new DOMMatrixReadOnly(getComputedStyle(el).transform).a,
+  )).toBeGreaterThanOrEqual(0.85);
+  await expectCanvasViewport(page, '.wf-canvas', 0.85);
+  await canvas.getByRole('button', { name: 'Exit full screen' }).click();
+  await expect(expand).toBeFocused();
+  for (const horizontal of [true, false]) {
+    if (!horizontal) await page.getByRole('button', { name: /Layout direction: left to right/i }).click();
+    await expect.poll(() => canvas.evaluate((el, lr) => {
+      const frame = el.getBoundingClientRect();
+      const boxes = Array.from(el.querySelectorAll('.react-flow__node')).map(node => node.getBoundingClientRect());
+      const card = (id: string) => el.querySelector(`[data-id="${id}"]`)!.getBoundingClientRect();
+      const axis = lr ? 'y' : 'x';
+      const paths = Array.from(el.querySelectorAll<SVGPathElement>('.react-flow__edge-path'));
+      return {
+        inside: boxes.every(b => b.left >= frame.left && b.right <= frame.right && b.top >= frame.top && b.bottom <= frame.bottom),
+        ordered: card('reserve')[axis] < card('receipt')[axis],
+        aligned: Math.abs(card('reserve')[axis] - card('charge')[axis]) < 1,
+        links: paths.length,
+        crossesCard: paths.some(path => {
+          const matrix = path.getScreenCTM()!;
+          const length = path.getTotalLength();
+          for (let step = 0; step < length; step += 3) {
+            const { x, y } = path.getPointAtLength(step).matrixTransform(matrix);
+            if (boxes.some(b => x > b.left + 2 && x < b.right - 2 && y > b.top + 2 && y < b.bottom - 2)) return true;
+          }
+          return false;
+        }),
+      };
+    }, horizontal)).toEqual({ inside: true, ordered: true, aligned: true, links: 5, crossesCard: false });
+  }
+});

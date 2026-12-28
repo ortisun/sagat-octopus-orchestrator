@@ -25,7 +25,12 @@ export default tseslint.config(
       'no-restricted-syntax': [
         'error',
         { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: 'Never render server data as HTML.' },
+        {
+          selector: "JSXOpeningElement[name.name='form']:not(:has(JSXAttribute[name.name='noValidate']))",
+          message: 'Use noValidate and show validation feedback with Field, ValidationMessage or Banner.',
+        },
       ],
+      'no-alert': 'error',
       'no-eval': 'error',
       'no-implied-eval': 'error',
     },

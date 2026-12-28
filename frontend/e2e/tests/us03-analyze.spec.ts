@@ -82,6 +82,7 @@ test('US03 an operator opens a run that retried and took one branch: attempts, s
   const journal = await api.journal(run);
   await expect(page.getByText(`All ${journal.length} journal events are read`)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('The step failed and a retry was scheduled')).toBeVisible();
+  await page.getByText('Filter events', { exact: true }).click();
   await page.getByRole('checkbox', { name: 'Only problems' }).check();
   await expect(page.getByText('The step failed and a retry was scheduled')).toBeVisible();
   await expect(page.getByText('The run started')).toBeHidden();

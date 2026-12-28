@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useApp } from '../../app/context';
 import { Banner } from '../../ui/Banner';
 import { eventLabel, eventTone } from '../../model/events';
@@ -67,32 +67,39 @@ export function TimelineView({ runId, journal, filter, onFilter, onSelect, selec
 
   const hasLive = snapshot.entries.some((entry) => entry.detail === 'live');
   const filtered = filter.problems || filter.decisions || filter.stepId.trim() !== '';
+  const [filtersOpen, setFiltersOpen] = useState(filtered);
 
   return (
     <div className="rn-timeline">
-      <div className="toolbar">
-        <label className="rn-check">
-          <input type="checkbox" checked={filter.problems} onChange={(event) => onFilter({ ...filter, problems: event.target.checked })} /> Only problems
-        </label>
-        <label className="rn-check">
-          <input type="checkbox" checked={filter.decisions} onChange={(event) => onFilter({ ...filter, decisions: event.target.checked })} /> Only decisions
-        </label>
-        <label className="rn-find">
-          <span>Step</span>
-          <input type="search" className="input" value={filter.stepId} placeholder="a step id" autoComplete="off" spellCheck={false} onChange={(event) => onFilter({ ...filter, stepId: event.target.value })} />
-        </label>
-        {selectedId !== undefined && filter.stepId !== selectedId ? (
-          <button type="button" className="btn" onClick={() => onFilter({ ...filter, stepId: selectedId })}>
-            Only {clip(selectedId, 30)}
+      <div className="rn-timeline-toolbar">
+        <details className="rn-timeline-filters" open={filtersOpen} onToggle={(event) => setFiltersOpen(event.currentTarget.open)}>
+          <summary>Filter events{filtered ? <span>{shown.length} matching</span> : null}</summary>
+          <div>
+            <label className="rn-check">
+              <input type="checkbox" checked={filter.problems} onChange={(event) => onFilter({ ...filter, problems: event.target.checked })} /> Only problems
+            </label>
+            <label className="rn-check">
+              <input type="checkbox" checked={filter.decisions} onChange={(event) => onFilter({ ...filter, decisions: event.target.checked })} /> Only decisions
+            </label>
+            <label className="rn-find">
+              <span>Step</span>
+              <input type="search" className="input" value={filter.stepId} placeholder="a step id" autoComplete="off" spellCheck={false} onChange={(event) => onFilter({ ...filter, stepId: event.target.value })} />
+            </label>
+            {selectedId !== undefined && filter.stepId !== selectedId ? (
+              <button type="button" className="btn" onClick={() => onFilter({ ...filter, stepId: selectedId })}>
+                Only {clip(selectedId, 30)}
+              </button>
+            ) : null}
+          </div>
+        </details>
+        <div className="rn-timeline-actions">
+          <button type="button" className="btn" disabled={shown.length === 0} onClick={() => virtualizer.scrollToIndex(shown.length - 1)}>
+            Latest event
           </button>
-        ) : null}
-        <span className="spacer" />
-        <button type="button" className="btn" disabled={shown.length === 0} onClick={() => virtualizer.scrollToIndex(shown.length - 1)}>
-          Go to the latest event
-        </button>
-        <button type="button" className="btn" onClick={() => journal.reload()} title="Reads the journal again from the start">
-          Read the journal again
-        </button>
+          <button type="button" className="btn" onClick={() => journal.reload()} title="Reads the journal again from the start">
+            Reload journal
+          </button>
+        </div>
       </div>
 
       <TelemetryNote runId={runId} />

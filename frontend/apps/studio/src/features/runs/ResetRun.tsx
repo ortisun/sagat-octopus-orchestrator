@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -340,9 +341,7 @@ function ResetForm({ runId, businessId, cancelSource, onClose }: { runId: string
         </fieldset>
       ) : null}
       {submitted && chosen === undefined && points !== undefined && points.length > 0 ? (
-        <span className="error" role="alert">
-          Choose where to reset the run to.
-        </span>
+        <ValidationMessage>Choose where to reset the run to.</ValidationMessage>
       ) : null}
 
       {planError !== undefined ? <ErrorState error={planError} what="Reading what the reset would do" /> : null}
@@ -363,9 +362,7 @@ function ResetForm({ runId, businessId, cancelSource, onClose }: { runId: string
             </span>
           ) : null}
           {acknowledgeProblem ? (
-            <span className="error" role="alert">
-              {acknowledgeProblem}
-            </span>
+            <ValidationMessage>{acknowledgeProblem}</ValidationMessage>
           ) : null}
         </div>
       ) : null}

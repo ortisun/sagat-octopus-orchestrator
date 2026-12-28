@@ -130,12 +130,12 @@ function ClassificationReport({ doc }: { doc: IrDocument }) {
       ) : null}
       {current.validation?.classificationTruncated ? <p className="hint">The report is limited to 500 locations. More classified locations exist.</p> : null}
       {inheritedWarnings.length > 0 ? (
-        <div className="banner warn" role="alert">
+        <Banner tone="warn">
           <strong>Inherited open levels ({inheritedWarnings.length}).</strong>
           <ul>
             {inheritedWarnings.map((warning, index) => <li key={`${warning.path ?? ''}-${index}`}><code>{warning.path ?? '/ (root)'}</code> {warning.message}</li>)}
           </ul>
-        </div>
+        </Banner>
       ) : null}
       {uncomparedCarriers.length > 0 ? (
         <div className="banner warn" role="status">

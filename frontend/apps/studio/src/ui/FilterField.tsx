@@ -1,4 +1,5 @@
 import { Field } from './Field';
+import { DateTimePicker } from './DateTimePicker';
 
 export function FilterField({ name, label, choices, time = false }: {
   name: string; label: string; choices?: string[]; time?: boolean;
@@ -6,7 +7,7 @@ export function FilterField({ name, label, choices, time = false }: {
   const list = choices ? `options-${name}` : undefined;
   return <>
     <Field label={label}>
-      <input type={time ? 'datetime-local' : 'text'} name={name} list={list} maxLength={time ? undefined : 255} />
+      {time ? <DateTimePicker name={name} pickerLabel={label} output="local" /> : <input type="text" name={name} list={list} maxLength={255} />}
     </Field>
     {choices ? <datalist id={list}>{choices.map(value => <option key={value} value={value} />)}</datalist> : null}
   </>;
