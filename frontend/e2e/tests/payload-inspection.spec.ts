@@ -25,6 +25,7 @@ test('an operator inspects useful redacted input structure with the keyboard and
 
   await signIn(page, env.tokens.operator);
   await goTo(page, `/runs/${run}`);
+  await page.getByText('Input and result data', { exact: true }).click();
   const action = page.getByRole('button', { name: 'Inspect redacted run input' });
   await expect(action).toBeVisible();
   await action.focus();

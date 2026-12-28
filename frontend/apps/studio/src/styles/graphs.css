@@ -1,0 +1,235 @@
+/* Shared workflow graph language. Cards are deliberately compact so connected steps remain
+   visible at a readable camera scale. Text and shape continue to carry every semantic state. */
+.graph-kind-icon {
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 2rem;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--bg-subtle);
+  color: var(--fg-muted);
+}
+
+.graph-kind-icon[data-node-kind='activity'] { color: var(--accent); background: var(--ok-bg); }
+.graph-kind-icon[data-node-kind='start'] { color: var(--info); background: var(--info-bg); }
+.graph-kind-icon[data-node-kind='branch'],
+.graph-kind-icon[data-node-kind='collection'] { color: var(--info); background: var(--info-bg); }
+.graph-kind-icon[data-node-kind='loop'],
+.graph-kind-icon[data-node-kind='approval'],
+.graph-kind-icon[data-node-kind='timer'] { color: var(--warn); background: var(--warn-bg); }
+.graph-kind-icon[data-node-kind='wait'] { color: var(--info); background: var(--info-bg); }
+.graph-kind-icon[data-node-kind='compensation'],
+.graph-kind-icon[data-node-kind='lookup'],
+.graph-kind-icon[data-node-kind='saga'] { color: var(--warn); background: var(--warn-bg); }
+.graph-kind-icon[data-node-kind='child'] { color: var(--accent); background: var(--ok-bg); }
+
+.wf-canvas .react-flow__edge-path { stroke-width: 1.5; }
+.wf-canvas .react-flow__edge.selected .react-flow__edge-path { stroke-width: 2.5; }
+
+.wf-canvas .wf-card {
+  --wf-port-rail: 4.25rem;
+  gap: 0.25rem;
+  padding: 0.65rem var(--wf-port-rail) 0.6rem 0.65rem;
+  border-width: 1px;
+  border-radius: var(--radius-card);
+  box-shadow: 0 3px 7px color-mix(in srgb, var(--fg) 7%, transparent);
+  border-color: color-mix(in srgb, var(--border) 60%, var(--border-subtle));
+  font-size: 0.78rem;
+}
+
+.wf-canvas .wf-card[data-category='flow'] { border-left-width: 3px; }
+.wf-canvas .wf-card[data-category='saga'] {
+  border: 2px solid var(--warn);
+  background: linear-gradient(110deg, var(--warn-bg), var(--bg-raised) 68%);
+}
+.wf-canvas .wf-card[data-category='start'] {
+  border-color: var(--info);
+  background: linear-gradient(110deg, var(--info-bg), var(--bg-raised) 68%);
+}
+.wf-canvas .wf-card[data-problems='true'] { border-color: var(--danger); }
+.wf-canvas .wf-card[data-primary='true']:not([data-simplified]) .wf-card-head {
+  margin-right: calc(0.65rem - var(--wf-port-rail));
+}
+.wf-canvas .wf-card[data-primary='true'] .wf-id { font-size: 1rem; }
+.wf-canvas .wf-card[data-primary='true'] .wf-kind-line { text-transform: none; }
+.wf-canvas .wf-card[data-primary='true'] .wf-detail { font-size: 0.8rem; }
+.wf-canvas .wf-card[data-direction='LR'] .wf-ports span {
+  position: absolute;
+  transform: translateY(-50%);
+  right: 0;
+}
+.wf-canvas .react-flow__handle { border-color: var(--fg-muted); background: var(--bg-raised); }
+.wf-canvas .react-flow__handle:hover { background: var(--accent); border-color: var(--accent); }
+.wf-canvas .react-flow__edge-textbg { fill: var(--bg-raised); stroke: var(--border-subtle); }
+.wf-canvas .react-flow__edge-text { font-size: 13px; }
+.wf-canvas .wf-card-head .graph-kind-icon { border: 0; border-radius: 9px; }
+.wf-canvas .wf-card[data-category='end'] { border-width: 2px; }
+.wf-canvas .wf-card[data-simplified='true'] {
+  padding: 0.65rem 0.75rem;
+  justify-content: center;
+}
+.wf-canvas .wf-card-head { align-items: center; gap: 0.5rem; }
+.wf-canvas .wf-card-title { display: grid; min-width: 0; gap: 0.1rem; }
+.wf-canvas .wf-id {
+  font-family: inherit;
+  font-size: 0.94rem;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.wf-canvas .wf-kind-line {
+  color: var(--fg-muted);
+  font-size: 0.71rem;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.wf-canvas .wf-detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  margin-top: var(--space-2);
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+.wf-canvas .wf-badges { gap: var(--space-2); }
+.wf-canvas .wf-badge { min-height: 1.15rem; padding: 0 0.4rem; font-size: 0.68rem; }
+.wf-canvas .wf-card[data-direction='LR'] .wf-ports { right: 0.4rem; width: calc(var(--wf-port-rail) - 0.7rem); }
+.wf-canvas .wf-ports span { font-size: 0.68rem; }
+.wf-canvas .react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-panel);
+}
+.wf-canvas .react-flow__controls-button,
+.rn-graph .react-flow__controls-button { width: 1.75rem; height: 1.75rem; }
+.wf-canvas .react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-panel);
+}
+.wf-canvas[data-auto-fit='true'] .react-flow__minimap { display: none; }
+
+.rn-graph .rn-canvas {
+  height: clamp(24rem, calc(100dvh - 25rem), 60rem);
+  border-radius: var(--radius-card);
+}
+.rn-graph .rn-fit { display: inline-flex; align-items: center; gap: 0.35rem; }
+.rn-graph .rn-legend-details {
+  margin: 0 0 0.6rem;
+  color: var(--fg-muted);
+  font-size: 0.78rem;
+}
+.rn-graph .rn-legend-details summary {
+  width: max-content;
+  cursor: pointer;
+  font-weight: var(--weight-medium);
+}
+.rn-graph .rn-legend-details[open] summary { margin-bottom: 0.45rem; }
+.rn-graph .rn-legend { margin-bottom: 0; }
+.rn-graph .rn-card {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.35rem;
+  padding: 0.6rem 0.7rem 0.5rem;
+  border-color: var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: inset 3px 0 0 var(--border);
+  font-size: 0.75rem;
+}
+.rn-graph .rn-card[data-status='SUCCEEDED'] { box-shadow: inset 3px 0 0 var(--status-ok); }
+.rn-graph .rn-card[data-status='FAILED'] { box-shadow: inset 3px 0 0 var(--status-bad); }
+.rn-graph .rn-card[data-status='RUNNING'],
+.rn-graph .rn-card[data-status='LEASED'] { box-shadow: inset 3px 0 0 var(--status-running); }
+.rn-graph .rn-card[data-status='WAITING'],
+.rn-graph .rn-card[data-status='RETRY_WAIT'] { box-shadow: inset 3px 0 0 var(--status-waiting); }
+.rn-graph .rn-card-head { display: flex; min-width: 0; align-items: flex-start; gap: 0.5rem; }
+.rn-graph .rn-card-identity { min-width: 0; display: grid; gap: 0.2rem; }
+.rn-graph .rn-card .rn-id {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-family: inherit;
+  font-size: 0.94rem;
+  line-height: 1.2;
+}
+.rn-graph .rn-card-kind { display: block; min-width: 0; }
+.rn-graph .rn-card .rn-kind {
+  display: block;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: 0.73rem;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rn-graph .rn-card-footer { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 0.4rem; }
+.rn-graph .rn-card-status { gap: 0.25rem; }
+.rn-graph .rn-unsupported {
+  overflow: hidden;
+  color: var(--status-waiting);
+  font-size: 0.65rem;
+  font-weight: var(--weight-semibold);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rn-graph .rn-attention {
+  max-width: 11rem;
+  overflow: hidden;
+  padding: 0.15rem 0.3rem;
+  border-left: 2px solid var(--status-bad);
+  font-size: var(--font-size-micro);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rn-graph .rn-chipnode {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 0.55rem;
+  row-gap: 0.15rem;
+  align-content: center;
+  padding: 0.55rem 0.65rem;
+}
+.rn-graph .rn-chipnode .graph-kind-icon { grid-row: 1 / 3; width: 1.75rem; height: 1.75rem; }
+.rn-graph .rn-chipnode .rn-card-status { grid-column: 2; }
+.rn-graph .react-flow__controls,
+.rn-graph .react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-panel);
+}
+.rn-graph .react-flow__edge .react-flow__edge-textbg { rx: 4px; ry: 4px; }
+
+.wf-canvas:fullscreen,
+.rn-graph .rn-canvas:fullscreen {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background-color: var(--bg-canvas);
+}
+.react-flow__controls-button.graph-fullscreen svg { fill: none; stroke: currentColor; }
+.wf-canvas:fullscreen .react-flow__minimap { display: none; }
+
+@media (max-width: 48rem) {
+  .rn-graph .rn-canvas { height: clamp(25rem, 62dvh, 42rem); }
+  .wf-canvas .react-flow__minimap,
+  .rn-graph .react-flow__minimap { display: none; }
+}
+
+@media (forced-colors: active) {
+  .graph-kind-icon { border-color: CanvasText; forced-color-adjust: auto; }
+  .wf-canvas .react-flow__node,
+  .rn-graph .react-flow__node { filter: none; }
+  .rn-graph .rn-card { box-shadow: none; }
+}

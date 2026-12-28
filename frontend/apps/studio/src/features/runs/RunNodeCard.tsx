@@ -4,6 +4,7 @@ import type { RuntimeNode } from '../../api/types';
 import { path } from '../../api/client';
 import { nodeStatus } from '../../model/status';
 import { StatusBadge } from '../../ui/StatusBadge';
+import { GraphKindIcon } from '../../ui/GraphKindIcon';
 import type { CardNode } from './canvas';
 import { kindView } from './display';
 import type { KindView } from './display';
@@ -26,11 +27,17 @@ export function childPath(id: string): string {
   return path`/runs/${id}`;
 }
 
-function Handles() {
+function Handles({ compact = false }: { compact?: boolean }) {
   return (
     <>
       <Handle type="target" position={Position.Left} isConnectable={false} className="rn-handle" />
       <Handle type="source" position={Position.Right} isConnectable={false} className="rn-handle" />
+      {!compact && <>
+        <Handle type="source" id="bottom" position={Position.Bottom} isConnectable={false} className="rn-handle" />
+        <Handle type="target" id="top" position={Position.Top} isConnectable={false} className="rn-handle" />
+        <Handle type="source" id="left" position={Position.Left} isConnectable={false} className="rn-handle" />
+        <Handle type="target" id="right" position={Position.Right} isConnectable={false} className="rn-handle" />
+      </>}
     </>
   );
 }
@@ -79,23 +86,26 @@ export function RunCard({ data }: NodeProps<CardNode>) {
     <div className="rn-card" data-status={node.status} data-variant={kind.variant}>
       {flash > 0 ? <span key={flash} className="rn-flash" aria-hidden="true" /> : null}
       <Handles />
-      <div className="rn-card-identity">
-        <span className="rn-card-label">Step ID</span>
-        <strong className="rn-id" aria-label={identity.full}>
-          {identity.text}
-        </strong>
+      <div className="rn-card-head">
+        <GraphKindIcon type={node.type} variant={kind.variant} />
+        <div className="rn-card-identity">
+          <strong className="rn-id" aria-label={identity.full}>
+            {identity.text}
+          </strong>
+          <div className="rn-card-kind">
+            <span className="rn-kind" aria-label={kindLabel.full}>
+              {kindLabel.text}
+            </span>
+          </div>
+        </div>
       </div>
-      <div className="rn-card-kind">
-        <span className="rn-card-label">Type</span>
-        <span className="rn-kind" aria-label={kindLabel.full}>
-          {kindLabel.text}
-        </span>
+      <div className="rn-card-footer">
+        <div className="rn-card-status">
+          <StatusBadge view={nodeStatus(node.status)} />
+        </div>
+        {attention ? <div className="rn-attention">{attention}</div> : null}
+        {kind.unsupported ? <span className="rn-unsupported">Unsupported node</span> : null}
       </div>
-      <div className="rn-card-status">
-        <span className="rn-card-label">State</span>
-        <StatusBadge view={nodeStatus(node.status)} />
-      </div>
-      {attention ? <div className="rn-attention">{attention}</div> : null}
     </div>
   );
 }
@@ -108,10 +118,9 @@ export function RunChip({ data }: NodeProps<CardNode>) {
   return (
     <div className="rn-chipnode" data-status={node.status} data-variant={kindView(node).variant}>
       {flash > 0 ? <span key={flash} className="rn-flash" aria-hidden="true" /> : null}
-      <Handles />
-      <strong className="rn-id" aria-label={identity.full}>
-        {identity.text}
-      </strong>
+      <Handles compact />
+      <GraphKindIcon type={node.type} variant={kindView(node).variant} />
+      <strong className="rn-id" aria-label={identity.full}>{identity.text}</strong>
       <span className="rn-card-status">
         <span aria-hidden="true">{view.symbol}</span>
         <span className="rn-word">{view.label}</span>

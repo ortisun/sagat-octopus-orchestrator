@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Box, Check, Plus } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useApp, useCan, useNamespace } from './context';
 import { CreateNamespaceDialog } from './CreateNamespaceDialog';
@@ -18,9 +19,9 @@ export function NamespacesPage() {
   return <section aria-labelledby="namespaces-title">
     <div className="namespaces-heading">
       <h1 id="namespaces-title">Namespaces</h1>
-      {canCreate ? <Button variant="primary" onClick={() => setCreating(true)}>New namespace</Button> : null}
+      {canCreate ? <Button variant="primary" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />New namespace</Button> : null}
     </div>
-    <p>Workflows, runs, operations, scripts and integrations belong to a namespace. Use one to open its menu.</p>
+    <p>Choose a namespace to work with its workflows, runs, scripts and integrations.</p>
     {list.isPending ? <p role="status">Loading namespaces…</p> : null}
     {list.error ? <ErrorState error={list.error} what="Loading namespaces" onRetry={() => { void list.refetch(); }} /> : null}
     {list.isSuccess && list.data.items.length === 0 ? <p className="empty">No namespaces yet.{canCreate ? ' Create one with New namespace.' : ''}</p> : null}
@@ -31,9 +32,9 @@ export function NamespacesPage() {
         <caption className="visually-hidden">Namespaces of your tenant</caption>
         <thead><tr><th scope="col">Name</th><th scope="col">Environment</th><th scope="col">Selection</th></tr></thead>
         <tbody>{list.data.items.map((item) => <tr key={item.id}>
-          <th scope="row">{item.slug}</th>
+          <th scope="row"><Box size={16} aria-hidden="true" />{item.slug}</th>
           <td>{{ dev: 'Development', staging: 'Staging', prod: 'Production' }[item.environment]}</td>
-          <td>{current === item.slug ? <span className="badge" data-tone="ok">Current</span> : <Button aria-label={`Use namespace ${item.slug}`} onClick={() => { namespace.set(item.slug); announce(`Now working in ${item.slug}.`); }}>Use namespace</Button>}</td>
+          <td>{current === item.slug ? <span className="badge" data-tone="ok"><Check size={13} aria-hidden="true" />Current</span> : <Button aria-label={`Use namespace ${item.slug}`} onClick={() => { namespace.set(item.slug); announce(`Now working in ${item.slug}.`); }}>Use namespace</Button>}</td>
         </tr>)}</tbody>
       </table>
     </div>) : null}

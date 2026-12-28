@@ -479,6 +479,18 @@ describe('the runs page: narrow windows', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('makes the business identifier the primary identity in a compact run card', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    try {
+      await open([run(1, { businessId: 'AURORA-1002' })]);
+      const card = within(await screen.findByRole('list', { name: 'Runs, newest first' })).getByRole('link');
+      expect(within(card).getByText('AURORA-1002')).toHaveClass('rn-master-name');
+      expect(card).toHaveAccessibleName(/AURORA-1002/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('the runs page: delayed starts', () => {

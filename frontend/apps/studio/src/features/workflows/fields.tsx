@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { setField } from '../../model/edit';
@@ -212,9 +213,7 @@ export function DurationInput({
         </span>
       ) : null}
       {bad ? (
-        <span className="error" role="alert">
-          Enter a whole number of {unit}.
-        </span>
+        <ValidationMessage>Enter a whole number of {unit}.</ValidationMessage>
       ) : null}
     </fieldset>
   );
@@ -360,9 +359,7 @@ export function TagsField({ spec, node, disabled, change }: FieldProps) {
         </span>
       ) : null}
       {error ? (
-        <span className="error" role="alert">
-          {error}
-        </span>
+        <ValidationMessage>{error}</ValidationMessage>
       ) : null}
     </fieldset>
   );

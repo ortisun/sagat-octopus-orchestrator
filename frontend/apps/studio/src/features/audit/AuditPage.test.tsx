@@ -41,8 +41,8 @@ it('the_filters_never_reach_the_address', async () => {
   await user.type(screen.getByLabelText('Actor'), 'person+id');
   await user.type(screen.getByLabelText('Resource type'), 'run');
   await user.type(screen.getByLabelText('Resource ID'), 'a&b');
-  fireEvent.change(screen.getByLabelText(/From/), { target: { value: '2026-10-19T17:00' } });
-  fireEvent.change(screen.getByLabelText(/Until/), { target: { value: '2026-10-22T17:00' } });
+  fireEvent.change(screen.getByLabelText('From (inclusive)'), { target: { value: '2026-10-19T17:00' } });
+  fireEvent.change(screen.getByLabelText('Until (exclusive)'), { target: { value: '2026-10-22T17:00' } });
   await user.click(screen.getByRole('button', { name: 'Apply filters' }));
   await user.click(await screen.findByRole('button', { name: 'Next page' }));
   await screen.findByText(/No matching records/);

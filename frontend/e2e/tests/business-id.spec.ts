@@ -69,7 +69,7 @@ test('BUSINESS ID a run is started with its own identifier: a bad one is refused
   cancelAfterwards(api, holder);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(holder);
   await expect(page.getByText('Business id', { exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByText(holderId, { exact: true })).toBeVisible();
+  await expect(page.locator('.rn-run-kicker').getByText(holderId, { exact: true })).toBeVisible();
   expect((await api.call<{ businessId?: string }>('GET', `/runs/${holder}`, undefined, 200)).body.businessId).toBe(holderId);
   await expectAccessible(page, 'the run that holds the identifier');
 

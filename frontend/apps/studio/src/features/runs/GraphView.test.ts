@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { initialRunViewport } from './GraphView';
+import { initialRunViewport, shouldFitRunGraph } from './GraphView';
+
+describe('small-graph framing', () => {
+  it('fits a complete ordinary run while keeping a readable root camera for a very large graph', () => {
+    expect(shouldFitRunGraph(1)).toBe(false);
+    expect(shouldFitRunGraph(6, 2)).toBe(true);
+    expect(shouldFitRunGraph(7, 6)).toBe(false);
+    expect(shouldFitRunGraph(60, 3)).toBe(true);
+    expect(shouldFitRunGraph(61, 2)).toBe(false);
+  });
+});
 
 describe('initialRunViewport', () => {
   it('opens on the root run step at a readable scale even when ids sort differently', () => {

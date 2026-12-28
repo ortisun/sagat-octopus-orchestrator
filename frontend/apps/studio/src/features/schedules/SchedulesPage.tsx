@@ -5,6 +5,7 @@ import { useApp, useCan } from '../../app/context';
 import { Button } from '../../ui/Button';
 import { ErrorState } from '../../ui/ErrorState';
 import { Field } from '../../ui/Field';
+import { ChoiceSearch } from '../../ui/ChoiceSearch';
 import { StatusBadge } from '../../ui/StatusBadge';
 import { NotAllowed } from '../runs/NotAllowed';
 import { useWorkflowIndex } from '../runs/queries';
@@ -71,7 +72,7 @@ function Schedules() {
             <option value="PAUSED">Paused</option>
           </select>
         </Field>
-        <Field label="Workflow">
+        <Field label="Workflow" action={<ChoiceSearch group="workflows" choices={workflows.data?.list ?? []} value={workflowId} onChoose={setWorkflowId} />}>
           <select value={workflowId} onChange={(event) => setWorkflowId(event.target.value)}>
             <option value="">All workflows</option>
             {(workflows.data?.list ?? []).map((workflow) => (

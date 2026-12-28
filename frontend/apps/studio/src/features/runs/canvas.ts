@@ -1,3 +1,4 @@
+import { LABELLED_GRAPH_LIMIT } from '../../model/graphFraming';
 import { MarkerType } from '@xyflow/react';
 import type { Edge, Node } from '@xyflow/react';
 import type { RuntimeEdge, RuntimeNode } from '../../api/types';
@@ -7,7 +8,7 @@ import type { EdgeState } from '../../model/runGraph';
 import { edgeKindWords, nodeSummary } from './display';
 
 /** D147: up to this many nodes the canvas is interactive with full cards. */
-export const FULL_CARDS_UP_TO = 1000;
+export const FULL_CARDS_UP_TO = LABELLED_GRAPH_LIMIT;
 /** D147: above this many nodes the page opens in the table view and offers the canvas on demand. */
 export const TABLE_FIRST_ABOVE = 10_000;
 
@@ -27,11 +28,13 @@ export function viewPolicy(nodeCount: number): ViewPolicy {
   return { detail: 'simple', start: nodeCount > TABLE_FIRST_ABOVE ? 'table' : 'graph', minimap: false, edgeLabels: false };
 }
 
-export const CARD_SIZE = { width: 320, height: 176 } as const;
-export const CHIP_SIZE = { width: 248, height: 88 } as const;
+export const CARD_SIZE = { width: 200, height: 104 } as const;
+export const CHIP_SIZE = { width: 176, height: 64 } as const;
+export const LONG_CARD_SIZE = { width: 320, height: 164 } as const;
 
-export function sizeFor(detail: ViewPolicy['detail']): { width: number; height: number } {
-  return detail === 'full' ? CARD_SIZE : CHIP_SIZE;
+export function sizeFor(detail: ViewPolicy['detail'], id = ''): { width: number; height: number } {
+  if (detail === 'simple') return CHIP_SIZE;
+  return id.length > 22 ? LONG_CARD_SIZE : CARD_SIZE;
 }
 
 /** What a card on the canvas is drawn from. */
@@ -39,8 +42,7 @@ export type CardData = { node: RuntimeNode; flash: number };
 export type CardNode = Node<CardData, 'run-card' | 'run-chip'>;
 
 export function layoutNodes(order: readonly string[], detail: ViewPolicy['detail']): LayoutNode[] {
-  const { width, height } = sizeFor(detail);
-  return order.map((id) => ({ id, width, height }));
+  return order.map((id) => ({ id, ...sizeFor(detail, id) }));
 }
 
 interface CachedNode {
@@ -66,9 +68,9 @@ export interface FlowInput {
 }
 
 export function flowNodes(input: FlowInput): CardNode[] {
-  const { width, height } = sizeFor(input.detail);
   const out: CardNode[] = [];
   for (const id of input.order) {
+    const { width, height } = sizeFor(input.detail, id);
     const node = input.nodes.get(id);
     const at = input.positions.get(id);
     if (node === undefined || at === undefined) continue;
@@ -109,7 +111,10 @@ export function stateWords(state: EdgeState): string {
   }
 }
 
+type Route = 'forward' | 'back' | 'down';
+
 interface CachedEdge {
+  route: Route;
   state: EdgeState;
   labels: boolean;
   value: Edge;
@@ -122,21 +127,31 @@ const EDGE_CACHE = new WeakMap<RuntimeEdge, CachedEdge>();
  * (dashed), omitted (dotted), each named by its kind in text. A style is never the only
  * signal (the label and the accessible name say the same).
  */
-export function flowEdges(edges: readonly RuntimeEdge[], nodes: ReadonlyMap<string, RuntimeNode>, labels: boolean): Edge[] {
+export function flowEdges(edges: readonly RuntimeEdge[], nodes: ReadonlyMap<string, RuntimeNode>, labels: boolean, positions?: ReadonlyMap<string, Point>): Edge[] {
   const seen = new Map<string, number>();
   return edges.map((edge) => {
     const state = edgeState(edge, nodes);
     const cached = EDGE_CACHE.get(edge);
+    const from = positions?.get(edge.from);
+    const to = positions?.get(edge.to);
+    let route: Route = 'forward';
+    if (labels && from && to) {
+      if (edge.kind === 'reconcile' && to.y > from.y &&
+          from.x + sizeFor('full', edge.from).width / 2 === to.x + sizeFor('full', edge.to).width / 2) route = 'down';
+      if (edge.kind === 'compensation' && to.x < from.x) route = 'back';
+    }
     const base = `${edge.from}>${edge.to}#${edge.kind}`;
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
-    if (cached && cached.state === state && cached.labels === labels && cached.value.id === (n === 0 ? base : `${base}#${n}`)) return cached.value;
+    if (cached && cached.route === route && cached.state === state && cached.labels === labels && cached.value.id === (n === 0 ? base : `${base}#${n}`)) return cached.value;
     const kind = edgeKindWords(edge.kind);
     const value: Edge = {
       id: n === 0 ? base : `${base}#${n}`,
       source: edge.from,
       target: edge.to,
-      type: labels ? 'default' : 'straight',
+      type: labels ? 'smoothstep' : 'straight',
+      ...(route === 'back' ? { sourceHandle: 'left', targetHandle: 'right' } : {}),
+      ...(route === 'down' ? { sourceHandle: 'bottom', targetHandle: 'top' } : {}),
       className: `edge-${state} edge-kind-${edge.kind}`,
       selectable: false,
       focusable: false,
@@ -145,7 +160,7 @@ export function flowEdges(edges: readonly RuntimeEdge[], nodes: ReadonlyMap<stri
       ariaLabel: `${edge.from} to ${edge.to}: ${kind}, ${stateWords(state)}`,
       ...(labels ? { label: state === 'not-taken' ? `${kind} (omitted)` : kind } : {}),
     };
-    EDGE_CACHE.set(edge, { state, labels, value });
+    EDGE_CACHE.set(edge, { route, state, labels, value });
     return value;
   });
 }

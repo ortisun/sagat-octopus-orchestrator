@@ -35,6 +35,7 @@ export function Dialog({ open, title, onClose, children }: { open: boolean; titl
       // browser must not close it behind the owner's back.
       onCancel={(event) => {
         event.preventDefault();
+        event.stopPropagation();
         onClose();
       }}
       // The dialog closed itself (a form with method="dialog"): tell the owner, once. When the owner

@@ -1,9 +1,11 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useCan } from '../../app/context';
 import { scriptOrigin, withOrigin } from '../../model/scriptOrigin';
 import { setField } from '../../model/edit';
 import type { IrNode } from '../../model/ir';
+import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { ErrorState } from '../../ui/ErrorState';
@@ -137,7 +139,7 @@ function Picker({ api, body, origin, node, disabled, change }: Props & { api: Sc
               <section className="script-editor">
                 <Button onClick={() => void close()}>Close</Button>
                 {closeFailed ? (
-                  <div role="alert">
+                  <Banner tone="error">
                     <p>The save could not be confirmed. Keep editing or discard local changes. Previously saved edits stay on the server.</p>
                     <Button onClick={() => {
                       if (saver.current?.discardUnsaved()) {
@@ -145,7 +147,7 @@ function Picker({ api, body, origin, node, disabled, change }: Props & { api: Sc
                         show(undefined);
                       }
                     }}>Discard local changes and close</Button>
-                  </div>
+                  </Banner>
                 ) : null}
                 <Suspense fallback={<p role="status">Loading the editor…</p>}>
                   <ScriptDraftEditor api={api} scriptId={scriptId} embedded={{ saver, apply: version => void apply(version) }} />
@@ -188,7 +190,7 @@ function CopyVersion({ api, version, onClose, onCreated }: {
     <>
       {copy.isError ? <ErrorState error={copy.error} what="Reading the version" onRetry={() => void copy.refetch()} />
         : copy.isPending || copy.isFetching || !copy.isFetchedAfterMount ? <p role="status">Reading the selected version…</p>
-          : <p role="alert">The build no longer matches this selection. Choose a version again.</p>}
+          : <ValidationMessage>The build no longer matches this selection. Choose a version again.</ValidationMessage>}
       <Button onClick={onClose}>Cancel copy</Button>
     </>
   );

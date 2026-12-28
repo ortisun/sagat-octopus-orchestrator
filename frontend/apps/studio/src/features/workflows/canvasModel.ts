@@ -1,3 +1,4 @@
+import { LABELLED_GRAPH_LIMIT } from '../../model/graphFraming';
 import { MarkerType, Position } from '@xyflow/react';
 import type { Edge, Node, NodeHandle } from '@xyflow/react';
 import type { IrDocument, IrNode, IrTrigger } from '../../model/ir';
@@ -11,7 +12,7 @@ import { formatDuration } from './duration';
 export const PALETTE_MIME = 'application/x-sagat-node-kind';
 
 /** Up to this many nodes the canvas draws full cards (D147). */
-export const FULL_UP_TO = 1_000;
+export const FULL_UP_TO = LABELLED_GRAPH_LIMIT;
 /** Above this many nodes the Studio opens the list view and offers the canvas on demand (D147). */
 export const LIST_ABOVE = 10_000;
 
@@ -22,11 +23,22 @@ export function canvasMode(nodeCount: number): CanvasMode {
   return nodeCount > FULL_UP_TO ? 'simplified' : 'full';
 }
 
+export function shouldFitWorkflowGraph(nodeCount: number, rowCount = 1): boolean {
+  return nodeCount > 1 && nodeCount <= 24 && rowCount <= 3;
+}
+
 export const CARD_SIZE = {
-  full: { width: 320, height: 192 },
-  simplified: { width: 248, height: 104 },
-  trigger: { width: 320, height: 112 },
+  full: { width: 224, height: 148 },
+  simplified: { width: 176, height: 72 },
+  trigger: { width: 216, height: 110 },
 } as const;
+
+const LONG_CARD_SIZE = { width: 320, height: 200 } as const;
+
+function cardSize(mode: Exclude<CanvasMode, 'list'>, id: string): { width: number; height: number } {
+  if (mode === 'full' && id.length > 18) return LONG_CARD_SIZE;
+  return CARD_SIZE[mode];
+}
 
 /** Trigger cards share the canvas with the nodes; `@` and `:` cannot be part of a node id. */
 export const TRIGGER_PREFIX = '@trigger:';
@@ -177,7 +189,6 @@ export function triggerLabel(trigger: IrTrigger): { label: string; detail: strin
 
 /** What the layout needs: every card with its size, and the links between them. */
 export function layoutInputs(doc: IrDocument, mode: Exclude<CanvasMode, 'list'>): { nodes: LayoutNode[]; edges: LayoutEdge[]; key: string } {
-  const size = CARD_SIZE[mode];
   const nodes: LayoutNode[] = [];
   const edges: LayoutEdge[] = [];
   (doc.triggers ?? []).forEach((_, index) => {
@@ -185,7 +196,7 @@ export function layoutInputs(doc: IrDocument, mode: Exclude<CanvasMode, 'list'>)
     if (doc.entrypoint !== '') edges.push({ from: triggerCardId(index), to: doc.entrypoint });
   });
   for (const node of doc.nodes) {
-    nodes.push({ id: node.id, ...size });
+    nodes.push({ id: node.id, ...cardSize(mode, node.id) });
     for (const link of linksOf(node)) edges.push({ from: link.from, to: link.to });
   }
   const key = `${mode}\u0001${nodes.map((n) => n.id).join('\u0002')}\u0001${edges.map((e) => `${e.from}>${e.to}`).join('\u0002')}`;
@@ -230,6 +241,14 @@ function describe(data: CardData): string {
 /** The size of a handle on the card (`.wf-canvas .react-flow__handle` in workflows.css). */
 const HANDLE = 10;
 
+/** Keep the ordinary path straight. The error exit sits below it, clear of badges. */
+export function portOffset(handles: readonly CardHandle[], index: number, direction: Direction): number {
+  if (direction === 'LR' && handles.length === 2 && handles[0]?.id === 'next' && handles[1]?.id === 'onError') {
+    return index === 0 ? 0.5 : 0.84;
+  }
+  return (index + 0.5) / handles.length;
+}
+
 /**
  * Where the handles of a card are, worked out from its fixed size and the way the card lays them out.
  * React Flow draws a node it has no handle positions for until it has drawn it and measured it, so
@@ -246,7 +265,7 @@ function handleGeometry(handles: readonly CardHandle[], hasInput: boolean, direc
     );
   }
   handles.forEach((handle, index) => {
-    const along = (index + 0.5) / handles.length;
+    const along = portOffset(handles, index, direction);
     out.push(
       horizontal
         ? { id: handle.id, type: 'source', position: Position.Right, x: width - HANDLE / 2, y: along * height - HANDLE / 2, width: HANDLE, height: HANDLE }
@@ -276,7 +295,6 @@ function cardHandles(type: string): readonly CardHandle[] {
 }
 
 export function buildCanvas(doc: IrDocument, options: CanvasOptions): CanvasModel {
-  const size = CARD_SIZE[options.mode];
   const simplified = options.mode === 'simplified';
   const at = (id: string): Point => options.manual.get(id) ?? options.auto.get(id) ?? { x: 0, y: 0 };
   const nodes: CardNode[] = [];
@@ -318,6 +336,7 @@ export function buildCanvas(doc: IrDocument, options: CanvasOptions): CanvasMode
   });
 
   for (const node of doc.nodes) {
+    const size = cardSize(options.mode, node.id);
     const spec = kindOf(node.type);
     const data: CardData = {
       role: 'node',
@@ -364,14 +383,14 @@ export function buildCanvas(doc: IrDocument, options: CanvasOptions): CanvasMode
       sourceHandle,
       target,
       targetHandle: 'in',
-      type: simplified ? 'straight' : 'default',
+      type: simplified ? 'straight' : 'smoothstep',
       data: info,
       focusable: false,
       selectable: false,
       markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
-      style: { strokeWidth: info.kind === 'begin' || info.kind === 'start' ? 2.5 : 1.5, ...(dash ? { strokeDasharray: dash } : {}) },
+      style: { strokeWidth: 2, ...(dash ? { strokeDasharray: dash } : {}) },
       ariaLabel: `${label ?? 'Next'} link from ${clip(source, 40)} to ${clip(target, 40)}`,
-      ...(label && !simplified ? { label, labelShowBg: true, labelStyle: { fontSize: 11 }, labelBgPadding: [4, 2] as [number, number], labelBgBorderRadius: 3 } : {}),
+      ...(label && !simplified && info.kind !== 'start' && info.kind !== 'begin' ? { label, labelShowBg: true, labelStyle: { fontSize: 13, fontWeight: 550 }, labelBgPadding: [4, 2] as [number, number], labelBgBorderRadius: 3 } : {}),
     });
   };
 
