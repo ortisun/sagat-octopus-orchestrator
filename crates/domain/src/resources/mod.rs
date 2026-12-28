@@ -76,13 +76,7 @@ impl Default for ResourceLimits {
     }
 }
 
-/// A resource's durable lifecycle. Deletion is a terminal tombstone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ResourceStatus {
-    Active,
-    Paused,
-    Deleted,
-}
+pub use crate::managed_catalog::CatalogStatus as ResourceStatus;
 
 impl ResourceStatus {
     /// Checks a requested lifecycle transition without performing persistence.
@@ -94,15 +88,6 @@ impl ResourceStatus {
             Err(ResourceError::DeletedResourceIsTerminal)
         } else {
             Ok(())
-        }
-    }
-
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Active => "ACTIVE",
-            Self::Paused => "PAUSED",
-            Self::Deleted => "DELETED",
         }
     }
 }
