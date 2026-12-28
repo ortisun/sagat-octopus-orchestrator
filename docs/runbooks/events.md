@@ -14,6 +14,13 @@ For the people who connect the platform to the outside world: providers that pos
 
 - **An event the platform answered `202` for is durable**: it is a row in the inbox, committed. It is dispatched to every trigger and every waiting step it matches; each effect (a run started, a step woken) happens **once** per event, however the dispatcher is interrupted or repeated.
 - **Events are deduplicated** by `(tenant, namespace, source, event id)` for the window of the endpoint or connector (24 hours by default; for a webhook never less than twice the signature skew and a minute). After the window the same id is a new event and starts its runs again. A repeat of the same body is answered `202` with `status: DUPLICATE`; the same id with a different body is `409 EVENT_ID_REUSED`.
+  For API events this conflict is visible only to the original publisher. Other callers
+  see a duplicate for either body. Events admitted before the publisher was recorded
+  also return a duplicate. Use a fresh event id for a new event. Upgrade every API
+  instance before relying on this protection. The nullable publisher column requires
+  a brief exclusive lock during migration. For rollback, stop new API admissions and
+  wait for the deduplication window and normal cleanup. The down migration refuses
+  to remove a publisher still in use.
 - **Nothing is ordered.** Two events of one correlation key can be dispatched in either order. A workflow that needs order carries a sequence number in the event and checks it.
 - **Outgoing webhooks and broker subscriptions are at-least-once.** A receiver can see the same delivery twice (the worker died after the receiver or broker acknowledged it, or the acknowledgement was lost). Every attempt carries the same delivery id; use it to drop repeats.
 - **A message is acknowledged to its broker only after the event is in the inbox.** A crash in between means the broker delivers it again, and the inbox recognises it.

@@ -1,7 +1,6 @@
 //! Gaps G016-002 and G016-003, found by the security review of bugfix T016-066: a write whose answer depends on
 //! whether a guess equals a payload someone else stored confirms a classified value online, as a digest did
-//! offline (FR-016-030). These tests say what must hold and are seen failing on this branch; they are ignored
-//! until the bugfix tasks that own them (T016-067, T016-068) land, and each says so.
+//! offline (Requirement 016-030). The publisher can retry without granting other callers a content comparison.
 #![allow(clippy::expect_used, clippy::panic)]
 
 use reqwest::Method;
@@ -73,7 +72,6 @@ async fn another_caller_reusing_a_start_key_learns_nothing_of_the_input() {
 /// G016-003: every API publisher of a namespace shares the source `api`, and a repeated event id is compared by
 /// payload digest: a right guess is a `202` duplicate, a wrong one a `409`.
 #[tokio::test]
-#[ignore = "red: G016-003, fixed by bugfix T016-068 (an API event id must be deduplicated per publisher)"]
 async fn another_publisher_reusing_an_event_id_learns_nothing_of_the_data() {
     let p = platform().await;
     // Two publishers who are not the author each try one guess once (see the start test).
@@ -82,6 +80,19 @@ async fn another_publisher_reusing_an_event_id_learns_nothing_of_the_data() {
     let event = |personal: &str| json!({"eventId": "evt-guess-1", "type": "classification.demo", "data": {"personal": personal}});
     let (status, first) = post_keyed(&p, HUMAN, "/events", "evt-key-1", &event("1970-01-01")).await;
     assert_eq!(status, 202, "{first}");
+    let (retry_status, retry) = post_keyed(
+        &p,
+        HUMAN,
+        "/events",
+        "evt-key-1-retry",
+        &event("1970-01-01"),
+    )
+    .await;
+    assert_eq!(retry_status, 202, "{retry}");
+    assert_eq!(
+        retry["status"], "DUPLICATE",
+        "the publisher's retry is a duplicate"
+    );
     let (right_status, right) =
         post_keyed(&p, "devon", "/events", "evt-key-2", &event("1970-01-01")).await;
     let (wrong_status, wrong) =
@@ -91,4 +102,30 @@ async fn another_publisher_reusing_an_event_id_learns_nothing_of_the_data() {
         (wrong_status, wrong.get("status").cloned()),
         "a right and a wrong guess of an event's data are told apart: {right} / {wrong}"
     );
+}
+
+/// The publisher owns a content comparison for the lifetime of the inbox row, even if a
+/// trace is absent. Other callers may only see the fact that the event id was already used.
+#[tokio::test]
+async fn event_retries_do_not_depend_on_the_presence_of_a_trace() {
+    let p = platform().await;
+    p.grant(p.tenant, "dana", Role::Developer).await;
+    let event = |value: i64| json!({"eventId": "evt-retry", "type":"classification.demo", "data":{"value":value}});
+    let (status, result) = post_keyed(&p, HUMAN, "/events", "new-event-key", &event(7)).await;
+    assert_eq!(status, 202, "{result}");
+    let cleared = sqlx::query(
+        "UPDATE inbox_events SET trace_id=NULL, trace_parent_span=NULL \
+         WHERE tenant_id=$1 AND namespace_id=$2::uuid AND event_id='evt-retry'",
+    )
+    .bind(p.tenant.as_uuid())
+    .bind(p.namespace_id().await)
+    .execute(&p.api.db.pool)
+    .await
+    .expect("simulate an event with no trace");
+    assert_eq!(cleared.rows_affected(), 1);
+    let (changed, _) = post_keyed(&p, HUMAN, "/events", "changed-event-key", &event(8)).await;
+    assert_eq!(changed, 409, "only the publisher sees the content conflict");
+    let (other, result) = post_keyed(&p, "dana", "/events", "other-event-key", &event(8)).await;
+    assert_eq!(other, 202, "{result}");
+    assert_eq!(result["status"], "DUPLICATE");
 }
