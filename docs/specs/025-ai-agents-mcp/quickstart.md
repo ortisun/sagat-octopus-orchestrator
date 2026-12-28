@@ -10,7 +10,10 @@ date: 2026-10-27
 Status: Approved for implementation (Owner decision 2026-11-11-1), subject to the [release roadmap](../../project/roadmap.md) (Owner decision 2026-12-12-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
 and 2026-11-26-124); contracts in progress.
 
-Nothing in this guide runs today. It is the target demo of the Definition of Done: Task 025-072 makes
+The Studio recognizes an existing root `agent` node and its outgoing links in a draft. It shows the
+node as read-only and keeps it out of the palette. Agent execution is unavailable.
+
+The following steps describe the target demo. Task 025-072 makes
 `cargo test -p sagat-tests --test e2e_ai_agents_mcp --locked quickstart::` execute exactly these
 steps against the real control plane, engine, agent runner, PostgreSQL, OpenBao (development mode)
 and `apps/dev-model-provider`. Until that target passes, every step below is a plan, not evidence.
