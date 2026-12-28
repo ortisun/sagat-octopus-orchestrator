@@ -140,6 +140,25 @@ fn transcript_and_approval_views_are_not_raw_payloads() {
     );
     let mut body = json!({"schemaVersion":1,"turn":1,"stopReason":"end_turn","blocks":[{"type":"opaque","providerKind":"anthropic","blockType":"thinking"}],"usage":{"known":false}});
     assert!(view.is_valid(&body));
+    let mut internal = body.clone();
+    internal["providerRequestId"] = json!("internal");
+    assert!(!view.is_valid(&internal));
     body["blocks"][0]["bytesBase64"] = json!("YQ==");
     assert!(!view.is_valid(&body));
+}
+
+#[test]
+fn a_tool_result_is_not_an_assistant_turn() {
+    let doc = api();
+    let v = validate_ref(
+        &doc,
+        "/components/schemas/AgentTranscriptPage/properties/entries/items",
+    );
+    let mut entry = json!({
+        "entry":2,"kind":"TOOL_RESULTS","turn":1,
+        "body":{"turn":1,"results":[{"callIndex":1,"status":"ok","content":{"kind":"value","level":"pii","type":"string","value":"received"}}]}
+    });
+    v.validate(&entry).expect("ordered results");
+    entry["kind"] = json!("ASSISTANT");
+    assert!(!v.is_valid(&entry));
 }

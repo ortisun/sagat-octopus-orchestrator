@@ -10078,6 +10078,7 @@ components:
               - entry
               - kind
               - turn
+              - body
             properties:
               entry:
                 type: integer
@@ -10090,8 +10091,33 @@ components:
               turn:
                 type: integer
               body:
-                $ref: '#/components/schemas/AgentTranscriptBody'
+                oneOf:
+                  - $ref: '#/components/schemas/PayloadDisclosureNode'
+                  - $ref: '#/components/schemas/AgentTranscriptBody'
+                  - $ref: '#/components/schemas/AgentTranscriptToolResults'
+                  - $ref: '#/components/schemas/AgentTranscriptFeedback'
             additionalProperties: false
+            oneOf:
+              - properties:
+                  kind:
+                    const: REQUEST_PREFIX
+                  body:
+                    $ref: '#/components/schemas/PayloadDisclosureNode'
+              - properties:
+                  kind:
+                    const: ASSISTANT
+                  body:
+                    $ref: '#/components/schemas/AgentTranscriptBody'
+              - properties:
+                  kind:
+                    const: TOOL_RESULTS
+                  body:
+                    $ref: '#/components/schemas/AgentTranscriptToolResults'
+              - properties:
+                  kind:
+                    const: REPAIR_FEEDBACK
+                  body:
+                    $ref: '#/components/schemas/AgentTranscriptFeedback'
         nextEntry:
           type:
             - integer
@@ -10240,12 +10266,6 @@ components:
             The model the provider reports. Provider-written: transcript content only; the turn row and run-read
             surfaces keep only model_substituted, true when it differs from the pinned model id and its aliases
             (Decision 025-016).
-        providerRequestId:
-          type: string
-          pattern: ^[A-Za-z0-9._:-]{1,128}$
-          description: >-
-            Provider correlation id (for example the request-id header); kept on spans only, never on metrics,
-            run-read surfaces or the journal. A value outside the pattern is dropped by the runner, not reported.
         blocks:
           type: array
           maxItems: 512
@@ -10290,9 +10310,7 @@ components:
                       Provider or model-written tool-use id; transcript content only, used by the server to pair
                       results on the next request, never on a run-read surface, the journal, the stream or spans.
                   input:
-                    description: >-
-                      Bounded JSON value; validated against the tool's inputSchema by the server, never by the
-                      runner alone.
+                    $ref: '#/components/schemas/PayloadDisclosureNode'
                   inputComplete:
                     type: boolean
                     default: true
@@ -10347,6 +10365,71 @@ components:
         truncated:
           type: boolean
           default: false
+    AgentTranscriptToolResults:
+      description: Ordered tool outcomes. Content is projected through the payload disclosure policy.
+      type: object
+      additionalProperties: false
+      required:
+        - turn
+        - results
+      properties:
+        turn:
+          type: integer
+          minimum: 1
+        results:
+          type: array
+          maxItems: 256
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - callIndex
+              - status
+              - content
+            properties:
+              callIndex:
+                type: integer
+                minimum: 1
+              status:
+                enum:
+                  - ok
+                  - error
+                  - refused
+              reason:
+                enum:
+                  - UNKNOWN_TOOL
+                  - INVALID_INPUT
+                  - LIMIT_REACHED
+                  - APPROVAL_REJECTED
+                  - APPROVAL_EXPIRED
+                  - TOOL_FAILED
+                  - MCP_UNSUPPORTED_RESULT
+                  - AI_TOOL_CHANGED
+                  - MCP_TOOL_ERROR
+                description: >-
+                  Fixed, safe reason sent to the model; never a platform, provider or executor message.
+                  INVALID_INPUT and TOOL_FAILED for CHILD_INPUT_INVALID add only the design 043 validator's
+                  value-free rule and field. MCP_TOOL_ERROR is an external server's isError result: its bounded,
+                  secret-scanned text is the content only when the agent's transcript level is pii (Decision
+                  025-008).
+              content:
+                $ref: '#/components/schemas/PayloadDisclosureNode'
+              truncated:
+                type: boolean
+    AgentTranscriptFeedback:
+      type: object
+      additionalProperties: false
+      required:
+        - rule
+        - field
+      properties:
+        rule:
+          type: string
+          maxLength: 128
+        field:
+          type: string
+          maxLength: 1024
+      description: Value-free validator feedback for the next attempt.
 
   responses:
     PayloadTooLarge: {description: 'The body is larger than this endpoint takes', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}

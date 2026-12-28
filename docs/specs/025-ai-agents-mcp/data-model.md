@@ -187,6 +187,13 @@ maintenance pass, not by a trigger on the shared row (Decision 025-010).
 
 ## 6. Canonical transcript representation
 
+The [transcript API](../../../contracts/openapi.yaml) projects each kind separately.
+`ASSISTANT` omits provider request identifiers and the bytes of opaque blocks.
+Tool arguments and `TOOL_RESULTS` content use the classified disclosure tree.
+`REQUEST_PREFIX` uses that same tree for the assembled context. `REPAIR_FEEDBACK`
+exposes only the validator rule and field. The server must still authorize and
+audit each read before it returns any entry (Requirement 025-022).
+
 A transcript entry body is canonical JSON validated by `contracts/model-turn.schema.json`: blocks
 of type `text`, `tool_request` (`callIndex`, `name`, `providerCallId`, `input`), `tool_result`
 (`callIndex`, `isError`, `content`, `truncated`), `opaque` (provider kind, provider block type, the

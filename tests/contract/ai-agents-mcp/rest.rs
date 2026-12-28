@@ -12,6 +12,12 @@ fn every_management_operation_has_a_delivery_marker_and_the_shared_errors() {
     ))
     .expect("feature contract");
     let api = api();
+    for (name, schema) in approved["components"]["schemas"]
+        .as_object()
+        .expect("schemas")
+    {
+        assert_eq!(api["components"]["schemas"][name], *schema, "{name}");
+    }
     for (path, methods) in approved["paths"].as_object().expect("paths") {
         for (verb, expected) in methods.as_object().expect("path item") {
             if expected.get("operationId").is_none() {

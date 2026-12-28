@@ -7477,13 +7477,29 @@ export interface components {
             /** Format: uuid */
             runId: string;
             nodeId: string;
-            entries: {
+            entries: ({
                 entry: number;
                 /** @enum {unknown} */
                 kind: "REQUEST_PREFIX" | "ASSISTANT" | "TOOL_RESULTS" | "REPAIR_FEEDBACK";
                 turn: number;
+                body: components["schemas"]["PayloadDisclosureNode"] | components["schemas"]["AgentTranscriptBody"] | components["schemas"]["AgentTranscriptToolResults"] | components["schemas"]["AgentTranscriptFeedback"];
+            } & ({
+                /** @constant */
+                kind?: "REQUEST_PREFIX";
+                body?: components["schemas"]["PayloadDisclosureNode"];
+            } | {
+                /** @constant */
+                kind?: "ASSISTANT";
                 body?: components["schemas"]["AgentTranscriptBody"];
-            }[];
+            } | {
+                /** @constant */
+                kind?: "TOOL_RESULTS";
+                body?: components["schemas"]["AgentTranscriptToolResults"];
+            } | {
+                /** @constant */
+                kind?: "REPAIR_FEEDBACK";
+                body?: components["schemas"]["AgentTranscriptFeedback"];
+            }))[];
             nextEntry?: number | null;
         };
         AgentToolCallView: {
@@ -7545,8 +7561,6 @@ export interface components {
             stopReason: "end_turn" | "tool_use" | "max_tokens" | "refusal" | "other";
             /** @description The model the provider reports. Provider-written: transcript content only; the turn row and run-read surfaces keep only model_substituted, true when it differs from the pinned model id and its aliases (Decision 025-016). */
             reportedModel?: string;
-            /** @description Provider correlation id (for example the request-id header); kept on spans only, never on metrics, run-read surfaces or the journal. A value outside the pattern is dropped by the runner, not reported. */
-            providerRequestId?: string;
             blocks: ({
                 /** @constant */
                 type: "text";
@@ -7559,8 +7573,7 @@ export interface components {
                 name: string;
                 /** @description Provider or model-written tool-use id; transcript content only, used by the server to pair results on the next request, never on a run-read surface, the journal, the stream or spans. */
                 providerCallId: string;
-                /** @description Bounded JSON value; validated against the tool's inputSchema by the server, never by the runner alone. */
-                input: unknown;
+                input: components["schemas"]["PayloadDisclosureNode"];
                 /** @default true */
                 inputComplete: boolean;
             } | {
@@ -7581,6 +7594,27 @@ export interface components {
             };
             /** @default false */
             truncated: boolean;
+        };
+        /** @description Ordered tool outcomes. Content is projected through the payload disclosure policy. */
+        AgentTranscriptToolResults: {
+            turn: number;
+            results: {
+                callIndex: number;
+                /** @enum {unknown} */
+                status: "ok" | "error" | "refused";
+                /**
+                 * @description Fixed, safe reason sent to the model; never a platform, provider or executor message. INVALID_INPUT and TOOL_FAILED for CHILD_INPUT_INVALID add only the design 043 validator's value-free rule and field. MCP_TOOL_ERROR is an external server's isError result: its bounded, secret-scanned text is the content only when the agent's transcript level is pii (Decision 025-008).
+                 * @enum {unknown}
+                 */
+                reason?: "UNKNOWN_TOOL" | "INVALID_INPUT" | "LIMIT_REACHED" | "APPROVAL_REJECTED" | "APPROVAL_EXPIRED" | "TOOL_FAILED" | "MCP_UNSUPPORTED_RESULT" | "AI_TOOL_CHANGED" | "MCP_TOOL_ERROR";
+                content: components["schemas"]["PayloadDisclosureNode"];
+                truncated?: boolean;
+            }[];
+        };
+        /** @description Value-free validator feedback for the next attempt. */
+        AgentTranscriptFeedback: {
+            rule: string;
+            field: string;
         };
     };
     responses: {
