@@ -332,10 +332,11 @@ async fn a_released_cron_trigger_fires_once_a_tick_through_the_migration_a_mixed
         let mut engine = RunningEngine::start(env.clone()).await;
         let capabilities: Vec<String> = sqlx::query_scalar("SELECT capabilities FROM serving_instances WHERE kind = 'EXECUTION_ENGINE'").fetch_one(&pool).await.expect("registered");
         // the registry stores the list sorted by name; feature 006 (ADR-0098, decision D006-004): every engine of this build
-        // lists `lease-withdrawal-v1` and, since the follow-up of pull request #260, `lease-withdrawal-v2`, whatever it runs
+        // lists `caller-scoped-receipts-v1`, `lease-withdrawal-v1` and, since the follow-up of pull request #260,
+        // `lease-withdrawal-v2`, whatever it runs
         assert_eq!(
             capabilities,
-            ["lease-withdrawal-v1", "lease-withdrawal-v2", "run-input-validation-v1", "schedules-v1"],
+            ["caller-scoped-receipts-v1", "lease-withdrawal-v1", "lease-withdrawal-v2", "run-input-validation-v1", "schedules-v1"],
             "the default engine runs the schedule pass, in enforce (design 043) validates run input, and replays the withdrawal of a lease (feature 006)"
         );
         until("the reconciliation converges every trigger", || async {

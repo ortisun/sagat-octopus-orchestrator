@@ -33,6 +33,8 @@ pub const BINARY_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// (`SAGAT_RUN_INPUT_VALIDATION`, FR-043-013), so that a replica in `report` is refused once the operator requires it.
 /// Feature 006: `lease-withdrawal-v1` always, since every configuration of this build replays `step.lease_withdrawn`, and
 /// `lease-withdrawal-v2` always, since it replays every cause of it and its membership applies the silent-registry rule.
+/// Feature 016: `caller-scoped-receipts-v1` always, since every configuration can read legacy receipts and, after the
+/// operator activates the requirement, writes caller-scoped receipts (Architecture decision 0162).
 #[must_use]
 pub fn capabilities(
     run_input_validation: sagat_application::run_input::InputValidationMode,
@@ -45,6 +47,8 @@ pub fn capabilities(
     listed.push(Capability::LeaseWithdrawalV1);
     // the follow-up of pull request #260 (decisions D006-096 and D006-098)
     listed.push(Capability::LeaseWithdrawalV2);
+    // feature 016 (Architecture decision 0162): every process that advertises it is safe on either side of the cutover
+    listed.push(Capability::CallerScopedReceiptsV1);
     listed
 }
 
@@ -458,19 +462,24 @@ mod tests {
     }
 
     #[test]
-    fn the_control_plane_lists_run_input_validation_only_in_enforce_and_lease_withdrawal_always() {
+    fn the_control_plane_lists_configured_validation_and_always_lists_safe_receipt_writing() {
         use sagat_application::run_input::InputValidationMode;
         assert_eq!(
             capabilities(InputValidationMode::Enforce),
             vec![
                 Capability::RunInputValidationV1,
                 Capability::LeaseWithdrawalV1,
-                Capability::LeaseWithdrawalV2
+                Capability::LeaseWithdrawalV2,
+                Capability::CallerScopedReceiptsV1,
             ]
         );
         assert_eq!(
             capabilities(InputValidationMode::Report),
-            vec![Capability::LeaseWithdrawalV1, Capability::LeaseWithdrawalV2]
+            vec![
+                Capability::LeaseWithdrawalV1,
+                Capability::LeaseWithdrawalV2,
+                Capability::CallerScopedReceiptsV1,
+            ]
         );
     }
 

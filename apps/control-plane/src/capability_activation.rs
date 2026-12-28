@@ -82,6 +82,19 @@ pub const ACTIVATABLE: &[Activatable] = &[
                 and does not serve. To go back to report, remove the requirement first (docs/runbooks/instance-registry.md, \
                 section 5): docs/runbooks/run-input-validation.md.",
     },
+    // Architecture decision 0162: every process may write a receipt, so the cutover needs a live writer of both kinds and
+    // every live writer must be dual-read/new-write compatible. The database activation function installs the write fence
+    // in the same transaction; its removal path refuses while a caller-scoped receipt survives.
+    Activatable {
+        capability: Capability::CallerScopedReceiptsV1,
+        kinds: &InstanceKind::ALL,
+        empty_fleet: false,
+        each_kind_live: true,
+        follows: None,
+        after: "Caller-scoped receipts are now the write format. A process without the capability is refused registration, \
+                and the requirement cannot be removed while caller-scoped receipts survive: \
+                docs/runbooks/instance-registry.md, section 5.",
+    },
 ];
 
 /// The entry of `token`, the registry token the command line names.
@@ -576,6 +589,43 @@ mod tests {
             Err(RunError::Declined(_))
         ));
         assert!(check_kinds(entry, &[InstanceKind::ExecutionEngine]).is_err());
+    }
+
+    /// Architecture decision 0162: the receipt cutover is available only after a live writer of both kinds advertises
+    /// the new format. The same conditions are checked again under the epoch lock by `run`.
+    #[test]
+    fn caller_scoped_receipts_need_both_kinds_live() {
+        let entry = activatable("caller-scoped-receipts-v1").expect("an entry");
+        assert_eq!(entry.capability, Capability::CallerScopedReceiptsV1);
+        assert_eq!(entry.kinds, &InstanceKind::ALL);
+        assert!(!entry.empty_fleet && entry.each_kind_live);
+        assert_eq!(entry.follows, None);
+        assert!(
+            entry.after.contains("caller-scoped receipts"),
+            "{}",
+            entry.after
+        );
+        assert!(entry.after.contains("cannot be removed"), "{}", entry.after);
+        assert!(matches!(
+            check_live(entry, 0, Some(0)),
+            Err(RunError::Declined(_))
+        ));
+        assert!(check_kinds(entry, &[InstanceKind::ControlPlane]).is_err());
+        assert!(check_kinds(entry, &[InstanceKind::ExecutionEngine]).is_err());
+
+        let census = |kinds: &[InstanceKind]| CapabilityCensus {
+            live: u32::try_from(kinds.len()).expect("two kinds"),
+            lacking: 0,
+            lacking_examples: Vec::new(),
+            recorded: false,
+            kinds_live: kinds.to_vec(),
+        };
+        assert!(!refused_under_lock(entry, &census(&InstanceKind::ALL), 2));
+        assert!(refused_under_lock(
+            entry,
+            &census(&[InstanceKind::ControlPlane]),
+            1
+        ));
     }
 
     /// Decision D006-096: `lease-withdrawal-v2` covers both kinds, may be activated with nothing live, follows
