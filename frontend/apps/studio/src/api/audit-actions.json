@@ -96,6 +96,8 @@
   "script.changed",
   "script.created",
   "script.deleted",
+  "script.policy_changed",
+  "script.policy_denied",
   "script.published",
   "script.tested",
   "script.violation",
