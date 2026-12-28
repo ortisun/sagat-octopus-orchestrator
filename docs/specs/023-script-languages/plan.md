@@ -9,15 +9,11 @@ summary: "The steps that build feature 023, additional script languages (feature
 # Plan: Additional script languages (feature 023)
 
 `docs/specs/023-script-languages/`.
-**Status**: Proposed — not started. Task 023-061..063 were added after the architecture review and
-Task 023-064..066 after the cross-feature review (coordinator decision C17), both on 2026-10-27; each sits in
-the phase where it runs. No task is checked; a task becomes `[x]` only with the evidence it
-names (test name and real result), never because this document exists.
-**Update 2026-11-24**: approved (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision
-2026-11-24-1), prepared for build. Task 023-067..071 were added and Task 023-001, Task 023-009, Task 023-050, Task 023-061 and
-Task 023-062 amended for the currency check (research section 1a, Decisions 1234 to 1239 and 1625 to 1627). The
-work is cut into a foundation slice, two parallel lanes and join slices in `plan.md`, "Build slices
-(2026-11-24)"; the slice of each task is named there.
+**Status**: Building the shared language rules. The [fixture verifier](../../../tests/contract/script-languages/fixtures/verify.py)
+checks the malformed bundles and locks. Domain tests cover the language identifiers,
+runtime and build limits, policy narrowing and administrator permission. The new
+languages stay disabled until the runner, catalog and isolation tests pass.
+
 **Format**: `[ID] [P?] [Story?] Description — files — evidence`. `[P]` means parallel: different files,
 no dependency on an unfinished task. Tests are written first and must fail before the code they prove.
 
@@ -34,7 +30,7 @@ no dependency on an unfinished task. Tests are written first and must fail befor
   `e2e_script_languages`, `fault_script_languages`, `contract_rest_script_languages`, `perf_script_languages`
   and their directories under `tests/{integration,e2e,fault,contract,performance}/script-languages/` in
   `tests/Cargo.toml` — evidence: `cargo test -p sagat-tests --no-run --locked` builds them.
-- [ ] Task 023-003 [P] Create fixtures in `tests/contract/script-languages/fixtures/`: malformed v4 bundles
+- [x] Task 023-003 [P] Create fixtures in `tests/contract/script-languages/fixtures/`: malformed v4 bundles
   (dot segment, `..`, 11 segments, 256-byte path, case collision, 1,025 files, 1,400 KiB + 1 byte, NUL,
   missing `vendor/autoload.php` with `lockDigest`, wrong `entry`, language other than `php`); Rust ELF
   fixtures (static-PIE `ET_DYN`, `PT_INTERP`, wrong machine, writable-executable segment, executable
@@ -44,13 +40,13 @@ no dependency on an unfinished task. Tests are written first and must fail befor
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] Task 023-004 Add `Language::{Bash, PowerShell, Php, Rust}` (`bash`, `powershell`, `php`, `rust`;
+- [x] Task 023-004 Add `Language::{Bash, PowerShell, Php, Rust}` (`bash`, `powershell`, `php`, `rust`;
   extensions `sh`, `ps1`, `php`, `rs`) and the reserved `Language::PythonData` (`python-data`, `is_built`
   always false in this feature), artifact family, `is_built` false until each story flips it,
   per-language default runtime policy ("PowerShell runtime memory default 512 MiB") and build profile
   ("Rust build 1 GiB / 2,000 m / 120 s / 128 pids / 512 MiB scratch; ceiling 2 GiB / 4,000 m / 600 s /
   256 / 512 MiB") in `crates/domain/src/scripts.rs`, with unit tests — Requirement 023-001, 019.
-- [ ] Task 023-005 [P] Add `RuntimePolicy` narrowing ("`packages` is `catalog`, `none` or `allow` with at most
+- [x] Task 023-005 [P] Add `RuntimePolicy` narrowing ("`packages` is `catalog`, `none` or `allow` with at most
   256 names"), `PackageRef`, `Permission::ScriptPolicyManage` (`script:policy:manage`, admin only) and audit
   actions `script.policy_changed`, `script.policy_denied` in `crates/domain/src/{scripts,identity,audit}.rs`,
   with unit tests that no other role holds the permission; policy points `draft|publish|test|workflow|lease`
