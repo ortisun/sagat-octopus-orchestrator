@@ -29,9 +29,10 @@ feature-005 driver (ADR-0013):
 - cgroup `memory.max` (the attempt's memory budget), `pids.max`, CPU quota, wall-clock deadline;
 - mounts: the runtime image's `/opt/sagat/lake` (read-only), the attempt directory
   `/work/<attempt-id>` (read-write, size-limited) holding `relay.sock` (mode 0660) and `relay.token` (mode 0640),
-  in a directory of mode 0770, all owned by the lake runner's user and group; the container runs as its slot's UID in that
-  group, which is what lets it read them (D035-086); nothing else (no runner token, no other attempt, no container engine
-  socket);
+  with mode 0750 on both the attempt directory and `in/`. The runner owns these directories and the staged files.
+  The slot user belongs to the runner's group. It can read inputs and connect to the socket but cannot add,
+  remove or replace entries (Owner decision 2026-12-28-2). The mount excludes the runner token,
+  every other attempt and the container engine socket.
 - environment: `PATH`, `HOME`, `TMPDIR`, `AWS_EC2_METADATA_DISABLED=true`; no credential variable.
 
 The credential-holding lake runner never receives the container engine's socket: it asks the sandbox

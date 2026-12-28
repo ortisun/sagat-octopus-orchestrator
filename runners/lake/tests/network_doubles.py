@@ -76,12 +76,12 @@ def silent_server(hold: float) -> Generator[int]:
 
 
 @contextmanager
-def refusing_proxy() -> Generator[int]:
-    """A proxy that answers every `CONNECT` with 403, as the relay does for a destination it does not allow."""
+def refusing_proxy(response: bytes = REFUSED) -> Generator[int]:
+    """Respond to CONNECT with the relay's policy denial or its failure to resolve a name."""
 
     def refuse(connection: socket.socket) -> None:
         connection.recv(4096)
-        connection.sendall(REFUSED)
+        connection.sendall(response)
 
     with _listening(refuse) as port:
         yield port
