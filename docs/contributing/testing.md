@@ -130,6 +130,16 @@ number of a feature is kept where it is an identifier (`docs/specs/<number>-<nam
 
 ## Local integration resource profile
 
+Run `bash scripts/verify.sh` with a private `CARGO_TARGET_DIR`. The selected database and handover
+suites build their process binaries first. The inline sandbox suites use the local C# images
+or build missing images from the [builder](../../runners/dotnet/Dockerfile.builder) and
+[runtime](../../runners/dotnet/Dockerfile.runtime) definitions. Use `--all` to include all three
+groups. The `--no-tests` option skips fixture preparation.
+
+If a C# draft stays queued, check the builder and runtime logs in `$CARGO_TARGET_DIR/verify-logs`.
+A runner without both images cannot claim that draft. If a process binary is missing, check the
+database runner or handover build log and any explicit binary path in the environment.
+
 When Docker runs in a small VM, bound the number of independent test fixtures while preserving
 all concurrency inside each test:
 
