@@ -333,8 +333,8 @@ fn expected(role: Role) -> Vec<Permission> {
 
 #[test]
 fn payload_permissions_are_fail_closed_for_builtin_roles() {
-    // 53 before feature 041, which adds run:logs:read and run:logs:delete.
-    assert_eq!(Permission::ALL.len(), 55);
+    // Feature 023 adds script:policy:manage to the 55 permissions after feature 041.
+    assert_eq!(Permission::ALL.len(), 56);
     assert_eq!(
         Permission::PayloadReadInternal.as_str(),
         "payload:read-internal"
@@ -395,7 +395,8 @@ fn database_browse_is_held_by_developers_and_admins_only() {
 
 /// The permissions only the admin role holds, decided one by one (the admin list is "everything but the PII reveal", so
 /// it would call any new permission decided).
-const ADMIN_ONLY: [Permission; 14] = [
+const ADMIN_ONLY: [Permission; 15] = [
+    Permission::ScriptPolicyManage,
     Permission::WorkspaceCreate,
     Permission::NamespaceCreate,
     Permission::MembershipManage,
