@@ -1,0 +1,64 @@
+{{- if .Release.IsUpgrade -}}
+{{- fail "use a fresh migration release for each maintenance window, after reviewing the previous Job" -}}
+{{- end -}}
+{{- $owner := required "database.existingSecret must name the schema owner's Secret" .Values.database.existingSecret -}}
+{{- if eq $owner .Values.handover.passwordSecret -}}
+{{- fail "the owner and handover must use different Secrets" -}}
+{{- end -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "migrate.name" . }}
+  labels:
+    {{- include "migrate.labels" . | nindent 4 }}
+spec:
+  activeDeadlineSeconds: {{ .Values.deadlineSeconds }}
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        {{- include "migrate.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "migrate.name" . }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: migrate
+          image: {{ printf "%s%s:%s" .Values.image.registry .Values.image.controlPlane (required "set image.tag" .Values.image.tag) | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [migrate]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          env:
+            - {name: SAGAT_ENV, value: {{ .Values.environment | quote }}}
+            - {name: SAGAT_LOG_FORMAT, value: json}
+            - {name: SAGAT_DB_MAX_CONNECTIONS, value: "2"}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: {{ $owner | quote }}, key: DATABASE_URL}
+            {{- with .Values.handover.passwordSecret }}
+            - name: SAGAT_HANDOVER_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ . | quote }}, key: SAGAT_HANDOVER_PASSWORD}
+            {{- end }}
+            {{- with .Values.handover.minLive }}
+            - {name: SAGAT_HANDOVER_MIN_LIVE, value: {{ . | quote }}}
+            {{- end }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}

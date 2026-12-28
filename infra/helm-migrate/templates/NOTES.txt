@@ -1,0 +1,6 @@
+Check the database migration before installing the application.
+
+  kubectl -n {{ .Release.Namespace }} get job {{ include "migrate.name" . }}
+
+Continue only after one successful completion. If it fails, stop the rollout and inspect the Job.
+Uninstall this release after preserving its evidence. The database keeps its schema.

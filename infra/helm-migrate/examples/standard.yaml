@@ -1,0 +1,13 @@
+# Replace the registry and tag with the exact control-plane image installed by the application.
+image:
+  registry: registry.example.com/team/
+  tag: "build-123"
+database:
+  existingSecret: sagat-owner-db
+handover:
+  passwordSecret: sagat-handover
+  minLive: 2
+networkPolicy:
+  postgres:
+    namespace: database
+    podLabels: {app.kubernetes.io/name: postgresql}

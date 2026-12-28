@@ -1,0 +1,29 @@
+# Install this release separately, once per planned maintenance window.
+image:
+  registry: ""
+  controlPlane: sagat-octopus-orchestrator/control-plane
+  tag: ""                         # required, same immutable build as the application
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+environment: prod
+database:
+  existingSecret: ""              # owner DATABASE_URL, TLS with server verification
+handover:
+  passwordSecret: ""              # optional SAGAT_HANDOVER_PASSWORD, separate from the owner
+  minLive: null                    # optional operator floor, preserved when omitted
+
+deadlineSeconds: 1800
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {memory: 512Mi}
+
+# Both namespace and pod labels must match. Only DNS and PostgreSQL are reachable.
+networkPolicy:
+  dns:
+    namespace: kube-system
+    podLabels: {k8s-app: kube-dns}
+  postgres:
+    namespace: ""
+    podLabels: {}
+    port: 5432

@@ -401,14 +401,15 @@ backend, database, worker or runner.
 
 ## Deploy to Kubernetes
 
-### What the chart installs
+### What the charts install
 
 [infra/helm](infra/helm) installs the control plane/Studio, execution engine and optional SDK worker
 pools, with services, disruption budgets and NetworkPolicies. PostgreSQL, the selected NATS/Redis service, OIDC, certificates,
 Prometheus, KEDA and the sandbox runner's container-engine infrastructure are **not installed by the
 chart**. Database migrations are also an explicit operator step.
 
-Use [values.yaml](infra/helm/values.yaml) as the field reference and
+For a first installation, use the [standard profile](infra/helm/examples/standard.yaml) and
+[installation guide](infra/helm/README.md). For autoscaling, use [values.yaml](infra/helm/values.yaml) and
 [examples/ha.yaml](infra/helm/examples/ha.yaml) as a starting configuration, not a ready-to-use
 production file. The chart declares Kubernetes **1.27+**. If enabling KEDA, install its CRDs/operator
 and provide the reachable Prometheus address first; HPA CPU scaling requires metrics-server.
@@ -463,52 +464,21 @@ replace Kubernetes network authorization.
 
 ### Migrate, render and install
 
-Create an operator-owned, one-shot Job using the **same control-plane image tag** as the release,
-with `args: ["migrate"]` and `DATABASE_URL` from the **owner** Secret. Wait for successful completion
-before installing or upgrading engine replicas. The Job needs database egress and credentials, but
-not a dev seed or runner token. Provision production tenant/membership records using the
-[identity/governance procedures](docs/runbooks/security-governance.md); `seed-dev` is development-only.
-
-A migration Job manifest can start with the following. Replace the image/tag, save it outside
-source-controlled secrets and adapt resource/network settings to your cluster:
-
-```yaml
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: sagat-migrate-your-version
-  namespace: sagat
-spec:
-  backoffLimit: 1
-  template:
-    spec:
-      restartPolicy: Never
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 10001
-        seccompProfile: {type: RuntimeDefault}
-      containers:
-        - name: migrate
-          image: registry.example.com/team/sagat-octopus-orchestrator/control-plane:your-reviewed-version
-          args: ["migrate"]
-          env:
-            - {name: SAGAT_ENV, value: prod}
-            - name: DATABASE_URL
-              valueFrom:
-                secretKeyRef: {name: sagat-db-owner, key: DATABASE_URL}
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities: {drop: [ALL]}
-```
+Run the [migration chart](infra/helm-migrate/README.md) as a separate release using the
+same control-plane image tag. Prepare the owner Secret and the restricted dependency selectors
+from [the migration example](infra/helm-migrate/examples/standard.yaml). Check the cluster
+context and the [upgrade procedure](docs/runbooks/scaling.md#upgrade) first.
 
 ```sh
-kubectl apply -f /secure/path/sagat-migrate.yaml
-kubectl -n sagat wait --for=condition=complete job/sagat-migrate-your-version --timeout=10m
-kubectl -n sagat logs job/sagat-migrate-your-version
+helm lint infra/helm-migrate --strict -f /secure/path/schema.yaml
+helm install sagat-schema infra/helm-migrate --namespace sagat \
+  -f /secure/path/schema.yaml --wait --wait-for-jobs --timeout 35m
+kubectl -n sagat get job sagat-schema-migrate
 ```
 
-Use a new Job name for each upgrade; Jobs do not rerun just because the image tag changed in a local
-file. If migration fails, inspect the error before proceeding. Do not print database credentials.
+Stop on failure. After a successful migration, retain the evidence and remove the Job with
+`helm uninstall sagat-schema -n sagat`. The application uses the separate runtime Secret.
+Provision tenants and memberships through the [identity procedures](docs/runbooks/security-governance.md).
 
 After preparing the environment-specific values file and Kubernetes namespace:
 
@@ -670,7 +640,8 @@ templates/                    Starter workflows, script source and development m
 examples/                     SDK examples and workflow documents
 tests/                        Unit-support, integration, contract, E2E, security, fault and performance suites
 infra/docker/                 Development Compose, Dockerfile, PostgreSQL initialization
-infra/helm/                   Kubernetes chart and deployment values
+infra/helm/                   Application chart and deployment values
+infra/helm-migrate/           Operator-run PostgreSQL migration chart
 infra/observability/           Collector, Prometheus, Grafana and alert configuration
 infra/dr/                     Disaster-recovery drill and journal verification
 scripts/                      Checks, test selection and SDK packaging tools
