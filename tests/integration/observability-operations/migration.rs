@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use sagat_application::maintenance::MaintenanceStore;
 use sagat_application::outbound::{OutboundStore, SubscriptionRecord};
 use sagat_domain::outbound::{
     DeliveryLimits, OutboundDestination, OutboundKind, SubscriptionId, SubscriptionStatus,
@@ -224,6 +225,26 @@ async fn a_rollback_with_notes_alerts_drains_and_alert_subscriptions_keeps_what_
             .unwrap_or_else(|error| panic!("switch the triggers back on ({statement}): {error}"));
     }
     drain.commit().await.expect("commit the drain");
+    // The journal drain does not end a caller's retry window. Verify that
+    // downgrade is still fenced before expiring receipts in this test database.
+    let mut connection = w.db.pool.acquire().await.expect("migration connection");
+    connection.close_on_drop();
+    let refusal = MIGRATOR
+        .undo(&mut *connection, BEFORE)
+        .await
+        .expect_err("a live start receipt prevents the downgrade");
+    assert!(
+        refusal.to_string().contains("caller receipt evidence"),
+        "{refusal}"
+    );
+    drop(connection);
+    assert!(
+        w.store
+            .purge_idempotency(Duration::ZERO)
+            .await
+            .expect("expire the test receipts")
+            > 0
+    );
     MIGRATOR
         .undo(&w.db.pool, BEFORE)
         .await
