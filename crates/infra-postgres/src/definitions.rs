@@ -813,10 +813,12 @@ pub(crate) fn hash(fingerprint: &[u8]) -> Vec<u8> {
 /// Read the writer mode while holding the epoch through the receipt transaction. An operator
 /// cannot change it between the idempotency lookup and the write.
 pub(crate) async fn caller_receipts_active(conn: &mut PgConnection) -> Result<bool, StoreError> {
-    sqlx::query_scalar("SELECT public.caller_receipts_active()")
-        .fetch_one(conn)
-        .await
-        .map_err(store_error)
+    sqlx::query_scalar(
+        "SELECT public.caller_receipts_active(), set_config('sagat.caller_receipts','v1',true)",
+    )
+    .fetch_one(conn)
+    .await
+    .map_err(store_error)
 }
 
 /// Only these operation prefixes use authenticated subjects. Their base ends in a UUID

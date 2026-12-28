@@ -228,12 +228,12 @@ async fn applied_receipts_are_caller_scoped(address: Address, name: &str) {
                 "APPLIED".to_owned(),
             ),
             (
-                fixture.address.caller_scope().to_owned(),
+                format!("{}:olivia", fixture.address.caller_scope()),
                 "olivia".to_owned(),
                 "APPLIED".to_owned(),
             ),
             (
-                fixture.address.caller_scope().to_owned(),
+                format!("{}:oscar", fixture.address.caller_scope()),
                 "oscar".to_owned(),
                 "APPLIED".to_owned(),
             ),
@@ -292,12 +292,12 @@ async fn refused_receipts_are_caller_scoped(address: Address, name: &str) {
                 "REJECTED".to_owned(),
             ),
             (
-                fixture.address.caller_scope().to_owned(),
+                format!("{}:olivia", fixture.address.caller_scope()),
                 "olivia".to_owned(),
                 "REJECTED".to_owned(),
             ),
             (
-                fixture.address.caller_scope().to_owned(),
+                format!("{}:oscar", fixture.address.caller_scope()),
                 "oscar".to_owned(),
                 "REJECTED".to_owned(),
             ),
@@ -412,7 +412,7 @@ async fn applied_update_with_start_replays_legacy_and_uses_caller_scoped_receipt
         vec![
             ("RUN".to_owned(), HUMAN.to_owned(), "APPLIED".to_owned()),
             (
-                "RUN_CALLER".to_owned(),
+                "RUN_CALLER:olivia".to_owned(),
                 "olivia".to_owned(),
                 "APPLIED".to_owned(),
             ),
@@ -460,7 +460,7 @@ async fn refused_update_with_start_replays_legacy_and_uses_caller_scoped_receipt
         vec![
             ("RUN".to_owned(), HUMAN.to_owned(), "REJECTED".to_owned()),
             (
-                "RUN_CALLER".to_owned(),
+                "RUN_CALLER:olivia".to_owned(),
                 "olivia".to_owned(),
                 "REJECTED".to_owned(),
             ),

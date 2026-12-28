@@ -232,6 +232,37 @@ requirement would otherwise run without being counted. It is not true of the **s
 any row of the history exists (the history is evidence), so rolling the schema back needs the history read, exported and removed
 on purpose by the owner.
 
+For `caller-scoped-receipts-v1`, check the following evidence as the owner. The first two columns
+block binary rollback. Any true column blocks schema rollback, including a subject recorded in the
+mixed fleet. A history record or a registered instance can outlive the last receipt. Never delete
+evidence to pass these checks.
+
+```sql
+SELECT EXISTS (SELECT 1 FROM command_dedupe
+               WHERE receipt_actor IS NOT NULL AND strpos(scope, ':caller:') > 0) AS scoped_commands,
+       EXISTS (SELECT 1 FROM operation_update_receipts
+               WHERE address_scope NOT IN ('RUN', 'CHAIN')) AS scoped_updates,
+       EXISTS (SELECT 1 FROM command_dedupe WHERE receipt_actor IS NOT NULL) AS known_authors,
+       EXISTS (SELECT 1 FROM platform_requirements
+               WHERE capability = 'caller-scoped-receipts-v1') AS required,
+       EXISTS (SELECT 1 FROM platform_requirement_history
+               WHERE capability = 'caller-scoped-receipts-v1') AS recorded,
+       EXISTS (SELECT 1 FROM serving_instances
+               WHERE 'caller-scoped-receipts-v1' = ANY(capabilities)) AS registered;
+```
+
+Run the migration with writers stopped. The migration waits at most two seconds for a lock and
+limits each statement to two seconds. The evidence checks may scan both receipt tables. Rehearse
+on a restored copy with representative retention. If a check times out, keep the requirement
+and inspect locks before rescheduling. Runtime processes must use `sagat_app` without ownership
+or `BYPASSRLS`. Only the migration Job uses the schema owner.
+
+To check the upgrade before deployment, set `SAGAT_PREVIOUS_CONTROL_PLANE` to a separately built
+pre-change control plane that supports the instance registry and run
+`cargo test -p sagat-tests --locked --test integration_payload_classification rolling_receipts -- --ignored`.
+The test uses its own database and identity provider. A refused replay and unchanged work counts
+after activation confirm that an old process cannot reuse a legacy key.
+
 ### The first activation: the cron triggers (018)
 
 `control-plane schedule-trigger-handover` requires `schedules-v1` of every live execution engine and, in the same transaction, hands the cron triggers over from the legacy cron pass to the schedule pass. By hand it takes `--operator`, `--expect-live N` and `--dry-run`/`--apply` and runs with the owner role. **From 0.3.0 the deployment's job runs it with `--auto` as the role `sagat_handover`** (Architecture decision 0091, which amends Architecture decision 0082 decision 1 for that role only): `sagat_handover` records `schedules-v1` for the engines through one wrapper function and can do nothing else in the registry (it cannot read `serving_instances` or call `platform_requirement_activate`; the wrapper does, as its owner, after it has computed every condition under the epoch lock). The history row names the actor `system:handover-job:<run id>` and the database user `sagat_handover`. `migrate` ensures and grants the role at every run. The procedure, the conditions, the reasons and the rollback hazard are in [`schedules.md`](schedules.md) section 6.

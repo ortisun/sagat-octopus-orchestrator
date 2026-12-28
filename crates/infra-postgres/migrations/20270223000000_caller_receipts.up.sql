@@ -1,22 +1,22 @@
+SET LOCAL lock_timeout = '2s';
+SET LOCAL statement_timeout = '2s';
+
 -- Keep the released command key until the registry requires both writer kinds.
 -- A new writer records who sent the request even while an old writer can still read its key.
-ALTER TABLE command_dedupe ADD COLUMN receipt_actor text
-    CHECK (char_length(receipt_actor) BETWEEN 1 AND 255 AND receipt_actor !~ '[[:cntrl:]]');
+ALTER TABLE command_dedupe ADD COLUMN receipt_actor text,
+    ADD CONSTRAINT command_dedupe_receipt_actor CHECK (
+        char_length(receipt_actor) BETWEEN 1 AND 255 AND receipt_actor !~ '[[:cntrl:]]') NOT VALID;
 
--- Old binaries select exactly RUN or CHAIN. The separate addresses keep new receipts invisible
--- to a stale reader, and the partial key retains the old writer's uniqueness rule.
+-- Preserve the primary key. The existing address component encodes the entire subject,
+-- so the table and its unique index need no rewrite. Only new rows use these addresses.
 ALTER TABLE operation_update_receipts
     DROP CONSTRAINT operation_update_receipts_scope,
     DROP CONSTRAINT operation_update_receipts_run_target,
-    DROP CONSTRAINT operation_update_receipts_pkey,
     ADD CONSTRAINT operation_update_receipts_scope CHECK (
-        address_scope IN ('RUN', 'CHAIN', 'RUN_CALLER', 'CHAIN_CALLER')),
+        address_scope IN ('RUN', 'CHAIN') OR
+        address_scope IN ('RUN_CALLER:' || actor, 'CHAIN_CALLER:' || actor)) NOT VALID,
     ADD CONSTRAINT operation_update_receipts_run_target CHECK (
-        address_scope NOT IN ('RUN', 'RUN_CALLER') OR target_id = resolved_run_id),
-    ADD PRIMARY KEY (tenant_id, namespace_id, address_scope, target_id, update_key, actor);
-CREATE UNIQUE INDEX operation_update_receipts_legacy_key ON operation_update_receipts
-    (tenant_id, namespace_id, address_scope, target_id, update_key)
-    WHERE address_scope IN ('RUN', 'CHAIN');
+        address_scope NOT IN ('RUN', 'RUN_CALLER:' || actor) OR target_id = resolved_run_id) NOT VALID;
 
 -- A writer must see the registry snapshot taken after the epoch lock is acquired. Keep the lock
 -- through commit. Activation and removal already own this row exclusively before changing a rule.
@@ -58,7 +58,7 @@ BEGIN
             RAISE EXCEPTION 'invalid scoped receipt' USING ERRCODE = '23514';
         END IF;
     ELSE
-        scoped := NEW.address_scope IN ('RUN_CALLER', 'CHAIN_CALLER');
+        scoped := NEW.address_scope NOT IN ('RUN', 'CHAIN');
     END IF;
     IF scoped <> public.caller_receipts_active() THEN
         RAISE EXCEPTION 'receipt writer incompatible with registry' USING ERRCODE = '23514';
@@ -74,10 +74,36 @@ CREATE TRIGGER update_receipt_fence BEFORE INSERT ON operation_update_receipts
     FOR EACH ROW EXECUTE FUNCTION caller_receipt_write_guard();
 ALTER TABLE operation_update_receipts ENABLE ALWAYS TRIGGER update_receipt_fence;
 
-CREATE INDEX command_dedupe_caller_floor ON command_dedupe (tenant_id)
-    WHERE strpos(scope, ':caller:') > 0 AND receipt_actor IS NOT NULL;
-CREATE INDEX update_receipt_caller_floor ON operation_update_receipts (tenant_id)
-    WHERE address_scope IN ('RUN_CALLER', 'CHAIN_CALLER');
+-- A stale process can reconnect before its next heartbeat. Reject its old SELECT, even
+-- when a replay would avoid every INSERT. The transaction-local marker distinguishes code
+-- versions, never principals. The runtime role must neither own the tables nor bypass RLS.
+CREATE FUNCTION caller_receipt_reader() RETURNS boolean
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF current_setting('sagat.caller_receipts', true) IS DISTINCT FROM 'v1'
+        AND public.caller_receipts_active() THEN
+        RAISE EXCEPTION 'receipt reader incompatible with registry' USING ERRCODE = '42501';
+    END IF;
+    RETURN true;
+END;
+$$;
+REVOKE ALL ON FUNCTION caller_receipt_reader() FROM PUBLIC;
+DO $grants$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sagat_app') THEN
+        GRANT EXECUTE ON FUNCTION caller_receipt_reader() TO sagat_app;
+    END IF;
+END $grants$;
+ALTER TABLE command_dedupe ENABLE ROW LEVEL SECURITY;
+CREATE POLICY command_compatible_read ON command_dedupe FOR SELECT USING (
+    CASE WHEN split_part(scope, ':', 1) IN ('run.start','run.signal','chain.signal','run.reset')
+        THEN (SELECT public.caller_receipt_reader()) ELSE true END);
+CREATE POLICY command_insert ON command_dedupe FOR INSERT WITH CHECK (true);
+CREATE POLICY command_delete ON command_dedupe FOR DELETE USING (true);
+ALTER TABLE operation_update_receipts ENABLE ROW LEVEL SECURITY;
+CREATE POLICY update_compatible_read ON operation_update_receipts FOR SELECT
+    USING ((SELECT public.caller_receipt_reader()));
+CREATE POLICY update_insert ON operation_update_receipts FOR INSERT WITH CHECK (true);
 
 CREATE FUNCTION caller_receipt_requirement_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -90,7 +116,7 @@ BEGIN
             OR EXISTS (SELECT 1 FROM public.command_dedupe
                 WHERE strpos(scope, ':caller:') > 0 AND receipt_actor IS NOT NULL)
             OR EXISTS (SELECT 1 FROM public.operation_update_receipts
-                WHERE address_scope IN ('RUN_CALLER', 'CHAIN_CALLER'))
+                WHERE address_scope NOT IN ('RUN', 'CHAIN'))
         ) THEN
             RAISE EXCEPTION 'caller-scoped-receipts-v1 is required while scoped receipts survive'
                 USING ERRCODE = '23514';

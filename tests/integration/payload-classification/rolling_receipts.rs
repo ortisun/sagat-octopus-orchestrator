@@ -216,4 +216,90 @@ async fn previous_and_candidate_share_the_same_effect_in_both_orders() {
         (SELECT count(*) FROM command_dedupe WHERE scope LIKE 'run.signal:%' OR scope LIKE 'chain.signal:%')")
         .fetch_one(&p.api.db.pool).await.expect("effects");
     assert_eq!(counts, (8, 2, 2, 6));
+    returning_writer(&p, &previous, &workflow, &deadline).await;
+}
+
+async fn effects(p: &Platform) -> (i64, i64, i64, i64, i64) {
+    sqlx::query_as(
+        "SELECT (SELECT count(*) FROM runs),(SELECT count(*) FROM steps),
+        (SELECT count(*) FROM run_events),(SELECT count(*) FROM event_outbox),
+        (SELECT count(*) FROM command_dedupe)",
+    )
+    .fetch_one(&p.api.db.pool)
+    .await
+    .expect("work and receipt counts")
+}
+
+/// The old process regains its request connections before its next successful heartbeat.
+/// Hold that heartbeat behind a transaction barrier, independent of the scheduler's clock.
+async fn returning_writer(p: &Platform, previous: &Previous, workflow: &str, deadline: &str) {
+    let pool = &p.api.db.pool;
+    let mut barrier = pool.begin().await.expect("heartbeat barrier");
+    sqlx::query("SELECT pg_advisory_xact_lock(16067)")
+        .execute(&mut *barrier)
+        .await
+        .expect("hold next beat");
+    sqlx::raw_sql("BEGIN;
+        UPDATE serving_instances SET last_seen = clock_timestamp() - interval '60 seconds'
+        WHERE kind='CONTROL_PLANE';
+        CREATE FUNCTION hold_old_beat() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN PERFORM pg_advisory_xact_lock(16067); RETURN NEW; END $$;
+        CREATE TRIGGER hold_beat BEFORE UPDATE ON serving_instances FOR EACH ROW
+        WHEN (NOT ('caller-scoped-receipts-v1'=ANY(OLD.capabilities))) EXECUTE FUNCTION hold_old_beat();
+        COMMIT;").execute(pool).await.expect("isolate old heartbeat");
+    super::activate_caller_receipts(pool).await;
+    let body = json!({"workflowId":workflow,"input":{"k":"order"},"deadline":deadline});
+    twice(
+        p,
+        [&p.api.base, &p.api.base],
+        "/runs",
+        "after-activation",
+        body.clone(),
+        202,
+        false,
+    )
+    .await;
+    let before = effects(p).await;
+    let mut replies = Vec::new();
+    for (key, value) in [
+        ("start-key-true", "order"),
+        ("start-key-true", "different"),
+        ("after-activation", "order"),
+        ("fresh-stale-key", "order"),
+    ] {
+        let mut input = body.clone();
+        input["input"]["k"] = json!(value);
+        let response = p
+            .api
+            .client
+            .post(format!("{}/runs", previous.base))
+            .bearer_auth(p.api.idp.token(HUMAN, TENANT).build())
+            .header("x-octopus-namespace", NAMESPACE)
+            .header("idempotency-key", key)
+            .json(&input)
+            .send()
+            .await
+            .expect("old process still running");
+        let status = response.status();
+        let answer: Value = response.json().await.expect("typed refusal");
+        assert!(!status.is_success() && answer.get("runId").is_none());
+        replies.push((
+            status,
+            answer["code"].clone(),
+            answer["details"]["reason"].clone(),
+        ));
+    }
+    assert_eq!(replies[0], replies[1], "no legacy content comparison");
+    assert_eq!(effects(p).await, before, "no second effect or fresh write");
+    let error = sqlx::query(
+        "SELECT * FROM platform_requirement_remove('caller-scoped-receipts-v1','operator')",
+    )
+    .execute(pool)
+    .await
+    .expect_err("active caller receipt prevents downgrade");
+    assert_eq!(
+        error.as_database_error().and_then(|e| e.code()).as_deref(),
+        Some("23514")
+    );
+    barrier.rollback().await.expect("release heartbeat");
 }

@@ -47,6 +47,52 @@ async fn compatible_fleet(registry: &Registry) {
     register_writer(registry, "EXECUTION_ENGINE", true).await;
 }
 
+#[tokio::test]
+async fn a_returning_reader_cannot_compare_an_old_hash_or_inherit_a_pool_marker() {
+    let registry = registry().await;
+    compatible_fleet(&registry).await;
+    let tenant = tenant(&registry).await;
+    let pool = registry.db.runtime_pool_with(1).await;
+    let scope = format!("run.signal:{}", Uuid::new_v4());
+    let key = "legacy-reader-test";
+    let mut conn = pool.acquire().await.expect("old connection");
+    insert_legacy_receipt(&mut conn, tenant, &scope, key)
+        .await
+        .expect("mixed fleet");
+    let lookup = || {
+        sqlx::query_scalar::<_, Vec<u8>>(
+            "SELECT request_hash FROM command_dedupe
+        WHERE tenant_id=$1 AND scope=$2 AND idempotency_key=$3",
+        )
+        .bind(tenant.as_uuid())
+        .bind(&scope)
+        .bind(key)
+    };
+    assert_eq!(
+        lookup()
+            .fetch_one(&mut *conn)
+            .await
+            .expect("before cutover"),
+        vec![7_u8; 32]
+    );
+    activate_committed(&registry).await;
+    assert_database_code(lookup().fetch_one(&mut *conn).await, "42501");
+    drop(conn);
+    let mut tx = pool.begin().await.expect("upgraded transaction");
+    sqlx::query(
+        "SELECT public.caller_receipts_active(),set_config('sagat.caller_receipts','v1',true)",
+    )
+    .execute(&mut *tx)
+    .await
+    .expect("writer mode");
+    assert_eq!(
+        lookup().fetch_one(&mut *tx).await.expect("upgraded read"),
+        vec![7_u8; 32]
+    );
+    tx.commit().await.expect("commit");
+    assert_database_code(lookup().fetch_one(&pool).await, "42501");
+}
+
 async fn activate(connection: &mut PgConnection) -> Result<String, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT out_outcome FROM platform_requirement_activate(\

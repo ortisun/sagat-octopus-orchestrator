@@ -189,8 +189,16 @@ transaction. The requirement cannot be removed while any caller-scoped receipt s
 Before activation, upgraded writers store the authenticated subject with the original key. A different
 subject gets a conflict independent of the input. After activation, the command scope includes the subject.
 For Updates, the run or chain lock still serializes the revision check. The new addresses are
-`RUN_CALLER` and `CHAIN_CALLER`. The primary key includes the actor, and a partial unique index preserves the
-old key for the original addresses. A proven owner can still retry a pre-activation command or Update.
+`RUN_CALLER:<subject>` and `CHAIN_CALLER:<subject>`. The address is already part of the primary key.
+This preserves the old uniqueness rule without rebuilding either receipt table or index. A proven
+owner can still retry a pre-activation command or Update. The new checks apply to incoming writes.
+The migration bounds lock and statement waits to two seconds. Run it with writers stopped.
+
+The runtime role reads through row security. Upgraded receipt transactions identify the format
+locally while holding the epoch lock. An old process returning before its heartbeat cannot use a
+legacy receipt to compare inputs. The marker distinguishes versions. It grants no identity or
+permission. The [two-version test](../../../tests/integration/payload-classification/rolling_receipts.rs)
+holds the old heartbeat behind a database lock through activation and a replay.
 
 When a new process reads a receipt written by a previous release, a start receipt is replayed only
 when the referenced run's `started_by` proves the caller. A pending reset receipt is replayed only when the referenced

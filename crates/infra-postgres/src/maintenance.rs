@@ -26,6 +26,7 @@ use uuid::Uuid;
 
 use crate::execution::PgRunStore;
 use crate::identity::{col, corrupt, store_error, store_error_without_text};
+use crate::pool::BeginSafely;
 
 fn micros(duration: Duration) -> i64 {
     i64::try_from(duration.as_micros()).unwrap_or(i64::MAX)
@@ -684,14 +685,18 @@ impl MaintenanceStore for PgRunStore {
     }
 
     async fn purge_idempotency(&self, older_than: Duration) -> Result<u64, StoreError> {
-        sqlx::query(
+        let mut tx = self.pool().begin_safely().await.map_err(store_error)?;
+        crate::definitions::caller_receipts_active(&mut tx).await?;
+        let deleted = sqlx::query(
             "DELETE FROM command_dedupe WHERE created_at < now() - $1 * interval '1 microsecond'",
         )
         .bind(micros(older_than))
-        .execute(self.pool())
+        .execute(&mut *tx)
         .await
         .map(|r| r.rows_affected())
-        .map_err(store_error)
+        .map_err(store_error)?;
+        tx.commit().await.map_err(store_error)?;
+        Ok(deleted)
     }
 
     async fn purge_outbox(&self, older_than: Duration, limit: u32) -> Result<u64, StoreError> {

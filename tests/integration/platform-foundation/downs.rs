@@ -274,12 +274,12 @@ const CASES: &[Case] = &[
     (
         20_270_223_000_000,
         "operation_update_receipts",
-        &[("address_scope", "'RUN_CALLER'")],
+        &[("address_scope", "'RUN_CALLER:x'")],
     ),
     (
         20_270_223_000_000,
         "operation_update_receipts",
-        &[("address_scope", "'CHAIN_CALLER'")],
+        &[("address_scope", "'CHAIN_CALLER:x'")],
     ),
     (
         20_270_223_000_000,

@@ -477,13 +477,18 @@ async fn operation_snapshot(
 fn address_parts(
     scope: &OperationScope,
     caller_scoped: bool,
-) -> (&'static str, &'static str, uuid::Uuid) {
-    match (scope.address(), caller_scoped) {
-        (OperationAddress::Run(run_id), false) => ("RUN", "RUN", run_id.as_uuid()),
-        (OperationAddress::Run(run_id), true) => ("RUN_CALLER", "RUN", run_id.as_uuid()),
-        (OperationAddress::Chain(chain_id), false) => ("CHAIN", "CHAIN", chain_id.as_uuid()),
-        (OperationAddress::Chain(chain_id), true) => ("CHAIN_CALLER", "CHAIN", chain_id.as_uuid()),
-    }
+    actor: &str,
+) -> (String, &'static str, uuid::Uuid) {
+    let (base, target) = match scope.address() {
+        OperationAddress::Run(run_id) => ("RUN", run_id.as_uuid()),
+        OperationAddress::Chain(chain_id) => ("CHAIN", chain_id.as_uuid()),
+    };
+    let address = if caller_scoped {
+        format!("{base}_CALLER:{actor}")
+    } else {
+        base.to_owned()
+    };
+    (address, base, target)
 }
 
 fn restored_receipt(row: &PgRow, scope: OperationScope) -> Result<UpdateReceipt, StoreError> {
@@ -545,7 +550,8 @@ async fn find_receipt(
     caller_scoped: bool,
 ) -> Result<Option<UpdateReceipt>, DeclaredOperationStoreError> {
     let request = update.request();
-    let (address_scope, legacy_scope, target_id) = address_parts(request.scope(), caller_scoped);
+    let (address_scope, legacy_scope, target_id) =
+        address_parts(request.scope(), caller_scoped, request.actor().as_str());
     if !caller_scoped {
         // The released key has no actor in its uniqueness constraint. Establish ownership without
         // selecting or decoding the request hash, so a foreign caller gets the same conflict for
@@ -602,7 +608,8 @@ async fn insert_rejected_receipt(
     receipt: &UpdateReceipt,
     caller_scoped: bool,
 ) -> Result<(), DeclaredOperationStoreError> {
-    let (address_scope, _, target_id) = address_parts(receipt.scope(), caller_scoped);
+    let (address_scope, _, target_id) =
+        address_parts(receipt.scope(), caller_scoped, receipt.actor().as_str());
     let (code, expected, actual) = match receipt.rejection() {
         Some(UpdateRejection::RevisionConflict { expected, actual }) => (
             Some("REVISION_CONFLICT"),
@@ -800,7 +807,8 @@ async fn commit_applied(
     .await
     .map_err(store_error)?;
 
-    let (address_scope, _, target_id) = address_parts(receipt.scope(), caller_scoped);
+    let (address_scope, _, target_id) =
+        address_parts(receipt.scope(), caller_scoped, receipt.actor().as_str());
     sqlx::query(
         "INSERT INTO operation_update_receipts \
          (tenant_id, namespace_id, address_scope, target_id, update_key, resolved_run_id, \
