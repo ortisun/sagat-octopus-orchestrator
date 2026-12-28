@@ -182,6 +182,19 @@ async fn previous_and_candidate_share_the_same_effect_in_both_orders() {
         let reset = p.start(&workflow, &json!({"k":"reset"})).await;
         twice(&p,bases,&format!("/runs/{reset}/resets"),&format!("reset-key-{old_first}"),
             json!({"sequence":1,"reason":"incorrect input","sourcePolicy":"CANCEL_SOURCE","acknowledgeReexecution":true}),202,false).await;
+        // The earlier standalone signal already released its waiter. Give the chain a
+        // separate open head so refusal cannot be confused with an ended run.
+        let head = twice(
+            &p,
+            bases,
+            "/runs",
+            &format!("chain-start-{old_first}"),
+            json!({"workflowId":workflow,"input":{"k":"chain"},"deadline":deadline}),
+            202,
+            false,
+        )
+        .await;
+        let run = head["runId"].as_str().expect("head");
         let chain: RunId = run.parse().expect("chain");
         let mut tx = p.api.db.pool.begin().await.expect("transaction");
         initialize_chain_in_transaction(
@@ -215,7 +228,7 @@ async fn previous_and_candidate_share_the_same_effect_in_both_orders() {
         (SELECT count(*) FROM run_resets),(SELECT count(*) FROM operation_update_receipts),
         (SELECT count(*) FROM command_dedupe WHERE scope LIKE 'run.signal:%' OR scope LIKE 'chain.signal:%')")
         .fetch_one(&p.api.db.pool).await.expect("effects");
-    assert_eq!(counts, (8, 2, 2, 6));
+    assert_eq!(counts, (10, 2, 2, 6));
     returning_writer(&p, &previous, &workflow, &deadline).await;
 }
 
@@ -239,7 +252,10 @@ async fn returning_writer(p: &Platform, previous: &Previous, workflow: &str, dea
         .execute(&mut *barrier)
         .await
         .expect("hold next beat");
+    // Acquire the trigger's table lock before the row lock. A heartbeat cannot queue an
+    // update in between and make the trigger installation wait on that same heartbeat.
     sqlx::raw_sql("BEGIN;
+        LOCK TABLE serving_instances IN SHARE ROW EXCLUSIVE MODE;
         UPDATE serving_instances SET last_seen = clock_timestamp() - interval '60 seconds'
         WHERE kind='CONTROL_PLANE';
         CREATE FUNCTION hold_old_beat() RETURNS trigger LANGUAGE plpgsql AS $$
