@@ -195,3 +195,4 @@ are shared by every branch (rule 1 above), so check the other branches before ta
 | 0159 | [Proposed boundaries for three execution modes on one durable core](ADR-0159-three-execution-modes-share-one-durable-core.md) | Proposed |
 | 0160 | [Proposed SDK bindings to the Rust core](ADR-0160-sdk-bindings-to-the-rust-core.md) | Proposed |
 | 0161 | [Proposed optional internal notifications](ADR-0161-optional-internal-notifications.md) | Proposed |
+| 0162 | [Caller-scoped receipts require a write fence](ADR-0162-caller-scoped-receipts-require-a-write-fence.md) | Proposed |
