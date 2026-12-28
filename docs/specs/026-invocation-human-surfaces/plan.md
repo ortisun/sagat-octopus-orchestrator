@@ -8,12 +8,10 @@ summary: "The steps that build feature 026, invocation and human-interaction sur
 
 # Plan: Invocation and human-interaction surfaces
 
-[data-model.md](data-model.md), [contracts/](contracts/), proposed
+[data-model.md](data-model.md), [contracts/](contracts/),
 [Architecture decision 0061](../../adr/ADR-0061-link-bearers-hold-one-narrow-capability-and-never-decide.md).
 
-Status: Proposed — not started; revised 2026-10-26 after the architecture and security reviews and the
-coordinator decisions C1–C22. No task is ticked; a task is ticked only with the evidence it names
-(a test and its real result, or a command and its output), recorded in a future `verification.md`.
+Status: The design decisions are recorded. Implementation and verification remain open.
 
 Re-baselined on 2026-11-24 against `develop` (research.md, "Re-baseline against `develop`", Decisions
 Decision 026-001 to Decision 026-017): tasks whose content changed say "revised 2026-11-24"; Tasks 026-069 to 026-078 are
@@ -28,12 +26,10 @@ fault,e2e}/invocation-human-surfaces/`, targets `*_invocation_human_surfaces` in
 
 ## Phase 1: Setup
 
-- [ ] Task 026-001 Owner review of Architecture decision 0061 and Architecture decision 0068 and answers to Owner question 1320–Owner question 1322; record them in
-  `docs/project/owner-decisions.md` and the ADR status — Files: `docs/adr/ADR-0061-*.md`, `docs/adr/ADR-0068-*.md`,
-  `docs/project/owner-decisions.md` — Evidence: owner's recorded answer — Traces: Requirement 026-013..027, 031, 037, 042.
-  (Revised 2026-11-24: decided under the delegation of Owner decision 2026-11-24-4. The ADR status blocks and
-  the research register carry the decisions; the task is ticked when the coordinator's rows are in
-  `docs/project/owner-decisions.md`, which is the evidence it names.)
+- [x] Task 026-001 Confirm who can decide, when a link can be public and which fields a channel can carry.
+  [Owner decisions 2026-11-24-306 and 2026-11-24-307](../../project/owner-decisions.md)
+  record [Architecture decision 0061](../../adr/ADR-0061-link-bearers-hold-one-narrow-capability-and-never-decide.md), [Architecture decision 0068](../../adr/ADR-0068-workflow-streams-are-a-fenced-classified-log-beside-the-journal.md) and [answers 1320 to 1322](research.md).
+  Requirements 026-013 to 026-027, 026-031, 026-037 and 026-042.
 - [ ] Task 026-002 [P] Add test targets `integration_`, `fault_`, `contract_rest_`, `contract_grpc_`,
   `e2e_`, `perf_invocation_human_surfaces` and their `main.rs` — Files: `tests/Cargo.toml`,
   `tests/{integration,fault,contract,e2e}/invocation-human-surfaces/main.rs` — Evidence: `cargo test -p

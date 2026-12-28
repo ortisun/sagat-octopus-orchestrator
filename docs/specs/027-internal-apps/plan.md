@@ -8,13 +8,13 @@ summary: "The steps that build feature 027, tasks — 027 internal apps, with th
 
 # Tasks — 027 internal apps
 
-Status: Proposed — not started. No task is done; a task is checked only with the evidence it names,
-recorded with the real command and result. Format: `- [ ] T027-NNN [P?] [USn?] description —
-requirements — files — evidence`. `[P]` = can run in parallel with the other `[P]` tasks of its phase.
+Status: The scope and authority decisions are recorded. Implementation and verification remain open.
 
 ## Phase 1 — Setup
 
-- [ ] Task 027-001 Record the owner's answers to Owner question 1360–Owner question 1362 and the acceptance (or change) of Architecture decision 0062; hand the coordinator the overview scope line (Gap 1360). — all FR — `docs/adr/ADR-0062-internal-apps-narrow-the-viewers-authority-and-confine-custom-code.md`, `docs/specs/027-internal-apps/research.md` — evidence: dated owner decision. *Note (2026-11-24):* Owner question 1360 and Gap 1360 are done (Owner decision 2026-11-24-2, constitution 5.0.0); Owner question 1361, Owner question 1362 and Architecture decision 0062 remain, so this task stays unticked.
+- [x] Task 027-001 Confirm the scope of the app builder, viewer authority and the isolation of custom components.
+  [Owner decisions 2026-11-24-2 and 2026-11-24-701 to 2026-11-24-703](../../project/owner-decisions.md)
+  cover [Architecture decision 0062](../../adr/ADR-0062-internal-apps-narrow-the-viewers-authority-and-confine-custom-code.md) and [answers 1360 to 1362, including the overview scope](research.md).
 - [ ] Task 027-002 [P] Add Cargo targets `integration_internal_apps`, `contract_rest_internal_apps`, `fault_internal_apps`, `e2e_internal_apps`, `perf_internal_apps` with empty `main.rs`. — Requirement 027-034 — `tests/Cargo.toml`, `tests/{integration,contract,fault,e2e,performance}/internal-apps/main.rs` — evidence: `cargo test -p sagat-tests --test integration_internal_apps --locked` compiles.
 - [ ] Task 027-003 [P] Add the second Vite entry (`apps.html`, `src/apps-main.tsx`) and a build test that the entry contains no Studio shell. — Requirement 027-023, 027 — `frontend/apps/studio/vite.config.ts`, `frontend/apps/studio/apps.html` — evidence: `npm --prefix frontend run build`, Vitest.
 - [ ] Task 027-004 Merge [contracts/apps.openapi.yaml](contracts/apps.openapi.yaml) (as `x-planned: '027'`), [app.schema.json](contracts/app.schema.json) and the `details.reason` values of [errors.md](contracts/errors.md) into the canonical contracts; regenerate `schema.d.ts`; list the new operations in the cross-tenant battery. — Requirement 027-002, 033, 037 — `contracts/{openapi.yaml,app.schema.json}`, `frontend/apps/studio/src/api/schema.d.ts`, `tests/contract/security-multitenancy/rest/battery.rs` — evidence: CI `contracts`, `npm run check:api`.
