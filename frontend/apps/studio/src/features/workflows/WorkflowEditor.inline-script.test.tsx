@@ -36,7 +36,7 @@ describe('editing the script selected by a workflow node', () => {
     await user.selectOptions(picker, OTHER_SCRIPT_ID);
     const version = await screen.findByRole('option', { name: 'v4 · typescript' });
     await user.selectOptions(screen.getByRole('combobox', { name: 'Built version' }), version);
-    await user.click(screen.getByRole('button', { name: 'Copy version' }));
+    await user.click(await screen.findByRole('button', { name: 'Copy version' }));
     const dialog = await screen.findByRole('dialog', { name: 'Copy version' });
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     allowed = false;

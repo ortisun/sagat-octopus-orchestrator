@@ -1,7 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { keys } from '../scripts/queries';
-import { describe, expect, it } from 'vitest';
-import { NS_ID, mountEditor, putsOf, sampleIr } from '../../../test/workflowsHarness';
+import { describe, expect, it, vi } from 'vitest';
+import { NS_ID, gate, mountEditor, putsOf, sampleIr } from '../../../test/workflowsHarness';
+import * as origin from '../../model/scriptOrigin';
 import type { Platform } from '../../../test/workflowsHarness';
 
 const row = (id: string) => screen.getByTestId(`row-${id}`);
@@ -208,7 +209,7 @@ describe('script nodes', () => {
     expect(within(version).queryByRole('option', { name: /v1/ })).not.toBeInTheDocument();
     expect(within(version).queryByRole('option', { name: /v3/ })).not.toBeInTheDocument();
     await user.selectOptions(version, 'v2 · python');
-    expect(screen.getByRole('textbox', { name: 'Artifact' })).toHaveValue(digest);
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Artifact' })).toHaveValue(digest));
     expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('python');
     await saved(platform, (ir) => expect(node(ir, 'script_1')).toMatchObject({ artifactDigest: digest, language: 'python' }));
   });
@@ -262,9 +263,23 @@ describe('script nodes', () => {
     expect(within(versions).getAllByRole('option')).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Load older versions' }));
     await waitFor(() => expect(within(versions).getByRole('option', { name: 'v50 · java' })).toBeInTheDocument());
-    await user.selectOptions(versions, 'v50 · java');
+    // Keep the origin lookup pending past the change event to exercise asynchronous selection.
+    const pending = gate<void>();
+    const original = origin.scriptOrigin;
+    const lookup = vi.spyOn(origin, 'scriptOrigin').mockImplementationOnce(async (...args) => {
+      await pending.opened;
+      return original(...args);
+    });
+    try {
+      await user.selectOptions(versions, 'v50 · java');
+      expect(lookup).toHaveBeenCalledOnce();
+    } finally {
+      lookup.mockRestore();
+      pending.release();
+    }
 
-    expect(screen.getByRole('textbox', { name: 'Artifact' })).toHaveValue(olderDigest);
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Artifact' })).toHaveValue(olderDigest));
+    expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('java');
     expect(platform.calls.some((call) => call.url.includes('before=51'))).toBe(true);
   });
 
@@ -281,6 +296,7 @@ describe('script nodes', () => {
     } } });
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Script' }), await screen.findByRole('option', { name: 'normalise (typescript)' }));
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Built version' }), await screen.findByRole('option', { name: 'v2 · python' }));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Artifact' })).toHaveValue(digest));
     denied = true;
     const queryKey = resource === 'scripts' ? keys.list(NS_ID) : keys.versions(NS_ID, 'script-1');
     await act(async () => app.queries.invalidateQueries({ queryKey }));
