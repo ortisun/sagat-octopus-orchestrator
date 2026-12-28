@@ -1,0 +1,57 @@
+{
+  "apiVersion": "sagat-octopus-orchestrator.io/v1",
+  "kind": "Workflow",
+  "metadata": {
+    "name": "pagamento-demo",
+    "description": "Compra fictícia de R$ 129,90 na Livraria Aurora. Se o cartão for recusado, a reserva de limite é desfeita."
+  },
+  "entrypoint": "validar-pedido",
+  "triggers": [{ "kind": "manual" }],
+  "inputSchema": {
+    "type": "object",
+    "required": ["pedido", "valorCentavos", "moeda"],
+    "properties": {
+      "pedido": { "type": "string", "minLength": 1 },
+      "valorCentavos": { "type": "integer", "minimum": 1 },
+      "moeda": { "type": "string", "enum": ["BRL"] }
+    }
+  },
+  "nodes": [
+    {
+      "id": "validar-pedido",
+      "type": "activity",
+      "activity": "demo.validar-pedido",
+      "next": "pagamento"
+    },
+    {
+      "id": "pagamento",
+      "type": "saga",
+      "begin": "reservar-limite",
+      "next": "emitir-recibo",
+      "onCompensationFailure": "manual_review",
+      "cancelPolicy": "compensate_completed"
+    },
+    {
+      "id": "reservar-limite",
+      "type": "activity",
+      "activity": "demo.reservar-limite",
+      "compensateWith": "demo.liberar-limite",
+      "idempotencyTemplate": "reserva:${run.id}",
+      "next": "cobrar-cartao"
+    },
+    {
+      "id": "cobrar-cartao",
+      "type": "activity",
+      "activity": "demo.cobrar-cartao",
+      "idempotencyTemplate": "cobranca:${input.pedido}",
+      "highRisk": true,
+      "compensateWith": "demo.estornar",
+      "reconcileWith": "demo.consultar-cobranca"
+    },
+    {
+      "id": "emitir-recibo",
+      "type": "activity",
+      "activity": "demo.emitir-recibo"
+    }
+  ]
+}
