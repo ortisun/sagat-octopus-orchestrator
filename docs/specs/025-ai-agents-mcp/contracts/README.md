@@ -1,12 +1,13 @@
 # Feature 025 contract fragments (draft)
 
-Status: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision
-2026-11-24-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
-and 2026-11-26-124); not started.
+Status: Approved for implementation (Owner decision 2026-11-11-1), subject to the [release roadmap](../../../project/roadmap.md) (Owner decision 2026-12-12-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
+and 2026-11-26-124); contracts in progress.
 
-None of these fragments is canonical or implemented. Task 025-002 merges them into the canonical
-contracts in `contracts/` in the same delivery as the code, with the
-existing lint and compatibility checks (`*.baseline.json`, OpenAPI/proto/IR lint in CI `contracts`).
+The [canonical contracts](../../../../contracts/README.md) include the agent node, model
+turn, management API and worker resolvers. The management operations carry `x-planned`.
+The worker service returns `UNIMPLEMENTED` for both resolvers and offers its previous
+version. The server does not yet accept agent workflows or expose an MCP endpoint.
+Stream events and the MCP server reference remain design fragments.
 
 | Fragment | Merges into | Compatibility rule |
 |---|---|---|

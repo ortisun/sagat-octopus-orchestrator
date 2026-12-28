@@ -182,6 +182,20 @@ impl WorkerService for Proxy {
         }
         response
     }
+    async fn resolve_model_call(
+        &self,
+        _: Request<pb::ResolveSecretsRequest>,
+    ) -> Result<Response<pb::ResolvedModelCall>, Status> {
+        Err(Status::unimplemented("agent resolution is not enabled"))
+    }
+
+    async fn resolve_mcp_call(
+        &self,
+        _: Request<pb::ResolveSecretsRequest>,
+    ) -> Result<Response<pb::ResolvedMcpCall>, Status> {
+        Err(Status::unimplemented("agent resolution is not enabled"))
+    }
+
     async fn resolve_database(
         &self,
         r: Request<pb::ResolveSecretsRequest>,

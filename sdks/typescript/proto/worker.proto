@@ -46,6 +46,10 @@ service WorkerService {
   // as typed literals. SQL, parameters and credential bytes must never be logged or persisted by
   // the executor. The response contains no provider routing, provider token or platform key.
   rpc ResolveDatabase(ResolveSecretsRequest) returns (ResolvedDatabase);
+  // Protocol 1.9. Only the isolated agent runner holding the current lease may resolve a
+  // request. Check authority before and after credential retrieval. Never log these responses.
+  rpc ResolveModelCall(ResolveSecretsRequest) returns (ResolvedModelCall);
+  rpc ResolveMcpCall(ResolveSecretsRequest) returns (ResolvedMcpCall);
   // Added in 1.3 (additive, FR-002-008): payloads too large to travel in a message. The engine never
   // carries them; a step's input holds a small descriptor `{"$blob": {"id", "size", "sha256",
   // "contentType"}}` and the bytes are fetched here. Both calls need the lease of an attempt that is
@@ -437,4 +441,82 @@ message AppendStepLogsResponse {
 // Added in 1.7. Sent only when the accepted minor is at least 7.
 message StepLogPolicy {
   bool enabled = 1;                           // the deployment switch and the namespace's capture are both on
+}
+
+enum AiProviderKind {
+  AI_PROVIDER_UNSPECIFIED = 0; AI_PROVIDER_ANTHROPIC = 1; AI_PROVIDER_OPENAI_COMPATIBLE = 2;
+  AI_PROVIDER_AWS_BEDROCK = 3; AI_PROVIDER_AZURE_OPENAI = 4;
+}
+enum AiTaskKind {
+  AI_TASK_UNSPECIFIED = 0; AI_TASK_MODEL_CALL = 1; AI_TASK_PROBE = 2;
+  AI_TASK_MCP_CALL = 3; AI_TASK_MCP_REFRESH = 4;
+}
+message AiEndpoint {
+  AiProviderKind kind = 1;
+  string base_url = 2;          // https; pinned revision; checked again by the runner's egress guard
+  string region = 3;            // aws-bedrock
+  string api_version = 4;       // azure-openai
+  string deployment = 5;        // azure-openai deployment of model_id
+  bool prompt_caching = 6;
+  // Reserved for azure-entra-client-credentials once Gap 025-001 closes: the Entra authority host
+  // recorded in the revision; the token request goes only there.
+  string entra_authority = 7;
+}
+message AiLimits {
+  uint32 attempt_timeout_ms = 1;     // the runner also stops at lease_expires_at
+  uint64 max_response_bytes = 2;
+  uint32 max_stream_events = 3;
+  uint32 max_output_tokens = 4;
+}
+message ResolvedModelCall {
+  AiTaskKind task = 1;               // MODEL_CALL or PROBE
+  AiEndpoint endpoint = 2;
+  string model_id = 3;
+  string effort = 4;                 // empty = provider default
+  // Canonical rendered request (instructions, messages, tools, output schema), rendered by the
+  // server. Inline up to 256 KiB, otherwise a blob the runner reads under this lease.
+  // A model call requires exactly one nonempty carrier. A probe may omit it.
+  oneof request {
+    string request_json = 5;
+    string request_blob_ref = 6;
+  }
+  bytes request_sha256 = 7;
+  bool native_structured_output = 8;
+  bool stream_tokens = 9;
+  AiLimits limits = 10;
+  repeated ResolvedSecret credentials = 11;   // slot name in ResolvedSecret.name
+  int64 lease_expires_at_epoch_ms = 12;
+  string namespace_id = 13;          // verified scope for the runner's destination policy
+  string tenant_id = 14;             // trusted correlation; never a metric label
+  string provider_name = 15;
+  uint32 provider_revision = 16;
+  uint32 turn = 17;
+}
+message McpEndpoint {
+  string url = 1;
+  string protocol_version = 2;       // "2026-07-28" or "2025-11-25"
+  string auth_mode = 3;              // none | bearer (oauth-client-credentials reserved, Gap 025-001)
+  // Fields 4 to 8 stay empty until the token broker of feature 047 is available.
+  string client_id = 4;
+  string token_endpoint = 5;         // recorded in the server revision; never discovered at call time
+  string resource = 6;               // RFC 8707 resource indicator
+  repeated string scopes = 7;
+  string issuer = 8;                 // recorded issuer; resolution refuses while a refresh reported a mismatch
+}
+message ResolvedMcpCall {
+  AiTaskKind task = 1;               // MCP_CALL or MCP_REFRESH
+  McpEndpoint endpoint = 2;
+  string tool_name = 3;
+  string arguments_json = 4;         // validated by the server against the pinned closed schema
+  bytes expected_description_sha256 = 5;
+  bytes expected_input_schema_sha256 = 6;
+  bytes expected_output_schema_sha256 = 7;   // empty when the snapshot had none
+  string idempotency_key = 8;        // agent:{runId}:{node}:{turn}:{call}; sent in _meta when the server accepts it
+  AiLimits limits = 9;
+  repeated ResolvedSecret credentials = 10;
+  int64 lease_expires_at_epoch_ms = 11;
+  string namespace_id = 12;
+  string tenant_id = 13;
+  string server_name = 14;
+  uint32 server_revision = 15;
 }

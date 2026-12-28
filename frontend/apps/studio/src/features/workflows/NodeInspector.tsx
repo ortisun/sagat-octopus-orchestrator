@@ -174,6 +174,7 @@ export const NodeInspector = forwardRef(function NodeInspector(
   ref: Ref<HTMLHeadingElement>,
 ) {
   const spec = kindOf(node.type);
+  const replacement = spec?.replacement;
   const disabled = readOnly || !available;
   const first = doc.entrypoint === node.id;
   return (
@@ -186,10 +187,11 @@ export const NodeInspector = forwardRef(function NodeInspector(
       ) : (
         <Banner tone="warn">This kind of node ({node.type}) is not one this Studio knows. It is kept as it is and cannot be edited here.</Banner>
       )}
-      {!available && spec && <Banner tone="warn">{spec.runs ? 'This server or graph does not enable this kind of node.' : 'The platform no longer runs this kind of node.'}</Banner>}
+      {!available && spec && <Banner tone="warn">{replacement ? 'The platform no longer runs this kind of node.' :
+        node.type === 'agent' ? 'Agent execution is not available yet.' : 'This server or graph does not enable this kind of node.'}</Banner>}
       {!available && <details><summary>Original values</summary><pre>{JSON.stringify(node, null, 2)}</pre></details>}
-      {!readOnly && spec && !spec.runs && actions.replaceLegacy && <Button onClick={() => actions.replaceLegacy?.(node.type === 'foreach' ? 'forEach' : 'approval')}>
-        {node.type === 'foreach' ? 'Add a For each here' : 'Add an Approval here'}
+      {!readOnly && replacement && actions.replaceLegacy && <Button onClick={() => actions.replaceLegacy?.(replacement)}>
+        {replacement === 'forEach' ? 'Add a For each here' : 'Add an Approval here'}
       </Button>}
       {!readOnly && !available && <Button variant="danger" onClick={() => actions.remove(node.id)}>Delete node</Button>}
 

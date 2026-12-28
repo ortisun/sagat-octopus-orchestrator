@@ -1,4 +1,4 @@
-# Draft OpenAPI fragment for feature 025. Not canonical: Task 025-002 merges it into
+# OpenAPI fragment for feature 025. The canonical operation definitions are in
 # contracts/openapi.yaml (additive under /v1). Every operation reuses
 # the canonical security scheme, X-Trace-Id/X-Request-Id headers, the Error envelope and the shared
 # responses (BadRequest, Unauthorized, Forbidden, NotFound, Conflict, ValidationError,
@@ -219,177 +219,993 @@ paths:
       x-standard-errors: true
 components:
   schemas:
-    ExpectedRevision: {type: object, additionalProperties: false, required: [expectedRevision, requestId], properties: {expectedRevision: {type: integer, minimum: 1}, requestId: {type: string, format: uuid}}}
+    ExpectedRevision:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedRevision
+        - requestId
+      properties:
+        expectedRevision:
+          type: integer
+          minimum: 1
+        requestId:
+          type: string
+          format: uuid
     AiModelEntry:
       type: object
       additionalProperties: false
-      required: [id]
+      required:
+        - id
       properties:
-        id: {type: string, maxLength: 128, examples: [claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5]}
-        alias: {type: string, pattern: '^[a-z][a-z0-9-]{1,31}$'}
-        maxOutputTokens: {type: integer, minimum: 1, maximum: 262144}
-        contextTokens: {type: integer, minimum: 1}
-        capabilities: {type: object, additionalProperties: false, properties: {nativeStructuredOutput: {type: boolean}, parallelToolCalls: {type: boolean}, streaming: {type: boolean}, effort: {type: boolean}}}
+        id:
+          type: string
+          maxLength: 128
+          examples:
+            - claude-opus-5-5
+            - claude-sonnet-5-5
+            - claude-haiku-5-5
+        alias:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{1,31}$
+        maxOutputTokens:
+          type: integer
+          minimum: 1
+          maximum: 262144
+        contextTokens:
+          type: integer
+          minimum: 1
+        capabilities:
+          type: object
+          additionalProperties: false
+          properties:
+            nativeStructuredOutput:
+              type: boolean
+            parallelToolCalls:
+              type: boolean
+            streaming:
+              type: boolean
+            effort:
+              type: boolean
         prices:
           type: object
           additionalProperties: false
-          required: [currency, inputPerMTokMicros, outputPerMTokMicros]
-          description: Declared by the operator; used only to estimate cost. Decimal strings in millionths of the currency unit per million tokens.
+          required:
+            - currency
+            - inputPerMTokMicros
+            - outputPerMTokMicros
+          description: >-
+            Declared by the operator; used only to estimate cost. Decimal strings in millionths of the currency
+            unit per million tokens.
           properties:
-            currency: {type: string, pattern: '^[A-Z]{3}$'}
-            inputPerMTokMicros: {type: string, pattern: '^[0-9]{1,15}$'}
-            outputPerMTokMicros: {type: string, pattern: '^[0-9]{1,15}$'}
-            cacheReadPerMTokMicros: {type: string, pattern: '^[0-9]{1,15}$'}
-            cacheWritePerMTokMicros: {type: string, pattern: '^[0-9]{1,15}$'}
+            currency:
+              type: string
+              pattern: ^[A-Z]{3}$
+            inputPerMTokMicros:
+              type: string
+              pattern: ^[0-9]{1,15}$
+            outputPerMTokMicros:
+              type: string
+              pattern: ^[0-9]{1,15}$
+            cacheReadPerMTokMicros:
+              type: string
+              pattern: ^[0-9]{1,15}$
+            cacheWritePerMTokMicros:
+              type: string
+              pattern: ^[0-9]{1,15}$
     PutAiProviderRequest:
       type: object
       additionalProperties: false
-      required: [expectedRevision, requestId, kind, settings, credential, models, maxPromptClassification]
+      required:
+        - expectedRevision
+        - requestId
+        - kind
+        - settings
+        - credential
+        - models
+        - maxPromptClassification
       properties:
-        expectedRevision: {type: integer, minimum: 0}
-        requestId: {type: string, format: uuid}
-        status: {enum: [ACTIVE, PAUSED], default: ACTIVE}
-        kind: {enum: [anthropic, openai-compatible, aws-bedrock, azure-openai]}
+        expectedRevision:
+          type: integer
+          minimum: 0
+        requestId:
+          type: string
+          format: uuid
+        status:
+          enum:
+            - ACTIVE
+            - PAUSED
+          default: ACTIVE
+        kind:
+          enum:
+            - anthropic
+            - openai-compatible
+            - aws-bedrock
+            - azure-openai
         settings:
           type: object
           additionalProperties: false
-          description: Closed per kind. baseUrl must be https, without userinfo or query, and allowed by deployment and namespace egress policy.
+          description: >-
+            Closed per kind. baseUrl must be https, without userinfo or query, and allowed by deployment and
+            namespace egress policy.
           properties:
-            baseUrl: {type: string, format: uri, maxLength: 512}
-            region: {type: string, pattern: '^[a-z]{2}(-[a-z]+)+-[0-9]$'}
-            apiVersion: {type: string, maxLength: 32}
-            deployments: {type: object, maxProperties: 64, additionalProperties: {type: string, maxLength: 128}, description: azure-openai model id -> deployment name}
-            promptCaching: {type: boolean, description: Default true for anthropic, otherwise false.}
+            baseUrl:
+              type: string
+              format: uri
+              maxLength: 512
+              pattern: ^https://(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:.]+\])(?::[0-9]{1,5})?(?:/[^\\?#\s]*)?$
+            region:
+              type: string
+              pattern: ^[a-z]{2}(-[a-z]+)+-[0-9]$
+            apiVersion:
+              type: string
+              maxLength: 32
+            deployments:
+              type: object
+              maxProperties: 64
+              additionalProperties:
+                type: string
+                maxLength: 128
+              description: azure-openai model id -> deployment name
+            promptCaching:
+              type: boolean
+              description: Default true for anthropic, otherwise false.
         credential:
           type: object
           additionalProperties: false
-          required: [mode, secrets]
+          required:
+            - mode
+            - secrets
           properties:
-            mode: {enum: [api-key, bearer, aws-access-key, azure-entra-client-credentials], description: 'api-key and bearer deliver a static API key or bearer token (aws-bedrock uses bearer with an Amazon Bedrock API key). aws-access-key (a signing key) and azure-entra-client-credentials (a client secret) are refused with 422 AI_CREDENTIAL_MODE_UNAVAILABLE until design 047''s broker issues access tokens (Gap 025-001).'}
-            secrets: {type: object, maxProperties: 4, additionalProperties: {type: string, pattern: '^[a-z][a-z0-9._-]{0,63}$'}, description: Slot name -> logical secret name (OpenBao-backed, feature 017). Never a value.}
-            entraAuthority: {type: string, format: uri, maxLength: 256, description: 'HTTPS Entra authority host, required for azure-entra-client-credentials once that mode is enabled; confirmed by the saving administrator, never discovered; the only host a token request goes to.'}
-        models: {type: array, minItems: 1, maxItems: 64, items: {$ref: '#/components/schemas/AiModelEntry'}}
-        maxPromptClassification: {enum: [public, internal, pii]}
-        limits: {type: object, additionalProperties: false, properties: {maxConcurrentCalls: {type: integer, minimum: 1, maximum: 256}, attemptTimeoutMs: {type: integer, minimum: 1000, maximum: 900000}}}
+            mode:
+              enum:
+                - api-key
+                - bearer
+                - aws-access-key
+                - azure-entra-client-credentials
+              description: >-
+                api-key and bearer deliver a static API key or bearer token (aws-bedrock uses bearer with an
+                Amazon Bedrock API key). aws-access-key (a signing key) and azure-entra-client-credentials (a
+                client secret) are refused with 422 AI_CREDENTIAL_MODE_UNAVAILABLE until design 047's broker
+                issues access tokens (Gap 025-001).
+            secrets:
+              type: object
+              maxProperties: 4
+              additionalProperties:
+                type: string
+                pattern: ^[a-z][a-z0-9._-]{0,63}$
+              description: Slot name -> logical secret name (OpenBao-backed, feature 017). Never a value.
+            entraAuthority:
+              type: string
+              format: uri
+              maxLength: 256
+              description: >-
+                HTTPS Entra authority host, required for azure-entra-client-credentials once that mode is enabled;
+                confirmed by the saving administrator, never discovered; the only host a token request goes to.
+              pattern: ^https://(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:.]+\])(?::[0-9]{1,5})?(?:/[^\\?#\s]*)?$
+        models:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/AiModelEntry'
+        maxPromptClassification:
+          enum:
+            - public
+            - internal
+            - pii
+        limits:
+          type: object
+          additionalProperties: false
+          properties:
+            maxConcurrentCalls:
+              type: integer
+              minimum: 1
+              maximum: 256
+            attemptTimeoutMs:
+              type: integer
+              minimum: 1000
+              maximum: 900000
     AiProvider:
       type: object
-      required: [name, revision, status, kind, models, maxPromptClassification]
+      required:
+        - name
+        - revision
+        - status
+        - kind
+        - models
+        - maxPromptClassification
       properties:
-        name: {type: string}
-        revision: {type: integer}
-        status: {enum: [ACTIVE, PAUSED, DELETED]}
-        kind: {type: string}
-        settings: {type: object}
-        credential: {type: object, description: Mode and logical secret names only.}
-        models: {type: array, items: {$ref: '#/components/schemas/AiModelEntry'}}
-        maxPromptClassification: {type: string}
-        lastProbe: {type: object, properties: {runId: {type: string, format: uuid}, revision: {type: integer}, outcome: {type: string}, at: {type: string, format: date-time}}}
-    AiProviderList: {type: object, properties: {items: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/AiProvider'}}}}
+        name:
+          type: string
+        revision:
+          type: integer
+        status:
+          enum:
+            - ACTIVE
+            - PAUSED
+            - DELETED
+        kind:
+          type: string
+        settings:
+          $ref: '#/components/schemas/PutAiProviderRequest/properties/settings'
+        credential:
+          $ref: '#/components/schemas/PutAiProviderRequest/properties/credential'
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiModelEntry'
+        maxPromptClassification:
+          type: string
+        lastProbe:
+          type: object
+          properties:
+            runId:
+              type: string
+              format: uuid
+            revision:
+              type: integer
+            outcome:
+              type: string
+            at:
+              type: string
+              format: date-time
+      additionalProperties: false
+    AiProviderList:
+      type: object
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/AiProvider'
     PutMcpServerRequest:
       type: object
       additionalProperties: false
-      required: [expectedRevision, requestId, url, auth, maxArgumentClassification]
+      required:
+        - expectedRevision
+        - requestId
+        - url
+        - auth
+        - maxArgumentClassification
       properties:
-        expectedRevision: {type: integer, minimum: 0}
-        requestId: {type: string, format: uuid}
-        status: {enum: [ACTIVE, PAUSED]}
-        url: {type: string, format: uri, maxLength: 512}
-        maxArgumentClassification: {enum: [public, internal, pii], description: 'Most sensitive level the model may send to this server as tool arguments; no default. Publication refuses an mcp tool whose agent transcript level is above it.'}
-        protocolPreference: {enum: ['2026-07-28', '2025-11-25'], default: '2026-07-28'}
+        expectedRevision:
+          type: integer
+          minimum: 0
+        requestId:
+          type: string
+          format: uuid
+        status:
+          enum:
+            - ACTIVE
+            - PAUSED
+        url:
+          type: string
+          format: uri
+          maxLength: 512
+          pattern: ^https://(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:.]+\])(?::[0-9]{1,5})?(?:/[^\\?#\s]*)?$
+        maxArgumentClassification:
+          enum:
+            - public
+            - internal
+            - pii
+          description: >-
+            Most sensitive level the model may send to this server as tool arguments; no default. Publication
+            refuses an mcp tool whose agent transcript level is above it.
+        protocolPreference:
+          enum:
+            - '2026-07-28'
+            - '2025-11-25'
+          default: '2026-07-28'
         auth:
           type: object
           additionalProperties: false
-          required: [mode]
+          required:
+            - mode
           properties:
-            mode: {enum: [none, bearer, oauth-client-credentials], description: 'oauth-client-credentials is refused (MCP_AUTH_MODE_UNAVAILABLE) until Gap 025-001 closes.'}
-            secrets: {type: object, maxProperties: 2, additionalProperties: {type: string, pattern: '^[a-z][a-z0-9._-]{0,63}$'}}
-            clientId: {type: string, maxLength: 256}
-            issuer: {type: string, format: uri, maxLength: 512, description: 'Required for oauth-client-credentials. Recorded and confirmed by the saving ai:manage holder (a refresh shows the discovered value); never replaced by discovery.'}
-            tokenEndpoint: {type: string, format: uri, maxLength: 512, description: 'Required for oauth-client-credentials, HTTPS. The client secret is sent only here; a server advertising another endpoint is refused (AI_MCP_AUTH, audit mcp.oauth_metadata_changed).'}
-            resource: {type: string, format: uri, maxLength: 512, description: RFC 8707 resource indicator; defaults to the server's canonical URI.}
-            scopes: {type: array, maxItems: 16, items: {type: string, maxLength: 128}}
-        limits: {type: object, additionalProperties: false, properties: {callTimeoutMs: {type: integer, minimum: 1000, maximum: 300000}, maxResultBytes: {type: integer, minimum: 1024, maximum: 4194304}}}
-    McpServer: {type: object, properties: {name: {type: string}, revision: {type: integer}, status: {type: string}, url: {type: string}, maxArgumentClassification: {type: string}, auth: {type: object, description: 'Mode, client id, issuer, token endpoint, resource, scopes and logical secret names; never a value.'}, currentSnapshotId: {type: [string, 'null'], format: uuid}, oauthMetadataMismatch: {type: boolean, description: 'True when the latest refresh discovered an issuer or token endpoint other than the recorded ones; calls are refused until the revision is updated.'}}}
-    McpServerList: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/McpServer'}}}}
+            mode:
+              enum:
+                - none
+                - bearer
+                - oauth-client-credentials
+              description: oauth-client-credentials is refused (MCP_AUTH_MODE_UNAVAILABLE) until Gap 025-001 closes.
+            secrets:
+              type: object
+              maxProperties: 2
+              additionalProperties:
+                type: string
+                pattern: ^[a-z][a-z0-9._-]{0,63}$
+            clientId:
+              type: string
+              maxLength: 256
+            issuer:
+              type: string
+              format: uri
+              maxLength: 512
+              description: >-
+                Required for oauth-client-credentials. Recorded and confirmed by the saving ai:manage holder (a
+                refresh shows the discovered value); never replaced by discovery.
+              pattern: ^https://(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:.]+\])(?::[0-9]{1,5})?(?:/[^\\?#\s]*)?$
+            tokenEndpoint:
+              type: string
+              format: uri
+              maxLength: 512
+              description: >-
+                Required for oauth-client-credentials, HTTPS. The client secret is sent only here; a server
+                advertising another endpoint is refused (AI_MCP_AUTH, audit mcp.oauth_metadata_changed).
+              pattern: ^https://(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:.]+\])(?::[0-9]{1,5})?(?:/[^\\?#\s]*)?$
+            resource:
+              type: string
+              format: uri
+              maxLength: 512
+              description: RFC 8707 resource indicator; defaults to the server's canonical URI.
+            scopes:
+              type: array
+              maxItems: 16
+              items:
+                type: string
+                maxLength: 128
+        limits:
+          type: object
+          additionalProperties: false
+          properties:
+            callTimeoutMs:
+              type: integer
+              minimum: 1000
+              maximum: 300000
+            maxResultBytes:
+              type: integer
+              minimum: 1024
+              maximum: 4194304
+    McpServer:
+      type: object
+      properties:
+        name:
+          type: string
+        revision:
+          type: integer
+        status:
+          type: string
+        url:
+          $ref: '#/components/schemas/PutMcpServerRequest/properties/url'
+        maxArgumentClassification:
+          type: string
+        auth:
+          $ref: '#/components/schemas/PutMcpServerRequest/properties/auth'
+        currentSnapshotId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        oauthMetadataMismatch:
+          type: boolean
+          description: >-
+            True when the latest refresh discovered an issuer or token endpoint other than the recorded ones;
+            calls are refused until the revision is updated.
+      additionalProperties: false
+    McpServerList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpServer'
     McpToolSnapshot:
       type: object
       properties:
-        snapshotId: {type: string, format: uuid}
-        protocolVersion: {type: string}
-        discoveredIssuer: {type: [string, 'null']}
-        discoveredTokenEndpoint: {type: [string, 'null']}
-        createdAt: {type: string, format: date-time}
-        tools: {type: array, maxItems: 1024, items: {type: object, properties: {name: {type: string}, title: {type: string}, description: {type: string}, inputSchema: {type: object}, descriptionSha256: {type: string}, inputSchemaSha256: {type: string}, outputSchemaSha256: {type: [string, 'null']}, closedInput: {type: boolean, description: False when the schema is outside the closed vocabulary; such a tool cannot be allowed in an agent.}}}}
+        snapshotId:
+          type: string
+          format: uuid
+        protocolVersion:
+          type: string
+        discoveredIssuer:
+          type:
+            - string
+            - 'null'
+        discoveredTokenEndpoint:
+          type:
+            - string
+            - 'null'
+        createdAt:
+          type: string
+          format: date-time
+        tools:
+          type: array
+          maxItems: 1024
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              title:
+                type: string
+              description:
+                type: string
+              inputSchema:
+                type: object
+              descriptionSha256:
+                type: string
+              inputSchemaSha256:
+                type: string
+              outputSchemaSha256:
+                type:
+                  - string
+                  - 'null'
+              closedInput:
+                type: boolean
+                description: >-
+                  False when the schema is outside the closed vocabulary; such a tool cannot be allowed in an
+                  agent.
     PutMcpExposureRequest:
       type: object
       additionalProperties: false
-      required: [expectedRevision, requestId, target, description, resultProjection, resultSchema, maxResultClassification, disclosure]
+      required:
+        - expectedRevision
+        - requestId
+        - target
+        - description
+        - resultProjection
+        - resultSchema
+        - maxResultClassification
+        - disclosure
       properties:
-        expectedRevision: {type: integer, minimum: 0}
-        requestId: {type: string, format: uuid}
-        status: {enum: [ENABLED, DISABLED]}
+        expectedRevision:
+          type: integer
+          minimum: 0
+        requestId:
+          type: string
+          format: uuid
+        status:
+          enum:
+            - ENABLED
+            - DISABLED
         target:
           type: object
           additionalProperties: false
-          required: [kind, ref]
+          required:
+            - kind
+            - ref
           properties:
-            kind: {enum: [WORKFLOW, SCRIPT, OPERATION]}
-            ref: {type: string, maxLength: 128}
-            versionPolicy: {enum: [ACTIVE, PINNED], default: ACTIVE}
-            version: {type: integer, minimum: 1}
-        title: {type: string, maxLength: 128}
-        description: {type: string, minLength: 1, maxLength: 4096}
-        resultProjection: {type: string, maxLength: 1024, description: Bounded expression over the run result (`result`).}
-        resultSchema: {type: object, description: Closed bounded schema (agent-node.schema.json agentClosedSchema), max 256 KiB serialized result.}
-        maxResultClassification: {enum: [public, internal, pii]}
-        disclosure: {const: declared-mcp-result-v1}
-        waitMs: {type: integer, minimum: 0, maximum: 30000, default: 10000}
-        maxDailyTokens: {type: integer, minimum: 1, description: 'Optional per-UTC-day token budget of every run this exposure admits and of its descendants, charged beside the namespace budget; at most the namespace daily token limit.'}
-    McpExposure: {type: object, properties: {exposureId: {type: string, format: uuid}, toolName: {type: string}, revision: {type: integer}, status: {type: string}, target: {type: object}, inputSchema: {type: object, description: Derived from the target's inputSchema.}, resultSchema: {type: object}, maxResultClassification: {type: string}, maxDailyTokens: {type: [integer, 'null']}}}
-    McpExposureList: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/McpExposure'}}}}
+            kind:
+              enum:
+                - WORKFLOW
+                - SCRIPT
+                - OPERATION
+            ref:
+              type: string
+              maxLength: 128
+            versionPolicy:
+              enum:
+                - ACTIVE
+                - PINNED
+              default: ACTIVE
+            version:
+              type: integer
+              minimum: 1
+        title:
+          type: string
+          maxLength: 128
+        description:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        resultProjection:
+          type: string
+          maxLength: 1024
+          description: Bounded expression over the run result (`result`).
+        resultSchema:
+          type: object
+          description: Closed bounded schema (agent-node.schema.json agentClosedSchema), max 256 KiB serialized result.
+        maxResultClassification:
+          enum:
+            - public
+            - internal
+            - pii
+        disclosure:
+          const: declared-mcp-result-v1
+        waitMs:
+          type: integer
+          minimum: 0
+          maximum: 30000
+          default: 10000
+        maxDailyTokens:
+          type: integer
+          minimum: 1
+          description: >-
+            Optional per-UTC-day token budget of every run this exposure admits and of its descendants, charged
+            beside the namespace budget; at most the namespace daily token limit.
+    McpExposure:
+      type: object
+      properties:
+        exposureId:
+          type: string
+          format: uuid
+        toolName:
+          type: string
+        revision:
+          type: integer
+        status:
+          type: string
+        target:
+          type: object
+        inputSchema:
+          type: object
+          description: Derived from the target's inputSchema.
+        resultSchema:
+          type: object
+        maxResultClassification:
+          type: string
+        maxDailyTokens:
+          type:
+            - integer
+            - 'null'
+    McpExposureList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpExposure'
     MintMcpTokenRequest:
       type: object
       additionalProperties: false
-      required: [label, exposures, expiresInDays]
+      required:
+        - label
+        - exposures
+        - expiresInDays
       properties:
-        label: {type: string, minLength: 1, maxLength: 64}
-        exposures: {type: array, minItems: 1, maxItems: 64, uniqueItems: true, items: {type: string, pattern: '^[a-zA-Z0-9_-]{1,64}$'}, description: Exposure tool names; resolved to exposure identifiers at mint.}
-        expiresInDays: {type: integer, minimum: 1, maximum: 90}
-    MintedMcpToken: {type: object, required: [tokenId, token, expiresAt], properties: {tokenId: {type: string, format: uuid}, token: {type: string, description: Shown once. Send only in the Authorization header.}, expiresAt: {type: string, format: date-time}}}
-    McpTokenMetadata: {type: object, required: [tokenId, expiresAt, replayed], properties: {tokenId: {type: string, format: uuid}, expiresAt: {type: string, format: date-time}, replayed: {const: true}}}
-    McpTokenList: {type: object, properties: {items: {type: array, items: {type: object, properties: {tokenId: {type: string}, label: {type: string}, minter: {type: string}, exposures: {type: array, items: {type: object, properties: {exposureId: {type: string, format: uuid}, toolName: {type: [string, 'null'], description: Null when that exposure was deleted.}}}}, expiresAt: {type: string}, revokedAt: {type: [string, 'null']}}}}}}
+        label:
+          type: string
+          minLength: 1
+          maxLength: 64
+        exposures:
+          type: array
+          minItems: 1
+          maxItems: 64
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{1,64}$
+          description: Exposure tool names; resolved to exposure identifiers at mint.
+        expiresInDays:
+          type: integer
+          minimum: 1
+          maximum: 90
+    MintedMcpToken:
+      type: object
+      required:
+        - tokenId
+        - token
+        - expiresAt
+      properties:
+        tokenId:
+          type: string
+          format: uuid
+        token:
+          type: string
+          description: Shown once. Send only in the Authorization header.
+        expiresAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    McpTokenMetadata:
+      type: object
+      required:
+        - tokenId
+        - expiresAt
+        - replayed
+      properties:
+        tokenId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        replayed:
+          const: true
+      additionalProperties: false
+    McpTokenList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              tokenId:
+                type: string
+              label:
+                type: string
+              minter:
+                type: string
+              exposures:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    exposureId:
+                      type: string
+                      format: uuid
+                    toolName:
+                      type:
+                        - string
+                        - 'null'
+                      description: Null when that exposure was deleted.
+              expiresAt:
+                type: string
+              revokedAt:
+                type:
+                  - string
+                  - 'null'
     AgentTranscriptPage:
       type: object
-      required: [runId, nodeId, entries]
+      required:
+        - runId
+        - nodeId
+        - entries
       properties:
-        runId: {type: string, format: uuid}
-        nodeId: {type: string}
-        entries: {type: array, items: {type: object, required: [entry, kind, turn], properties: {entry: {type: integer}, kind: {enum: [REQUEST_PREFIX, ASSISTANT, TOOL_RESULTS, REPAIR_FEEDBACK]}, turn: {type: integer}, body: {description: model-turn.schema.json (opaque blocks without bytes)}}}}
-        nextEntry: {type: [integer, 'null']}
+        runId:
+          type: string
+          format: uuid
+        nodeId:
+          type: string
+        entries:
+          type: array
+          items:
+            type: object
+            required:
+              - entry
+              - kind
+              - turn
+              - body
+            properties:
+              entry:
+                type: integer
+              kind:
+                enum:
+                  - REQUEST_PREFIX
+                  - ASSISTANT
+                  - TOOL_RESULTS
+                  - REPAIR_FEEDBACK
+              turn:
+                type: integer
+              body:
+                oneOf:
+                  - $ref: '#/components/schemas/PayloadDisclosureNode'
+                  - $ref: '#/components/schemas/AgentTranscriptBody'
+                  - $ref: '#/components/schemas/AgentTranscriptToolResults'
+                  - $ref: '#/components/schemas/AgentTranscriptFeedback'
+            additionalProperties: false
+            oneOf:
+              - properties:
+                  kind:
+                    const: REQUEST_PREFIX
+                  body:
+                    $ref: '#/components/schemas/PayloadDisclosureNode'
+              - properties:
+                  kind:
+                    const: ASSISTANT
+                  body:
+                    $ref: '#/components/schemas/AgentTranscriptBody'
+              - properties:
+                  kind:
+                    const: TOOL_RESULTS
+                  body:
+                    $ref: '#/components/schemas/AgentTranscriptToolResults'
+              - properties:
+                  kind:
+                    const: REPAIR_FEEDBACK
+                  body:
+                    $ref: '#/components/schemas/AgentTranscriptFeedback'
+        nextEntry:
+          type:
+            - integer
+            - 'null'
     AgentToolCallView:
       type: object
       properties:
-        runId: {type: string, format: uuid}
-        nodeId: {type: string}
-        turn: {type: integer}
-        callIndex: {type: integer}
-        toolName: {type: string}
-        kind: {type: string}
-        effect: {enum: [read, write]}
-        input: {description: Classified disclosure result (feature-016 shape with disclosed and withheld nodes).}
-        decidable: {type: boolean, description: False when any field was withheld from the caller; a decision by that caller is refused with APPROVAL_INPUT_WITHHELD.}
+        runId:
+          type: string
+          format: uuid
+        nodeId:
+          type: string
+        turn:
+          type: integer
+        callIndex:
+          type: integer
+        toolName:
+          type: string
+        kind:
+          type: string
+        effect:
+          enum:
+            - read
+            - write
+        input:
+          $ref: '#/components/schemas/PayloadDisclosureNode'
+        decidable:
+          type: boolean
+          description: >-
+            False when any field was withheld from the caller; a decision by that caller is refused with
+            APPROVAL_INPUT_WITHHELD.
+      additionalProperties: false
     AgentProgress:
       description: >-
         Additive, payload-free field of runtime-graph agent nodes (merged into the existing graph node schema),
-        readable with run:read. It carries no string a model or a provider wrote: tool names are declared names
-        or the fixed marker UNKNOWN_TOOL, the provider's tool-use id is absent, and the reported model appears
-        only as modelSubstituted (Decision 025-016).
+        readable with run:read. It carries no string a model or a provider wrote: tool names are declared names or
+        the fixed marker UNKNOWN_TOOL, the provider's tool-use id is absent, and the reported model appears only
+        as modelSubstituted (Decision 025-016).
       type: object
       properties:
-        status: {enum: [RUNNING, WAITING_TOOLS, SUCCEEDED, FAILED, CANCELLED]}
-        turns: {type: integer}
-        modelSubstituted: {type: boolean, description: True when a turn's provider-reported model differs from the pinned model id and its aliases.}
-        toolCalls: {type: array, maxItems: 256, items: {type: object, properties: {turn: {type: integer}, call: {type: integer}, name: {type: string, pattern: '^[a-zA-Z0-9_-]{1,64}$', description: 'A tool name the node declares, or UNKNOWN_TOOL.'}, kind: {type: [string, 'null']}, status: {type: string}, approvalId: {type: [string, 'null']}}}}
-        usage: {type: object, properties: {inputTokens: {type: integer}, outputTokens: {type: integer}, cacheReadTokens: {type: integer}, cacheWriteTokens: {type: integer}, estimatedCostMicros: {type: [string, 'null']}, currency: {type: [string, 'null']}, reservedInputTokens: {type: integer}, reservedOutputTokens: {type: integer}}}
-        failureCode: {type: [string, 'null']}
-    AuthoringRequest: {type: object, additionalProperties: false, required: [description], properties: {description: {type: string, minLength: 1, maxLength: 8192}, workflowId: {type: string, format: uuid, description: Draft to improve; optional.}}}
+        status:
+          enum:
+            - RUNNING
+            - WAITING_TOOLS
+            - SUCCEEDED
+            - FAILED
+            - CANCELLED
+        turns:
+          type: integer
+        modelSubstituted:
+          type: boolean
+          description: True when a turn's provider-reported model differs from the pinned model id and its aliases.
+        toolCalls:
+          type: array
+          maxItems: 256
+          items:
+            type: object
+            properties:
+              turn:
+                type: integer
+              call:
+                type: integer
+              name:
+                type: string
+                pattern: ^[a-zA-Z0-9_-]{1,64}$
+                description: A tool name the node declares, or UNKNOWN_TOOL.
+              kind:
+                type:
+                  - string
+                  - 'null'
+              status:
+                type: string
+              approvalId:
+                type:
+                  - string
+                  - 'null'
+        usage:
+          type: object
+          properties:
+            inputTokens:
+              type: integer
+            outputTokens:
+              type: integer
+            cacheReadTokens:
+              type: integer
+            cacheWriteTokens:
+              type: integer
+            estimatedCostMicros:
+              type:
+                - string
+                - 'null'
+            currency:
+              type:
+                - string
+                - 'null'
+            reservedInputTokens:
+              type: integer
+            reservedOutputTokens:
+              type: integer
+        failureCode:
+          type:
+            - string
+            - 'null'
+    AuthoringRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - description
+      properties:
+        description:
+          type: string
+          minLength: 1
+          maxLength: 8192
+        workflowId:
+          type: string
+          format: uuid
+          description: Draft to improve; optional.
+    AgentTranscriptBody:
+      type: object
+      additionalProperties: false
+      description: Authorized transcript view. Opaque blocks reveal only provider kind and block type.
+      required:
+        - schemaVersion
+        - turn
+        - stopReason
+        - blocks
+        - usage
+      properties:
+        schemaVersion:
+          const: 1
+        turn:
+          type: integer
+          minimum: 1
+          maximum: 64
+        stopReason:
+          enum:
+            - end_turn
+            - tool_use
+            - max_tokens
+            - refusal
+            - other
+        reportedModel:
+          type: string
+          maxLength: 128
+          description: >-
+            The model the provider reports. Provider-written: transcript content only; the turn row and run-read
+            surfaces keep only model_substituted, true when it differs from the pinned model id and its aliases
+            (Decision 025-016).
+        blocks:
+          type: array
+          maxItems: 512
+          items:
+            oneOf:
+              - type: object
+                additionalProperties: false
+                required:
+                  - type
+                  - text
+                properties:
+                  type:
+                    const: text
+                  text:
+                    type: string
+                    maxLength: 1048576
+              - type: object
+                additionalProperties: false
+                required:
+                  - type
+                  - callIndex
+                  - name
+                  - providerCallId
+                  - input
+                properties:
+                  type:
+                    const: tool_request
+                  callIndex:
+                    type: integer
+                    minimum: 1
+                    maximum: 256
+                  name:
+                    type: string
+                    pattern: ^[a-zA-Z0-9_-]{1,64}$
+                    description: >-
+                      Model-written. Kept as written only in the transcript; an undeclared name is recorded on
+                      every other surface as the fixed marker UNKNOWN_TOOL with the call index (Decision 025-016).
+                  providerCallId:
+                    type: string
+                    maxLength: 128
+                    description: >-
+                      Provider or model-written tool-use id; transcript content only, used by the server to pair
+                      results on the next request, never on a run-read surface, the journal, the stream or spans.
+                  input:
+                    $ref: '#/components/schemas/PayloadDisclosureNode'
+                  inputComplete:
+                    type: boolean
+                    default: true
+              - type: object
+                additionalProperties: false
+                required:
+                  - type
+                  - providerKind
+                  - blockType
+                properties:
+                  type:
+                    const: opaque
+                  providerKind:
+                    enum:
+                      - anthropic
+                      - openai-compatible
+                      - aws-bedrock
+                      - azure-openai
+                  blockType:
+                    type: string
+                    maxLength: 64
+                    description: For example thinking or redacted_thinking.
+        usage:
+          type: object
+          additionalProperties: false
+          required:
+            - known
+          if:
+            properties:
+              known:
+                const: true
+          then:
+            required:
+              - inputTokens
+              - outputTokens
+          properties:
+            known:
+              type: boolean
+              description: False when the provider did not report usage; the reservation is then kept.
+            inputTokens:
+              type: integer
+              minimum: 0
+            outputTokens:
+              type: integer
+              minimum: 0
+            cacheReadTokens:
+              type: integer
+              minimum: 0
+            cacheWriteTokens:
+              type: integer
+              minimum: 0
+        truncated:
+          type: boolean
+          default: false
+    AgentTranscriptToolResults:
+      description: Ordered tool outcomes. Content is projected through the payload disclosure policy.
+      type: object
+      additionalProperties: false
+      required:
+        - turn
+        - results
+      properties:
+        turn:
+          type: integer
+          minimum: 1
+        results:
+          type: array
+          maxItems: 256
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - callIndex
+              - status
+              - content
+            properties:
+              callIndex:
+                type: integer
+                minimum: 1
+              status:
+                enum:
+                  - ok
+                  - error
+                  - refused
+              reason:
+                enum:
+                  - UNKNOWN_TOOL
+                  - INVALID_INPUT
+                  - LIMIT_REACHED
+                  - APPROVAL_REJECTED
+                  - APPROVAL_EXPIRED
+                  - TOOL_FAILED
+                  - MCP_UNSUPPORTED_RESULT
+                  - AI_TOOL_CHANGED
+                  - MCP_TOOL_ERROR
+                description: >-
+                  Fixed, safe reason sent to the model; never a platform, provider or executor message.
+                  INVALID_INPUT and TOOL_FAILED for CHILD_INPUT_INVALID add only the design 043 validator's
+                  value-free rule and field. MCP_TOOL_ERROR is an external server's isError result: its bounded,
+                  secret-scanned text is the content only when the agent's transcript level is pii (Decision
+                  025-008).
+              content:
+                $ref: '#/components/schemas/PayloadDisclosureNode'
+              truncated:
+                type: boolean
+    AgentTranscriptFeedback:
+      type: object
+      additionalProperties: false
+      required:
+        - rule
+        - field
+      properties:
+        rule:
+          type: string
+          maxLength: 128
+        field:
+          type: string
+          maxLength: 1024
+      description: Value-free validator feedback for the next attempt.

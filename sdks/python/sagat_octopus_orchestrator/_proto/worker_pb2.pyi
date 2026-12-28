@@ -66,6 +66,22 @@ class StepLogStopReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     STEP_LOG_STOP_REASON_REMOVED: _ClassVar[StepLogStopReason]
     STEP_LOG_STOP_REASON_CAPTURE_OFF: _ClassVar[StepLogStopReason]
     STEP_LOG_STOP_REASON_SESSION: _ClassVar[StepLogStopReason]
+
+class AiProviderKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    AI_PROVIDER_UNSPECIFIED: _ClassVar[AiProviderKind]
+    AI_PROVIDER_ANTHROPIC: _ClassVar[AiProviderKind]
+    AI_PROVIDER_OPENAI_COMPATIBLE: _ClassVar[AiProviderKind]
+    AI_PROVIDER_AWS_BEDROCK: _ClassVar[AiProviderKind]
+    AI_PROVIDER_AZURE_OPENAI: _ClassVar[AiProviderKind]
+
+class AiTaskKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    AI_TASK_UNSPECIFIED: _ClassVar[AiTaskKind]
+    AI_TASK_MODEL_CALL: _ClassVar[AiTaskKind]
+    AI_TASK_PROBE: _ClassVar[AiTaskKind]
+    AI_TASK_MCP_CALL: _ClassVar[AiTaskKind]
+    AI_TASK_MCP_REFRESH: _ClassVar[AiTaskKind]
 DATABASE_OPERATION_UNSPECIFIED: DatabaseOperationKind
 DATABASE_QUERY: DatabaseOperationKind
 DATABASE_EXECUTE: DatabaseOperationKind
@@ -102,6 +118,16 @@ STEP_LOG_STOP_REASON_AUTHORITY: StepLogStopReason
 STEP_LOG_STOP_REASON_REMOVED: StepLogStopReason
 STEP_LOG_STOP_REASON_CAPTURE_OFF: StepLogStopReason
 STEP_LOG_STOP_REASON_SESSION: StepLogStopReason
+AI_PROVIDER_UNSPECIFIED: AiProviderKind
+AI_PROVIDER_ANTHROPIC: AiProviderKind
+AI_PROVIDER_OPENAI_COMPATIBLE: AiProviderKind
+AI_PROVIDER_AWS_BEDROCK: AiProviderKind
+AI_PROVIDER_AZURE_OPENAI: AiProviderKind
+AI_TASK_UNSPECIFIED: AiTaskKind
+AI_TASK_MODEL_CALL: AiTaskKind
+AI_TASK_PROBE: AiTaskKind
+AI_TASK_MCP_CALL: AiTaskKind
+AI_TASK_MCP_REFRESH: AiTaskKind
 
 class WorkerCapabilities(_message.Message):
     __slots__ = ("languages", "activities", "pools", "max_inflight", "protocol_version")
@@ -799,3 +825,125 @@ class StepLogPolicy(_message.Message):
     ENABLED_FIELD_NUMBER: _ClassVar[int]
     enabled: bool
     def __init__(self, enabled: _Optional[bool] = ...) -> None: ...
+
+class AiEndpoint(_message.Message):
+    __slots__ = ("kind", "base_url", "region", "api_version", "deployment", "prompt_caching", "entra_authority")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    BASE_URL_FIELD_NUMBER: _ClassVar[int]
+    REGION_FIELD_NUMBER: _ClassVar[int]
+    API_VERSION_FIELD_NUMBER: _ClassVar[int]
+    DEPLOYMENT_FIELD_NUMBER: _ClassVar[int]
+    PROMPT_CACHING_FIELD_NUMBER: _ClassVar[int]
+    ENTRA_AUTHORITY_FIELD_NUMBER: _ClassVar[int]
+    kind: AiProviderKind
+    base_url: str
+    region: str
+    api_version: str
+    deployment: str
+    prompt_caching: bool
+    entra_authority: str
+    def __init__(self, kind: _Optional[_Union[AiProviderKind, str]] = ..., base_url: _Optional[str] = ..., region: _Optional[str] = ..., api_version: _Optional[str] = ..., deployment: _Optional[str] = ..., prompt_caching: _Optional[bool] = ..., entra_authority: _Optional[str] = ...) -> None: ...
+
+class AiLimits(_message.Message):
+    __slots__ = ("attempt_timeout_ms", "max_response_bytes", "max_stream_events", "max_output_tokens")
+    ATTEMPT_TIMEOUT_MS_FIELD_NUMBER: _ClassVar[int]
+    MAX_RESPONSE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    MAX_STREAM_EVENTS_FIELD_NUMBER: _ClassVar[int]
+    MAX_OUTPUT_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    attempt_timeout_ms: int
+    max_response_bytes: int
+    max_stream_events: int
+    max_output_tokens: int
+    def __init__(self, attempt_timeout_ms: _Optional[int] = ..., max_response_bytes: _Optional[int] = ..., max_stream_events: _Optional[int] = ..., max_output_tokens: _Optional[int] = ...) -> None: ...
+
+class ResolvedModelCall(_message.Message):
+    __slots__ = ("task", "endpoint", "model_id", "effort", "request_json", "request_blob_ref", "request_sha256", "native_structured_output", "stream_tokens", "limits", "credentials", "lease_expires_at_epoch_ms", "namespace_id", "tenant_id", "provider_name", "provider_revision", "turn")
+    TASK_FIELD_NUMBER: _ClassVar[int]
+    ENDPOINT_FIELD_NUMBER: _ClassVar[int]
+    MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    EFFORT_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_JSON_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_BLOB_REF_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_SHA256_FIELD_NUMBER: _ClassVar[int]
+    NATIVE_STRUCTURED_OUTPUT_FIELD_NUMBER: _ClassVar[int]
+    STREAM_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    LIMITS_FIELD_NUMBER: _ClassVar[int]
+    CREDENTIALS_FIELD_NUMBER: _ClassVar[int]
+    LEASE_EXPIRES_AT_EPOCH_MS_FIELD_NUMBER: _ClassVar[int]
+    NAMESPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    TENANT_ID_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_NAME_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_REVISION_FIELD_NUMBER: _ClassVar[int]
+    TURN_FIELD_NUMBER: _ClassVar[int]
+    task: AiTaskKind
+    endpoint: AiEndpoint
+    model_id: str
+    effort: str
+    request_json: str
+    request_blob_ref: str
+    request_sha256: bytes
+    native_structured_output: bool
+    stream_tokens: bool
+    limits: AiLimits
+    credentials: _containers.RepeatedCompositeFieldContainer[ResolvedSecret]
+    lease_expires_at_epoch_ms: int
+    namespace_id: str
+    tenant_id: str
+    provider_name: str
+    provider_revision: int
+    turn: int
+    def __init__(self, task: _Optional[_Union[AiTaskKind, str]] = ..., endpoint: _Optional[_Union[AiEndpoint, _Mapping]] = ..., model_id: _Optional[str] = ..., effort: _Optional[str] = ..., request_json: _Optional[str] = ..., request_blob_ref: _Optional[str] = ..., request_sha256: _Optional[bytes] = ..., native_structured_output: _Optional[bool] = ..., stream_tokens: _Optional[bool] = ..., limits: _Optional[_Union[AiLimits, _Mapping]] = ..., credentials: _Optional[_Iterable[_Union[ResolvedSecret, _Mapping]]] = ..., lease_expires_at_epoch_ms: _Optional[int] = ..., namespace_id: _Optional[str] = ..., tenant_id: _Optional[str] = ..., provider_name: _Optional[str] = ..., provider_revision: _Optional[int] = ..., turn: _Optional[int] = ...) -> None: ...
+
+class McpEndpoint(_message.Message):
+    __slots__ = ("url", "protocol_version", "auth_mode", "client_id", "token_endpoint", "resource", "scopes", "issuer")
+    URL_FIELD_NUMBER: _ClassVar[int]
+    PROTOCOL_VERSION_FIELD_NUMBER: _ClassVar[int]
+    AUTH_MODE_FIELD_NUMBER: _ClassVar[int]
+    CLIENT_ID_FIELD_NUMBER: _ClassVar[int]
+    TOKEN_ENDPOINT_FIELD_NUMBER: _ClassVar[int]
+    RESOURCE_FIELD_NUMBER: _ClassVar[int]
+    SCOPES_FIELD_NUMBER: _ClassVar[int]
+    ISSUER_FIELD_NUMBER: _ClassVar[int]
+    url: str
+    protocol_version: str
+    auth_mode: str
+    client_id: str
+    token_endpoint: str
+    resource: str
+    scopes: _containers.RepeatedScalarFieldContainer[str]
+    issuer: str
+    def __init__(self, url: _Optional[str] = ..., protocol_version: _Optional[str] = ..., auth_mode: _Optional[str] = ..., client_id: _Optional[str] = ..., token_endpoint: _Optional[str] = ..., resource: _Optional[str] = ..., scopes: _Optional[_Iterable[str]] = ..., issuer: _Optional[str] = ...) -> None: ...
+
+class ResolvedMcpCall(_message.Message):
+    __slots__ = ("task", "endpoint", "tool_name", "arguments_json", "expected_description_sha256", "expected_input_schema_sha256", "expected_output_schema_sha256", "idempotency_key", "limits", "credentials", "lease_expires_at_epoch_ms", "namespace_id", "tenant_id", "server_name", "server_revision")
+    TASK_FIELD_NUMBER: _ClassVar[int]
+    ENDPOINT_FIELD_NUMBER: _ClassVar[int]
+    TOOL_NAME_FIELD_NUMBER: _ClassVar[int]
+    ARGUMENTS_JSON_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_DESCRIPTION_SHA256_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_INPUT_SCHEMA_SHA256_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_OUTPUT_SCHEMA_SHA256_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    LIMITS_FIELD_NUMBER: _ClassVar[int]
+    CREDENTIALS_FIELD_NUMBER: _ClassVar[int]
+    LEASE_EXPIRES_AT_EPOCH_MS_FIELD_NUMBER: _ClassVar[int]
+    NAMESPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    TENANT_ID_FIELD_NUMBER: _ClassVar[int]
+    SERVER_NAME_FIELD_NUMBER: _ClassVar[int]
+    SERVER_REVISION_FIELD_NUMBER: _ClassVar[int]
+    task: AiTaskKind
+    endpoint: McpEndpoint
+    tool_name: str
+    arguments_json: str
+    expected_description_sha256: bytes
+    expected_input_schema_sha256: bytes
+    expected_output_schema_sha256: bytes
+    idempotency_key: str
+    limits: AiLimits
+    credentials: _containers.RepeatedCompositeFieldContainer[ResolvedSecret]
+    lease_expires_at_epoch_ms: int
+    namespace_id: str
+    tenant_id: str
+    server_name: str
+    server_revision: int
+    def __init__(self, task: _Optional[_Union[AiTaskKind, str]] = ..., endpoint: _Optional[_Union[McpEndpoint, _Mapping]] = ..., tool_name: _Optional[str] = ..., arguments_json: _Optional[str] = ..., expected_description_sha256: _Optional[bytes] = ..., expected_input_schema_sha256: _Optional[bytes] = ..., expected_output_schema_sha256: _Optional[bytes] = ..., idempotency_key: _Optional[str] = ..., limits: _Optional[_Union[AiLimits, _Mapping]] = ..., credentials: _Optional[_Iterable[_Union[ResolvedSecret, _Mapping]]] = ..., lease_expires_at_epoch_ms: _Optional[int] = ..., namespace_id: _Optional[str] = ..., tenant_id: _Optional[str] = ..., server_name: _Optional[str] = ..., server_revision: _Optional[int] = ...) -> None: ...

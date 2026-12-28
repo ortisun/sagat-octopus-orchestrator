@@ -62,7 +62,7 @@ fn errors(instance: &Value) -> Vec<String> {
 }
 
 #[test]
-fn only_the_four_output_producers_declare_node_output_schema_carriers() {
+fn only_declared_output_producers_and_agent_tools_have_output_schema_carriers() {
     let definitions = schema()["$defs"].as_object().expect("$defs object");
     let declared = definitions
         .iter()
@@ -78,6 +78,8 @@ fn only_the_four_output_producers_declare_node_output_schema_carriers() {
         declared,
         [
             "activity",
+            "agent",
+            "agentTool",
             "bodyActivity",
             "bodyChild",
             "bodyScript",

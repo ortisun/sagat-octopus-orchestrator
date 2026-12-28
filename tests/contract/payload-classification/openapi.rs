@@ -353,6 +353,8 @@ fn operations_outside_the_approved_additions_and_event_extensions_are_byte_stabl
                 || operation["x-implemented"] == "017"
                 // Feature 018 adds its operations after the T016-007 baseline, the same way.
                 || operation["x-implemented"] == "018"
+                // Agent management operations have their own contract and activation checks.
+                || operation["x-planned"] == "025"
                 // Feature 035 merges its contract before its routes: the catalog-browse operations are planned.
                 || operation["x-planned"] == "035"
                 // Feature 041 merges its contract before its routes, and switches each to implemented as it lands.

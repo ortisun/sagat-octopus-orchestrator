@@ -30,7 +30,7 @@ not automated**. All six packages use the MIT license: see `docs/runbooks/sdk-pa
 - [`SPEC.md`](SPEC.md) — the normative behaviour: configuration and credentials, the canonical errors, the client, trace
   and idempotency, retries (only when safe), the worker host (negotiation, the poll loop, heartbeat, cancellation,
   reporting, compensation and reconciliation, secrets, lifecycle), the builders, serialization, versioning, safety.
-- [`error-catalog.json`](error-catalog.json) — the 44 canonical errors with their HTTP and gRPC mapping, whether they may
+- [`error-catalog.json`](error-catalog.json) — the canonical errors with their HTTP and gRPC mapping, whether they may
   be repeated and what to do about each. Each SDK embeds a copy and a test fails when it is behind.
 - `contracts/worker.proto` — the worker protocol. Each SDK copies it with a script and a
   test fails when its copy is behind.

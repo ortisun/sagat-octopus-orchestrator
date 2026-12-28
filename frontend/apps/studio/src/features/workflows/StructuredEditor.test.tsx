@@ -2,6 +2,18 @@ import { screen, within, waitFor } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { mountEditor, sampleIr, putsOf } from '../../../test/workflowsHarness';
 import type { IrDocument, IrNode } from '../../model/ir';
+import { paletteKinds } from '../../model/registry';
+
+it('recognizes agent documents without offering execution or a legacy replacement', async () => {
+  const { inspector } = await open([{
+    type: 'agent', id: 'review', model: { provider: 'example', id: 'model' },
+    instructions: 'Read the request.', prompt: 'Summarize it.',
+  }], {}, true);
+  expect(inspector.getByText('Agent execution is not available yet.')).toBeVisible();
+  expect(inspector.getByRole('textbox', { name: 'Id' })).toBeDisabled();
+  expect(inspector.queryByRole('button', { name: /Add .* here/ })).toBeNull();
+  expect(paletteKinds('root', true).map(kind => kind.type)).not.toContain('agent');
+});
 
 async function open(nodes: IrNode[], extra = {}, enabled = false) {
   const ir = { ...sampleIr(), nodes, entrypoint: nodes[0]!.id, ...extra };

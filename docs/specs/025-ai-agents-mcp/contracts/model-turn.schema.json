@@ -30,7 +30,7 @@
            "properties": {"type": {"const": "opaque"},
                           "providerKind": {"enum": ["anthropic", "openai-compatible", "aws-bedrock", "azure-openai"]},
                           "blockType": {"type": "string", "maxLength": 64, "description": "For example thinking or redacted_thinking."},
-                          "bytesBase64": {"type": "string", "contentEncoding": "base64", "maxLength": 1398104, "description": "Exact provider block bytes, replayed unchanged to the same provider kind within the same agent step; never interpreted, streamed or shown outside the transcript endpoint."}}}
+                          "bytesBase64": {"type": "string", "contentEncoding": "base64", "maxLength": 1398104, "description": "Exact provider block bytes, replayed unchanged to the same provider kind within the same agent step; never interpreted, streamed or included in a transcript response."}}}
         ]
       }
     },
@@ -38,6 +38,8 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["known"],
+      "if": {"properties": {"known": {"const": true}}},
+      "then": {"required": ["inputTokens", "outputTokens"]},
       "properties": {
         "known": {"type": "boolean", "description": "False when the provider did not report usage; the reservation is then kept."},
         "inputTokens": {"type": "integer", "minimum": 0},

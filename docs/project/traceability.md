@@ -8,6 +8,16 @@ summary: "For each feature: its requirements, the tests that prove them, and wha
 
 # Traceability
 
+## AI agents and MCP (025)
+
+| Requirement | Contract evidence | Remaining work |
+|---|---|---|
+| Requirement 025-006, Requirement 025-043 | [Agent and lease contracts](../../tests/contract/ai-agents-mcp/main.rs) and [management operations](../../tests/contract/ai-agents-mcp/rest.rs) | Publication, runtime, authorization and MCP transport remain disabled. |
+| Requirement 025-042 | [Failure vocabulary and remediation](../../tests/contract/ai-agents-mcp/errors.rs) and [SDK catalog](../../sdks/error-catalog.json) | Classify provider and tool failures at execution. |
+| Requirement 025-024 | [Dependency checks](../../scripts/tests/test_check_architecture.py) restrict the adapter and transport packages and exclude container engines. | Verify isolation and quotas with the deployed runner. |
+
+The [delivery plan](../specs/025-ai-agents-mcp/plan.md) lists the activation and failure tests.
+
 > Base record to update per PR. Features 001–012 have implementations and evidence tables below. The status rows and requirement evidence distinguish delivered scope from remaining product, decision and validation gaps. In particular, native Go and Java sandbox runners are proven on Linux AMD64 and ARM64, while arbitrary TypeScript/Python dependencies remain unsupported; feature 006 is distributed through GitHub Releases (the 0.2.0 assets and provenance were verified on 2026-10-26); protocol 1.4 task streaming is implemented and passes five-language conformance, with its comparative performance report recorded (MIT was selected on 2026-10-11; reproducible packages and five clean-consumer smoke tests passed); feature 008 has no exemplars, pager integrations or OTLP protobuf/gRPC exporter, and its Operations menu is implemented and validated by Task 008-036; feature 010 has exact per-activity concurrency admission but no generic pool/queue quota, demonstrated 5 000 transitions/s result or partitioned journal. The full product/KEDA validation passed in a disposable one-node kind/Cilium cluster on 2026-10-12; node drain, cross-node rescheduling and multi-zone recovery remain unproven.
 
 | Feature | Requirements | User stories | Planned tests | Status |
