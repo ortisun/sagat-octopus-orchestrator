@@ -7,9 +7,8 @@ date: 2026-10-27
 
 # Data model — feature 025
 
-Status: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision
-2026-11-24-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
-and 2026-11-26-124); not started. Nothing below exists yet. Revised 2026-11-26 against `develop` at
+Status: Approved for implementation (Owner decision 2026-11-11-1), subject to the [release roadmap](../../project/roadmap.md) (Owner decision 2026-12-12-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
+and 2026-11-26-124); contracts in progress. Nothing below exists yet. Revised 2026-11-26 against `develop` at
 `3f22b612`.
 
 Every table is tenant-keyed: the primary key starts with `tenant_id`, every foreign key is composite
@@ -187,6 +186,13 @@ maintenance pass, not by a trigger on the shared row (Decision 025-010).
   run, no usage-lease charge); a reset point inside an open loop is not offered (Decision 1635).
 
 ## 6. Canonical transcript representation
+
+The [transcript API](../../../contracts/openapi.yaml) projects each kind separately.
+`ASSISTANT` omits provider request identifiers and the bytes of opaque blocks.
+Tool arguments and `TOOL_RESULTS` content use the classified disclosure tree.
+`REQUEST_PREFIX` uses that same tree for the assembled context. `REPAIR_FEEDBACK`
+exposes only the validator rule and field. The server must still authorize and
+audit each read before it returns any entry (Requirement 025-022).
 
 A transcript entry body is canonical JSON validated by `contracts/model-turn.schema.json`: blocks
 of type `text`, `tool_request` (`callIndex`, `name`, `providerCallId`, `input`), `tool_result`

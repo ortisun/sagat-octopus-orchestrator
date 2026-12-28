@@ -2,6 +2,7 @@
 
 - `openapi.yaml`: REST endpoints of the control plane and runs.
 - `worker.proto`: gRPC for worker registration, leases, heartbeat, complete/fail.
+- `model-turn.schema.json` describes the planned version 1 model result. The agent node and worker resolvers are contract definitions only. See [feature 025](../docs/specs/025-ai-agents-mcp/contracts/README.md) for the activation sequence.
 - `events.asyncapi.yaml`: NATS event envelopes and integrations.
 - `workflow.schema.json`: declarative IR validated by JSON Schema 2020-12.
 - `schema.sql`: **illustrative SQL model** to guide reviewed migrations; do not use as a production migration without reviewing composite foreign keys/tenant isolation, indexes, partitioning and policies.

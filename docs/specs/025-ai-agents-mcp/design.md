@@ -9,9 +9,8 @@ summary: "How feature 025 is built, implementation plan — 025 AI agents and MC
 
 # Implementation plan — 025 AI agents and MCP
 
-Status: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision
-2026-11-24-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
-and 2026-11-26-124); not started. Revised 2026-11-26 against `develop` at `3f22b612` after an
+Status: Approved for implementation (Owner decision 2026-11-11-1), subject to the [release roadmap](../../project/roadmap.md) (Owner decision 2026-12-12-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
+and 2026-11-26-124); contracts in progress. Revised 2026-11-26 against `develop` at `3f22b612` after an
 independent audit, and on 2026-11-27 after the security review of that date (Decision 025-016).
 
 ## Summary

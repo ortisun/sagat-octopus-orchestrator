@@ -65,6 +65,11 @@ ICEBERG_TEST_ONLY_PACKAGES = {"sagat-tests"}
 # (`bollard`, through the crate that wraps it), and the lake runner asks it for an attempt over a socket instead.
 LAKE_RUNNER_PACKAGES = {"sagat-database-runner", "sagat-infra-lake"}
 CONTAINER_ENGINE_CRATES = {"bollard", "sagat-infra-sandbox"}
+AGENT_PACKAGES = {"sagat-agent-runner", "sagat-infra-ai"}
+ADAPTER_CALLERS = {
+    "sagat-infra-ai": {"sagat-agent-runner", "sagat-tests"},
+    "sagat-api-mcp": {"sagat-control-plane", "sagat-tests"},
+}
 
 # Crates that are application services (they orchestrate ports) rather than adapters or utilities.
 APPLICATION_CRATES = {"scheduler", "saga"}
@@ -938,7 +943,17 @@ def main(argv):
                     f"(the independent reader lives in the tests package; writes use the Python lake runtime, ADR-0071)"
                 )
 
-    # What the lake runner links, directly or through any crate it links: the way in is named, so the edge to cut can be seen. Normal and
+    # An adapter has exactly one host. A helper crate may not pass it on to a second process.
+    for p in pkgs.values():
+        for adapter in sorted(ADAPTER_CALLERS.keys() & {d["name"] for d in p["dependencies"]}):
+            allowed = ADAPTER_CALLERS[adapter]
+            if p["name"] not in allowed:
+                errors.append(
+                    f"'{p['name']}' must not depend on '{adapter}': only {', '.join(sorted(allowed))} "
+                    "may use it (architecture decisions 0059 and 0060)"
+                )
+
+    # What a runner links, directly or through any crate it links: the way in is named, so the edge to cut can be seen. Normal and
     # build dependencies count (they end up in what ships or in how it is built); a dev dependency does not (nothing that ships links it).
     build_deps = {
         p["name"]: sorted({d["name"] for d in p["dependencies"] if d.get("kind") == "build"})
@@ -950,7 +965,7 @@ def main(argv):
                 f"'{missing}' is named by ADR-0079 and the workspace has no such package: the rule would check nothing "
                 f"(rename it in LAKE_RUNNER_PACKAGES with the package)"
             )
-    for holder in sorted(LAKE_RUNNER_PACKAGES & graph.keys()):
+    for holder in sorted((LAKE_RUNNER_PACKAGES | AGENT_PACKAGES) & graph.keys()):
         seen = {holder: [holder]}
         queue = [holder]
         while queue:
@@ -961,9 +976,13 @@ def main(argv):
                     if dep in graph:
                         queue.append(dep)
         for engine in sorted(CONTAINER_ENGINE_CRATES & seen.keys()):
+            reason = (
+                "the agent runner holds no container-engine access (architecture decision 0059)"
+                if holder in AGENT_PACKAGES else
+                "the lake runner holds no container-engine access, it asks the sandbox runner for an attempt (ADR-0079, rule 2)"
+            )
             errors.append(
-                f"'{holder}' must not reach '{engine}' ({' -> '.join(seen[engine])}): the lake runner holds no container-engine access, "
-                f"it asks the sandbox runner for an attempt (ADR-0079, rule 2)"
+                f"'{holder}' must not reach '{engine}' ({' -> '.join(seen[engine])}): {reason}"
             )
 
     for name, deps in graph.items():

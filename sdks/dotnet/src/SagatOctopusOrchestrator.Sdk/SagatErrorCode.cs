@@ -137,6 +137,94 @@ public enum SagatErrorCode
 
     /// <summary>Whether the write happened is unknown.</summary>
     OutcomeUnknown,
+
+    /// <summary>Check turn, token and cost limits before starting another run.</summary>
+    AiBudgetExhausted,
+
+    /// <summary>Check the agent deadline and the time spent waiting for approvals.</summary>
+    AiDeadlineExceeded,
+
+    /// <summary>Check the output schema and the permitted repair turns.</summary>
+    AiOutputInvalid,
+
+    /// <summary>Shorten the requested answer or increase its output allowance.</summary>
+    AiOutputTruncated,
+
+    /// <summary>Review the refusal and the model policy before revising the request.</summary>
+    AiModelRefused,
+
+    /// <summary>Check the approval decision and expiry before requesting a new action.</summary>
+    AiToolDenied,
+
+    /// <summary>Preserve the highest classification inherited from the source fields.</summary>
+    ClassificationLoosened,
+
+    /// <summary>Require human approval for every reachable write tool before exposing the workflow.</summary>
+    UnattendedWriteTool,
+
+    /// <summary>Check the pinned model options and request shape.</summary>
+    AiRequestInvalid,
+
+    /// <summary>Reduce the prompt, transcript and tool descriptions to fit the context window.</summary>
+    AiContextTooLarge,
+
+    /// <summary>Check the declared provider credential and its current permissions.</summary>
+    AiProviderAuth,
+
+    /// <summary>Check billing and provider spending limits before another request.</summary>
+    AiProviderRejected,
+
+    /// <summary>Wait for the provider retry interval and check its request quota.</summary>
+    AiRateLimited,
+
+    /// <summary>Retry under the bounded model policy when the provider is reachable.</summary>
+    AiProviderUnavailable,
+
+    /// <summary>Check the remaining budget before retrying a potentially billed model request.</summary>
+    AiResponseIncomplete,
+
+    /// <summary>Restore the secret service and retry within the attempt budget.</summary>
+    AiCredentialUnavailable,
+
+    /// <summary>Check the destination policy and configure a direct endpoint without redirects.</summary>
+    AiDestinationDenied,
+
+    /// <summary>Check provider or server status and any required disclosure grant.</summary>
+    AiCapabilityUnavailable,
+
+    /// <summary>Reduce the requested response size or number of streamed events.</summary>
+    AiResponseLimit,
+
+    /// <summary>Review the new tool snapshot and republish the workflow with the approved revision.</summary>
+    AiToolChanged,
+
+    /// <summary>Check the MCP server credential, its audience and its scope.</summary>
+    AiMcpAuth,
+
+    /// <summary>Check the negotiated revision, method and input. Retry only when the server classifies the failure as transient.</summary>
+    AiMcpProtocolError,
+
+    /// <summary>Retry under the tool policy after connectivity is restored.</summary>
+    AiMcpUnavailable,
+
+    /// <summary>Select a tool that returns a final text or structured response.</summary>
+    McpUnsupportedResult,
+
+    /// <summary>Remove secret material from the result and review the affected credential.</summary>
+    SecretInOutput,
+
+    /// <summary>Correct the child input mapping to satisfy the pinned schema.</summary>
+    ChildInputInvalid,
+
+    /// <summary>Publish a compatible input schema before submitting another request.</summary>
+    RunInputSchemaUnusable,
+
+    /// <summary>Reduce retained data or shorten the transcript.</summary>
+    RunDataLimit,
+
+    /// <summary>Check the attempt and its recorded retry decision before taking further action.</summary>
+    WorkerError,
+
 }
 
 /// <summary>The wire names and the catalog facts of <see cref="SagatErrorCode"/>.</summary>

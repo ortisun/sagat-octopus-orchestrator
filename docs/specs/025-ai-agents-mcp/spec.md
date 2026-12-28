@@ -3,14 +3,14 @@ title: "AI agents and MCP"
 type: specification
 area: specs
 number: 025
-status: approved
+status: building
 date: 2026-10-27
 summary: "What feature 025 does, AI agents and MCP: who it is for, the requirements and how success is measured."
 ---
 
 # AI agents and MCP
 
-**Status**: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision 2026-11-24-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123 and 2026-11-26-124); not started
+**Status**: Approved for implementation (Owner decision 2026-11-11-1), subject to the [release roadmap](../../project/roadmap.md) (Owner decision 2026-12-12-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123 and 2026-11-26-124); contracts in progress
 
 **Revised**: 2026-11-26, against `develop` at `3f22b612`, after an independent audit (3 Blockers, 19 Majors, 14 Nits), with the decisions the coordinating author took under the owner's delegation (Owner decision 2026-11-24-4): Owner decisions 2026-11-26-120 to 2026-11-26-125
 

@@ -41,6 +41,7 @@ export interface NodeKindSpec {
   description: string;
   /** False for a node the schema accepts and the engine does not run yet (D145, G147). */
   runs: boolean;
+  replacement?: 'forEach' | 'approval';
   fields: readonly FieldSpec[];
   handles: readonly HandleSpec[];
   /** A new node of this kind, with the fields the schema requires filled with something valid. */
@@ -308,7 +309,24 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
     make: id => ({ id, type: 'icebergWrite', mode: 'append', connectionRef: { name: '' }, table: { namespace: [], name: '' }, records: { inline: 'input.records' } }),
   },
   {
+    type: 'agent',
+    scopes: ['root'],
+    note: 'Reserved for workflows with an agent runner.',
+    label: 'Agent',
+    category: 'work',
+    description: 'An agent uses a model and the tools declared in the workflow.',
+    runs: false,
+    custom: ['model', 'instructions', 'prompt'],
+    fields: [],
+    handles: [NEXT, ON_ERROR],
+    make: id => ({
+      id, type: 'agent', model: { provider: 'example', id: 'model' },
+      instructions: 'Read the request.', prompt: 'Summarize it.',
+    }),
+  },
+  {
     type: 'foreach',
+    replacement: 'forEach',
     scopes: ['root'],
     note: 'Legacy node. Replace it to publish.',
     label: 'For each (legacy)',
@@ -326,6 +344,7 @@ export const NODE_KINDS: readonly NodeKindSpec[] = [
   },
   {
     type: 'humanApproval',
+    replacement: 'approval',
     scopes: ['root'],
     note: 'Legacy node. Replace it to publish.',
     custom: ['formSchema'],

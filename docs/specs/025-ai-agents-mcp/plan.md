@@ -10,9 +10,8 @@ summary: "The steps that build feature 025, AI agents and MCP (025), with the pr
 
 [data-model.md](data-model.md), [contracts/](contracts/README.md), [quickstart.md](quickstart.md).
 
-Status: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision
-2026-11-24-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
-and 2026-11-26-124); not started. A task is checked only with the evidence it names, run for real and
+Status: Approved for implementation (Owner decision 2026-11-11-1), subject to the [release roadmap](../../project/roadmap.md) (Owner decision 2026-12-12-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
+and 2026-11-26-124); contracts in progress. A task is checked only with the evidence it names, run for real and
 recorded (constitution VIII). Test tasks are written first and must fail before implementation.
 Revised 2026-11-26 against `develop` at `3f22b612` after an independent audit; tasks 025-082 to
 025-092 were added then. Revised 2026-11-27 after the security review of that date (Decision
@@ -29,13 +28,13 @@ slices and two parallel lanes is in [Build slices](#build-slices).
 
 ## Phase 1: Setup and foundations (blocks every story)
 
-- [ ] Task 025-001 Confirm at build start that Owner decisions 2026-11-26-120 to 2026-11-26-125 (the answers
+- [x] Task 025-001 Confirm at build start that Owner decisions 2026-11-26-120 to 2026-11-26-125 (the answers
   to Owner questions 1280 to 1282, the acceptance of Architecture decisions 0059 and 0060, the
   checklist dispositions) are rows of `docs/project/owner-decisions.md`; record the status of features 021,
   022, 026 and of designs 040, 044 and 047 at that date, and the worker-protocol minor that is next
   free in the register of `sdks/SPEC.md` section 9 — all FRs — `docs/specs/025-ai-agents-mcp/*`,
   `docs/adr/ADR-0059-*.md`, `docs/adr/ADR-0060-*.md` — the rows and statuses linked from research.md.
-- [ ] Task 025-002 Merge the contract fragments into the canonical contracts and add their checks:
+- [x] Task 025-002 Merge the contract fragments into the canonical contracts and add their checks:
   `workflow.schema.json`, `openapi.yaml`, `worker.proto` + `worker.baseline.json` at the next free
   minor, the row of that minor in the register of worker-protocol minors of `sdks/SPEC.md` section 9
   (Gap 1280), `model-turn.schema.json`, remediation rows in `crates/api-http/src/error.rs`, and the five
@@ -113,7 +112,7 @@ slices and two parallel lanes is in [Build slices](#build-slices).
   every statement; the slot-order barrier test of Architecture decision 0050
   (`tests/fault/schedules-bulk-operations/slot_order.rs`) extended to the agent admission path (slots 4b
   and 8b).
-- [ ] Task 025-073 [P] Architecture check: extend the restricted-dependent rules `scripts/check-architecture.py`
+- [x] Task 025-073 [P] Architecture check: extend the restricted-dependent rules `scripts/check-architecture.py`
   already has (lines 60-67, the `ICEBERG_CRATE`/`ICEBERG_TEST_ONLY_PACKAGES` and
   `LAKE_RUNNER_PACKAGES`/`CONTAINER_ENGINE_CRATES` patterns): `sagat-infra-ai` usable only by
   `sagat-agent-runner` and `sagat-tests`, `sagat-api-mcp` only by `sagat-control-plane` and
@@ -142,7 +141,7 @@ slices and two parallel lanes is in [Build slices](#build-slices).
   failing on a planted suffix test; a database or lake binding cannot register for `sagat.ai.*` and an
   agent binding cannot register for `sagat.database.*`.
   Owner-gate: Owner decision 2026-11-26-121
-- [ ] Task 025-087 [P] SDK error catalog: every `AiFailure` code of `contracts/errors.md` added to
+- [x] Task 025-087 [P] SDK error catalog: every `AiFailure` code of `contracts/errors.md` added to
   `sdks/error-catalog.json` as a `worker`-origin entry (gRPC status, `retryable`, remediation) and to
   `sdks/SPEC.md` section 2, every SDK's embedded copy regenerated — Requirement 025-042 — `sdks/error-catalog.json`,
   `sdks/SPEC.md`, the six embedded copies (`sdks/rust/src/error-catalog.json` and the others) — each

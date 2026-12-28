@@ -8,12 +8,11 @@ date: 2026-10-27
 # Feature 025 — Research: baseline, external semantics, decisions, gaps and owner questions
 
 Baseline investigation: 2026-10-26, worktree `feature/018-032-parity-specs` cut from
-`origin/develop` at `70f09435` (release 0.2.0). Nothing in this feature is implemented. The
+`origin/develop` at `70f09435` (release 0.2.0). The
 observations below describe the starting revision; every path was listed or read before citing.
 
-Status: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision
-2026-11-24-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
-and 2026-11-26-124); not started.
+Status: Approved for implementation (Owner decision 2026-11-11-1), subject to the [release roadmap](../../project/roadmap.md) (Owner decision 2026-12-12-1); Architecture decisions 0059 and 0060 accepted (delegate, Owner decisions 2026-11-26-123
+and 2026-11-26-124); contracts in progress.
 
 Revised 2026-11-26 against `develop` at `3f22b612` after an independent audit. The rows of section 1
 marked *(2026-11-26)* were re-read on that revision. Register entries added on that date use the
@@ -25,6 +24,23 @@ Revised again on 2026-11-27 after the security review of that date
 recorded in Decision 025-016; the code it cites was re-read on that date (rows marked *(2026-11-27)*).
 
 ## 1. Repository baseline
+
+### Contracts and dependencies at the start of implementation
+
+The [owner decisions](../../project/owner-decisions.md) include 2026-11-26-120 through
+2026-11-26-125 and 2026-12-28-1. [Architecture decision 0059](../../adr/ADR-0059-agent-steps-are-engine-driven-loops-of-durable-derived-steps.md)
+and [Architecture decision 0060](../../adr/ADR-0060-mcp-exposes-declared-tools-and-calls-pinned-tools.md)
+are accepted. At `c51c3daf6` the [feature index](../README.md) lists resources (021),
+step policies (022), invocation (026), security events (040), workflow as code (044)
+and OAuth resources (047) as approved. Each consuming step must check whether the
+specific interface it needs has landed. In particular, the provider catalog needs
+the resource core and delegated OAuth needs the token broker.
+
+Section 9 of [the SDK specification](../../../sdks/SPEC.md) assigns 1.7 to step logs
+and reserves 1.8 for delivery acknowledgement. The [release roadmap](../../project/roadmap.md)
+sets the allocation rule under versioning. The names for activity timeouts and
+deployments are provisional until their contracts merge, so the next free minor
+is 1.9. Check the register again at merge. The server continues to offer 1.6.
 
 | Area | Evidence (verified path) | Consequence for 025 |
 |---|---|---|

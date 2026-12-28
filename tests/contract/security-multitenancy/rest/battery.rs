@@ -609,6 +609,28 @@ async fn every_implemented_operation_resists_an_administrator_of_another_tenant(
         "listRunLogStreams",
         "streamRunLogs",
         "deleteRunLogs",
+        // Feature 025 declares the contracts first. Remove each entry when its route is implemented.
+        "listAiProviders",
+        "getAiProvider",
+        "putAiProvider",
+        "deleteAiProvider",
+        "probeAiProvider",
+        "listMcpServers",
+        "getMcpServer",
+        "putMcpServer",
+        "deleteMcpServer",
+        "refreshMcpServerTools",
+        "getMcpToolSnapshot",
+        "listMcpExposures",
+        "getMcpExposure",
+        "putMcpExposure",
+        "deleteMcpExposure",
+        "listMcpTokens",
+        "mintMcpToken",
+        "revokeMcpToken",
+        "getAgentTranscript",
+        "getAgentToolCallForApproval",
+        "requestAuthoringProposal",
     ]
     .into_iter()
     .collect();

@@ -375,21 +375,7 @@ impl ConnectionConfig {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ConnectionStatus {
-    Active,
-    Paused,
-    Deleted,
-}
-impl ConnectionStatus {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Active => "ACTIVE",
-            Self::Paused => "PAUSED",
-            Self::Deleted => "DELETED",
-        }
-    }
-}
+pub use crate::managed_catalog::CatalogStatus as ConnectionStatus;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectionRef {

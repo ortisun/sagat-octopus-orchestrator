@@ -1,5 +1,64 @@
 {
   "messages": {
+    "sagat_octopus_orchestrator.v1.AiEndpoint": {
+      "1": {
+        "name": "kind",
+        "repeated": false,
+        "type": "Enum:.sagat_octopus_orchestrator.v1.AiProviderKind"
+      },
+      "2": {
+        "name": "base_url",
+        "repeated": false,
+        "type": "String"
+      },
+      "3": {
+        "name": "region",
+        "repeated": false,
+        "type": "String"
+      },
+      "4": {
+        "name": "api_version",
+        "repeated": false,
+        "type": "String"
+      },
+      "5": {
+        "name": "deployment",
+        "repeated": false,
+        "type": "String"
+      },
+      "6": {
+        "name": "prompt_caching",
+        "repeated": false,
+        "type": "Bool"
+      },
+      "7": {
+        "name": "entra_authority",
+        "repeated": false,
+        "type": "String"
+      }
+    },
+    "sagat_octopus_orchestrator.v1.AiLimits": {
+      "1": {
+        "name": "attempt_timeout_ms",
+        "repeated": false,
+        "type": "Uint32"
+      },
+      "2": {
+        "name": "max_response_bytes",
+        "repeated": false,
+        "type": "Uint64"
+      },
+      "3": {
+        "name": "max_stream_events",
+        "repeated": false,
+        "type": "Uint32"
+      },
+      "4": {
+        "name": "max_output_tokens",
+        "repeated": false,
+        "type": "Uint32"
+      }
+    },
     "sagat_octopus_orchestrator.v1.AppendStepLogsRequest": {
       "1": {
         "name": "worker_id",
@@ -665,6 +724,48 @@
         "type": "Bool"
       }
     },
+    "sagat_octopus_orchestrator.v1.McpEndpoint": {
+      "1": {
+        "name": "url",
+        "repeated": false,
+        "type": "String"
+      },
+      "2": {
+        "name": "protocol_version",
+        "repeated": false,
+        "type": "String"
+      },
+      "3": {
+        "name": "auth_mode",
+        "repeated": false,
+        "type": "String"
+      },
+      "4": {
+        "name": "client_id",
+        "repeated": false,
+        "type": "String"
+      },
+      "5": {
+        "name": "token_endpoint",
+        "repeated": false,
+        "type": "String"
+      },
+      "6": {
+        "name": "resource",
+        "repeated": false,
+        "type": "String"
+      },
+      "7": {
+        "name": "scopes",
+        "repeated": true,
+        "type": "String"
+      },
+      "8": {
+        "name": "issuer",
+        "repeated": false,
+        "type": "String"
+      }
+    },
     "sagat_octopus_orchestrator.v1.ObjectStorageConnection": {
       "1": {
         "name": "storage",
@@ -997,6 +1098,170 @@
         "name": "lease_expires_at_epoch_ms",
         "repeated": false,
         "type": "Int64"
+      }
+    },
+    "sagat_octopus_orchestrator.v1.ResolvedMcpCall": {
+      "1": {
+        "name": "task",
+        "repeated": false,
+        "type": "Enum:.sagat_octopus_orchestrator.v1.AiTaskKind"
+      },
+      "10": {
+        "name": "credentials",
+        "repeated": true,
+        "type": "Message:.sagat_octopus_orchestrator.v1.ResolvedSecret"
+      },
+      "11": {
+        "name": "lease_expires_at_epoch_ms",
+        "repeated": false,
+        "type": "Int64"
+      },
+      "12": {
+        "name": "namespace_id",
+        "repeated": false,
+        "type": "String"
+      },
+      "13": {
+        "name": "tenant_id",
+        "repeated": false,
+        "type": "String"
+      },
+      "14": {
+        "name": "server_name",
+        "repeated": false,
+        "type": "String"
+      },
+      "15": {
+        "name": "server_revision",
+        "repeated": false,
+        "type": "Uint32"
+      },
+      "2": {
+        "name": "endpoint",
+        "repeated": false,
+        "type": "Message:.sagat_octopus_orchestrator.v1.McpEndpoint"
+      },
+      "3": {
+        "name": "tool_name",
+        "repeated": false,
+        "type": "String"
+      },
+      "4": {
+        "name": "arguments_json",
+        "repeated": false,
+        "type": "String"
+      },
+      "5": {
+        "name": "expected_description_sha256",
+        "repeated": false,
+        "type": "Bytes"
+      },
+      "6": {
+        "name": "expected_input_schema_sha256",
+        "repeated": false,
+        "type": "Bytes"
+      },
+      "7": {
+        "name": "expected_output_schema_sha256",
+        "repeated": false,
+        "type": "Bytes"
+      },
+      "8": {
+        "name": "idempotency_key",
+        "repeated": false,
+        "type": "String"
+      },
+      "9": {
+        "name": "limits",
+        "repeated": false,
+        "type": "Message:.sagat_octopus_orchestrator.v1.AiLimits"
+      }
+    },
+    "sagat_octopus_orchestrator.v1.ResolvedModelCall": {
+      "1": {
+        "name": "task",
+        "repeated": false,
+        "type": "Enum:.sagat_octopus_orchestrator.v1.AiTaskKind"
+      },
+      "10": {
+        "name": "limits",
+        "repeated": false,
+        "type": "Message:.sagat_octopus_orchestrator.v1.AiLimits"
+      },
+      "11": {
+        "name": "credentials",
+        "repeated": true,
+        "type": "Message:.sagat_octopus_orchestrator.v1.ResolvedSecret"
+      },
+      "12": {
+        "name": "lease_expires_at_epoch_ms",
+        "repeated": false,
+        "type": "Int64"
+      },
+      "13": {
+        "name": "namespace_id",
+        "repeated": false,
+        "type": "String"
+      },
+      "14": {
+        "name": "tenant_id",
+        "repeated": false,
+        "type": "String"
+      },
+      "15": {
+        "name": "provider_name",
+        "repeated": false,
+        "type": "String"
+      },
+      "16": {
+        "name": "provider_revision",
+        "repeated": false,
+        "type": "Uint32"
+      },
+      "17": {
+        "name": "turn",
+        "repeated": false,
+        "type": "Uint32"
+      },
+      "2": {
+        "name": "endpoint",
+        "repeated": false,
+        "type": "Message:.sagat_octopus_orchestrator.v1.AiEndpoint"
+      },
+      "3": {
+        "name": "model_id",
+        "repeated": false,
+        "type": "String"
+      },
+      "4": {
+        "name": "effort",
+        "repeated": false,
+        "type": "String"
+      },
+      "5": {
+        "name": "request_json",
+        "repeated": false,
+        "type": "String"
+      },
+      "6": {
+        "name": "request_blob_ref",
+        "repeated": false,
+        "type": "String"
+      },
+      "7": {
+        "name": "request_sha256",
+        "repeated": false,
+        "type": "Bytes"
+      },
+      "8": {
+        "name": "native_structured_output",
+        "repeated": false,
+        "type": "Bool"
+      },
+      "9": {
+        "name": "stream_tokens",
+        "repeated": false,
+        "type": "Bool"
       }
     },
     "sagat_octopus_orchestrator.v1.ResolvedSecret": {
@@ -1387,6 +1652,18 @@
         "clientStreaming": false,
         "input": ".sagat_octopus_orchestrator.v1.ResolveSecretsRequest",
         "output": ".sagat_octopus_orchestrator.v1.ResolvedDatabase",
+        "serverStreaming": false
+      },
+      "ResolveMcpCall": {
+        "clientStreaming": false,
+        "input": ".sagat_octopus_orchestrator.v1.ResolveSecretsRequest",
+        "output": ".sagat_octopus_orchestrator.v1.ResolvedMcpCall",
+        "serverStreaming": false
+      },
+      "ResolveModelCall": {
+        "clientStreaming": false,
+        "input": ".sagat_octopus_orchestrator.v1.ResolveSecretsRequest",
+        "output": ".sagat_octopus_orchestrator.v1.ResolvedModelCall",
         "serverStreaming": false
       },
       "ResolveSecrets": {

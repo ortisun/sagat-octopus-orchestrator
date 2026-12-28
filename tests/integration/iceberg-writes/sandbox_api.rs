@@ -143,7 +143,7 @@ impl Node {
         std::fs::create_dir(self.work_root.path().join(&id))
             .expect("the directory the node checks");
         let script = format!(
-            "set -e; mkdir /w/{id}; chown {}:{} /w/{id}; chmod 0770 /w/{id}",
+            "set -e; mkdir /w/{id}; chown {}:{} /w/{id}; chmod 0750 /w/{id}",
             self.uid, self.gid
         );
         let exit = self

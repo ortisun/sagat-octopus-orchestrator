@@ -8,17 +8,15 @@ summary: "The steps that build feature 031, client-side payload encryption, with
 
 # Plan: Client-side payload encryption
 
-**Status**: proposed; nothing is implemented and no task is ticked. A task is ticked only with the evidence it names (a
-test that ran and passed, or a command and its output). Tests precede implementation within a phase and are seen
-failing first. `[P]` = disjoint files, parallelizable; `[USnn]` = user story. Every new store path uses `begin_safely`.
-**Gate**: Task 031-001 (Architecture decision 0066 accepted, Owner question 1520–Owner question 1522 answered) blocks every other task. Corrected 2026-11-24: the gate's
-decisions are taken under the delegation of Owner decision 2026-11-24-4 (Architecture decision 0066 revised and Accepted, Owner question 1520 to Owner question 1522
-decided, checklist accepted); Task 031-001 stays unticked until the coordinator records them in `docs/project/owner-decisions.md`.
+Status: The design decisions are recorded. Implementation and verification remain open.
+Every new store path uses `begin_safely`.
 The build order for two builders is the last section, "Build slices (2026-11-24)".
 
 ## Phase 1 — Setup, decisions and contracts
 
-- [ ] Task 031-001 Obtain the owner's acceptance of `docs/adr/ADR-0066-client-side-payload-encryption.md` and answers to Owner question 1520–Owner question 1522; record them in `docs/specs/031-client-side-encryption/research.md` and `docs/project/owner-decisions.md`. Refs: Decision 1552, Owner question 1520–Owner question 1522. Evidence: the recorded decisions. (2026-11-24: decided under Owner decision 2026-11-24-4 and recorded in research.md, "Owner questions decided on 2026-11-24", and in Architecture decision 0066 "Acceptance"; the `docs/project/owner-decisions.md` row is the coordinator's.)
+- [x] Task 031-001 Confirm the provider, authentication and reference codec scope.
+  [Owner decision 2026-11-24-753](../../project/owner-decisions.md) records [Architecture decision 0066](../../adr/ADR-0066-client-side-payload-encryption.md)
+  and [answers 1520 to 1522](research.md#owner-questions-decided-on-2026-11-24). Decision 1552.
 - [ ] Task 031-002 Register `contract_client_side_encryption`, `integration_client_side_encryption`, `fault_client_side_encryption`, `e2e_client_side_encryption`, `perf_client_side_encryption` and `contract_codec_server` (added 2026-11-24, Decision 031-011) in `tests/Cargo.toml` with `main.rs` under `tests/{contract,integration,fault,e2e,performance}/client-side-encryption/` and `tests/contract/codec-server/`; a skipped infrastructure test fails. Refs: Decision 1553, Decision 031-011. Evidence: the six targets compile and a deliberately missing Docker fails.
 - [ ] Task 031-003 [P] Write the corpus `tests/contract/client-side-encryption/fixtures/{sound,defects,legacy,payloads,registry}/` (one defect per code of `contracts/workflow-encoding.md` §6; plaintext, malformed, duplicate-member, wrong-level, wrong-`ctx`, undeclared and valid envelopes; one fixture per row of `contracts/encoded-field-registry.md`; `canary.json` with a unique string per location and path). Refs: Requirement 031-001..006, Requirement 031-010, Success criterion 031-001, Success criterion 031-002.
 - [ ] Task 031-004 [P] Generate and review the envelope vectors `tests/contract/sdk-conformance/vectors/payload-encryption/` (static provider, fixed DEK/iv through a test-only hook; positive and negative cases of `contracts/envelope.md` §6, including `ctx`, `pad`, duplicate-member cases, the largest legal header of 2,317 bytes and a header of 3,073 bytes); a reviewer other than their author (a person, or an independent reviewer agent under Owner decision 2026-11-24-4) reads every vector before any SDK golden. Refs: Requirement 031-009, Requirement 031-021, Success criterion 031-003, Decision 031-013.

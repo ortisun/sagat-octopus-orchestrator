@@ -19,6 +19,7 @@ pub mod egress;
 pub mod events;
 pub mod execution;
 pub mod identity;
+pub mod managed_catalog;
 pub mod operations;
 pub mod operators;
 pub mod outbound;

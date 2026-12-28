@@ -405,6 +405,17 @@ def test_a_catalog_the_relay_refuses_is_a_destination_denial(monkeypatch: pytest
     assert storage.calls == []
 
 
+def test_a_catalog_name_the_relay_cannot_resolve_is_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+    storage = Storage()
+    with network_doubles.refusing_proxy(b"HTTP/1.1 502 Bad Gateway\r\n\r\n") as port:
+        monkeypatch.setenv("HTTPS_PROXY", f"http://127.0.0.1:{port}")
+        monkeypatch.delenv("NO_PROXY")
+        result = result_of(converse(line(), storage=storage))
+
+    assert codes(result)[0] == ("CATALOG_AUTH", "FAILED", CATALOG_UNAVAILABLE)
+    assert storage.calls == []
+
+
 # --------------------------------------------------------------------------------------------- WAREHOUSE: the warehouse
 def test_a_warehouse_the_catalog_places_outside_the_declared_locations_is_a_location_failure(stub: Catalog) -> None:
     stub.config_overrides = {"warehouse": "s3://attacker-bucket/stolen"}

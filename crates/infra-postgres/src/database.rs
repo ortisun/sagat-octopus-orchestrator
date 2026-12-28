@@ -21,6 +21,7 @@ use sagat_domain::{
     classification::EgressCeiling,
     database::{ConnectionConfig, ConnectionId, ConnectionStatus, DatabaseLimits, TlsPolicy},
     identity::{NamespaceId, Permission, Principal, Role, Slug},
+    managed_catalog::{CatalogError, next_revision, replay_revision},
     secrets::SecretName,
 };
 use serde_json::{Value, json};
@@ -142,6 +143,23 @@ fn postgres_from(value: &Value) -> Result<ConnectionConfig, StoreError> {
     )
     .map_err(|_| corrupt("database connection settings"))
 }
+fn status(value: &str) -> Result<ConnectionStatus, StoreError> {
+    ConnectionStatus::parse(value).ok_or_else(|| corrupt("connection status"))
+}
+
+fn catalog_error(error: CatalogError) -> StoreError {
+    match error {
+        CatalogError::Missing => StoreError::MissingReference,
+        CatalogError::Stale(current) => StoreError::RevisionConflict {
+            current: current.into(),
+        },
+        CatalogError::Limit => StoreError::QuotaExceeded {
+            what: "connection revisions",
+        },
+        CatalogError::Reused => StoreError::IdempotencyKeyReused,
+    }
+}
+
 pub(crate) fn from_row(row: &PgRow) -> Result<ConnectionRecord, StoreError> {
     Ok(ConnectionRecord {
         id: ConnectionId::new(col(row, "id")?),
@@ -150,12 +168,7 @@ pub(crate) fn from_row(row: &PgRow) -> Result<ConnectionRecord, StoreError> {
         name: Slug::parse(&col::<String>(row, "name")?).map_err(|_| corrupt("connection name"))?,
         revision: u32::try_from(col::<i32>(row, "revision")?)
             .map_err(|_| corrupt("connection revision"))?,
-        status: match col::<String>(row, "status")?.as_str() {
-            "ACTIVE" => ConnectionStatus::Active,
-            "PAUSED" => ConnectionStatus::Paused,
-            "DELETED" => ConnectionStatus::Deleted,
-            _ => return Err(corrupt("connection status")),
-        },
+        status: status(&col::<String>(row, "status")?)?,
         config: config_from(&col::<Value>(row, "config")?)?,
         created_at: col(row, "created_at")?,
         updated_at: col(row, "updated_at")?,
@@ -210,44 +223,32 @@ impl ConnectionStore for PgRunStore {
         let replay = sqlx::query("SELECT r.connection_id,r.revision,r.config,r.status,c.name,c.status AS current_status FROM database_connection_revisions r JOIN database_connections c ON c.tenant_id=r.tenant_id AND c.namespace_id=r.namespace_id AND c.id=r.connection_id WHERE r.tenant_id=$1 AND r.namespace_id=$2 AND r.actor=$3 AND r.request_id=$4")
             .bind(principal.tenant_id().as_uuid()).bind(namespace.as_uuid()).bind(principal.subject().as_str()).bind(write.request_id).fetch_optional(&mut *tx).await.map_err(store_error)?;
         if let Some(row) = replay {
-            let revision: i32 = col(&row, "revision")?;
-            if col::<String>(&row, "name")? != write.name.as_str()
-                || col::<Value>(&row, "config")? != config
-                || col::<String>(&row, "status")? != write.status.as_str()
-                || i64::from(revision) != i64::from(write.expected_revision) + 1
-            {
-                return Err(StoreError::IdempotencyKeyReused);
-            }
-            if col::<String>(&row, "current_status")? == "DELETED" {
-                return Err(StoreError::MissingReference);
-            }
-            let result = load(
-                &mut tx,
-                principal,
-                namespace,
-                &write.name,
-                Some(revision as u32),
+            let same_body = col::<String>(&row, "name")? == write.name.as_str()
+                && col::<Value>(&row, "config")? == config
+                && col::<String>(&row, "status")? == write.status.as_str();
+            let revision = replay_revision(
+                u32::try_from(col::<i32>(&row, "revision")?)
+                    .map_err(|_| corrupt("connection revision"))?,
+                write.expected_revision,
+                same_body,
+                status(&col::<String>(&row, "current_status")?)?,
             )
-            .await?;
+            .map_err(catalog_error)?;
+            let result = load(&mut tx, principal, namespace, &write.name, Some(revision)).await?;
             tx.commit().await.map_err(store_error)?;
             return Ok(result);
         }
         let current: Option<(Uuid,i32,String)> = sqlx::query_as("SELECT id,current_revision,status FROM database_connections WHERE tenant_id=$1 AND namespace_id=$2 AND name=$3 FOR UPDATE")
             .bind(principal.tenant_id().as_uuid()).bind(namespace.as_uuid()).bind(write.name.as_str()).fetch_optional(&mut *tx).await.map_err(store_error)?;
-        let revision = current.as_ref().map_or(0, |(_, v, _)| *v as u32);
-        if current.as_ref().is_some_and(|(_, _, s)| s == "DELETED") {
-            return Err(StoreError::MissingReference);
-        }
-        if revision != write.expected_revision {
-            return Err(StoreError::RevisionConflict {
-                current: u64::from(revision),
-            });
-        }
-        if revision >= 1000 && write.status != ConnectionStatus::Deleted {
-            return Err(StoreError::QuotaExceeded {
-                what: "connection revisions",
-            });
-        }
+        let head = match &current {
+            Some((_, revision, state)) => Some((
+                u32::try_from(*revision).map_err(|_| corrupt("connection revision"))?,
+                status(state)?,
+            )),
+            None => None,
+        };
+        let next =
+            next_revision(head, write.expected_revision, write.status).map_err(catalog_error)?;
         // FR-035-005 (D035-074): a connection that is active at the `pii` ceiling is set by someone who holds the
         // reveal grant of the namespace, checked here, in the transaction that writes the revision, so a revocation
         // cannot commit between the check and the write. A write that pauses or deletes carries the ceiling the
@@ -288,9 +289,6 @@ impl ConnectionStore for PgRunStore {
         let id = if let Some((id, _, _)) = current {
             id
         } else {
-            if write.status == ConnectionStatus::Deleted {
-                return Err(StoreError::MissingReference);
-            }
             let (active,total): (i64,i64) = sqlx::query_as("SELECT count(*) FILTER (WHERE status<>'DELETED'),count(*) FROM database_connections WHERE tenant_id=$1 AND namespace_id=$2")
                 .bind(principal.tenant_id().as_uuid()).bind(namespace.as_uuid()).fetch_one(&mut *tx).await.map_err(store_error)?;
             let policy = policy::read(&mut tx, principal.tenant_id(), namespace).await?;
@@ -304,10 +302,9 @@ impl ConnectionStore for PgRunStore {
                 .bind(id).bind(principal.tenant_id().as_uuid()).bind(namespace.as_uuid()).bind(write.name.as_str()).bind(write.status.as_str()).execute(&mut *tx).await.map_err(store_error)?;
             id
         };
-        let next = revision + 1;
         sqlx::query("INSERT INTO database_connection_revisions(tenant_id,namespace_id,connection_id,revision,config,status,actor,request_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)")
             .bind(principal.tenant_id().as_uuid()).bind(namespace.as_uuid()).bind(id).bind(i64::from(next)).bind(config).bind(write.status.as_str()).bind(principal.subject().as_str()).bind(write.request_id).execute(&mut *tx).await.map_err(store_error)?;
-        if revision != 0 {
+        if head.is_some() {
             sqlx::query("UPDATE database_connections SET current_revision=$4,status=$5,updated_at=clock_timestamp() WHERE tenant_id=$1 AND namespace_id=$2 AND id=$3")
                 .bind(principal.tenant_id().as_uuid()).bind(namespace.as_uuid()).bind(id).bind(i64::from(next)).bind(write.status.as_str()).execute(&mut *tx).await.map_err(store_error)?;
         }

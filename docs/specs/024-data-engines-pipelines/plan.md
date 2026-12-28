@@ -9,21 +9,17 @@ summary: "The steps that build feature 024, data engines and pipelines, with the
 # Plan: Data engines and pipelines
 
 **Status**: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision
-2026-11-24-1); Architecture decision 0058 accepted (delegate, Owner decision 2026-11-26-164); not
-started. No task is checked: each closes only with its named test and result, or a command and its
-output (AGENTS.md). Tests are written first and seen failing for the right reason. IDs are
+2026-11-24-1); Architecture decision 0058 accepted (delegate, Owner decision 2026-11-26-164). The dependencies are recorded.
+Implementation and runtime verification remain open. Tests are written first and seen failing for the right reason. IDs are
 feature-scoped; `[P]` = parallel with other `[P]` tasks of its phase (different files, no
-dependency); `[USn]` = user story of this feature (User story 024-0n). Revised 2026-11-26 against
-`develop` at `e5bda041` after an independent audit; tasks 024-070 to 024-076 were added then.
-Revised 2026-11-27 after the correctness review (research Decision 024-016); tasks 024-077 and
-024-078 were added then, and the evidence of tasks 024-008, 010, 030, 031, 033 to 035, 038, 041, 044,
-046 to 049, 053, 054, 061, 068, 072 and 074 was extended. An
-indented `Owner-gate:` line names the owner decision a task builds on. How the tasks are cut into a
+dependency); `[USn]` = user story of this feature (User story 024-0n). An indented `Owner-gate:` line names the owner decision a task builds on. How the tasks are cut into a
 foundation slice and two parallel lanes is in [Build slices](#build-slices).
 
 ## Phase 1 — Setup and governance
 
-- [ ] Task 024-001 Confirm at build start that Owner decisions 2026-11-26-160 to 2026-11-26-165 (the answers to Owner questions 1240 to 1243, the acceptance of Architecture decision 0058, the checklist dispositions) are rows of `docs/project/owner-decisions.md`; record at that date the status of Architecture decision 0079 and its Kubernetes half (Task 035-029), design 046 and Architecture decision 0120, features 018 (instance registry, reset-rule registry), 020, 021, 022, 023, 031 and design 044, and the next free worker-protocol minor in the register of `sdks/SPEC.md` section 9. Refs: all FR, SC. Evidence: the rows and statuses linked from `research.md`; `checklists/requirements.md` dispositions unchanged or revisited.
+- [x] Task 024-001 Check the [dependencies at build start](research.md#dependencies-at-build-start),
+  including the owner decisions, architecture decisions, checklist dispositions, registry support
+  and next free worker protocol minor. All requirements and success criteria.
   Owner-gate: Owner decision 2026-11-26-164, Owner decision 2026-11-26-165
 - [ ] Task 024-002 Update, each through its owner, the dependents Architecture decision 0058 lists (an Architecture decision 0013 "refined by Architecture decision 0058" note, the data mode in Architecture decision 0079 rule 1 and its data request member, `docs/architecture/security-and-sandbox.md` with the `data-runner` role, Architecture decision 0023 and Architecture decision 0027 notes, feature 023's Requirement 023-027 (no image catalog needed), design 046 (the `python-data` language on its Python path), the 017 out-of-scope note) and confirm with 018 (reset-rule registry, Architecture decision 0050 slots 4a and 4b, instance registry, the asset-head locks and state reads the reset transaction takes for this feature's events), 020 (content-store registry, run-purge exclusion, the `pii`-egress rule, and keeping a source run's committed step output that a live reset run's step-source pin names), 021 (connection catalog), 023 (`python-data` reservation) and 031 (encoded-field registry); record whether PostgreSQL and the lake kinds already meet the recheck and pause clauses of the `pii`-egress rule (Gap 024-005). Refs: Requirement 024-018, 021, 028, 034, 042. Evidence: linked notes or owner rows, `python3 scripts/check-agent-config.py` output.
   Owner-gate: Owner decision 2026-11-26-164

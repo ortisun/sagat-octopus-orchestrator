@@ -11,8 +11,31 @@ Investigation date: 2026-10-26, on the worktree branch `feature/018-032-parity-s
 `origin/develop` at `70f09435` (release 0.2.0). Nothing below is implemented by this feature.
 Numbers used: Decision 1240–Decision 1279, Gap 1240–Gap 1256, Owner question 1240–Owner question 1243 (allocated range 1240–1279).
 
-Status: Approved for implementation (Owner decision 2026-11-11-1), in release 0.3.0 (Owner decision
-2026-11-24-1); Architecture decision 0058 accepted (delegate, Owner decision 2026-11-26-164); not started.
+## Dependencies at build start
+
+At `develop` revision `53f7ca29b` on 2026-12-28, [Owner decisions 2026-11-26-160 to
+2026-11-26-165](../../project/owner-decisions.md) cover snapshot storage, warehouse
+fixtures, the Python catalog, destruction of superseded snapshots, [Architecture decision 0058](../../adr/ADR-0058-sandboxed-data-transforms-and-pointer-publication.md)
+and the requirements checklist. The checklist dispositions stand. No security exception follows
+from them. Each success criterion still needs its own proof.
+
+- [Architecture decision 0079](../../adr/ADR-0079-the-lake-runner-asks-the-sandbox-runner-for-an-attempt-never-for-a-container.md) is proposed. The Docker attempt API cannot establish
+  Kubernetes isolation. [Task 035-029](../035-iceberg-write-steps/plan.md) remains open.
+- [Design 046](../046-script-dependencies/design.md) is approved and [Architecture decision 0120](../../adr/ADR-0120-script-packages-are-resolved-at-publication-through-the-package-gateway-and-run-from-a-signed-read-only-layer.md)
+  is accepted. A signed package layer is a dependency for the Python path.
+  [Design 044](../044-workflow-as-code/design.md) is approved. Neither design has an implementation plan.
+- [Feature 018](../018-schedules-bulk-operations/plan.md) provides the
+  [instance registry](../../../crates/application/src/instances.rs) and the
+  [reset rules](../../../crates/domain/src/execution/reset.rs). The corpus in Task 018-052 is incomplete.
+- [Feature 020](../020-visibility-analytics-archival/plan.md) and
+  [feature 031](../031-client-side-encryption/plan.md) have their owner decisions recorded.
+  [Feature 022](../022-flow-control-step-policies/plan.md) has no completed task on this revision.
+  The [resource catalog](../021-integration-resources-triggers/plan.md) and
+  [additional script languages](../023-script-languages/plan.md) have domain rules.
+  Their runtime paths remain delivery dependencies.
+- In the [worker protocol register](../../../sdks/SPEC.md), 1.8 is reserved. The next free minor
+  is 1.9. The activity timeout entry is provisional. Check the register again when the data
+  contract merges. This check reserves no minor.
 
 Revised 2026-11-26 against `develop` at `e5bda041` after an independent audit. The evidence rows marked
 *(2026-11-26)* were read on that revision and replace the older rows they contradict. Register entries
