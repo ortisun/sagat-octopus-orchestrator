@@ -267,6 +267,30 @@ name = "perf_inline_code_sandbox"
 path = "performance/inline-code-sandbox/main.rs"
 
 [[test]]
+name = "integration_script_languages"
+path = "integration/script-languages/main.rs"
+
+[[test]]
+name = "integration_script_languages_containers"
+path = "integration/script-languages/containers/main.rs"
+
+[[test]]
+name = "e2e_script_languages"
+path = "e2e/script-languages/main.rs"
+
+[[test]]
+name = "fault_script_languages"
+path = "fault/script-languages/main.rs"
+
+[[test]]
+name = "contract_rest_script_languages"
+path = "contract/script-languages/rest/main.rs"
+
+[[test]]
+name = "perf_script_languages"
+path = "performance/script-languages/main.rs"
+
+[[test]]
 name = "e2e_sdk_multilanguage"
 path = "e2e/sdk-multilanguage/main.rs"
 
