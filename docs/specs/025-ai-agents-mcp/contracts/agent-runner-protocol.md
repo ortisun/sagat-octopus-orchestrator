@@ -141,8 +141,11 @@ message ResolvedModelCall {
   string effort = 4;                 // empty = provider default
   // Canonical rendered request (instructions, messages, tools, output schema), rendered by the
   // server. Inline up to 256 KiB, otherwise a blob the runner reads under this lease.
-  string request_json = 5;
-  string request_blob_ref = 6;
+  // A model call requires exactly one nonempty carrier. A probe may omit it.
+  oneof request {
+    string request_json = 5;
+    string request_blob_ref = 6;
+  }
   bytes request_sha256 = 7;
   bool native_structured_output = 8;
   bool stream_tokens = 9;

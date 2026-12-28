@@ -317,7 +317,8 @@
             }
           },
           "required": [
-            "artifactDigest"
+            "artifactDigest",
+            "inputSchema"
           ]
         },
         {
@@ -428,13 +429,17 @@
             "request": {
               "type": "object",
               "description": "The feature-021 operation body (http, graphql, s3, smtp or slack object) whose dynamic values are expressions over the tool arguments `args`. Closed by the feature-021 operation's own schema when 021 merges; refused until then."
+            },
+            "approval": {
+              "$ref": "#/$defs/agentToolApproval"
             }
           },
           "required": [
             "resource",
             "operation",
             "request",
-            "inputSchema"
+            "inputSchema",
+            "approval"
           ],
           "description": "Feature-021 resourceOperation executed by its integration runner; refused while 021 is unavailable. effect follows the operation's safe/effect class and cannot be declared looser. Always requires an approval policy (G1293)."
         },
@@ -647,7 +652,53 @@
           ]
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "object"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "properties",
+              "additionalProperties"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "array"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "items",
+              "maxItems"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "string"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "maxLength"
+            ]
+          }
+        }
+      ]
     }
   },
   "examples": [
@@ -765,6 +816,7 @@
         "properties": {
           "category": {
             "type": "string",
+            "maxLength": 8,
             "enum": [
               "billing",
               "shipping",

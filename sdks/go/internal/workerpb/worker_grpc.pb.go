@@ -82,7 +82,7 @@ type WorkerServiceClient interface {
 	// as typed literals. SQL, parameters and credential bytes must never be logged or persisted by
 	// the executor. The response contains no provider routing, provider token or platform key.
 	ResolveDatabase(ctx context.Context, in *ResolveSecretsRequest, opts ...grpc.CallOption) (*ResolvedDatabase, error)
-	// Protocol 1.13. Only the isolated agent runner holding the current lease may resolve a
+	// Protocol 1.9. Only the isolated agent runner holding the current lease may resolve a
 	// request. Check authority before and after credential retrieval. Never log these responses.
 	ResolveModelCall(ctx context.Context, in *ResolveSecretsRequest, opts ...grpc.CallOption) (*ResolvedModelCall, error)
 	ResolveMcpCall(ctx context.Context, in *ResolveSecretsRequest, opts ...grpc.CallOption) (*ResolvedMcpCall, error)
@@ -325,7 +325,7 @@ type WorkerServiceServer interface {
 	// as typed literals. SQL, parameters and credential bytes must never be logged or persisted by
 	// the executor. The response contains no provider routing, provider token or platform key.
 	ResolveDatabase(context.Context, *ResolveSecretsRequest) (*ResolvedDatabase, error)
-	// Protocol 1.13. Only the isolated agent runner holding the current lease may resolve a
+	// Protocol 1.9. Only the isolated agent runner holding the current lease may resolve a
 	// request. Check authority before and after credential retrieval. Never log these responses.
 	ResolveModelCall(context.Context, *ResolveSecretsRequest) (*ResolvedModelCall, error)
 	ResolveMcpCall(context.Context, *ResolveSecretsRequest) (*ResolvedMcpCall, error)

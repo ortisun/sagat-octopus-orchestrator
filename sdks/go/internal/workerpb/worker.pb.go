@@ -4661,19 +4661,24 @@ type ResolvedModelCall struct {
 	Effort   string                 `protobuf:"bytes,4,opt,name=effort,proto3" json:"effort,omitempty"` // empty = provider default
 	// Canonical rendered request (instructions, messages, tools, output schema), rendered by the
 	// server. Inline up to 256 KiB, otherwise a blob the runner reads under this lease.
-	RequestJson            string            `protobuf:"bytes,5,opt,name=request_json,json=requestJson,proto3" json:"request_json,omitempty"`
-	RequestBlobRef         string            `protobuf:"bytes,6,opt,name=request_blob_ref,json=requestBlobRef,proto3" json:"request_blob_ref,omitempty"`
-	RequestSha256          []byte            `protobuf:"bytes,7,opt,name=request_sha256,json=requestSha256,proto3" json:"request_sha256,omitempty"`
-	NativeStructuredOutput bool              `protobuf:"varint,8,opt,name=native_structured_output,json=nativeStructuredOutput,proto3" json:"native_structured_output,omitempty"`
-	StreamTokens           bool              `protobuf:"varint,9,opt,name=stream_tokens,json=streamTokens,proto3" json:"stream_tokens,omitempty"`
-	Limits                 *AiLimits         `protobuf:"bytes,10,opt,name=limits,proto3" json:"limits,omitempty"`
-	Credentials            []*ResolvedSecret `protobuf:"bytes,11,rep,name=credentials,proto3" json:"credentials,omitempty"` // slot name in ResolvedSecret.name
-	LeaseExpiresAtEpochMs  int64             `protobuf:"varint,12,opt,name=lease_expires_at_epoch_ms,json=leaseExpiresAtEpochMs,proto3" json:"lease_expires_at_epoch_ms,omitempty"`
-	NamespaceId            string            `protobuf:"bytes,13,opt,name=namespace_id,json=namespaceId,proto3" json:"namespace_id,omitempty"` // verified scope for the runner's destination policy
-	TenantId               string            `protobuf:"bytes,14,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`          // trusted correlation; never a metric label
-	ProviderName           string            `protobuf:"bytes,15,opt,name=provider_name,json=providerName,proto3" json:"provider_name,omitempty"`
-	ProviderRevision       uint32            `protobuf:"varint,16,opt,name=provider_revision,json=providerRevision,proto3" json:"provider_revision,omitempty"`
-	Turn                   uint32            `protobuf:"varint,17,opt,name=turn,proto3" json:"turn,omitempty"`
+	// A model call requires exactly one nonempty carrier. A probe may omit it.
+	//
+	// Types that are valid to be assigned to Request:
+	//
+	//	*ResolvedModelCall_RequestJson
+	//	*ResolvedModelCall_RequestBlobRef
+	Request                isResolvedModelCall_Request `protobuf_oneof:"request"`
+	RequestSha256          []byte                      `protobuf:"bytes,7,opt,name=request_sha256,json=requestSha256,proto3" json:"request_sha256,omitempty"`
+	NativeStructuredOutput bool                        `protobuf:"varint,8,opt,name=native_structured_output,json=nativeStructuredOutput,proto3" json:"native_structured_output,omitempty"`
+	StreamTokens           bool                        `protobuf:"varint,9,opt,name=stream_tokens,json=streamTokens,proto3" json:"stream_tokens,omitempty"`
+	Limits                 *AiLimits                   `protobuf:"bytes,10,opt,name=limits,proto3" json:"limits,omitempty"`
+	Credentials            []*ResolvedSecret           `protobuf:"bytes,11,rep,name=credentials,proto3" json:"credentials,omitempty"` // slot name in ResolvedSecret.name
+	LeaseExpiresAtEpochMs  int64                       `protobuf:"varint,12,opt,name=lease_expires_at_epoch_ms,json=leaseExpiresAtEpochMs,proto3" json:"lease_expires_at_epoch_ms,omitempty"`
+	NamespaceId            string                      `protobuf:"bytes,13,opt,name=namespace_id,json=namespaceId,proto3" json:"namespace_id,omitempty"` // verified scope for the runner's destination policy
+	TenantId               string                      `protobuf:"bytes,14,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`          // trusted correlation; never a metric label
+	ProviderName           string                      `protobuf:"bytes,15,opt,name=provider_name,json=providerName,proto3" json:"provider_name,omitempty"`
+	ProviderRevision       uint32                      `protobuf:"varint,16,opt,name=provider_revision,json=providerRevision,proto3" json:"provider_revision,omitempty"`
+	Turn                   uint32                      `protobuf:"varint,17,opt,name=turn,proto3" json:"turn,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -4736,16 +4741,27 @@ func (x *ResolvedModelCall) GetEffort() string {
 	return ""
 }
 
+func (x *ResolvedModelCall) GetRequest() isResolvedModelCall_Request {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
 func (x *ResolvedModelCall) GetRequestJson() string {
 	if x != nil {
-		return x.RequestJson
+		if x, ok := x.Request.(*ResolvedModelCall_RequestJson); ok {
+			return x.RequestJson
+		}
 	}
 	return ""
 }
 
 func (x *ResolvedModelCall) GetRequestBlobRef() string {
 	if x != nil {
-		return x.RequestBlobRef
+		if x, ok := x.Request.(*ResolvedModelCall_RequestBlobRef); ok {
+			return x.RequestBlobRef
+		}
 	}
 	return ""
 }
@@ -4826,6 +4842,22 @@ func (x *ResolvedModelCall) GetTurn() uint32 {
 	}
 	return 0
 }
+
+type isResolvedModelCall_Request interface {
+	isResolvedModelCall_Request()
+}
+
+type ResolvedModelCall_RequestJson struct {
+	RequestJson string `protobuf:"bytes,5,opt,name=request_json,json=requestJson,proto3,oneof"`
+}
+
+type ResolvedModelCall_RequestBlobRef struct {
+	RequestBlobRef string `protobuf:"bytes,6,opt,name=request_blob_ref,json=requestBlobRef,proto3,oneof"`
+}
+
+func (*ResolvedModelCall_RequestJson) isResolvedModelCall_Request() {}
+
+func (*ResolvedModelCall_RequestBlobRef) isResolvedModelCall_Request() {}
 
 type McpEndpoint struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
@@ -5478,14 +5510,14 @@ const file_sagat_octopus_orchestrator_v1_worker_proto_rawDesc = "" +
 	"\x12attempt_timeout_ms\x18\x01 \x01(\rR\x10attemptTimeoutMs\x12,\n" +
 	"\x12max_response_bytes\x18\x02 \x01(\x04R\x10maxResponseBytes\x12*\n" +
 	"\x11max_stream_events\x18\x03 \x01(\rR\x0fmaxStreamEvents\x12*\n" +
-	"\x11max_output_tokens\x18\x04 \x01(\rR\x0fmaxOutputTokens\"\x91\x06\n" +
+	"\x11max_output_tokens\x18\x04 \x01(\rR\x0fmaxOutputTokens\"\xa0\x06\n" +
 	"\x11ResolvedModelCall\x12=\n" +
 	"\x04task\x18\x01 \x01(\x0e2).sagat_octopus_orchestrator.v1.AiTaskKindR\x04task\x12E\n" +
 	"\bendpoint\x18\x02 \x01(\v2).sagat_octopus_orchestrator.v1.AiEndpointR\bendpoint\x12\x19\n" +
 	"\bmodel_id\x18\x03 \x01(\tR\amodelId\x12\x16\n" +
-	"\x06effort\x18\x04 \x01(\tR\x06effort\x12!\n" +
-	"\frequest_json\x18\x05 \x01(\tR\vrequestJson\x12(\n" +
-	"\x10request_blob_ref\x18\x06 \x01(\tR\x0erequestBlobRef\x12%\n" +
+	"\x06effort\x18\x04 \x01(\tR\x06effort\x12#\n" +
+	"\frequest_json\x18\x05 \x01(\tH\x00R\vrequestJson\x12*\n" +
+	"\x10request_blob_ref\x18\x06 \x01(\tH\x00R\x0erequestBlobRef\x12%\n" +
 	"\x0erequest_sha256\x18\a \x01(\fR\rrequestSha256\x128\n" +
 	"\x18native_structured_output\x18\b \x01(\bR\x16nativeStructuredOutput\x12#\n" +
 	"\rstream_tokens\x18\t \x01(\bR\fstreamTokens\x12?\n" +
@@ -5497,7 +5529,8 @@ const file_sagat_octopus_orchestrator_v1_worker_proto_rawDesc = "" +
 	"\ttenant_id\x18\x0e \x01(\tR\btenantId\x12#\n" +
 	"\rprovider_name\x18\x0f \x01(\tR\fproviderName\x12+\n" +
 	"\x11provider_revision\x18\x10 \x01(\rR\x10providerRevision\x12\x12\n" +
-	"\x04turn\x18\x11 \x01(\rR\x04turn\"\xf7\x01\n" +
+	"\x04turn\x18\x11 \x01(\rR\x04turnB\t\n" +
+	"\arequest\"\xf7\x01\n" +
 	"\vMcpEndpoint\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12)\n" +
 	"\x10protocol_version\x18\x02 \x01(\tR\x0fprotocolVersion\x12\x1b\n" +
@@ -5814,6 +5847,10 @@ func file_sagat_octopus_orchestrator_v1_worker_proto_init() {
 		(*StepLogField_IntValue)(nil),
 		(*StepLogField_DoubleValue)(nil),
 		(*StepLogField_BoolValue)(nil),
+	}
+	file_sagat_octopus_orchestrator_v1_worker_proto_msgTypes[46].OneofWrappers = []any{
+		(*ResolvedModelCall_RequestJson)(nil),
+		(*ResolvedModelCall_RequestBlobRef)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

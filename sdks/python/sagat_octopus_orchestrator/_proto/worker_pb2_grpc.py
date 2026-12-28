@@ -205,7 +205,7 @@ class WorkerServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def ResolveModelCall(self, request, context):
-        """Protocol 1.13. Only the isolated agent runner holding the current lease may resolve a
+        """Protocol 1.9. Only the isolated agent runner holding the current lease may resolve a
         request. Check authority before and after credential retrieval. Never log these responses.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)

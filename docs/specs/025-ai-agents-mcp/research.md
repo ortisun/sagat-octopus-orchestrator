@@ -37,10 +37,10 @@ specific interface it needs has landed. In particular, the provider catalog need
 the resource core and delegated OAuth needs the token broker.
 
 Section 9 of [the SDK specification](../../../sdks/SPEC.md) assigns 1.7 to step logs
-and reserves 1.8 for delivery acknowledgement. The [release roadmap](../../project/roadmap.md#the-versions)
-adopted in Owner decision 2026-12-12-1 names 1.9 for activity timeouts and 1.10
-through 1.12 for worker deployments. The first minor outside those assignments
-is 1.13. Recheck the register at merge. The server continues to offer 1.6.
+and reserves 1.8 for delivery acknowledgement. The [release roadmap](../../project/roadmap.md)
+sets the allocation rule under versioning. The names for activity timeouts and
+deployments are provisional until their contracts merge, so the next free minor
+is 1.9. Check the register again at merge. The server continues to offer 1.6.
 
 | Area | Evidence (verified path) | Consequence for 025 |
 |---|---|---|

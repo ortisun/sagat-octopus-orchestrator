@@ -3,6 +3,7 @@
 
 mod errors;
 mod rest;
+mod safety;
 
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -43,7 +44,11 @@ fn agent_is_an_additive_root_node_and_its_references_resolve() {
 fn debug_does_not_disclose_resolved_model_requests_or_mcp_arguments() {
     use sagat_api_grpc::pb::{ResolvedMcpCall, ResolvedModelCall};
     let model = ResolvedModelCall {
-        request_json: "private-model-input".into(),
+        request: Some(
+            sagat_api_grpc::pb::resolved_model_call::Request::RequestJson(
+                "private-model-input".into(),
+            ),
+        ),
         ..Default::default()
     };
     let tool = ResolvedMcpCall {
@@ -78,6 +83,7 @@ fn model_turn_is_versioned_and_closed() {
         ("turn", json!(65)),
         ("stopReason", json!("unrecognized")),
         ("usage", json!({"known":true, "inputTokens":-1})),
+        ("usage", json!({"known":true})),
         ("rawResponse", json!("provider wire data")),
     ] {
         let mut invalid = sample.clone();

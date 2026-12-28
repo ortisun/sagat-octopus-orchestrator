@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-fn api() -> Value {
+pub(super) fn api() -> Value {
     let raw = std::fs::read_to_string(super::contracts().join("openapi.yaml")).expect("OpenAPI");
     serde_saphyr::from_str(&raw).expect("canonical API")
 }

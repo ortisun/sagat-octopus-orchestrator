@@ -46,6 +46,9 @@ impl ErrorCode {
     #[must_use]
     pub fn remediation(self, reason: Option<&str>) -> &'static str {
         match (self, reason.unwrap_or_default()) {
+            (Self::ValidationFailed, "UNSUPPORTED_NODE") => {
+                "Check the node kind and enable its required platform capabilities before publishing."
+            }
             (Self::ValidationFailed, "AI_MODEL_NOT_ALLOWED") => {
                 "Choose a model allowed by the pinned provider revision."
             }

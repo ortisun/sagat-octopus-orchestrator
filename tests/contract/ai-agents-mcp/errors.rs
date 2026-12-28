@@ -49,6 +49,45 @@ fn managed_failures_are_declared_once_and_retry_only_when_safe() {
 
 #[test]
 fn mcp_and_ai_rejections_have_specific_remediation() {
+    let doc = super::rest::api();
+    let details = &doc["components"]["schemas"]["Error"]["properties"]["details"];
+    let description = details["description"].as_str().expect("details");
+    let mut checked = 0;
+    for row in CONTRACT
+        .split("## API reasons")
+        .nth(1)
+        .expect("reasons")
+        .split("## Durable")
+        .next()
+        .expect("table")
+        .lines()
+    {
+        let columns: Vec<_> = row.split('|').collect();
+        if columns.len() < 5 {
+            continue;
+        }
+        let kind = match columns[2].split('`').nth(1) {
+            Some("VALIDATION_FAILED") => ErrorCode::ValidationFailed,
+            Some("FORBIDDEN") => ErrorCode::Forbidden,
+            Some("CONFLICT") => ErrorCode::Conflict,
+            _ => continue,
+        };
+        for reason in columns[3]
+            .split('`')
+            .skip(1)
+            .step_by(2)
+            .take_while(|s| s.chars().all(|c| c.is_ascii_uppercase() || c == '_'))
+        {
+            assert!(description.contains(reason), "{reason}");
+            assert_ne!(
+                kind.remediation(Some(reason)),
+                kind.remediation(None),
+                "{reason}"
+            );
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 30);
     for (kind, reason) in [
         (ErrorCode::ValidationFailed, "INVALID_TOOL"),
         (ErrorCode::ValidationFailed, "UNATTENDED_WRITE_TOOL"),

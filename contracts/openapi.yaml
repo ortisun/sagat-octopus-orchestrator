@@ -6099,6 +6099,9 @@ components:
           type: object
           additionalProperties: true
           properties:
+            reason:
+              type: string
+              description: Stable refinement of the error code. Clients must tolerate unknown reasons.
             rule:
               type: string
               description: >-
@@ -6113,8 +6116,14 @@ components:
                 For a run input its segments are only names the version's `inputSchema` declares under `properties` and
                 array indices, never a key the caller chose and never a value; `/` when nothing more precise can be said.
           description: >-
-            Agent validation uses reasons such as AI_MODEL_NOT_ALLOWED, INVALID_TOOL and UNATTENDED_WRITE_TOOL.
-            MCP_ARGUMENT_CLASSIFICATION_EXCEEDED and MCP_RESULT_CLASSIFICATION_EXCEEDED identify a data policy refusal.
+            Agent and MCP reasons include UNSUPPORTED_NODE, INVALID_SCOPE, AI_MODEL_NOT_ALLOWED, UNPRICED_MODEL,
+            PROMPT_CLASSIFICATION_EXCEEDED, MCP_ARGUMENT_CLASSIFICATION_EXCEEDED, CLASSIFICATION_LOOSENED,
+            SECRET_TOOL_INPUT, WRITE_TOOL_APPROVAL_REQUIRED, UNATTENDED_WRITE_TOOL, AI_DESTINATION_RESTRICTED,
+            APPROVAL_INPUT_WITHHELD, AI_CREDENTIAL_MODE_UNAVAILABLE, RESERVED_ACTIVITY_NAME,
+            MCP_AUTH_MODE_UNAVAILABLE, MCP_OAUTH_ENDPOINT_REQUIRED, SECRET_NOT_USABLE, RUN_INPUT_SCHEMA_UNUSABLE,
+            REVEAL_GRANT_REQUIRED, ENCODING, SCHEMA_NOT_CLOSED, INVALID_TOOL, MCP_TOOL_NOT_ALLOWED,
+            MCP_RESULT_CLASSIFICATION_EXCEEDED, INVALID_DATA_POLICY, CREDENTIAL_IN_SETTINGS, AI_PROVIDER_PAUSED,
+            MCP_SERVER_PAUSED, REVISION_CONFLICT, IDEMPOTENCY_KEY_REUSED.
             Never include arguments, outputs, prompts or credentials in error details.
             Extra, safe context. `reason` is a stable machine-readable refinement of `code` (for example
             `IDEMPOTENCY_KEY_REUSED`, `STATE_CONFLICT`). A call the server does not have is `NOT_FOUND` with the
@@ -9545,6 +9554,7 @@ components:
               type: string
               format: uri
               maxLength: 512
+              pattern: ^https://(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:.]+\])(?::[0-9]{1,5})?(?:/[^\\?#\s]*)?$
             region:
               type: string
               pattern: ^[a-z]{2}(-[a-z]+)+-[0-9]$
@@ -9560,7 +9570,7 @@ components:
               description: azure-openai model id -> deployment name
             promptCaching:
               type: boolean
-              description: "Default true for anthropic, otherwise false."
+              description: Default true for anthropic, otherwise false.
         credential:
           type: object
           additionalProperties: false
@@ -9585,7 +9595,7 @@ components:
               additionalProperties:
                 type: string
                 pattern: ^[a-z][a-z0-9._-]{0,63}$
-              description: "Slot name -> logical secret name (OpenBao-backed, feature 017). Never a value."
+              description: Slot name -> logical secret name (OpenBao-backed, feature 017). Never a value.
             entraAuthority:
               type: string
               format: uri
@@ -9593,6 +9603,7 @@ components:
               description: >-
                 HTTPS Entra authority host, required for azure-entra-client-credentials once that mode is enabled;
                 confirmed by the saving administrator, never discovered; the only host a token request goes to.
+              pattern: ^https://(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:.]+\])(?::[0-9]{1,5})?(?:/[^\\?#\s]*)?$
         models:
           type: array
           minItems: 1
@@ -9638,10 +9649,9 @@ components:
         kind:
           type: string
         settings:
-          type: object
+          $ref: '#/components/schemas/PutAiProviderRequest/properties/settings'
         credential:
-          type: object
-          description: Mode and logical secret names only.
+          $ref: '#/components/schemas/PutAiProviderRequest/properties/credential'
         models:
           type: array
           items:
@@ -9661,6 +9671,7 @@ components:
             at:
               type: string
               format: date-time
+      additionalProperties: false
     AiProviderList:
       type: object
       properties:
@@ -9693,6 +9704,7 @@ components:
           type: string
           format: uri
           maxLength: 512
+          pattern: ^https://(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:.]+\])(?::[0-9]{1,5})?(?:/[^\\?#\s]*)?$
         maxArgumentClassification:
           enum:
             - public
@@ -9734,6 +9746,7 @@ components:
               description: >-
                 Required for oauth-client-credentials. Recorded and confirmed by the saving ai:manage holder (a
                 refresh shows the discovered value); never replaced by discovery.
+              pattern: ^https://(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:.]+\])(?::[0-9]{1,5})?(?:/[^\\?#\s]*)?$
             tokenEndpoint:
               type: string
               format: uri
@@ -9741,6 +9754,7 @@ components:
               description: >-
                 Required for oauth-client-credentials, HTTPS. The client secret is sent only here; a server
                 advertising another endpoint is refused (AI_MCP_AUTH, audit mcp.oauth_metadata_changed).
+              pattern: ^https://(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:.]+\])(?::[0-9]{1,5})?(?:/[^\\?#\s]*)?$
             resource:
               type: string
               format: uri
@@ -9774,12 +9788,11 @@ components:
         status:
           type: string
         url:
-          type: string
+          $ref: '#/components/schemas/PutMcpServerRequest/properties/url'
         maxArgumentClassification:
           type: string
         auth:
-          type: object
-          description: Mode, client id, issuer, token endpoint, resource, scopes and logical secret names; never a value.
+          $ref: '#/components/schemas/PutMcpServerRequest/properties/auth'
         currentSnapshotId:
           type:
             - string
@@ -9790,6 +9803,7 @@ components:
           description: >-
             True when the latest refresh discovered an issuer or token endpoint other than the recorded ones;
             calls are refused until the revision is updated.
+      additionalProperties: false
     McpServerList:
       type: object
       properties:
@@ -9902,7 +9916,7 @@ components:
           description: Bounded expression over the run result (`result`).
         resultSchema:
           type: object
-          description: "Closed bounded schema (agent-node.schema.json agentClosedSchema), max 256 KiB serialized result."
+          description: Closed bounded schema (agent-node.schema.json agentClosedSchema), max 256 KiB serialized result.
         maxResultClassification:
           enum:
             - public
@@ -10076,7 +10090,8 @@ components:
               turn:
                 type: integer
               body:
-                description: model-turn.schema.json (opaque blocks without bytes)
+                $ref: '#/components/schemas/AgentTranscriptBody'
+            additionalProperties: false
         nextEntry:
           type:
             - integer
@@ -10102,12 +10117,13 @@ components:
             - read
             - write
         input:
-          description: Classified disclosure result (feature-016 shape with disclosed and withheld nodes).
+          $ref: '#/components/schemas/PayloadDisclosureNode'
         decidable:
           type: boolean
           description: >-
             False when any field was withheld from the caller; a decision by that caller is refused with
             APPROVAL_INPUT_WITHHELD.
+      additionalProperties: false
     AgentProgress:
       description: >-
         Additive, payload-free field of runtime-graph agent nodes (merged into the existing graph node schema),
@@ -10193,6 +10209,144 @@ components:
           type: string
           format: uuid
           description: Draft to improve; optional.
+    AgentTranscriptBody:
+      type: object
+      additionalProperties: false
+      description: Authorized transcript view. Opaque blocks reveal only provider kind and block type.
+      required:
+        - schemaVersion
+        - turn
+        - stopReason
+        - blocks
+        - usage
+      properties:
+        schemaVersion:
+          const: 1
+        turn:
+          type: integer
+          minimum: 1
+          maximum: 64
+        stopReason:
+          enum:
+            - end_turn
+            - tool_use
+            - max_tokens
+            - refusal
+            - other
+        reportedModel:
+          type: string
+          maxLength: 128
+          description: >-
+            The model the provider reports. Provider-written: transcript content only; the turn row and run-read
+            surfaces keep only model_substituted, true when it differs from the pinned model id and its aliases
+            (Decision 025-016).
+        providerRequestId:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,128}$
+          description: >-
+            Provider correlation id (for example the request-id header); kept on spans only, never on metrics,
+            run-read surfaces or the journal. A value outside the pattern is dropped by the runner, not reported.
+        blocks:
+          type: array
+          maxItems: 512
+          items:
+            oneOf:
+              - type: object
+                additionalProperties: false
+                required:
+                  - type
+                  - text
+                properties:
+                  type:
+                    const: text
+                  text:
+                    type: string
+                    maxLength: 1048576
+              - type: object
+                additionalProperties: false
+                required:
+                  - type
+                  - callIndex
+                  - name
+                  - providerCallId
+                  - input
+                properties:
+                  type:
+                    const: tool_request
+                  callIndex:
+                    type: integer
+                    minimum: 1
+                    maximum: 256
+                  name:
+                    type: string
+                    pattern: ^[a-zA-Z0-9_-]{1,64}$
+                    description: >-
+                      Model-written. Kept as written only in the transcript; an undeclared name is recorded on
+                      every other surface as the fixed marker UNKNOWN_TOOL with the call index (Decision 025-016).
+                  providerCallId:
+                    type: string
+                    maxLength: 128
+                    description: >-
+                      Provider or model-written tool-use id; transcript content only, used by the server to pair
+                      results on the next request, never on a run-read surface, the journal, the stream or spans.
+                  input:
+                    description: >-
+                      Bounded JSON value; validated against the tool's inputSchema by the server, never by the
+                      runner alone.
+                  inputComplete:
+                    type: boolean
+                    default: true
+              - type: object
+                additionalProperties: false
+                required:
+                  - type
+                  - providerKind
+                  - blockType
+                properties:
+                  type:
+                    const: opaque
+                  providerKind:
+                    enum:
+                      - anthropic
+                      - openai-compatible
+                      - aws-bedrock
+                      - azure-openai
+                  blockType:
+                    type: string
+                    maxLength: 64
+                    description: For example thinking or redacted_thinking.
+        usage:
+          type: object
+          additionalProperties: false
+          required:
+            - known
+          if:
+            properties:
+              known:
+                const: true
+          then:
+            required:
+              - inputTokens
+              - outputTokens
+          properties:
+            known:
+              type: boolean
+              description: False when the provider did not report usage; the reservation is then kept.
+            inputTokens:
+              type: integer
+              minimum: 0
+            outputTokens:
+              type: integer
+              minimum: 0
+            cacheReadTokens:
+              type: integer
+              minimum: 0
+            cacheWriteTokens:
+              type: integer
+              minimum: 0
+        truncated:
+          type: boolean
+          default: false
 
   responses:
     PayloadTooLarge: {description: 'The body is larger than this endpoint takes', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}

@@ -3840,8 +3840,10 @@ export interface components {
             requestId?: string;
             /** @description What can be done about it, in a sentence from a closed table: the same for every error of a `code`, refined by `details.reason` when that changes what to do. It never carries a payload, a secret or another tenant's data. Absent from the errors of a platform older than feature 008. */
             remediation?: string;
-            /** @description Agent validation uses reasons such as AI_MODEL_NOT_ALLOWED, INVALID_TOOL and UNATTENDED_WRITE_TOOL. MCP_ARGUMENT_CLASSIFICATION_EXCEEDED and MCP_RESULT_CLASSIFICATION_EXCEEDED identify a data policy refusal. Never include arguments, outputs, prompts or credentials in error details. Extra, safe context. `reason` is a stable machine-readable refinement of `code` (for example `IDEMPOTENCY_KEY_REUSED`, `STATE_CONFLICT`). A call the server does not have is `NOT_FOUND` with the reason `ROUTE_NOT_FOUND` (an unknown path) or `BAD_REQUEST` with `METHOD_NOT_ALLOWED` (a known path, another method): an SDK newer than the server tells that from a resource that does not exist, which is `NOT_FOUND` without those reasons. Structured workflow capabilities refine existing codes with `INVALID_SCOPE`, `INVALID_OPERATION_STATE`, `NOT_ELIGIBLE`, `INITIATOR_CANNOT_DECIDE`, `CHAIN_HEAD_CHANGED`, `RUN_NOT_MUTABLE`, `RUN_CONTINUED`, `INVALID_ARGUMENTS`, `INVALID_UPDATE_KEY`, `INVALID_DECISION_KEY`, `INVALID_REASON_CODE`, `REVISION_CONFLICT` and `UPDATE_REJECTED`; payload classification refines existing codes with `PII_REVEAL_NOT_GRANTED`, `CLASSIFICATION`, `UNKNOWN_SUBJECT`, `ROLE_CANNOT_REVEAL` and `GRANT_LIMIT`; compensation safety (feature 037) refines `CONFLICT` with `OUTCOME_UNRESOLVED` (another attempt was asked of a step whose last outcome is unknown); schedules, batch operations, business identifiers and start options (feature 018) refine `VALIDATION_FAILED` with `SCHEDULE_SPEC_INVALID`, `SCHEDULE_NEVER_FIRES`, `SCHEDULE_TOO_FREQUENT`, `SCHEDULE_ZONE_UNKNOWN`, `SCHEDULE_INPUT_INVALID`, `BACKFILL_RANGE_INVALID`, `BACKFILL_LIMIT`, `BUSINESS_ID_INVALID`, `START_DELAY_INVALID`, `START_DELAY_WITH_SIGNAL`, `BATCH_SELECTOR_INVALID`, `QUERY_UNSUPPORTED_OPERATOR`, `BATCH_ACTION_UNAVAILABLE`, `BATCH_LIMITS_INVALID`, `BATCH_REASON_INVALID`, `BATCH_PAYLOAD_INVALID`, `BATCH_PAYLOAD_TOO_LARGE`, `BATCH_SELECTOR_UNSUPPORTED`, `BATCH_ACTION_PARAMETERS`, `RESET_NOT_SUPPORTED_FOR_SOURCE`, `RESET_POINT_NOT_ELIGIBLE`, `RESET_PREFIX_TOO_LONG`, `RESET_REEXECUTION_NOT_ACKNOWLEDGED`, `RESET_RULE_MISSING`, `RESET_REAPPLY_NOT_AVAILABLE`, `RESET_REAPPLY_TOO_MANY` and `RESET_CANCEL_SOURCE_NOT_AVAILABLE`, `CONFLICT` with `SCHEDULE_TRIGGER_OWNED`, `SCHEDULE_TRIGGER_GONE`, `SCHEDULE_TRIGGER_HANDOVER_PENDING`, `BUSINESS_ID_IN_USE`, `BUSINESS_ID_REUSE_REJECTED`, `NOT_WAITING`, `SIGNAL_NOT_ACCEPTED_AT_START`, `BATCH_NOT_CANCELLABLE` and `RESET_SOURCE_NOT_TERMINAL`, and `QUOTA_EXCEEDED` with `SCHEDULE_LIMIT`, `BACKFILL_CONCURRENCY`, `BATCH_LIMIT` and `PENDING_RESET_LIMIT`, and `UNAVAILABLE` with `BINARY_CAPABILITY_MISSING` (the replica that answered runs a version that lacks a capability the platform now requires of it, `FR-018-052`: every call but `GET /v1/health` is refused, with `Retry-After`; another replica serves the call); run input validation (design 043) refines `VALIDATION_FAILED` (`retryable: false`) with `RUN_INPUT_INVALID` (with `details.field` and `details.rule`), `RUN_INPUT_SCHEMA_UNUSABLE` and `NOMINAL_TIME_FIELD_INVALID`; Iceberg writes and step-output destinations (feature 035) refine `VALIDATION_FAILED` with `ICEBERG_NODE_NOT_ROOT`, `DESTINATION_NOT_ROOT`, `MODE_NOT_ALLOWED`, `CLASSIFICATION_EGRESS_REFUSED`, `UNKNOWN_CONNECTION_KIND`, `BROKER_SOURCE_NOT_INLINE`, `FILTER_TOO_DEEP` (more than 8 levels or 64 comparisons), `LAKE_DISABLED` (the deployment's lake switch is off) and `CREDENTIAL_IN_URI` (a connection URI that carries user information or query credentials); collection operators (design 042) refine `VALIDATION_FAILED` with `COLLECTION_OPERATORS_DISABLED` (the deployment's collection-operators switch is off; `node`) and `INVALID_OPERATOR` (a stage of a `forEach` chain is refused; `node`, `stage`, `operator` and `refusal`, one of `UNKNOWN`, `SURFACE`, `RANGE`, `EXPRESSION` and `VARIABLE`); they do not add a new `Error.code` value. An `UNSUPPORTED_NODE` for a combination the design accepts but whose prerequisite is not built yet also carries `dependency`, a closed name of what has to exist first (`SCOPED_COMPENSATION`: an approval inside a collection or loop body), next to `node` and `kind`. */
+            /** @description Agent and MCP reasons include UNSUPPORTED_NODE, INVALID_SCOPE, AI_MODEL_NOT_ALLOWED, UNPRICED_MODEL, PROMPT_CLASSIFICATION_EXCEEDED, MCP_ARGUMENT_CLASSIFICATION_EXCEEDED, CLASSIFICATION_LOOSENED, SECRET_TOOL_INPUT, WRITE_TOOL_APPROVAL_REQUIRED, UNATTENDED_WRITE_TOOL, AI_DESTINATION_RESTRICTED, APPROVAL_INPUT_WITHHELD, AI_CREDENTIAL_MODE_UNAVAILABLE, RESERVED_ACTIVITY_NAME, MCP_AUTH_MODE_UNAVAILABLE, MCP_OAUTH_ENDPOINT_REQUIRED, SECRET_NOT_USABLE, RUN_INPUT_SCHEMA_UNUSABLE, REVEAL_GRANT_REQUIRED, ENCODING, SCHEMA_NOT_CLOSED, INVALID_TOOL, MCP_TOOL_NOT_ALLOWED, MCP_RESULT_CLASSIFICATION_EXCEEDED, INVALID_DATA_POLICY, CREDENTIAL_IN_SETTINGS, AI_PROVIDER_PAUSED, MCP_SERVER_PAUSED, REVISION_CONFLICT, IDEMPOTENCY_KEY_REUSED. Never include arguments, outputs, prompts or credentials in error details. Extra, safe context. `reason` is a stable machine-readable refinement of `code` (for example `IDEMPOTENCY_KEY_REUSED`, `STATE_CONFLICT`). A call the server does not have is `NOT_FOUND` with the reason `ROUTE_NOT_FOUND` (an unknown path) or `BAD_REQUEST` with `METHOD_NOT_ALLOWED` (a known path, another method): an SDK newer than the server tells that from a resource that does not exist, which is `NOT_FOUND` without those reasons. Structured workflow capabilities refine existing codes with `INVALID_SCOPE`, `INVALID_OPERATION_STATE`, `NOT_ELIGIBLE`, `INITIATOR_CANNOT_DECIDE`, `CHAIN_HEAD_CHANGED`, `RUN_NOT_MUTABLE`, `RUN_CONTINUED`, `INVALID_ARGUMENTS`, `INVALID_UPDATE_KEY`, `INVALID_DECISION_KEY`, `INVALID_REASON_CODE`, `REVISION_CONFLICT` and `UPDATE_REJECTED`; payload classification refines existing codes with `PII_REVEAL_NOT_GRANTED`, `CLASSIFICATION`, `UNKNOWN_SUBJECT`, `ROLE_CANNOT_REVEAL` and `GRANT_LIMIT`; compensation safety (feature 037) refines `CONFLICT` with `OUTCOME_UNRESOLVED` (another attempt was asked of a step whose last outcome is unknown); schedules, batch operations, business identifiers and start options (feature 018) refine `VALIDATION_FAILED` with `SCHEDULE_SPEC_INVALID`, `SCHEDULE_NEVER_FIRES`, `SCHEDULE_TOO_FREQUENT`, `SCHEDULE_ZONE_UNKNOWN`, `SCHEDULE_INPUT_INVALID`, `BACKFILL_RANGE_INVALID`, `BACKFILL_LIMIT`, `BUSINESS_ID_INVALID`, `START_DELAY_INVALID`, `START_DELAY_WITH_SIGNAL`, `BATCH_SELECTOR_INVALID`, `QUERY_UNSUPPORTED_OPERATOR`, `BATCH_ACTION_UNAVAILABLE`, `BATCH_LIMITS_INVALID`, `BATCH_REASON_INVALID`, `BATCH_PAYLOAD_INVALID`, `BATCH_PAYLOAD_TOO_LARGE`, `BATCH_SELECTOR_UNSUPPORTED`, `BATCH_ACTION_PARAMETERS`, `RESET_NOT_SUPPORTED_FOR_SOURCE`, `RESET_POINT_NOT_ELIGIBLE`, `RESET_PREFIX_TOO_LONG`, `RESET_REEXECUTION_NOT_ACKNOWLEDGED`, `RESET_RULE_MISSING`, `RESET_REAPPLY_NOT_AVAILABLE`, `RESET_REAPPLY_TOO_MANY` and `RESET_CANCEL_SOURCE_NOT_AVAILABLE`, `CONFLICT` with `SCHEDULE_TRIGGER_OWNED`, `SCHEDULE_TRIGGER_GONE`, `SCHEDULE_TRIGGER_HANDOVER_PENDING`, `BUSINESS_ID_IN_USE`, `BUSINESS_ID_REUSE_REJECTED`, `NOT_WAITING`, `SIGNAL_NOT_ACCEPTED_AT_START`, `BATCH_NOT_CANCELLABLE` and `RESET_SOURCE_NOT_TERMINAL`, and `QUOTA_EXCEEDED` with `SCHEDULE_LIMIT`, `BACKFILL_CONCURRENCY`, `BATCH_LIMIT` and `PENDING_RESET_LIMIT`, and `UNAVAILABLE` with `BINARY_CAPABILITY_MISSING` (the replica that answered runs a version that lacks a capability the platform now requires of it, `FR-018-052`: every call but `GET /v1/health` is refused, with `Retry-After`; another replica serves the call); run input validation (design 043) refines `VALIDATION_FAILED` (`retryable: false`) with `RUN_INPUT_INVALID` (with `details.field` and `details.rule`), `RUN_INPUT_SCHEMA_UNUSABLE` and `NOMINAL_TIME_FIELD_INVALID`; Iceberg writes and step-output destinations (feature 035) refine `VALIDATION_FAILED` with `ICEBERG_NODE_NOT_ROOT`, `DESTINATION_NOT_ROOT`, `MODE_NOT_ALLOWED`, `CLASSIFICATION_EGRESS_REFUSED`, `UNKNOWN_CONNECTION_KIND`, `BROKER_SOURCE_NOT_INLINE`, `FILTER_TOO_DEEP` (more than 8 levels or 64 comparisons), `LAKE_DISABLED` (the deployment's lake switch is off) and `CREDENTIAL_IN_URI` (a connection URI that carries user information or query credentials); collection operators (design 042) refine `VALIDATION_FAILED` with `COLLECTION_OPERATORS_DISABLED` (the deployment's collection-operators switch is off; `node`) and `INVALID_OPERATOR` (a stage of a `forEach` chain is refused; `node`, `stage`, `operator` and `refusal`, one of `UNKNOWN`, `SURFACE`, `RANGE`, `EXPRESSION` and `VARIABLE`); they do not add a new `Error.code` value. An `UNSUPPORTED_NODE` for a combination the design accepts but whose prerequisite is not built yet also carries `dependency`, a closed name of what has to exist first (`SCOPED_COMPENSATION`: an approval inside a collection or loop body), next to `node` and `kind`. */
             details?: {
+                /** @description Stable refinement of the error code. Clients must tolerate unknown reasons. */
+                reason?: string;
                 /**
                  * @description With `reason` `RUN_INPUT_INVALID` or `SCHEDULE_INPUT_INVALID` (design 043): the keyword of the input schema that failed, from a closed set; `workLimit` is the validation's work budget and `maxDepth` the input's nesting limit, both final. Never a value of the input.
                  * @enum {string}
@@ -7285,9 +7287,8 @@ export interface components {
             /** @enum {unknown} */
             status: "ACTIVE" | "PAUSED" | "DELETED";
             kind: string;
-            settings?: Record<string, never>;
-            /** @description Mode and logical secret names only. */
-            credential?: Record<string, never>;
+            settings?: components["schemas"]["PutAiProviderRequest"]["settings"];
+            credential?: components["schemas"]["PutAiProviderRequest"]["credential"];
             models: components["schemas"]["AiModelEntry"][];
             maxPromptClassification: string;
             lastProbe?: {
@@ -7356,10 +7357,9 @@ export interface components {
             name?: string;
             revision?: number;
             status?: string;
-            url?: string;
+            url?: components["schemas"]["PutMcpServerRequest"]["url"];
             maxArgumentClassification?: string;
-            /** @description Mode, client id, issuer, token endpoint, resource, scopes and logical secret names; never a value. */
-            auth?: Record<string, never>;
+            auth?: components["schemas"]["PutMcpServerRequest"]["auth"];
             /** Format: uuid */
             currentSnapshotId?: string | null;
             /** @description True when the latest refresh discovered an issuer or token endpoint other than the recorded ones; calls are refused until the revision is updated. */
@@ -7482,8 +7482,7 @@ export interface components {
                 /** @enum {unknown} */
                 kind: "REQUEST_PREFIX" | "ASSISTANT" | "TOOL_RESULTS" | "REPAIR_FEEDBACK";
                 turn: number;
-                /** @description model-turn.schema.json (opaque blocks without bytes) */
-                body?: unknown;
+                body?: components["schemas"]["AgentTranscriptBody"];
             }[];
             nextEntry?: number | null;
         };
@@ -7497,8 +7496,7 @@ export interface components {
             kind?: string;
             /** @enum {unknown} */
             effect?: "read" | "write";
-            /** @description Classified disclosure result (feature-016 shape with disclosed and withheld nodes). */
-            input?: unknown;
+            input?: components["schemas"]["PayloadDisclosureNode"];
             /** @description False when any field was withheld from the caller; a decision by that caller is refused with APPROVAL_INPUT_WITHHELD. */
             decidable?: boolean;
         };
@@ -7537,6 +7535,52 @@ export interface components {
              * @description Draft to improve; optional.
              */
             workflowId?: string;
+        };
+        /** @description Authorized transcript view. Opaque blocks reveal only provider kind and block type. */
+        AgentTranscriptBody: {
+            /** @constant */
+            schemaVersion: 1;
+            turn: number;
+            /** @enum {unknown} */
+            stopReason: "end_turn" | "tool_use" | "max_tokens" | "refusal" | "other";
+            /** @description The model the provider reports. Provider-written: transcript content only; the turn row and run-read surfaces keep only model_substituted, true when it differs from the pinned model id and its aliases (Decision 025-016). */
+            reportedModel?: string;
+            /** @description Provider correlation id (for example the request-id header); kept on spans only, never on metrics, run-read surfaces or the journal. A value outside the pattern is dropped by the runner, not reported. */
+            providerRequestId?: string;
+            blocks: ({
+                /** @constant */
+                type: "text";
+                text: string;
+            } | {
+                /** @constant */
+                type: "tool_request";
+                callIndex: number;
+                /** @description Model-written. Kept as written only in the transcript; an undeclared name is recorded on every other surface as the fixed marker UNKNOWN_TOOL with the call index (Decision 025-016). */
+                name: string;
+                /** @description Provider or model-written tool-use id; transcript content only, used by the server to pair results on the next request, never on a run-read surface, the journal, the stream or spans. */
+                providerCallId: string;
+                /** @description Bounded JSON value; validated against the tool's inputSchema by the server, never by the runner alone. */
+                input: unknown;
+                /** @default true */
+                inputComplete: boolean;
+            } | {
+                /** @constant */
+                type: "opaque";
+                /** @enum {unknown} */
+                providerKind: "anthropic" | "openai-compatible" | "aws-bedrock" | "azure-openai";
+                /** @description For example thinking or redacted_thinking. */
+                blockType: string;
+            })[];
+            usage: {
+                /** @description False when the provider did not report usage; the reservation is then kept. */
+                known: boolean;
+                inputTokens?: number;
+                outputTokens?: number;
+                cacheReadTokens?: number;
+                cacheWriteTokens?: number;
+            };
+            /** @default false */
+            truncated: boolean;
         };
     };
     responses: {
