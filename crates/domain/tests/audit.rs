@@ -198,6 +198,22 @@ fn payload_disclosure_audits_have_the_decided_repeat_semantics() {
     }
 }
 
+#[test]
+fn script_policy_audits_have_stable_names_and_denials_collapse() {
+    assert_eq!(
+        AuditAction::ScriptPolicyChanged.as_str(),
+        "script.policy_changed"
+    );
+    assert_eq!(
+        AuditAction::ScriptPolicyDenied.as_str(),
+        "script.policy_denied"
+    );
+    assert!(!AuditAction::ScriptPolicyChanged.collapses_repeats());
+    assert!(AuditAction::ScriptPolicyDenied.collapses_repeats());
+    assert_eq!(AuditAction::ScriptPolicyDenied.repeat_window(), None);
+    assert_eq!(AuditAction::ScriptPolicyDenied.distinct_cap(), None);
+}
+
 /// Feature 035 (D035-066, D035-075). "Every browse is audited" (contracts/connections.md): a repeat is not collapsed, and
 /// the trail is bounded by the browse limit of the API (30 a minute for an actor), not by a dedupe that would hide how
 /// much of a catalog someone walked. A decision about a step and a request to revert a commit are events each time.

@@ -349,6 +349,8 @@ pub enum Permission {
     ScriptWrite,
     /// Publish a version of a script: the code that is built and that workflows can pin.
     ScriptPublish,
+    /// Narrow which script languages and catalog packages a namespace may use.
+    ScriptPolicyManage,
     /// See the operational alerts of a namespace, the workers serving it and how far its telemetry
     /// is behind (`FR-008-005`). Everything it shows is a count, an age or a name.
     OpsRead,
@@ -398,7 +400,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, used to grant the admin role and to test the full matrix.
-    pub const ALL: [Self; 55] = [
+    pub const ALL: [Self; 56] = [
         Self::WorkspaceRead,
         Self::WorkspaceCreate,
         Self::NamespaceRead,
@@ -434,6 +436,7 @@ impl Permission {
         Self::ScriptRead,
         Self::ScriptWrite,
         Self::ScriptPublish,
+        Self::ScriptPolicyManage,
         Self::ScriptBuild,
         Self::ScriptExecute,
         Self::OpsRead,
@@ -494,6 +497,7 @@ impl Permission {
             Self::ScriptRead => "script:read",
             Self::ScriptWrite => "script:write",
             Self::ScriptPublish => "script:publish",
+            Self::ScriptPolicyManage => "script:policy:manage",
             Self::ScriptBuild => "script:build",
             Self::ScriptExecute => "script:execute",
             Self::OpsRead => "ops:read",
@@ -578,6 +582,7 @@ impl Role {
         Permission::ScriptRead,
         Permission::ScriptWrite,
         Permission::ScriptPublish,
+        Permission::ScriptPolicyManage,
         Permission::ScriptBuild,
         Permission::ScriptExecute,
         Permission::OpsRead,
@@ -1109,6 +1114,22 @@ mod run_input_tests {
                     "{role:?} holds run:start without definition:read"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn only_an_administrator_may_manage_script_runtime_policy() {
+        assert_eq!(
+            Permission::ScriptPolicyManage.as_str(),
+            "script:policy:manage"
+        );
+        assert!(Permission::ALL.contains(&Permission::ScriptPolicyManage));
+        for role in every_role() {
+            assert_eq!(
+                role.grants(Permission::ScriptPolicyManage),
+                role == Role::Admin,
+                "{role:?}"
+            );
         }
     }
 }
