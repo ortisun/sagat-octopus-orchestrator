@@ -12,11 +12,11 @@ spec:
   ingress: []
   egress:
     - to:
-        - {{ include "migrate.peer" .Values.networkPolicy.dns | nindent 10 | trim }}
+        {{- required "explicit peers are required" .Values.networkPolicy.egress.dnsTo | toYaml | nindent 8 }}
       ports:
         - {protocol: UDP, port: 53}
         - {protocol: TCP, port: 53}
     - to:
-        - {{ include "migrate.peer" .Values.networkPolicy.postgres | nindent 10 | trim }}
+        {{- required "explicit peers are required" .Values.networkPolicy.egress.postgres.to | toYaml | nindent 8 }}
       ports:
-        - {protocol: TCP, port: {{ .Values.networkPolicy.postgres.port }}}
+        - {protocol: TCP, port: {{ .Values.networkPolicy.egress.postgres.port }}}

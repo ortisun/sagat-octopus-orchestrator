@@ -1,23 +1,27 @@
 # A dependency-light production profile for release name `sagat` in namespace `sagat-system`.
-# Replace the example image registry, immutable build tag, OIDC names and peer labels before use.
+# Replace the example registry, image digests, OIDC names and peer labels before use.
 environment: prod
 
 # Keep these values identical to the sagat-schema release from ../helm-migrate.
 image:
   registry: registry.example.com/team/
-  tag: "build-123"
+  # Illustrative digests only. Replace with verified digests from your registry.
+  controlPlaneDigest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  requireDigests: true
+  executionEngineDigest: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
   pullPolicy: IfNotPresent
 
 database:
+  caSecret: sagat-postgres-ca
   existingSecret: sagat-runtime-db # DATABASE_URL for the least-privilege sagat_app role
   maxConnections: 20
   serverMaxConnections: 120
   statementTimeoutMs: 5000
 
 oidc:
-  issuer: https://identity-provider.identity.svc.cluster.local/
+  issuer: https://identity.example.com/
   audience: sagat
-  jwksUri: https://identity-provider.identity.svc.cluster.local/.well-known/jwks.json
+  jwksUri: https://identity.example.com/.well-known/jwks.json
 
 # The chart reads the key ring by reference and never renders its value.
 secrets:
@@ -90,9 +94,7 @@ networkPolicy:
     oidc:
       port: 443
       to:
-        - namespaceSelector:
-            matchLabels: {kubernetes.io/metadata.name: identity}
-          podSelector:
-            matchLabels: {app.kubernetes.io/name: identity-provider}
+        # Replace with the approved IP ranges of the publicly trusted OIDC endpoint.
+        - ipBlock: {cidr: 192.0.2.20/32}
     controlPlaneExtra: []
     engineExtra: []

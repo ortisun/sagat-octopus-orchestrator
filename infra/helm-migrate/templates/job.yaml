@@ -33,7 +33,7 @@ spec:
       {{- end }}
       containers:
         - name: migrate
-          image: {{ printf "%s%s:%s" .Values.image.registry .Values.image.controlPlane (required "set image.tag" .Values.image.tag) | quote }}
+          image: {{ printf "%s%s@%s" .Values.image.registry .Values.image.controlPlane (required "set image.controlPlaneDigest" .Values.image.controlPlaneDigest) | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: [migrate]
           securityContext:
@@ -58,7 +58,16 @@ spec:
             - {name: SAGAT_HANDOVER_MIN_LIVE, value: {{ . | quote }}}
             {{- end }}
           volumeMounts:
+            {{- if .Values.database.caSecret }}
+            - {name: postgres-ca, mountPath: /etc/sagat/postgres-ca, readOnly: true}
+            {{- end }}
             - {name: tmp, mountPath: /tmp}
       volumes:
+        {{- with .Values.database.caSecret }}
+        - name: postgres-ca
+          secret:
+            secretName: {{ . | quote }}
+            items: [{key: ca.crt, path: ca.crt}]
+        {{- end }}
         - name: tmp
           emptyDir: {sizeLimit: 16Mi}

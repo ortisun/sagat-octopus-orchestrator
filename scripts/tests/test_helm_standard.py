@@ -19,7 +19,7 @@ class StandardHelmProfile(unittest.TestCase):
     def test_profile_names_pinned_images_and_secret_references(self) -> None:
         values = PROFILE.read_text(encoding="utf-8")
         self.assertRegex(values, r"(?m)^\s*registry: registry\.example\.com/team/$")
-        self.assertRegex(values, r'(?m)^\s*tag: "build-123"$')
+        self.assertIn("requireDigests: true", values)
         for secret in (
             "sagat-runtime-db",
             "sagat-secret-ring",
@@ -55,6 +55,8 @@ class StandardHelmProfile(unittest.TestCase):
         self.assertIn("sagat-owner-db", page)
         self.assertIn("sagat-runtime-db", page)
         self.assertIn("separate Helm release", page)
+        self.assertIn("helm get notes sagat", page)
+        self.assertIn("wait --for=condition=complete", (CHART / "templates/NOTES.txt").read_text())
 
     @unittest.skipUnless(shutil.which("helm"), "Helm is not installed")
     def test_profile_lints_and_renders_only_the_standard_runtime(self) -> None:
@@ -85,15 +87,15 @@ class StandardHelmProfile(unittest.TestCase):
         self.assertEqual(rendered.returncode, 0, rendered.stderr)
         output = rendered.stdout
         self.assertIn(
-            "registry.example.com/team/sagat-octopus-orchestrator/control-plane:build-123",
+            "registry.example.com/team/sagat-octopus-orchestrator/control-plane@sha256:",
             output,
         )
         self.assertIn(
-            "registry.example.com/team/sagat-octopus-orchestrator/execution-engine:build-123",
+            "registry.example.com/team/sagat-octopus-orchestrator/execution-engine@sha256:",
             output,
         )
         self.assertIn("app.kubernetes.io/component: schedule-trigger-handover", output)
-        self.assertIn("name: sagat-octopus-orchestrator-schedule-trigger-handover", output)
+        self.assertRegex(output, r"kind: Job\s+metadata:\s+name: sagat-schedule-trigger-handover-1-[a-f0-9]{10}")
         self.assertRegex(
             output,
             r"secretKeyRef:\s*(?:\n\s+|\{)name: [\"']?sagat-runtime-db",

@@ -1,13 +1,19 @@
-# Replace the registry and tag with the exact control-plane image installed by the application.
+# Replace the registry and digest with the exact control-plane image installed by the application.
 image:
   registry: registry.example.com/team/
-  tag: "build-123"
+  # Illustrative digests only. Replace with verified digests from your registry.
+  controlPlaneDigest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 database:
+  caSecret: sagat-postgres-ca
   existingSecret: sagat-owner-db
 handover:
   passwordSecret: sagat-handover
   minLive: 2
 networkPolicy:
-  postgres:
-    namespace: database
-    podLabels: {app.kubernetes.io/name: postgresql}
+  egress:
+    postgres:
+      to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: database}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: postgresql}

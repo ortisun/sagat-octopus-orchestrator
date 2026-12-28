@@ -6,6 +6,9 @@
 
 # The images are built from infra/docker/Dockerfile (targets control-plane and execution-engine).
 image:
+  requireDigests: false         # enabled in the standard profile
+  controlPlaneDigest: ""        # sha256:... takes precedence over tag
+  executionEngineDigest: ""
   registry: ""                 # e.g. registry.example.com/team/
   controlPlane: sagat-octopus-orchestrator/control-plane
   executionEngine: sagat-octopus-orchestrator/execution-engine
@@ -21,6 +24,7 @@ environment: prod
 # runtime role (sagat_app); migrations run as the owner, in a Job that you run before an upgrade
 # (see docs/runbooks/scaling.md#upgrade) because a rolling upgrade must not race its own schema change.
 database:
+  caSecret: ""                   # optional ca.crt at /etc/sagat/postgres-ca/ca.crt
   # A Secret with the key DATABASE_URL: postgres://sagat_app:...@host:5432/sagat?sslmode=verify-full
   existingSecret: ""
   maxConnections: 20           # per replica; replicas * this must stay under max_connections of the server

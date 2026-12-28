@@ -465,7 +465,7 @@ replace Kubernetes network authorization.
 ### Migrate, render and install
 
 Run the [migration chart](infra/helm-migrate/README.md) as a separate release using the
-same control-plane image tag. Prepare the owner Secret and the restricted dependency selectors
+same control-plane image digest. Prepare the owner Secret and the restricted dependency selectors
 from [the migration example](infra/helm-migrate/examples/standard.yaml). Check the cluster
 context and the [upgrade procedure](docs/runbooks/scaling.md#upgrade) first.
 
@@ -494,7 +494,8 @@ helm upgrade --install sagat infra/helm --namespace sagat \
 ```
 
 Set `image.registry` to your registry prefix **with a trailing slash** (for example,
-`registry.example.com/team/`) and `image.tag` to the reviewed tag in that values file.
+`registry.example.com/team/`). Set `image.controlPlaneDigest` and `image.executionEngineDigest`
+to the verified SHA-256 digests in the standard profile. Replace both example digests before use.
 The chart's default resource prefix is **`sagat-octopus-orchestrator`**, not the Helm release name
 `sagat`; `fullnameOverride` changes it. With the default prefix:
 

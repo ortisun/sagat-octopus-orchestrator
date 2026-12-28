@@ -23,9 +23,16 @@ Check other policies selecting this Job because Kubernetes adds their allowed tr
    of the handover role. Set `handover.minLive` to the intended engine floor. For manual handover,
    omit both handover values and disable automatic handover in the application release.
 4. Copy [examples/standard.yaml](examples/standard.yaml) to a private configuration file.
-   Use the same registry, control-plane repository and immutable build tag as the application.
+   Replace the illustrative digest with the verified control-plane SHA-256 digest. Use the same
+   registry, repository and digest in both releases. The Job refuses a tag without a digest.
+   The standard profile reads only `ca.crt` from `sagat-postgres-ca`. Include
+   `sslrootcert=/etc/sagat/postgres-ca/ca.crt` in the PostgreSQL URL for that certificate.
    Change the DNS and PostgreSQL namespace and pod labels to match the cluster. This profile
    selects in-cluster pods. Verify that DNS uses port 53 and set the PostgreSQL port as needed.
+   For managed PostgreSQL, replace `networkPolicy.egress.postgres.to` in both charts with the
+   provider's approved CIDRs, for example `[{ipBlock: {cidr: 192.0.2.9/32}}]`. Use real
+   addresses and keep TLS verification enabled. This chart requires a namespace and pod label
+   pair or an explicit non-global IP block for every peer.
    Set `image.pullSecrets` to a list of objects with a `name` for a private registry.
 
 ## Run once and check the result
