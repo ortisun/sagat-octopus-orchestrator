@@ -18,7 +18,7 @@ use sagat_application::{
     entropy::SystemEntropy,
     execution::Engine,
     managed_secrets::{ManagedSecretService, ManagedSecretWrite},
-    runs::{RunService, StartRun},
+    runs::{ReviewAction, RunService, StartRun},
     worker::{Capabilities, ClaimedTask, WorkerService, WorkerSettings},
 };
 use sagat_domain::{
@@ -28,8 +28,9 @@ use sagat_domain::{
     database::{ConnectionStatus, WriteMode},
     definition::WorkflowId,
     execution::RunId,
-    identity::Role,
+    identity::{Permission, Role},
     secrets::SecretValue,
+    workflow::NodeId,
 };
 use sagat_infra_ir::{JsonEvaluator, JsonLakeReceiptCodec};
 use sagat_infra_postgres::PgRunStore;
@@ -964,6 +965,136 @@ pub async fn run(
             None
         )
     );
+
+    // Retrying an unknown Iceberg write is the one lookup-backed exception to the ordinary rule. It needs both
+    // run:operate and saga:override; an operator has the first but not the second, so the waiting step is unchanged.
+    let operator = w.member("lake-retry-operator", Role::Operator).await;
+    let save = NodeId::parse("save").unwrap();
+    let denied = runs
+        .review(
+            &operator,
+            unknown,
+            &save,
+            &ReviewAction::Retry,
+            "reconcile before another write",
+            None,
+            "lake-retry-without-override",
+            &ctx(),
+        )
+        .await;
+    assert!(
+        matches!(
+            denied,
+            Err(sagat_application::error::AppError::Forbidden {
+                permission: Permission::SagaOverride
+            })
+        ),
+        "run:operate alone cannot repeat an uncertain effect: {denied:?}"
+    );
+    let still_waiting: (String, i32) =
+        sqlx::query_as("SELECT status, attempt FROM steps WHERE run_id = $1 AND node = 'save'")
+            .bind(unknown.as_uuid())
+            .fetch_one(&w.db.pool)
+            .await
+            .unwrap();
+    assert_eq!(still_waiting, ("WAITING".into(), 1));
+
+    // The administrator holds both permissions. The next lease is a new attempt of the same logical effect; the host therefore
+    // receives the same key and the warning that it must reconcile a prior attempt before it may write.
+    runs.review(
+        &w.admin,
+        unknown,
+        &save,
+        &ReviewAction::Retry,
+        "reconcile before another write",
+        None,
+        "lake-retry-with-both-permissions",
+        &ctx(),
+    )
+    .await
+    .expect("an authorized Iceberg retry");
+    let replay_without_override = runs
+        .review(
+            &operator,
+            unknown,
+            &save,
+            &ReviewAction::Retry,
+            "reconcile before another write",
+            None,
+            "lake-retry-with-both-permissions",
+            &ctx(),
+        )
+        .await;
+    assert!(
+        matches!(
+            replay_without_override,
+            Err(sagat_application::error::AppError::Forbidden {
+                permission: Permission::SagaOverride
+            })
+        ),
+        "the ready state cannot bypass the override permission"
+    );
+    let retried = lease(unknown).await;
+    assert_eq!(retried.fence.attempt, 2);
+    assert_eq!(retried.idempotency_key, task.idempotency_key);
+    let retry_input: Value = serde_json::from_slice(&retried.input).unwrap();
+    assert_eq!(retry_input["effectKey"], task.idempotency_key);
+    assert_eq!(retry_input["priorAttemptMayHaveLeftFiles"], true);
+
+    // Retrying the command after a new lease must not derive authority from the new attempt.
+    for actor in [&operator, &w.admin] {
+        let replay = runs
+            .review(
+                actor,
+                unknown,
+                &save,
+                &ReviewAction::Retry,
+                "reconcile before another write",
+                None,
+                "lake-retry-with-both-permissions",
+                &ctx(),
+            )
+            .await;
+        if actor.subject() == operator.subject() {
+            assert!(matches!(
+                replay,
+                Err(sagat_application::error::AppError::Forbidden {
+                    permission: Permission::SagaOverride
+                })
+            ));
+        } else {
+            replay.expect("the authorized caller can replay the same receipt after a lease");
+        }
+    }
+
+    // The operator decision is auditable without copying the table, effect key, credentials or values into the trail.
+    let audit: (String, String, Option<String>) = sqlx::query_as(
+        "SELECT action, resource_id, reason FROM audit_records WHERE tenant_id = $1 AND action = $2 AND resource_id = $3",
+    )
+    .bind(w.admin.tenant_id().as_uuid())
+    .bind(AuditAction::SagaStepRetried.as_str())
+    .bind(format!("{unknown}/save"))
+    .fetch_one(&w.db.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        audit,
+        (
+            AuditAction::SagaStepRetried.as_str().to_owned(),
+            format!("{unknown}/save"),
+            Some("reconcile before another write".to_owned())
+        )
+    );
+    let audit_text = format!(
+        "{} {} {}",
+        audit.0,
+        audit.1,
+        audit.2.as_deref().unwrap_or("")
+    );
+    assert!(!audit_text.contains(&retried.idempotency_key));
+    assert!(!audit_text.contains("sales"));
+    assert!(!audit_text.contains("orders"));
+    release(retried).await;
 
     // A commit whose receipt the run has no room to keep is not a failed write: the write happened, so the step waits for an operator
     // with an unknown outcome and is not failed with a code a retry would act on.

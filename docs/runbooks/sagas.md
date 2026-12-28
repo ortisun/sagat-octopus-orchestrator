@@ -34,6 +34,7 @@ Every leased `Activity` is external-capable, independently of `highRisk`. If an 
 - An unknown original with `reconcileWith` waits (`waitingOn: reconciliation`) while lookup `<id>~r` receives the original idempotency key. `Applied` completes the original with the reported output. `NotApplied` is not proof of permanent absence: it holds review with `RECONCILIATION_NOT_FINAL`. `Unknown`, an invalid answer or exhausted lookup attempts also holds review. The platform does not issue a second original lease while this recovery is unresolved.
 - An unknown original without `reconcileWith` goes directly to review. It is not defensively compensated; only an original known to have succeeded is a normal compensation candidate.
 - An unknown compensation goes directly to review. It is not repeated automatically and explicit `fail` cannot terminalize it as though its outcome were known.
+- An unknown Iceberg write may be retried by an administrator who holds both `run:operate` and `saga:override`. The new attempt keeps the effect key and searches the table history before it writes. An inconclusive search stays unknown and writes nothing.
 
 `CompleteStep` is the worker's assertion that the domain operation reached a final result. It is not provider proof created by the platform. A handler that receives accepted, queued or pending status reports `OUTCOME_UNKNOWN`, including for compensation.
 
@@ -45,7 +46,7 @@ Decide with `POST /runs/{id}/operations` (an `Idempotency-Key` header, a `reason
 
 | Action | Body | Who | Effect |
 |---|---|---|---|
-| `RETRY_COMPENSATION` / `RETRY_STEP` | `stepId` | Operator or Admin with `run:operate` | Another attempt only when the previous outcome is known failed and the state remains retry-eligible, with the same idempotency key. An unknown original or compensation is refused with `409` even when the caller also has `saga:override`; resolve its outcome instead. |
+| `RETRY_COMPENSATION` / `RETRY_STEP` | `stepId` | Operator or Admin with `run:operate`; an unknown Iceberg write also needs `saga:override` | Another attempt when the previous outcome is known failed and the state remains retry-eligible. An unknown Iceberg write is the only exception: it keeps the effect key and reconciles the table before writing. Every other unknown original or compensation is refused with `409`; resolve its outcome instead. |
 | `SKIP_COMPENSATION` | `stepId` of a `…~c` | Admin with `run:operate` and `saga:override` | Give up on that compensation. The ones behind it go on. The saga ends `PARTIAL`. |
 | `RESOLVE_STEP` | `stepId`, `outcome: SUCCEEDED` or `FAILED`, `errorCode` for `FAILED` | Admin with `run:operate` and `saga:override` | Record the authorized human conclusion after checking external evidence. The transaction retains actor, reason and declared outcome. Human `SUCCEEDED` may let compensation finish, but is not provider confirmation and does not qualify the integration. Resolution does not promise a new in-place attempt. |
 
@@ -76,7 +77,7 @@ A compensation that reports "already released" as a **failure** counts toward th
 | `403` on `SKIP_COMPENSATION` or `RESOLVE_STEP` | The caller lacks `saga:override` (and operation authority) | Use an authorized administrator; do not widen a worker/operator token |
 | A run ends `CHILD_COMPENSATED` / `CHILD_PARTIAL` / `CHILD_COMPENSATION_FAILED` | Its child run ended in a saga outcome | Route on the code with an error edge, or look at the child run (its id is `child_run_id(parent, node)`) |
 | A cancelled run is not `CANCELLED` yet | A compensation is running or waits for a person, or (when the run ended because *another branch* failed) a saga waits for one | Section 3 |
-| `409` on retry or a decision | Someone decided first, the step is not eligible, or the effect remains unknown | Read the run again; resolve an unknown outcome before choosing any later action. A refused operation creates no success audit, idempotency success or scheduling outbox. |
+| `409` on retry or a decision | Someone decided first, the step is not eligible, or the effect remains unknown | Read the run again. Resolve the unknown outcome unless the step is an Iceberg write and the administrator intends to reconcile it by retry. A refused operation creates no success audit, idempotency success or scheduling outbox. |
 | `422` on `RETRY_COMPENSATION` | `stepId` is not a compensation (it does not end in `~c`) | Use the id shown by the graph |
 
 ## 6. Metrics
@@ -148,3 +149,10 @@ but secret-bearing output can still take the existing failure/onError path witho
 queue. Follow up from safe retained evidence; never persist the prohibited secret for that
 purpose. Existing managed-database safeguards are unchanged. See
 [owner decisions](../project/owner-decisions.md).
+
+## History
+
+| Date | What changed |
+|---|---|
+| 2026-12-28 | An unknown Iceberg write can be retried with both operation and saga-override authority; the retry reconciles its stable effect key before writing ([feature 035](../specs/035-iceberg-write-steps/spec.md)). |
+| 2026-10-09 | First written. |
