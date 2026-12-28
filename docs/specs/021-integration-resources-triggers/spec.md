@@ -3,14 +3,14 @@ title: "Integration resources, managed operations, variables and triggers"
 type: specification
 area: specs
 number: 021
-status: approved
+status: building
 date: 2026-10-27
 summary: "What feature 021 does, integration resources, managed operations, variables and triggers: who it is for, the requirements and how success is measured."
 ---
 
 # Integration resources, managed operations, variables and triggers
 
-**Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); in release 0.3.0 (Owner decision 2026-11-24-1); revised for build on 2026-11-24 against `develop` at `2c94064f` ([readiness review](research.md#readiness-review-2026-11-24)); Owner questions 1120 to 1123, Architecture decision 0055 and the open checklist items decided under "delegate (Owner decision 2026-11-24-4)"; not implemented
+**Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); subject to the [release roadmap](../../project/roadmap.md); revised for build on 2026-11-24 against `develop` at `2c94064f` ([readiness review](research.md#readiness-review-2026-11-24)); Owner questions 1120 to 1123, Architecture decision 0055 and the open checklist items decided under "delegate (Owner decision 2026-11-24-4)"; not implemented
 
 feature-017 connection catalog without breaking it: JSON-Schema'd settings, secret slots backed by
 OpenBao and an auth scheme, with a first platform-provided set (HTTP API with bearer, basic, API-key
