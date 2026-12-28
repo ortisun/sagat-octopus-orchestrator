@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectAccessible } from '../support/accessibility';
 import { env } from '../support/env';
 import { signIn } from '../support/studio';
 
@@ -17,8 +18,8 @@ test('manages broker settings and write-only credentials through Integrations', 
   await page.getByRole('link', { name: 'Integrations', exact: true }).click();
   await page.getByText('Network access', { exact: true }).click();
   await expect(page.getByLabel('Allowed hosts or networks')).toBeVisible();
-  await page.getByLabel('Allowed hosts or networks').fill('broker.example.com');
-  await page.getByLabel('Allowed ports').fill('9093, 4222');
+  await page.getByLabel('Allowed hosts or networks').fill('broker.example.com\nsqs.us-east-1.amazonaws.com');
+  await page.getByLabel('Allowed ports').fill('9093, 4222, 443');
   await page.getByRole('button', { name: 'Save network access', exact: true }).click();
   await expect(page.getByText('Network access saved.')).toBeVisible();
   await page.getByRole('button', { name: 'New integration', exact: true }).click();
@@ -46,6 +47,26 @@ test('manages broker settings and write-only credentials through Integrations', 
   await page.getByRole('button', { name: 'Save integration', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('row', { name: /orders-nats/ })).toContainText('Paused');
+  await page.getByRole('button', { name: 'Add Amazon SNS via SQS' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('orders-sns');
+  const queue = page.getByLabel('Queue URL');
+  await queue.fill('arn:aws:sns:us-east-1:123456789012:orders');
+  await page.getByRole('button', { name: 'Review fields' }).click();
+  await expect(queue).toBeFocused();
+  await expect(queue).toHaveAccessibleDescription(/Enter the HTTPS URL/);
+  await expectAccessible(page, 'SNS setup with queue validation errors');
+  await queue.fill('https://sqs.us-east-1.amazonaws.com/123456789012/orders');
+  await expect(page.getByLabel('AWS region')).toHaveValue('us-east-1');
+  await page.getByLabel('Authentication').selectOption('aws');
+  await page.getByLabel('Access key ID').fill('synthetic-test');
+  await page.getByLabel('Secret access key').fill(canary);
+  await expect(page.getByLabel('Status', { exact: true })).toHaveValue('PAUSED');
+  await page.getByRole('button', { name: 'Save integration' }).click();
+  const sns = page.getByRole('row', { name: /orders-sns/ });
+  await expect(sns).toContainText('SQS');
+  await expect(sns).toContainText('Paused');
+  await page.getByRole('link', { name: 'Database connections' }).click();
+  await expect(page.getByRole('heading', { name: 'Connections', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await signIn(page, env.tokens.admin);
   await page.getByLabel('Namespace', { exact: true }).selectOption(name);

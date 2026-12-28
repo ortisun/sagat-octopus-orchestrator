@@ -26,7 +26,7 @@ fn repository_root() -> PathBuf {
 /// clients in the five official SDKs.
 #[test]
 fn workflow_primitives_keep_the_rest_error_code_set_closed() {
-    let path = repository_root().join("specs/001-platform-foundation/contracts/openapi.yaml");
+    let path = repository_root().join("contracts/openapi.yaml");
     let source = std::fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
     let openapi: Value = serde_saphyr::from_str(&source).expect("canonical OpenAPI is YAML");

@@ -1,4 +1,4 @@
-# The lake runtime image (feature 035; specs/035-iceberg-write-steps/contracts/lake-runtime.md, "Image"; G035-023).
+# The lake runtime image (feature 035; docs/specs/035-iceberg-write-steps/contracts/lake-runtime.md, "Image"; G035-023).
 #
 # Python 3.12 with PyIceberg and the closure of `requirements.lock`, and nothing else: no compiler, no pip, no
 # setuptools. The sandbox runner starts a container from it for each attempt, with a read-only root and a distinct

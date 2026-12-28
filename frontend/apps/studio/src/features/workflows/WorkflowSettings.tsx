@@ -1,3 +1,5 @@
+import { FieldProblems } from './FieldProblems';
+import { WorkflowAdvanced } from './WorkflowAdvanced';
 import { forwardRef, useEffect, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { useParams } from 'react-router';
@@ -128,12 +130,12 @@ function ClassificationReport({ doc }: { doc: IrDocument }) {
       ) : null}
       {current.validation?.classificationTruncated ? <p className="hint">The report is limited to 500 locations. More classified locations exist.</p> : null}
       {inheritedWarnings.length > 0 ? (
-        <div className="banner warn" role="alert">
+        <Banner tone="warn">
           <strong>Inherited open levels ({inheritedWarnings.length}).</strong>
           <ul>
             {inheritedWarnings.map((warning, index) => <li key={`${warning.path ?? ''}-${index}`}><code>{warning.path ?? '/ (root)'}</code> {warning.message}</li>)}
           </ul>
-        </div>
+        </Banner>
       ) : null}
       {uncomparedCarriers.length > 0 ? (
         <div className="banner warn" role="status">
@@ -256,6 +258,7 @@ export const WorkflowSettings = forwardRef(function WorkflowSettings(
         </select>
       </Field>
       <Triggers doc={doc} disabled={disabled} change={change} />
+      <FieldProblems at="triggers" />
       <section aria-label="Data contract">
         <h3>Data contract</h3>
         <JsonField
@@ -266,6 +269,7 @@ export const WorkflowSettings = forwardRef(function WorkflowSettings(
           disabled={disabled}
           onCommit={(value) => change((d) => setSchema(d, 'inputSchema', value), 'inputSchema')}
         />
+        <FieldProblems at="inputSchema" />
         <JsonField
           model="workflowOutputSchema"
           label="Output schema"
@@ -274,7 +278,9 @@ export const WorkflowSettings = forwardRef(function WorkflowSettings(
           disabled={disabled}
           onCommit={(value) => change((d) => setSchema(d, 'outputSchema', value), 'outputSchema')}
         />
+        <FieldProblems at="outputSchema" />
       </section>
+      <WorkflowAdvanced doc={doc} disabled={disabled} change={change} />
       <ClassificationReport doc={doc} />
     </div>
   );

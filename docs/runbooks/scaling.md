@@ -1,8 +1,16 @@
+---
+title: "Runbook: scaling and high availability of the engine (feature 010)"
+type: runbook
+area: runbooks
+date: 2026-10-11
+summary: "For the people who run the execution engine at more than one replica."
+---
+
 # Runbook: scaling and high availability of the engine (feature 010)
 
 For the people who run the execution engine at more than one replica. It says how the scheduler's work is divided between replicas, what to change to scale it, how to upgrade it, and what each alert of the scheduler means and what to do. The numbers in it are defaults and starting points: what was measured, on what hardware, is in [`tests/performance/reports/scalability-ha.md`](../../tests/performance/reports/scalability-ha.md), and **no figure here is a promise of capacity** (`NFR-010-PERF`).
 
-Design: [ADR-0020](../adr/ADR-0020-the-scheduler-is-sharded-by-run-and-owned-by-lease-with-a-fence.md); decisions: [`specs/010-scalability-ha/research.md`](../../specs/010-scalability-ha/research.md); the engine in general: [`execution-engine.md`](execution-engine.md); alerts of namespaces: [`alerts.md`](alerts.md); backup and restore: [`disaster-recovery.md`](disaster-recovery.md).
+Design: [Architecture decision 0020](../adr/ADR-0020-the-scheduler-is-sharded-by-run-and-owned-by-lease-with-a-fence.md); decisions: [`docs/specs/010-scalability-ha/research.md`](../specs/010-scalability-ha/research.md); the engine in general: [`execution-engine.md`](execution-engine.md); alerts of namespaces: [`alerts.md`](alerts.md); backup and restore: [`disaster-recovery.md`](disaster-recovery.md).
 
 ## 1. How the work is divided
 
@@ -38,7 +46,7 @@ Nothing is lost while a shard waits: timers are rows, the passes catch up as soo
 
 **The database is the ceiling.** Every transition is a commit with its journal rows and its outbox row; adding engine replicas moves the work between processes and does not make the server's commits cheaper. When the passes are late and the replicas are not busy, look at the database (`db_pool_connections{state="in_use"}`, the server's CPU and WAL write rate) before adding replicas.
 
-**Autoscaling.** The chart (`infra/helm`) can scale the engine with KEDA on `max(scheduler_lag_seconds)` (the oldest overdue item of any pass, in seconds; the threshold is `engine.autoscaling.keda.lagThresholdSeconds`), or with an HPA on CPU. The lag is a measure of lateness and not of load, so this is a coarse controller: it adds replicas while the scheduler is late and removes them slowly (one every two minutes, after five minutes of calm), because a shard handover costs a lease. Prefer to fix the number of replicas to what the report shows is enough for your peak, and use the autoscaler for the surprises. The lag is a signal a tenant can raise (many timers due together), so the ceiling matters: `engine.autoscaling.keda.maxReplicaCount` times `database.maxConnections` must be a number of connections the server holds, and `database.serverMaxConnections` makes the chart refuse a ceiling that is not. Set `metrics.selector` (e.g. `namespace="sagat"`) when more than one install shares the Prometheus, or the lag of staging scales production. The chart also isolates egress: the control plane reaches DNS, PostgreSQL and OIDC; the engine additionally reaches the selected NATS or Redis backend; workers reach DNS and the release's control-plane and engine pods. Declare any collector or other infrastructure dependency in the role-specific extra rules instead of broadening the core rules.
+**Autoscaling.** The chart (`infra/helm`) can scale the engine with KEDA on `max(scheduler_lag_seconds)` (the oldest overdue item of any pass, in seconds; the threshold is `engine.autoscaling.keda.lagThresholdSeconds`), or with an HPA on CPU. The lag is a measure of lateness and not of load, so this is a coarse controller: it adds replicas while the scheduler is late and removes them slowly (one every two minutes, after five minutes of calm), because a shard handover costs a lease. Prefer to fix the number of replicas to what the report shows is enough for your peak, and use the autoscaler for the surprises. The lag is a signal a tenant can raise (many timers due together), so the ceiling matters: `engine.autoscaling.keda.maxReplicaCount` times `database.maxConnections` must be a number of connections the server holds, and `database.serverMaxConnections` makes the chart refuse a ceiling that is not. Set `metrics.selector` (e.g. `namespace="sagat"`) when more than one install shares the Prometheus, or the lag of staging scales production. An autoscaler that keeps changing the number of engines holds back the automatic handover of the cron triggers (section 3). The chart also isolates egress: the control plane reaches DNS, PostgreSQL and OIDC; the engine additionally reaches the selected NATS or Redis backend; workers reach DNS and the release's control-plane and engine pods. Declare any collector or other infrastructure dependency in the role-specific extra rules instead of broadening the core rules.
 
 **Pools of workers.** A pool is a deployment of your own image whose program serves some activities. Name the pools in `workerPools` (chart) or `SAGAT_WORKER_POOLS=name=act.a,act.b;name=act.c` (engine) and the monitor sets `pool_ready_steps{pool}` and `pool_queue_lag_seconds{pool}`: the steps ready for any of the pool's activities, across tenants, and how long the oldest has waited. The pool's `ScaledObject` scales on both: replicas for every `readyPerReplica` ready steps, and more when the oldest has waited longer than `lagThresholdSeconds`. Nothing routes work to a pool: a step goes to any worker that serves its activity, in any pool. The gauges count the ready steps of **every** tenant for the pool's activities, with or without a worker that could take them, so a tenant can keep a pool at its ceiling: `maxReplicaCount` is what you are willing to spend on that, and a tenant you do not trust with it gets its own install.
 
@@ -71,7 +79,9 @@ first; missing, empty or global peers are refused.
    Stop admissions and drain or stop control-plane, engine and runner writers; mixed old/new
    writers are unsupported by the coordinated security upgrade.
 2. Run migrations as the database owner once, before new writers: `control-plane migrate`.
-   The chart does not run this command. Migration/index/backfill locks can block writers, so
+   The [migration chart](../../infra/helm-migrate/README.md) runs this command as a separate release.
+   Wait for its Job to complete before installing the [application chart](../../infra/helm/README.md).
+   Migration, index and backfill locks can block writers, so
    budget a maintenance window rather than assuming all additive changes are nonblocking.
 3. Deploy compatible engines, control plane, runners, workers and Studio. Hold new-capability
    publication and starts until their engines and readers are available, then resume admissions.
@@ -81,6 +91,11 @@ first; missing, empty or global peers are refused.
    capabilities drain. Keep their additive schema and history; do not automatically run down
    migrations. Old-process compatibility covers its named root-run/read cases, not arbitrary
    writes of new scoped workflows.
+
+**To 0.3.0: schedules and the handover of the cron triggers.** Schedules are on by default from 0.3.0 (Owner decision 2026-11-13-8). The documented order is **migrate, then the execution engines, then the control planes** (Owner decision 2026-11-14-3, [`schedules.md`](schedules.md#2-turning-it-on-and-off) section 2). It holds for the compose stack and for operators who upgrade the components one by one. **One `helm upgrade` rolls the engines and the control planes together** (Gap 2246), so a single release does not follow that order. The automatic handover does not depend on it: its job hands over only when the database finds, in `--stable` consecutive rounds (default 3, at least 15 s apart) and no sooner than one horizon (default 10 min) after its first round, the same set of live engines, every one listing `schedules-v1`, the triggers converged, and the other conditions of [`schedules.md`](schedules.md#62-the-handover-step-by-step) 6.2. It is a plain Job of each release, not a hook: `helm upgrade` does not wait for it.
+
+- **`--min-live`.** The Job passes `schedules.autoHandover.minLive` or, when that is 0 (the default), the engine's `replicas`, or the autoscaler's minimum (`engine.autoscaling.keda.minReplicaCount`, `engine.autoscaling.hpa.minReplicas`), at least 1. The database counts with the greater of that and the owner's floor, which `migrate` writes from `SAGAT_HANDOVER_MIN_LIVE` (1 to 1000; 1 when unset). The chart holds no owner credential and does not run `migrate` (Gap 2287): give `migrate` the engine's replicas or the autoscaler's minimum.
+- **A fleet that never holds still is never handed over by the job** (Gap 2242). An autoscaler that keeps adding or removing engines, or a crash loop, changes the live set between rounds: the job reports `FLEET_CHANGING`, `SagatTriggerHandoverBlocked` fires after an hour, and the job exits 3 when its `--wait` ends (default 2 h, `schedules.autoHandover.waitSeconds`). Then hand over by hand: `control-plane schedule-trigger-handover --apply` as the owner, which does not wait for stable rounds ([`schedules.md`](schedules.md#62-the-handover-step-by-step) 6.2).
 
 Follow [security upgrade/rollback](security-governance.md#upgrade-and-rollback),
 [workflow boundaries](workflow-primitives.md) and the current [release notes](../releases/0.2.0.md).
@@ -119,12 +134,13 @@ helm lint infra/helm -f infra/helm/examples/ha.yaml
 helm install sagat infra/helm -f my-values.yaml          # after the migrations (section 3)
 ```
 
-- It **refuses at render time** what the platform would refuse at start: a database Secret or OIDC settings missing, more than 64 engine replicas (or an autoscaler allowed to go past 64), a lease outside 3 to 600 s, both autoscalers, a partial native-TLS pair or native TLS and plaintext secrets together, a pool named twice or serving nothing, and unsafe NetworkPolicy inputs. Metrics, REST, worker API, DNS, PostgreSQL and OIDC peers must be explicit; the selected NATS or Redis backend needs explicit peers/port. Redis callback destinations also need explicit engine egress rules; see [Redis networking](events.md#redis-streams-v03). Empty selectors, zero-prefix CIDRs, missing peers or ports, named ports and protocols other than TCP/UDP are refused.
+- It **refuses at render time** what the platform would refuse at start: a database Secret or OIDC settings missing, more than 64 engine replicas (or an autoscaler allowed to go past 64), a lease outside 3 to 600 s, both autoscalers, a partial native-TLS pair or native TLS and plaintext secrets together, a pool named twice or serving nothing, a NATS URL in use without the Secret of its credentials (`nats.credentialsSecret`, key `nats.creds`: the platform's broker takes only clients with credentials), NATS wake outside development without `nats.wakeCredentialsSecret` (keys `engine.creds` and `control-plane.creds`), and unsafe NetworkPolicy inputs. Metrics, REST, worker API, DNS, PostgreSQL and OIDC peers must be explicit; the selected NATS or Redis backend needs explicit peers/port. Redis callback destinations also need explicit engine egress rules; see [Redis networking](events.md#redis-streams-v03). Empty selectors, zero-prefix CIDRs, missing peers or ports, named ports and protocols other than TCP/UDP are refused.
 - `controlPlane.nativeTls` mounts the server certificate and webhook client CA read-only and switches the Service and probes to HTTPS. `healthcheckCaSecret` is a separate server-trust bundle. Secret files use mode 0440 with pod group 10001; the same group ownership makes the execution engine's existing 0440 gRPC TLS key readable by its non-root process.
 - Pods run as a non-root user with a read-only root filesystem, no capabilities, the runtime-default seccomp profile and no service-account token. The engine's pods are told their own name (`SAGAT_REPLICA_ID`), surge one at a time, are spread over zones and nodes, and are held by a disruption budget that keeps one replica.
+- Each release runs a Job, `<release>-schedule-trigger-handover-<revision>` (the name cut and hashed to 63 characters), that makes the automatic handover of the cron triggers as the role `sagat_handover` ([`schedule-trigger-handover.yaml`](../../infra/helm/templates/schedule-trigger-handover.yaml)). While it is on, the chart requires the Secret `schedules.autoHandover.databaseSecret` (keys `DATABASE_URL` and `SAGAT_HANDOVER_PASSWORD`); `schedules.autoHandover.enabled: false` renders neither the Job nor any reference to the Secret. Its `--min-live` and what it does are in section 3 and [`schedules.md`](schedules.md#61-before-the-handover-the-job-the-role-and-the-opt-out) 6.1.
 - `metrics.selector` adds label matchers (`namespace="prod"`) to every query the autoscalers ask, so that two installs that share a Prometheus do not drive each other. The ports 9090 and 9091 answer only the explicit peers in `networkPolicy.metricsFrom`.
 - Kubernetes NetworkPolicy cannot select an external service by hostname or SNI. Use operator-owned CIDRs, keep DNS restricted to the selected resolver, and remember that policies selecting the same pod are additive. Start from the explicit selectors in `examples/ha.yaml`; never substitute `0.0.0.0/0` or `::/0`.
-- `contract_scalability_ha` renders and reads back the whole chart. The security verifier applies the rendered policies and service accounts, validates PodSpecs derived from every workload template under restricted Pod Security, and runs controlled TCP canaries on Cilium. It does not install the full platform, exercise KEDA, or prove real PostgreSQL/OIDC protocols (G247); run those deployment checks in a non-production cluster.
+- `contract_scalability_ha` renders and reads back the whole chart. The security verifier applies the rendered policies and service accounts, validates PodSpecs derived from every workload template under restricted Pod Security, and runs controlled TCP canaries on Cilium. It does not install the full platform, exercise KEDA, or prove real PostgreSQL/OIDC protocols (Gap 247); run those deployment checks in a non-production cluster.
 
 ## shards-unowned
 
@@ -154,7 +170,7 @@ helm install sagat infra/helm -f my-values.yaml          # after the migrations 
 
 ## scheduler-tick-slow
 
-**`SagatSchedulerTickSlow`.** The 95th percentile of `scheduler_tick_seconds` has been above 0.5 seconds (the default `SAGAT_SCHEDULER_INTERVAL_MS`) for ten minutes: one tick of a replica's passes takes longer than the interval between ticks, so what is due waits for the next one. The release 0.3 ceiling of pending waits per replica (OD-2026-11-04-6) holds only while ticks fit the interval.
+**`SagatSchedulerTickSlow`.** The 95th percentile of `scheduler_tick_seconds` has been above 0.5 seconds (the default `SAGAT_SCHEDULER_INTERVAL_MS`) for ten minutes: one tick of a replica's passes takes longer than the interval between ticks, so what is due waits for the next one. The release 0.3 ceiling of pending waits per replica (Owner decision 2026-11-04-6) holds only while ticks fit the interval.
 
 - **Confirm:** `scheduler_tick_seconds` by `instance` (one replica or all?); `scheduler_waits_per_replica`; `scheduler_lag_seconds` by `pass`; `db_pool_connections{state="in_use"}` against the pool size; the database's slow queries.
 - **Likely causes:** more pending waits than a replica handles (the next alert); a slow database; a replica starved of CPU.
@@ -163,7 +179,7 @@ helm install sagat infra/helm -f my-values.yaml          # after the migrations 
 
 ## scheduler-waits-per-replica
 
-**`SagatSchedulerWaitsPerReplica`.** `scheduler_waits_per_replica` (timers, event waits and approvals that wait, over the scheduler replicas alive) has been above 16,000 for fifteen minutes, 80% of the release 0.3 ceiling of 20,000 per replica at the default interval (OD-2026-11-04-6). Nothing is late yet; it is the warning before ticks grow slow.
+**`SagatSchedulerWaitsPerReplica`.** `scheduler_waits_per_replica` (timers, event waits and approvals that wait, over the scheduler replicas alive) has been above 16,000 for fifteen minutes, 80% of the release 0.3 ceiling of 20,000 per replica at the default interval (Owner decision 2026-11-04-6). Nothing is late yet; it is the warning before ticks grow slow.
 
 - **Confirm:** `scheduler_pending_waits`; `scheduler_members` (are replicas missing?); `scheduler_tick_seconds`.
 - **Do:** add scheduler replicas (up to 64) so the waits per replica fall under 16,000; if a replica is missing, find why (the keeper alert). A tenant that opens waits without bound is limited by its quotas, not here.
@@ -197,3 +213,9 @@ helm install sagat infra/helm -f my-values.yaml          # after the migrations 
 **`SagatFairnessExhausted`.** Passes ran out of the pages they may read (`scheduler_fairness_exhausted_total`) while looking for the tenants that have work: more tenants than a pass can see, each with more than its share, have work due. The tenants not seen in a pass are seen in a later one, as the ones that were seen drain; none is skipped for good. It is information, not a fault.
 
 - **Do:** nothing, unless `SagatSchedulerLate` fires with it. Then the batch is too small for the number of tenants that are busy at once: raise `SAGAT_SCHEDULER_BATCH`, or add replicas, which divide the tenants' work by shard.
+
+## History
+
+| Date | What changed |
+|---|---|
+| 2026-12-26 | Added the render-time NATS wake identity check and the control-plane egress condition ([feature 052](../specs/052-hot-path-dispatch/design.md)). |

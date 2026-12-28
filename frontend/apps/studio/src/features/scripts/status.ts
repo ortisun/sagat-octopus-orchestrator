@@ -77,19 +77,10 @@ export type Testedness =
   | { kind: 'pending'; run: ScriptTestRunSummary }
   | { kind: 'untested'; reason: 'no-run' | 'draft-changed' | 'unsaved' };
 
-/**
- * Whether the draft as it is on the platform has been tried. A test run runs the draft as it was
- * when the run was asked for, and a draft change moves `updatedAt`, so a run asked for at or after
- * the last change tried this very draft. (The platform does not require a test run before a
- * version is published: this is advice, not a gate.)
- */
-export function testedness(runs: readonly ScriptTestRunSummary[], draftUpdatedAt: string, unsaved: boolean): Testedness {
+/** Historical trials lack a revision and cannot attest to the current draft. */
+export function testedness(runs: readonly ScriptTestRunSummary[], revision: number, unsaved: boolean): Testedness {
   if (unsaved) return { kind: 'untested', reason: 'unsaved' };
-  const since = Date.parse(draftUpdatedAt);
-  const current = runs.filter((run) => {
-    const at = Date.parse(run.createdAt);
-    return Number.isFinite(at) && Number.isFinite(since) && at >= since;
-  });
+  const current = runs.filter((run) => run.draftRevision === revision);
   const newest = (list: ScriptTestRunSummary[]) => [...list].sort((x, y) => Date.parse(y.createdAt) - Date.parse(x.createdAt))[0];
   const passed = newest(current.filter((run) => run.status === 'SUCCEEDED'));
   if (passed) return { kind: 'passed', run: passed };

@@ -534,6 +534,8 @@ pub(super) async fn retained_arguments(
     if owners.is_empty() {
         return Ok(vec![None; sequences.len()]);
     }
+    let mut tx = pool.begin_safely().await.map_err(store_error)?;
+    crate::definitions::caller_receipts_active(&mut tx).await?;
     let rows = sqlx::query(
         "SELECT r.resolved_run_id AS owner, r.run_version AS version, \
                 octet_length(p.content) AS size, CASE WHEN $4 THEN p.content END AS content \
@@ -547,9 +549,10 @@ pub(super) async fn retained_arguments(
     .bind(&owners)
     .bind(&versions)
     .bind(read)
-    .fetch_all(pool)
+    .fetch_all(&mut *tx)
     .await
     .map_err(store_error)?;
+    tx.rollback().await.map_err(store_error)?;
     let mut kept: HashMap<(Uuid, i64), Retained> = HashMap::new();
     for row in &rows {
         kept.insert((col(row, "owner")?, col(row, "version")?), retained(row)?);
@@ -627,13 +630,8 @@ pub(super) async fn receipt(
     idempotency: &sagat_application::definitions::Idempotency,
 ) -> Result<Option<String>, StoreError> {
     let mut tx = pool.begin_safely().await.map_err(store_error)?;
-    let stored = crate::definitions::replay(
-        &mut tx,
-        tenant,
-        idempotency,
-        &hash(&idempotency.fingerprint),
-    )
-    .await?;
+    let request_hash = hash(&idempotency.fingerprint);
+    let stored = crate::definitions::replay(&mut tx, tenant, idempotency, &request_hash).await?;
     tx.rollback().await.map_err(store_error)?;
     Ok(stored)
 }

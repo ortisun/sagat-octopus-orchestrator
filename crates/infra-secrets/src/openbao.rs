@@ -82,6 +82,10 @@ impl OpenBao {
             return Err(ProviderError::Configuration);
         }
         // This workspace explicitly uses ring; avoid process-global implicit provider selection.
+        #[expect(
+            deprecated,
+            reason = "Keep the ring provider selected for this transport"
+        )]
         let tls = rustls::crypto::ring::default_provider();
         let _ = tls.install_default();
         let mut builder = Client::builder()
@@ -523,6 +527,12 @@ impl OpenBaoSettings {
             return Err(ProviderError::Configuration);
         }
         Ok(Some(settings))
+    }
+
+    /// The address of the OpenBao server (no credential is part of it).
+    #[must_use]
+    pub fn address(&self) -> &str {
+        &self.config.address
     }
 
     pub async fn provider(&self) -> Result<std::sync::Arc<OpenBao>, ProviderError> {

@@ -608,6 +608,7 @@ async fn empty_migration_reverses_but_retained_receipts_preserve_the_index_and_e
         .vacate_current_child_root(&c)
         .await
         .expect("retained transition");
+    crate::legacy_starts(&n.f.w.db).await;
     let error = MIGRATOR
         .undo(&n.f.w.db.pool, 20261225000000)
         .await

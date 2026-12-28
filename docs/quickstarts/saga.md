@@ -1,3 +1,11 @@
+---
+title: "Saga quickstart: rehearse a payment that fails"
+type: tutorial
+area: quickstarts
+date: 2026-10-11
+summary: "A saga is a sequence of steps that each have an undo."
+---
+
 # Saga quickstart: rehearse a payment that fails
 
 A saga is a sequence of steps that each have an undo. When a step fails for good, the platform runs the undo of the

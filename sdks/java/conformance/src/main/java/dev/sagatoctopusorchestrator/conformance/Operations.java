@@ -231,7 +231,7 @@ final class Operations {
         putText(action, "workflowId", s.action().workflowId());
         putText(action, "versionPolicy", s.action().versionPolicy());
         putText(action, "versionId", s.action().versionId());
-        putText(action, "inputDigest", s.action().inputDigest());
+        action.put("hasInput", s.action().hasInput());
         putText(action, "nominalTimeField", s.action().nominalTimeField());
         putNumber(action, "runTimeoutMs", s.action().runTimeoutMs());
         // Only when the action has them: the observation of every schedule without a prefix is what it was.
@@ -420,9 +420,15 @@ final class Operations {
         }
 
         JsonNode action = node.path("action");
-        known(action, "action", "workflowId", "versionPolicy", "versionId", "input", "nominalTimeField", "runTimeoutMs",
+        known(action, "action", "workflowId", "versionPolicy", "versionId", "input", "keepInput", "nominalTimeField", "runTimeoutMs",
                 "businessIdPrefix", "businessIdConflictPolicy", "businessIdReusePolicy");
-        ScheduleWrite.Action a = ScheduleWrite.Action.of(text(action, "workflowId"), action.get("input"));
+        if (action.has("keepInput") && (action.has("input") || !action.get("keepInput").isBoolean()
+                || !action.get("keepInput").booleanValue())) {
+            throw new IllegalArgumentException("keepInput requires true and no input");
+        }
+        ScheduleWrite.Action a = action.has("keepInput")
+                ? ScheduleWrite.Action.keepingInput(text(action, "workflowId"))
+                : ScheduleWrite.Action.of(text(action, "workflowId"), action.get("input"));
         if (action.has("versionPolicy")) a.versionPolicy(action.get("versionPolicy").asText());
         if (action.has("versionId")) a.versionId(action.get("versionId").asText());
         if (action.has("nominalTimeField")) a.nominalTimeField(action.get("nominalTimeField").asText());

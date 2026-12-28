@@ -36,6 +36,7 @@ describe('RunCard', () => {
     expect(card?.querySelector('.rn-card-identity')).not.toBeNull();
     expect(card?.querySelector('.rn-card-kind')).not.toBeNull();
     expect(card?.querySelector('.rn-card-status')).not.toBeNull();
+    expect(card?.querySelector('[data-node-kind="compensation"]')).toBeInTheDocument();
   });
 
   it('shows one short critical summary without a hover-only notes popup', () => {
@@ -79,6 +80,7 @@ describe('RunCard', () => {
 
     expect(screen.getByText(`Unsupported node (${type})`)).toBeInTheDocument();
     expect(screen.getByText('Waiting')).toBeInTheDocument();
+    expect(screen.getByText('Unsupported node')).toBeInTheDocument();
   });
 
   it('bounds an unknown long type on the card and preserves its accessible name', () => {

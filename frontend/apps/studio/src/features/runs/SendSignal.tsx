@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { path } from '../../api/client';
@@ -76,12 +77,12 @@ function SignalForm({ runId, onClose, onSent }: { runId: string; onClose: () => 
     }
   };
 
-  return <form onSubmit={(event) => { void submit(event); }}>
+  return <form noValidate onSubmit={(event) => { void submit(event); }}>
     <p>This sends the payload to every waiting step in this run that expects the signal. Those steps may resume workflow execution.</p>
     <p>Signals are not buffered. If no step is waiting for this name, the platform refuses the signal. Your identity and the delivery are audited.</p>
     <Field label="Signal name"><input autoComplete="off" spellCheck={false} value={name} maxLength={128} disabled={sending} onChange={(event) => setName(event.target.value)} /></Field>
     <Field label="Payload (JSON object)" hint="At most 256 KiB. Do not include credentials or secrets."><textarea rows={6} autoComplete="off" spellCheck={false} value={payload} disabled={sending} onChange={(event) => setPayload(event.target.value)} /></Field>
-    {problem ? <p role="alert" className="error">{problem}</p> : null}
+    {problem ? <ValidationMessage>{problem}</ValidationMessage> : null}
     {error ? <ErrorState error={error} what="Sending signal" /> : null}
     <div className="toolbar"><Button type="submit" disabled={sending}>{sending ? 'Sending…' : 'Confirm signal'}</Button><Button onClick={onClose}>Close</Button></div>
   </form>;

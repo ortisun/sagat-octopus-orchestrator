@@ -1,6 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { NS_ID, mountEditor, putsOf, sampleIr } from '../../../test/workflowsHarness';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { keys } from '../scripts/queries';
+import { describe, expect, it, vi } from 'vitest';
+import { NS_ID, gate, mountEditor, putsOf, sampleIr } from '../../../test/workflowsHarness';
+import * as origin from '../../model/scriptOrigin';
 import type { Platform } from '../../../test/workflowsHarness';
 
 const row = (id: string) => screen.getByTestId(`row-${id}`);
@@ -143,19 +145,23 @@ describe('the fields of a node', () => {
     });
   });
 
-  it('tells the author that nodes the platform cannot run yet can be drawn but not published', async () => {
-    const { user } = await opened();
-    for (const [kind, label] of [
-      ['For each', 'For each'],
-      ['Human approval', 'Human approval'],
-    ] as const) {
-      await user.click(screen.getByRole('button', { name: 'Add node' }));
-      await user.click(await screen.findByRole('button', { name: kind }));
-      expect(screen.getByRole('heading', { level: 2, name: new RegExp(`^${label}:`) })).toBeInTheDocument();
-      expect(screen.getByRole('alert')).toHaveTextContent('The platform cannot run this node yet; you can draw it but not publish it.');
-    }
-    expect(row('foreach_1')).toHaveTextContent('Not run yet');
-    expect(row('humanApproval_1')).toHaveTextContent('Not run yet');
+  it('offers switch and approval instead of legacy routes and saves edits', async () => {
+    const { user, platform } = await opened();
+    await user.click(screen.getByRole('button', { name: 'Add node' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a node' });
+    expect(within(dialog).queryByRole('button', { name: 'Human approval' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'For each (legacy)' })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Switch' }));
+    await user.type(screen.getByRole('textbox', { name: 'Case 1 condition' }), 'true');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Case 1 target' }), 'done');
+    await user.click(screen.getByRole('button', { name: 'Add case' }));
+    await user.click(screen.getByRole('button', { name: 'Add node' }));
+    await user.click(await screen.findByRole('button', { name: 'Approval' }));
+    await user.click(screen.getByRole('checkbox', { name: 'operator' }));
+    await saved(platform, (ir) => {
+      expect(node(ir, 'switch_1')['cases']).toMatchObject([{ when: 'true', target: 'done' }, { when: '' }]);
+      expect(node(ir, 'approval_1')['policy']).toMatchObject({ roles: ['operator'], excludeInitiator: true });
+    });
   });
 
   it('lists what the platform and the Studio say about the selected node, apart from each other', async () => {
@@ -203,9 +209,120 @@ describe('script nodes', () => {
     expect(within(version).queryByRole('option', { name: /v1/ })).not.toBeInTheDocument();
     expect(within(version).queryByRole('option', { name: /v3/ })).not.toBeInTheDocument();
     await user.selectOptions(version, 'v2 · python');
-    expect(screen.getByRole('textbox', { name: 'Artifact' })).toHaveValue(digest);
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Artifact' })).toHaveValue(digest));
     expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('python');
     await saved(platform, (ir) => expect(node(ir, 'script_1')).toMatchObject({ artifactDigest: digest, language: 'python' }));
+  });
+
+  it('loads the next page so the 201st script can be selected', async () => {
+    const page = Array.from({ length: 200 }, (_, index) => ({
+      id: `script-${index}`,
+      namespaceId: NS_ID,
+      name: `script-${String(index).padStart(3, '0')}`,
+      language: 'typescript',
+    }));
+    const last = { id: 'script-200', namespaceId: NS_ID, name: 'script-200', language: 'go' };
+    const paginated = {
+      [`GET /namespaces/${NS_ID}/scripts`]: (_init: RequestInit, url: string) =>
+        url.includes('after=script-199') ? { items: [last] } : { items: page },
+      [`GET /namespaces/${NS_ID}/scripts/${last.id}/versions`]: () => ({ items: [] }),
+    };
+    const { user, platform } = await withScriptNode({ behaviour: { extra: paginated } });
+
+    const scripts = await screen.findByRole('combobox', { name: 'Script' });
+    await waitFor(() => expect(within(scripts).getAllByRole('option')).toHaveLength(201));
+    await user.click(screen.getByRole('button', { name: 'Load more scripts' }));
+    await waitFor(() => expect(within(scripts).getByRole('option', { name: 'script-200 (go)' })).toBeInTheDocument());
+    await user.selectOptions(scripts, 'script-200 (go)');
+
+    expect(platform.calls.some((call) => call.url.includes('after=script-199'))).toBe(true);
+  });
+
+  it('loads older versions when the first fifty have no ready build', async () => {
+    const failures = Array.from({ length: 50 }, (_, index) => ({
+      id: `failed-${100 - index}`,
+      scriptId: 'script-1',
+      number: 100 - index,
+      language: 'typescript',
+      status: 'FAILED',
+    }));
+    const olderDigest = 'sha256:' + 'e'.repeat(64);
+    const paginated = {
+      [`GET /namespaces/${NS_ID}/scripts`]: () => ({ items: [{ id: 'script-1', namespaceId: NS_ID, name: 'normalise', language: 'typescript' }] }),
+      [`GET /namespaces/${NS_ID}/scripts/script-1/versions`]: (_init: RequestInit, url: string) =>
+        url.includes('before=51')
+          ? { items: [{ id: 'ready-50', scriptId: 'script-1', number: 50, language: 'java', status: 'READY', artifactDigest: olderDigest }] }
+          : { items: failures },
+    };
+    const { user, platform } = await withScriptNode({ behaviour: { extra: paginated } });
+    const scripts = await screen.findByRole('combobox', { name: 'Script' });
+    await waitFor(() => expect(within(scripts).getByRole('option', { name: 'normalise (typescript)' })).toBeInTheDocument());
+    await user.selectOptions(scripts, 'normalise (typescript)');
+
+    const versions = await screen.findByRole('combobox', { name: 'Built version' });
+    expect(within(versions).getAllByRole('option')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Load older versions' }));
+    await waitFor(() => expect(within(versions).getByRole('option', { name: 'v50 · java' })).toBeInTheDocument());
+    // Keep the origin lookup pending past the change event to exercise asynchronous selection.
+    const pending = gate<void>();
+    const original = origin.scriptOrigin;
+    const lookup = vi.spyOn(origin, 'scriptOrigin').mockImplementationOnce(async (...args) => {
+      await pending.opened;
+      return original(...args);
+    });
+    try {
+      await user.selectOptions(versions, 'v50 · java');
+      expect(lookup).toHaveBeenCalledOnce();
+    } finally {
+      lookup.mockRestore();
+      pending.release();
+    }
+
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Artifact' })).toHaveValue(olderDigest));
+    expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('java');
+    expect(platform.calls.some((call) => call.url.includes('before=51'))).toBe(true);
+  });
+
+  it.each(['scripts', 'versions'])('withdraws cached choices when refreshing %s is forbidden', async (resource) => {
+    let denied = false;
+    const forbidden = () => new Response(JSON.stringify({ code: 'FORBIDDEN', message: 'Script access revoked' }),
+      { status: 403, headers: { 'content-type': 'application/json' } });
+    const base = `GET /namespaces/${NS_ID}/scripts`;
+    const { user, app } = await withScriptNode({ behaviour: { extra: {
+      [base]: () => denied && resource === 'scripts' ? forbidden() :
+        { items: [{ id: 'script-1', namespaceId: NS_ID, name: 'normalise', language: 'typescript' }] },
+      [`${base}/script-1/versions`]: () => denied && resource === 'versions' ? forbidden() :
+        { items: [{ id: 'sv-2', scriptId: 'script-1', number: 2, language: 'python', status: 'READY', artifactDigest: digest }] },
+    } } });
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Script' }), await screen.findByRole('option', { name: 'normalise (typescript)' }));
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Built version' }), await screen.findByRole('option', { name: 'v2 · python' }));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Artifact' })).toHaveValue(digest));
+    denied = true;
+    const queryKey = resource === 'scripts' ? keys.list(NS_ID) : keys.versions(NS_ID, 'script-1');
+    await act(async () => app.queries.invalidateQueries({ queryKey }));
+    await screen.findByText(/Script access revoked/);
+    expect(screen.queryByRole('option', { name: 'v2 · python' })).not.toBeInTheDocument();
+    if (resource === 'scripts') expect(screen.queryByRole('option', { name: 'normalise (typescript)' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/no version that built successfully|no scripts yet/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Artifact' })).toHaveValue(digest);
+  });
+
+  it('clears the script and version selection on a namespace change', async () => {
+    const other = '33333333-3333-4333-8333-333333333333';
+    const { user, app } = await withScriptNode({ behaviour: { extra: {
+      ...extra,
+      'GET /namespaces': () => ({ items: [{ id: NS_ID, slug: 'dev' }, { id: other, slug: 'stage' }] }),
+      [`GET /namespaces/${other}/scripts`]: () => ({ items: [{ id: 'script-2', namespaceId: other, name: 'stage-only', language: 'go' }] }),
+    } } });
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Script' }), await screen.findByRole('option', { name: 'normalise (typescript)' }));
+    await screen.findByRole('option', { name: 'v2 · python' });
+    act(() => app.namespace.set('stage'));
+    await user.click(await screen.findByRole('button', { name: 'Add node' }));
+    await user.click(await screen.findByRole('button', { name: 'Script' }));
+    await screen.findByRole('option', { name: 'stage-only (go)' });
+    expect(screen.queryByRole('option', { name: 'normalise (typescript)' })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Script' })).toHaveValue('');
+    expect(screen.queryByRole('combobox', { name: 'Built version' })).not.toBeInTheDocument();
   });
 
   it('still takes a digest typed or pasted', async () => {

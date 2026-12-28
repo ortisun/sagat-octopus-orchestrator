@@ -1,0 +1,1 @@
+{"_readme":["Generated fixture. Do not edit."],"content-hash":"00000000000000000000000000000000","packages":[{"dist":{"reference":"ffffffffffffffffffffffffffffffffffffffff","type":"zip","url":"https://invalid.example/fixture.zip"},"name":"fixture/approved","type":"library","version":"1.0.0"}],"packages-dev":[],"plugin-api-version":"2.6.0"}

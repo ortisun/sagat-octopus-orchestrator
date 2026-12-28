@@ -211,6 +211,44 @@ pub async fn poll(
     .await
 }
 
+/// Keep the server's retry advice without changing the historical poll benchmark.
+pub async fn poll_with_advice(
+    replica: &Replica,
+    session: &Session,
+    counters: &mut PollCounters,
+) -> Result<(PollSuccess, Option<Duration>), PollFailure> {
+    use sagat_application::worker::{MAX_POLL_BYTES, Unwatched};
+    let deferred = std::sync::atomic::AtomicBool::new(false);
+    let outcome = poll_operation(
+        PollRetryPolicy::default(),
+        &SystemEntropy,
+        counters,
+        || async {
+            let window = replica
+                .workers
+                .poll_window(
+                    &session.principal,
+                    session.worker_id,
+                    &session.token,
+                    16,
+                    MAX_POLL_BYTES,
+                    None,
+                    &Unwatched,
+                )
+                .await?;
+            deferred.store(window.deferred, std::sync::atomic::Ordering::Relaxed);
+            Ok(window.tasks)
+        },
+    )
+    .await?;
+    let advice = outcome.tasks.is_empty().then(|| {
+        replica
+            .workers
+            .unary_retry(session.worker_id, deferred.into_inner())
+    });
+    Ok((outcome, advice))
+}
+
 async fn poll_operation<E, F, Fut>(
     policy: PollRetryPolicy,
     entropy: &E,

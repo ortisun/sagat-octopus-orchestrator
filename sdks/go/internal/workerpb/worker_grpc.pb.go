@@ -19,16 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	WorkerService_RegisterWorker_FullMethodName  = "/sagat_octopus_orchestrator.v1.WorkerService/RegisterWorker"
-	WorkerService_PollTasks_FullMethodName       = "/sagat_octopus_orchestrator.v1.WorkerService/PollTasks"
-	WorkerService_StreamTasks_FullMethodName     = "/sagat_octopus_orchestrator.v1.WorkerService/StreamTasks"
-	WorkerService_Heartbeat_FullMethodName       = "/sagat_octopus_orchestrator.v1.WorkerService/Heartbeat"
-	WorkerService_CompleteStep_FullMethodName    = "/sagat_octopus_orchestrator.v1.WorkerService/CompleteStep"
-	WorkerService_FailStep_FullMethodName        = "/sagat_octopus_orchestrator.v1.WorkerService/FailStep"
-	WorkerService_ResolveSecrets_FullMethodName  = "/sagat_octopus_orchestrator.v1.WorkerService/ResolveSecrets"
-	WorkerService_ResolveDatabase_FullMethodName = "/sagat_octopus_orchestrator.v1.WorkerService/ResolveDatabase"
-	WorkerService_WriteBlob_FullMethodName       = "/sagat_octopus_orchestrator.v1.WorkerService/WriteBlob"
-	WorkerService_ReadBlob_FullMethodName        = "/sagat_octopus_orchestrator.v1.WorkerService/ReadBlob"
+	WorkerService_RegisterWorker_FullMethodName   = "/sagat_octopus_orchestrator.v1.WorkerService/RegisterWorker"
+	WorkerService_PollTasks_FullMethodName        = "/sagat_octopus_orchestrator.v1.WorkerService/PollTasks"
+	WorkerService_StreamTasks_FullMethodName      = "/sagat_octopus_orchestrator.v1.WorkerService/StreamTasks"
+	WorkerService_Heartbeat_FullMethodName        = "/sagat_octopus_orchestrator.v1.WorkerService/Heartbeat"
+	WorkerService_CompleteStep_FullMethodName     = "/sagat_octopus_orchestrator.v1.WorkerService/CompleteStep"
+	WorkerService_FailStep_FullMethodName         = "/sagat_octopus_orchestrator.v1.WorkerService/FailStep"
+	WorkerService_ResolveSecrets_FullMethodName   = "/sagat_octopus_orchestrator.v1.WorkerService/ResolveSecrets"
+	WorkerService_ResolveDatabase_FullMethodName  = "/sagat_octopus_orchestrator.v1.WorkerService/ResolveDatabase"
+	WorkerService_ResolveModelCall_FullMethodName = "/sagat_octopus_orchestrator.v1.WorkerService/ResolveModelCall"
+	WorkerService_ResolveMcpCall_FullMethodName   = "/sagat_octopus_orchestrator.v1.WorkerService/ResolveMcpCall"
+	WorkerService_WriteBlob_FullMethodName        = "/sagat_octopus_orchestrator.v1.WorkerService/WriteBlob"
+	WorkerService_ReadBlob_FullMethodName         = "/sagat_octopus_orchestrator.v1.WorkerService/ReadBlob"
+	WorkerService_AppendStepLogs_FullMethodName   = "/sagat_octopus_orchestrator.v1.WorkerService/AppendStepLogs"
 )
 
 // WorkerServiceClient is the client API for WorkerService service.
@@ -79,6 +82,10 @@ type WorkerServiceClient interface {
 	// as typed literals. SQL, parameters and credential bytes must never be logged or persisted by
 	// the executor. The response contains no provider routing, provider token or platform key.
 	ResolveDatabase(ctx context.Context, in *ResolveSecretsRequest, opts ...grpc.CallOption) (*ResolvedDatabase, error)
+	// Protocol 1.9. Only the isolated agent runner holding the current lease may resolve a
+	// request. Check authority before and after credential retrieval. Never log these responses.
+	ResolveModelCall(ctx context.Context, in *ResolveSecretsRequest, opts ...grpc.CallOption) (*ResolvedModelCall, error)
+	ResolveMcpCall(ctx context.Context, in *ResolveSecretsRequest, opts ...grpc.CallOption) (*ResolvedMcpCall, error)
 	// Added in 1.3 (additive, FR-002-008): payloads too large to travel in a message. The engine never
 	// carries them; a step's input holds a small descriptor `{"$blob": {"id", "size", "sha256",
 	// "contentType"}}` and the bytes are fetched here. Both calls need the lease of an attempt that is
@@ -98,6 +105,17 @@ type WorkerServiceClient interface {
 	//	this instance; NOT_FOUND no such blob; DATA_LOSS the stored content is not what was recorded.
 	WriteBlob(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[WriteBlobRequest, WriteBlobResponse], error)
 	ReadBlob(ctx context.Context, in *ReadBlobRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ReadBlobResponse], error)
+	// Added in 1.7 (feature 041). Stores log records of one leased attempt that is still running. Answered
+	// only after the records are committed; a record is stored at most once (attempt, generation, sequence).
+	// The attempt's last records and its final mark travel on its report instead (StepLogCarry).
+	//
+	//	Verdicts, not errors, say what the worker does next (StepLogVerdict).
+	//	Errors: UNAUTHENTICATED; PERMISSION_DENIED (no worker:execute, or a runner or database-runner
+	//	token); INVALID_ARGUMENT a malformed
+	//	batch (no record, more than 500 records, more than 192 KiB encoded, sequences not increasing, a sequence at or
+	//	above 2^62, an unknown level); RESOURCE_EXHAUSTED (x-sagat-error RATE_LIMITED, retry-after-ms) shed
+	//	by admission; UNAVAILABLE the database or the serving gate.
+	AppendStepLogs(ctx context.Context, in *AppendStepLogsRequest, opts ...grpc.CallOption) (*AppendStepLogsResponse, error)
 }
 
 type workerServiceClient struct {
@@ -197,6 +215,26 @@ func (c *workerServiceClient) ResolveDatabase(ctx context.Context, in *ResolveSe
 	return out, nil
 }
 
+func (c *workerServiceClient) ResolveModelCall(ctx context.Context, in *ResolveSecretsRequest, opts ...grpc.CallOption) (*ResolvedModelCall, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolvedModelCall)
+	err := c.cc.Invoke(ctx, WorkerService_ResolveModelCall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workerServiceClient) ResolveMcpCall(ctx context.Context, in *ResolveSecretsRequest, opts ...grpc.CallOption) (*ResolvedMcpCall, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolvedMcpCall)
+	err := c.cc.Invoke(ctx, WorkerService_ResolveMcpCall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *workerServiceClient) WriteBlob(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[WriteBlobRequest, WriteBlobResponse], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	stream, err := c.cc.NewStream(ctx, &WorkerService_ServiceDesc.Streams[1], WorkerService_WriteBlob_FullMethodName, cOpts...)
@@ -228,6 +266,16 @@ func (c *workerServiceClient) ReadBlob(ctx context.Context, in *ReadBlobRequest,
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type WorkerService_ReadBlobClient = grpc.ServerStreamingClient[ReadBlobResponse]
+
+func (c *workerServiceClient) AppendStepLogs(ctx context.Context, in *AppendStepLogsRequest, opts ...grpc.CallOption) (*AppendStepLogsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppendStepLogsResponse)
+	err := c.cc.Invoke(ctx, WorkerService_AppendStepLogs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
 
 // WorkerServiceServer is the server API for WorkerService service.
 // All implementations must embed UnimplementedWorkerServiceServer
@@ -277,6 +325,10 @@ type WorkerServiceServer interface {
 	// as typed literals. SQL, parameters and credential bytes must never be logged or persisted by
 	// the executor. The response contains no provider routing, provider token or platform key.
 	ResolveDatabase(context.Context, *ResolveSecretsRequest) (*ResolvedDatabase, error)
+	// Protocol 1.9. Only the isolated agent runner holding the current lease may resolve a
+	// request. Check authority before and after credential retrieval. Never log these responses.
+	ResolveModelCall(context.Context, *ResolveSecretsRequest) (*ResolvedModelCall, error)
+	ResolveMcpCall(context.Context, *ResolveSecretsRequest) (*ResolvedMcpCall, error)
 	// Added in 1.3 (additive, FR-002-008): payloads too large to travel in a message. The engine never
 	// carries them; a step's input holds a small descriptor `{"$blob": {"id", "size", "sha256",
 	// "contentType"}}` and the bytes are fetched here. Both calls need the lease of an attempt that is
@@ -296,6 +348,17 @@ type WorkerServiceServer interface {
 	//	this instance; NOT_FOUND no such blob; DATA_LOSS the stored content is not what was recorded.
 	WriteBlob(grpc.ClientStreamingServer[WriteBlobRequest, WriteBlobResponse]) error
 	ReadBlob(*ReadBlobRequest, grpc.ServerStreamingServer[ReadBlobResponse]) error
+	// Added in 1.7 (feature 041). Stores log records of one leased attempt that is still running. Answered
+	// only after the records are committed; a record is stored at most once (attempt, generation, sequence).
+	// The attempt's last records and its final mark travel on its report instead (StepLogCarry).
+	//
+	//	Verdicts, not errors, say what the worker does next (StepLogVerdict).
+	//	Errors: UNAUTHENTICATED; PERMISSION_DENIED (no worker:execute, or a runner or database-runner
+	//	token); INVALID_ARGUMENT a malformed
+	//	batch (no record, more than 500 records, more than 192 KiB encoded, sequences not increasing, a sequence at or
+	//	above 2^62, an unknown level); RESOURCE_EXHAUSTED (x-sagat-error RATE_LIMITED, retry-after-ms) shed
+	//	by admission; UNAVAILABLE the database or the serving gate.
+	AppendStepLogs(context.Context, *AppendStepLogsRequest) (*AppendStepLogsResponse, error)
 	mustEmbedUnimplementedWorkerServiceServer()
 }
 
@@ -330,11 +393,20 @@ func (UnimplementedWorkerServiceServer) ResolveSecrets(context.Context, *Resolve
 func (UnimplementedWorkerServiceServer) ResolveDatabase(context.Context, *ResolveSecretsRequest) (*ResolvedDatabase, error) {
 	return nil, status.Error(codes.Unimplemented, "method ResolveDatabase not implemented")
 }
+func (UnimplementedWorkerServiceServer) ResolveModelCall(context.Context, *ResolveSecretsRequest) (*ResolvedModelCall, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResolveModelCall not implemented")
+}
+func (UnimplementedWorkerServiceServer) ResolveMcpCall(context.Context, *ResolveSecretsRequest) (*ResolvedMcpCall, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResolveMcpCall not implemented")
+}
 func (UnimplementedWorkerServiceServer) WriteBlob(grpc.ClientStreamingServer[WriteBlobRequest, WriteBlobResponse]) error {
 	return status.Error(codes.Unimplemented, "method WriteBlob not implemented")
 }
 func (UnimplementedWorkerServiceServer) ReadBlob(*ReadBlobRequest, grpc.ServerStreamingServer[ReadBlobResponse]) error {
 	return status.Error(codes.Unimplemented, "method ReadBlob not implemented")
+}
+func (UnimplementedWorkerServiceServer) AppendStepLogs(context.Context, *AppendStepLogsRequest) (*AppendStepLogsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AppendStepLogs not implemented")
 }
 func (UnimplementedWorkerServiceServer) mustEmbedUnimplementedWorkerServiceServer() {}
 func (UnimplementedWorkerServiceServer) testEmbeddedByValue()                       {}
@@ -494,6 +566,42 @@ func _WorkerService_ResolveDatabase_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkerService_ResolveModelCall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolveSecretsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).ResolveModelCall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_ResolveModelCall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).ResolveModelCall(ctx, req.(*ResolveSecretsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkerService_ResolveMcpCall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolveSecretsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).ResolveMcpCall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_ResolveMcpCall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).ResolveMcpCall(ctx, req.(*ResolveSecretsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkerService_WriteBlob_Handler(srv interface{}, stream grpc.ServerStream) error {
 	return srv.(WorkerServiceServer).WriteBlob(&grpc.GenericServerStream[WriteBlobRequest, WriteBlobResponse]{ServerStream: stream})
 }
@@ -511,6 +619,24 @@ func _WorkerService_ReadBlob_Handler(srv interface{}, stream grpc.ServerStream) 
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type WorkerService_ReadBlobServer = grpc.ServerStreamingServer[ReadBlobResponse]
+
+func _WorkerService_AppendStepLogs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppendStepLogsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkerServiceServer).AppendStepLogs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkerService_AppendStepLogs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkerServiceServer).AppendStepLogs(ctx, req.(*AppendStepLogsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
 
 // WorkerService_ServiceDesc is the grpc.ServiceDesc for WorkerService service.
 // It's only intended for direct use with grpc.RegisterService,
@@ -546,6 +672,18 @@ var WorkerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ResolveDatabase",
 			Handler:    _WorkerService_ResolveDatabase_Handler,
+		},
+		{
+			MethodName: "ResolveModelCall",
+			Handler:    _WorkerService_ResolveModelCall_Handler,
+		},
+		{
+			MethodName: "ResolveMcpCall",
+			Handler:    _WorkerService_ResolveMcpCall_Handler,
+		},
+		{
+			MethodName: "AppendStepLogs",
+			Handler:    _WorkerService_AppendStepLogs_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

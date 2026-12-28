@@ -19,7 +19,7 @@ env:
   CARGO_PROFILE_TEST_DEBUG: "line-tables-only"
 
 jobs:
-  # The rule (docs/constitution.md, CI gates; docs/test-strategy.md): a pull request runs only the unit tests of the
+  # The rule (docs/contributing/testing.md): a pull request runs only the unit tests of the
   # changed packages (and of the SDKs, the Studio and the scripts whose files changed) and the integration suites (the
   # `sagat-tests` crate) that touch the affected code. A merge into develop starts no run: the push that merges a pull
   # request would prove again what the pull request proved. A release runs everything: every
@@ -36,8 +36,10 @@ jobs:
       frontend: ${{ steps.select.outputs.frontend }}
       scripts: ${{ steps.select.outputs.scripts }}
       lake: ${{ steps.select.outputs.lake }}
+      throughput_gate: ${{ steps.select.outputs.throughput_gate }}
       targets: ${{ steps.select.outputs.targets }}
       any: ${{ steps.select.outputs.any }}
+      shards: ${{ steps.select.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,7 +57,9 @@ jobs:
   rust:
     name: rust (fmt, clippy, tests)
     needs: changes
-    if: needs.changes.outputs.full == 'true' || needs.changes.outputs.crates != '' || needs.changes.outputs.any == 'true'
+    # The integration suites run in the `integration` shards below; this job has nothing to do for a change that
+    # selects only suites.
+    if: needs.changes.outputs.full == 'true' || needs.changes.outputs.crates != ''
     runs-on: ubuntu-latest
     # A cold build takes about 30 minutes and the workspace tests about as long again. A test that hangs
     # must not hold the runner for the default six hours (it did on pull request 45).
@@ -88,33 +92,9 @@ jobs:
           shared-key: sdks
           # A failed test must not discard the dependencies already compiled.
           cache-on-failure: true
+      # Formatting takes seconds and builds nothing, so every run of this job checks it.
       - name: formatting
-        if: needs.changes.outputs.full == 'true'
         run: cargo fmt --all -- --check
-      - name: bounded ChildRoot holder discovery
-        if: contains(format(' {0} ', needs.changes.outputs.targets), ' integration_workflow_primitives ')
-        env:
-          SAGAT_TEST_AS_RUNTIME_ROLE: "1"
-          RUST_TEST_THREADS: "2"
-        run: |
-          # Report both the pure shard table and the real PostgreSQL cases on a failure.
-          proof_failed=0
-          cargo test -p sagat-infra-postgres --lib --locked capacity_discovery::tests:: || proof_failed=1
-          cargo test -p sagat-tests --test integration_workflow_primitives --locked -- capacity_finish::discovery::holders:: --nocapture || proof_failed=1
-          exit "$proof_failed"
-      - name: scoped event quota rollback boundary
-        if: contains(format(' {0} ', needs.changes.outputs.targets), ' integration_workflow_primitives ')
-        env:
-          SAGAT_TEST_AS_RUNTIME_ROLE: "1"
-          RUST_TEST_THREADS: "2"
-        run: cargo test -p sagat-tests --test integration_workflow_primitives --locked -- scoped_event_storage::receiver::a_dispatcher_quota_refusal --nocapture
-      - name: worker capacity lease boundary
-        if: contains(format(' {0} ', needs.changes.outputs.targets), ' integration_workflow_primitives ')
-        env:
-          SAGAT_TEST_AS_RUNTIME_ROLE: "1"
-          RUST_TEST_THREADS: "2"
-        run: |
-          cargo test -p sagat-tests --test integration_workflow_primitives --locked -- capacity_finish::worker_leases:: --nocapture
       - name: capacity transfer command regression
         if: needs.changes.outputs.full == 'true'
         run: cargo test -p sagat-application --lib --locked capacity_
@@ -123,43 +103,19 @@ jobs:
         run: |
           cargo test -p sagat-infra-postgres --lib --locked capacity_transfer::tests
           cargo test -p sagat-domain --test capacity_acquire_audit --locked
+      # A pull request lints the packages it changes and their dependents, which the unit tests below compile anyway; a
+      # release lints the whole workspace.
       - name: clippy
-        if: needs.changes.outputs.full == 'true'
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: isolated C# compiler and runtime images
-        if: needs.changes.outputs.any == 'true'
-        run: |
-          docker build -f runners/dotnet/Dockerfile.builder -t sagat/dotnet-builder:10.0.401 .
-          docker build -f runners/dotnet/Dockerfile.runtime -t sagat/dotnet-runtime:10.0.12 .
-      # Integration tests start PostgreSQL through Testcontainers (Docker is preinstalled).
-      # The workspace also verifies worker/event compatibility baselines and that applying
-      # platform migrations twice is a no-op (T001-030/031).
-      # Every failing test is reported, not only the first binary's: a first run on a new platform is the time to see them all.
-      - name: build isolated database executor for process tests
-        if: needs.changes.outputs.any == 'true'
-        run: cargo build -p sagat-database-runner --bin database-runner --locked
-      # Fail early on the changed transaction family and its migration/index interactions, for the suites
-      # that were added or modified. The integration step below still runs every selected suite in full.
-      - name: capacity and migration regression preflight
-        if: needs.changes.outputs.any == 'true'
         env:
-          SAGAT_TEST_AS_RUNTIME_ROLE: "1"
-          RUST_TEST_THREADS: "2"
-          TARGETS: ${{ needs.changes.outputs.targets }}
+          CRATES: ${{ needs.changes.outputs.crates }}
+          FULL: ${{ needs.changes.outputs.full }}
         run: |
-          selected() { case " $TARGETS " in *" $1 "*) return 0 ;; esac; return 1; }
-          if selected contract_asyncapi_events_webhooks_messaging; then
-            cargo test -p sagat-tests --test contract_asyncapi_events_webhooks_messaging --locked
-          fi
-          if selected integration_workflow_primitives; then
-            cargo test -p sagat-tests --test integration_workflow_primitives --locked -- hint_contract::capacity_acquire_hint_is_closed_control_metadata_without_execution_authority --exact --nocapture
-            cargo test -p sagat-tests --test integration_workflow_primitives --locked -- capacity_finish::acquire:: --nocapture
-            cargo test -p sagat-tests --test integration_workflow_primitives --locked -- loop_progress::expression_failure_drains_once_restarts_and_finishes_from_the_journal --exact --nocapture
-            cargo test -p sagat-tests --test integration_workflow_primitives --locked -- capacity_finish::downgrade_waits_for_writer_before_deciding_whether_storage_is_empty --exact --nocapture
-            cargo test -p sagat-tests --test integration_workflow_primitives --locked -- capacity_finish::vacate:: --nocapture
-          fi
-          if selected integration_security_multitenancy; then
-            cargo test -p sagat-tests --test integration_security_multitenancy --locked -- bindings::releasing_the_leases_of_closed_sessions_is_an_index_lookup_and_not_a_scan_of_every_lease --exact --nocapture
+          if [ "$FULL" = true ] || [ "$CRATES" = ALL ]; then
+            cargo clippy --workspace --all-targets --locked -- -D warnings
+          else
+            args=()
+            for crate in $CRATES; do args+=(-p "$crate"); done
+            cargo clippy "${args[@]}" --all-targets --locked -- -D warnings
           fi
       # The unit tests of the changed packages (every package for a release or a workspace-wide input). The
       # `sagat-tests` crate is the integration part of the workspace.
@@ -176,15 +132,120 @@ jobs:
             cargo test "${args[@]}" --locked --no-fail-fast
           fi
         timeout-minutes: 60
-      - name: integration suites that touch the change
-        if: needs.changes.outputs.any == 'true'
-        env:
-          TARGETS: ${{ needs.changes.outputs.targets }}
+
+  # The integration suites the selection chose (the `sagat-tests` targets), spread over parallel shards. Run one after
+  # another in one step, every suite outgrew the step's 110 minutes although each passed (run 44793165198). The
+  # selection decides which suites run, exactly as before; scripts/select-test-targets.py also plans the shards, greedy
+  # and longest suite first, by the measured duration of each suite (scripts/integration-suite-durations.toml), so a
+  # change that selects a few suites gets one shard and a release gets as many as its time needs. Each shard builds
+  # `sagat-tests` once for its own targets and runs them with the same environment the single step had.
+  integration:
+    name: integration suites (shard ${{ matrix.shard.index }} of ${{ matrix.shard.count }})
+    needs: changes
+    if: needs.changes.outputs.any == 'true'
+    strategy:
+      # A failing shard must not hide what the others would have reported.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.changes.outputs.shards) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: free disk space the build needs
+        # The build of the integration targets ran the runner's disk out once (pull request 91, `No space left on
+        # device` in rustc). The image carries toolchains this job never uses (the Android SDK, .NET, GHC, CodeQL).
         run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          shared-key: sdks
+          cache-on-failure: true
+      - name: bounded ChildRoot holder discovery
+        if: contains(format(' {0} ', matrix.shard.targets), ' integration_workflow_primitives ')
+        env:
+          SAGAT_TEST_AS_RUNTIME_ROLE: "1"
+          RUST_TEST_THREADS: "2"
+        run: |
+          # Report both the pure shard table and the real PostgreSQL cases on a failure.
+          proof_failed=0
+          cargo test -p sagat-infra-postgres --lib --locked capacity_discovery::tests:: || proof_failed=1
+          cargo test -p sagat-tests --test integration_workflow_primitives --locked -- capacity_finish::discovery::holders:: --nocapture || proof_failed=1
+          exit "$proof_failed"
+      - name: scoped event quota rollback boundary
+        if: contains(format(' {0} ', matrix.shard.targets), ' integration_workflow_primitives ')
+        env:
+          SAGAT_TEST_AS_RUNTIME_ROLE: "1"
+          RUST_TEST_THREADS: "2"
+        run: cargo test -p sagat-tests --test integration_workflow_primitives --locked -- scoped_event_storage::receiver::a_dispatcher_quota_refusal --nocapture
+      - name: worker capacity lease boundary
+        if: contains(format(' {0} ', matrix.shard.targets), ' integration_workflow_primitives ')
+        env:
+          SAGAT_TEST_AS_RUNTIME_ROLE: "1"
+          RUST_TEST_THREADS: "2"
+        run: |
+          cargo test -p sagat-tests --test integration_workflow_primitives --locked -- capacity_finish::worker_leases:: --nocapture
+      - name: isolated C# compiler and runtime images
+        run: |
+          docker build -f runners/dotnet/Dockerfile.builder -t sagat/dotnet-builder:10.0.401 .
+          docker build -f runners/dotnet/Dockerfile.runtime -t sagat/dotnet-runtime:10.0.12 .
+      # Integration tests start PostgreSQL through Testcontainers (Docker is preinstalled).
+      # The workspace also verifies worker/event compatibility baselines and that applying
+      # platform migrations twice is a no-op (T001-030/031).
+      # Every failing test is reported, not only the first binary's: a first run on a new platform is the time to see them all.
+      # The automatic handover's tests send real signals to the built control plane and scrape a built engine (G2283, G2286).
+      - name: build isolated database executor, control plane and engine for process tests
+        run: |
+          cargo build -p sagat-database-runner --bin database-runner --locked
+          cargo build -p sagat-control-plane --bin control-plane -p sagat-execution-engine --bin execution-engine --locked
+      # Fail early on the changed transaction family and its migration/index interactions, for the suites
+      # that were added or modified. The last step still runs every suite of the shard in full.
+      - name: capacity and migration regression preflight
+        env:
+          SAGAT_TEST_AS_RUNTIME_ROLE: "1"
+          RUST_TEST_THREADS: "2"
+          TARGETS: ${{ matrix.shard.targets }}
+        run: |
+          selected() { case " $TARGETS " in *" $1 "*) return 0 ;; esac; return 1; }
+          if selected contract_asyncapi_events_webhooks_messaging; then
+            cargo test -p sagat-tests --test contract_asyncapi_events_webhooks_messaging --locked
+          fi
+          if selected integration_workflow_primitives; then
+            cargo test -p sagat-tests --test integration_workflow_primitives --locked -- hint_contract::capacity_acquire_hint_is_closed_control_metadata_without_execution_authority --exact --nocapture
+            cargo test -p sagat-tests --test integration_workflow_primitives --locked -- capacity_finish::acquire:: --nocapture
+            cargo test -p sagat-tests --test integration_workflow_primitives --locked -- loop_progress::expression_failure_drains_once_restarts_and_finishes_from_the_journal --exact --nocapture
+            cargo test -p sagat-tests --test integration_workflow_primitives --locked -- capacity_finish::downgrade_waits_for_writer_before_deciding_whether_storage_is_empty --exact --nocapture
+            cargo test -p sagat-tests --test integration_workflow_primitives --locked -- capacity_finish::vacate:: --nocapture
+          fi
+          if selected integration_security_multitenancy; then
+            cargo test -p sagat-tests --test integration_security_multitenancy --locked -- bindings::releasing_the_leases_of_closed_sessions_is_an_index_lookup_and_not_a_scan_of_every_lease --exact --nocapture
+          fi
+      - name: integration suites of this shard
+        env:
+          TARGETS: ${{ matrix.shard.targets }}
+          SHARD: ${{ matrix.shard.index }} of ${{ matrix.shard.count }}, planned at ${{ matrix.shard.seconds }} seconds
+        run: |
+          echo "shard $SHARD: $TARGETS"
           args=()
           for target in $TARGETS; do args+=(--test "$target"); done
           cargo test -p sagat-tests --locked --no-fail-fast "${args[@]}"
         timeout-minutes: 110
+
+  # The number of shards follows the selection; this job, of a fixed name, says whether every one of them passed.
+  integration-result:
+    name: integration suites
+    needs: [changes, integration]
+    if: always() && needs.changes.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: every shard passed
+        env:
+          RESULT: ${{ needs.integration.result }}
+        run: |
+          echo "integration shards: $RESULT"
+          [ "$RESULT" = success ]
 
   released-upgrade:
     name: released v0.2 upgrade compatibility
@@ -217,7 +278,7 @@ jobs:
           evidence="$RUNNER_TEMP/sagat-upgrade-evidence"
           mkdir "$evidence"
           prepared=""
-          for scenario in active-data inflight-worker applied-lookup applied-output-quota scoped-event-cutover redis-callback-cutover; do
+          for scenario in active-data inflight-worker applied-lookup applied-output-quota scoped-event-cutover redis-callback-cutover cron-trigger-upgrade; do
             args=(--scenario "$scenario")
             if [[ -n "$prepared" ]]; then args+=(--prepared-run "$prepared"); fi
             python3 scripts/test-release-upgrade-profile.py "${args[@]}"
@@ -239,6 +300,59 @@ jobs:
             ${{ runner.temp }}/sagat-release-upgrade-*/*.txt
             ${{ runner.temp }}/sagat-release-upgrade-*/outcome-*/*.json
           if-no-files-found: error
+
+  # A worker of the last release stays connected while the servers are upgraded, so its SDKs, built from their tag, play
+  # against the server of this commit every conformance scenario that the release had. What they may lack is declared
+  # in tests/contract/sdk-conformance/released/ (a check of the plan of versions of 2026-12-12). For a release only: it
+  # builds and plays five SDKs.
+  released-sdks:
+    name: SDKs of the last release against this server
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The SDKs are built from the last release tag.
+          fetch-depth: 0
+      - run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.25"
+          # There is no go.sum in the root of the repository, and the one that counts is in the archived release.
+          cache: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      # Maven Central refuses the wrapper's download now and then, and one refusal failed the whole job. The wrapper
+      # checks the file against the SHA-256 pinned in maven-wrapper.properties, whichever attempt brings it, and the
+      # SDK of the last release finds the same version already there.
+      - name: Maven of the wrapper, tried four times
+        working-directory: sdks/java
+        run: |
+          for pause in 15 45 120 0; do
+            if ./mvnw --version; then exit 0; fi
+            sleep "$pause"
+          done
+          exit 1
+      - name: the scenarios of the last release, played by its SDKs
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
+        run: bash scripts/test-released-sdk-compat.sh
 
   native-runners:
     name: native Go and Java (${{ matrix.os }})
@@ -263,38 +377,99 @@ jobs:
       - name: prove exact production isolation and native loading
         run: cargo test -p sagat-infra-sandbox --lib --locked -- --ignored --nocapture --test-threads=1
 
-  architecture:
-    name: architecture rules
-    needs: changes
-    if: needs.changes.outputs.full == 'true' || needs.changes.outputs.scripts == 'true'
+  # The migrations apply in order to a database that is already upgraded (a check of the plan of versions of 2026-12-12): no
+  # two share a version, each has its down, none that the base or the last release holds is changed or removed, and
+  # each new one sorts above the newest they hold. sqlx would apply a lower pending version after the newer ones and
+  # leave an upgraded database with another schema than a fresh one. It reads file names only, so it runs for every
+  # pull request (against the tip of the base branch, HEAD^1 of the merge commit) and every release push.
+  migration-order:
+    name: migration order
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # check-design-docs.py reads the reviewed commit and the base branch of the pull request.
+          # The base branch and the release tags must be readable.
+          fetch-depth: 0
+      - name: the migrations apply in order to an upgraded database
+        # --hotfix-release-from-ci names the hotfix release being made, whose tag does not exist yet, only on a pull
+        # request from hotfix/X.Y.Z into main, a push to hotfix/X.Y.Z and a push to main (scripts/tests/test_migration_order.py).
+        run: |
+          arguments=(--head HEAD --hotfix-release-from-ci)
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            arguments+=(--base "$(git rev-parse HEAD^1)")
+          fi
+          python3 scripts/check-migration-order.py "${arguments[@]}"
+
+  # The worker-protocol minor the server offers (PROTOCOL_MINOR) is the one sdks/SPEC.md states, every
+  # *_PROTOCOL_MINOR constant has a row in its register, and a minor defined above the offered one has the compile-time
+  # assertion that stops a build offering it (a check of the plan of versions of 2026-12-12). It reads text only, so it
+  # runs for every pull request and every release push: a change to the constant alone, or to the document alone, is
+  # checked like a change to both.
+  offered-minor:
+    name: offered worker-protocol minor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: the offered minor is the one the SDK specification states
+        run: python3 scripts/check-offered-minor.py
+
+  # The release notes being written name every switch that is on by default now and was not at the last release tag,
+  # the --help defaults of the switches agree with the code, and the notes of each version name it
+  # (docs/releases/README.md, a check of the plan of versions of 2026-12-12). It reads text only, so it runs for every
+  # pull request and every release push.
+  release-notes:
+    name: release notes name the switches turned on
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The last release tag must be readable.
+          fetch-depth: 0
+      - name: the notes name every switch turned on since the last release
+        run: python3 scripts/check-release-notes.py
+
+  # A scenario or golden file of the conformance suite that the last release had and that a change alters is a change a
+  # worker of that release can meet: it is declared with its reason in tests/contract/sdk-conformance/released/. It
+  # compares files only, so it runs for every pull request and every release push.
+  released-scenarios:
+    name: changes to released behaviour are declared
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The last release tag must be readable.
+          fetch-depth: 0
+      - name: every changed scenario and golden file of the last release is declared
+        run: python3 scripts/check-released-scenarios.py
+
+  # The rules that are cheap to check run on every pull request: the layering of the crates (it reads `cargo metadata`
+  # and source text, and builds nothing) and the report on the documents (links that lead nowhere, pages missing from
+  # their index). The other fitness checks are for a release.
+  architecture:
+    name: architecture rules and documents
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A test of check-release-notes.py runs it on this repository, which reads the last release tag.
           fetch-depth: 0
       - run: rustup show active-toolchain
       - name: unit tests of the scripts
+        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.scripts == 'true'
         run: python3 -m unittest discover -s scripts/tests -v
-      # The fitness checks are lints of the repository: a release runs them.
       - name: architecture rules
-        if: needs.changes.outputs.full == 'true'
         run: python3 scripts/check-architecture.py
+      - name: wake chart contract
+        run: python3 scripts/check-chart-wake.py
+      - name: documents
+        run: python3 scripts/check-docs.py --strict
       - name: capacity activation
         if: needs.changes.outputs.full == 'true'
         run: python3 scripts/check-capacity-activation.py
-      - name: upgrade boundary
-        if: needs.changes.outputs.full == 'true'
-        run: python3 scripts/check-upgrade-boundary.py
       - name: vendored snapshot
         if: needs.changes.outputs.full == 'true'
         run: python3 scripts/check-vendor.py
-      - name: agent configuration
-        if: needs.changes.outputs.full == 'true'
-        run: python3 scripts/check-agent-config.py
-      - name: design docs
-        if: needs.changes.outputs.full == 'true'
-        run: python3 scripts/check-design-docs.py
 
   sdks:
     name: sdks (unit tests, conformance suite, user stories, faults)
@@ -326,6 +501,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # Maven Central refuses the wrapper's download now and then, and one refusal failed the whole job. The wrapper
+      # checks the file against the SHA-256 pinned in maven-wrapper.properties, whichever attempt brings it, and the
+      # SDK of the last release finds the same version already there.
+      - name: Maven of the wrapper, tried four times
+        working-directory: sdks/java
+        run: |
+          for pause in 15 45 120 0; do
+            if ./mvnw --version; then exit 0; fi
+            sleep "$pause"
+          done
+          exit 1
       # The unit tests of each SDK run offline against fakes; the commands are the ones in its README.
       # An SDK's unit tests run when its files changed; every SDK is prepared when a suite that plays them all is
       # selected (the conformance suite needs the six toolchains) and for a release.
@@ -536,23 +722,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The protocol is compared with the one of the last release tag.
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
+      - name: the worker protocol keeps wire compatibility with the last release
+        # The baseline the contract tests read is regenerated with the protocol, so it cannot see a change that breaks
+        # a worker of the last release; `buf breaking` against the release tag can. The binary is pinned by checksum.
+        env:
+          BUF_VERSION: "1.76.0"
+          BUF_SHA256: a5207dc47826c273d84ce310b803e802c44d5de7d00e999ab3f240905696a0b8
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/buf" "https://github.com/bufbuild/buf/releases/download/v${BUF_VERSION}/buf-Linux-x86_64"
+          echo "${BUF_SHA256}  $RUNNER_TEMP/buf" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/buf"
+          python3 scripts/check-protocol-against-release.py --buf "$RUNNER_TEMP/buf"
       - name: OpenAPI lint
-        run: npx --yes @redocly/cli@1 lint specs/001-platform-foundation/contracts/openapi.yaml
+        run: npx --yes @redocly/cli@1 lint contracts/openapi.yaml
       - name: Protobuf compiles
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
-          protoc --proto_path=specs/001-platform-foundation/contracts \
+          protoc --proto_path=contracts \
                  --descriptor_set_out=/dev/null \
-                 specs/001-platform-foundation/contracts/worker.proto
+                 contracts/worker.proto
       - name: AsyncAPI is valid
         # The exact version that `npx @asyncapi/cli@3` resolved on 2026-10-08 (3.6.0), with install
         # scripts disabled, so a new release or a compromised dependency script cannot change what
         # CI executes unnoticed. Transitive dependencies are still resolved at run time (npx has no
         # lockfile); bump the version deliberately and re-run this step locally when you do.
-        run: npx --yes --ignore-scripts @asyncapi/cli@3.6.0 validate specs/001-platform-foundation/contracts/events.asyncapi.yaml
+        run: npx --yes --ignore-scripts @asyncapi/cli@3.6.0 validate contracts/events.asyncapi.yaml
       - name: Workflow example validates against the IR schema
         run: |
           # `--strict=false`: the schema carries `x-maxUtf8Bytes`, which documents the byte bound that
@@ -560,7 +760,7 @@ jobs:
           # (`contract_workflow_primitives::identity_limits`). ajv's strict mode rejects any keyword it
           # was not told about.
           npx --yes -p ajv-cli@5 -p ajv-formats@3 ajv validate --spec=draft2020 -c ajv-formats --strict=false \
-            -s specs/001-platform-foundation/contracts/workflow.schema.json \
+            -s contracts/workflow.schema.json \
             -d examples/payment-saga.workflow.json
 
   local-environment:
@@ -614,12 +814,18 @@ jobs:
           docker run --rm --entrypoint promtool \
             -v "$PWD/infra/observability/alerts.yaml:/etc/prometheus/alerts.yaml:ro" \
             prom/prometheus:v3.15.0 check rules /etc/prometheus/alerts.yaml
+      # Every rule test in the directory, so that a new one cannot be left out (G2022).
       - name: promtool test rules (the alerts fire and stay silent when they should)
         run: |
+          tests=()
+          for file in infra/observability/tests/*_test.yaml; do
+            [ -e "$file" ] && tests+=("/tests/$(basename "$file")")
+          done
+          test "${#tests[@]}" -gt 0
           docker run --rm --entrypoint promtool \
             -v "$PWD/infra/observability:/rules:ro" \
             -v "$PWD/infra/observability/tests:/tests:ro" \
-            prom/prometheus:v3.15.0 test rules /tests/batch_stalled_test.yaml
+            prom/prometheus:v3.15.0 test rules "${tests[@]}"
       - name: OpenTelemetry Collector validate
         run: |
           docker run --rm \
@@ -669,6 +875,28 @@ jobs:
           infra/dr/drill.sh
           cat "$SAGAT_DR_REPORT"
 
+  # The Job of the automatic handover in a real Kubernetes (T018-088, OD-2026-11-15-14, G2250, G2289): a kind cluster of its
+  # own, the chart installed with the job on, an `--atomic` upgrade rolled back (Helm deletes the Job of the revision it leaves,
+  # whose pod writes INTERRUPTED at its SIGTERM, and recreates the old revision's Job under a new UID, a new run), then the
+  # handover. A release run only, like the other jobs that need the whole stack (docs/contributing/testing.md).
+  kind-handover:
+    name: handover job in a kind cluster (release)
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # kind pinned by version through the Go module proxy and its checksum database; the node image is pinned by digest in
+      # the script.
+      - name: kind v0.33.0
+        run: |
+          go install sigs.k8s.io/kind@v0.33.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - run: kind version && helm version --short && kubectl version --client
+      - name: install the chart in kind and run the handover Job
+        run: tests/e2e/scalability-ha/kind-handover.sh
+
   dependencies:
     name: dependency advisories (cargo audit)
     needs: changes
@@ -679,6 +907,10 @@ jobs:
       - run: rustup show active-toolchain
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
       - run: cargo install cargo-audit --locked --version 0.22.2
-      # Every ignored advisory, why, and when it expires are in .cargo/audit.toml and research.md (G16, G271, G700 to G703).
+      # Every ignored advisory, why, and when it is looked at again are in .cargo/audit.toml and research.md (G16, G271,
+      # G700 to G710). The Rust SDK has four lock files that move together; the conformance and consumer ones build the
+      # SDK the way its users do, so they are audited too.
       - run: cargo audit --deny warnings
       - run: cargo audit --file sdks/rust/Cargo.lock --deny warnings
+      - run: cargo audit --file sdks/rust/conformance/Cargo.lock --deny warnings
+      - run: cargo audit --file sdks/rust/consumer/Cargo.lock --deny warnings

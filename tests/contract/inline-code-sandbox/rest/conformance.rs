@@ -162,6 +162,33 @@ async fn every_script_operation_conforms_to_the_contract_on_its_normal_and_error
         .await;
     assert_eq!(published["version"]["status"], "BUILDING");
     assert_eq!(published["created"], true);
+    let stale_publish = scenario(
+        "POST",
+        versions_t,
+        &versions,
+        alice.clone(),
+        Some(json!({"expectedRevision": 2})),
+        409,
+    );
+    run.all(vec![stale_publish]).await;
+    let after_stale_publish = run
+        .one(scenario(
+            "GET",
+            versions_t,
+            &versions,
+            alice.clone(),
+            None,
+            200,
+        ))
+        .await;
+    assert_eq!(
+        after_stale_publish["items"]
+            .as_array()
+            .expect("version items")
+            .len(),
+        1,
+        "a stale publication must create no version",
+    );
     run.all(vec![
         scenario("POST", versions_t, &versions, vera.clone(), None, 403),
         scenario("POST", versions_t, &versions, bob.clone(), None, 404),
@@ -173,6 +200,23 @@ async fn every_script_operation_conforms_to_the_contract_on_its_normal_and_error
             None,
             404,
         ),
+        scenario(
+            "POST",
+            versions_t,
+            &versions,
+            alice.clone(),
+            Some(json!({"expectedRevision": 3})),
+            200,
+        ),
+        scenario(
+            "POST",
+            versions_t,
+            &versions,
+            alice.clone(),
+            Some(json!({"expectedRevision": 0})),
+            422,
+        ),
+        // An old client with no request body keeps publishing the current draft.
         scenario("POST", versions_t, &versions, alice.clone(), None, 200),
         scenario("GET", versions_t, &versions, vera.clone(), None, 200),
         scenario(
@@ -609,6 +653,51 @@ async fn every_script_operation_conforms_to_the_contract_on_its_normal_and_error
         .await;
     assert_eq!(queued["status"], "QUEUED");
     let test_id = queued["id"].as_str().expect("id").to_owned();
+    run.all(vec![scenario(
+        "PATCH",
+        script_t,
+        &one(&spare_id),
+        alice.clone(),
+        Some(json!({
+            "revision": 1,
+            "source": "def run(input, octopus):\n    return {'changed': True}\n"
+        })),
+        200,
+    )])
+    .await;
+    run.all(vec![scenario(
+        "POST",
+        runs_t,
+        &runs,
+        alice.clone(),
+        Some(json!({"expectedRevision": 1, "input": {"n": 2}})),
+        409,
+    )])
+    .await;
+    let after_stale_test = run
+        .one(scenario("GET", runs_t, &runs, alice.clone(), None, 200))
+        .await;
+    assert_eq!(
+        after_stale_test["items"]
+            .as_array()
+            .expect("test run items")
+            .len(),
+        1,
+        "a stale test request must create no run",
+    );
+    let current_test = run
+        .one(scenario(
+            "POST",
+            runs_t,
+            &runs,
+            alice.clone(),
+            Some(json!({"expectedRevision": 2, "input": {"n": 3}})),
+            202,
+        ))
+        .await;
+    assert_eq!(current_test["status"], "QUEUED");
+    assert_eq!(current_test["draftRevision"], 2);
+    assert_eq!(after_stale_test["items"][0]["draftRevision"], 1);
     run.all(vec![
         scenario(
             "POST",
@@ -625,6 +714,14 @@ async fn every_script_operation_conforms_to_the_contract_on_its_normal_and_error
             bob.clone(),
             Some(json!({"input": {}})),
             404,
+        ),
+        scenario(
+            "POST",
+            runs_t,
+            &runs,
+            alice.clone(),
+            Some(json!({"expectedRevision": 0, "input": {}})),
+            422,
         ),
         scenario(
             "POST",

@@ -46,6 +46,10 @@ service WorkerService {
   // as typed literals. SQL, parameters and credential bytes must never be logged or persisted by
   // the executor. The response contains no provider routing, provider token or platform key.
   rpc ResolveDatabase(ResolveSecretsRequest) returns (ResolvedDatabase);
+  // Protocol 1.9. Only the isolated agent runner holding the current lease may resolve a
+  // request. Check authority before and after credential retrieval. Never log these responses.
+  rpc ResolveModelCall(ResolveSecretsRequest) returns (ResolvedModelCall);
+  rpc ResolveMcpCall(ResolveSecretsRequest) returns (ResolvedMcpCall);
   // Added in 1.3 (additive, FR-002-008): payloads too large to travel in a message. The engine never
   // carries them; a step's input holds a small descriptor `{"$blob": {"id", "size", "sha256",
   // "contentType"}}` and the bytes are fetched here. Both calls need the lease of an attempt that is
@@ -64,6 +68,16 @@ service WorkerService {
   //   this instance; NOT_FOUND no such blob; DATA_LOSS the stored content is not what was recorded.
   rpc WriteBlob(stream WriteBlobRequest) returns (WriteBlobResponse);
   rpc ReadBlob(ReadBlobRequest) returns (stream ReadBlobResponse);
+  // Added in 1.7 (feature 041). Stores log records of one leased attempt that is still running. Answered
+  // only after the records are committed; a record is stored at most once (attempt, generation, sequence).
+  // The attempt's last records and its final mark travel on its report instead (StepLogCarry).
+  //   Verdicts, not errors, say what the worker does next (StepLogVerdict).
+  //   Errors: UNAUTHENTICATED; PERMISSION_DENIED (no worker:execute, or a runner or database-runner
+  //   token); INVALID_ARGUMENT a malformed
+  //   batch (no record, more than 500 records, more than 192 KiB encoded, sequences not increasing, a sequence at or
+  //   above 2^62, an unknown level); RESOURCE_EXHAUSTED (x-sagat-error RATE_LIMITED, retry-after-ms) shed
+  //   by admission; UNAVAILABLE the database or the serving gate.
+  rpc AppendStepLogs(AppendStepLogsRequest) returns (AppendStepLogsResponse);
 }
 
 message WorkerCapabilities {
@@ -76,7 +90,13 @@ message WorkerCapabilities {
   string protocol_version = 5;
 }
 message RegisterWorkerRequest { string worker_name = 1; string namespace = 2; WorkerCapabilities capabilities = 3; }
-message RegisterWorkerResponse { string worker_id = 1; string session_token = 2; string accepted_protocol_version = 3; }
+message RegisterWorkerResponse {
+  string worker_id = 1;
+  string session_token = 2;
+  string accepted_protocol_version = 3;
+  // Added in 1.7 (feature 041). Sent only when the accepted minor is at least 7.
+  StepLogPolicy step_logs = 4;
+}
 message PollTasksRequest { string worker_id = 1; string session_token = 2; int32 max_tasks = 3; }
 // One ordered scope in a logical execution path. The path is structural: node names are never
 // flattened together with indices, so equal definition nodes in different iterations stay distinct.
@@ -141,6 +161,10 @@ message CompleteStepRequest {
   string idempotency_key = 7; string output_json = 8; string output_blob_ref = 9;
   string output_sha256 = 10; string traceparent = 11;
   ExecutionInstanceIdentity instance = 12;
+  // Added in 1.7 (feature 041): the attempt's last log records and its final mark. Absent when the attempt
+  // assigned no sequence, when capture is off for the session, or after STOP_ATTEMPT or STOP_CAPTURE. An API
+  // replica older than 1.7 ignores it as an unknown field.
+  StepLogCarry step_logs = 13;
 }
 message FailStepRequest {
   string task_id = 1; string run_id = 2; string step_id = 3;
@@ -148,6 +172,8 @@ message FailStepRequest {
   string idempotency_key = 7; string error_code = 8; string safe_message = 9;
   bool retryable = 10; string traceparent = 11;
   ExecutionInstanceIdentity instance = 12;
+  // Added in 1.7 (feature 041): as CompleteStepRequest.step_logs.
+  StepLogCarry step_logs = 13;
 }
 message ResolveSecretsRequest {
   string task_id = 1; string run_id = 2; string step_id = 3;
@@ -319,4 +345,178 @@ message ResolvedDatabase {
   IcebergConnection iceberg = 13;
   ObjectStorageConnection object_storage = 14;
   ClickHouseConnection clickhouse = 15;
+}
+
+// Added in 1.7. The attempt is named and fenced exactly as HeartbeatRequest names and fences it, plus
+// the session that registered the worker.
+message AppendStepLogsRequest {
+  string worker_id = 1;                       // the session id RegisterWorkerResponse returned
+  string session_token = 2;                   // the session token currently held (after a re-registration, the new one)
+  string task_id = 3;                         // carried as HeartbeatRequest carries it; the step is found by
+                                              // run_id, step_id and instance
+  int64 generation = 4;
+  string lease_token = 5;
+  string run_id = 6;
+  string step_id = 7;
+  int32 attempt = 8;
+  ExecutionInstanceIdentity instance = 9;
+  repeated StepLogRecord records = 10;        // 1 to 500, sequences strictly increasing
+  reserved 11, 12;                            // final_batch and highest_sequence until 2026-11-19: the final mark
+  reserved "final_batch", "highest_sequence"; // is the report's StepLogCarry
+}
+
+// Added in 1.7. The last records of an attempt and its final mark, carried by the attempt's own
+// CompleteStepRequest or FailStepRequest (field 13) and stored by the transaction that records the report.
+// Sent by an attempt that assigned at least one sequence, unless it was answered STOP_ATTEMPT or STOP_CAPTURE or
+// its session's capture is off. A carry the server cannot check is ignored (or kept as a final mark with no line)
+// and never makes the report fail; a carry from a runner or database-runner token, or on a managed step, is
+// ignored; nothing about the carry is in the report's answer.
+message StepLogCarry {
+  repeated StepLogRecord records = 1;         // 0 to 64, sequences strictly increasing; the whole message at most 16 KiB
+  uint64 highest_sequence = 2;                // the highest sequence the attempt's logger assigned: 1 to 2^62-1, and at
+                                              // least the last record's
+}
+
+enum StepLogLevel {
+  STEP_LOG_LEVEL_UNSPECIFIED = 0;             // refused as INVALID_ARGUMENT
+  STEP_LOG_LEVEL_TRACE = 1;
+  STEP_LOG_LEVEL_DEBUG = 2;
+  STEP_LOG_LEVEL_INFO = 3;
+  STEP_LOG_LEVEL_WARN = 4;
+  STEP_LOG_LEVEL_ERROR = 5;
+}
+
+message StepLogRecord {
+  uint64 sequence = 1;                        // 1 .. 2^62-1, one per logger call that passed the level floor
+  int64 worker_time_epoch_ms = 2;
+  StepLogLevel level = 3;
+  string message = 4;                         // redacted and cut by the SDK; the server cuts again at 8 KiB
+  repeated StepLogField fields = 5;           // at most 32, keys unique after redaction
+  string exception = 6;                       // formatted exception text and stack, redacted; empty when none
+  bool truncated = 7;                         // the SDK cut the message, the exception or the fields
+}
+
+message StepLogField {
+  string key = 1;
+  oneof value {
+    string string_value = 2;
+    int64 int_value = 3;
+    double double_value = 4;                  // finite only; NaN and the infinities travel as string_value
+    bool bool_value = 5;
+  }
+}
+
+enum StepLogVerdict {
+  STEP_LOG_VERDICT_UNSPECIFIED = 0;
+  STEP_LOG_VERDICT_CONTINUE = 1;              // keep sending
+  STEP_LOG_VERDICT_FINAL_ONLY = 2;            // a ceiling was met: send no more records; the report still carries the
+                                              // final mark (a StepLogCarry with no record)
+  STEP_LOG_VERDICT_STOP_ATTEMPT = 3;          // send nothing more for this attempt (stop_reason says why)
+  STEP_LOG_VERDICT_STOP_CAPTURE = 4;          // send nothing more on this session (stop_reason says why)
+  STEP_LOG_VERDICT_RETRY_LATER = 5;           // nothing stored; send the same batch again after retry_after_ms
+}
+
+enum StepLogStopReason {
+  STEP_LOG_STOP_REASON_UNSPECIFIED = 0;
+  STEP_LOG_STOP_REASON_FINAL_RECORDED = 1;    // STOP_ATTEMPT: the attempt's report recorded its final mark after this batch
+                                              // read the lease (a batch that reads it later gets LEASE)
+  STEP_LOG_STOP_REASON_LEASE = 2;             // STOP_ATTEMPT: the lease is not this attempt's or has expired, or a report of
+                                              // the attempt would be refused (run finished, step cancelled, run
+                                              // stopping and the node not a compensation)
+  STEP_LOG_STOP_REASON_AUTHORITY = 3;         // STOP_ATTEMPT: binding or membership no longer covers the step
+  STEP_LOG_STOP_REASON_REMOVED = 4;           // STOP_ATTEMPT: the attempt's log was deleted or purged
+  STEP_LOG_STOP_REASON_CAPTURE_OFF = 5;       // STOP_CAPTURE: the deployment switch or the namespace turned capture off
+  STEP_LOG_STOP_REASON_SESSION = 6;           // STOP_CAPTURE: the session is unknown, expired, of another subject,
+                                              // namespace or token, or below 1.7
+}
+
+message AppendStepLogsResponse {
+  StepLogVerdict verdict = 1;
+  StepLogStopReason stop_reason = 2;          // set with STOP_ATTEMPT and STOP_CAPTURE, else UNSPECIFIED
+  uint64 stored_through_sequence = 3;         // the stream's highest worker sequence now known to the server; only
+                                              // with CONTINUE, FINAL_ONLY and FINAL_RECORDED, else 0
+  int32 retry_after_ms = 4;                   // with RETRY_LATER: 50 to 5,000
+}
+
+// Added in 1.7. Sent only when the accepted minor is at least 7.
+message StepLogPolicy {
+  bool enabled = 1;                           // the deployment switch and the namespace's capture are both on
+}
+
+enum AiProviderKind {
+  AI_PROVIDER_UNSPECIFIED = 0; AI_PROVIDER_ANTHROPIC = 1; AI_PROVIDER_OPENAI_COMPATIBLE = 2;
+  AI_PROVIDER_AWS_BEDROCK = 3; AI_PROVIDER_AZURE_OPENAI = 4;
+}
+enum AiTaskKind {
+  AI_TASK_UNSPECIFIED = 0; AI_TASK_MODEL_CALL = 1; AI_TASK_PROBE = 2;
+  AI_TASK_MCP_CALL = 3; AI_TASK_MCP_REFRESH = 4;
+}
+message AiEndpoint {
+  AiProviderKind kind = 1;
+  string base_url = 2;          // https; pinned revision; checked again by the runner's egress guard
+  string region = 3;            // aws-bedrock
+  string api_version = 4;       // azure-openai
+  string deployment = 5;        // azure-openai deployment of model_id
+  bool prompt_caching = 6;
+  // Reserved for azure-entra-client-credentials once Gap 025-001 closes: the Entra authority host
+  // recorded in the revision; the token request goes only there.
+  string entra_authority = 7;
+}
+message AiLimits {
+  uint32 attempt_timeout_ms = 1;     // the runner also stops at lease_expires_at
+  uint64 max_response_bytes = 2;
+  uint32 max_stream_events = 3;
+  uint32 max_output_tokens = 4;
+}
+message ResolvedModelCall {
+  AiTaskKind task = 1;               // MODEL_CALL or PROBE
+  AiEndpoint endpoint = 2;
+  string model_id = 3;
+  string effort = 4;                 // empty = provider default
+  // Canonical rendered request (instructions, messages, tools, output schema), rendered by the
+  // server. Inline up to 256 KiB, otherwise a blob the runner reads under this lease.
+  // A model call requires exactly one nonempty carrier. A probe may omit it.
+  oneof request {
+    string request_json = 5;
+    string request_blob_ref = 6;
+  }
+  bytes request_sha256 = 7;
+  bool native_structured_output = 8;
+  bool stream_tokens = 9;
+  AiLimits limits = 10;
+  repeated ResolvedSecret credentials = 11;   // slot name in ResolvedSecret.name
+  int64 lease_expires_at_epoch_ms = 12;
+  string namespace_id = 13;          // verified scope for the runner's destination policy
+  string tenant_id = 14;             // trusted correlation; never a metric label
+  string provider_name = 15;
+  uint32 provider_revision = 16;
+  uint32 turn = 17;
+}
+message McpEndpoint {
+  string url = 1;
+  string protocol_version = 2;       // "2026-07-28" or "2025-11-25"
+  string auth_mode = 3;              // none | bearer (oauth-client-credentials reserved, Gap 025-001)
+  // Fields 4 to 8 stay empty until the token broker of feature 047 is available.
+  string client_id = 4;
+  string token_endpoint = 5;         // recorded in the server revision; never discovered at call time
+  string resource = 6;               // RFC 8707 resource indicator
+  repeated string scopes = 7;
+  string issuer = 8;                 // recorded issuer; resolution refuses while a refresh reported a mismatch
+}
+message ResolvedMcpCall {
+  AiTaskKind task = 1;               // MCP_CALL or MCP_REFRESH
+  McpEndpoint endpoint = 2;
+  string tool_name = 3;
+  string arguments_json = 4;         // validated by the server against the pinned closed schema
+  bytes expected_description_sha256 = 5;
+  bytes expected_input_schema_sha256 = 6;
+  bytes expected_output_schema_sha256 = 7;   // empty when the snapshot had none
+  string idempotency_key = 8;        // agent:{runId}:{node}:{turn}:{call}; sent in _meta when the server accepts it
+  AiLimits limits = 9;
+  repeated ResolvedSecret credentials = 10;
+  int64 lease_expires_at_epoch_ms = 11;
+  string namespace_id = 12;
+  string tenant_id = 13;
+  string server_name = 14;
+  uint32 server_revision = 15;
 }

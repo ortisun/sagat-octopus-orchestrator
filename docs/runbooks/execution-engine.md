@@ -1,3 +1,11 @@
+---
+title: "Runbook: execution engine (feature 002)"
+type: runbook
+area: runbooks
+date: 2026-10-08
+summary: "Operational procedures for the execution-engine process: the worker gRPC API, the scheduler loop, the housekeeping and the selected NATS/Redis outbox dispatcher, over the same PostgreSQL database..."
+---
+
 # Runbook: execution engine (feature 002)
 
 Operational procedures for the `execution-engine` process: the worker gRPC API, the scheduler loop,
@@ -44,7 +52,7 @@ runs it next to PostgreSQL and NATS, and `scripts/smoke-compose.sh` checks it.
 - **Upgrade:** `migrate` first (additive migrations), then roll the engines. A run that is waiting
   for a timer, an event or a child during the roll continues with the new binary: its state is rows.
 - **Upgrading from a build before feature 009:** after `migrate`, bind your worker identities (`PUT /namespaces/{id}/worker-bindings/{subject}`, see `security-governance.md`) before rolling the engines, or the workers are refused at registration.
-- **Rolling back a migration** drops data (`.down.sql`): back up first.
+- **Rolling back a migration** (`.down.sql`): back up first and follow [Rolling a migration back](control-plane.md#rolling-a-migration-back).
 - **Sagas (feature 003).** `SAGAT_COMPENSATION_BREAKER_THRESHOLD` (5; `0` turns it off), `SAGAT_COMPENSATION_BREAKER_OPEN_SECS` (30) and `SAGAT_COMPENSATION_BREAKER_MAX_OPEN_SECS` (300) set when the compensations of an activity that keeps failing stop being handed out; see [`sagas.md`](sagas.md). Runs in flight when the migration is applied are unaffected.
 
 ## 3. Health and diagnosis
@@ -119,8 +127,9 @@ that increment, so use restart monitoring and logs as well.
 | `engine_critical_task_failures_total` | `task` | Unexpected critical task exits or failed shutdown cleanup; fixed internal task names only |
 | `grpc_requests_total` | `method`, `code` | Worker API calls by outcome (closed sets) |
 | `grpc_request_duration_seconds` | `method` | Latency of each call |
-| `grpc_in_flight` | | Calls running now, all connections (limit `SAGAT_GRPC_MAX_IN_FLIGHT`) |
-| `grpc_shed_total` | `class` | Calls refused because the engine was full: `discovery` (`RegisterWorker`, `PollTasks`, shed above 3/4 of the limit) or `lease` (`Heartbeat`, `CompleteStep`, `FailStep`, shed only when it is completely full), or `not_serving`, which is **not load shedding**: the replica may not serve because of the instance registry (a gate closed for want of a capability or of a registration), so it answers every call `UNAVAILABLE` before it authenticates; read the reason in [`instance-registry.md`](instance-registry.md) |
+| `grpc_in_flight` | | Calls running now, all connections (limit `SAGAT_GRPC_MAX_IN_FLIGHT`), log calls excepted |
+| `grpc_log_calls_in_flight` | | `AppendStepLogs` calls running now, counted apart (limit `SAGAT_GRPC_MAX_LOG_CALLS`, half the database pool by default; [step logs](step-logs.md#4-log-admission-the-logs-class-and-the-tickets)) |
+| `grpc_shed_total` | `class` | Calls refused because the engine was full: `discovery` (`RegisterWorker`, `PollTasks`, shed above 3/4 of the limit) or `lease` (`Heartbeat`, `CompleteStep`, `FailStep`, shed only when it is completely full), or `logs` (`AppendStepLogs`, shed at its own cap, which never moves the other thresholds), or `not_serving`, which is **not load shedding**: the replica may not serve because of the instance registry (a gate closed for want of a capability or of a registration), so it answers every call `UNAVAILABLE` before it authenticates; read the reason in [`instance-registry.md`](instance-registry.md) |
 | `grpc_connections_total` | | Connections accepted (at most `SAGAT_GRPC_MAX_CONNECTIONS` are open at once) |
 | `grpc_connections_refused_total` | `reason` | Connections turned away because the address already holds `SAGAT_GRPC_MAX_CONNECTIONS_PER_PEER` |
 | `grpc_connections_closed_total` | `reason` | Connections closed because the peer was silent (`silent`: never sent a byte; `idle`: silent for `SAGAT_GRPC_IDLE_TIMEOUT_SECS`) |
@@ -150,7 +159,7 @@ that increment, so use restart monitoring and logs as well.
 | `telemetry_projection_pending_runs`, `telemetry_projection_lag_seconds`, `telemetry_projector_active`, `telemetry_spans_exported_total{outcome}`, `telemetry_projection_errors_total{reason}` | | The projection and its collector |
 | `worker_polls_drained_total` | | Polls answered with nothing because the identity is being drained |
 | `worker_scoped_output_refused_total` | `reason` (`run_data_limit`, `content_quota`) | Scoped reports kept without their output: over the run's output budget, or refused by the tenant content quota (the run is then stopped for storage and its outcome kept; feature 037) |
-| `worker_claim_skipped_total` | `reason` | Runs a poll skipped without failing: `definition_unreadable` is a run pinned to a workflow version this build cannot read (a rolled-back build meeting a newer run). The run is untouched; update the build, or expect the same skip on every poll until then (G460) |
+| `worker_claim_skipped_total` | `reason` | Runs a poll skipped without failing: `definition_unreadable` is a run pinned to a workflow version this build cannot read (a rolled-back build meeting a newer run). The run is untouched; update the build, or expect the same skip on every poll until then (Gap 460). `consumer_gone` is a run whose transaction leased for a stream or a unary poll whose client went away before the commit: it is rolled back, the steps stay `READY` with no attempt spent (feature 006, Decision 006-092); a steady rate means clients that cancel their polls while claims wait on locks |
 | `outbox_published_total` | `event` | Messages accepted by the selected NATS/Redis publisher (`task.ready`, `run.finished`, `other`) |
 | `outbox_publish_failed_total` | `code` | `BROKER_UNAVAILABLE`, `REJECTED` |
 | `outbox_backlog` | | Messages owed |
@@ -181,19 +190,19 @@ error message is dropped (decision D31); the journal holds a bounded failure cod
 
 ## 7. Not covered (read before relying on this)
 
-- **Fairness between tenants is of the scheduler's passes and the outbox (feature 010, ADR-0020).** The
+- **Fairness between tenants is of the scheduler's passes and the outbox (feature 010, Architecture decision 0020).** The
   worker claim path reads the oldest ready steps of the tenant's own (a worker belongs to one tenant); a
   poll alone tries them oldest first, and polls of a namespace in flight together in one process start at
-  different points of the same candidates, none of which is left out (design 038, OD-2026-11-12-3),
+  different points of the same candidates, none of which is left out (design 038, Owner decision 2026-11-12-3),
   and the database pool is shared by everything in a process. Quotas per queue (per activity) do not
-  exist (G245).
+  exist (Gap 245).
 - Certificate-bound tokens, that is, tying a client certificate to the worker identity in the token (G44 of feature 009).
-- Run-input and worker-output blob transport is described below; five-SDK conformance is tracked by T002-040. `foreach` and `humanApproval` nodes (G20) retain their documented limits. A run's result is the value of the `outputExpr` of the `end` that finishes it (G21): at most 256 KiB, kept as that step's output, and the output of the parent's `child` step when the child succeeds; a parent without room in its 4 MiB of retained output fails that step with `RUN_DATA_LIMIT`. The API does not disclose results yet (ADR-0033). **Before upgrading:** versions published earlier that declare `outputExpr` now evaluate it at `end`; one that fails or is too large ends the run `FAILED` instead of being ignored. List them with `SELECT w.name, v.version_number FROM workflow_versions v JOIN workflows w ON w.id = v.workflow_id WHERE convert_from(v.document, 'UTF8') LIKE '%"outputExpr"%'` and test them first.
+- Run-input and worker-output blob transport is described below; five-SDK conformance is tracked by Task 002-040. `foreach` and `humanApproval` nodes (G20) retain their documented limits. A run's result is the value of the `outputExpr` of the `end` that finishes it (G21): at most 256 KiB, kept as that step's output, and the output of the parent's `child` step when the child succeeds; a parent without room in its 4 MiB of retained output fails that step with `RUN_DATA_LIMIT`. The API does not disclose results yet (Architecture decision 0033). **Before upgrading:** versions published earlier that declare `outputExpr` now evaluate it at `end`; one that fails or is too large ends the run `FAILED` instead of being ignored. List them with `SELECT w.name, v.version_number FROM workflow_versions v JOIN workflows w ON w.id = v.workflow_id WHERE convert_from(v.document, 'UTF8') LIKE '%"outputExpr"%'` and test them first.
 - Partitioning and retention of `run_events` (G28) are not built: the journal grows with the runs
   (feature 010 measured the cost of a wait and of a transition, `tests/performance/reports/scalability-ha.md`,
-  and left the partitioning for evidence, G241).
+  and left the partitioning for evidence, Gap 241).
 - Outgoing NATS/Kafka/SQS/Redis producer paths exist in the current code; they were outside the original feature-002 validation scope. Consult the events runbook and feature-specific evidence for retry, recovery and rollout guarantees. A static inventory is not a new runtime validation.
-- OTLP span export is OTLP/HTTP with JSON only (G169); a backend that takes only protobuf needs a Collector in front. One projector and one monitor cap their own throughput (G177): sharding is feature 010. The audit trail has no retention (G182, G28).
+- OTLP span export is OTLP/HTTP with JSON only (Gap 169); a backend that takes only protobuf needs a Collector in front. One projector and one monitor cap their own throughput (Gap 177): sharding is feature 010. The audit trail has no retention (Gap 182, G28).
 - Failover of PostgreSQL itself, backup/retention of the selected internal NATS/Redis hint stream (customer callback streams have their own operator-owned retention) and capacity
   planning per tier (spec open question).
 
@@ -232,7 +241,7 @@ discard all received bytes and investigate storage integrity.
 Until streaming secret-content scanning is implemented, blob uploads and completions from steps
 that declare secrets are refused before upload. Blob output is for forward activities; compensation
 and reconciliation responses retain their existing inline semantics. SDK conformance remains tracked
-by T002-040 until all five language clients pass the common scenarios.
+by Task 002-040 until all five language clients pass the common scenarios.
 
 Blob downloads hold both global transfer and tenant concurrency slots until the producer ends.
 An independent deadline cancels the producer even when HTTP/2 receive flow control stops polling;
@@ -262,3 +271,57 @@ Reproduce the happy and failure cases with
 large REST upload to worker read, unused-object privacy, cross-scope refusal, schema rejection,
 concurrent duplicate start, audit rollback, deadline/version-independent replay, rerun/child reuse,
 inline body limits and expired staging cleanup.
+
+### Wake idle task streams after a commit
+
+Leave `SAGAT_WAKE=false` until the deployment has been measured with and
+without this option. To test it, set `SAGAT_WAKE=true` and restart the
+engine. An idle task stream can then claim again when a matching step
+becomes ready in the same process. The worker needs no broker access.
+
+For cross-process notifications, configure [the NATS wake channel](events.md)
+and enable the option on the control plane as well. Use a separate
+`SAGAT_NATS_WAKE_CREDENTIALS_FILE` for each role. Only the engine subscribes.
+With Redis, without a broker or without wake credentials, notifications
+stay in the process.
+
+Compare `worker_wake_claims_total` for `leased` and `empty`. An empty
+claim waits the normal idle interval before accepting another wake.
+If `worker_wake_transport_total` reports `local_only` or `check_failed`,
+check the credentials, TLS and rejection of anonymous access. The engine
+retries with a delay capped at five minutes. Dropped notifications appear
+in `worker_wake_messages_total` with outcome `dropped`.
+
+To roll back, turn the option off and restart both processes. An older
+worker can continue polling. No database change is needed.
+
+### Measuring worker contention
+
+Leave `SAGAT_POLL_BOUND=0` and `SAGAT_POLL_SPREAD=false` on normal deployments.
+In a test deployment try `SAGAT_POLL_BOUND=8` alone, then reset it to zero before
+trying `SAGAT_POLL_SPREAD=true`. The engine reads both settings on startup.
+The spread needs a heartbeat and a contended poll before it can affect the next round.
+
+Compare the rate of `worker_claim_candidates_total{stage="probed"}` with the rate
+of `worker_claim_candidates_total{stage="leased"}` over the same interval.
+An empty interval has no ratio. Check the number of scans and the time from ready
+to lease as well. Roll back by restoring the defaults and restarting the engine.
+Existing leases and versions stay valid. See [dispatch under contention](../architecture/execution-semantics.md#dispatch-under-contention).
+
+#### Check progress behind locked runs
+
+On a quiet machine with the repository's disposable PostgreSQL, run the latency check
+separately from the parallel work-budget suite. It holds the first eight runs locked
+and times one poll from entry to delivery of the ninth run. The limit is 100 ms.
+The timer excludes fixture setup and includes both scans and the committed lease.
+This checks progress for a static backlog. It does not estimate sustained throughput.
+Also run `a_retry_reaches_the_ready_run_behind_two_contended_walks` and
+`a_bounded_spread_poll_refetches_in_its_own_turn` in the same target.
+The first keeps sixteen run locks held across the retry. The second checks
+the second engine's offset with the bound on. A restart or a different engine
+loses the retry hint. The tests make no fairness guarantee across an
+unbounded set of held locks.
+
+```sh
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --locked -p sagat-tests --test integration_claim_transition_efficiency -- a_static_backlog_behind_eight_locked_runs_is_leased_within_one_hundred_milliseconds --ignored --nocapture --test-threads=1
+```

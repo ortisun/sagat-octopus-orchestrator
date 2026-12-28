@@ -1,0 +1,84 @@
+.integration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.integrations-page h2 {
+  margin: var(--space-10) 0 var(--space-5);
+  font-size: var(--font-size-list-title);
+}
+
+.integration-sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-5);
+}
+
+@media (min-width: 1200px) {
+  .integration-sources { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.integration-sources button {
+  display: flex;
+  gap: var(--space-6);
+  align-items: center;
+  padding: var(--space-7);
+  background: var(--bg-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  text-align: left;
+  font-weight: var(--weight-semibold);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.integration-sources button:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+  background: var(--bg-subtle);
+}
+
+.integration-sources svg:first-child {
+  flex: none;
+  box-sizing: content-box;
+  padding: var(--space-4);
+  color: var(--info);
+  border-radius: var(--radius-control);
+  background: var(--info-bg);
+}
+
+.integration-sources svg:last-child {
+  margin-left: auto;
+  color: var(--fg-muted);
+}
+
+.integration-sources small {
+  display: block;
+  font-weight: var(--weight-regular);
+  font-size: var(--font-size-meta);
+  color: var(--fg-muted);
+  margin-top: var(--space-1);
+}
+
+.integrations-page details {
+  padding: var(--space-5) var(--space-7);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  margin-bottom: var(--space-5);
+}
+
+.integrations-page summary {
+  cursor: pointer;
+  font-weight: var(--weight-medium);
+}
+
+.integrations-page fieldset,
+.integration-form fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.integration-form .dialog-actions { align-items: center; }
+.integration-form .review-fields { margin-right: auto; }

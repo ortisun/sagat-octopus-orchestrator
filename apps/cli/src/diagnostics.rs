@@ -24,7 +24,7 @@ pub const CATALOG: &[(&str, &str)] = &[
     ),
     (
         "SCHEMA",
-        "The document does not match the workflow schema at the path shown (a JSON pointer). The schema is specs/001-platform-foundation/contracts/workflow.schema.json; `sagat new --list` has documents that match it.",
+        "The document does not match the workflow schema at the path shown (a JSON pointer). The schema is contracts/workflow.schema.json; `sagat new --list` has documents that match it.",
     ),
     (
         "UNSUPPORTED_NODE",
@@ -257,7 +257,7 @@ pub const CATALOG: &[(&str, &str)] = &[
     ),
     (
         "INPUT_SCHEMA_KEYWORD_UNSUPPORTED",
-        "The inputSchema uses a keyword outside the supported subset, or one of the subset in a form it does not support (a tuple items, a boolean exclusive bound, a fractional multipleOf, a nested $id). Rewrite that keyword with the subset's keywords: see the subset in docs/designs/043-run-input-validation.md.",
+        "The inputSchema uses a keyword outside the supported subset, or one of the subset in a form it does not support (a tuple items, a boolean exclusive bound, a fractional multipleOf, a nested $id). Rewrite that keyword with the subset's keywords: see the subset in docs/specs/043-run-input-validation/design.md.",
     ),
     (
         "INPUT_SCHEMA_REFERENCE_INVALID",

@@ -11,8 +11,7 @@ use rcgen::{BasicConstraints, CertificateParams, IsCa, KeyPair, KeyUsagePurpose}
 use sha2::Digest as _;
 
 struct Authority {
-    cert: rcgen::Certificate,
-    key: KeyPair,
+    issuer: rcgen::CertifiedIssuer<'static, KeyPair>,
 }
 impl Authority {
     fn new() -> Self {
@@ -21,8 +20,7 @@ impl Authority {
         params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
         params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
         Self {
-            cert: params.self_signed(&key).expect("CA"),
-            key,
+            issuer: rcgen::CertifiedIssuer::self_signed(params, key).expect("CA"),
         }
     }
     fn issue(&self, expires: Option<time::OffsetDateTime>) -> (rcgen::Certificate, KeyPair) {
@@ -31,10 +29,7 @@ impl Authority {
         if let Some(expires) = expires {
             params.not_after = expires;
         }
-        (
-            params.signed_by(&key, &self.cert, &self.key).expect("leaf"),
-            key,
-        )
+        (params.signed_by(&key, &self.issuer).expect("leaf"), key)
     }
 }
 
@@ -50,7 +45,7 @@ async fn protected(
 fn client(ca: &Authority, identity: Option<(&rcgen::Certificate, &KeyPair)>) -> reqwest::Client {
     let mut builder = reqwest::Client::builder()
         .add_root_certificate(
-            reqwest::Certificate::from_pem(ca.cert.pem().as_bytes()).expect("root"),
+            reqwest::Certificate::from_pem(ca.issuer.pem().as_bytes()).expect("root"),
         )
         .timeout(Duration::from_secs(5));
     if let Some((cert, key)) = identity {
@@ -72,7 +67,7 @@ async fn only_verified_native_certificates_produce_an_identity() {
     let tls = HttpTlsConfig::from_pem(
         server.pem().as_bytes(),
         key.serialize_pem().as_bytes(),
-        ca.cert.pem().as_bytes(),
+        ca.issuer.pem().as_bytes(),
     )
     .expect("TLS");
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("listener");
@@ -144,7 +139,7 @@ async fn certificate_expiry_is_rechecked_on_a_keep_alive_connection() {
     let tls = HttpTlsConfig::from_pem(
         server.pem().as_bytes(),
         key.serialize_pem().as_bytes(),
-        ca.cert.pem().as_bytes(),
+        ca.issuer.pem().as_bytes(),
     )
     .expect("TLS");
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("listener");

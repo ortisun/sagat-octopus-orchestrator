@@ -13,7 +13,7 @@ function ConnectBody({ doc, from, onClose, onConnect }: { doc: IrDocument; from:
   const [to, setTo] = useState('');
   const [error, setError] = useState<string | undefined>();
   return (
-    <form
+    <form noValidate
       onSubmit={(event) => {
         event.preventDefault();
         const reason = onConnect(field, to);

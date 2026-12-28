@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -37,8 +38,9 @@ public final class Flow {
         }
     }
 
+    private static final Pattern NODE_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}");
     private static final Pattern SECRET = Pattern.compile("^[a-z][a-z0-9._-]{0,63}$");
-    private static final Pattern ARTIFACT_DIGEST = Pattern.compile("^sha256:[0-9a-f]{64}$");
+    static final Pattern ARTIFACT_DIGEST = Pattern.compile("^sha256:[0-9a-f]{64}$");
     private static final JsonNodeFactory F = JsonNodeFactory.instance;
 
     private final List<ObjectNode> nodes = new ArrayList<>();
@@ -154,10 +156,8 @@ public final class Flow {
     }
 
     private Flow push(ObjectNode node) {
+        requireId(node);
         JsonNode id = node.get("id");
-        if (id == null || !id.isTextual() || id.textValue().isEmpty()) {
-            throw SagatException.invalid("a node needs an id");
-        }
         // Raised when the node is added (SPEC section 7), against every node of the document this flow belongs to.
         requireFree(List.of(id.textValue()));
         nodes.add(node);
@@ -169,6 +169,9 @@ public final class Flow {
         JsonNode id = node.get("id");
         if (id == null || !id.isTextual() || id.textValue().isEmpty()) {
             throw SagatException.invalid("a node needs an id");
+        }
+        if (!NODE_ID.matcher(id.textValue()).matches()) {
+            throw SagatException.invalid("invalid node id");
         }
     }
 
@@ -688,10 +691,21 @@ public final class Flow {
 
     /** Every node of the flow and of the flows inside it, in order, with {@code next} set. */
     List<ObjectNode> flatten() {
+        return flatten(null);
+    }
+
+    private List<ObjectNode> flatten(String saga) {
+        HashMap<String, String> sagas = new HashMap<>();
         List<ObjectNode> out = new ArrayList<>();
         for (int i = 0; i < nodes.size(); i++) {
             ObjectNode linked = nodes.get(i).deepCopy();
             String type = linked.path("type").textValue();
+            if (saga != null && "end".equals(type)) {
+                throw SagatException.invalid("saga " + saga + " cannot hold an end node");
+            }
+            if ("saga".equals(type)) {
+                sagas.put(linked.path("begin").textValue(), linked.path("id").textValue());
+            }
             // A branching node names its routes and an end ends: neither has a next node.
             boolean terminal = "condition".equals(type) || "switch".equals(type) || "approval".equals(type)
                     || "continueAsNew".equals(type)
@@ -702,7 +716,7 @@ public final class Flow {
             out.add(linked);
         }
         for (Flow inner : embedded) {
-            out.addAll(inner.flatten());
+            out.addAll(inner.flatten(saga != null ? saga : sagas.get(inner.firstId())));
         }
         return out;
     }

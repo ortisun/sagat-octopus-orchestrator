@@ -10,6 +10,7 @@ import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
 import { ErrorState } from '../../ui/ErrorState';
 import { Tabs } from '../../ui/Tabs';
+import { ChartGantt, Table2, Workflow } from 'lucide-react';
 import { viewPolicy } from './canvas';
 import { followWords, LiveRunStore } from './liveRun';
 import { JournalStore, NO_FILTER } from './journal';
@@ -89,6 +90,7 @@ function RunDetail({ runId }: { runId: string }) {
   const { info } = useSession();
   const can = useCanOperate();
   const reducedMotion = usePrefersReducedMotion();
+  const [showData, setShowData] = useState(false);
 
   // The journal first: the live run hands it the events of each update.
   const [journal] = useState(
@@ -272,13 +274,20 @@ function RunDetail({ runId }: { runId: string }) {
         ) : null}
 
         <div className="rn-run-context">
-          <SendSignal runId={runId} status={status} onSent={refresh} />
-          <ResetRun runId={runId} status={status} businessId={run.data.businessId} />
-          <PayloadDisclosureView runId={runId} selector={{ source: 'input' }} label="View permitted run input values" />
-          <PayloadInspector runId={runId} selector={{ source: 'input' }} label="Inspect redacted run input" />
-          {finished ? <PayloadDisclosureView runId={runId} selector={{ source: 'result' }} label="View permitted run result values" /> : null}
+          <div className="rn-run-primary-actions">
+            <SendSignal runId={runId} status={status} onSent={refresh} />
+            <ResetRun runId={runId} status={status} businessId={run.data.businessId} />
+          </div>
+          <details className="rn-run-data-tools" onToggle={event => setShowData(event.currentTarget.open)}>
+            <summary>Input and result data</summary>
+            {showData && <div>
+              <PayloadDisclosureView runId={runId} selector={{ source: 'input' }} label="View permitted run input values" />
+              <PayloadInspector runId={runId} selector={{ source: 'input' }} label="Inspect redacted run input" />
+              {finished ? <PayloadDisclosureView runId={runId} selector={{ source: 'result' }} label="View permitted run result values" /> : null}
+            </div>}
+          </details>
           {finished ? (
-            <p className="hint">
+            <p className="hint rn-run-finished-note">
               {run.data.finishedAt ? <>The run finished <Relative at={run.data.finishedAt} past />.</> : 'The run is over.'} Its graph and journal stay as they were.
             </p>
           ) : null}
@@ -311,9 +320,9 @@ function RunDetail({ runId }: { runId: string }) {
               selected={currentTab}
               onSelect={(id) => setTab(id as TabId)}
               tabs={[
-                { id: 'graph', label: 'Graph', panel: graphPanel },
-                { id: 'table', label: 'Table', panel: tablePanel },
-                { id: 'timeline', label: 'Timeline', panel: timelinePanel },
+                { id: 'graph', label: 'Graph', icon: <Workflow size={15} aria-hidden="true" />, panel: graphPanel },
+                { id: 'table', label: 'Table', icon: <Table2 size={15} aria-hidden="true" />, panel: tablePanel },
+                { id: 'timeline', label: 'Timeline', icon: <ChartGantt size={15} aria-hidden="true" />, panel: timelinePanel },
               ]}
             />
           </div>

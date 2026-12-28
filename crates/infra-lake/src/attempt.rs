@@ -252,9 +252,8 @@ const NOTHING_RAN: ContainerExit = ContainerExit {
     ended: true,
 };
 
-/// Binds the relay's socket with the mode of the decision. The directory is 0770 in the runner's group and the socket is
-/// reached through it; the `chmod` is by path, which a member of that group could race with a symlink before any container
-/// exists (the work root is mounted in nothing else), a residual noted in D035-113.
+/// The slot traverses the 0750 directory and connects through the group permission of the
+/// 0660 socket. Only the runner may replace entries in this directory.
 fn bind(attempt: &AttemptDir) -> std::io::Result<UnixListener> {
     let path = attempt.socket_path();
     let listener = UnixListener::bind(&path)?;

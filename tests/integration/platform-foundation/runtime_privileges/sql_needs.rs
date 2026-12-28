@@ -10,6 +10,7 @@ use std::fmt;
 pub enum Need {
     /// SELECT on a relation (table or view).
     Select(String),
+    SelectColumn(String, String),
     /// INSERT into the listed columns, or every column when the list is empty.
     Insert(String, Vec<String>),
     /// UPDATE of one column.
@@ -28,6 +29,7 @@ impl fmt::Display for Need {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Select(t) => write!(f, "SELECT {t}"),
+            Self::SelectColumn(t, column) => write!(f, "SELECT {t}.{column}"),
             Self::Insert(t, columns) if columns.is_empty() => write!(f, "INSERT {t}"),
             Self::Insert(t, columns) => write!(f, "INSERT {t}({})", columns.join(", ")),
             Self::Update(t, column) => write!(f, "UPDATE {t}.{column}"),
@@ -481,6 +483,47 @@ const SYNTAX: &[&str] = &[
     "for",
 ];
 
+/// Match the entire ordered membership read. Derive the required columns from the
+/// query, including both predicates. Anything more complex requires table access.
+fn membership_read_columns(tokens: &[Sql]) -> Option<[&str; 4]> {
+    use Sql::{Quoted, Sym, Word};
+    let [
+        Word(select),
+        Word(projected),
+        Word(from),
+        Word(table),
+        Word(filter),
+        Word(kind),
+        Sym('='),
+        Quoted,
+        Word(and),
+        Word(seen),
+        Sym('>'),
+        Word(clock),
+        Sym('('),
+        Sym(')'),
+        Sym('-'),
+        Word(interval),
+        Quoted,
+        Word(order),
+        Word(by),
+        Word(sort),
+    ] = tokens
+    else {
+        return None;
+    };
+    (select == "select"
+        && from == "from"
+        && table == "serving_instances"
+        && filter == "where"
+        && and == "and"
+        && clock == "statement_timestamp"
+        && interval == "interval"
+        && order == "order"
+        && by == "by")
+        .then_some([projected, kind, seen, sort])
+}
+
 /// The privileges the statement needs, in the order they were found, without repeats.
 pub fn needs(sql: &str) -> Vec<Need> {
     let scan = Scan::new(sql);
@@ -500,7 +543,11 @@ pub fn needs(sql: &str) -> Vec<Need> {
     let items = scan.relations_read();
     for (name, _, _, at) in &items {
         consumed.insert(*at + 1);
-        if !ctes.contains(name) {
+        if let Some(columns) = membership_read_columns(&scan.t) {
+            for column in columns {
+                push(Need::SelectColumn(name.clone(), column.to_owned()));
+            }
+        } else if !ctes.contains(name) {
             push(Need::Select(name.clone()));
         }
     }
@@ -711,6 +758,29 @@ mod tests {
             !got.iter().any(|n| n == unexpected),
             "{unexpected} in {got:?} for {sql}"
         );
+    }
+
+    #[test]
+    fn live_engine_reads_cover_every_column_and_fall_back_for_unknown_shapes() {
+        let sql = "SELECT instance_id FROM serving_instances WHERE kind = 'EXECUTION_ENGINE' \
+                   AND last_seen > statement_timestamp() - interval '30 seconds' ORDER BY instance_id";
+        lacks(sql, "SELECT serving_instances");
+        for column in ["instance_id", "kind", "last_seen"] {
+            has(sql, &format!("SELECT serving_instances.{column}"));
+            has(
+                &sql.replacen(column, "token_hash", 1),
+                "SELECT serving_instances.token_hash",
+            );
+        }
+        has(
+            &sql.replace("BY instance_id", "BY token_hash"),
+            "SELECT serving_instances.token_hash",
+        );
+        has(
+            &sql.replace("SELECT instance_id", "SELECT *"),
+            "SELECT serving_instances",
+        );
+        has(&format!("{sql}, token_hash"), "SELECT serving_instances");
     }
 
     #[test]

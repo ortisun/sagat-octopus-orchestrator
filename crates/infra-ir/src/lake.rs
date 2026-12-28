@@ -24,6 +24,7 @@ fn issue(at: &str, message: impl Into<String>) -> IrError {
 
 fn unsupported(node: &Map<String, Value>, what: &str, reason: &'static str) -> IrError {
     IrError::Unsupported {
+        body: None,
         node: node
             .get("id")
             .and_then(Value::as_str)

@@ -358,6 +358,7 @@ async fn seed_retained_sources(w: &World, fact: &Value) {
 #[tokio::test]
 async fn downgrade_waits_on_actual_own_run_prefix_before_retained_fact_check() {
     let (w, fact) = fixture().await;
+    crate::legacy_starts(&w.db).await;
     let mut writer = w.db.pool.begin().await.expect("uncommitted owner fixture");
     let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
         .fetch_one(&mut *writer)
@@ -410,6 +411,7 @@ async fn empty_schema_reverses_but_any_retained_fact_refuses_down() {
     assert!(absent);
     migrate(&w.db.pool).await.expect("reapply dormant storage");
     let (w, fact) = fixture().await;
+    crate::legacy_starts(&w.db).await;
     insert(&mut w.db.pool.acquire().await.expect("owner"), &fact)
         .await
         .expect("retained fact");

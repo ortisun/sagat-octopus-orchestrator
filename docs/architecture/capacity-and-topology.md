@@ -1,3 +1,11 @@
+---
+title: "Topologies, capacity, DR and benchmark"
+type: concept
+area: architecture
+date: 2026-10-07
+summary: "The profiles above and below describe the original NATS-based topology."
+---
+
 # Topologies, capacity, DR and benchmark
 
 ## Minimum dev topology
@@ -15,7 +23,7 @@ database-runner for managed database activities. These are capability-dependent 
 requirements of every installation. See [Helm values](../../infra/helm/values.yaml) and
 [engine settings](../../apps/execution-engine/src/settings.rs).
 
-Constitution 3.0.0 (B01, adopted 2026-11-01) recognizes the NATS/Redis alternative governed by ADR-0069. This inventory
+Constitution 3.0.0 (B01, adopted 2026-11-01) recognizes the NATS/Redis alternative governed by Architecture decision 0069. This inventory
 does not certify topology availability or authorize `none` as a production HA profile. Other
 baseline changes still require the governance process; transport configuration alone is not
 deployment or release evidence.
@@ -57,7 +65,7 @@ Numbers are load targets, **not proven throughput goals**. Feature 010's harness
 1. Queue lag per pool/capability: `pool_queue_lag_seconds{pool}`, `pool_ready_steps{pool}` (the pools the operator names); the scheduler's own: `scheduler_lag_seconds{pass}`.
 2. DB writes p95 and hot shard contention: `db_pool_connections`, the benchmark's starts per second and transitions per second, `scheduler_fenced_total`.
 3. Event matcher delays / wait resume latency.
-4. Outbox delivery age and consumer lag: `outbox_oldest_age_seconds` (the consumers' lag is the broker's, G253).
+4. Outbox delivery age and consumer lag: `outbox_oldest_age_seconds` (the consumers' lag is the broker's, Gap 253).
 5. Sandbox build/start/run duration is instrumented in the sandbox runner. Build queue depth/age and explicit artifact-cache hit/miss instrumentation were not located in the static audit; treat these as proposed measurements, not available scaling triggers. Build duration alone does not measure backlog.
 
 The decision to extract a microservice must demonstrate scaling, latency or fault domain isolation with benchmark data and a consistency plan.

@@ -1,6 +1,6 @@
 //! Schedules and bulk run operations (feature 018): real PostgreSQL, real services.
 //!
-//! The modules land with the tasks that need them (see `specs/018-schedules-bulk-operations/tasks.md`).
+//! The modules land with the tasks that need them (see `docs/specs/018-schedules-bulk-operations/plan.md`).
 #![allow(clippy::expect_used)]
 
 #[path = "../../support/mod.rs"]
@@ -46,6 +46,7 @@ mod instances_migration;
 mod instances_process;
 mod instances_rest;
 mod lag;
+mod lease_withdrawal_activation;
 mod limits;
 mod migration;
 mod observability;
@@ -63,6 +64,7 @@ mod rest;
 mod retained_arguments;
 mod run_input;
 mod run_input_repeats;
+mod run_input_validation_activation;
 mod run_provenance;
 mod scheduled_business_ids;
 mod schedules;
@@ -71,9 +73,11 @@ mod store;
 mod store_support;
 mod traces;
 mod trigger;
+mod trigger_auto_handover;
 mod trigger_firing;
 mod trigger_followup;
 mod trigger_handover;
+mod trigger_handover_role;
 mod trigger_plan;
 mod trigger_reconcile;
 mod trigger_round3;

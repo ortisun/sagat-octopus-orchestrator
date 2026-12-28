@@ -9,6 +9,36 @@
 .namespaces-table {
   max-width: 100%;
   overflow-x: auto;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.namespaces-heading h1 {
+  margin: 0;
+}
+
+.namespaces-heading + p {
+  margin: var(--space-3) 0 var(--space-10);
+  color: var(--fg-muted);
+}
+
+.namespaces-table table.data :is(th, td) {
+  vertical-align: middle;
+  padding: var(--space-6) var(--space-8);
+}
+
+.namespaces-table table.data tr > :last-child {
+  text-align: right;
+}
+
+.namespaces-table table.data tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.namespaces-table th svg {
+  margin-right: var(--space-4);
+  vertical-align: middle;
+  color: var(--fg-muted);
 }
 
 .namespaces-table th[scope='row'] {

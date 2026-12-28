@@ -3,8 +3,11 @@ package workflow_test
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"os/exec"
 	"reflect"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"time"
@@ -302,6 +305,7 @@ func TestWhatTheServerWouldRefuseAndTheBuilderCanSeeIsRefusedHere(t *testing.T) 
 		{"bad name", func() (doc, error) { return workflow.New("Bad Name").Step("a", "x").Build() }, "workflow name"},
 		{"short name", func() (doc, error) { return workflow.New("ab").Step("a", "x").Build() }, "workflow name"},
 		{"empty flow", func() (doc, error) { return workflow.New("empty-flow").Build() }, "at least one node"},
+		{"reserved path separator", func() (doc, error) { return workflow.New("bad-id").Step("item~c", "x").Build() }, "invalid node id"},
 		{"duplicate ids", func() (doc, error) { return workflow.New("dup-ids").Step("a", "x").Step("a", "y").Build() }, "used twice"},
 		{"duplicate in a nested flow", func() (doc, error) {
 			return workflow.New("dup-nested").Step("a", "x").Parallel("p", workflow.JoinAll, workflow.Flow().Step("a", "y"), workflow.Flow().Step("b", "z")).Build()
@@ -424,15 +428,19 @@ func TestTheCanonicalTextSortsKeysAtEveryDepthAndLeavesOutWhitespace(t *testing.
 }
 
 func TestTheDocumentIsACopyTheCallerOwnsAndAnIntegerStaysAnInteger(t *testing.T) {
-	b := workflow.New("copy-flow").Step("a", "act.a", workflow.Timeout(10*time.Minute))
+	b := workflow.New("copy-flow").Step("a", "act.a", workflow.Timeout(10*time.Minute), workflow.Retry(workflow.MaxAttempts(2)))
 	first, err := b.Build()
 	if err != nil {
 		t.Fatal(err)
 	}
 	nodes(t, first)[0].(doc)["activity"] = "tampered"
+	nodes(t, first)[0].(doc)["retry"].(doc)["maxAttempts"] = 99
 	second, _ := b.Build()
 	if nodes(t, second)[0].(doc)["activity"] != "act.a" {
 		t.Error("changing the document changed the builder")
+	}
+	if nodes(t, second)[0].(doc)["retry"].(doc)["maxAttempts"] != int64(2) {
+		t.Error("changing a nested output option changed the builder")
 	}
 	text, _ := b.JSON()
 	if !strings.Contains(text, `"timeoutMs":600000`) || strings.Contains(text, "600000.0") {
@@ -440,6 +448,48 @@ func TestTheDocumentIsACopyTheCallerOwnsAndAnIntegerStaysAnInteger(t *testing.T)
 	}
 	if reflect.TypeOf(nodes(t, second)[0].(doc)["timeoutMs"]).Kind() != reflect.Int64 {
 		t.Error("an integer is an int64")
+	}
+}
+
+func TestAJoinedFlowCycleIsAValidationErrorAtBuild(t *testing.T) {
+	// Limit the child stack so a regression cannot exhaust the test runner's stack.
+	if os.Getenv("SAGAT_JOINED_FLOW_CYCLE_HELPER") == "1" {
+		debug.SetMaxStack(1 << 20)
+		left := workflow.Flow().Step("left", "act.left")
+		middle := workflow.Flow().Step("middle", "act.middle")
+		right := workflow.Flow().Step("right", "act.right")
+		builder := workflow.New("joined-cycle").Parallel(
+			"root", workflow.JoinAll, left, workflow.Flow().Step("other", "act.other"),
+		)
+		left.Parallel("left-split", workflow.JoinAll, middle, workflow.Flow().Step("left-tail", "act.left-tail"))
+		middle.Parallel("middle-split", workflow.JoinAll, right, workflow.Flow().Step("middle-tail", "act.middle-tail"))
+		right.Parallel("right-split", workflow.JoinAll, left, workflow.Flow().Step("right-tail", "act.right-tail"))
+
+		_, err := builder.Build()
+		if !sagat.IsCode(err, sagat.CodeValidationFailed) || !strings.Contains(err.Error(), "joined flow cycle") {
+			t.Fatalf("%v, want VALIDATION_FAILED mentioning joined flow cycle", err)
+		}
+		return
+	}
+
+	command := exec.Command(os.Args[0], "-test.run=^TestAJoinedFlowCycleIsAValidationErrorAtBuild$")
+	command.Env = append(os.Environ(), "SAGAT_JOINED_FLOW_CYCLE_HELPER=1")
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("joined cycle was not a typed validation error: %v\n%s", err, output)
+	}
+}
+
+func TestAnEndAddedToAParallelBranchInsideAJoinedSagaIsRefusedAtBuild(t *testing.T) {
+	branch := workflow.Flow().Step("reserve", "stock.reserve", workflow.CompensateWith("stock.release"))
+	body := workflow.Flow().Parallel(
+		"reserve-all", workflow.JoinAll, branch, workflow.Flow().Step("charge", "pay.charge", workflow.CompensateWith("pay.refund")),
+	)
+	builder := workflow.New("late-nested-saga-end").Saga("tx", body).Step("notify", "order.notify")
+	branch.End("late-end")
+
+	_, err := builder.Build()
+	if !sagat.IsCode(err, sagat.CodeValidationFailed) || !strings.Contains(err.Error(), "end node") {
+		t.Fatalf("%v, want VALIDATION_FAILED mentioning end node", err)
 	}
 }
 
@@ -671,5 +721,67 @@ func TestTheZeroOperatorIsAValidationFailure(t *testing.T) {
 		End("done").Build()
 	if !sagat.IsCode(err, sagat.CodeValidationFailed) || !strings.Contains(err.Error(), "forEach lines operator 1") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestRepinScriptPreservesOtherFieldsAndRefusesStaleBindings(t *testing.T) {
+	old, next := "sha256:"+strings.Repeat("a", 64), "sha256:"+strings.Repeat("b", 64)
+	original, err := workflow.New("edit-flow").Script("s", old).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	original["future"] = doc{"v": 1}
+	updated, err := workflow.RepinScript(original, "s", old, next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated["future"].(doc)["v"] = 2
+	if original["future"].(doc)["v"] != 1 || original["nodes"].([]any)[0].(doc)["artifactDigest"] != old || updated["nodes"].([]any)[0].(doc)["artifactDigest"] != next {
+		t.Fatal("edit lost data or changed its input")
+	}
+	if _, err := workflow.RepinScript(updated, "s", old, next); err == nil {
+		t.Fatal("stale script accepted")
+	}
+}
+
+func TestLocalActivityEdits(t *testing.T) {
+	original, err := workflow.New("edit-flow").Step("a", "old").Script("s", "sha256:"+strings.Repeat("a", 64)).End("end").Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	original["future"] = doc{"v": 1}
+	before, err := workflow.ReadActivity(original, "a")
+	if err != nil || before.Activity != "old" || before.Next != "s" {
+		t.Fatalf("read: %v %v", before, err)
+	}
+	changed, err := workflow.ReplaceActivity(original, "a", before.Activity, "new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved, err := workflow.ReconnectStep(changed, "a", before.Next, "end")
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := workflow.ReadActivity(moved, "a")
+	if err != nil || after.Activity != "new" || after.Next != "end" {
+		t.Fatalf("edit: %v %v", after, err)
+	}
+	moved["future"].(doc)["v"] = 2
+	if current, err := workflow.ReadActivity(original, "a"); err != nil || current != before || original["future"].(doc)["v"] != 1 {
+		t.Fatal("input changed")
+	}
+	if _, err := workflow.ReplaceActivity(changed, "a", "old", "new"); !sagat.IsCode(err, sagat.CodeValidationFailed) {
+		t.Fatal("stale activity accepted")
+	}
+	for _, target := range []string{"a", "missing", "end"} {
+		if _, err := workflow.ReconnectStep(moved, "a", "s", target); !sagat.IsCode(err, sagat.CodeValidationFailed) {
+			t.Fatal("stale edge accepted")
+		}
+	}
+	original["nodes"] = append(original["nodes"].([]any), doc{"id": "end"})
+	for _, target := range []string{"a", "missing", "end"} {
+		if _, err := workflow.ReconnectStep(original, "a", "s", target); !sagat.IsCode(err, sagat.CodeValidationFailed) {
+			t.Fatal("invalid target accepted")
+		}
 	}
 }

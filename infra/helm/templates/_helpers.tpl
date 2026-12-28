@@ -28,7 +28,30 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
 {{- define "sagat.image" -}}
-{{- printf "%s%s:%s" .root.Values.image.registry .repository (default .root.Chart.AppVersion .root.Values.image.tag) -}}
+{{- $image := .root.Values.image -}}
+{{- if or $image.requireDigests .digest -}}
+{{- if not (regexMatch "^sha256:[a-f0-9]{64}$" (default "" .digest)) -}}
+{{- fail (printf "set a SHA-256 image digest for %s" .repository) -}}
+{{- end -}}
+{{- printf "%s%s@%s" $image.registry .repository .digest -}}
+{{- else -}}
+{{- printf "%s%s:%s" $image.registry .repository (default .root.Chart.AppVersion $image.tag) -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "sagat.databaseCaMount" -}}
+{{- if .Values.database.caSecret }}
+- {name: postgres-ca, mountPath: /etc/sagat/postgres-ca, readOnly: true}
+{{- end }}
+{{- end -}}
+
+{{- define "sagat.databaseCaVolume" -}}
+{{- with .Values.database.caSecret }}
+- name: postgres-ca
+  secret:
+    secretName: {{ . | quote }}
+    items: [{key: ca.crt, path: ca.crt}]
+{{- end }}
 {{- end -}}
 
 {{/* Fails the render for a value the platform would refuse at start, so that it fails here instead. */}}
@@ -197,6 +220,9 @@ securityContext:
 - {name: SAGAT_OIDC_AUDIENCE, value: {{ .Values.oidc.audience | quote }}}
 - {name: SAGAT_OIDC_JWKS_URI, value: {{ .Values.oidc.jwksUri | quote }}}
 - {name: SAGAT_OIDC_TENANT_CLAIM, value: {{ .Values.oidc.tenantClaim | quote }}}
+{{- with .Values.oidc.tenantIssuers }}
+- {name: SAGAT_OIDC_TENANT_ISSUERS, value: {{ toJson . | quote }}}
+{{- end }}
 {{- if .Values.oidc.allowInsecureJwksHttp }}
 - {name: SAGAT_ALLOW_INSECURE_JWKS_HTTP, value: "true"}
 {{- end }}
@@ -218,4 +244,36 @@ securityContext:
 {{- if .pool }}{{ $all = append $all (printf "pool=%q" .pool) }}{{ end -}}
 {{- if .root.Values.metrics.selector }}{{ $all = append $all .root.Values.metrics.selector }}{{ end -}}
 {{- if $all }}{{ printf "{%s}" (join "," $all) }}{{ end -}}
+{{- end -}}
+
+{{/*
+The automatic handover's values (ADR-0091 decision 6, D2280): `schedules.autoHandover` is a map (`enabled`, `databaseSecret`,
+`retireRole`, ...) or, as the opt-out the ADR names, the boolean `false` (or `true`, with every other value at its default).
+*/}}
+{{- define "sagat.autoHandover.values" -}}
+{{- $given := .Values.schedules.autoHandover -}}
+{{- $defaults := dict "enabled" true "databaseSecret" "" "retireRole" false "stable" 3 "horizonSeconds" 600 "waitSeconds" 7200 "minLive" 0 -}}
+{{- if kindIs "bool" $given -}}
+{{- $_ := set $defaults "enabled" $given -}}
+{{- else if kindIs "map" $given -}}
+{{- /* key by key: a merge would take `false`, the zero value, for a value not given */ -}}
+{{- range $key, $value := $given -}}
+{{- $_ := set $defaults $key $value -}}
+{{- end -}}
+{{- end -}}
+{{- toJson $defaults -}}
+{{- end -}}
+
+{{- define "sagat.autoHandover.enabled" -}}
+{{- $ah := include "sagat.autoHandover.values" . | fromJson -}}
+{{- if $ah.enabled -}}true{{- else -}}false{{- end -}}
+{{- end -}}
+
+{{/*
+`<release>-schedule-trigger-handover-<revision>` cut to 52 characters, then `-` and the first 10 hex digits of the SHA-256 of the whole
+name: at most 63, the limit of the `job-name` label (D2268).
+*/}}
+{{- define "sagat.autoHandover.jobName" -}}
+{{- $full := printf "%s-schedule-trigger-handover-%d" .Release.Name (int .Release.Revision) -}}
+{{- printf "%s-%s" ($full | trunc 52 | trimSuffix "-") (sha256sum $full | trunc 10) -}}
 {{- end -}}

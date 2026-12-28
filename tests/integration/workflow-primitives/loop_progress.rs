@@ -868,7 +868,15 @@ async fn loop_entry_is_atomic_restart_safe_and_exactly_idempotent() {
     )
     .expect("loop entry command");
 
+    let notices = super::wake::Notices::refuse(&fixture.db.pool).await;
+    let store = store.with_wake_sink(notices.clone());
+    store
+        .enter_loop(&command)
+        .await
+        .expect_err("commit refused");
+    notices.allow(&fixture.db.pool).await;
     let applied = store.enter_loop(&command).await.expect("enter loop");
+    notices.expect(1);
     assert!(applied.applied);
     assert_eq!(applied.run_version, 4);
     let retained: Vec<u8> =

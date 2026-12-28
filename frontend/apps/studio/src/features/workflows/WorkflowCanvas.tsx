@@ -6,8 +6,13 @@ import type { DragEvent, FocusEvent, KeyboardEvent } from 'react';
 import { readableInitialViewport } from '../../model/initialViewport';
 import type { IrDocument } from '../../model/ir';
 import type { Direction, Point } from '../../model/layout';
+import { visualRowCount } from '../../model/graphFraming';
 import { kindOf } from '../../model/registry';
-import { CARD_SIZE, CanvasBuilder, PALETTE_MIME, isTriggerCard, neighbour } from './canvasModel';
+import { GraphKindIcon } from '../../ui/GraphKindIcon';
+import '../../styles/graphs.css';
+import { GraphFullscreen } from '../../ui/GraphFullscreen';
+import { useMediaQuery } from '../../ui/useMediaQuery';
+import { CARD_SIZE, CanvasBuilder, PALETTE_MIME, isTriggerCard, neighbour, portOffset, shouldFitWorkflowGraph } from './canvasModel';
 import type { Arrow, CanvasEdge, CardData, CardNode } from './canvasModel';
 
 export interface CanvasApi {
@@ -17,6 +22,7 @@ export interface CanvasApi {
 }
 
 export interface WorkflowCanvasProps {
+  available?: readonly { type: string }[] | undefined;
   doc: IrDocument;
   mode: 'full' | 'simplified';
   direction: Direction;
@@ -44,21 +50,18 @@ export interface WorkflowCanvasProps {
 
 const ARROWS: readonly string[] = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'];
 
-function handleOffset(index: number, count: number): string {
-  return `${((index + 0.5) / count) * 100}%`;
-}
-
 /** While a link is being drawn from another card, the whole of this card is where it can be dropped. */
 const WHOLE_CARD = { top: 0, left: 0, right: 'auto', bottom: 'auto', width: '100%', height: '100%', transform: 'none', borderRadius: 0, border: 0, opacity: 0 } as const;
 
 const CardView = memo(function CardView({ id, data }: NodeProps<CardNode>) {
   const horizontal = data.direction === 'LR';
   const receiving = useConnection((connection) => connection.inProgress && connection.fromNode.id !== id);
-  const count = data.handles.length;
+  const offset = (index: number) => `${portOffset(data.handles, index, data.direction) * 100}%`;
   return (
     <div
       className="wf-card"
       data-category={data.category}
+      data-primary={horizontal && data.handles[0]?.id === 'next' && data.handles[1]?.id === 'onError' ? 'true' : undefined}
       data-role={data.role}
       data-direction={data.direction}
       data-simplified={data.simplified ? 'true' : undefined}
@@ -66,10 +69,11 @@ const CardView = memo(function CardView({ id, data }: NodeProps<CardNode>) {
     >
       {data.role === 'node' ? <Handle type="target" id="in" position={horizontal ? Position.Left : Position.Top} {...(receiving ? { style: WHOLE_CARD } : {})} /> : null}
       <div className="wf-card-head">
-        <span className="wf-shape" aria-hidden="true">
-          {data.shape}
+        <GraphKindIcon type={data.role === 'trigger' ? data.type.slice('trigger:'.length) : data.type} />
+        <span className="wf-card-title">
+          <span className="wf-id">{data.title}</span>
+          <span className="wf-kind-line">{data.typeLabel}{data.readOnly ? ' · Read only' : ''}</span>
         </span>
-        <span className="wf-id">{data.title}</span>
         {data.simplified && data.problems > 0 ? (
           <span className="wf-badge" data-tone="bad">
             <span aria-hidden="true">✕</span>
@@ -77,7 +81,6 @@ const CardView = memo(function CardView({ id, data }: NodeProps<CardNode>) {
           </span>
         ) : null}
       </div>
-      <div className="wf-kind-line">{data.typeLabel}</div>
       {!data.simplified ? (
         <>
           {data.detail !== '' ? <div className="wf-detail">{data.detail}</div> : null}
@@ -109,8 +112,8 @@ const CardView = memo(function CardView({ id, data }: NodeProps<CardNode>) {
             ) : null}
           </div>
           <div className="wf-ports" aria-hidden="true">
-            {data.handles.map((h) => (
-              <span key={h.id}>{h.label}</span>
+            {data.handles.map((h, i) => (
+              <span key={h.id} style={horizontal ? { top: offset(i) } : undefined}>{h.label}</span>
             ))}
           </div>
         </>
@@ -119,9 +122,10 @@ const CardView = memo(function CardView({ id, data }: NodeProps<CardNode>) {
         <Handle
           key={h.id}
           type="source"
+          isConnectableStart={!data.readOnly}
           id={h.id}
           position={horizontal ? Position.Right : Position.Bottom}
-          style={horizontal ? { top: handleOffset(i, count) } : { left: handleOffset(i, count) }}
+          style={horizontal ? { top: offset(i) } : { left: offset(i) }}
         />
       ))}
     </div>
@@ -157,8 +161,8 @@ function CanvasInner(props: WorkflowCanvasProps) {
   const wanted = useRef<string | undefined>(undefined);
 
   const model = useMemo(
-    () => builder.build(doc, { mode, direction, manual: props.manual, selectedId, focusId, problems: props.problems, advice: props.advice }),
-    [builder, doc, mode, direction, props.manual, selectedId, focusId, props.problems, props.advice],
+    () => builder.build(doc, { available: props.available, mode, direction, manual: props.manual, selectedId, focusId, problems: props.problems, advice: props.advice }),
+    [builder, props.available, doc, mode, direction, props.manual, selectedId, focusId, props.problems, props.advice],
   );
   const initialCard = useMemo(
     () => model.nodes.find((node) => isTriggerCard(node.id)) ?? model.nodes.find((node) => node.id === doc.entrypoint) ?? model.nodes[0],
@@ -177,6 +181,10 @@ function CanvasInner(props: WorkflowCanvasProps) {
     () => (dragging.size === 0 ? model.nodes : model.nodes.map((n) => (dragging.has(n.id) ? { ...n, position: dragging.get(n.id) ?? n.position } : n))),
     [model.nodes, dragging],
   );
+  const rowCount = useMemo(() => visualRowCount(nodes), [nodes]);
+  const narrow = useMediaQuery('(max-width: 48rem)');
+  const shortColumn = direction === 'TB' && nodes.length > 1 && nodes.length <= 6 && rowCount <= 5;
+  const autoFit = !narrow && (shouldFitWorkflowGraph(nodes.length, rowCount) || shortColumn);
 
   useEffect(() => {
     onReady({
@@ -187,14 +195,14 @@ function CanvasInner(props: WorkflowCanvasProps) {
         const size = CARD_SIZE[mode];
         return { x: Math.round(centre.x - size.width / 2), y: Math.round(centre.y - size.height / 2) };
       },
-      fit: () => void rf.fitView({ duration: 0 }),
+      fit: () => void rf.fitView({ padding: 0.08, maxZoom: 1, duration: 0 }),
     });
     return () => onReady(null);
   }, [onReady, rf, mode]);
 
   useEffect(() => {
     if (fitSignal === 0) return;
-    const frame = requestAnimationFrame(() => void rf.fitView({ duration: 0 }));
+    const frame = requestAnimationFrame(() => void rf.fitView({ padding: 0.08, maxZoom: 1, duration: 0 }));
     return () => cancelAnimationFrame(frame);
   }, [fitSignal, rf]);
 
@@ -309,6 +317,7 @@ function CanvasInner(props: WorkflowCanvasProps) {
       onDrop={onDrop}
       data-testid="canvas"
       data-mode={mode}
+      data-auto-fit={autoFit ? 'true' : undefined}
     >
       <p id="wf-canvas-help" className="visually-hidden">
         Each card is a step. Tab reaches the cards; the arrow keys move between connected cards, Enter opens the inspector, Delete removes the card. The list view does everything
@@ -340,12 +349,14 @@ function CanvasInner(props: WorkflowCanvasProps) {
         zoomOnDoubleClick={false}
         onlyRenderVisibleElements={mode === 'simplified'}
         defaultViewport={initialViewport}
+        fitView={autoFit}
+        fitViewOptions={{ padding: 0.08, minZoom: 0.5, maxZoom: 1 }}
         minZoom={0.05}
         maxZoom={2}
         colorMode="system"
       >
         <Background gap={24} />
-        <Controls showInteractive={false} aria-label="Zoom and fit" />
+        <Controls showInteractive={false} aria-label="Zoom and fit"><GraphFullscreen /></Controls>
         {mode === 'full' ? <MiniMap pannable zoomable ariaLabel="Overview of the workflow" /> : null}
       </ReactFlow>
     </div>

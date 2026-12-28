@@ -8,7 +8,7 @@ import random
 import re
 import time
 import uuid
-from collections.abc import AsyncIterable, AsyncIterator, Iterable, Mapping
+from collections.abc import AsyncIterable, AsyncIterator, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from types import TracebackType
@@ -1000,6 +1000,7 @@ class SagatClient:
         reason: str,
         *,
         step_id: str | None = None,
+        instance_path: Sequence[ApprovalScope] | None = None,
         outcome: Literal["SUCCEEDED", "FAILED"] | None = None,
         error_code: str | None = None,
         expected_run_version: int | None = None,
@@ -1011,6 +1012,22 @@ class SagatClient:
         body: dict[str, Any] = {"action": action, "reason": reason}
         if step_id is not None:
             body["stepId"] = step_id
+        if instance_path is not None:
+            actions = ("RETRY_STEP", "RETRY_COMPENSATION", "SKIP_COMPENSATION", "RESOLVE_STEP")
+            if action not in actions or len(instance_path) > 8:
+                raise invalid("invalid step instance path")
+            segments = []
+            for segment in instance_path:
+                if (
+                    not isinstance(segment, ApprovalScope)
+                    or not isinstance(segment.scope_node_id, str)
+                    or not 1 <= len(segment.scope_node_id) <= 64
+                    or type(segment.iteration_index) is not int
+                    or not 0 <= segment.iteration_index <= 9999
+                ):
+                    raise invalid("invalid step instance path")
+                segments.append({"scopeNodeId": segment.scope_node_id, "iterationIndex": segment.iteration_index})
+            body["instancePath"] = segments
         if outcome is not None:
             body["outcome"] = outcome
         if error_code is not None:

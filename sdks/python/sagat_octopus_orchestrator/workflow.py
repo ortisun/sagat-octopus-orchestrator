@@ -20,6 +20,7 @@ from .errors import invalid
 from .iceberg import IcebergLimits, IcebergMapping, IcebergRecords, IcebergTable, iceberg_write_node
 from .ops import Operator
 
+_NODE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 _NAME = re.compile(r"[a-z][a-z0-9-]{2,63}")
 _OPERATION_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}")
 _SECRET = re.compile(r"[a-z][a-z0-9._-]{0,63}")
@@ -230,6 +231,8 @@ class Flow:
         """Takes ids for this flow; one that is taken already is ``used twice`` (checked again by ``build()``)."""
         taken = set(self._ids)
         for node_id in ids:
+            if not _NODE_ID.fullmatch(node_id):
+                raise invalid("invalid node id")
             if node_id in taken:
                 raise invalid(f"the node id {node_id!r} is used twice")
             taken.add(node_id)
@@ -757,18 +760,21 @@ class Flow:
         self._push(_add({"id": node_id, "type": "end"}, outputExpr=output_expr))
         return self
 
-    def _flatten(self) -> list[Node]:
+    def _flatten(self, saga: str | None = None) -> list[Node]:
         """Every node of the flow and of the flows inside it, in order, with ``next`` set."""
         out: list[Node] = []
         for index, node in enumerate(self._nodes):
+            if saga is not None and node["type"] == "end":
+                raise invalid(f"saga {saga} cannot hold an end node")
             linked = dict(node)
             # Branching nodes name their routes and an end ends: neither has a next node.
             branching = ("condition", "switch", "approval", "continueAsNew", "end", "return")
             if index + 1 < len(self._nodes) and linked["type"] not in branching:
                 linked["next"] = self._nodes[index + 1]["id"]
             out.append(linked)
+        sagas = {node["begin"]: node["id"] for node in self._nodes if node["type"] == "saga"}
         for inner in self._embedded:
-            out.extend(inner._flatten())
+            out.extend(inner._flatten(saga or sagas.get(inner._nodes[0]["id"])))
         return out
 
 
@@ -1044,7 +1050,7 @@ class WorkflowBuilder(Flow):
             document["bodies"] = {
                 name: {"entrypoint": nested[0]["id"], "nodes": nested} for name, nested in bodies.items()
             }
-        return document
+        return deepcopy(document)
 
     def to_json(self) -> str:
         """The canonical text of ``build()``: keys sorted, no whitespace."""
@@ -1064,3 +1070,80 @@ def flow() -> Flow:
 def body() -> Body:
     """A closed body for a runtime-sized collection or loop."""
     return Body()
+
+
+def repin_script(
+    document: Mapping[str, Any], step_id: str, expected_digest: str, replacement_digest: str
+) -> dict[str, Any]:
+    """Return a local copy with a replacement build for one root script. No publication."""
+    if not all(isinstance(d, str) and _ARTIFACT_DIGEST.fullmatch(d) for d in (expected_digest, replacement_digest)):
+        raise invalid("script needs a sha256 artifact digest")
+    result = deepcopy(dict(document))
+    target = _root_node(result, step_id)
+    if target.get("type") != "script":
+        raise invalid("expected one root script node")
+    if target.get("artifactDigest") != expected_digest:
+        raise invalid("stale script artifact")
+    target["artifactDigest"] = replacement_digest
+    return result
+
+
+def _root_node(document: Mapping[str, Any], step_id: str) -> dict[str, Any]:
+    nodes = document.get("nodes")
+    if not isinstance(nodes, list) or not isinstance(step_id, str) or not step_id:
+        raise invalid("expected root nodes and a step id")
+    matches = [node for node in nodes if isinstance(node, dict) and node.get("id") == step_id]
+    if len(matches) != 1:
+        raise invalid("expected one root node")
+    return matches[0]
+
+
+@dataclass(frozen=True)
+class ActivityBinding:
+    """A snapshot of a linked root activity."""
+
+    activity: str
+    next: str
+
+
+def read_activity(document: Mapping[str, Any], step_id: str) -> ActivityBinding:
+    """Read one linked root activity without exposing mutable node data."""
+    node = _root_node(document, step_id)
+    activity, successor = node.get("activity"), node.get("next")
+    if node.get("type") != "activity" or not isinstance(activity, str) or not activity:
+        raise invalid("expected a linked activity")
+    if not isinstance(successor, str) or not successor:
+        raise invalid("expected a linked activity")
+    return ActivityBinding(activity, successor)
+
+
+def replace_activity(
+    document: Mapping[str, Any], step_id: str, expected_activity: str, replacement_activity: str
+) -> dict[str, Any]:
+    """Change one activity name in a private copy of the draft."""
+    result = deepcopy(dict(document))
+    node = _root_node(result, step_id)
+    names = (expected_activity, replacement_activity)
+    if node.get("type") != "activity" or not all(isinstance(s, str) and s for s in names):
+        raise invalid("expected activity names")
+    if node.get("activity") != expected_activity:
+        raise invalid("stale activity")
+    node["activity"] = replacement_activity
+    return result
+
+
+def reconnect_step(
+    document: Mapping[str, Any], step_id: str, expected_next: str, replacement_next: str
+) -> dict[str, Any]:
+    """Move an existing activity or script edge in a private copy of the draft."""
+    result = deepcopy(dict(document))
+    node = _root_node(result, step_id)
+    if node.get("type") not in ("activity", "script"):
+        raise invalid("expected activity or script")
+    if not isinstance(expected_next, str) or not expected_next or node.get("next") != expected_next:
+        raise invalid("stale successor")
+    if replacement_next == step_id:
+        raise invalid("self-link")
+    _root_node(result, replacement_next)
+    node["next"] = replacement_next
+    return result

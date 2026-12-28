@@ -53,7 +53,7 @@ impl DevKey {
     }
 
     fn from(signing: SigningKey) -> Self {
-        let point = signing.verifying_key().to_encoded_point(false);
+        let point = signing.verifying_key().to_sec1_point(false);
         let digest = Sha256::digest(point.as_bytes());
         let kid = format!(
             "dev-{}",
@@ -164,7 +164,7 @@ impl DevKey {
     /// The public key as a JWK.
     #[must_use]
     pub fn public_jwk(&self) -> Value {
-        let point = self.signing.verifying_key().to_encoded_point(false);
+        let point = self.signing.verifying_key().to_sec1_point(false);
         json!({
             "kty": "EC", "crv": "P-256", "use": "sig", "alg": "ES256", "kid": self.kid,
             "x": URL_SAFE_NO_PAD.encode(point.x().map(|x| x.to_vec()).unwrap_or_default()),

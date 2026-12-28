@@ -7,8 +7,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 fn document() -> Value {
-    let path =
-        super::repository_root().join("specs/001-platform-foundation/contracts/openapi.yaml");
+    let path = super::repository_root().join("contracts/openapi.yaml");
     serde_saphyr::from_str(&fs::read_to_string(path).expect("canonical OpenAPI exists"))
         .expect("canonical OpenAPI is YAML")
 }
@@ -354,8 +353,13 @@ fn operations_outside_the_approved_additions_and_event_extensions_are_byte_stabl
                 || operation["x-implemented"] == "017"
                 // Feature 018 adds its operations after the T016-007 baseline, the same way.
                 || operation["x-implemented"] == "018"
+                // Agent management operations have their own contract and activation checks.
+                || operation["x-planned"] == "025"
                 // Feature 035 merges its contract before its routes: the catalog-browse operations are planned.
                 || operation["x-planned"] == "035"
+                // Feature 041 merges its contract before its routes, and switches each to implemented as it lands.
+                || operation["x-planned"] == "041"
+                || operation["x-implemented"] == "041"
             {
                 continue;
             }
@@ -371,7 +375,7 @@ fn operations_outside_the_approved_additions_and_event_extensions_are_byte_stabl
     // this digest; the baseline update does not exclude the changed operation.
     // Approved feature 037 (owner decision of 2026-11-01) changes only operateRun: the
     // OUTCOME_UNRESOLVED refusal and the MARK_MANUAL_REVIEW wording. No other operation changed.
-    // EGM drift report DRIFT-001 rewrites only the createScript availability text (all five
+    // Drift report DRIFT-001 rewrites only the createScript availability text (all five
     // languages are accepted for authoring; the old text said only TypeScript and Python were
     // built). The digest was recomputed from the reviewed one-operation text diff.
     // The digest below covers both reviewed text changes together; it was recomputed on the merged
@@ -384,8 +388,10 @@ fn operations_outside_the_approved_additions_and_event_extensions_are_byte_stabl
     // Owner decision OD-2026-11-15-3 (design 043, G043-045) adds to the text of six existing operations, startRun,
     // signalWithStart, updateWithStart, operateRun, resetRun and startDatabaseExecution, the paragraph on their 422
     // RUN_INPUT_INVALID; nothing else of them changed. The digest was recomputed from those reviewed text diffs, this once.
+    // OD-2026-12-15-1 adds an optional revision body and its errors to publishScriptVersion
+    // and a conflict response to createScriptTestRun. Both operations remain covered.
     assert_eq!(
-        digest, "6416c84cc04b82f82103e450ad0bb6837fe6de1d840c843ea2c1a94cf366cffa",
+        digest, "b5ef2d2e8036a88c393427d7d808933fe5395ab5e0f3e73365798acf631fdea3",
         "an existing operation outside feature 016 changed"
     );
 }

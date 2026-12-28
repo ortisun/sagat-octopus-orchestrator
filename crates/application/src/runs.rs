@@ -194,6 +194,27 @@ enum WithStart<'a> {
 /// What a signal to a run that waits for nothing is refused with.
 const NOT_WAITING_FOR_SIGNAL: &str = "the run is not waiting for that signal";
 
+/// The durable scope of a key chosen by an authenticated caller. A key is reusable by another
+/// subject without consulting the first subject's request fingerprint (Task 016-067, Gap 016-002).
+pub(crate) fn caller_idempotency_scope(
+    operation: impl std::fmt::Display,
+    principal: &Principal,
+) -> String {
+    format!("{operation}:caller:{}", principal.subject().as_str())
+}
+
+fn legacy_idempotency(idempotency: &Idempotency, principal: &Principal) -> Option<Idempotency> {
+    let suffix = format!(":caller:{}", principal.subject().as_str());
+    idempotency
+        .scope
+        .strip_suffix(&suffix)
+        .map(|scope| Idempotency {
+            scope: scope.to_owned(),
+            key: idempotency.key.clone(),
+            fingerprint: idempotency.fingerprint.clone(),
+        })
+}
+
 /// What becomes of the receipt of a start that an existing holder served (feature 018, `FR-018-026`).
 /// The holder is not created by the request, so `create` leaves no receipt of its own; without one a
 /// retry made after the holder closed would claim the free identifier and take effect a second time.
@@ -236,7 +257,12 @@ async fn commit_with_item<T: RunTx>(
 
 fn served_marker(start: &Idempotency) -> Idempotency {
     Idempotency {
-        scope: format!("{}.served", start.scope),
+        // The marker belongs to the operation. A subject ending in ".served" must not
+        // collide with another subject's marker.
+        scope: start.scope.split_once(":caller:").map_or_else(
+            || format!("{}.served", start.scope),
+            |(base, actor)| format!("{base}.served:caller:{actor}"),
+        ),
         key: start.key.clone(),
         fingerprint: start.fingerprint.clone(),
     }
@@ -290,8 +316,10 @@ pub struct JournalEntry {
     pub actor: String,
     pub trace_id: Option<String>,
     pub occurred_at: OffsetDateTime,
-    /// Digest of the payload the event refers to (a step output), hex.
-    pub payload_ref: Option<String>,
+    /// Where the payload the event carries is kept (a step output, a wait's or a reconciliation's result, a
+    /// child's finish, declared state, a continuation's input), or `None` when it carries none. Never a digest of the payload: an unsalted digest of a guessable value lets any
+    /// reader confirm the guess (FR-016-030, G665). The type has no room for one.
+    pub payload: Option<JournalPayloadRef>,
     /// Why it happened, when it is the result of something going wrong, a person's choice or the
     /// clock (FR-008-002).
     pub cause: Option<sagat_domain::execution::Cause>,
@@ -302,6 +330,21 @@ pub struct JournalEntry {
     /// `node`; graph deltas need the complete scope path to distinguish repeated activations.
     /// `None` means this build could not decode the event and must return a full reset.
     pub touched: Option<Vec<sagat_domain::execution::ExecutionInstanceId>>,
+}
+
+/// The place of a payload in a run's journal: the run and the sequence of the event that carries it, which payload
+/// inspection and disclosure accept as the selector `{"source": "journal", "sequence": seq}` (D016-001). It is not
+/// derived from the payload, so two equal payloads have two different references, and it says nothing of the value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JournalPayloadRef {
+    pub run: RunId,
+    pub seq: u64,
+}
+
+impl std::fmt::Display for JournalPayloadRef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "journal:{}:{}", self.run, self.seq)
+    }
 }
 
 /// One step as the runtime graph shows it.
@@ -1373,7 +1416,10 @@ where
             .ok_or(AppError::NotFound)?
             .workflow;
         let blob_idempotency = input_blob.map(|id| Idempotency {
-            scope: format!("run.start:{}", namespace.id()),
+            scope: caller_idempotency_scope(
+                format_args!("run.start:{}", namespace.id()),
+                principal,
+            ),
             key: request.key.to_owned(),
             fingerprint: fingerprint(&[
                 b"run.input.blob",
@@ -1539,7 +1585,10 @@ where
             .with_reason(format!("started again from {}: {}", rerun.of, rerun.reason)),
         };
         let mut idempotency = Idempotency {
-            scope: format!("run.start:{}", namespace.id()),
+            scope: caller_idempotency_scope(
+                format_args!("run.start:{}", namespace.id()),
+                principal,
+            ),
             key: request.key.to_owned(),
             fingerprint: fingerprint(&[
                 rerun
@@ -1624,7 +1673,10 @@ where
             // the platform's own, `reset:{id}` (the prefix is reserved), given by `complete_reset`, so nobody retries
             // it, and a replay is another engine that completed the entry first
             idempotency = Idempotency {
-                scope: format!("run.start:{}", namespace.id()),
+                scope: caller_idempotency_scope(
+                    format_args!("run.start:{}", namespace.id()),
+                    principal,
+                ),
                 key: request.key.to_owned(),
                 fingerprint: fingerprint(&[
                     b"run.reset.completion",
@@ -1778,6 +1830,30 @@ where
                     "the run input does not produce a valid declared initial state",
                 )
             })?;
+        // A receipt from the release before caller-scoped keys still replays for its own starter.
+        // The store verifies the receipt owner before comparing the fingerprint, so consulting
+        // the legacy scope cannot become an oracle for another caller's input.
+        if scheduled.is_none()
+            && let Some(existing) = self
+                .replay_start_authorized(principal, workflow.id(), &idempotency, ctx)
+                .await?
+        {
+            let start_receipt = idempotency.clone();
+            return Box::pin(self.finish_start(
+                principal,
+                run_id,
+                Admitted::Replayed(existing),
+                false,
+                false,
+                None,
+                with.map(|with| (with, &start_receipt)),
+                reset,
+                rerun.and_then(|rerun| rerun.item),
+                None,
+                ctx,
+            ))
+            .await;
+        }
         let new = NewRun {
             retained: None,
             limits,
@@ -2081,7 +2157,10 @@ where
                     // the signal goes in the creation transaction, to every step that waits for it
                     // after the initial reduction; if none does, nothing is created at all
                     let idempotency = Idempotency {
-                        scope: format!("run.signal:{run_id}"),
+                        scope: caller_idempotency_scope(
+                            format_args!("run.signal:{run_id}"),
+                            principal,
+                        ),
                         key: start.key.clone(),
                         fingerprint: fingerprint(&[signal.name.as_bytes(), signal.payload]),
                     };
@@ -2816,7 +2895,13 @@ where
         else {
             return Err(self.missing(principal, id, ctx).await);
         };
-        if tx.replay(&idempotency).await?.is_some() {
+        // A later lease can clear the failure. Retain the authority required by the original
+        // decision in its receipt, so a replay checks the present caller even after that lease.
+        const ICEBERG_OVERRIDE: &str = "iceberg.retry_unknown";
+        if let Some(decision) = tx.replay(&idempotency).await? {
+            if decision == ICEBERG_OVERRIDE {
+                principal.authorize(Permission::SagaOverride)?;
+            }
             // an effect of this key committed before its item's record existed: the item takes it now
             if item.is_some() {
                 commit_with_item(tx, item, ItemOutcome::Succeeded { new_run: None }, true).await?;
@@ -2827,6 +2912,24 @@ where
         }
         if tx.parts().1.instance(instance).is_none() {
             return Err(AppError::NotFound);
+        }
+        // An unknown Iceberg write is the one repeat that has destination evidence: the next
+        // attempt searches the table history for the same effect key before it may write. It is
+        // still an outcome-bearing override, so run:operate above is necessary but not sufficient.
+        // Every other kind reaches the domain's fail-closed OutcomeUnresolved refusal below.
+        let retries_unknown_iceberg = if *action == ReviewAction::Retry {
+            let (definition, state) = tx.parts();
+            state.instance(instance).is_some_and(|step| {
+                step.failure()
+                    .is_some_and(sagat_domain::execution::FailureCode::leaves_outcome_unknown)
+            }) && definition
+                .node_for_instance(instance)
+                .is_some_and(|node| node.iceberg_write().is_some())
+        } else {
+            false
+        };
+        if retries_unknown_iceberg {
+            principal.authorize(Permission::SagaOverride)?;
         }
         let version = tx.parts().1.version();
         if expected_version.is_some_and(|expected| expected != version) {
@@ -2858,7 +2961,12 @@ where
             )
             .with_reason(audited),
         );
-        effects.idempotency = Some((idempotency, action.name()));
+        let decision = if retries_unknown_iceberg {
+            ICEBERG_OVERRIDE.to_owned()
+        } else {
+            action.name()
+        };
+        effects.idempotency = Some((idempotency, decision));
         let action = action.clone();
         if instance.path().is_root() {
             let step = node.clone();
@@ -2977,7 +3085,7 @@ where
             ));
         }
         let idempotency = Idempotency {
-            scope: format!("run.signal:{id}"),
+            scope: caller_idempotency_scope(format_args!("run.signal:{id}"), principal),
             key: key.to_owned(),
             fingerprint: fingerprint(&[name.as_bytes(), payload]),
         };
@@ -2989,6 +3097,14 @@ where
             return Err(self.missing(principal, id, ctx).await);
         };
         let replayed = tx.replay(&idempotency).await?;
+        if replayed.is_none()
+            && let Some(legacy) = legacy_idempotency(&idempotency, principal)
+            && tx.receipt_exists(&legacy).await?
+        {
+            // Legacy signal receipts carry no actor evidence. Refuse before comparing the payload
+            // or applying the signal, even when the caller happens to be the original actor.
+            return Err(AppError::IdempotencyKeyReused);
+        }
         let replay = replayed.is_some();
         let woken = match replayed {
             Some(delivered) => delivered
@@ -3024,7 +3140,7 @@ where
         start: &Idempotency,
     ) -> Result<(Vec<NodeId>, bool), AppError> {
         let idempotency = Idempotency {
-            scope: format!("run.signal:{id}"),
+            scope: caller_idempotency_scope(format_args!("run.signal:{id}"), principal),
             key: start.key.clone(),
             fingerprint: fingerprint(&[signal.name.as_bytes(), signal.payload]),
         };
@@ -3037,7 +3153,16 @@ where
         };
         // The receipt of the signal is written with the start's, in one transaction: a start that
         // is replayed and has none is a broken invariant, not an empty answer.
-        let Some(delivered) = tx.replay(&idempotency).await? else {
+        let mut delivered = tx.replay(&idempotency).await?;
+        if delivered.is_none()
+            && let Some(legacy) = legacy_idempotency(&idempotency, principal)
+            && tx.receipt_exists(&legacy).await?
+        {
+            // The legacy start was already proven to belong to this caller through
+            // `runs.started_by`; its signal receipt committed in the same transaction.
+            delivered = tx.replay(&legacy).await?;
+        }
+        let Some(delivered) = delivered else {
             tracing::error!("a replayed with-start request has no signal receipt");
             return Err(AppError::Internal);
         };
@@ -3194,24 +3319,16 @@ where
     }
 
     async fn missing(&self, principal: &Principal, id: RunId, ctx: &RequestContext) -> AppError {
-        if let Ok(true) = self
-            .store
-            .run_exists_outside(principal.tenant_id(), id)
-            .await
-        {
-            let record = AuditRecord::by(
-                principal,
-                AuditAction::CrossTenantAccessDenied,
-                ResourceType::Run,
-                id.to_string(),
-                ctx.trace_id.clone(),
-                self.clock.now(),
-            )
-            .with_reason("resource not accessible from this tenant");
-            if let Err(error) = RunStore::record_denial(&self.store, &record).await {
-                tracing::error!(%error, action = %record.action(), "failed to record audit entry");
-            }
-        }
+        crate::tenant_boundary::deny_unresolved(
+            &self.store,
+            principal,
+            ResourceType::Run,
+            id.to_string(),
+            self.store.run_exists_outside(principal.tenant_id(), id),
+            ctx.trace_id.clone(),
+            self.clock.now(),
+        )
+        .await;
         AppError::NotFound
     }
 }

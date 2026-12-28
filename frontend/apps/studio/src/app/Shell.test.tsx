@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AUTH_CONTEXT, TOKEN, fakePlatform, renderApp } from '../../test/render';
 import { createApp } from './context';
 import { Shell } from './Shell';
@@ -35,6 +35,72 @@ const sidebar = () => screen.getByRole('complementary', { name: 'Studio navigati
 const links = () => within(within(sidebar()).getByRole('navigation', { name: 'Main' })).getAllByRole('link').map((link) => link.textContent);
 
 describe('Shell', () => {
+  it('searches namespace names and changes context only on confirmation', async () => {
+    const user = userEvent.setup();
+    const { app } = await mount('/runs');
+    const trigger = await screen.findByRole('button', { name: 'Search namespaces' });
+    await user.click(trigger);
+    const search = screen.getByRole('combobox', { name: 'Search namespaces' });
+    await user.type(search, 'no such name');
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('No matches')).toBeVisible();
+    expect(app.namespace.current()).toBe('production');
+    await user.clear(search);
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(app.namespace.current()).toBe('staging');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('makes room for the workspace without losing the namespace or current route', async () => {
+    const user = userEvent.setup();
+    await mount('/runs');
+    const toggle = screen.getByRole('button', { name: 'Hide sidebar' });
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+    expect(screen.getByLabelText('Current location')).toHaveTextContent('production');
+    await user.click(screen.getByRole('button', { name: 'Show sidebar' }));
+    expect(within(sidebar()).getByLabelText('Namespace')).toHaveValue('production');
+    expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('keeps the namespace switcher on small screens and restores focus after Escape', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width'), addEventListener() {}, removeEventListener() {},
+    }));
+    try {
+      const user = userEvent.setup();
+      await mount('/runs');
+      const menu = screen.getByRole('button', { name: 'Navigation' });
+      expect(menu).toHaveAttribute('aria-expanded', 'false');
+      expect(within(sidebar()).getByLabelText('Namespace')).toBeVisible();
+      expect(screen.queryByRole('link', { name: 'Workflows' })).toBeNull();
+      await user.click(menu);
+      screen.getByRole('link', { name: 'Workflows' }).focus();
+      await user.keyboard('{Escape}');
+      expect(menu).toHaveFocus();
+      expect(menu).toHaveAttribute('aria-expanded', 'false');
+      await user.click(menu);
+      await user.click(screen.getByRole('link', { name: 'Workflows' }));
+      expect(menu).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByRole('main')).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('allows a temporary theme choice and a return to the system preference', async () => {
+    const user = userEvent.setup();
+    await mount();
+    const theme = screen.getByRole('combobox', { name: 'Theme' });
+    await user.selectOptions(theme, 'dark');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    await user.selectOptions(theme, 'light');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    await user.selectOptions(theme, 'system');
+    expect(document.documentElement).not.toHaveAttribute('data-theme');
+  });
+
   it('keeps the brand and, in order, the tenant, the chosen namespace and what lives in it', async () => {
     await mount('/runs');
     expect(within(sidebar()).getByText('sagat-octopus')).toBeInTheDocument();

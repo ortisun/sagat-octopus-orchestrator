@@ -615,3 +615,138 @@ async fn only_the_latest_finished_test_runs_of_a_script_are_kept() {
     .expect("count");
     assert_eq!(queued, 1, "and the new one is waiting");
 }
+
+/// A competing editor has written revision two but has not committed. Both admission
+/// paths read revision one, wait on the script row, then must recheck under the lock.
+#[tokio::test]
+async fn a_save_committing_between_read_and_admission_fences_tests_and_publications() {
+    for publish_version in [false, true] {
+        let w = world().await;
+        let script = create(&w, "concurrent-save").await;
+        let namespace = w.namespace.id();
+        let mut writer = w.db.pool.begin().await.expect("writer");
+        let pid: i32 = sqlx::query_scalar(
+            "UPDATE scripts SET revision = revision + 1 WHERE id = $1 RETURNING pg_backend_pid()",
+        )
+        .bind(script.id.as_uuid())
+        .fetch_one(&mut *writer)
+        .await
+        .expect("lock the new revision");
+        let request = async {
+            let request_ctx = ctx();
+            if publish_version {
+                w.scripts
+                    .publish_at_revision(&w.admin, namespace, script.id, Some(1), &request_ctx)
+                    .await
+                    .map(|_| ())
+            } else {
+                w.scripts
+                    .test_at_revision(
+                        &w.admin,
+                        namespace,
+                        script.id,
+                        b"{}".to_vec(),
+                        Some(1),
+                        &request_ctx,
+                    )
+                    .await
+                    .map(|_| ())
+            }
+        };
+        let release = async {
+            crate::support::eventually("admission waiting for the draft writer", || async {
+                sqlx::query_scalar::<_, bool>(
+                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))",
+                )
+                .bind(pid)
+                .fetch_one(&w.db.pool)
+                .await
+                .expect("waiting admission")
+                .then_some(())
+            }).await;
+            writer.commit().await.expect("finish saving");
+        };
+        let (result, ()) = tokio::join!(request, release);
+        assert!(
+            matches!(result, Err(AppError::RevisionConflict { current: 2 })),
+            "{result:?}"
+        );
+        assert!(
+            w.scripts
+                .test_runs(&w.admin, namespace, script.id, 10, &ctx())
+                .await
+                .expect("tests")
+                .is_empty()
+        );
+        assert!(
+            w.scripts
+                .versions(&w.admin, namespace, script.id, None, 10, &ctx())
+                .await
+                .expect("versions")
+                .is_empty()
+        );
+    }
+}
+
+#[tokio::test]
+async fn studio_starters_require_a_runner_for_their_own_language() {
+    let w = world().await;
+    w.quotas
+        .set(
+            &w.admin,
+            Some(w.namespace.id()),
+            QuotaResource::ScriptJobs,
+            1,
+            &ctx(),
+        )
+        .await
+        .expect("one slot");
+    let languages = [
+        Language::TypeScript,
+        Language::Python,
+        Language::CSharp,
+        Language::Go,
+        Language::Java,
+    ];
+    for language in languages {
+        let source = super::starter::source(language);
+        let spec = super::spec(&format!("double-{}", language.as_str()), language, &source);
+        let script = w
+            .scripts
+            .create(&w.admin, w.namespace.id(), spec, &ctx())
+            .await
+            .expect("create starter");
+        let queued = w
+            .scripts
+            .test(
+                &w.admin,
+                w.namespace.id(),
+                script.id,
+                br#"{"n":21}"#.to_vec(),
+                &ctx(),
+            )
+            .await
+            .expect("test slot is available");
+        let others = languages
+            .into_iter()
+            .filter(|other| *other != language)
+            .collect::<Vec<_>>();
+        assert!(
+            w.runner
+                .claim_test(&w.runner_identity, &others)
+                .await
+                .expect("claim")
+                .is_none(),
+            "{language:?}"
+        );
+        sqlx::query("UPDATE script_test_runs SET deadline_at = clock_timestamp() - interval '1 second' WHERE id = $1")
+            .bind(queued.id.as_uuid()).execute(&w.db.pool).await.expect("age this test");
+        let read = w
+            .scripts
+            .test_run(&w.admin, w.namespace.id(), script.id, queued.id, &ctx())
+            .await
+            .expect("status");
+        assert_eq!(read.status, JobStatus::Failed);
+        assert_eq!(read.failure, Some(Failure::Unavailable));
+    }
+}

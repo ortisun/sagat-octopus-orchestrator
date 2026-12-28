@@ -64,6 +64,15 @@ mod tests {
     }
 
     #[test]
+    fn a_stored_sunday_range_fires_only_on_sundays() {
+        let stored = spec("0 0 * * SUN-SUN", "UTC");
+        assert_eq!(
+            CronCalendar.next_after(&stored, at("2026-03-01T00:00:00Z")),
+            Ok(at("2026-03-08T00:00:00Z"))
+        );
+    }
+
+    #[test]
     fn the_next_time_is_the_first_strictly_after() {
         let calendar = CronCalendar;
         let every_five = spec("*/5 * * * *", "UTC");

@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scriptsConfig } from './config';
 import type { ScriptVersion, ScriptVersionSummary } from './api';
 import type { scriptsServer} from './testing';
-import { DIGEST, DEVELOPER, VIEWER, aRunSummary, aScript, aVersion, aVersionSummary, json, problem, stubStorage } from './testing';
+import { keys } from './queries';
+import { DIGEST, NAMESPACE_ID, SCRIPT_ID, DEVELOPER, VIEWER, aRunSummary, aScript, aVersion, aVersionSummary, json, problem, stubStorage } from './testing';
 import { alerts, openEditor, patchesOf } from './testingEditor';
 import { eventually, jump, manualTime, restoreTime } from './testingTime';
 
@@ -63,7 +64,7 @@ describe('Publishing a version', () => {
   });
 
   it('is calm about a draft that was tried and passed since its last change', async () => {
-    const { dialog } = await openDialog(DEVELOPER, { runs: [aRunSummary({ status: 'SUCCEEDED', createdAt: '2026-10-10T09:30:00Z' })] });
+    const { dialog } = await openDialog(DEVELOPER, { runs: [aRunSummary({ status: 'SUCCEEDED', draftRevision: 1, createdAt: '2026-10-10T09:30:00Z' })] });
     await eventually(() => expect(dialog).toHaveTextContent('A test run of this draft succeeded'));
     expect(within(dialog).queryByText('Not tested.')).not.toBeInTheDocument();
   });
@@ -71,6 +72,18 @@ describe('Publishing a version', () => {
   it('says a draft changed after its last test run is not tested', async () => {
     const { dialog } = await openDialog(DEVELOPER, { runs: [aRunSummary({ status: 'SUCCEEDED', createdAt: '2026-10-10T08:00:00Z' })] });
     await eventually(() => expect(dialog).toHaveTextContent('The draft changed after the last test run.'));
+  });
+
+  it('refreshes both script lists and the other version page size after publication', async () => {
+    const { app, server, user, dialog } = await openDialog();
+    const lists = [[...keys.list(NAMESPACE_ID), 50], [...keys.list(NAMESPACE_ID), 200], [...keys.versions(NAMESPACE_ID, SCRIPT_ID), 50]];
+    const unrelated = [...keys.list('another-namespace'), 200];
+    for (const key of [...lists, unrelated]) app.queries.setQueryData(key, { pages: [{ items: [] }], pageParams: [undefined] });
+    publishing(server, [ready()]);
+    await user.click(within(dialog).getByRole('button', { name: 'Publish version' }));
+    await eventually(() => within(dialog).getByText('Ready'));
+    for (const key of lists) expect(app.queries.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(app.queries.getQueryState(unrelated)?.isInvalidated).toBe(false);
   });
 
   it('publishes, follows the build, and then shows the digest to use in a Script node, with a button to copy it', async () => {
@@ -122,6 +135,7 @@ describe('Publishing a version', () => {
     const writes = server.calls.filter((c) => c.method !== 'GET').map((c) => c.method);
     expect(writes).toEqual(['PATCH', 'POST']);
     expect(String(patchesOf(server)[0]?.['source'])).toContain('// new');
+    expect(server.callsTo('POST', `${server.paths.one}/versions`)[0]?.init.body).toBe(JSON.stringify({ expectedRevision: 2 }));
   });
 
   it('does not publish when the draft cannot be saved first', async () => {
@@ -308,4 +322,33 @@ describe('Limits', () => {
     expect(within(table).getByRole('row', { name: /Records kept for/ })).toHaveTextContent('14 days');
     expect(screen.getByText(/The Studio does not change them/)).toBeInTheDocument();
   });
+});
+
+it('refreshes versions after a lost publication response without publishing again', async () => {
+  const { server, user, dialog } = await openDialog();
+  const versions = server.paths.one + '/versions';
+  const before = server.callsTo('GET', versions).length;
+  server.override('POST ' + versions, () => { throw new TypeError('response lost'); });
+  await user.click(within(dialog).getByRole('button', { name: 'Publish version' }));
+  await eventually(() => expect(dialog).toHaveTextContent('Check Versions before publishing again'));
+  await eventually(() => expect(server.callsTo('GET', versions).length).toBeGreaterThan(before));
+  expect(server.callsTo('POST', versions)).toHaveLength(1);
+});
+
+it('does not publish after a preflight read from the wrong namespace', async () => {
+  const { server, user, dialog } = await openDialog();
+  server.override('GET ' + server.paths.one, () => aScript({ namespaceId: SCRIPT_ID }));
+  await user.click(within(dialog).getByRole('button', { name: 'Publish version' }));
+  await eventually(() => expect(dialog).toHaveTextContent('The draft belongs to a different script or namespace'));
+  expect(server.callsTo('POST', server.paths.one + '/versions')).toHaveLength(0);
+});
+
+it('rejects a ready build for a different version number when polling', async () => {
+  const { server, user, dialog } = await openDialog();
+  publishing(server, [building(1), ready(2)]);
+  await user.click(within(dialog).getByRole('button', { name: 'Publish version' }));
+  await jump(1000);
+  await jump(1000);
+  await eventually(() => expect(dialog).toHaveTextContent('The build does not match this request'));
+  expect(within(dialog).queryByText('Ready')).toBeNull();
 });

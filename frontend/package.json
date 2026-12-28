@@ -23,24 +23,25 @@
     "test:tooling": "node --test tools/minimatch.test.mjs"
   },
   "overrides": {
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.0",
+    "cross-spawn": "7.1.1",
     "@eslint/config-array": {
-      "minimatch": "11.0.1+sagat.1"
+      "minimatch": "11.0.10+sagat.1"
     },
     "@eslint/eslintrc": {
-      "minimatch": "11.0.1+sagat.1"
+      "minimatch": "11.0.10+sagat.1"
     },
     "eslint": {
-      "minimatch": "11.0.1+sagat.1"
+      "minimatch": "11.0.10+sagat.1"
     },
     "eslint-plugin-jsx-a11y": {
-      "minimatch": "11.0.1+sagat.1"
+      "minimatch": "11.0.10+sagat.1"
     },
     "@redocly/openapi-core": {
-      "minimatch": "11.0.1+sagat.1"
+      "minimatch": "11.0.10+sagat.1"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.1+sagat.1"
+      "minimatch": "11.0.10+sagat.1"
     }
   }
 }

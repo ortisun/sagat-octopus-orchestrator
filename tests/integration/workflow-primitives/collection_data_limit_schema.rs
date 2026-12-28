@@ -375,6 +375,7 @@ async fn run_data_limit_constraint_is_total_and_preserves_every_old_form() {
 #[tokio::test]
 async fn ordinary_history_without_the_new_reason_downgrades_and_reapplies() {
     let fixture = fixture().await;
+    crate::legacy_starts(&fixture.platform.api.db).await;
     let pool = &fixture.platform.api.db.pool;
     let before: (i64, i64) = sqlx::query_as(
         "SELECT (SELECT count(*) FROM runs WHERE tenant_id=$1 AND id=$2), \
@@ -450,6 +451,7 @@ async fn ordinary_history_without_the_new_reason_downgrades_and_reapplies() {
 #[tokio::test]
 async fn retained_static_run_data_limit_scope_refuses_downgrade() {
     let fixture = fixture().await;
+    crate::legacy_starts(&fixture.platform.api.db).await;
     let candidate = Projection::drain(
         "DRAINING",
         "RUN_DATA_LIMIT",
@@ -501,6 +503,7 @@ async fn retained_static_run_data_limit_scope_refuses_downgrade() {
 #[tokio::test]
 async fn retained_static_run_data_limit_journal_refuses_downgrade() {
     let fixture = fixture().await;
+    crate::legacy_starts(&fixture.platform.api.db).await;
     let tenant = fixture.platform.tenant.as_uuid();
     let mut transaction = fixture
         .platform
@@ -571,6 +574,7 @@ async fn retained_static_run_data_limit_journal_refuses_downgrade() {
 #[tokio::test]
 async fn downgrade_owns_run_before_a_new_reason_writer_and_the_writer_rolls_back() {
     let fixture = fixture().await;
+    crate::legacy_starts(&fixture.platform.api.db).await;
     let pool = &fixture.platform.api.db.pool;
     let tenant = fixture.platform.tenant.as_uuid();
     let before: (i64, i64) = sqlx::query_as(

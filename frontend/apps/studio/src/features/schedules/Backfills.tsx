@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -5,6 +6,7 @@ import type { Overlap, ScheduleBackfill } from '../../api/endpoints';
 import { useApp, useCan } from '../../app/context';
 import { useAnnounce } from '../../ui/Announcer';
 import { Button } from '../../ui/Button';
+import { DateTimePicker } from '../../ui/DateTimePicker';
 import { Dialog } from '../../ui/Dialog';
 import { ErrorState } from '../../ui/ErrorState';
 import { Field } from '../../ui/Field';
@@ -168,11 +170,11 @@ function BackfillForm({ namespaceId, scheduleId, onClose }: { namespaceId: strin
   return (
     <form onSubmit={submit} noValidate>
       <p>It acts on every time of the schedule from the start up to, not including, the end, at most 1,000 of them. The end cannot be in the future.</p>
-      <Field label="From" hint="Such as 2026-11-01T00:00:00Z.">
-        <input type="text" autoComplete="off" value={start} disabled={command.sending} onChange={(event) => setStart(event.target.value)} />
+      <Field label="From" hint="Type an ISO instant directly, or choose a local time from the calendar.">
+        <DateTimePicker pickerLabel="From" value={start} disabled={command.sending} onValueChange={setStart} />
       </Field>
-      <Field label="Up to, not including" hint="Such as 2026-11-02T00:00:00Z.">
-        <input type="text" autoComplete="off" value={end} disabled={command.sending} onChange={(event) => setEnd(event.target.value)} />
+      <Field label="Up to, not including" hint="Type an ISO instant directly, or choose a local time. The end must be in the past.">
+        <DateTimePicker pickerLabel="Up to, not including" value={end} disabled={command.sending} onValueChange={setEnd} />
       </Field>
       <Field label="If a run is still open" hint={overlap === '' ? 'Each time waits for room, so none is dropped.' : OVERLAP_TEXT[overlap].help}>
         <select value={overlap} disabled={command.sending} onChange={(event) => setOverlap(event.target.value as Overlap | '')}>
@@ -185,9 +187,7 @@ function BackfillForm({ namespaceId, scheduleId, onClose }: { namespaceId: strin
         </select>
       </Field>
       {problem ? (
-        <p role="alert" className="error">
-          {problem}
-        </p>
+        <ValidationMessage>{problem}</ValidationMessage>
       ) : null}
       {command.error ? <ErrorState error={command.error} what="Starting the backfill" /> : null}
       <div className="toolbar">

@@ -311,6 +311,7 @@ async fn migration_preserves_legacy_nulls_rejects_invalid_cases_and_guards_rollb
         .publish(crate::support::engine::chain("pre-switch-storage"))
         .await;
     let legacy = w.start(legacy_workflow, &json!({})).await;
+    crate::legacy_starts(&w.db).await;
     let tenant = w.admin.tenant_id().as_uuid();
     let before: Vec<(String, Option<String>)> = sqlx::query_as(
         "SELECT node, switch_case_id FROM steps \
@@ -362,6 +363,7 @@ async fn migration_preserves_legacy_nulls_rejects_invalid_cases_and_guards_rollb
 
     let (workflow, _) = w.publish(switch("rollback-guard")).await;
     w.start(workflow, &json!({"amount": 1})).await;
+    crate::legacy_starts(&w.db).await;
     let rollback = MIGRATOR
         .undo(&w.db.pool, BEFORE)
         .await

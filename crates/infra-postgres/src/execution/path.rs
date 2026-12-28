@@ -277,6 +277,22 @@ impl PathExecutionTx for PgPathExecutionTx {
         .map_err(store_error)
     }
 
+    async fn lease_withdrawals(&mut self, step_id: Uuid, attempt: u32) -> Result<u32, StoreError> {
+        super::lease_withdrawals(&mut self.tx, &self.snapshot.info, step_id, attempt).await
+    }
+
+    async fn lease_holder_minor(
+        &mut self,
+        step_id: Uuid,
+        token_hash: &[u8],
+    ) -> Result<Option<u32>, StoreError> {
+        super::lease_holder_minor(&mut self.tx, &self.snapshot.info, step_id, token_hash).await
+    }
+
+    async fn lease_withdrawal_required(&mut self) -> Result<bool, StoreError> {
+        super::lease_withdrawal_required(&mut self.tx).await
+    }
+
     async fn replay(&mut self, idempotency: &Idempotency) -> Result<Option<String>, StoreError> {
         replay(
             &mut self.tx,
@@ -354,6 +370,7 @@ impl PathExecutionTx for PgPathExecutionTx {
             });
         }
         self.tx.commit().await.map_err(store_error)?;
+        self.wakes.committed();
         for signal in self.signals {
             signal.emit();
         }
@@ -420,6 +437,7 @@ impl PgPathExecutionTx {
             !matches!(
                 event.event(),
                 RunEvent::StepLeased { .. }
+                    | RunEvent::StepLeaseWithdrawn { .. }
                     | RunEvent::StepStarted { .. }
                     | RunEvent::StepCompleted { .. }
                     | RunEvent::StepFailed { .. }
@@ -612,6 +630,7 @@ impl PgPathExecutionTx {
                 event,
                 RunEvent::StepReleased { .. }
                     | RunEvent::StepRetryDue { .. }
+                    | RunEvent::StepLeaseWithdrawn { .. }
                     | RunEvent::StepRetryRequested { .. }
             ) {
                 hinted.insert(instance.clone());
@@ -1363,6 +1382,11 @@ impl PgPathExecutionTx {
         .execute(&mut *self.tx)
         .await
         .map_err(store_error)?;
+        self.wakes.record(
+            self.snapshot.info.tenant_id,
+            self.snapshot.info.namespace_id,
+            activity.as_str(),
+        );
         Ok(())
     }
 

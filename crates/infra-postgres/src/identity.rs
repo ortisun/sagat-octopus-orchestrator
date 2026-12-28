@@ -6,7 +6,8 @@ use crate::privilege::{self, LeastPrivilegeError};
 use sagat_application::definitions::{Applied, Idempotency};
 use sagat_application::error::{ConflictKind, StoreError};
 use sagat_application::identity::IdentityStore;
-use sagat_domain::audit::{AuditAction, AuditRecord, ResourceType};
+use sagat_application::tenant_boundary::BoundaryAudit;
+use sagat_domain::audit::{AuditAction, AuditRecord, BoundaryDenial, ResourceType};
 use sagat_domain::identity::{
     Environment, Membership, Namespace, NamespaceId, Role, Slug, Subject, Tenant, TenantId,
     Workspace, WorkspaceId,
@@ -20,7 +21,8 @@ use time::OffsetDateTime;
 use tokio::sync::Semaphore;
 use uuid::Uuid;
 
-/// Identical cross-tenant denials from one actor are recorded at most once per this window.
+/// Identical denials from one actor are recorded at most once per this window; it is also the window of the platform's
+/// security audit (`crate::security_audit`).
 pub const DEFAULT_DENIAL_WINDOW: Duration = Duration::from_secs(300);
 
 /// Most denial events being written at the same time; beyond this they are dropped (and logged).
@@ -58,6 +60,7 @@ impl PgIdentityStore {
 
     #[must_use]
     pub fn new(pool: PgPool) -> Self {
+        crate::security_audit::register_probe_counters();
         Self {
             pool,
             denial_window: DEFAULT_DENIAL_WINDOW,
@@ -72,7 +75,7 @@ impl PgIdentityStore {
         self
     }
 
-    /// Waits until every denial write already accepted by this store has finished.
+    /// Waits until every denial write already accepted by this store has finished, the platform's security audit's too.
     pub async fn flush_denial_writes(&self) {
         let permits = Arc::clone(&self.denial_slots)
             .acquire_many_owned(MAX_PENDING_DENIALS as u32)
@@ -81,6 +84,7 @@ impl PgIdentityStore {
             Ok(permits) => drop(permits),
             Err(error) => tracing::error!(%error, "denial-write barrier unexpectedly closed"),
         }
+        crate::security_audit::flush().await;
     }
 
     /// Creates a tenant and its first administrator atomically.
@@ -608,7 +612,7 @@ impl IdentityStore for PgIdentityStore {
                 }
                 Err(error) => {
                     metrics::counter!("audit_denials_total", "outcome" => "failed").increment(1);
-                    tracing::error!(%error, "failed to record a cross-tenant denial");
+                    tracing::error!(%error, "failed to record a denial");
                 }
             }
         });
@@ -648,6 +652,17 @@ impl IdentityStore for PgIdentityStore {
                 ),
             }))
         }
+    }
+}
+
+impl BoundaryAudit for PgIdentityStore {
+    async fn record_boundary_denial(&self, denial: &BoundaryDenial) -> Result<(), StoreError> {
+        // The platform's probe first, so that nothing the tenant's write does can keep it from its own gate.
+        if let Some(probe) = denial.probe() {
+            crate::security_audit::record_probe(&self.pool, probe, self.denial_window);
+        }
+        // The caller's tenant: the same record through the same gate, whatever the check found (feature 009, D60).
+        IdentityStore::record_denial(self, denial.tenant_record()).await
     }
 }
 
@@ -789,6 +804,17 @@ fn classify(error: &sqlx::Error) -> StoreError {
                         what: sagat_domain::quota::QuotaResource::TenantLogBytes.limit_name(),
                     }
                 }
+                // Feature 041 (ADR-0097): a step-log charge past the tenant's limit is the limit's refusal; a charge whose
+                // missing room is held by other open transactions' quota leases clears when they end, so the caller may
+                // retry (a batch answers `RETRY_LATER`). The step-log store counts the two apart by constraint name.
+                "54000" if db.constraint() == Some("tenant_step_log_quota_exceeded") => {
+                    StoreError::QuotaExceeded {
+                        what: sagat_domain::quota::QuotaResource::TenantStepLogBytes.limit_name(),
+                    }
+                }
+                "54000" if db.constraint() == Some("tenant_step_log_quota_held") => {
+                    StoreError::Unavailable { detail }
+                }
                 // unique_violation
                 "23505" => match db.constraint() {
                     Some("tenants_slug_uniq") => StoreError::Conflict(ConflictKind::TenantSlug),
@@ -813,6 +839,11 @@ fn classify(error: &sqlx::Error) -> StoreError {
                     Some("scripts_name_uniq") => StoreError::Conflict(ConflictKind::ScriptName),
                     _ => StoreError::Internal { detail },
                 },
+                // A step-log refill that found no usage row for its tenant raises this class by its own name (design 041,
+                // decision D041-145): a broken server-side state, not a caller's missing reference.
+                "23503" if db.constraint() == Some("step_log_usage_row_missing") => {
+                    StoreError::Internal { detail }
+                }
                 // foreign_key_violation
                 "23503" => StoreError::MissingReference,
                 // Conditions that can clear on their own, so the caller may retry:
@@ -836,5 +867,90 @@ fn classify(error: &sqlx::Error) -> StoreError {
         | Error::PoolClosed
         | Error::WorkerCrashed => StoreError::Unavailable { detail },
         _ => StoreError::Internal { detail },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::borrow::Cow;
+
+    use sagat_application::error::StoreError;
+    use sagat_domain::quota::QuotaResource;
+
+    use super::classify;
+
+    /// A database error with a SQLSTATE and a constraint name, as PostgreSQL raises it from a function.
+    #[derive(Debug)]
+    struct Raised {
+        code: &'static str,
+        constraint: &'static str,
+    }
+
+    impl std::fmt::Display for Raised {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "{} ({})", self.code, self.constraint)
+        }
+    }
+
+    impl std::error::Error for Raised {}
+
+    impl sqlx::error::DatabaseError for Raised {
+        fn message(&self) -> &str {
+            "raised"
+        }
+        fn code(&self) -> Option<Cow<'_, str>> {
+            Some(Cow::Borrowed(self.code))
+        }
+        fn constraint(&self) -> Option<&str> {
+            Some(self.constraint)
+        }
+        fn as_error(&self) -> &(dyn std::error::Error + Send + Sync + 'static) {
+            self
+        }
+        fn as_error_mut(&mut self) -> &mut (dyn std::error::Error + Send + Sync + 'static) {
+            self
+        }
+        fn into_error(self: Box<Self>) -> Box<dyn std::error::Error + Send + Sync + 'static> {
+            self
+        }
+        fn kind(&self) -> sqlx::error::ErrorKind {
+            sqlx::error::ErrorKind::Other
+        }
+    }
+
+    fn raised(code: &'static str, constraint: &'static str) -> sqlx::Error {
+        sqlx::Error::Database(Box::new(Raised { code, constraint }))
+    }
+
+    /// Design 041, task T041-5 (decision D041-142 (7)): the step-log quota's two refusals are typed apart.
+    #[test]
+    fn the_step_log_quota_refusals_are_typed_apart() {
+        assert_eq!(
+            classify(&raised("54000", "tenant_step_log_quota_exceeded")),
+            StoreError::QuotaExceeded {
+                what: QuotaResource::TenantStepLogBytes.limit_name()
+            }
+        );
+        assert!(matches!(
+            classify(&raised("54000", "tenant_step_log_quota_held")),
+            StoreError::Unavailable { .. }
+        ));
+        assert!(matches!(
+            classify(&raised("55P03", "step_log_wait_slots_taken")),
+            StoreError::Unavailable { .. }
+        ));
+        assert!(matches!(
+            classify(&raised("22000", "step_log_usage_underflow")),
+            StoreError::Internal { .. }
+        ));
+        assert!(matches!(
+            classify(&raised("23503", "step_log_usage_row_missing")),
+            StoreError::Internal { .. }
+        ));
+        assert_eq!(
+            classify(&raised("23503", "some_fkey")),
+            StoreError::MissingReference,
+            "another foreign key's violation keeps its class"
+        );
     }
 }

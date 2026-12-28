@@ -13,7 +13,7 @@ workspace = true
 
 [dependencies]
 base64 = "0.23"
-bollard = "0.20"
+bollard = "0.22"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 metrics.workspace = true
 sagat-application.workspace = true

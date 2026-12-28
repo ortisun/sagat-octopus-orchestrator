@@ -1,7 +1,7 @@
 //! Upgrade and rollback compatibility of the workflow primitives against real PostgreSQL
 //! (T014-041, FR-014-016, NFR-014-004, SC-014-005).
 //!
-//! Four boundaries are exercised here; the version/capability matrix in `docs/sdk-compatibility.md`
+//! Four boundaries are exercised here; the version/capability matrix in `docs/reference/sdk-compatibility.md`
 //! names the test behind each cell:
 //!
 //! 1. an active run that predates the primitives keeps running through the migrations and the new
@@ -625,7 +625,7 @@ async fn combinations_the_reader_does_not_enable_are_refused_with_a_typed_reason
 /// A reader of an earlier release. A pre-014 schema has `additionalProperties: false` at the top
 /// level and no node type for the primitives, so it refuses the capability fields as a schema
 /// violation. That was observed by running the build at commit `07d673f` on the nine builder-golden
-/// documents (see `docs/sdk-compatibility.md`); this type reproduces the answer, it is not that build. It is injected where production injects its codec, the definition cache of the store.
+/// documents (see `docs/reference/sdk-compatibility.md`); this type reproduces the answer, it is not that build. It is injected where production injects its codec, the definition cache of the store.
 #[derive(Debug)]
 struct ReaderWithoutPrimitives;
 
@@ -795,11 +795,20 @@ async fn a_reader_without_the_capability_leaves_an_active_structured_run_untouch
 /// answered `Internal`.
 #[tokio::test]
 async fn runs_a_reader_cannot_read_do_not_starve_the_ones_it_can() {
+    reader_skips_newer_definitions(false, 4).await;
+}
+
+#[tokio::test]
+async fn unreadable_runs_ahead_do_not_end_the_poll() {
+    reader_skips_newer_definitions(true, 9).await;
+}
+
+async fn reader_skips_newer_definitions(bound: bool, count: usize) {
     let collector = crate::support::collector::Collector::start().await;
     let (_telemetry_guard, sink, logs) = collector.install_with_logs(1.0);
     let w = world().await;
     let mut unreadable = Vec::new();
-    for n in 0..4 {
+    for n in 0..count {
         // `limits` is a field the rolled-back reader refuses (see `ReaderWithoutPrimitives`).
         let mut doc = document(
             &format!("compat-newer-{n}"),
@@ -844,6 +853,7 @@ async fn runs_a_reader_cannot_read_do_not_starve_the_ones_it_can() {
         SystemEntropy,
         WorkerSettings::default(),
     )
+    .with_poll_bound(if bound { 8 } else { 0 })
     .with_vault(w.keys.cipher());
     let registered = old_workers
         .register(

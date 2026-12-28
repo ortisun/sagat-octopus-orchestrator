@@ -33,7 +33,7 @@ from sagat_octopus_orchestrator.worker import host as host_module
 from sagat_octopus_orchestrator.worker._grpc import GrpcConfig, error_of_status
 
 from .conftest import FAST
-from .fakes import FakeHttpServer, FakeWorkerService, Reply, Scripted, lease, reply, until
+from .fakes import FakeHttpServer, FakeWorkerService, Reply, Scripted, lease, reached, reply, until
 from .test_client import RUN, WORKFLOW, MakeClient, refusal, run_body
 
 PACKAGE = Path(__file__).resolve().parent.parent
@@ -145,7 +145,8 @@ async def test_a_token_provider_that_raises_once_does_not_kill_the_heartbeat(
     host = make_host(token=provider, heartbeat_interval=0.02)
 
     async def slow(_i: Any, _c: Any) -> int:
-        await asyncio.sleep(0.4)
+        # A barrier, not a sleep: the task ends once the provider has failed and five beats have reached the server.
+        await reached(lambda: raised and len(fake.of("Heartbeat")) >= 5)
         return 1
 
     host.register_activity("charge", slow)
@@ -160,12 +161,17 @@ async def test_a_token_provider_that_raises_once_does_not_kill_the_heartbeat(
 
 async def test_a_heartbeat_survives_any_exception_not_only_ours(fake: FakeWorkerService, make_host: MakeHost) -> None:
     host = make_host(heartbeat_interval=0.02)
-    host.register_activity("charge", lambda _i, _c: asyncio.sleep(0.3), blocking=False)
+    broken = {"left": 1}
+
+    async def slow(_i: Any, _c: Any) -> None:
+        # A barrier, not a sleep: the task ends once the beat that raised is behind it and three have reached the server.
+        await reached(lambda: not broken["left"] and len(fake.of("Heartbeat")) >= 3)
+
+    host.register_activity("charge", slow, blocking=False)
     fake.leases = [lease()]
     await host.start()
     assert host._rpc is not None
     real = host._rpc.heartbeat
-    broken = {"left": 1}
 
     async def flaky(*args: Any, **kwargs: Any) -> Any:
         if broken["left"]:
@@ -268,11 +274,13 @@ async def test_a_body_just_under_the_cap_is_read(http: FakeHttpServer, make_clie
 # ------------------------------------------------------------------------------------ 6. max in flight
 
 
-async def test_a_poll_answer_with_more_tasks_than_were_asked_for_runs_no_more_than_the_room_there_is(
+async def test_a_poll_answer_with_more_tasks_than_were_asked_for_runs_no_more_than_the_room_there_is_and_hands_the_rest_back(
     fake: FakeWorkerService, make_host: MakeHost, caplog: pytest.LogCaptureFixture
 ) -> None:
     fake.ignore_max_tasks = True
-    host = make_host(max_inflight=2)
+    # The hand-back is made from protocol 1.8 (decision D006-080).
+    fake.accepted_version = "1.8"
+    host = make_host(protocol_version="1.8", transport="poll", max_inflight=2)
     running = peak = 0
 
     async def charge(_i: Any, ctx: ActivityContext) -> int:
@@ -290,7 +298,10 @@ async def test_a_poll_answer_with_more_tasks_than_were_asked_for_runs_no_more_th
         await until(lambda: len(fake.of("CompleteStep")) + len(fake.of("FailStep")) >= 2, "the first two tasks")
         await asyncio.sleep(0.3)
     assert peak <= 2
-    assert len(fake.of("CompleteStep")) + len(fake.of("FailStep")) == 2, "the other four were left to lapse"
+    handed_back = [call.request for call in fake.of("FailStep") if call.request.error_code == "TASK_NOT_STARTED"]
+    reported = len(fake.of("CompleteStep")) + len(fake.of("FailStep")) - len(handed_back)
+    assert reported == 2, "only the first two ran"
+    assert sorted(request.task_id for request in handed_back) == [f"run-{i}/charge/1" for i in range(2, 6)]
     assert "4" in caplog.text and "SECRET-INPUT" not in caplog.text and "lt" not in caplog.text.split()
 
 

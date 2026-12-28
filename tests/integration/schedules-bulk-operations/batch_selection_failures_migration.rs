@@ -8,7 +8,7 @@
 use sagat_infra_postgres::{MIGRATOR, migrate};
 use uuid::Uuid;
 
-use crate::batch_executor::{create, everything, runs_started, write};
+use crate::batch_executor::{create, everything, write};
 use crate::firing::{Fixture, fixture};
 use crate::migration::undo_to;
 use crate::pending_resets_migration::{CHECK_VIOLATION, code};
@@ -51,7 +51,8 @@ async fn column(f: &Fixture) -> Option<(String, String, Option<String>)> {
 }
 
 async fn make_a_job(f: &Fixture, key: &str) -> Uuid {
-    runs_started(f, 1).await;
+    // Selection starts before any run is matched. A new run would also leave a caller
+    // receipt that prevents rolling back to the migration this test exercises.
     create(f, write(Action::Cancel, everything()), key).await.id
 }
 

@@ -14,8 +14,9 @@ use std::time::Duration;
 use sagat_application::error::StoreError;
 use sagat_application::execution::MAX_RUN_OUTPUT_BYTES;
 use sagat_application::maintenance::{
-    BatchPurged, EndedChild, LeaseLoss, LostLease, MaintenanceStore, OutboxDue, OutboxMessage,
-    OutboxStore, PendingChild, PendingContinuation, RunRef, StepRef, Window,
+    BatchPurged, EndedChild, IdleLeaseReclaim, LeaseLoss, LostLease, MaintenanceStore, OutboxDue,
+    OutboxMessage, OutboxStore, PendingChild, PendingContinuation, RunRef, StepLogPurge,
+    StepLogQuotaCounters, StepRef, Window,
 };
 use sagat_domain::execution::{Fence, InstancePath, RunId};
 use sagat_domain::identity::TenantId;
@@ -25,6 +26,7 @@ use uuid::Uuid;
 
 use crate::execution::PgRunStore;
 use crate::identity::{col, corrupt, store_error, store_error_without_text};
+use crate::pool::BeginSafely;
 
 fn micros(duration: Duration) -> i64 {
     i64::try_from(duration.as_micros()).unwrap_or(i64::MAX)
@@ -683,14 +685,18 @@ impl MaintenanceStore for PgRunStore {
     }
 
     async fn purge_idempotency(&self, older_than: Duration) -> Result<u64, StoreError> {
-        sqlx::query(
+        let mut tx = self.pool().begin_safely().await.map_err(store_error)?;
+        crate::definitions::caller_receipts_active(&mut tx).await?;
+        let deleted = sqlx::query(
             "DELETE FROM command_dedupe WHERE created_at < now() - $1 * interval '1 microsecond'",
         )
         .bind(micros(older_than))
-        .execute(self.pool())
+        .execute(&mut *tx)
         .await
         .map(|r| r.rows_affected())
-        .map_err(store_error)
+        .map_err(store_error)?;
+        tx.commit().await.map_err(store_error)?;
+        Ok(deleted)
     }
 
     async fn purge_outbox(&self, older_than: Duration, limit: u32) -> Result<u64, StoreError> {
@@ -752,6 +758,34 @@ impl MaintenanceStore for PgRunStore {
             jobs: u64::try_from(removed_jobs).unwrap_or(0),
             items: u64::try_from(removed_items).unwrap_or(0),
         })
+    }
+
+    async fn mark_expired_step_log_streams(&self, limit: u32) -> Result<u64, StoreError> {
+        crate::step_logs::mark_expired_streams(self.pool(), limit).await
+    }
+
+    async fn purge_step_log_lines(
+        &self,
+        after: Option<TenantId>,
+        until: Option<TenantId>,
+        limit: u32,
+    ) -> Result<StepLogPurge, StoreError> {
+        crate::step_logs::purge_lines(self.pool(), after, until, limit).await
+    }
+
+    async fn step_log_purge_backlog(&self) -> Result<u64, StoreError> {
+        crate::step_logs::purge_backlog(self.pool()).await
+    }
+
+    async fn reclaim_idle_step_log_leases(
+        &self,
+        max_tenants: u32,
+    ) -> Result<IdleLeaseReclaim, StoreError> {
+        crate::step_logs::reclaim_idle_leases(self.pool(), max_tenants).await
+    }
+
+    async fn step_log_quota_counters(&self) -> Result<StepLogQuotaCounters, StoreError> {
+        crate::step_logs::quota_counters(self.pool()).await
     }
 
     async fn purge_sessions(&self) -> Result<u64, StoreError> {

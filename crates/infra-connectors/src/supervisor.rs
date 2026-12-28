@@ -275,8 +275,14 @@ where
                 };
                 crate::sqs::run(Arc::clone(ingest), client, credentials, quit).await
             }
-            kind => {
-                // A library opens its own sockets: the policy is applied before it does.
+            // The consumer resolves its servers through the guard and dials only what it checked.
+            ConnectorKind::Nats => {
+                crate::nats::run(Arc::clone(ingest), &self.guard, credentials, quit).await
+            }
+            ConnectorKind::Kafka => {
+                // The bootstrap servers are judged here, so a policy that refuses them says so at
+                // once; every connection the library opens afterwards, to the brokers the cluster
+                // advertises as well, goes through the relay, which judges it again (ADR-0157).
                 if !self
                     .guard
                     .permits(
@@ -290,21 +296,15 @@ where
                         "the egress policy of the namespace does not allow a broker of the connector",
                     );
                 }
-                match kind {
-                    ConnectorKind::Nats => {
-                        crate::nats::run(Arc::clone(ingest), credentials, quit).await
-                    }
-                    _ => {
-                        crate::kafka::run(
-                            Arc::clone(ingest),
-                            Arc::clone(&self.runtime),
-                            credentials,
-                            self.holder.clone(),
-                            quit,
-                        )
-                        .await
-                    }
-                }
+                crate::kafka::run(
+                    Arc::clone(ingest),
+                    Arc::clone(&self.runtime),
+                    &self.guard,
+                    credentials,
+                    self.holder.clone(),
+                    quit,
+                )
+                .await
             }
         }
     }

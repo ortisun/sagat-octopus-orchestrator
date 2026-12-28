@@ -14,6 +14,7 @@ import dev.sagatoctopusorchestrator.sdk.ApprovalDecisionOptions;
 import dev.sagatoctopusorchestrator.sdk.ApprovalDecisionReceipt;
 import dev.sagatoctopusorchestrator.sdk.ApprovalListItem;
 import dev.sagatoctopusorchestrator.sdk.ApprovalListOptions;
+import dev.sagatoctopusorchestrator.sdk.ApprovalScope;
 import dev.sagatoctopusorchestrator.sdk.ApprovalPage;
 import dev.sagatoctopusorchestrator.sdk.ClientConfig;
 import dev.sagatoctopusorchestrator.sdk.ChainQueryOptions;
@@ -555,6 +556,27 @@ public final class Runner {
         ObjectNode canonical = F.objectNode();
         scenario.path("workflows").properties().forEach(e -> {
             WorkflowBuilder builder = builderOf(e.getValue());
+            JsonNode edit = e.getValue().path("repinScript");
+            JsonNode activity = e.getValue().path("editActivity");
+            if (edit.isObject() || activity.isObject()) {
+                ObjectNode edited = builder.build();
+                if (activity.isObject()) {
+                    String id = activity.path("stepId").textValue();
+                    String next = activity.path("expectedNext").textValue();
+                    String via = activity.path("via").textValue();
+                    edited = WorkflowBuilder.replaceActivity(edited, id, activity.path("expectedActivity").textValue(),
+                            activity.path("replacementActivity").textValue());
+                    edited = WorkflowBuilder.reconnectStep(edited, id, next, via);
+                    edited = WorkflowBuilder.reconnectStep(edited, id, via, next);
+                }
+                if (edit.isObject()) {
+                    edited = WorkflowBuilder.repinScript(edited, edit.path("stepId").textValue(),
+                            edit.path("expectedDigest").textValue(), edit.path("replacementDigest").textValue());
+                }
+                workflows.set(e.getKey(), edited);
+                canonical.put(e.getKey(), Json.canonical(edited));
+                return;
+            }
             workflows.set(e.getKey(), builder.build());
             // The canonical text is part of the contract (SPEC section 7): the same bytes in every language.
             canonical.put(e.getKey(), builder.toJson());
@@ -1111,6 +1133,16 @@ public final class Runner {
                 OperateOptions options = OperateOptions.create();
                 if (step.has("stepId")) {
                     options.stepId(step.get("stepId").asText());
+                }
+                if (step.has("expectedRunVersion")) {
+                    options.expectedRunVersion(step.get("expectedRunVersion").asLong());
+                }
+                if (step.has("instancePath")) {
+                    List<ApprovalScope> path = new ArrayList<>();
+                    for (JsonNode segment : step.get("instancePath")) {
+                        path.add(new ApprovalScope(segment.get("scopeNodeId").asText(), segment.get("iterationIndex").asInt()));
+                    }
+                    options.instancePath(path);
                 }
                 if (step.has("outcome")) {
                     options.outcome(OperateOptions.Outcome.valueOf(step.get("outcome").asText()));

@@ -1,4 +1,4 @@
-//! Validation against the published JSON Schema (`specs/001-platform-foundation/contracts`).
+//! Validation against the published JSON Schema (`contracts`).
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -7,8 +7,7 @@ use jsonschema::Validator;
 use sagat_application::definitions::IrIssue;
 use serde_json::{Value, json};
 
-const SCHEMA: &str =
-    include_str!("../../../specs/001-platform-foundation/contracts/workflow.schema.json");
+const SCHEMA: &str = include_str!("../../../contracts/workflow.schema.json");
 
 /// Most issues reported at once; a document with thousands of problems gets the first few.
 const MAX_ISSUES: usize = 20;
@@ -272,8 +271,22 @@ pub(crate) fn issues(document: &Value, mode: Mode) -> Vec<IrIssue> {
     let mut found = Vec::new();
     for error in validator.iter_errors(document).take(MAX_ISSUES) {
         let path = error.instance_path().to_string();
-        let failed_one_of = format!("{:?}", error.kind()).starts_with("OneOf");
-        if failed_one_of
+        // Only this array's contains constraint checks the number of returns.
+        if matches!(
+            error.kind().keyword(),
+            "contains" | "minContains" | "maxContains"
+        ) && let Some(body) = path.strip_suffix("/nodes")
+            && body
+                .strip_prefix("/bodies/")
+                .is_some_and(|name| !name.contains('/'))
+        {
+            found.push(IrIssue {
+                path: body.to_owned(),
+                message: "a body needs exactly one return".into(),
+            });
+            continue;
+        }
+        if error.kind().keyword() == "oneOf"
             && let Some(expected) = node_types(&path, mode)
             && let Some(node) = document.pointer(&path)
         {
@@ -310,7 +323,7 @@ mod embedded_contract_tests {
     fn embedded_workflow_schema_matches_the_canonical_contract_bytes() {
         let canonical = std::fs::read(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../specs/001-platform-foundation/contracts/workflow.schema.json"),
+                .join("../../contracts/workflow.schema.json"),
         )
         .expect("canonical workflow schema");
         assert_eq!(super::SCHEMA.as_bytes(), canonical);

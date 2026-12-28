@@ -355,6 +355,238 @@ export const CATALOG: readonly CatalogEntry[] = [
     "remediation": "Whether the write happened is unknown: do not repeat it blindly; check the destination and resolve the step."
   },
   {
+    "code": "AI_BUDGET_EXHAUSTED",
+    "origin": "worker",
+    "http": [],
+    "grpc": "RESOURCE_EXHAUSTED",
+    "retryable": false,
+    "remediation": "Check turn, token and cost limits before starting another run."
+  },
+  {
+    "code": "AI_DEADLINE_EXCEEDED",
+    "origin": "worker",
+    "http": [],
+    "grpc": "DEADLINE_EXCEEDED",
+    "retryable": false,
+    "remediation": "Check the agent deadline and the time spent waiting for approvals."
+  },
+  {
+    "code": "AI_OUTPUT_INVALID",
+    "origin": "worker",
+    "http": [],
+    "grpc": "INVALID_ARGUMENT",
+    "retryable": false,
+    "remediation": "Check the output schema and the permitted repair turns."
+  },
+  {
+    "code": "AI_OUTPUT_TRUNCATED",
+    "origin": "worker",
+    "http": [],
+    "grpc": "RESOURCE_EXHAUSTED",
+    "retryable": false,
+    "remediation": "Shorten the requested answer or increase its output allowance."
+  },
+  {
+    "code": "AI_MODEL_REFUSED",
+    "origin": "worker",
+    "http": [],
+    "grpc": "FAILED_PRECONDITION",
+    "retryable": false,
+    "remediation": "Review the refusal and the model policy before revising the request."
+  },
+  {
+    "code": "AI_TOOL_DENIED",
+    "origin": "worker",
+    "http": [],
+    "grpc": "PERMISSION_DENIED",
+    "retryable": false,
+    "remediation": "Check the approval decision and expiry before requesting a new action."
+  },
+  {
+    "code": "CLASSIFICATION_LOOSENED",
+    "origin": "worker",
+    "http": [],
+    "grpc": "FAILED_PRECONDITION",
+    "retryable": false,
+    "remediation": "Preserve the highest classification inherited from the source fields."
+  },
+  {
+    "code": "UNATTENDED_WRITE_TOOL",
+    "origin": "worker",
+    "http": [],
+    "grpc": "FAILED_PRECONDITION",
+    "retryable": false,
+    "remediation": "Require human approval for every reachable write tool before exposing the workflow."
+  },
+  {
+    "code": "AI_REQUEST_INVALID",
+    "origin": "worker",
+    "http": [],
+    "grpc": "INVALID_ARGUMENT",
+    "retryable": false,
+    "remediation": "Check the pinned model options and request shape."
+  },
+  {
+    "code": "AI_CONTEXT_TOO_LARGE",
+    "origin": "worker",
+    "http": [],
+    "grpc": "RESOURCE_EXHAUSTED",
+    "retryable": false,
+    "remediation": "Reduce the prompt, transcript and tool descriptions to fit the context window."
+  },
+  {
+    "code": "AI_PROVIDER_AUTH",
+    "origin": "worker",
+    "http": [],
+    "grpc": "UNAUTHENTICATED",
+    "retryable": false,
+    "remediation": "Check the declared provider credential and its current permissions."
+  },
+  {
+    "code": "AI_PROVIDER_REJECTED",
+    "origin": "worker",
+    "http": [],
+    "grpc": "FAILED_PRECONDITION",
+    "retryable": false,
+    "remediation": "Check billing and provider spending limits before another request."
+  },
+  {
+    "code": "AI_RATE_LIMITED",
+    "origin": "worker",
+    "http": [],
+    "grpc": "RESOURCE_EXHAUSTED",
+    "retryable": true,
+    "remediation": "Wait for the provider retry interval and check its request quota."
+  },
+  {
+    "code": "AI_PROVIDER_UNAVAILABLE",
+    "origin": "worker",
+    "http": [],
+    "grpc": "UNAVAILABLE",
+    "retryable": true,
+    "remediation": "Retry under the bounded model policy when the provider is reachable."
+  },
+  {
+    "code": "AI_RESPONSE_INCOMPLETE",
+    "origin": "worker",
+    "http": [],
+    "grpc": "UNAVAILABLE",
+    "retryable": true,
+    "remediation": "Check the remaining budget before retrying a potentially billed model request."
+  },
+  {
+    "code": "AI_CREDENTIAL_UNAVAILABLE",
+    "origin": "worker",
+    "http": [],
+    "grpc": "UNAVAILABLE",
+    "retryable": true,
+    "remediation": "Restore the secret service and retry within the attempt budget."
+  },
+  {
+    "code": "AI_DESTINATION_DENIED",
+    "origin": "worker",
+    "http": [],
+    "grpc": "PERMISSION_DENIED",
+    "retryable": false,
+    "remediation": "Check the destination policy and configure a direct endpoint without redirects."
+  },
+  {
+    "code": "AI_CAPABILITY_UNAVAILABLE",
+    "origin": "worker",
+    "http": [],
+    "grpc": "FAILED_PRECONDITION",
+    "retryable": false,
+    "remediation": "Check provider or server status and any required disclosure grant."
+  },
+  {
+    "code": "AI_RESPONSE_LIMIT",
+    "origin": "worker",
+    "http": [],
+    "grpc": "RESOURCE_EXHAUSTED",
+    "retryable": false,
+    "remediation": "Reduce the requested response size or number of streamed events."
+  },
+  {
+    "code": "AI_TOOL_CHANGED",
+    "origin": "worker",
+    "http": [],
+    "grpc": "FAILED_PRECONDITION",
+    "retryable": false,
+    "remediation": "Review the new tool snapshot and republish the workflow with the approved revision."
+  },
+  {
+    "code": "AI_MCP_AUTH",
+    "origin": "worker",
+    "http": [],
+    "grpc": "UNAUTHENTICATED",
+    "retryable": false,
+    "remediation": "Check the MCP server credential, its audience and its scope."
+  },
+  {
+    "code": "AI_MCP_PROTOCOL_ERROR",
+    "origin": "worker",
+    "http": [],
+    "grpc": "FAILED_PRECONDITION",
+    "retryable": false,
+    "remediation": "Check the negotiated revision, method and input. Retry only when the server classifies the failure as transient."
+  },
+  {
+    "code": "AI_MCP_UNAVAILABLE",
+    "origin": "worker",
+    "http": [],
+    "grpc": "UNAVAILABLE",
+    "retryable": true,
+    "remediation": "Retry under the tool policy after connectivity is restored."
+  },
+  {
+    "code": "MCP_UNSUPPORTED_RESULT",
+    "origin": "worker",
+    "http": [],
+    "grpc": "FAILED_PRECONDITION",
+    "retryable": false,
+    "remediation": "Select a tool that returns a final text or structured response."
+  },
+  {
+    "code": "SECRET_IN_OUTPUT",
+    "origin": "worker",
+    "http": [],
+    "grpc": "PERMISSION_DENIED",
+    "retryable": false,
+    "remediation": "Remove secret material from the result and review the affected credential."
+  },
+  {
+    "code": "CHILD_INPUT_INVALID",
+    "origin": "worker",
+    "http": [],
+    "grpc": "INVALID_ARGUMENT",
+    "retryable": false,
+    "remediation": "Correct the child input mapping to satisfy the pinned schema."
+  },
+  {
+    "code": "RUN_INPUT_SCHEMA_UNUSABLE",
+    "origin": "worker",
+    "http": [],
+    "grpc": "FAILED_PRECONDITION",
+    "retryable": false,
+    "remediation": "Publish a compatible input schema before submitting another request."
+  },
+  {
+    "code": "RUN_DATA_LIMIT",
+    "origin": "worker",
+    "http": [],
+    "grpc": "RESOURCE_EXHAUSTED",
+    "retryable": false,
+    "remediation": "Reduce retained data or shorten the transcript."
+  },
+  {
+    "code": "WORKER_ERROR",
+    "origin": "worker",
+    "http": [],
+    "grpc": "UNKNOWN",
+    "retryable": false,
+    "remediation": "Check the attempt and its recorded retry decision before taking further action."
+  },
+  {
     "code": "TRANSPORT",
     "origin": "sdk",
     "http": [],

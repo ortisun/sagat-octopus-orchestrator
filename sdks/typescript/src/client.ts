@@ -711,10 +711,21 @@ export class SagatClient {
     runId: string,
     action: 'PAUSE' | 'RESUME' | 'CANCEL' | 'RETRY_STEP' | 'RETRY_COMPENSATION' | 'SKIP_COMPENSATION' | 'RESOLVE_STEP' | 'RERUN_AS_NEW',
     reason: string,
-    options: CallOptions & { stepId?: string; outcome?: 'SUCCEEDED' | 'FAILED'; errorCode?: string; expectedRunVersion?: number } = {},
+    options: CallOptions & { stepId?: string; instancePath?: readonly ApprovalScope[]; outcome?: 'SUCCEEDED' | 'FAILED'; errorCode?: string; expectedRunVersion?: number } = {},
   ): Promise<OperationResult> {
     const body: Record<string, unknown> = { action, reason };
     if (options.stepId !== undefined) body['stepId'] = options.stepId;
+    if (options.instancePath !== undefined) {
+      const path = options.instancePath;
+      if (!['RETRY_STEP', 'RETRY_COMPENSATION', 'SKIP_COMPENSATION', 'RESOLVE_STEP'].includes(action)
+        || !Array.isArray(path) || path.length > 8) throw invalid('invalid step instance path');
+      body['instancePath'] = Array.from(path, segment => {
+        if (!segment || typeof segment.scopeNodeId !== 'string' || !segment.scopeNodeId
+          || [...segment.scopeNodeId].length > 64 || !Number.isInteger(segment.iterationIndex)
+          || segment.iterationIndex < 0 || segment.iterationIndex > 9999) throw invalid('invalid step instance path');
+        return { scopeNodeId: segment.scopeNodeId, iterationIndex: segment.iterationIndex };
+      });
+    }
     if (options.outcome !== undefined) body['outcome'] = options.outcome;
     if (options.errorCode !== undefined) body['errorCode'] = options.errorCode;
     if (options.expectedRunVersion !== undefined) body['expectedRunVersion'] = options.expectedRunVersion;

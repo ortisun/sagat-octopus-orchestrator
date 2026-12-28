@@ -120,6 +120,7 @@ impl WorkerService for Fake {
             worker_id: uuid::Uuid::from_u128(6 + nth).to_string(),
             session_token: "session-token".into(),
             accepted_protocol_version: "1.6".into(),
+            step_logs: None,
         }))
     }
 
@@ -139,6 +140,26 @@ impl WorkerService for Fake {
             tasks,
             ..Default::default()
         }))
+    }
+
+    async fn append_step_logs(
+        &self,
+        _: Request<pb::AppendStepLogsRequest>,
+    ) -> Result<Response<pb::AppendStepLogsResponse>, Status> {
+        Err(Status::unimplemented("AppendStepLogs"))
+    }
+    async fn resolve_model_call(
+        &self,
+        _: Request<pb::ResolveSecretsRequest>,
+    ) -> Result<Response<pb::ResolvedModelCall>, Status> {
+        Err(Status::unimplemented("agent resolution is not enabled"))
+    }
+
+    async fn resolve_mcp_call(
+        &self,
+        _: Request<pb::ResolveSecretsRequest>,
+    ) -> Result<Response<pb::ResolvedMcpCall>, Status> {
+        Err(Status::unimplemented("agent resolution is not enabled"))
     }
 
     async fn resolve_database(

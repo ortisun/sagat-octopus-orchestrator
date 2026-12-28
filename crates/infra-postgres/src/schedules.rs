@@ -664,6 +664,26 @@ fn record_from(row: &PgRow) -> Result<ScheduleRecord, StoreError> {
     })
 }
 
+/// Capture the response while this writer still holds the schedule lock.
+/// Another writer can move the head as soon as the transaction commits.
+async fn commit_schedule_change(
+    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    tenant: TenantId,
+    id: ScheduleId,
+    audit: &AuditRecord,
+) -> Result<Option<ScheduleRecord>, StoreError> {
+    insert_audit(&mut tx, audit).await?;
+    let row = sqlx::query(select_schedules!("WHERE s.tenant_id = $1 AND s.id = $2"))
+        .bind(tenant.as_uuid())
+        .bind(id.as_uuid())
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(store_error)?;
+    let record = record_from(&row)?;
+    tx.commit().await.map_err(store_error)?;
+    Ok(Some(record))
+}
+
 impl QuotaLookup for PgScheduleStore {
     async fn effective_limit(
         &self,
@@ -928,9 +948,11 @@ impl ScheduleStore for PgScheduleStore {
         let mut tx = self.pool.begin_safely().await.map_err(store_error)?;
         // the fence first (a rename claims a name of the namespace), then the row
         lock_schedules(&mut tx, r.tenant_id, r.namespace_id).await?;
-        let head: Option<(i32, String)> = sqlx::query_as(
-            "SELECT head_revision, state FROM schedules \
-             WHERE tenant_id = $1 AND namespace_id = $2 AND id = $3 FOR UPDATE",
+        let head: Option<(i32, String, Option<Vec<u8>>)> = sqlx::query_as(
+            "SELECT s.head_revision, s.state, r.input_digest FROM schedules s \
+             JOIN schedule_revisions r ON r.tenant_id = s.tenant_id AND r.schedule_id = s.id \
+             AND r.revision = s.head_revision \
+             WHERE s.tenant_id = $1 AND s.namespace_id = $2 AND s.id = $3 FOR UPDATE OF s",
         )
         .bind(r.tenant_id.as_uuid())
         .bind(r.namespace_id.as_uuid())
@@ -938,7 +960,7 @@ impl ScheduleStore for PgScheduleStore {
         .fetch_optional(&mut *tx)
         .await
         .map_err(store_error)?;
-        let Some((head_revision, state)) = head else {
+        let Some((head_revision, state, stored_digest)) = head else {
             return Ok(None);
         };
         if state == ScheduleState::Deleted.as_str() {
@@ -949,6 +971,13 @@ impl ScheduleStore for PgScheduleStore {
             return Err(StoreError::RevisionConflict {
                 current: u64::from(current),
             });
+        }
+        if revise.input.is_none()
+            && stored_digest.as_deref() != r.input_digest.as_ref().map(<[u8; 32]>::as_slice)
+        {
+            return Err(StoreError::StateConflict(
+                "retaining input requires the same payload as the current schedule revision",
+            ));
         }
         let taken: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM schedules WHERE tenant_id = $1 AND namespace_id = $2 \
@@ -1013,9 +1042,7 @@ impl ScheduleStore for PgScheduleStore {
         .execute(&mut *tx)
         .await
         .map_err(store_error)?;
-        insert_audit(&mut tx, audit).await?;
-        tx.commit().await.map_err(store_error)?;
-        self.schedule(r.tenant_id, r.id).await
+        commit_schedule_change(tx, r.tenant_id, r.id, audit).await
     }
 
     async fn set_schedule_state(
@@ -1062,9 +1089,7 @@ impl ScheduleStore for PgScheduleStore {
         .execute(&mut *tx)
         .await
         .map_err(store_error)?;
-        insert_audit(&mut tx, audit).await?;
-        tx.commit().await.map_err(store_error)?;
-        self.schedule(change.tenant_id, change.id).await
+        commit_schedule_change(tx, change.tenant_id, change.id, audit).await
     }
 
     async fn trigger_control_open(&self) -> Result<bool, StoreError> {
@@ -1639,13 +1664,16 @@ impl ScheduleStore for PgScheduleStore {
             )
             .await?;
         }
-        let mut counters: Value =
-            sqlx::query_scalar("SELECT counters FROM schedules WHERE tenant_id = $1 AND id = $2")
-                .bind(decision.tenant_id.as_uuid())
-                .bind(decision.schedule.as_uuid())
-                .fetch_one(&mut *tx)
-                .await
-                .map_err(store_error)?;
+        // Use the same clock as record_start. A slow service clock could otherwise
+        // put a later skip before the run that caused it in the decision timeline.
+        let (mut counters, decided_at): (Value, OffsetDateTime) = sqlx::query_as(
+            "SELECT counters, clock_timestamp() FROM schedules WHERE tenant_id = $1 AND id = $2",
+        )
+        .bind(decision.tenant_id.as_uuid())
+        .bind(decision.schedule.as_uuid())
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(store_error)?;
         let mut waiting: i32 = 0;
         // the actions of the decision are the backfill step's when it has one; what rides along is the schedule's own
         let by_backfill = decision.backfill.as_ref().map(|progress| progress.id);
@@ -1666,7 +1694,7 @@ impl ScheduleStore for PgScheduleStore {
                 decision.tenant_id,
                 decision.schedule,
                 action,
-                decision.at,
+                decided_at,
             )
             .await?;
             if settled {
@@ -1678,7 +1706,7 @@ impl ScheduleStore for PgScheduleStore {
                     decision.schedule,
                     action,
                     made,
-                    decision.at,
+                    decided_at,
                 )
                 .await?;
             }

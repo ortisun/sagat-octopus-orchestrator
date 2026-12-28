@@ -1,4 +1,5 @@
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useScriptList } from './queries';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useCan } from '../../app/context';
@@ -37,7 +38,7 @@ export function ScriptsPage() {
       ) : context.state === 'none' ? (
         <Banner tone="info">There is no namespace to hold scripts yet.</Banner>
       ) : (
-        <ScriptList api={context.api} namespace={context.namespace} />
+        <ScriptList key={context.api.namespaceId} api={context.api} namespace={context.namespace} />
       )}
     </section>
   );
@@ -49,14 +50,8 @@ function ScriptList({ api, namespace }: { api: ScriptsApi; namespace: string }) 
   const announce = useAnnounce();
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<ScriptSummary | undefined>(undefined);
-  const key = ['scripts', api.namespaceId, 'list'];
-  const list = useInfiniteQuery({
-    queryKey: key,
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam, signal }) => api.list({ ...(pageParam === undefined ? {} : { after: pageParam }), limit: PAGE }, signal),
-    getNextPageParam: (last) => (last.items.length >= PAGE ? last.items[last.items.length - 1]?.name : undefined),
-  });
-  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const { query: list, items, denied } = useScriptList(api, PAGE);
+  if (denied) return <ErrorState error={list.error} what="Reading the scripts" />;
 
   return (
     <>

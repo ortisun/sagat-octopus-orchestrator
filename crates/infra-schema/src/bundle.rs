@@ -382,8 +382,7 @@ fn unique_json(bytes: &[u8]) -> bool {
     UniqueJson.deserialize(&mut deserializer).is_ok() && deserializer.end().is_ok()
 }
 
-/// The files of a bundle, if it is one for `language`: version 1, at most [`MAX_FILES`] files, each
-/// with a plain name (letters, digits, `.`, `_`, `-`; up to 64; not starting with a dot).
+/// The UTF-8 files of a checked bundle for `language`.
 #[must_use]
 pub fn files(bytes: &[u8], language: Language) -> Option<Vec<(String, String)>> {
     decoded_files(bytes, language)?
@@ -396,7 +395,7 @@ pub fn files(bytes: &[u8], language: Language) -> Option<Vec<(String, String)>> 
         .collect()
 }
 
-/// The checked, decoded files of either a v1 text bundle or a v2 C# binary bundle.
+/// The checked, decoded files of a v1 text, v2 managed or v3 targeted bundle.
 #[must_use]
 pub fn decoded_files(bytes: &[u8], language: Language) -> Option<Vec<BundleFile>> {
     if bytes.len() > MAX_BUNDLE_BYTES {
@@ -415,15 +414,31 @@ pub fn decoded_files(bytes: &[u8], language: Language) -> Option<Vec<BundleFile>
         return None;
     }
     let decoded: Vec<BundleFile> = match version {
-        1 if matches!(language, Language::TypeScript | Language::Python) => files
-            .iter()
-            .map(|(name, content)| {
-                (plain_name(name) && content.is_string()).then(|| BundleFile {
-                    name: name.clone(),
-                    bytes: content.as_str().unwrap_or_default().as_bytes().to_vec(),
+        1 if matches!(
+            language,
+            Language::TypeScript | Language::Python | Language::Bash | Language::PowerShell
+        ) =>
+        {
+            let mandatory_entry = match language {
+                Language::Bash => Some("main.sh"),
+                Language::PowerShell => Some("main.ps1"),
+                _ => None,
+            };
+            if mandatory_entry
+                .is_some_and(|entry| value.get("entry").and_then(Value::as_str) != Some(entry))
+            {
+                return None;
+            }
+            files
+                .iter()
+                .map(|(name, content)| {
+                    (plain_name(name) && content.is_string()).then(|| BundleFile {
+                        name: name.clone(),
+                        bytes: content.as_str().unwrap_or_default().as_bytes().to_vec(),
+                    })
                 })
-            })
-            .collect(),
+                .collect()
+        }
         2 if language == Language::CSharp => {
             const KEYS: [&str; 8] = [
                 "v",
@@ -468,7 +483,7 @@ pub fn decoded_files(bytes: &[u8], language: Language) -> Option<Vec<BundleFile>
                 })
                 .collect()
         }
-        3 if matches!(language, Language::Go | Language::Java) => {
+        3 if matches!(language, Language::Go | Language::Java | Language::Rust) => {
             const KEYS: [&str; 10] = [
                 "v",
                 "language",
@@ -490,7 +505,9 @@ pub fn decoded_files(bytes: &[u8], language: Language) -> Option<Vec<BundleFile>
             }
             let carried_target = value.get("target")?.as_str()?;
             let (entry, encoding) = match language {
-                Language::Go if matches!(carried_target, "linux-amd64" | "linux-arm64") => {
+                Language::Go | Language::Rust
+                    if matches!(carried_target, "linux-amd64" | "linux-arm64") =>
+                {
                     ("script.elf", "base64+gzip")
                 }
                 Language::Java => ("Script.class", "base64"),
@@ -499,7 +516,7 @@ pub fn decoded_files(bytes: &[u8], language: Language) -> Option<Vec<BundleFile>
             if language == Language::Java && carried_target != "jvm-17"
                 || value.get("entry")?.as_str()? != entry
                 || value.get("encoding")?.as_str()? != encoding
-                || language == Language::Go && files.len() != 1
+                || matches!(language, Language::Go | Language::Rust) && files.len() != 1
             {
                 return None;
             }
@@ -522,7 +539,7 @@ pub fn decoded_files(bytes: &[u8], language: Language) -> Option<Vec<BundleFile>
                         return None;
                     }
                     let valid = match language {
-                        Language::Go => {
+                        Language::Go | Language::Rust => {
                             name == "script.elf"
                                 && canonical_gzip(&decoded)
                                     .is_some_and(|elf| static_elf(&elf, carried_target))
@@ -804,6 +821,39 @@ mod tests {
     }
 
     #[test]
+    fn rust_reuses_the_v3_native_bundle_and_static_elf_rules() {
+        let policy = Policy::default();
+        let elf = fake_amd64_elf();
+        let bytes = serde_json::to_vec(&json!({
+            "v": 3, "language": "rust", "target": "linux-amd64",
+            "abi": "sagat-inline-v1", "policy": policy.canonical(),
+            "inputSchema": null, "outputSchema": null,
+            "entry": "script.elf", "encoding": "base64+gzip",
+            "files": {"script.elf": STANDARD.encode(gzip(&elf))}
+        }))
+        .expect("rust bundle");
+        let expected = Expected {
+            language: Language::Rust,
+            policy: &policy,
+            input_schema: None,
+            output_schema: None,
+        };
+        assert_eq!(Bundles.check(&bytes, &expected), Ok(()));
+        assert_eq!(
+            canonical_gzip(&decoded_files(&bytes, Language::Rust).expect("rust")[0].bytes),
+            Some(elf)
+        );
+
+        let mut dynamic = fake_amd64_elf();
+        dynamic[16..18].copy_from_slice(&3u16.to_le_bytes());
+        let dynamic = String::from_utf8(bytes).expect("json").replace(
+            &STANDARD.encode(gzip(&fake_amd64_elf())),
+            &STANDARD.encode(gzip(&dynamic)),
+        );
+        assert!(decoded_files(dynamic.as_bytes(), Language::Rust).is_none());
+    }
+
+    #[test]
     fn malformed_ambiguous_or_unsafe_go_bundles_are_refused() {
         let policy = Policy::default();
         let compressed = gzip(&fake_amd64_elf());
@@ -1020,11 +1070,13 @@ mod tests {
     }
 
     #[test]
-    fn v1_text_bundles_remain_valid_for_typescript_and_python_only() {
+    fn v1_text_bundles_accept_the_existing_and_new_interpreted_languages() {
         let policy = Policy::default();
         for (language, entry) in [
             (Language::TypeScript, "main.mjs"),
             (Language::Python, "main.py"),
+            (Language::Bash, "main.sh"),
+            (Language::PowerShell, "main.ps1"),
         ] {
             let bytes = serde_json::to_vec(&json!({
                 "v": 1, "language": language.as_str(), "policy": policy.canonical(),
@@ -1047,6 +1099,37 @@ mod tests {
                 .check(&csharp_v1, &csharp_expected(&policy))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn bash_and_powershell_refuse_any_entry_other_than_their_mandatory_main_file() {
+        let policy = Policy::default();
+        for (language, wrong_entry) in [
+            (Language::Bash, "other.sh"),
+            (Language::PowerShell, "other.ps1"),
+        ] {
+            let bytes = serde_json::to_vec(&json!({
+                "v": 1, "language": language.as_str(), "policy": policy.canonical(),
+                "inputSchema": null, "outputSchema": null, "entry": wrong_entry,
+                "files": {wrong_entry: "source"}
+            }))
+            .expect("json");
+            let expected = Expected {
+                language,
+                policy: &policy,
+                input_schema: None,
+                output_schema: None,
+            };
+
+            assert!(
+                Bundles.check(&bytes, &expected).is_err(),
+                "{language} before signing"
+            );
+            assert!(
+                decoded_files(&bytes, language).is_none(),
+                "{language} at runner load"
+            );
+        }
     }
 
     #[test]

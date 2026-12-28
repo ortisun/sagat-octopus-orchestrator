@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../../ui/ValidationMessage';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -168,9 +169,7 @@ function CancelForm({ id, namespaceId, onCancelled, onClose }: { id: string; nam
         <textarea rows={3} autoComplete="off" value={reason} disabled={sending} onChange={(event) => setReason(event.target.value)} />
       </Field>
       {problem ? (
-        <p role="alert" className="error">
-          {problem}
-        </p>
+        <ValidationMessage>{problem}</ValidationMessage>
       ) : null}
       {error ? <ErrorState error={error} what="Cancelling the job" /> : null}
       <div className="toolbar">

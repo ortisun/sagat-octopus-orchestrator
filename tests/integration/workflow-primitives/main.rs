@@ -6,6 +6,24 @@
 #[path = "../../support/mod.rs"]
 mod support;
 
+/// A rollback test for an older schema needs the start receipts that schema understood.
+/// Only this fixture's unscoped start rows are converted. Keep the address, key, hash and run.
+async fn legacy_starts(db: &support::TestDb) {
+    let changed = sqlx::query(
+        "UPDATE command_dedupe SET receipt_actor = NULL \
+         WHERE scope ~ '^run[.]start:[0-9a-f-]{36}$' AND receipt_actor IS NOT NULL",
+    )
+    .execute(&db.pool)
+    .await
+    .expect("model a start before caller receipts");
+    assert!(
+        changed.rows_affected() > 0,
+        "expected a start in the fixture"
+    );
+}
+
+mod wake;
+
 mod api_reopen;
 mod approval_combinations;
 mod approval_progress;
@@ -76,6 +94,8 @@ mod refusal_secret_versions;
 mod release_upgrade;
 #[cfg(unix)]
 mod release_upgrade_callback_cutover;
+#[cfg(unix)]
+mod release_upgrade_cron_trigger;
 #[cfg(unix)]
 mod release_upgrade_cutover;
 #[cfg(unix)]

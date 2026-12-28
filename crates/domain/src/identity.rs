@@ -349,6 +349,8 @@ pub enum Permission {
     ScriptWrite,
     /// Publish a version of a script: the code that is built and that workflows can pin.
     ScriptPublish,
+    /// Narrow which script languages and catalog packages a namespace may use.
+    ScriptPolicyManage,
     /// See the operational alerts of a namespace, the workers serving it and how far its telemetry
     /// is behind (`FR-008-005`). Everything it shows is a count, an age or a name.
     OpsRead,
@@ -389,11 +391,16 @@ pub enum Permission {
     /// Apply one action to many runs. Needs the permissions of the single action as well; a batch
     /// multiplies the blast radius of an action by up to 100,000 (`O1002`).
     RunBatch,
+    /// Read the lines a run's steps logged (feature 041, FR-041-013); every read also needs the
+    /// namespace's PII reveal grant.
+    RunLogsRead,
+    /// Delete a run's step logs, for an incident (feature 041, FR-041-023).
+    RunLogsDelete,
 }
 
 impl Permission {
     /// Every permission, used to grant the admin role and to test the full matrix.
-    pub const ALL: [Self; 53] = [
+    pub const ALL: [Self; 56] = [
         Self::WorkspaceRead,
         Self::WorkspaceCreate,
         Self::NamespaceRead,
@@ -429,6 +436,7 @@ impl Permission {
         Self::ScriptRead,
         Self::ScriptWrite,
         Self::ScriptPublish,
+        Self::ScriptPolicyManage,
         Self::ScriptBuild,
         Self::ScriptExecute,
         Self::OpsRead,
@@ -447,6 +455,8 @@ impl Permission {
         Self::ScheduleWrite,
         Self::ScheduleOperate,
         Self::RunBatch,
+        Self::RunLogsRead,
+        Self::RunLogsDelete,
     ];
 
     #[must_use]
@@ -487,6 +497,7 @@ impl Permission {
             Self::ScriptRead => "script:read",
             Self::ScriptWrite => "script:write",
             Self::ScriptPublish => "script:publish",
+            Self::ScriptPolicyManage => "script:policy:manage",
             Self::ScriptBuild => "script:build",
             Self::ScriptExecute => "script:execute",
             Self::OpsRead => "ops:read",
@@ -505,6 +516,8 @@ impl Permission {
             Self::ScheduleWrite => "schedule:write",
             Self::ScheduleOperate => "schedule:operate",
             Self::RunBatch => "run:batch",
+            Self::RunLogsRead => "run:logs:read",
+            Self::RunLogsDelete => "run:logs:delete",
         }
     }
 }
@@ -569,6 +582,7 @@ impl Role {
         Permission::ScriptRead,
         Permission::ScriptWrite,
         Permission::ScriptPublish,
+        Permission::ScriptPolicyManage,
         Permission::ScriptBuild,
         Permission::ScriptExecute,
         Permission::OpsRead,
@@ -587,6 +601,8 @@ impl Role {
         Permission::ScheduleWrite,
         Permission::ScheduleOperate,
         Permission::RunBatch,
+        Permission::RunLogsRead,
+        Permission::RunLogsDelete,
     ];
 
     #[must_use]
@@ -609,10 +625,10 @@ impl Role {
             ApprovalDecide, ApprovalRead, DatabaseAdHoc, DatabaseBrowse, DatabaseUse,
             DefinitionPublish, DefinitionRead, DefinitionWrite, EventManage, EventPublish,
             EventRead, NamespaceRead, OpsRead, PayloadReadInternal, PublicationApprove, QuotaRead,
-            RunBatch, RunOperate, RunPayloadInspect, RunQuery, RunRead, RunSignal, RunStart,
-            RunUpdate, ScheduleOperate, ScheduleRead, ScheduleWrite, ScriptBuild, ScriptExecute,
-            ScriptPublish, ScriptRead, ScriptWrite, SecretRead, SecretUse, VersionActivate,
-            WorkerExecute, WorkerManage, WorkspaceRead,
+            RunBatch, RunLogsRead, RunOperate, RunPayloadInspect, RunQuery, RunRead, RunSignal,
+            RunStart, RunUpdate, ScheduleOperate, ScheduleRead, ScheduleWrite, ScriptBuild,
+            ScriptExecute, ScriptPublish, ScriptRead, ScriptWrite, SecretRead, SecretUse,
+            VersionActivate, WorkerExecute, WorkerManage, WorkspaceRead,
         };
         match self {
             Self::Admin => Self::ADMIN_PERMISSIONS,
@@ -646,6 +662,7 @@ impl Role {
                 ScheduleRead,
                 ScheduleWrite,
                 ScheduleOperate,
+                RunLogsRead,
             ],
             Self::Operator => &[
                 WorkspaceRead,
@@ -672,6 +689,7 @@ impl Role {
                 ScheduleRead,
                 ScheduleOperate,
                 RunBatch,
+                RunLogsRead,
             ],
             Self::Viewer => &[
                 WorkspaceRead,
@@ -1096,6 +1114,22 @@ mod run_input_tests {
                     "{role:?} holds run:start without definition:read"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn only_an_administrator_may_manage_script_runtime_policy() {
+        assert_eq!(
+            Permission::ScriptPolicyManage.as_str(),
+            "script:policy:manage"
+        );
+        assert!(Permission::ALL.contains(&Permission::ScriptPolicyManage));
+        for role in every_role() {
+            assert_eq!(
+                role.grants(Permission::ScriptPolicyManage),
+                role == Role::Admin,
+                "{role:?}"
+            );
         }
     }
 }

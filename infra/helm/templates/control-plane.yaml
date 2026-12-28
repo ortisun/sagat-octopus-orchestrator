@@ -1,6 +1,7 @@
 {{- $cp := .Values.controlPlane }}
 {{- $nativeTls := ne $cp.nativeTls.tlsSecret "" }}
 {{- $ctx := dict "root" . "component" "control-plane" }}
+{{- $natsWake := and .Values.wake.enabled (eq .Values.eventTransport "nats") .Values.nats.url .Values.nats.wakeCredentialsSecret }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -47,7 +48,7 @@ spec:
       {{- end }}
       containers:
         - name: control-plane
-          image: {{ include "sagat.image" (dict "root" . "repository" .Values.image.controlPlane) | quote }}
+          image: {{ include "sagat.image" (dict "root" . "repository" .Values.image.controlPlane "digest" .Values.image.controlPlaneDigest) | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: [serve]
           env:
@@ -60,6 +61,14 @@ spec:
             # /v1/ready asks the database (docs/runbooks/control-plane.md). /livez and /readyz are the engine's.
             - {name: SAGAT_ADMIN_ADDR, value: "0.0.0.0:9090"}
             - {name: SAGAT_SHUTDOWN_GRACE_SECS, value: "30"}
+            - {name: SAGAT_SCHEDULES_ENABLED, value: {{ .Values.schedules.enabled | quote }}}
+            {{- if $natsWake }}
+            - {name: SAGAT_EVENT_TRANSPORT, value: "nats"}
+            - {name: SAGAT_WAKE, value: "true"}
+            - {name: SAGAT_NATS_URL, value: {{ .Values.nats.url | quote }}}
+            - {name: SAGAT_NATS_REQUIRE_TLS, value: {{ .Values.nats.requireTls | quote }}}
+            - {name: SAGAT_NATS_WAKE_CREDENTIALS_FILE, value: /etc/sagat/nats-wake/nats.creds}
+            {{- end }}
             {{- if $nativeTls }}
             - {name: SAGAT_HTTP_TLS_CERT, value: /etc/sagat/http-tls/tls.crt}
             - {name: SAGAT_HTTP_TLS_KEY, value: /etc/sagat/http-tls/tls.key}
@@ -99,6 +108,7 @@ spec:
             {{- toYaml $cp.resources | nindent 12 }}
           {{- include "sagat.containerSecurity" . | nindent 10 }}
           volumeMounts:
+            {{- include "sagat.databaseCaMount" . | nindent 12 }}
             {{- include "sagat.openbao.mounts" $ctx | nindent 12 }}
             - {name: tmp, mountPath: /tmp}
             {{- if $nativeTls }}
@@ -111,7 +121,11 @@ spec:
             {{- if $cp.webhookOidcProfilesSecret }}
             - {name: webhook-oidc, mountPath: /etc/sagat/webhook-oidc, readOnly: true}
             {{- end }}
+            {{- if $natsWake }}
+            - {name: nats-wake-creds, mountPath: /etc/sagat/nats-wake, readOnly: true}
+            {{- end }}
       volumes:
+        {{- include "sagat.databaseCaVolume" . | nindent 8 }}
         {{- include "sagat.openbao.volumes" $ctx | nindent 8 }}
         - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
         {{- if $nativeTls }}
@@ -139,6 +153,13 @@ spec:
             secretName: {{ $cp.webhookOidcProfilesSecret | quote }}
             defaultMode: 288 # 0440
             items: [{key: profiles.json, path: profiles.json}]
+        {{- end }}
+        {{- if $natsWake }}
+        - name: nats-wake-creds
+          secret:
+            secretName: {{ .Values.nats.wakeCredentialsSecret | quote }}
+            defaultMode: 288 # 0440
+            items: [{key: control-plane.creds, path: nats.creds}]
         {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

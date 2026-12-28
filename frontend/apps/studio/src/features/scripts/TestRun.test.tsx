@@ -46,7 +46,7 @@ describe('Try it in the sandbox: a run from start to end', () => {
 
     // The input in the box is what is sent.
     await eventually(() => expect(server.callsTo('POST', `${server.paths.one}/test-runs`)).toHaveLength(1));
-    expect(JSON.parse(server.callsTo('POST', `${server.paths.one}/test-runs`)[0]?.init.body as string)).toEqual({ input: { n: 21 } });
+    expect(JSON.parse(server.callsTo('POST', `${server.paths.one}/test-runs`)[0]?.init.body as string)).toEqual({ input: { n: 21 }, expectedRevision: 1 });
 
     // Nothing is claimed before the platform has said it: queued means nothing has run.
     expect(await eventually(() => within(resultRegion()).getByText('Queued'))).toBeInTheDocument();
@@ -99,6 +99,7 @@ describe('Try it in the sandbox: a run from start to end', () => {
     expect(patchesOf(server)).toHaveLength(1);
     const order = server.calls.filter((c) => c.method !== 'GET').map((c) => c.method + ' ' + c.url.split('/').slice(-1)[0]);
     expect(order).toEqual(['PATCH ' + SCRIPT_ID, 'POST test-runs']);
+    expect(JSON.parse(server.callsTo('POST', `${server.paths.one}/test-runs`)[0]?.init.body as string)).toEqual({ input: { n: 21 }, expectedRevision: 2 });
   });
 
   it('shows a failure with its code and what it means, what was refused, and nothing it was not told', async () => {
@@ -167,7 +168,7 @@ describe('Try it in the sandbox: the input', () => {
     await user.click(await runButton());
     await eventually(() => expect(server.callsTo('POST', `${server.paths.one}/test-runs`)).toHaveLength(1));
     await jump(1000);
-    expect(JSON.parse(server.callsTo('POST', `${server.paths.one}/test-runs`)[0]?.init.body as string)).toEqual({});
+    expect(JSON.parse(server.callsTo('POST', `${server.paths.one}/test-runs`)[0]?.init.body as string)).toEqual({ expectedRevision: 1 });
     // A result of null is a result.
     expect(await eventually(() => screen.getByRole('region', { name: 'Value the script returned' }))).toHaveTextContent('null');
   });
@@ -339,4 +340,18 @@ describe('Try it in the sandbox: earlier runs', () => {
     const box = await eventually(() => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Output schema (JSON)' }));
     expect(box.value).toContain('"double"');
   });
+});
+
+it('refreshes the history when the response is lost and never resubmits the test automatically', async () => {
+  const { server } = await openEditor();
+  const path = server.paths.one + '/test-runs';
+  const user = userEvent.setup({ delay: null });
+  const button = await runButton();
+  const before = server.callsTo('GET', path).length;
+  server.override('POST ' + path, () => { throw new TypeError('response lost'); });
+  await user.click(button);
+  await eventually(() => expect(alerts()).toContain('Check Earlier test runs before starting another'));
+  await eventually(() => expect(server.callsTo('GET', path).length).toBeGreaterThan(before));
+  await jump(10_000);
+  expect(server.callsTo('POST', path)).toHaveLength(1);
 });

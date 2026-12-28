@@ -69,7 +69,7 @@ public sealed class OperationsTests : IAsyncLifetime
             ["state"] = "ACTIVE",
             ["revision"] = 2,
             ["createdAt"] = "2026-10-10T10:00:00Z",
-            ["action"] = new JsonObject { ["workflowId"] = Wf, ["versionPolicy"] = "ACTIVE", ["inputDigest"] = new string('a', 64) },
+            ["action"] = new JsonObject { ["workflowId"] = Wf, ["versionPolicy"] = "ACTIVE", ["hasInput"] = true },
             ["note"] = null,
             ["remainingActions"] = null,
             ["nextActionAt"] = "2099-01-01T09:00:00Z",
@@ -276,6 +276,32 @@ public sealed class OperationsTests : IAsyncLifetime
 
     // ---------------------------------------------------------------------------------------------- schedules
 
+    [Fact]
+    public void KeepingInputCannotRoundTripAsAnEmptyReplacement()
+    {
+        var action = new ScheduleAction { WorkflowId = Wf, Input = ScheduleAction.KeepInput };
+        Assert.Throws<JsonException>(() => JsonSerializer.Serialize(action));
+        var replacement = action with { Input = new { } };
+        var replay = JsonSerializer.Deserialize<ScheduleAction>(JsonSerializer.Serialize(replacement));
+        Assert.Equal("{}", ((JsonElement)replay!.Input).GetRawText());
+    }
+
+    [Fact]
+    public async Task KeepingInputIsAnUpdateOnlyInstruction()
+    {
+        var write = NightlyWrite() with { Action = new ScheduleAction { WorkflowId = Wf, Input = ScheduleAction.KeepInput, BusinessIdPrefix = "orders" } };
+        server.Handler = _ => Reply(200, Schedule());
+        var schedules = NewClient().Schedules;
+        await RefusedAsync(() => schedules.CreateAsync(Ns, write), SagatErrorCode.ValidationFailed);
+        await schedules.UpdateAsync(Ns, ScheduleId, write, 2);
+        var sent = Assert.Single(server.Requests).Body!;
+        Assert.Equal(2, (long)sent["expectedRevision"]!);
+        var action = sent["action"]!.AsObject();
+        Assert.True((bool)action["keepInput"]!);
+        Assert.False(action.ContainsKey("input"));
+        Assert.Equal("orders", (string?)action["businessIdPrefix"]);
+    }
+
     private static ScheduleWrite NightlyWrite(ScheduleSpec? spec = null) => new()
     {
         Name = "nightly",
@@ -314,7 +340,7 @@ public sealed class OperationsTests : IAsyncLifetime
             request);
         Assert.Equal(2, created.Revision);
         Assert.Equal(new DateTimeOffset(2099, 1, 1, 9, 0, 0, TimeSpan.Zero), created.NextActionAt);
-        Assert.Equal(new string('a', 64), created.Action.InputDigest);
+        Assert.True(created.Action.HasInput, "the input is never returned, nor its digest: only that there is one");
         Assert.Equal(1, created.Raw.GetProperty("futureField").GetInt32());
     }
 
@@ -386,7 +412,7 @@ public sealed class OperationsTests : IAsyncLifetime
 
     private static JsonObject ActionAnswer(string? prefix = null, string? conflict = null, string? reuse = null, Action<JsonObject>? change = null)
     {
-        var action = new JsonObject { ["workflowId"] = Wf, ["versionPolicy"] = "ACTIVE", ["inputDigest"] = new string('a', 64) };
+        var action = new JsonObject { ["workflowId"] = Wf, ["versionPolicy"] = "ACTIVE", ["hasInput"] = true };
         if (prefix is not null)
         {
             action["businessIdPrefix"] = prefix;
@@ -461,6 +487,20 @@ public sealed class OperationsTests : IAsyncLifetime
         Assert.Equal(Prefix, described.Action.BusinessIdPrefix);
         Assert.Equal("SOMETHING_NEWER", described.Action.BusinessIdConflictPolicy);
         Assert.Equal(BusinessIdReusePolicies.AllowDuplicateFailedOnly, described.Action.BusinessIdReusePolicy);
+    }
+
+    /// <summary>T016-066 (G665): the server says hasInput; an older one sent the input's digest, which only tells that there is an input and is not kept.</summary>
+    [Theory]
+    [InlineData("{\"workflowId\":\"w\",\"hasInput\":true}", true)]
+    [InlineData("{\"workflowId\":\"w\",\"hasInput\":false}", false)]
+    [InlineData("{\"workflowId\":\"w\",\"inputDigest\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}", true)]
+    public async Task AScheduleSaysWhetherItHasAnInputAndNeverCarriesADigestOfIt(string action, bool expected)
+    {
+        server.Handler = _ => Reply(200, Schedule(s => s["action"] = JsonNode.Parse(action)));
+        var described = await NewClient().Schedules.GetAsync(Ns, ScheduleId);
+        Assert.Equal(expected, described.Action.HasInput);
+        Assert.DoesNotContain(new string('a', 64), described.Action.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(new string('a', 64), described.Raw.GetRawText(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -551,6 +591,15 @@ public sealed class OperationsTests : IAsyncLifetime
         Assert.False(error.Retryable);
         Assert.Single(server.Requests);
         Assert.DoesNotContain(Canary, error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ScheduleDiagnosticsOmitReplacementInput()
+    {
+        const string Value = "schedule-replacement-canary";
+        var action = new ScheduleAction { WorkflowId = Wf, Input = new { Region = Value } };
+        Assert.DoesNotContain(Value, action.ToString(), StringComparison.Ordinal);
+        Assert.Contains(Wf, action.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

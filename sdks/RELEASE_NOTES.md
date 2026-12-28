@@ -2,6 +2,17 @@
 
 ## 0.3.0 — in development
 
+All six clients can keep the saved input when changing a schedule. The choice is
+explicit and requires a server that accepts `action.keepInput`. An older server can
+refuse it. Never retry with an empty object unless you intend to clear the input.
+Existing update calls continue to replace the input.
+
+For code that serializes schedule writes outside the client, Go decodes action
+input numbers as `json.Number` to preserve their precision. C# refuses to encode
+the special marker through `System.Text.Json` outside the update method.
+Python callers that read `ScheduleAction.input` should narrow it to a mapping
+before using dictionary methods. See the [language examples](README.md#editing-a-schedule-without-reading-its-input).
+
 Adds the native Tokio Rust SDK under `sdks/rust`: typed REST client, worker host, scoped
 secrets/blobs, compensation/reconciliation, trace/metric hooks and declarative builders using
 the canonical IR. Rust joins the common conformance matrix and local `.crate`/consumer checks.
@@ -65,7 +76,7 @@ of the existing worker protocol/capability negotiation.
   `body`/`headers` without the explicit authorized reveal; the list never returns those values.
   Update callers to handle absence and the audited reveal flow.
 
-See [product notes](../docs/releases/0.2.0.md), [compatibility](../docs/sdk-compatibility.md),
+See [product notes](../docs/releases/0.2.0.md), [compatibility](../docs/reference/sdk-compatibility.md),
 [payload classification](../docs/runbooks/payload-classification.md) and
 [database connections](../docs/runbooks/database-connections.md). Ambiguous external writes require
 reconciliation/manual review; a Sagat key alone does not deduplicate an external SQL effect.
@@ -74,7 +85,7 @@ reconciliation/manual review; a Sagat key alone does not deduplicate an external
 
 This is the first local release candidate for the TypeScript, Python, Go, C#/.NET and Java SDKs.
 The SDKs are still in the `0.x` compatibility series. Review the language README and the shared
-[`SPEC.md`](./SPEC.md) before upgrading a worker or client.
+[`SPEC.md`](SPEC.md) before upgrading a worker or client.
 
 ### Included
 

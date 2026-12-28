@@ -353,6 +353,10 @@ fn install_crypto_provider() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         // An error means the process installed its own provider first, which is fine.
+        #[expect(
+            deprecated,
+            reason = "Keep the ring provider selected for this transport"
+        )]
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
 }
@@ -661,6 +665,7 @@ async fn send(client: &OtlpClient, batch: &mut Vec<SpanData>) {
 
 /// The span of work in progress, kept on it until it closes.
 struct Open {
+    start_event: Option<&'static str>,
     trace_id: TraceId,
     span_id: SpanId,
     parent: Option<SpanId>,
@@ -674,6 +679,7 @@ struct Open {
 
 #[derive(Default)]
 struct Fields {
+    start_event: Option<&'static str>,
     /// `otel.sampled = false` keeps a span (and the spans under it) out of the export whatever the
     /// ratio says: the span of a poll that belongs to no trace worth keeping.
     sampled: Option<bool>,
@@ -697,6 +703,8 @@ impl Fields {
     fn text(&mut self, name: &str, text: &str) {
         match name {
             "trace_id" => self.trace_id = TraceId::parse(text),
+            // Only fixed event names may leave the process. No log fields are copied.
+            "otel.event" => self.start_event = (text == "woken").then_some("woken"),
             "span_id" => self.span_id = SpanId::parse(text),
             "parent_span_id" => self.parent = SpanId::parse(text),
             "otel.kind" => {
@@ -804,6 +812,7 @@ where
         };
         let sampled = sampled && fields.sampled.unwrap_or(true);
         span.extensions_mut().insert(Open {
+            start_event: fields.start_event,
             trace_id,
             span_id: fields.span_id.unwrap_or_else(SpanId::generate),
             parent,
@@ -853,7 +862,15 @@ where
             start_unix_nano: open.start,
             end_unix_nano: unix_nano_now(),
             attributes: open.attributes,
-            events: Vec::new(),
+            events: open
+                .start_event
+                .into_iter()
+                .map(|name| SpanEvent {
+                    name: name.to_owned(),
+                    unix_nano: open.start,
+                    attributes: Vec::new(),
+                })
+                .collect(),
             links: Vec::new(),
             status: open.status,
         });

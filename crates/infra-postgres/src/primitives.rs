@@ -39,12 +39,14 @@ use crate::collection_outputs;
 use crate::execution::{PgRunStore, RUN_SNAPSHOT, run_record};
 use crate::identity::{insert_audit, store_error};
 use crate::pool::BeginSafely;
+use crate::wake::{WakeBatch, WakeSinkSlot};
 
 /// Storage adapter for collection transition batches.
 #[derive(Debug, Clone)]
 pub struct PgCollectionStore {
     pool: PgPool,
     definitions: Option<DefinitionCache>,
+    wake_sink: WakeSinkSlot,
 }
 
 impl PgCollectionStore {
@@ -53,6 +55,7 @@ impl PgCollectionStore {
         Self {
             pool,
             definitions: None,
+            wake_sink: WakeSinkSlot::none(),
         }
     }
 
@@ -62,7 +65,22 @@ impl PgCollectionStore {
         Self {
             pool,
             definitions: Some(definitions),
+            wake_sink: WakeSinkSlot::default(),
         }
+    }
+
+    #[must_use]
+    pub fn with_wake_sink(
+        mut self,
+        sink: std::sync::Arc<dyn sagat_application::worker::wake::WakeSink>,
+    ) -> Self {
+        self.wake_sink = WakeSinkSlot::of(sink);
+        self
+    }
+
+    pub(crate) fn with_wake_sink_slot(mut self, sink: WakeSinkSlot) -> Self {
+        self.wake_sink = sink;
+        self
     }
 
     async fn definition(
@@ -1789,6 +1807,7 @@ impl CollectionStore for PgCollectionStore {
     ) -> Result<PrimitiveWrite, PrimitiveStoreError> {
         check_audit(&admission.transition)?;
         let mut tx = self.pool.begin_safely().await.map_err(store_error)?;
+        let mut wakes = WakeBatch::new(self.wake_sink.clone());
         let run = lock_run(&mut tx, &admission.transition).await?;
         check_scheduler_fence(&mut tx, &admission.transition).await?;
         let definition = self
@@ -2113,10 +2132,16 @@ impl CollectionStore for PgCollectionStore {
         .execute(&mut *tx)
         .await
         .map_err(store_error)?;
+            wakes.record(
+                admission.transition.tenant_id(),
+                admission.transition.namespace_id(),
+                activity.as_str(),
+            );
         }
         finish_version(&mut tx, &admission.transition, final_sequence).await?;
         mark_telemetry_pending(&mut tx, &admission.transition, final_sequence).await?;
         tx.commit().await.map_err(store_error)?;
+        wakes.committed();
         Ok(PrimitiveWrite {
             applied: true,
             run_version: final_sequence,
@@ -3549,6 +3574,7 @@ impl CollectionStore for PgCollectionStore {
     ) -> Result<PrimitiveWrite, PrimitiveStoreError> {
         check_audit(&finish.transition)?;
         let mut tx = self.pool.begin_safely().await.map_err(store_error)?;
+        let mut wakes = WakeBatch::new(self.wake_sink.clone());
         let locked_run = lock_drain_run(&mut tx, &finish.transition).await?;
         check_scheduler_fence(&mut tx, &finish.transition).await?;
         let run = locked_run.run;
@@ -4035,6 +4061,11 @@ impl CollectionStore for PgCollectionStore {
             .execute(&mut *tx)
             .await
             .map_err(store_error)?;
+            wakes.record(
+                finish.transition.tenant_id(),
+                finish.transition.namespace_id(),
+                activity.as_str(),
+            );
         } else if successor_is_end {
             append_instance_event(
                 &mut tx,
@@ -4083,6 +4114,7 @@ impl CollectionStore for PgCollectionStore {
         }
         mark_telemetry_pending(&mut tx, &finish.transition, final_sequence).await?;
         tx.commit().await.map_err(store_error)?;
+        wakes.committed();
         Ok(PrimitiveWrite {
             applied: true,
             run_version: final_sequence,
@@ -4149,6 +4181,7 @@ impl CollectionStore for PgRunStore {
         admission: &CollectionAdmission,
     ) -> Result<PrimitiveWrite, PrimitiveStoreError> {
         PgCollectionStore::with_definition_cache(self.pool.clone(), self.cache.clone())
+            .with_wake_sink_slot(self.wake_sink.clone())
             .admit_collection_activity(admission)
             .await
     }
@@ -4158,6 +4191,7 @@ impl CollectionStore for PgRunStore {
         admission: &CollectionAdmission,
     ) -> Result<PrimitiveWrite, PrimitiveStoreError> {
         PgCollectionStore::with_definition_cache(self.pool.clone(), self.cache.clone())
+            .with_wake_sink_slot(self.wake_sink.clone())
             .admit_collection_member(admission)
             .await
     }
@@ -4203,6 +4237,7 @@ impl CollectionStore for PgRunStore {
         finish: &CollectionFinish,
     ) -> Result<PrimitiveWrite, PrimitiveStoreError> {
         PgCollectionStore::with_definition_cache(self.pool.clone(), self.cache.clone())
+            .with_wake_sink_slot(self.wake_sink.clone())
             .finish_collection(finish)
             .await
     }

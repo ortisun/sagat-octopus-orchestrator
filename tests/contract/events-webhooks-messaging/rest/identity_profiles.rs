@@ -14,11 +14,11 @@ async fn native_mtls_and_oidc_profiles_share_the_durable_inbox_without_fallback(
     let mut params = CertificateParams::new(Vec::new()).expect("params");
     params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
-    let ca = params.self_signed(&ca_key).expect("CA");
+    let ca = rcgen::CertifiedIssuer::self_signed(params, ca_key).expect("CA");
     let issue = || {
         let key = KeyPair::generate().expect("key");
         let params = CertificateParams::new(vec!["localhost".to_owned()]).expect("params");
-        (params.signed_by(&key, &ca, &ca_key).expect("leaf"), key)
+        (params.signed_by(&key, &ca).expect("leaf"), key)
     };
     let (server, server_key) = issue();
     let (sender, sender_key) = issue();

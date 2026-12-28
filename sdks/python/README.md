@@ -138,6 +138,11 @@ await client.reset(run.run_id, sequence=points.items[0].sequence, reason="start 
 * A business identifier is sent as given (no trimming, no case folding). `business_ids.get` percent-encodes it and
   refuses locally only a value that is not 1 to 200 visible ASCII characters, and `.` or `..` alone (a whole dot
   segment is a step in the path for every URL resolver, `%2E` too); `...` and `a..b` are valid.
+* On update, use `ScheduleAction(workflow_id=workflow_id, input=KEEP_INPUT)` to keep the input of
+  the expected revision. Import `KEEP_INPUT` from `sagat_octopus_orchestrator`. Creation requires
+  an input object. Sending `input={}` replaces the input with an empty object.
+  When reading a write in typed code, check `isinstance(action.input, Mapping)` from
+  `collections.abc` before using dictionary methods. The other choice is the retention marker.
 * A schedule's action can name a business-id prefix, so that every run it starts gets the identifier
   `<prefix>-<nominal time>` (RFC 3339 in UTC to the second): `ScheduleAction(workflow_id=..., input=...,
   business_id_prefix="order", business_id_conflict_policy="USE_EXISTING", business_id_reuse_policy="REJECT_DUPLICATE")`.
@@ -304,7 +309,7 @@ What a hostile or broken server, or a careless caller, cannot make the SDK do (`
   up it is one `SagatError` (`UNAUTHENTICATED`, reason `TOKEN_PROVIDER_FAILED`, the exception's class only). The SDK
   knows it was the provider by a private class, never by the reason: a `TOKEN_PROVIDER_FAILED` in a server's answer
   makes nothing repeatable. It never stops the heartbeat or the poll loop.
-* **The host** runs no more tasks than it asked for and registers again with a backoff when its session keeps being
+* **The host** runs no more tasks than it asked for (a lease the host received and will not run (it arrived while the host was stopping, beyond the tasks the host asked for or has room for, or in the rest of a frame over the input budget) is handed back at once with `FailStep` `TASK_NOT_STARTED`, retryable, so the server gives the step back instead of leaving the lease to lapse into a review, from protocol 1.8; below it the lease lapses (sdks/SPEC.md section 6.2)) and registers again with a backoff when its session keeps being
   refused. `ctx.secrets()` hands out copies, overwrites its own buffers when the handler returns, raises afterwards
   (also for a call the handler scheduled and did not await), and a first call after the handler returned does not
   call the server. Python cannot wipe an immutable `bytes` or `str` you made from a secret: that copy is yours to drop.
@@ -390,31 +395,3 @@ Use the database builder with a logical connection created in Sagat. See the
 [five-language guide](../../docs/guides/managed-database-sdk.md) for typed parameters,
 result consumption, permissions and the shared real-service scenario. Credentials
 are resolved by the separate managed executor.
-
-<!-- EGM directory contract -->
-
-## Interface
-
-- Distribution sagat-octopus-orchestrator 0.2.0 declares Python >=3.10, httpx/grpcio/protobuf dependencies and an optional OpenTelemetry extra. Setuptools includes the SDK package, py.typed and generated typing metadata. [pyproject.toml:requires-python] [pyproject.toml:dependencies] [pyproject.toml:optional-dependencies] [pyproject.toml:package-data]
-
-- [proto](./proto/README.md) — component contract.
-- [sagat_octopus_orchestrator](./sagat_octopus_orchestrator/README.md) — component contract.
-- [scripts](./scripts/README.md) — component contract.
-
-## Invariants
-
-- None
-
-## Side Effects
-
-- None
-
-## Verification
-
-Run from the repository root:
-
-```sh
-cd sdks/python && .venv/bin/python -m pytest && .venv/bin/mypy && .venv/bin/ruff check .
-```
-
-These commands are documented from the existing build configuration; they were not executed during this documentation update.

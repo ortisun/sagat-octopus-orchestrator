@@ -1,38 +1,48 @@
-# Runbook: the instance-capability registry (feature 018, shared with 029 and 031)
+---
+title: "Runbook: the instance-capability registry (feature 018, shared with 016, 029, 031 and 043)"
+type: runbook
+area: runbooks
+date: 2026-11-08
+summary: "For operators who upgrade or roll back the control plane and the execution engine, and who turn on a feature that every one of their processes has to honour."
+---
+
+# Runbook: the instance-capability registry (feature 018, shared with 016, 029, 031 and 043)
 
 For operators who upgrade or roll back the control plane and the execution engine, and who turn on a feature that every one of
 their processes has to honour. It says what the registry is, what a process does when it starts and while it runs, what you see
 when one refuses, how to read the tables, what the registry does not protect against, and what to do when a requirement blocks
 the fleet.
 
-Design: [ADR-0082](../adr/ADR-0082-the-instance-registry-records-requirements-only-for-the-operator-and-a-refused-process-stays-up-with-a-closed-gate.md),
-decisions D1034 and D2013 to D2032, gaps G1011, G1607 and G1996 to G2003 in
-[`specs/018-schedules-bulk-operations/research.md`](../../specs/018-schedules-bulk-operations/research.md); the tables are in the
+Design: [Architecture decision 0082](../adr/ADR-0082-the-instance-registry-records-requirements-only-for-the-operator-and-a-refused-process-stays-up-with-a-closed-gate.md),
+Decision 1034 and Decision 2013 to Decision 2032, Gap 1011, Gap 1607 and Gap 1996 to Gap 2003 in
+[`docs/specs/018-schedules-bulk-operations/research.md`](../specs/018-schedules-bulk-operations/research.md); the tables are in the
 "Instance-capability registry" section of that feature's
-[`data-model.md`](../../specs/018-schedules-bulk-operations/data-model.md); the rule is ADR-0050 decision 9, and
-[ADR-0081](../adr/ADR-0081-cancel-source-is-switched-on-per-process-until-the-capability-registry-exists.md) says what the
+[`data-model.md`](../specs/018-schedules-bulk-operations/data-model.md); the rule is Architecture decision 0050 decision 9, and
+[Architecture decision 0081](../adr/ADR-0081-cancel-source-is-switched-on-per-process-until-the-capability-registry-exists.md) says what the
 per-process flags of the other features still do until they move to it.
 
 ## 1. What it is
 
 A table of the **serving** processes, those that hold platform database credentials and serve: each control-plane replica and
 each execution-engine replica. The one-shot commands (`migrate`, `provision-tenant`, `cleanup-secrets`) do not register. Runners
-and SDK workers hold no database credentials and are not in it (they keep the worker-protocol negotiation of ADR-0015). Each
+and SDK workers hold no database credentials and are not in it (they keep the worker-protocol negotiation of Architecture decision 0015). Each
 process writes one row about itself when it starts, says it is alive every 10 seconds, and deletes the row when it has stopped
 cleanly. It uses one database connection of its own for this, besides the pool of its requests.
 
 | Table | Holds | Who writes it |
 |---|---|---|
-| `serving_instances` | one row per process start: `instance_id` (random), `kind` (`CONTROL_PLANE`, `EXECUTION_ENGINE`), `binary_version`, `capabilities`, `scheduler_owner` (an engine's name in `scheduler_members`, for correlation), `started_at`, `last_seen`, and the hash of a token only that process holds (the runtime role cannot read it) | the process itself, through three functions (`instance_register`, `instance_heartbeat`, `instance_deregister`), each of which touches a row only for the token that registered it |
+| `serving_instances` | one row per process start: `instance_id` (random), `kind` (`CONTROL_PLANE`, `EXECUTION_ENGINE`), `binary_version`, `capabilities`, `scheduler_owner` (an engine's name in `scheduler_members`, for correlation), `started_at`, `last_seen`, and the hash of a token only that process holds (the runtime role cannot read it) | the process itself, through its functions (`instance_register`, `instance_heartbeat_reporting_change`, which a build of feature 006's follow-up beats with, `instance_heartbeat`, which older builds beat with, and `instance_deregister`), each of which touches a row only for the token that registered it |
 | `platform_requirements` | what the platform requires: a `capability` and the `kinds` that must hold it, who recorded it and since when | only the operator functions |
 | `platform_requirement_epoch` | one number, moved by one in every transaction that records or removes a requirement | only the operator functions |
 | `platform_requirement_history` | every activation and removal: who the command said, which database role did it, what, which epoch, when (append-only; the runtime role cannot read it) | only the operator functions |
 
-The capabilities are a closed list: `schedules-v1` (feature 018, the engine), `access-narrowing-v1` (029, the control plane) and
-`payload-encoding-v1` (031, both). **A process lists a capability when the process will honour it**: what its binary can do,
+The capabilities are a closed list. **A process lists a capability when the process will honour it**: what its binary can do,
 narrowed by the passes its configuration turns on. An engine lists `schedules-v1` only when it runs the schedule pass
-(`SAGAT_SCHEDULES_ENABLED`); an engine started without it lists nothing, because after the handover of the cron triggers it
-would fire neither.
+(`SAGAT_SCHEDULES_ENABLED`, on unless it says `false`); an engine started with `false` does not list that capability, because
+after the handover of the cron triggers it would fire neither. Every control plane and engine of the release that introduces
+`caller-scoped-receipts-v1` lists it unconditionally: before activation it reads both receipt formats and continues to write the
+legacy format; after activation it reads both and writes the caller-scoped format. The complete closed list and process kinds
+are in [the data model](../specs/018-schedules-bulk-operations/data-model.md#instance-capability-registry).
 
 A process is **live** when it was seen in the last 30 seconds, on the database's clock (so replicas with skewed clocks agree).
 A row silent for more than a day is deleted by any heartbeat. The table holds at most 1,000 rows, and when it is full the rows
@@ -95,6 +105,33 @@ is tried again at the next beat. After 30 seconds the line becomes an error and 
   heartbeat that succeeds reads the requirements and decides again. **This is a precondition for activating 029's or 031's
   capability:** the fleet must run builds that have this rule.
 
+**Capability calls stop sooner** (feature 006, Decision 006-098; the amendment of Architecture decision 0082 decision 5). An engine serves the
+calls that hand a worker data or let it store some (`ResolveSecrets`, `ResolveDatabase`, `ReadBlob`, `WriteBlob`) only while its
+last successful beat, or its registration, started at most **25 seconds** ago (the liveness window less 5 seconds) and was
+decided under the epoch it read. Past that, those calls are answered `UNAVAILABLE` with `x-sagat-error: REGISTRY_SILENT` and
+`retry-after-ms: 1000`, counted in `worker_capability_calls_refused_total{method, reason="REGISTRY_SILENT"}`, while heartbeats,
+reports (`CompleteStep`, `FailStep`, the hand-back) and claims keep flowing, whatever kind of failure silenced the registry. The
+heartbeat then tries every second, and the calls are served again once a beat and the gate's decision under its epoch have both
+succeeded. The reason: an activation counts a process live only when it was seen in the last 30 seconds, so an engine that it
+could not see must not hand out what a requirement recorded meanwhile might forbid. The gate is checked again inside the call's own
+transaction just before it commits what it records as handed out (the audit of a secret's or a credential's resolution,
+the pin of a database credential, the audit of a blob read), so a refusal records nothing; again before the answer's first
+byte and before each later item of a download; and before an upload's write starts (Decision 006-100). The registry's
+connection carries a statement timeout of at most 5 seconds (the process's own when shorter; a setting of 0, which
+PostgreSQL reads as no timeout, is 5 seconds too), so a slow beat cannot use the window up. A beat that failed is tried
+again no later than 19 seconds after the last decision (the window less the statement timeout and a second), so one
+failed beat never stops a healthy engine's capability calls. The 25 seconds are measured on the monotonic clock and on
+the wall clock, whichever lapses first (a machine that was suspended does not keep serving on a stale decision). A
+process that registered while the table was full (`REGISTRY_FULL`) is counted by no activation, so it serves, but never
+capability calls (Decision 006-100).
+
+**A beat during an operator's change.** The beat takes the epoch row `FOR SHARE SKIP LOCKED`
+(`instance_heartbeat_reporting_change`): it never waits for an activation or a removal, even one left open by hand SQL. When an
+operator's transaction holds the row, the beat reads the committed epoch plainly and reports a change in progress
+(`instance_heartbeats_change_in_progress_total{kind}`): it counts as a successful beat for liveness and readiness, it applies an
+epoch that moved, and it does not renew the 25 seconds, so capability calls stop if the change stays open that long. A change left
+open is visible as that counter growing on every process; end the operator's session (`pg_stat_activity`, section 6).
+
 **Readiness** also fails when the registry has not answered for more than 30 seconds, whatever the gate says (alert
 `SagatInstanceRegistrySilent` after a minute more). If the heartbeat itself ends (it panicked, it was aborted), the process stops:
 the control plane exits with an error, the engine fails as it does for any critical task.
@@ -110,6 +147,8 @@ still finishing its work.
 | `instance_registry_refusals_total{reason}` | counter | A process refused to serve or to be counted (`BINARY_CAPABILITY_MISSING`, `REGISTRY_FULL`, `REGISTRY_UNREACHABLE`), at start or when it learned of a requirement it lacks or failed closed. One-shot per event: use `SagatInstanceGateClosed` to see a process that stays refused. No instance id is a label |
 | `instance_registry_gate_open` | gauge | `1` while this process serves, `0` while its gate is closed. Per process |
 | `instance_registry_last_beat_age_seconds` | gauge | Seconds since the registry last answered this process; it grows while the registry does not answer. Per process |
+| `instance_heartbeats_change_in_progress_total{kind}` | counter | Beats that found an operator's activation or removal in progress (the epoch row held): they keep the process live but do not renew its capability decision (section 3). Growing on every process: a change left open |
+| `worker_capability_calls_refused_total{method, reason}` | counter | Capability calls an engine refused because its registry has been silent for 25 seconds (`reason="REGISTRY_SILENT"`; `method` is `ResolveSecrets`, `ResolveDatabase`, `ReadBlob` or `WriteBlob`). Section 3 |
 
 Alerts (`infra/observability/alerts.yaml`): `SagatInstanceGateClosed` (a gate closed for five minutes, runbook section 2) and
 `SagatInstanceRegistrySilent` (the last answer older than 30 seconds for a minute, section 3). The line in the log of the refused
@@ -133,21 +172,45 @@ SELECT id, action, capability, kinds, actor, database_user, epoch, at FROM platf
 **Recording a requirement is an operator act with the owner role**, never a tenant's or the API's: the functions that do it
 (`platform_requirement_lock`, `platform_requirement_activate`, `platform_requirement_remove`) are not executable by the runtime
 role, so a compromised API process cannot make the fleet refuse to serve by recording one (section 6 says what it still can do). A command that runs as `sagat_app`
-fails with `permission denied for function`: run it with the owner role, as `migrate` is run. Each feature that activates through
-the registry has its own command (`control-plane schedule-trigger-handover` for feature 018, a later task), which in **one
+fails with `permission denied for function`: run it with the owner role, as `migrate` is run. A requirement that only gates serving is
+recorded by the one generic command `control-plane capability-activate <capability>` (Architecture decision 0098 decision 4, Decision 006-034
+of feature 006; `docs/runbooks/lease-withdrawal.md`); the one-way handover of `schedules-v1` keeps its own,
+`control-plane schedule-trigger-handover`. Each, in **one
 transaction** locks the epoch, verifies every live process of the required kinds, records the requirement, moves the epoch,
 writes the history and does the feature's own step. The transaction is bounded (lock wait 2 s, statement 3 s, the feature's step
-3 s): a step that takes longer is rolled back, because every process that registers waits for the epoch meanwhile. **The
+3 s): a step that takes longer is rolled back, because every process that registers waits for the epoch meanwhile. A removal
+waits at most one second for each lock (`platform_requirement_remove` carries `lock_timeout = 1s`, feature 006 decision
+Decision 006-085); run it by hand under `SET statement_timeout = '1500ms'`. **The
 feature's step reads, it does not lock**: it must not take a lock that a transaction reading the epoch may hold. (The one
 step that locks, because a publication in flight is invisible to a count, is the cron-trigger handover: it takes the table of
-the cron triggers for at most two seconds and the handover row, which no transaction that reads the epoch ever takes; ADR-0083
+the cron triggers for at most two seconds and the handover row, which no transaction that reads the epoch ever takes; Architecture decision 0083
 narrows this rule for it and says why.) If a live
 process lacks the capability the command is refused and says how many and which (up to sixteen instance ids): upgrade or stop
 them, wait 30 seconds if you stopped them without a clean stop, and run it again.
 
 **Before activating**, check `serving_instances_live` and the query above: an activation with no live process of the kind passes
 vacuously, and a process that starts afterwards without the capability is then refused. (The command of a feature is to refuse
-when fewer processes are live than the count the operator names, G2002.)
+when fewer processes are live than the count the operator names, Gap 2002.)
+
+### Activating caller-scoped receipts
+
+Upgrade every control plane and execution engine before the cutover. Confirm the registry has at least one live process of each
+kind and that every live process lists `caller-scoped-receipts-v1`, then run the owner-only command with the total number of live
+processes across both kinds:
+
+```sh
+control-plane capability-activate caller-scoped-receipts-v1 --operator NAME --expect-live N --dry-run
+control-plane capability-activate caller-scoped-receipts-v1 --operator NAME --expect-live N
+```
+
+The command refuses an empty fleet, a fleet with no live control plane or no live execution engine, a changed count, or any live
+process that lacks the capability. It repeats the count and both-kind check under the requirement epoch lock. In that same
+transaction the database cuts receipt writes over to the caller-scoped format. From then on, a process without the capability is
+refused registration.
+
+Do not remove this requirement as a way to admit an old binary. The database refuses removal while any caller-scoped receipt
+survives, because the old binary cannot locate those receipts. A rollback therefore removes the requirement only after the
+feature's receipt-retention check succeeds; otherwise it keeps every process on a compatible build.
 
 **A requirement that blocks the fleet** (for example every engine is refused because the feature was activated before all of them
 were upgraded, and the new build has to be rolled back). Removing a requirement is the activation in reverse, and the feature
@@ -169,9 +232,42 @@ requirement would otherwise run without being counted. It is not true of the **s
 any row of the history exists (the history is evidence), so rolling the schema back needs the history read, exported and removed
 on purpose by the owner.
 
+For `caller-scoped-receipts-v1`, check the following evidence as the owner. The first two columns
+block binary rollback. Any true column blocks schema rollback, including a subject recorded in the
+mixed fleet. A history record or a registered instance can outlive the last receipt. Never delete
+evidence to pass these checks.
+
+```sql
+SELECT EXISTS (SELECT 1 FROM command_dedupe
+               WHERE receipt_actor IS NOT NULL AND strpos(scope, ':caller:') > 0) AS scoped_commands,
+       EXISTS (SELECT 1 FROM operation_update_receipts
+               WHERE address_scope NOT IN ('RUN', 'CHAIN')) AS scoped_updates,
+       EXISTS (SELECT 1 FROM command_dedupe WHERE receipt_actor IS NOT NULL) AS known_authors,
+       EXISTS (SELECT 1 FROM platform_requirements
+               WHERE capability = 'caller-scoped-receipts-v1') AS required,
+       EXISTS (SELECT 1 FROM platform_requirement_history
+               WHERE capability = 'caller-scoped-receipts-v1') AS recorded,
+       EXISTS (SELECT 1 FROM serving_instances
+               WHERE 'caller-scoped-receipts-v1' = ANY(capabilities)) AS registered;
+```
+
+Run the expansion with writers stopped. The expansion and its rollback limit each statement to
+two seconds. A separate migration validates the six checks on existing rows after the expansion
+commits. Its scans permit concurrent writes and use the session's statement timeout. All three
+operations wait at most two seconds for a lock. The evidence checks may scan both receipt tables. Rehearse
+on a restored copy with representative retention. If a check times out, keep the requirement
+and inspect locks before rescheduling. Runtime processes must use `sagat_app` without ownership
+or `BYPASSRLS`. Only the migration Job uses the schema owner.
+
+To check the upgrade before deployment, set `SAGAT_PREVIOUS_CONTROL_PLANE` to a separately built
+pre-change control plane that supports the instance registry and run
+`cargo test -p sagat-tests --locked --test integration_payload_classification rolling_receipts -- --ignored`.
+The test uses its own database and identity provider. A refused replay and unchanged work counts
+after activation confirm that an old process cannot reuse a legacy key.
+
 ### The first activation: the cron triggers (018)
 
-`control-plane schedule-trigger-handover` requires `schedules-v1` of every live execution engine and, in the same transaction, hands the cron triggers over from the legacy cron pass to the schedule pass. It takes `--operator`, `--expect-live N` and `--dry-run`, runs with the owner role, and is idempotent; the procedure, its refusals and the rollback hazard are in [`schedules.md`](schedules.md) section 6.
+`control-plane schedule-trigger-handover` requires `schedules-v1` of every live execution engine and, in the same transaction, hands the cron triggers over from the legacy cron pass to the schedule pass. By hand it takes `--operator`, `--expect-live N` and `--dry-run`/`--apply` and runs with the owner role. **From 0.3.0 the deployment's job runs it with `--auto` as the role `sagat_handover`** (Architecture decision 0091, which amends Architecture decision 0082 decision 1 for that role only): `sagat_handover` records `schedules-v1` for the engines through one wrapper function and can do nothing else in the registry (it cannot read `serving_instances` or call `platform_requirement_activate`; the wrapper does, as its owner, after it has computed every condition under the epoch lock). The history row names the actor `system:handover-job:<run id>` and the database user `sagat_handover`. `migrate` ensures and grants the role at every run. The procedure, the conditions, the reasons and the rollback hazard are in [`schedules.md`](schedules.md) section 6.
 
 ## 6. What the registry does not protect against
 
@@ -179,7 +275,7 @@ The registry protects a fleet from **mistakes**: an old build, a flag left off, 
 It does not protect against a holder of the runtime role (`sagat_app`) who means harm, because the processes it protects are the
 holders of that role. What is closed: a process cannot refresh, delete or rewrite another's row (a row is touched only for the
 token that registered it, and the runtime role cannot read the hash), and cannot record a requirement. What is **not**
-closed (G2000):
+closed (Gap 2000):
 
 - it can register rows of its own, up to 1,000 live ones, so that new processes find the table full: they serve, uncounted and
   loudly, and an activation cannot see them, so the activation's verification is incomplete;
@@ -195,29 +291,30 @@ If you suspect it: look for `pg_stat_activity` sessions of `sagat_app` that are 
 ## 7. Upgrades, and why an old binary is invisible
 
 A binary older than the release that introduced the registry does not register, so no activation can see it and no requirement
-refuses it (G1011, G1607). The registry therefore ships **in a release before any feature activates through it**:
+refuses it (Gap 1011, Gap 1607). The registry therefore ships **in a release before any feature activates through it**:
 
 1. Upgrade the whole fleet, control planes and engines, to a build that registers. Run `control-plane migrate` first.
 2. Check `serving_instances_live` equals the replicas you run, that no process of the old build is left, and that the engines
    list what you expect (`SELECT scheduler_owner, capabilities FROM serving_instances`): an engine lists `schedules-v1` only if
-   it runs with `SAGAT_SCHEDULES_ENABLED`.
+   it runs the schedule pass (`SAGAT_SCHEDULES_ENABLED` unset or `true`).
 3. Only then activate a feature through the registry.
 
 Rolling back below a recorded requirement is not supported: see "Rolling back" in section 5.
 
 Until the other features move to it, `SAGAT_BATCHES_ENABLED`, `SAGAT_RESET_REAPPLY_ENABLED`, `SAGAT_RESET_CANCEL_SOURCE_ENABLED`
-remain per-process settings with the rollout orders of their own runbooks; the registry does not check them (G1999).
+remain per-process settings with the rollout orders of their own runbooks; the registry does not check them (Gap 1999).
 `SAGAT_SCHEDULES_ENABLED` is the exception: it decides whether an engine lists `schedules-v1`.
 
 ## 8. Symptom table
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| Every replica of a kind answers `503 BINARY_CAPABILITY_MISSING` | A requirement for the kind was recorded and the build you run lacks it, or its configuration does not run the pass | Section 2; or remove the requirement (section 5) |
+| Every replica of a kind answers `503 BINARY_CAPABILITY_MISSING` | A requirement for the kind was recorded and the build you run lacks it, or its configuration does not run the pass | Section 2; or remove the requirement (section 5), except `lease-withdrawal-v1` once a journal holds `step.lease_withdrawn` (it is refused: `docs/runbooks/lease-withdrawal.md`, Rollback) |
 | One replica answers `503 BINARY_CAPABILITY_MISSING`, the others serve | It is an old build that was silent at the activation and came back, or an engine started without the pass | Upgrade it, set the flag, or stop it |
 | An engine is refused after a restart that changed its flags | It no longer runs the pass that provides a required capability | Set the flag again, or remove the requirement if you mean to roll the feature back |
-| An activation is refused naming instance ids | Those processes are live and lack the capability (an engine without `SAGAT_SCHEDULES_ENABLED` is one of them) | Upgrade, set the flag, or stop them; query `serving_instances` for their version and capabilities |
+| An activation is refused naming instance ids | Those processes are live and lack the capability (an engine with `SAGAT_SCHEDULES_ENABLED=false` is one of them) | Upgrade, set the flag, or stop them; query `serving_instances` for their version and capabilities |
 | `serving_instances_live` is lower than the replicas you run | A replica is not beating (the log has `could not say this instance is alive`), it was refused, or the table was full when it started | Its log; the database; section 2 |
+| Workers get `UNAVAILABLE` `REGISTRY_SILENT` for secrets, databases or blobs while their heartbeats and reports pass | The engine's registry has not answered (or an operator's change has held the epoch) for 25 seconds | Section 3; the database, the lock waits on `serving_instances` rows, an operator session left open; the calls resume after the next beat that succeeds |
 | `SagatInstanceRegistrySilent` fires | The registry has not answered a process for more than 30 seconds | The database, and the lock waits on `serving_instances` rows; a lost connection leaves the process serving, any other failure closes its gate |
 | A row stays for a day after a process died | The process did not leave cleanly; the row is only bookkeeping and stops counting after 30 seconds | None. It is deleted by the day rule, or gives way when the table is full |
 | `REGISTRY_UNREACHABLE`, the process is alive and not ready | The migration has not run, or the database is down | `control-plane migrate`; the process registers at its next try (within a second) |

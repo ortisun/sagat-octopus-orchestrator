@@ -65,6 +65,11 @@ ICEBERG_TEST_ONLY_PACKAGES = {"sagat-tests"}
 # (`bollard`, through the crate that wraps it), and the lake runner asks it for an attempt over a socket instead.
 LAKE_RUNNER_PACKAGES = {"sagat-database-runner", "sagat-infra-lake"}
 CONTAINER_ENGINE_CRATES = {"bollard", "sagat-infra-sandbox"}
+AGENT_PACKAGES = {"sagat-agent-runner", "sagat-infra-ai"}
+ADAPTER_CALLERS = {
+    "sagat-infra-ai": {"sagat-agent-runner", "sagat-tests"},
+    "sagat-api-mcp": {"sagat-control-plane", "sagat-tests"},
+}
 
 # Crates that are application services (they orchestrate ports) rather than adapters or utilities.
 APPLICATION_CRATES = {"scheduler", "saga"}
@@ -286,6 +291,41 @@ def enclosing_function(masked, offset):
         if span is not None and m.start() + span[0] <= offset < m.start() + span[1]:
             best = (m.group(1), m.start() + span[0], m.start() + span[1])
     return best
+
+
+def wake_writer_errors(src):
+    """Count ready inserts and post-commit deliveries separately in every store."""
+    expected = {
+        "execution.rs": (2, 1), "execution/path.rs": (1, 1),
+        "chain_progress.rs": (2, 2), "loop_progress.rs": (1, 4), "primitives.rs": (2, 2),
+    }
+    errors = []
+    root = pathlib.Path(src)
+    for path in sorted(root.rglob("*.rs")):
+        name = path.relative_to(root).as_posix()
+        text = path.read_text()
+        if name not in expected and "task.ready" not in text:
+            continue
+        masked, literals = rust_literals(text)
+        writers = [offset for offset, body in literals if "'task.ready'" in body
+                   and re.search(r"\bINSERT\s+INTO\s+event_outbox\b", body, re.I)]
+        records = list(re.finditer(r"\bwakes\s*\.\s*record\s*\(", masked))
+        commits = list(re.finditer(r"\bwakes\s*\.\s*committed\s*\(", masked))
+        if (len(writers), len(commits)) != expected.pop(name, (0, 0)):
+            errors.append(f"{name}: update the task.ready writer inventory and its transaction tests")
+        if len(records) != len(writers):
+            errors.append(f"{name}: each task.ready insert needs one wake record")
+        for offset, record in zip(writers, records):
+            between = masked[offset:record.start()]
+            if ".execute(" not in between or "?" not in between or re.search(r"\bfn\s", between):
+                errors.append(f"{name}: record the wake after the task.ready insert in the same function")
+        for commit in commits:
+            if not re.search(r"\btx\.commit\(\)\.await\.map_err\(store_error\)\?;\s*(?:self\.)?$",
+                             masked[:commit.start()]):
+                errors.append(f"{name}: a task.ready wake must follow a successful commit")
+    for missing in expected:
+        errors.append(f"{missing}: task.ready writer missing from the PostgreSQL adapter")
+    return errors
 
 
 def run_finished_errors(src):
@@ -513,6 +553,89 @@ def run_creator_errors(root):
     return errors
 
 
+# Constitution 5.1.0, principle I: journal rows leave only by two audited paths (feature 020's per-run purge, design 049's
+# partition retirement), both privileged, and the runtime role holds no DELETE or TRUNCATE on runs, steps, the journal
+# or payloads. A migration (up or down) is where such a grant would come from, so every way of giving it is refused: a
+# GRANT of DELETE, TRUNCATE or ALL on one of those tables (named, or through ALL TABLES or default privileges) to the
+# runtime role or to PUBLIC, with or without GRANT OPTION or GRANTED BY; any role granted to the runtime role; a table
+# given to the runtime role as owner; and such a GRANT built as dynamic SQL. A runtime check of the privileges the role
+# really has (through memberships too) is feature 020's privilege sweep.
+JOURNAL_TABLES = {"runs", "steps", "run_events", "payloads", "run_payloads"}
+RUNTIME_GRANTEES = {"sagat_app", "public"}
+GRANT_STATEMENT = re.compile(r"\bgrant\s+(?P<privs>.*?)\s+on\s+(?P<target>.*?)\s+to\s+(?P<grantees>[^;]*);", re.I | re.S)
+ROLE_GRANT = re.compile(r"\bgrant\s+(?P<roles>[\w\"]+(?:\s*,\s*[\w\"]+)*)\s+to\s+(?P<grantees>[^;]*);", re.I)
+OWNER_TO_RUNTIME = re.compile(r"\bowner\s+to\s+\"?sagat_app\"?\b", re.I)
+SQL_LITERAL = re.compile(r"'(?:[^']|'')*'")
+DYNAMIC_GRANT = re.compile(r"\bgrant\b.*\b(delete|truncate|all)\b.*\bto\s+\"?sagat_app\b", re.I | re.S)
+GRANTEE_TAIL = re.compile(r"\b(with|granted\s+by)\b.*$", re.I | re.S)
+JOURNAL_PARTITION = re.compile(r"(" + "|".join(sorted(["runs", "steps", "run_events", "payloads", "run_payloads"])) + r")_([0-9]{4}_[0-9]{2}|legacy)")
+MEMBERSHIP_TO_RUNTIME = [
+    re.compile(r"\bcreate\s+(role|group|user)\b[^;]*\b(role|user|admin)\s+\"?sagat_app\b", re.I),
+    re.compile(r"\bcreate\s+(role|user)\s+\"?sagat_app\"?[^;]*\bin\s+(role|group)\b", re.I),
+    re.compile(r"\balter\s+group\b[^;]*\badd\s+user\b[^;]*\bsagat_app\b", re.I),
+    re.compile(r"\breassign\s+owned\s+by\b[^;]*\bto\s+\"?sagat_app\b", re.I),
+]
+FORMAT_GRANT = re.compile(r"\bformat\s*\(\s*'(?:[^']|'')*\bgrant\b(?:[^']|'')*'[^;]*", re.I)
+
+
+def grantee_set(text):
+    return {g.strip().strip('"').lower() for g in GRANTEE_TAIL.sub("", text).split(",") if g.strip()}
+
+
+def journal_delete_grant_errors(root):
+    errors = []
+    base = pathlib.Path(root)
+    for path in sorted(base.glob("crates/infra-postgres/migrations/*.sql")):
+        text = path.read_text()
+        rel = path.relative_to(base).as_posix()
+        # comments and REVOKE statements carry no grant ("REVOKE GRANT OPTION FOR ..." is not one)
+        masked = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
+        masked = re.sub(r"--[^\n]*", lambda m: " " * len(m.group(0)), masked)
+        if not masked.rstrip().endswith(";"):
+            masked = masked.rstrip() + ";"  # a last statement without its semicolon is still read
+        masked = re.sub(r"\brevoke\b[^;]*;", lambda m: re.sub(r"[^\n]", " ", m.group(0)), masked, flags=re.I)
+        line = lambda offset: text.count(chr(10), 0, offset) + 1
+        why = "journal rows leave only by the two audited privileged paths of principle I (constitution 5.1.0)"
+        for m in GRANT_STATEMENT.finditer(masked):
+            if not re.search(r"\b(delete|truncate|all)\b", m.group("privs"), re.I):
+                continue
+            target = re.sub(r"\s+", " ", m.group("target").strip().lower())
+            if re.search(r"\ball tables\b", target) or target == "tables":
+                hit = "every table"
+            else:
+                names = {n.strip().strip('"').split(".")[-1].strip('"')
+                         for n in re.sub(r"^table\s+", "", target).split(",")}
+                hit = ", ".join(sorted(n for n in names if n in JOURNAL_TABLES or JOURNAL_PARTITION.fullmatch(n)))
+            if hit and grantee_set(m.group("grantees")) & RUNTIME_GRANTEES:
+                privileges = re.sub(r"\s+", " ", m.group("privs").strip())
+                errors.append(f"{rel}:{line(m.start())}: a migration grants {privileges} on {hit} to the runtime role: {why}")
+        for m in ROLE_GRANT.finditer(masked):
+            if re.search(r"\bon\b", m.group(0), re.I):
+                continue
+            if grantee_set(m.group("grantees")) & RUNTIME_GRANTEES:
+                errors.append(f"{rel}:{line(m.start())}: a migration grants the role {m.group('roles')} to the runtime role, "
+                              f"which would carry that role's privileges: {why}")
+        for m in OWNER_TO_RUNTIME.finditer(masked):
+            errors.append(f"{rel}:{line(m.start())}: a migration makes the runtime role the owner of a relation, which may "
+                          f"delete from it: {why}")
+        for pattern in MEMBERSHIP_TO_RUNTIME:
+            for m in pattern.finditer(masked):
+                errors.append(f"{rel}:{line(m.start())}: a migration makes the runtime role a member of a role, or the "
+                              f"owner of another role's objects, which would carry their privileges: {why}")
+        for m in FORMAT_GRANT.finditer(masked):
+            if re.search(r"\bsagat_app\b", m.group(0)) and re.search(r"\b(delete|truncate|all)\b", m.group(0), re.I):
+                errors.append(f"{rel}:{line(m.start())}: a migration builds a GRANT of DELETE, TRUNCATE or ALL to the "
+                              f"runtime role as dynamic SQL: {why}")
+        for m in SQL_LITERAL.finditer(masked):
+            if FORMAT_GRANT.search(masked[max(0, m.start() - 40):m.end()]):
+                continue  # already judged as a whole format() call above
+            if not DYNAMIC_GRANT.search(m.group(0)):
+                continue
+            errors.append(f"{rel}:{line(m.start())}: a migration builds a GRANT of DELETE, TRUNCATE or ALL to the runtime role "
+                          f"as dynamic SQL: {why}")
+    return errors
+
+
 # The creators a composition root builds, each of which holds the unwired gate until it is given one (D043-120): a
 # service built without `.with_run_inputs` refuses every start of a version with an `inputSchema` as busy, and an engine
 # creator retries it forever (architecture review of 2026-11-15, Major 3).
@@ -558,6 +681,100 @@ def gate_wiring_errors(root):
     return errors
 
 
+# Feature 009, decision D60 (gap G041-028): a lookup that found nothing in the caller's tenant is denied and audited by one
+# function, `tenant_boundary::deny_unresolved` (or `deny_unless_own`, for a check that can also find the caller's own resource,
+# or `deny_unresolved_among`, for a call that named several),
+# so that the caller's tenant gets the same record for a missing and a foreign identifier and only the platform's security audit
+# names the foreign one. A path that wrote its own record would bring the existence oracle back. So, in production sources:
+# every call of a check for another tenant's resource (a method named `*_outside`, `run_tenancy` or `*another_tenant*`) is an
+# argument of one of the two functions, unless it is the forwarder of a method of the same name; and the platform's action
+# (`AuditAction::CrossTenantAccessDenied`, the text `access.denied.cross_tenant`) and the tenant's record
+# (`AuditAction::ResourceNotFoundDenied`) are named only by the domain, which builds both from one `BoundaryDenial`.
+BOUNDARY_HOME = "crates/application/src/tenant_boundary.rs"
+BOUNDARY_DOMAIN = "crates/domain/src/audit.rs"
+BOUNDARY_CHECK_NAME = r"\w+_outside|run_tenancy|\w*another_tenant\w*"
+BOUNDARY_CHECK_CALL = re.compile(r"(?<![\w])(" + BOUNDARY_CHECK_NAME + r")\s*\(")
+# what records a denial by itself: a store method of the `record_*` family, or a record built by hand
+BOUNDARY_RECORDS = re.compile(r"\brecord_\w*\s*\(|\bAuditRecord\b")
+BOUNDARY_WORD = re.compile(r"(?<![\w])cross_tenant(?![\w])")
+BOUNDARY_FUNCTION_CALL = re.compile(r"\b(deny_unresolved|deny_unresolved_among|deny_unless_own)\s*\(")
+BOUNDARY_NAMES = re.compile(r"\b(CrossTenantAccessDenied|ResourceNotFoundDenied)\b")
+BOUNDARY_TEXT = "access.denied.cross_tenant"
+
+
+def tenant_boundary_errors(root):
+    """The errors of the rule that keeps one way of auditing a lookup across the tenant boundary (D60, G041-028)."""
+    errors = []
+    base = pathlib.Path(root)
+    if (base / BOUNDARY_DOMAIN).exists() and not (base / BOUNDARY_HOME).exists():
+        errors.append(f"{BOUNDARY_HOME} does not exist: the tenant-boundary rule would check nothing (D60)")
+    for rel, text, masked, literals in production_sources(root):
+        spans = []
+        for m in BOUNDARY_FUNCTION_CALL.finditer(masked):
+            if re.search(r"\bfn\s+$", masked[max(0, m.start() - 16):m.start()]):
+                continue  # the declaration
+            end = balanced_end(masked, m.end() - 1)
+            if end is not None:
+                spans.append((m.end() - 1, end))
+                if BOUNDARY_RECORDS.search(masked[m.end() - 1:end]):
+                    errors.append(
+                        f"{rel}:{text.count(chr(10), 0, m.start()) + 1}: an argument of `{m.group(1)}` records something "
+                        f"itself: the shared function is the one that records a lookup across the tenant boundary (D60)"
+                    )
+        for m in BOUNDARY_CHECK_CALL.finditer(masked):
+            if rel.startswith("crates/domain/"):
+                break  # the domain reads no store, so a name of its own (`ended_from_outside`) is no check
+            if re.search(r"\bfn\s+$", masked[max(0, m.start() - 16):m.start()]):
+                continue  # the declaration
+            inside = enclosing_function(masked, m.start())
+            if (
+                inside is not None
+                and re.fullmatch(BOUNDARY_CHECK_NAME, inside[0])
+                and not BOUNDARY_RECORDS.search(masked[inside[1]:inside[2]])
+            ):
+                continue  # an implementation of a check, which records nothing
+            if any(start < m.start() < end for start, end in spans):
+                continue
+            errors.append(
+                f"{rel}:{text.count(chr(10), 0, m.start()) + 1}: `{m.group(1)}` is called outside `deny_unresolved`, "
+                f"`deny_unresolved_among` and `deny_unless_own`: a check for another tenant's resource is handed to the one function that audits it the "
+                f"same way for a missing and a foreign identifier (D60, G041-028)"
+            )
+        if rel == BOUNDARY_DOMAIN:
+            continue
+        for m in BOUNDARY_NAMES.finditer(masked):
+            errors.append(
+                f"{rel}:{text.count(chr(10), 0, m.start()) + 1}: `{m.group(1)}` is named outside {BOUNDARY_DOMAIN}: the records "
+                f"of a lookup across the tenant boundary are built only from a `BoundaryDenial`, so that the caller's tenant "
+                f"gets the same record for a missing and a foreign identifier (D60, G041-028)"
+            )
+        for offset, content in literals:
+            if BOUNDARY_WORD.search(content) and masked[offset - 1] in "\"#":
+                errors.append(
+                    f"{rel}:{text.count(chr(10), 0, offset) + 1}: the text `cross_tenant` (as in `{BOUNDARY_TEXT}`) is written outside "
+                    f"{BOUNDARY_DOMAIN}: the platform's record is built only from a `BoundaryDenial` (D60, G041-028)"
+                )
+    return errors
+
+
+# Feature 006, decisions D006-008, D006-092 and D006-093: the delivery probe and the commit probe hold a claim (the commit probe
+# inside its open run transaction, with the run's locks) until a test lets it go. They are for the tests only: no production
+# source may call them; the tests package and a crate's own test modules may.
+TEST_PROBE_CALL = re.compile(r"\.\s*(with_delivery_probe|with_commit_probe|with_park_probe)\s*\(")
+
+
+def test_probe_errors(root):
+    """A call of a test-only probe of the worker API in a production source under `crates/*/src` or `apps/*/src`."""
+    errors = []
+    for rel, text, masked, _ in production_sources(root):
+        for m in TEST_PROBE_CALL.finditer(masked):
+            errors.append(
+                f"{rel}:{text.count(chr(10), 0, m.start()) + 1}: `{m.group(1)}` is called outside the tests: the probe holds "
+                f"claims until a test releases them, and production never sets one (D006-093)"
+            )
+    return errors
+
+
 def test_support_errors(pkgs):
     """`sagat-application`'s `test-support` feature enabled outside `[dev-dependencies]`, as a dependency or by a feature."""
     errors = []
@@ -578,6 +795,100 @@ def test_support_errors(pkgs):
     return errors
 
 
+# Feature 006, decision D006-033: the three checks of the instance-capability registry list the capabilities by hand, and two
+# branches (feature 022 and feature 006) redefine them with only their own values each. A fresh database ends with the newest
+# definition by version, so that one must list exactly what the code lists (`Capability::as_str` over `Capability::ALL`):
+# whichever branch merges second takes the union in its own migration, or this fails.
+CAPABILITY_SOURCE = "crates/application/src/instances.rs"
+CAPABILITY_MIGRATIONS = "crates/infra-postgres/migrations"
+CAPABILITY_CHECKS = (
+    "serving_instances_capabilities_known",
+    "platform_requirements_capability_known",
+    "platform_requirement_history_capability_known",
+)
+
+
+def code_capabilities(root):
+    """The tokens of `Capability::as_str`, a constant resolved in the application crate; None when the body is not found."""
+    base = pathlib.Path(root)
+    text = (base / CAPABILITY_SOURCE).read_text(encoding="utf-8")
+    impl = text.find("impl Capability {")
+    if impl < 0:
+        return None
+    body = text.find("fn as_str(", impl)
+    end = text.find("\n    }\n", body)
+    if body < 0 or end < 0:
+        return None
+    tokens = set()
+    for arm in re.finditer(r"Self::\w+\s*=>\s*([^,\n]+),", text[body:end]):
+        value = arm.group(1).strip()
+        if value.startswith('"'):
+            tokens.add(value.strip('"'))
+            continue
+        name = value.split("::")[-1]
+        found = None
+        for source in sorted((base / "crates/application/src").rglob("*.rs")):
+            match = re.search(rf'pub const {re.escape(name)}: &str = "([^"]+)";', source.read_text(encoding="utf-8"))
+            if match:
+                found = match.group(1)
+                break
+        if found is None:
+            return None
+        tokens.add(found)
+    return tokens
+
+
+def defined_capabilities(text, check):
+    """The quoted values of the last `CONSTRAINT <check> CHECK (...)` of a migration (inline or after `ADD`), or None."""
+    listed = None
+    for found in re.finditer(rf"CONSTRAINT {check} CHECK \(", text):
+        depth, i = 1, found.end()
+        while i < len(text) and depth:
+            depth += {"(": 1, ")": -1}.get(text[i], 0)
+            i += 1
+        listed = set(re.findall(r"'([^']+)'", text[found.end():i]))
+    return listed
+
+
+def capability_list_errors(root):
+    errors = []
+    code = code_capabilities(root)
+    if not code:
+        return [f"`Capability::as_str` was not found in {CAPABILITY_SOURCE}: the capability-list rule would check nothing"]
+    folder = pathlib.Path(root) / CAPABILITY_MIGRATIONS
+    migrations = sorted(folder.glob("*.up.sql")) if folder.is_dir() else []
+    for check in CAPABILITY_CHECKS:
+        newest = None
+        for migration in migrations:
+            listed = defined_capabilities(migration.read_text(encoding="utf-8"), check)
+            if listed is None:
+                continue
+            # decision D006-083: the down of this migration restores the list in force before it (none for the first)
+            down = migration.with_name(migration.name.replace(".up.sql", ".down.sql"))
+            restored = defined_capabilities(down.read_text(encoding="utf-8"), check) if down.is_file() else None
+            before = newest[1] if newest else None
+            if restored != before:
+                errors.append(
+                    f"{down.name} restores {sorted(restored) if restored is not None else 'no list'} of {check}, but the "
+                    f"list before {migration.name} is {sorted(before) if before is not None else 'none'}: a rollback "
+                    "must restore the list in force before its migration (decision D006-083)"
+                )
+            newest = (migration.name, listed)
+        if newest is None:
+            errors.append(f"no migration under {CAPABILITY_MIGRATIONS} defines {check}: the capability-list rule would check nothing")
+            continue
+        name, listed = newest
+        missing, unknown = sorted(code - listed), sorted(listed - code)
+        if missing or unknown:
+            errors.append(
+                f"{check}, last defined by {name}, does not list what `Capability::ALL` lists"
+                + (f"; it drops {', '.join(missing)}" if missing else "")
+                + (f"; it lists {', '.join(unknown)}, which the code does not know" if unknown else "")
+                + ": the branch that merges second takes the union of both lists in its own, newest migration (decision D006-033)"
+            )
+    return errors
+
+
 def main(argv):
     metadata_file = argv[argv.index("--metadata") + 1] if "--metadata" in argv else None
     postgres_src = (
@@ -595,12 +906,25 @@ def main(argv):
         if "--rust-root" in argv
         else str(pathlib.Path(__file__).resolve().parents[1])
     )
+    capability_root = (
+        argv[argv.index("--capability-root") + 1]
+        if "--capability-root" in argv
+        else str(pathlib.Path(__file__).resolve().parents[1])
+    )
+    if "--capability-root" in argv:
+        # the capability-list rule alone, over a tree a test built
+        errors = capability_list_errors(capability_root)
+        for e in errors:
+            print(f"  - {e}")
+        return 1 if errors else 0
     md = load(metadata_file)
     root = md["workspace_root"]
     ws_ids = set(md["workspace_members"])
     pkgs = {p["id"]: p for p in md["packages"] if p["id"] in ws_ids}
     by_name = {p["name"]: p for p in pkgs.values()}
     errors = []
+    if metadata_file is None:
+        errors.extend(capability_list_errors(capability_root))
 
     graph = {}
     for p in pkgs.values():
@@ -619,7 +943,17 @@ def main(argv):
                     f"(the independent reader lives in the tests package; writes use the Python lake runtime, ADR-0071)"
                 )
 
-    # What the lake runner links, directly or through any crate it links: the way in is named, so the edge to cut can be seen. Normal and
+    # An adapter has exactly one host. A helper crate may not pass it on to a second process.
+    for p in pkgs.values():
+        for adapter in sorted(ADAPTER_CALLERS.keys() & {d["name"] for d in p["dependencies"]}):
+            allowed = ADAPTER_CALLERS[adapter]
+            if p["name"] not in allowed:
+                errors.append(
+                    f"'{p['name']}' must not depend on '{adapter}': only {', '.join(sorted(allowed))} "
+                    "may use it (architecture decisions 0059 and 0060)"
+                )
+
+    # What a runner links, directly or through any crate it links: the way in is named, so the edge to cut can be seen. Normal and
     # build dependencies count (they end up in what ships or in how it is built); a dev dependency does not (nothing that ships links it).
     build_deps = {
         p["name"]: sorted({d["name"] for d in p["dependencies"] if d.get("kind") == "build"})
@@ -631,7 +965,7 @@ def main(argv):
                 f"'{missing}' is named by ADR-0079 and the workspace has no such package: the rule would check nothing "
                 f"(rename it in LAKE_RUNNER_PACKAGES with the package)"
             )
-    for holder in sorted(LAKE_RUNNER_PACKAGES & graph.keys()):
+    for holder in sorted((LAKE_RUNNER_PACKAGES | AGENT_PACKAGES) & graph.keys()):
         seen = {holder: [holder]}
         queue = [holder]
         while queue:
@@ -642,9 +976,13 @@ def main(argv):
                     if dep in graph:
                         queue.append(dep)
         for engine in sorted(CONTAINER_ENGINE_CRATES & seen.keys()):
+            reason = (
+                "the agent runner holds no container-engine access (architecture decision 0059)"
+                if holder in AGENT_PACKAGES else
+                "the lake runner holds no container-engine access, it asks the sandbox runner for an attempt (ADR-0079, rule 2)"
+            )
             errors.append(
-                f"'{holder}' must not reach '{engine}' ({' -> '.join(seen[engine])}): the lake runner holds no container-engine access, "
-                f"it asks the sandbox runner for an attempt (ADR-0079, rule 2)"
+                f"'{holder}' must not reach '{engine}' ({' -> '.join(seen[engine])}): {reason}"
             )
 
     for name, deps in graph.items():
@@ -663,12 +1001,16 @@ def main(argv):
 
     errors.extend(lease_row_errors(postgres_src))
     errors.extend(run_finished_errors(postgres_src))
+    errors.extend(wake_writer_errors(postgres_src))
     errors.extend(run_input_errors(run_input_src))
     errors.extend(application_runtime_errors(pkgs))
     errors.extend(run_creator_errors(rust_root))
     errors.extend(run_input_runtime_errors(rust_root))
     errors.extend(gate_wiring_errors(rust_root))
     errors.extend(test_support_errors(pkgs))
+    errors.extend(test_probe_errors(rust_root))
+    errors.extend(journal_delete_grant_errors(rust_root))
+    errors.extend(tenant_boundary_errors(rust_root))
 
     # Cycle detection over workspace members (DFS, three colours).
     WHITE, GREY, BLACK = 0, 1, 2
@@ -699,7 +1041,9 @@ def main(argv):
             print(f"  - {e}")
         return 1
     print(f"architecture check passed ({len(graph)} workspace crates, layers respected, no cycles, the lease row is a leaf lock, every run.finished body says its schedule, "
-          f"no jsonschema in the run-input validator, the application's runtime confined to one file, every creator given the gate, every run created with a checked input)")
+          f"no jsonschema in the run-input validator, the application's runtime confined to one file, every creator given the gate, every run created with a checked input, "
+          f"the capability checks list the code's capabilities, no test probe in production, "
+          f"the runtime role cannot delete the journal, one way of auditing a lookup across the tenant boundary)")
     return 0
 
 

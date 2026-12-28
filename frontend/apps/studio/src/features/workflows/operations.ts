@@ -15,6 +15,7 @@ export interface Inserted {
 const EXCEPTIONAL = new Set(['error', 'timeout']);
 
 function isEmpty(node: IrNode, handle: HandleSpec): boolean {
+  if (handle.edge === 'case') return false;
   const value = node[handle.field];
   return handle.multiple ? !Array.isArray(value) || value.length === 0 : typeof value !== 'string' || value === '';
 }

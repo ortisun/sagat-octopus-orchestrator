@@ -16,6 +16,24 @@ const PREVIOUS: i64 = 20_270_107_000_000;
 
 pub(crate) const CHECK_VIOLATION: &str = "23514";
 
+/// Simulate the receipt a writer from before the caller migration left behind.
+/// New caller evidence would correctly stop the rollback before the reset guard.
+pub(crate) async fn legacy_source(f: &Fixture) -> Uuid {
+    let source = f.w.start(f.workflow, &json!({})).await.as_uuid();
+    let changed = sqlx::query(
+        "UPDATE command_dedupe SET receipt_actor = NULL \
+         WHERE tenant_id = $1 AND resource_id = $2 AND scope = $3 AND receipt_actor IS NOT NULL",
+    )
+    .bind(f.w.admin.tenant_id().as_uuid())
+    .bind(source.to_string())
+    .bind(format!("run.start:{}", f.w.namespace.id().as_uuid()))
+    .execute(&f.w.db.pool)
+    .await
+    .expect("simulate a legacy start receipt");
+    assert_eq!(changed.rows_affected(), 1);
+    source
+}
+
 pub(crate) fn code<T>(result: Result<T, sqlx::Error>) -> String {
     match result {
         Ok(_) => panic!("the statement was expected to fail"),
@@ -77,7 +95,7 @@ async fn remove(f: &Fixture, id: Uuid) {
 #[tokio::test]
 async fn the_rollback_is_refused_for_each_thing_the_migration_added_while_it_is_in_use() {
     let f = fixture().await;
-    let source = f.w.start(f.workflow, &json!({})).await.as_uuid();
+    let source = legacy_source(&f).await;
 
     // each case isolates one clause of the guard: the others are at their old values
     let entries: [(&str, &str, &str, Option<&str>, bool); 4] = [
@@ -213,7 +231,7 @@ const HAS_INDEX: &str = "SELECT to_regclass('public.run_resets_pending_namespace
 async fn on_a_clean_schema_the_rollback_restores_the_checks_and_the_trigger_and_the_up_applies_again()
  {
     let f = fixture().await;
-    let source = f.w.start(f.workflow, &json!({})).await.as_uuid();
+    let source = legacy_source(&f).await;
     // an entry as the migration before it allowed: it is not in the way of the rollback
     entry(
         &f,
@@ -226,6 +244,19 @@ async fn on_a_clean_schema_the_rollback_restores_the_checks_and_the_trigger_and_
     .await
     .expect("an old-style entry");
 
+    // What the newest schema holds, for the `up` that applies everything again at the end.
+    let newest = (
+        quota_checks(&f).await,
+        definition(&f, FAILURE_CHECK).await,
+        definition(&f, GUARD).await,
+    );
+    // The lists the rollback is judged against are read at this migration's own schema, not at the newest one: a later
+    // migration that adds a name (the step-log quotas of 041, the limits of 022) is undone by the rollback too, so
+    // reading them at the newest schema would expect that name back. Undoing to THIS first makes the expectation exactly
+    // what this migration added, whatever comes after it.
+    undo_to(&f.w.db, THIS)
+        .await
+        .expect("the rollback of the later migrations");
     let (checks, failure, guard) = (
         quota_checks(&f).await,
         definition(&f, FAILURE_CHECK).await,
@@ -331,9 +362,9 @@ async fn on_a_clean_schema_the_rollback_restores_the_checks_and_the_trigger_and_
 
     // the up applies again, to a register that has entries, and gives back what the first time gave
     migrate(&f.w.db.pool).await.expect("forward again");
-    assert_eq!(quota_checks(&f).await, checks);
-    assert_eq!(definition(&f, FAILURE_CHECK).await, failure);
-    assert_eq!(definition(&f, GUARD).await, guard);
+    assert_eq!(quota_checks(&f).await, newest.0);
+    assert_eq!(definition(&f, FAILURE_CHECK).await, newest.1);
+    assert_eq!(definition(&f, GUARD).await, newest.2);
     let column: bool = sqlx::query_scalar(HAS_COLUMN)
         .fetch_one(&f.w.db.pool)
         .await

@@ -1,3 +1,4 @@
+import { ValidationMessage } from '../ui/ValidationMessage';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -52,7 +53,7 @@ function CreateForm({ onClose }: { onClose: () => void }) {
     <Field label="Workspace"><select value={selected} onChange={(event) => setWorkspace(event.target.value)} disabled={busy || !workspaces.data?.length}>{workspaces.data?.map((item) => <option key={item.id} value={item.id}>{item.slug}</option>)}</select></Field>
     <Field label="Namespace name" hint="3–63 lower-case letters, digits or hyphens. Start with a letter; no trailing or consecutive hyphens." error={slug && !valid ? 'Enter a valid namespace name.' : undefined}><input value={slug} onChange={(event) => setSlug(event.target.value)} maxLength={63} autoComplete="off" spellCheck={false} disabled={busy} required /></Field>
     <Field label="Environment"><select value={environment} onChange={(event) => setEnvironment(event.target.value as NamespaceResource['environment'])} disabled={busy}><option value="dev">Development</option><option value="staging">Staging</option><option value="prod">Production</option></select></Field>
-    {isApiError(error) && error.status === 409 ? <p role="alert">This namespace name already exists. Choose another name.</p> : error ? <ErrorState error={error} what="Creating the namespace" /> : null}
+    {isApiError(error) && error.status === 409 ? <ValidationMessage>This namespace name already exists. Choose another name.</ValidationMessage> : error ? <ErrorState error={error} what="Creating the namespace" /> : null}
     <div className="dialog-actions"><Button onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" variant="primary" disabled={busy || !valid || !selected}>{busy ? 'Creating…' : 'Create namespace'}</Button></div>
   </form>;
 }

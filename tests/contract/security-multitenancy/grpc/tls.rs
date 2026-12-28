@@ -19,8 +19,7 @@ use crate::stub::Stub;
 
 /// A certificate authority and what it signed.
 struct Authority {
-    cert: rcgen::Certificate,
-    key: KeyPair,
+    issuer: rcgen::CertifiedIssuer<'static, KeyPair>,
 }
 
 impl Authority {
@@ -31,19 +30,19 @@ impl Authority {
         params.distinguished_name.push(DnType::CommonName, name);
         params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
         params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
-        let cert = params.self_signed(&key).expect("ca");
-        Self { cert, key }
+        let issuer = rcgen::CertifiedIssuer::self_signed(params, key).expect("ca");
+        Self { issuer }
     }
 
     fn pem(&self) -> String {
-        self.cert.pem()
+        self.issuer.pem()
     }
 
     /// A certificate for `localhost` signed by this authority, as `(certificate, private key)`.
     fn issue(&self) -> (String, String) {
         let key = KeyPair::generate().expect("key");
         let params = CertificateParams::new(vec!["localhost".to_owned()]).expect("params");
-        let cert = params.signed_by(&key, &self.cert, &self.key).expect("leaf");
+        let cert = params.signed_by(&key, &self.issuer).expect("leaf");
         (cert.pem(), key.serialize_pem())
     }
 }

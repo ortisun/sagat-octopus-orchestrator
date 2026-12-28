@@ -57,7 +57,7 @@ impl TestKey {
     }
 
     pub fn public_jwk(&self) -> Value {
-        let point = self.signing.verifying_key().to_encoded_point(false);
+        let point = self.signing.verifying_key().to_sec1_point(false);
         json!({
             "kty": "EC", "crv": "P-256", "use": "sig", "alg": "ES256", "kid": self.kid,
             "x": URL_SAFE_NO_PAD.encode(point.x().expect("x")),
@@ -74,7 +74,7 @@ impl TestKey {
     pub fn public_bytes(&self) -> Vec<u8> {
         self.signing
             .verifying_key()
-            .to_encoded_point(false)
+            .to_sec1_point(false)
             .as_bytes()
             .to_vec()
     }
@@ -289,7 +289,7 @@ impl TokenBuilder {
             header.typ = typ;
         }
         let key = match &self.secret_override {
-            Some(secret) => EncodingKey::from_secret(secret),
+            Some(secret) => EncodingKey::from_secret(secret).expect("non-empty test secret"),
             None => self.key.encoding_key(),
         };
         jsonwebtoken::encode(&header, &Value::Object(self.claims), &key).expect("sign token")

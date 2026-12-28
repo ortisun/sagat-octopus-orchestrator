@@ -1,0 +1,80 @@
+name: Throughput calibration
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: throughput-pilot
+  cancel-in-progress: false
+
+jobs:
+  calibrate:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      CARGO_INCREMENTAL: "0"
+      SAGAT_PERF_TRANSITION_MODE: gate
+      SAGAT_PERF_TRANSITION_RUNS: "1000"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare identical source trees for the two builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h .
+          mkdir "$RUNNER_TEMP/pilot" "$RUNNER_TEMP/pilot/samples"
+          git worktree add -b feature/052-throughput-pilot "$RUNNER_TEMP/build-B" HEAD
+          git -C "$RUNNER_TEMP/build-B" -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
+            commit --allow-empty -m 'test(perf): identify the second calibration build' -m 'Refs: Task 052-8'
+          git diff --exit-code HEAD feature/052-throughput-pilot
+          git rev-parse HEAD feature/052-throughput-pilot > "$RUNNER_TEMP/pilot/commits.txt"
+      - name: Build both release executables and measure thirty pairs
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/pilot"
+          for side in A B; do
+            root="$GITHUB_WORKSPACE"
+            if [[ "$side" == B ]]; then root="$RUNNER_TEMP/build-B"; fi
+            df -h "$RUNNER_TEMP"
+            (cd "$root" && CARGO_TARGET_DIR="$RUNNER_TEMP/target-$side" cargo test \
+              --locked --release -p sagat-tests --test perf_scalability_ha --no-run --message-format=json \
+              | jq -r 'select(.reason == "compiler-artifact" and .target.name == "perf_scalability_ha" and .executable != null) | .executable' \
+              > "$RUNNER_TEMP/executable-$side")
+            test -x "$(cat "$RUNNER_TEMP/executable-$side")"
+          done
+          for ((i=0; i<60; i++)); do
+            side=A
+            if (( i % 4 == 1 || i % 4 == 2 )); then side=B; fi
+            root="$GITHUB_WORKSPACE"
+            if [[ "$side" == B ]]; then root="$RUNNER_TEMP/build-B"; fi
+            printf -v sample '%02d-%s' "$((i+1))" "$side"
+            export SAGAT_PERF_TRANSITION_JSON="$out/samples/$sample.json"
+            (cd "$root/tests" && timeout 15m "$(cat "$RUNNER_TEMP/executable-$side")" \
+              --ignored --exact step_transitions_per_second --nocapture)
+            test -s "$SAGAT_PERF_TRANSITION_JSON"
+            jq -e --arg expected "$(git -C "$root" rev-parse HEAD)" '.commit == $expected' "$SAGAT_PERF_TRANSITION_JSON"
+          done
+      - name: Estimate false positives and sensitivity to a fifteen percent loss
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/pilot"
+          python3 scripts/throughput-gate.py pilot "$out/samples" | tee "$out/calibration.json"
+          {
+            echo '### Pilot results'
+            echo '```json'
+            cat "$out/calibration.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve the measurements, including incomplete pilots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: throughput-pilot
+          path: ${{ runner.temp }}/pilot
+          if-no-files-found: error

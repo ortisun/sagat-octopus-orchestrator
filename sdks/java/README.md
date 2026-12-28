@@ -123,6 +123,9 @@ try (SagatClient client = SagatClient.create(config)) {
   (1 to 128 printable ASCII characters), and refuses a missing or invalid one before anything is sent.
 - A start delay is a `java.time.Duration`, turned **once** into whole milliseconds (truncated toward zero) before the first
   attempt and sent as `startDelayMs`; the range (1 ms to 366 days) is the server's to judge (`START_DELAY_INVALID`).
+- For `update`, use `ScheduleWrite.Action.keepingInput(workflowId)` to keep the stored input at the expected revision.
+  Match the workflow, version selection and nominal time field. Creation requires replacement input.
+  Use `ScheduleWrite.Action.of(workflowId, Map.of())` to clear the input on update.
 - The action of a schedule may name a business-id prefix (`ScheduleWrite.Action.businessIdPrefix`, with the optional
   `businessIdConflictPolicy` and `businessIdReusePolicy`, strings like those of `start`): every run it starts gets the
   identifier `<prefix>-<nominal time>`. The prefix is customer text, **sent as given** (no trimming, no case folding, no
@@ -323,9 +326,12 @@ What a server says is bounded (SPEC sections 6.2, 8 and 10), and each rule has a
   the call fails as `PROTOCOL`. The deadline of a call (`timeout`) covers the whole exchange, body included.
 * The `message` of an error is cut to 512 characters, its `reason` to 128, a `traceId` that is not 32 lower case hex
   characters is not repeated; text is cut by code points and never leaves a lone surrogate (U+FFFD instead).
-* A poll answer that carries more tasks than were asked for runs the first ones, logs the rest and leaves their leases to
-  lapse; a session refused again right after registering is registered again with a backoff, not in a loop; the host
-  runs at most `maxInflight` handlers.
+* A poll answer or a stream frame that carries more tasks than were asked for runs the first ones and hands the rest back
+  with `FailStep` `TASK_NOT_STARTED` (SPEC section 6.2), as it does for what it receives once `stop` began, the rest of a
+  frame over the input budget and a task the task pool refused, from protocol 1.8; below it the lease lapses. A
+  duplicate lease is ignored, never handed back. A
+  session refused again right after registering is registered again with a backoff, not in a loop; the host runs at
+  most `maxInflight` handlers.
 * A number with an exponent such as `1e999999999` is never expanded in memory (the wire text keeps `1E+999999999`; the
   canonical text refuses it or reads it as the double it is); typed input binding is Jackson 2.22.3 or newer, because
   2.22.2 spends seconds on a 40 000 character string given to a number field.
@@ -418,31 +424,3 @@ Use the database builder with a logical connection created in Sagat. See the
 [five-language guide](../../docs/guides/managed-database-sdk.md) for typed parameters,
 result consumption, permissions and the shared real-service scenario. Credentials
 are resolved by the separate managed executor.
-
-<!-- EGM directory contract -->
-
-## Interface
-
-- Parent coordinates dev.sagatoctopusorchestrator:sagat-octopus-orchestrator-sdk-parent:0.2.0 group sdk and conformance modules. Production contracts below cover sdk and scripts. [pom.xml:artifactId] [pom.xml:modules]
-- The Maven wrapper pins Maven 3.9.16 and a distribution SHA-256; Maven configuration enables strict checksums. [.mvn/wrapper/maven-wrapper.properties:distributionUrl] [.mvn/wrapper/maven-wrapper.properties:distributionSha256Sum] [.mvn/maven.config:--strict-checksums]
-
-- [scripts](./scripts/README.md) — component contract.
-- [sdk](./sdk/README.md) — component contract.
-
-## Invariants
-
-- The parent pins Java release 17 and dependency versions for gRPC, protobuf, Jackson, JUnit and OpenTelemetry. [pom.xml:maven.compiler.release] [pom.xml:grpc.version] [pom.xml:protobuf.version] [pom.xml:jackson.version] [pom.xml:junit.version] [pom.xml:opentelemetry.version]
-
-## Side Effects
-
-- Invoked Maven builds may download the wrapper, dependencies and code generators and write compiled artifacts. [.mvn/wrapper/maven-wrapper.properties:distributionUrl] [sdk/pom.xml:protocArtifact] [sdk/pom.xml:pluginArtifact]
-
-## Verification
-
-Run from the repository root:
-
-```sh
-cd sdks/java && ./mvnw -q verify
-```
-
-These commands are documented from the existing build configuration; they were not executed during this documentation update.

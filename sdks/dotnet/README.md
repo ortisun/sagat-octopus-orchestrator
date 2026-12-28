@@ -87,6 +87,11 @@ var binding = await sagat.BusinessIds.GetAsync(namespaceId, "order-o-1");   // 1
   `TriggerAsync`, `BackfillAsync`, `CancelBackfillAsync`, `ListBackfillsAsync`, `ListActionsAsync`), `sagat.Batch` (`PreviewAsync`, `CreateAsync`,
   `GetAsync`, `ListAsync`, `CancelAsync`, `ListItemsAsync`) and `sagat.BusinessIds`. Ids that become path segments (a namespace, a schedule, a batch
   job, a backfill, a reset, a run) must be UUIDs; a revision is at least 1; a note is not empty: anything else is `ValidationFailed` and nothing is sent.
+- For `UpdateAsync`, use `new ScheduleAction { WorkflowId = wf, Input = ScheduleAction.KeepInput }`
+  to keep the stored input at the expected revision. Match the workflow, version selection and nominal time field.
+  Pass the marker directly to the SDK. Serializing it with `System.Text.Json` raises `JsonException`
+  to prevent replay as an empty replacement. Creation requires replacement input.
+  Use `Input = new { }` to clear the input on update.
 - A schedule's action can name a business-id prefix, so that every run it starts gets the business id `<prefix>-<nominal time>` (RFC 3339 in UTC,
   to the second): `new ScheduleAction { WorkflowId = wf, Input = input, BusinessIdPrefix = "order", BusinessIdConflictPolicy = BusinessIdConflictPolicies.UseExisting,
   BusinessIdReusePolicy = BusinessIdReusePolicies.RejectDuplicate }`. Both policies are optional and mean something only with a prefix (the server's defaults are
@@ -216,7 +221,7 @@ server that answers with that reason on a 400, 401, 403 or 409, or in a gRPC tra
 empty poll) is honoured up to 60 s whatever it says (an HTTP date is ignored); a REST body is read up to 32 MiB and the call then fails as
 `Protocol`; a `Message` is cut to 512 characters and a `Reason` to 128; a `TraceId` that is not 32 lowercase hexadecimal characters is
 not repeated; a run id is a UUID and a name in a path is never empty, `.` or `..` (`ValidationFailed`, before anything is sent); a poll
-answer with more tasks than the host asked for runs the first ones and leaves the leases of the others to lapse.
+answer with more tasks than the host asked for runs the first ones and drops the others; more generally, a lease the host received and will not run (it arrived while the host was stopping, beyond the tasks the host asked for or has room for, or in the rest of a frame over the input budget) is handed back at once with `FailStep` `TASK_NOT_STARTED`, retryable, so the server gives the step back instead of leaving the lease to lapse into a review, from protocol 1.8; below it the lease lapses (sdks/SPEC.md section 6.2).
 
 ## Configuration (`SagatOptions`)
 
@@ -373,31 +378,3 @@ Use the database builder with a logical connection created in Sagat. See the
 [five-language guide](../../docs/guides/managed-database-sdk.md) for typed parameters,
 result consumption, permissions and the shared real-service scenario. Credentials
 are resolved by the separate managed executor.
-
-<!-- EGM directory contract -->
-
-## Interface
-
-- SagatOctopusOrchestrator.Sdk 0.2.0 targets net8.0/net10.0 and packages its README/license plus an embedded error catalog; protocol client types are internal. [src/SagatOctopusOrchestrator.Sdk/SagatOctopusOrchestrator.Sdk.csproj:Version] [src/SagatOctopusOrchestrator.Sdk/SagatOctopusOrchestrator.Sdk.csproj:TargetFrameworks] [src/SagatOctopusOrchestrator.Sdk/SagatOctopusOrchestrator.Sdk.csproj:PackageReadmeFile]
-
-- [proto](./proto/README.md) — component contract.
-- [scripts](./scripts/README.md) — component contract.
-- [src](./src/README.md) — component contract.
-
-## Invariants
-
-- Build configuration treats warnings as errors, enables analyzers/style enforcement and deterministic outputs; dependency versions are centrally managed. [Directory.Build.props:TreatWarningsAsErrors] [Directory.Build.props:Deterministic] [Directory.Packages.props:ManagePackageVersionsCentrally]
-
-## Side Effects
-
-- None
-
-## Verification
-
-Run from the repository root:
-
-```sh
-cd sdks/dotnet && dotnet test && dotnet format --verify-no-changes
-```
-
-These commands are documented from the existing build configuration; they were not executed during this documentation update.

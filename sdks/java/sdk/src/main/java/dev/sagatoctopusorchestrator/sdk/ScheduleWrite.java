@@ -92,7 +92,7 @@ public final class ScheduleWrite {
     }
 
     /** The write on the wire; the instants of the spec are sent as {@code Z} instants. */
-    ObjectNode toJson() {
+    ObjectNode toJson(boolean updating) {
         if (name == null || spec == null || action == null) {
             throw SagatException.invalid("a schedule has a name, a spec and an action");
         }
@@ -102,7 +102,7 @@ public final class ScheduleWrite {
         if (policies != null) {
             out.set("policies", policies.toJson());
         }
-        out.set("action", action.toJson());
+        out.set("action", action.toJson(updating));
         if (paused != null) {
             out.put("paused", paused.booleanValue());
         }
@@ -440,6 +440,7 @@ public final class ScheduleWrite {
     /** What a schedule does at each of its times: it starts a run of a workflow. A fluent, mutable holder. */
     public static final class Action {
         private final String workflowId;
+        private static final Object KEEP_INPUT = new Object();
         private final Object input;
         private String versionPolicy;
         private String versionId;
@@ -458,11 +459,16 @@ public final class ScheduleWrite {
          * Starts a run of {@code workflowId}, sent as given.
          *
          * @param workflowId the workflow
-         * @param input      the input of every run, at most 64 KiB; null is an empty object. The server never returns it:
-         *                   only its digest
+         * @param input      the input of every run, at most 64 KiB. Null sends an empty object.
+         *                   Ordinary reads report only whether input exists.
          */
         public static Action of(String workflowId, Object input) {
             return new Action(workflowId, input);
+        }
+
+        /** On update, keep the stored input of the expected revision. */
+        public static Action keepingInput(String workflowId) {
+            return new Action(workflowId, KEEP_INPUT);
         }
 
         /** {@code ACTIVE} or {@code PINNED} (with {@link #versionId(String)}). */
@@ -526,7 +532,7 @@ public final class ScheduleWrite {
             return "ScheduleWrite.Action[workflowId=" + workflowId + "]";
         }
 
-        ObjectNode toJson() {
+        ObjectNode toJson(boolean updating) {
             if (workflowId == null) {
                 throw SagatException.invalid("the action of a schedule names a workflow");
             }
@@ -538,8 +544,15 @@ public final class ScheduleWrite {
             if (versionId != null) {
                 out.put("versionId", versionId);
             }
-            JsonNode value = input == null ? F.objectNode() : Json.toTree(input);
-            out.set("input", value);
+            if (input == KEEP_INPUT) {
+                if (!updating) {
+                    throw SagatException.invalid("only a schedule update can keep input");
+                }
+                out.put("keepInput", true);
+            } else {
+                JsonNode value = input == null ? F.objectNode() : Json.toTree(input);
+                out.set("input", value);
+            }
             if (nominalTimeField != null) {
                 out.put("nominalTimeField", nominalTimeField);
             }

@@ -9,8 +9,7 @@ use serde_json::{Value, json};
 fn schema() -> &'static Value {
     static SCHEMA: OnceLock<Value> = OnceLock::new();
     SCHEMA.get_or_init(|| {
-        let path = super::repository_root()
-            .join("specs/001-platform-foundation/contracts/workflow.schema.json");
+        let path = super::repository_root().join("contracts/workflow.schema.json");
         serde_json::from_str(&fs::read_to_string(path).expect("canonical workflow schema exists"))
             .expect("workflow schema is JSON")
     })
@@ -63,7 +62,7 @@ fn errors(instance: &Value) -> Vec<String> {
 }
 
 #[test]
-fn only_the_four_output_producers_declare_node_output_schema_carriers() {
+fn only_declared_output_producers_and_agent_tools_have_output_schema_carriers() {
     let definitions = schema()["$defs"].as_object().expect("$defs object");
     let declared = definitions
         .iter()
@@ -79,6 +78,8 @@ fn only_the_four_output_producers_declare_node_output_schema_carriers() {
         declared,
         [
             "activity",
+            "agent",
+            "agentTool",
             "bodyActivity",
             "bodyChild",
             "bodyScript",

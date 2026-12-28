@@ -21,6 +21,7 @@ where
         trace_id: Option<&str>,
         bytes: &mut usize,
         progress: &mut ClaimProgress,
+        watch: &dyn ClaimWatch,
     ) -> Result<Vec<ClaimedTask>, AppError> {
         if path.is_root() {
             self.claim_root_run(
@@ -33,6 +34,7 @@ where
                 trace_id,
                 bytes,
                 progress,
+                watch,
             )
             .await
         } else if self.store.supports_scoped_worker_protocol()
@@ -49,6 +51,7 @@ where
                 trace_id,
                 bytes,
                 progress,
+                watch,
             )
             .await
         } else {
@@ -71,14 +74,19 @@ where
         trace_id: Option<&str>,
         bytes: &mut usize,
         progress: &mut ClaimProgress,
+        watch: &dyn ClaimWatch,
     ) -> Result<Vec<ClaimedTask>, AppError> {
+        progress.probed += 1;
         let mut tx = match self
             .store
             .begin_current_path(session.tenant_id, run, path, Lock::SkipLocked)
             .await
         {
             Ok(Some(tx)) => tx,
-            Ok(None) => return Ok(Vec::new()),
+            Ok(None) => {
+                progress.contended = true;
+                return Ok(Vec::new());
+            }
             Err(StoreError::UnreadableDefinition) => {
                 metrics::counter!("worker_claim_skipped_total", "reason" => "definition_unreadable")
                     .increment(1);
@@ -150,6 +158,7 @@ where
                 })
                 .collect::<Vec<_>>()
         };
+        progress.contended = ready.is_empty();
         ready.sort_by(|left, right| {
             left.1
                 .as_str()
@@ -157,6 +166,8 @@ where
                 .then_with(|| left.0.cmp(&right.0))
         });
         let mut claimed = Vec::new();
+        // a write that is not a lease, which a rollback for a gone consumer must not take away (decision D006-092)
+        let mut kept_writes = false;
         let mut run_bytes = 0;
         for (instance, activity, timeout, declared) in ready {
             if claimed.len() >= remaining || *bytes + run_bytes >= byte_budget {
@@ -182,6 +193,7 @@ where
                     "lease",
                     trace_id,
                 );
+                kept_writes = true;
                 tx.persist_addressed(&[], &[], effects).await?;
                 metrics::counter!("secret_delivery_refused_total", "stage" => "lease").increment(1);
                 continue;
@@ -212,6 +224,7 @@ where
                 )
                 .map_err(|e| engine_error(EngineError::Execution(e)))?;
                 progress.events.insert(0, leased);
+                kept_writes = true;
                 tx.persist_addressed(
                     &progress.events,
                     &[],
@@ -286,6 +299,10 @@ where
                 kind,
                 target,
             });
+        }
+        // the same rule as the root path (decision D006-092)
+        if !claimed.is_empty() && roll_back_for_a_gone_consumer(watch, kept_writes).await {
+            return Ok(Vec::new());
         }
         tx.commit().await?;
         *bytes += run_bytes;

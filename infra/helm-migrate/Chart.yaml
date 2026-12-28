@@ -1,0 +1,7 @@
+apiVersion: v2
+name: sagat-octopus-migrate
+description: Run the Sagat PostgreSQL schema migration before installing compatible services.
+type: application
+version: 0.2.0
+kubeVersion: ">=1.27.0-0"
+home: https://github.com/ortisun/sagat-octopus-orchestrator

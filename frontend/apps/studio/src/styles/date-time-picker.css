@@ -1,0 +1,183 @@
+.date-time-picker {
+  position: relative;
+  width: 100%;
+}
+
+.date-time-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--control-height);
+}
+
+.field .date-time-entry > input {
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+  font-family: var(--font-mono);
+}
+
+.date-time-trigger,
+.date-time-step {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--fg);
+}
+
+.date-time-trigger {
+  border-left: 0;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  font-size: var(--font-size-list-title);
+}
+
+.date-time-trigger:hover:not(:disabled),
+.date-time-step:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  border-color: var(--accent);
+}
+
+dialog:has(.date-time-panel) {
+  width: min(23rem, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-8);
+}
+
+.date-time-heading {
+  display: grid;
+  grid-template-columns: var(--control-height) 1fr var(--control-height);
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+  text-align: center;
+}
+
+.date-time-step {
+  border-color: var(--border-subtle);
+  border-radius: var(--radius-nav);
+  font-size: var(--font-size-page-title);
+}
+
+.date-time-calendar {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: var(--space-1);
+}
+
+.date-time-calendar th {
+  color: var(--fg-muted);
+  font-size: var(--font-size-micro);
+  font-weight: var(--weight-medium);
+  text-align: center;
+}
+
+.date-time-calendar abbr {
+  text-decoration: none;
+}
+
+.date-time-calendar td {
+  padding: 0;
+  text-align: center;
+}
+
+.date-time-calendar td > button {
+  width: 100%;
+  height: 2.25rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.date-time-calendar td > button[data-outside='true'] {
+  color: var(--fg-muted);
+}
+
+.date-time-calendar td > button[data-today='true'] {
+  border-color: var(--accent);
+  font-weight: var(--weight-semibold);
+}
+
+.date-time-calendar td[aria-selected='true'] > button {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.date-time-calendar td > button:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  color: var(--fg);
+}
+
+.date-time-calendar td[aria-selected='true'] > button:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--fg));
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.date-time-local {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding-block: var(--space-6);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.date-time-local label {
+  display: grid;
+  flex: 1;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.field .date-time-local input,
+.date-time-local input {
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.date-time-local > span,
+.date-time-note {
+  color: var(--fg-muted);
+  font-size: var(--font-size-meta);
+}
+
+.date-time-actions {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.date-time-note {
+  margin: var(--space-5) 0 0;
+}
+
+@media (max-width: 30rem) {
+  .date-time-actions .primary {
+    grid-column: 1 / -1;
+  }
+
+  .date-time-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .date-time-actions > span {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .date-time-calendar td[aria-selected='true'] > button {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

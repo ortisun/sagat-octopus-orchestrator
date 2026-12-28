@@ -298,6 +298,7 @@ async fn a_disguised_scheduler_membership_is_rejected_by_the_full_projection_rea
 #[tokio::test]
 async fn immutable_control_admission_evidence_blocks_down_even_if_the_projection_is_disguised() {
     let flow = disguised_scheduler("control-entry-disguised-down").await;
+    crate::legacy_starts(&flow.api.db).await;
     let mut connection = flow
         .api
         .db
@@ -312,15 +313,19 @@ async fn immutable_control_admission_evidence_blocks_down_even_if_the_projection
     .await
     .expect("bounded downgrade");
     connection.close().await.expect("close migrator session");
+    let error = result.expect_err("immutable admission evidence must prevent unsafe rollback");
     assert!(
-        result.is_err(),
-        "immutable admission evidence must prevent unsafe rollback"
+        error
+            .to_string()
+            .contains("scheduler-owned collection admission evidence is retained"),
+        "{error}"
     );
 }
 
 #[tokio::test]
 async fn retained_scheduler_memberships_refuse_downgrade_even_after_completion() {
     let flow = entered("control-entry-downgrade").await;
+    crate::legacy_starts(&flow.api.db).await;
     let command = admission(&flow, 0).await;
     flow.api
         .executions
@@ -415,6 +420,7 @@ async fn activity_memberships_backfill_and_downgrade_but_dispatch_contradictions
     )
     .await;
     flow.drive().await;
+    crate::legacy_starts(&flow.api.db).await;
     MIGRATOR
         .undo(&flow.api.db.pool, 20_261_220_000_000)
         .await

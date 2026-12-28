@@ -10,12 +10,14 @@ import {
 } from '../src/index.js';
 import type { TaskLease } from '../src/worker/grpc.js';
 import { errorOfStatus } from '../src/worker/grpc.js';
+import { observePauses } from '../src/worker/host.js';
 import { FaultPlan } from '../conformance/faults.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PROTO = join(here, '..', '..', 'proto', 'worker.proto');
 
-type Call = { method: string; request: Record<string, unknown>; metadata: grpc.Metadata };
+/** One call as the fake saw it, or a mark the test or the host left among them (a pause, a call sent); `at` orders them. */
+type Call = { method: string; request: Record<string, unknown>; metadata: grpc.Metadata; at: number };
 
 test('a blob integrity failure is a protocol error without server text', () => {
   const metadata = new grpc.Metadata();
@@ -42,11 +44,21 @@ class FakeServer {
   /** How long a poll takes to answer, and the wait the answer asks for when it brings no task. */
   pollDelayMs = 0;
   completeDelayMs = 0;
+  /** Per method, a condition that holds its successful answer until it is true: a gate instead of a window of time. */
+  holds: Record<string, () => boolean> = {};
   pollRetryAfterMs = 50;
   streamBatches: TaskLease[][] | undefined;
   streamFailureAfterFirst: number | undefined;
   holdStream = false;
   streamCancelled = 0;
+  /** A misbehaving service: answers a poll with every task it has, whatever `max_tasks` says. */
+  ignoreMax = false;
+  /** When set, a FailStep waits for this promise before it is answered; a scripted failure does not wait. */
+  failStepGate: Promise<void> | undefined;
+  /** The FailStep calls that arrived, the ones on their way at the service now, and the most there were at once. */
+  failStepsArrived = 0;
+  failStepsOnTheirWay = 0;
+  failStepsPeak = 0;
   /**
    * Bumped by `reset()`. A host keeps the session token it registered with, so a host a previous test left
    * running (still polling while it stops) cannot take the leases of the next test: its receives are
@@ -68,7 +80,7 @@ class FakeServer {
           callback(null, { tasks: [], retry_after_ms: this.pollRetryAfterMs });
           return;
         }
-        this.calls.push({ method, request: call.request as Record<string, unknown>, metadata: call.metadata });
+        this.calls.push({ method, request: call.request as Record<string, unknown>, metadata: call.metadata, at: performance.now() });
         const queued = this.failures[method]?.shift();
         if (queued) {
           const metadata = new grpc.Metadata();
@@ -83,6 +95,17 @@ class FakeServer {
           call.on('cancelled', () => clearTimeout(timer));
           return;
         }
+        const hold = this.holds[method];
+        if (hold) {
+          // A call the test holds in flight until what it claims has happened meanwhile (or five seconds pass).
+          const end = Date.now() + 5000;
+          const check = (): void => {
+            if (hold() || Date.now() > end) callback(null, answer(call.request));
+            else setTimeout(check, 1);
+          };
+          check();
+          return;
+        }
         if (method === 'completeStep' && this.completeDelayMs > 0) {
           setTimeout(() => callback(null, answer(call.request)), this.completeDelayMs);
           return;
@@ -93,7 +116,7 @@ class FakeServer {
     reply('registerWorker', () => ({ worker_id: 'w-1', session_token: `session-${this.generation}`, accepted_protocol_version: this.acceptedVersion }));
     reply('pollTasks', (request: { max_tasks: number }) => {
       // Like the real service: no more than were asked for.
-      const tasks = this.leases.splice(0, request.max_tasks);
+      const tasks = this.leases.splice(0, this.ignoreMax ? this.leases.length : request.max_tasks);
       return { tasks, retry_after_ms: this.pollRetryAfterMs };
     });
     impl['streamTasks'] = (call: grpc.ServerWritableStream<{ max_tasks: number }, unknown>) => {
@@ -102,7 +125,7 @@ class FakeServer {
         call.end();
         return;
       }
-      this.calls.push({ method: 'streamTasks', request: call.request as unknown as Record<string, unknown>, metadata: call.metadata });
+      this.calls.push({ method: 'streamTasks', request: call.request as unknown as Record<string, unknown>, metadata: call.metadata, at: performance.now() });
       let closed = false;
       const closedOnce = (): void => {
         if (!closed) this.streamCancelled += 1;
@@ -139,6 +162,17 @@ class FakeServer {
     reply('heartbeat', () => ({ lease_expires_at_epoch_ms: this.heartbeatExpiresMs, cancel_requested: this.cancelRequested }));
     reply('completeStep', () => ({ command_id: 'c', already_applied: false, step_status: 'SUCCEEDED', run_status: 'RUNNING' }));
     reply('failStep', () => ({ command_id: 'c', already_applied: false, step_status: 'FAILED', run_status: 'RUNNING' }));
+    const answerFailStep = impl['failStep'] as (call: grpc.ServerUnaryCall<any, any>, callback: grpc.sendUnaryData<any>) => void;
+    impl['failStep'] = (call: grpc.ServerUnaryCall<any, any>, callback: grpc.sendUnaryData<any>) => {
+      this.failStepsArrived += 1;
+      this.failStepsOnTheirWay += 1;
+      this.failStepsPeak = Math.max(this.failStepsPeak, this.failStepsOnTheirWay);
+      const gate = (this.failures['failStep']?.length ?? 0) > 0 ? undefined : this.failStepGate;
+      void (gate ?? Promise.resolve()).then(() => answerFailStep(call, (error, response) => {
+        this.failStepsOnTheirWay -= 1;
+        callback(error, response);
+      }));
+    };
     reply('resolveSecrets', () => ({ secrets: this.secrets }));
     this.server.addService(loaded.sagat_octopus_orchestrator.v1.WorkerService.service, impl as unknown as grpc.UntypedServiceImplementation);
     this.port = await new Promise<number>((resolve, reject) =>
@@ -160,6 +194,63 @@ class FakeServer {
     return this.calls.filter((call) => call.method === method);
   }
 
+  /** Leaves a mark among the calls, at its place in the order. */
+  note(what: string, request: Record<string, unknown> = {}): void {
+    this.calls.push({ method: what, request, metadata: new grpc.Metadata(), at: performance.now() });
+  }
+
+  /** Records every pause of the loop of the host among the calls ("pause", with its length in `ms`). */
+  observe(host: WorkerHost): WorkerHost {
+    observePauses(host, (ms) => this.note('pause', { ms }));
+    return host;
+  }
+
+  /**
+   * An interceptor that records each call as the host sends it ("sent Heartbeat") and each one answered with
+   * success ("answered CompleteStep"). A beat sent before a mark may reach the fake after it; what the host sent
+   * after the mark is what tells whether the heartbeat went on, whatever the order of arrival.
+   */
+  clientSide(): grpc.Interceptor {
+    return (options, nextCall) => {
+      const name = options.method_definition.path.slice(options.method_definition.path.lastIndexOf('/') + 1);
+      return new grpc.InterceptingCall(nextCall(options), {
+        start: (metadata, _listener, next) => {
+          this.note(`sent ${name}`);
+          // A partial listener: grpc-js passes on to the caller's listener what it does not name.
+          next(metadata, {
+            onReceiveStatus: (status, nextStatus) => {
+              if (status.code === grpc.status.OK) this.note(`answered ${name}`);
+              nextStatus(status);
+            },
+          });
+        },
+      });
+    };
+  }
+
+  /** The calls of the method the host sent after the first mark named `after`. */
+  sentAfter(method: string, after: string): number {
+    const from = this.calls.findIndex((call) => call.method === after);
+    return from < 0 ? 0 : this.calls.slice(from).filter((call) => call.method === `sent ${method}`).length;
+  }
+
+  /**
+   * For each two calls of the method that follow each other, the pauses of the loop between them: the pacing of the
+   * host as the host chose it, not as a window of the wall clock saw it (AGENTS.md Rule 18).
+   */
+  pausesBetween(method: string): number[][] {
+    const out: number[][] = [];
+    let since: number[] | undefined;
+    for (const call of this.calls) {
+      if (call.method === 'pause' && since) since.push(call.request['ms'] as number);
+      if (call.method === method) {
+        if (since) out.push(since);
+        since = [];
+      }
+    }
+    return out;
+  }
+
   reset(): void {
     this.generation += 1;
     this.calls.length = 0;
@@ -171,11 +262,17 @@ class FakeServer {
     this.secrets = [];
     this.pollDelayMs = 0;
     this.completeDelayMs = 0;
+    this.holds = {};
     this.pollRetryAfterMs = 50;
     this.streamBatches = undefined;
     this.streamFailureAfterFirst = undefined;
     this.holdStream = false;
     this.streamCancelled = 0;
+    this.ignoreMax = false;
+    this.failStepGate = undefined;
+    this.failStepsArrived = 0;
+    this.failStepsOnTheirWay = 0;
+    this.failStepsPeak = 0;
   }
 }
 
@@ -218,6 +315,15 @@ async function until(condition: () => boolean, what: string, ms = 5000): Promise
     }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
+}
+
+/**
+ * Waits for a condition for at most `ms` and returns either way: the barrier a handler waits on in place of a sleep.
+ * The test's own assertions say what did not come.
+ */
+async function reached(condition: () => boolean, ms = 5000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!condition() && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 1));
 }
 
 test('the asynchronous waiter does not spend its budget while the event loop cannot run', async () => {
@@ -496,7 +602,8 @@ test('the host runs at the version the server agreed to: against 1.0 it sends no
   const h = host({ heartbeatIntervalMs: 20, protocolVersion: '1.9' });
   let secretError: unknown;
   h.registerActivity('slow', async (_input, ctx) => {
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    // A beat is made while the handler runs: it waits for one instead of sleeping (AGENTS.md Rule 18).
+    await reached(() => fake.of('heartbeat').length >= 1);
     secretError = await ctx.secrets().catch((error: unknown) => error);
     return 1;
   });
@@ -651,14 +758,13 @@ test('explicit streaming does not call StreamTasks after re-registration negotia
 });
 
 test('a stream that exceeds capacity runs bounded work and is cancelled', async () => {
-  fake.acceptedVersion = '1.4';
   fake.holdStream = true;
   fake.streamBatches = [[
     lease({ task_id: 'run-1/charge/1' }),
     lease({ task_id: 'run-2/charge/1', run_id: 'run-2' }),
   ]];
   let handled = 0;
-  const worker = host({ maxInflight: 1 });
+  const worker = handBackHost({ maxInflight: 1 });
   worker.registerActivity('charge', async (_input, ctx) => {
     handled += 1;
     await new Promise<void>((resolve) => ctx.signal.addEventListener('abort', () => resolve(), { once: true }));
@@ -666,43 +772,60 @@ test('a stream that exceeds capacity runs bounded work and is cancelled', async 
   });
   await worker.start();
   await until(() => handled === 1, 'one bounded handler');
+  await until(() => fake.of('failStep').length === 1, 'the lease beyond the credit to be handed back');
   await new Promise((resolve) => setTimeout(resolve, 100));
   assert.equal(handled, 1);
+  assert.equal(fake.of('failStep')[0]!.request['task_id'], 'run-2/charge/1');
+  assert.equal(fake.of('failStep')[0]!.request['error_code'], 'TASK_NOT_STARTED');
   assert.equal(fake.of('streamTasks').length, 1, 'the malformed receive is not left open or reopened at once');
   assert.equal(fake.of('streamTasks')[0]!.request['max_tasks'], 1);
   await worker.stop(50);
 });
 
-test('a stream cannot make the host own more than the aggregate input budget', async () => {
-  fake.acceptedVersion = '1.4';
+test('a stream cannot make the host own more than the aggregate input budget: the lease over it is handed back', async () => {
   fake.streamBatches = [[lease({ input_json: 'x'.repeat(8 * 1024 * 1024 + 1) })]];
   let handled = false;
-  const worker = host({ maxInflight: 1 });
+  const worker = handBackHost({ maxInflight: 1 });
   worker.registerActivity('charge', () => { handled = true; });
   await worker.start();
+  await until(() => fake.of('failStep').length === 1, 'the lease over the budget to be handed back');
   await new Promise((resolve) => setTimeout(resolve, 150));
   assert.equal(handled, false);
-  assert.equal(fake.of('completeStep').length + fake.of('failStep').length, 0);
+  assert.equal(fake.of('completeStep').length, 0);
+  assert.equal(fake.of('failStep').length, 1, 'handed back once');
+  assert.equal(fake.of('failStep')[0]!.request['error_code'], 'TASK_NOT_STARTED');
 });
+
+/**
+ * Each two receives of the method that follow each other are separated by exactly one pause of the loop, within
+ * [low, high] milliseconds: the pause the host chose, read from the host (AGENTS.md Rule 18).
+ */
+function assertPaced(method: string, receives: number, low: number, high: number): void {
+  const pauses = fake.pausesBetween(method).slice(0, receives - 1);
+  assert.equal(pauses.length, receives - 1);
+  pauses.forEach((between, k) => {
+    assert.equal(between.length, 1, `receives ${k + 1} and ${k + 2}: pauses ${JSON.stringify(between)}`);
+    assert.ok(between[0]! >= low && between[0]! <= high, `receives ${k + 1} and ${k + 2}: a pause of ${between[0]} ms, outside [${low}, ${high}]`);
+  });
+}
 
 test('an empty stream hint is followed by a wait, never by another receive at once', async () => {
   fake.acceptedVersion = '1.4';
-  const worker = host();
+  const worker = fake.observe(host());
   worker.registerActivity('charge', () => null);
   await worker.start();
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  const receives = fake.of('streamTasks').length;
-  assert.ok(receives >= 2 && receives <= 10, `${receives} empty receive windows in 400 ms`);
+  await until(() => fake.of('streamTasks').length >= 5, 'five empty receive windows');
+  // The hint asks for 50 ms; with 20 % jitter the pause is 40 to 60 ms.
+  assertPaced('streamTasks', 5, 40, 60);
   assert.equal(fake.of('pollTasks').length, 0);
 });
 
 test('an empty poll is followed by a wait, never by another poll at once', async () => {
-  const h = host();
+  const h = fake.observe(host());
   h.registerActivity('charge', () => ({ ok: true }));
   await h.start();
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  const polls = fake.of('pollTasks').length;
-  assert.ok(polls >= 2 && polls <= 10, `${polls} polls in 400 ms`);
+  await until(() => fake.of('pollTasks').length >= 5, 'five empty polls');
+  assertPaced('pollTasks', 5, 40, 60);
 });
 
 test('no more tasks are taken than the host has room for, and stop waits for the ones in flight', async () => {
@@ -759,19 +882,23 @@ test('registering twice or after the start is a mistake and says so', async () =
 test('the heartbeat goes on while the result is being reported, until the report is made', async () => {
   fake.failures['completeStep'] = [{ code: 14 }, { code: 14 }, { code: 14 }];
   fake.leases = [lease()];
-  // 300 ms of retries against a heartbeat every 10 ms: room enough for a loaded machine.
-  const worker = host({ heartbeatIntervalMs: 10, retry: { initialDelayMs: 100, maxDelayMs: 100 } });
+  // The report is refused three times, then the fourth attempt is held in flight by the fake until three beats have
+  // come after the first attempt: the beats release the report, so the test waits for them instead of counting what
+  // fits in a window of time (AGENTS.md Rule 18). A heartbeat that ended with the handler would leave the report held.
+  const beatsDuringTheReport = (): number => {
+    const first = fake.calls.findIndex((call) => call.method === 'completeStep');
+    return first < 0 ? 0 : fake.calls.slice(first).filter((call) => call.method === 'heartbeat').length;
+  };
+  fake.holds['completeStep'] = () => beatsDuringTheReport() >= 3;
+  const worker = host({ heartbeatIntervalMs: 10, interceptors: [fake.clientSide()] });
   worker.registerActivity('charge', () => ({ ok: true }));
   await worker.start();
-  await until(() => fake.of('completeStep').length >= 4, 'the report to go through after its retries');
-  const order = fake.calls.map((call) => call.method).filter((method) => method === 'heartbeat' || method === 'completeStep');
-  const first = order.indexOf('completeStep');
-  const last = order.lastIndexOf('completeStep');
-  assert.ok(order.slice(first, last).includes('heartbeat'), `a heartbeat between the first report and the last: ${order.join(',')}`);
-  // Once the report is made the heartbeat ends. One that was already on its way may still arrive; no more than that.
+  await until(() => fake.of('completeStep').length >= 4 && fake.calls.some((call) => call.method === 'answered CompleteStep'), 'the report to go through after its retries');
+  assert.ok(beatsDuringTheReport() >= 3, `${beatsDuringTheReport()} heartbeats while the report was being made`);
+  // Once the report is made the heartbeat ends. A beat sent before may still reach the fake after it, so what is
+  // counted is what the host sent after the answer; the sleep only gives a heartbeat that went on the time to show.
   await new Promise((resolve) => setTimeout(resolve, 200));
-  const afterwards = fake.calls.map((call) => call.method).filter((method) => method === 'heartbeat' || method === 'completeStep');
-  assert.ok(afterwards.slice(afterwards.lastIndexOf('completeStep') + 1).filter((m) => m === 'heartbeat').length <= 1, 'none after the report that was made, but the one in flight');
+  assert.equal(fake.sentAfter('Heartbeat', 'answered CompleteStep'), 0, 'none sent after the report was made');
 });
 
 test('a handler that raises its cancellation after the host was stopped is not reported, and one cancelled by the run is', async () => {
@@ -856,18 +983,18 @@ test('stop does not wait for a poll the server holds: it ends within its timeout
 });
 
 test('after a stop that timed out the heartbeats of a task that will not end stop too', async () => {
-  const worker = host({ heartbeatIntervalMs: 30, transport: 'poll' });
+  const worker = host({ heartbeatIntervalMs: 30, transport: 'poll', interceptors: [fake.clientSide()] });
   worker.registerActivity('charge', () => new Promise(() => undefined));
   await worker.start();
   await until(() => fake.of('pollTasks').length >= 1, 'the worker poll');
   fake.leases = [lease()];
   await until(() => fake.of('heartbeat').length >= 2, 'heartbeats');
   await worker.stop(100);
-  // A heartbeat that was already on its way when the host stopped may still arrive; none is sent after that.
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  const after = fake.of('heartbeat').length;
+  // A heartbeat that was already on its way when the host stopped may still arrive; none is sent after that. What
+  // the host sends is counted, not what reaches the fake; the sleep only gives a heartbeat that went on the time to show.
+  fake.note('stopped');
   await new Promise((resolve) => setTimeout(resolve, 400));
-  assert.equal(fake.of('heartbeat').length, after, 'no heartbeat after the host stopped');
+  assert.equal(fake.sentAfter('Heartbeat', 'stopped'), 0, 'no heartbeat after the host stopped');
 });
 
 test('a failure while reporting is cut by code points, never inside a pair, and what is sent is well formed', async () => {
@@ -913,13 +1040,18 @@ test('the node of the context is the document\'s, and the lease\'s step id only 
 test('a failed poll is followed by a pause, a refusal that asks for a pace is obeyed, and a full host does not poll in a loop', async () => {
   // UNAVAILABLE: backoff, not a loop.
   fake.failures['pollTasks'] = Array.from({ length: 5000 }, () => ({ code: 14 }));
-  const down = host();
+  const down = fake.observe(host());
   down.registerActivity('charge', () => null);
   await down.start();
-  await new Promise((resolve) => setTimeout(resolve, 700));
-  const unavailable = fake.of('pollTasks').length;
+  await until(() => fake.of('pollTasks').length >= 5, 'five failed polls');
   await down.stop(300);
-  assert.ok(unavailable >= 2 && unavailable <= 14, `${unavailable} polls in 0.7 s of failures`);
+  // The backoff of the host's policy (5 ms, doubled after each failure, half to all of it): read from the host,
+  // not counted in a window of time (AGENTS.md Rule 18).
+  fake.pausesBetween('pollTasks').slice(0, 4).forEach((between, k) => {
+    const ceiling = 5 * 2 ** k;
+    assert.equal(between.length, 1, `failed polls ${k + 1} and ${k + 2}: pauses ${JSON.stringify(between)}`);
+    assert.ok(between[0]! >= Math.floor(ceiling / 2) && between[0]! <= ceiling, `failed polls ${k + 1} and ${k + 2}: a pause of ${between[0]} ms, outside [${Math.floor(ceiling / 2)}, ${ceiling}]`);
+  });
 
   // RESOURCE_EXHAUSTED with retry-after-ms: exactly the pause asked for.
   fake.reset();
@@ -987,4 +1119,458 @@ test('stop cancels the poll the server holds and nothing else: a report that is 
   await new Promise((resolve) => setTimeout(resolve, 100));
   await worker.stop(600); // the poll is cancelled at 600 ms; the report (answered at 1500 ms) must not be
   await until(() => events.includes('task.completed'), 'the report to be acknowledged', 3000);
+});
+
+// ------------------------------------------------------------------------------------------ hand-back
+
+// The hand-back of SPEC §6.2: on a session of protocol 1.8 or later, a lease the host received and will not run is
+// reported with FailStep TASK_NOT_STARTED, before any handler of it runs, once, and never for a task whose handler
+// started; below 1.8 it lapses (mirrors handback_test.go of Go).
+
+/** What the tests reach inside a host: the barrier of the receive loop and whether `stop` has begun. */
+type HandBackSeam = { frameReceived?: (leases: number) => Promise<void> | void; stopping: boolean };
+const seamOf = (h: WorkerHost): HandBackSeam => h as unknown as HandBackSeam;
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+const numbered = (n: number, overrides: Partial<TaskLease> = {}): TaskLease => lease({
+  task_id: `run-${n}/charge/1`, run_id: `run-${n}`, lease_token: `LEASE-TOKEN-${n}`, idempotency_key: `run-${n}:charge`,
+  input_json: JSON.stringify({ run: { id: `run-${n}` }, node: 'charge', input: {} }), ...overrides,
+});
+
+function capturingLogger(): { lines: Array<{ level: string; message: string; fields: Record<string, unknown> }>; logger: WorkerConfig['logger'] } {
+  const lines: Array<{ level: string; message: string; fields: Record<string, unknown> }> = [];
+  const at = (level: string) => (message: string, fields?: Record<string, unknown>) => { lines.push({ level, message, fields: fields ?? {} }); };
+  return { lines, logger: { debug: at('debug'), info: at('info'), warn: at('warn'), error: at('error') } };
+}
+
+/** The warnings that hand a task back, as `task:reason`. */
+const handBackWarnings = (lines: ReturnType<typeof capturingLogger>['lines']): string[] =>
+  lines.filter((line) => line.level === 'warn' && line.message.includes('hands back'))
+    .map((line) => `${String(line.fields['task'])}:${String(line.fields['reason'])}`).sort();
+
+/**
+ * The task ids of the FailStep calls, sorted, after checking that each is the whole hand-back: the code TASK_NOT_STARTED,
+ * retryable, the fixed message, the failure's idempotency key and the lease's fence and identity.
+ */
+function handedBack(): string[] {
+  const ids: string[] = [];
+  for (const call of fake.of('failStep')) {
+    const request = call.request;
+    const n = String(request['run_id']).slice('run-'.length);
+    assert.equal(request['error_code'], 'TASK_NOT_STARTED', `every failure here is a hand-back: ${JSON.stringify(request)}`);
+    assert.equal(request['retryable'], true);
+    assert.equal(request['safe_message'], 'the host did not start this task');
+    assert.equal(request['idempotency_key'], `failed-${String(request['task_id'])}`);
+    assert.equal(request['task_id'], `run-${n}/charge/1`);
+    assert.equal(request['step_id'], 'charge');
+    assert.equal(request['attempt'], 1);
+    assert.equal(Number(request['generation']), 1);
+    assert.equal(request['lease_token'], `LEASE-TOKEN-${n}`, 'the fence of the lease itself');
+    assert.equal(request['traceparent'], lease().traceparent);
+    ids.push(String(request['task_id']));
+  }
+  return ids.sort();
+}
+
+const beatsOf = (task: string): number => fake.of('heartbeat').filter((call) => call.request['task_id'] === task).length;
+
+/** A host whose session negotiates protocol 1.8, the first minor on which a host hands a lease back (decision D006-080). */
+function handBackHost(extra: Partial<WorkerConfig> = {}): WorkerHost {
+  fake.acceptedVersion = '1.8';
+  return host({ protocolVersion: '1.8', ...extra });
+}
+
+// Below protocol 1.8 the host drops the same leases and reports none of them: a server of 1.6 or 1.7 would record
+// TASK_NOT_STARTED as an ordinary failure that spends the attempt, so the lease lapses as before (decision D006-080).
+test('below protocol 1.8 a lease the host drops lapses without a hand-back', async () => {
+  fake.acceptedVersion = '1.7';
+  fake.holdStream = true;
+  fake.streamBatches = [[numbered(1), numbered(2), numbered(3)]];
+  const { lines, logger } = capturingLogger();
+  const events: WorkerEvent[] = [];
+  const h = host({
+    maxInflight: 1, protocolVersion: '1.7', logger,
+    onEvent: (event) => { if (event.type === 'task.failed' || event.type === 'task.dropped') events.push(event); },
+  });
+  h.registerActivity('charge', () => 1);
+  await h.start();
+  await until(() => fake.of('completeStep').length === 1, 'the kept task to complete');
+  // Stop waits for every hand-back on its way, so a hand-back, had one been queued, has reached the fake.
+  await h.stop(5000);
+  assert.equal(fake.of('failStep').length, 0, 'a dropped lease lapses below protocol 1.8, it is never handed back');
+  assert.deepEqual(events, [], 'a lease that lapses emits no failure event');
+  assert.deepEqual(
+    lines.filter((line) => line.level === 'warn' && line.message.includes('its lease lapses'))
+      .map((line) => `${String(line.fields['task'])}:${String(line.fields['reason'])}`).sort(),
+    ['run-2/charge/1:credit', 'run-3/charge/1:credit'],
+    'a warning names each dropped task, the reason and that its lease lapses',
+  );
+});
+
+// From protocol 1.8 the same leases are handed back (decision D006-080).
+test('from protocol 1.8 a lease the host drops is handed back', async () => {
+  fake.holdStream = true;
+  fake.streamBatches = [[numbered(1), numbered(2), numbered(3)]];
+  const h = handBackHost({ maxInflight: 1 });
+  h.registerActivity('charge', () => 1);
+  await h.start();
+  await until(() => fake.of('completeStep').length === 1, 'the kept task to complete');
+  await h.stop(5000);
+  assert.deepEqual(handedBack(), ['run-2/charge/1', 'run-3/charge/1'], 'the two leases beyond the credit');
+});
+
+test('a poll answer beyond the credit is handed back', async () => {
+  fake.ignoreMax = true;
+  fake.leases = [numbered(1), numbered(2), numbered(3)];
+  const { lines, logger } = capturingLogger();
+  const ran: string[] = [];
+  const h = handBackHost({ maxInflight: 1, transport: 'poll', logger });
+  h.registerActivity('charge', (_input, ctx) => { ran.push(ctx.taskId); return 1; });
+  await h.start();
+  await until(() => fake.of('completeStep').length === 1, 'the kept task to complete');
+  await h.stop(5000);
+  assert.deepEqual(handedBack(), ['run-2/charge/1', 'run-3/charge/1'], 'the two leases beyond the credit');
+  assert.deepEqual(ran, ['run-1/charge/1'], 'only the first lease runs');
+  assert.equal(beatsOf('run-2/charge/1') + beatsOf('run-3/charge/1'), 0, 'a lease that is handed back is never beaten for');
+  assert.deepEqual(handBackWarnings(lines), ['run-2/charge/1:credit', 'run-3/charge/1:credit'], 'a warning names the task and the reason');
+  assert.ok(lines.every((line) => !JSON.stringify(line).includes('LEASE-TOKEN')), 'never the lease token in a log line');
+});
+
+test('a stream frame beyond the credit is handed back and the started task is not', async () => {
+  fake.holdStream = true;
+  fake.streamBatches = [[numbered(1), numbered(2), numbered(3)]];
+  const release = deferred();
+  const h = handBackHost({ maxInflight: 1, heartbeatIntervalMs: 20 });
+  h.registerActivity('charge', () => release.promise.then(() => 1));
+  await h.start();
+  await until(() => fake.of('failStep').length === 2, 'the two hand-backs');
+  await until(() => beatsOf('run-1/charge/1') > 0, 'the started task to beat');
+  release.resolve();
+  await until(() => fake.of('completeStep').length === 1, 'the kept task to complete');
+  await h.stop(5000);
+  assert.deepEqual(handedBack(), ['run-2/charge/1', 'run-3/charge/1']);
+  assert.equal(fake.of('failStep').length, 2, 'the started task is never handed back');
+  assert.equal(beatsOf('run-2/charge/1') + beatsOf('run-3/charge/1'), 0, 'a lease that is handed back is never beaten for');
+});
+
+test('the rest of a frame over the input budget is handed back', async () => {
+  fake.holdStream = true;
+  const heavy = { input_json: JSON.stringify({ run: { id: 'run-1' }, node: 'charge', input: 'x'.repeat(5 * 1024 * 1024) }) };
+  fake.streamBatches = [[numbered(1, heavy), numbered(2, heavy), numbered(3)]];
+  const { lines, logger } = capturingLogger();
+  const h = handBackHost({ maxInflight: 3, logger });
+  h.registerActivity('charge', () => 1);
+  await h.start();
+  await until(() => fake.of('completeStep').length === 1, 'the kept task to complete');
+  await until(() => fake.of('failStep').length === 2, 'the hand-backs');
+  await h.stop(5000);
+  assert.deepEqual(handedBack(), ['run-2/charge/1', 'run-3/charge/1'], 'the lease over the budget and the rest of the frame');
+  assert.deepEqual(handBackWarnings(lines), ['run-2/charge/1:malformed', 'run-3/charge/1:malformed']);
+});
+
+test('a stream frame read while stopping is handed back whole', async () => {
+  fake.holdStream = true;
+  fake.streamBatches = [[numbered(1), numbered(2)]];
+  const { lines, logger } = capturingLogger();
+  const h = handBackHost({ maxInflight: 4, logger });
+  const read = deferred();
+  const proceed = deferred();
+  seamOf(h).frameReceived = async () => {
+    read.resolve();
+    await proceed.promise;
+  };
+  let ran = 0;
+  h.registerActivity('charge', () => { ran += 1; return 1; });
+  await h.start();
+  await read.promise;
+  const stopped = h.stop(5000);
+  await until(() => seamOf(h).stopping, 'the stop to begin');
+  proceed.resolve();
+  await stopped;
+  // Stop returned: the hand-backs were made before the channel closed.
+  assert.deepEqual(handedBack(), ['run-1/charge/1', 'run-2/charge/1'], 'the whole frame');
+  assert.equal(ran, 0, 'a host that is stopping starts nothing new');
+  assert.deepEqual(handBackWarnings(lines), ['run-1/charge/1:stopping', 'run-2/charge/1:stopping']);
+});
+
+test('a poll answer that arrives while stopping is handed back and the running task is not', async () => {
+  fake.leases = [numbered(1)];
+  const h = handBackHost({ maxInflight: 4, transport: 'poll' });
+  const started = deferred();
+  const release = deferred();
+  h.registerActivity('charge', async () => {
+    started.resolve();
+    await release.promise;
+    return 1;
+  });
+  // The second poll answer that carries leases is held in the loop until the stop has begun.
+  const holding = deferred();
+  const hold = deferred();
+  let answers = 0;
+  seamOf(h).frameReceived = async (leases) => {
+    if (leases > 0 && ++answers === 2) {
+      holding.resolve();
+      await hold.promise;
+    }
+  };
+  await h.start();
+  await started.promise;
+  fake.leases.push(numbered(2), numbered(3));
+  await holding.promise;
+  const stopped = h.stop(5000);
+  await until(() => seamOf(h).stopping, 'the stop to begin');
+  hold.resolve();
+  await until(() => fake.of('failStep').length === 2, 'the hand-backs');
+  release.resolve();
+  await stopped;
+  assert.deepEqual(handedBack(), ['run-2/charge/1', 'run-3/charge/1']);
+  assert.equal(fake.of('completeStep').length, 1, 'the running task reports its own result');
+  assert.equal(fake.of('completeStep')[0]!.request['task_id'], 'run-1/charge/1');
+});
+
+test('a duplicate lease is ignored and never handed back', async () => {
+  fake.holdStream = true;
+  // The second is the running task's own lease again; the fourth repeats a lease handed back.
+  fake.streamBatches = [[numbered(1), numbered(1), numbered(2), numbered(2)]];
+  const { lines, logger } = capturingLogger();
+  const release = deferred();
+  const h = handBackHost({ maxInflight: 1, logger });
+  h.registerActivity('charge', () => release.promise.then(() => 1));
+  await h.start();
+  await until(() => fake.of('failStep').length >= 1, 'the hand-back');
+  release.resolve();
+  await until(() => fake.of('completeStep').length === 1, 'the kept task to complete');
+  await h.stop(5000);
+  assert.deepEqual(handedBack(), ['run-2/charge/1'], 'a duplicate is never reported, a lease is handed back once');
+  assert.equal(lines.filter((line) => line.level === 'warn' && line.message.includes('ignored')).length, 2, 'each duplicate is logged');
+});
+
+const sibling = (index: number): TaskLease => numbered(1, {
+  instance: { instance_path: [{ scope_node_id: 'each', iteration_index: index }], definition_node_id: 'charge' },
+});
+
+test('sibling iterations that share a task id are not duplicates', async () => {
+  fake.acceptedVersion = '1.5';
+  fake.holdStream = true;
+  fake.streamBatches = [[sibling(0), sibling(1)]];
+  const h = host({ maxInflight: 2 });
+  h.registerActivity('charge', () => 1);
+  await h.start();
+  await until(() => fake.of('completeStep').length === 2, 'both iterations to complete');
+  await h.stop(5000);
+  assert.equal(fake.of('failStep').length, 0, 'sibling iterations run, neither is handed back');
+});
+
+test('a sibling iteration beyond the credit is handed back with its instance, not ignored', async () => {
+  fake.holdStream = true;
+  fake.streamBatches = [[sibling(0), sibling(1)]];
+  const release = deferred();
+  const h = handBackHost({ maxInflight: 1 });
+  h.registerActivity('charge', () => release.promise.then(() => 1));
+  await h.start();
+  await until(() => fake.of('failStep').length === 1, 'the hand-back of the second iteration');
+  release.resolve();
+  await until(() => fake.of('completeStep').length === 1, 'the first iteration to complete');
+  await h.stop(5000);
+  assert.deepEqual(handedBack(), ['run-1/charge/1']);
+  assert.deepEqual(fake.of('failStep')[0]!.request['instance'], sibling(1).instance, 'the hand-back names the iteration it gives back');
+  assert.deepEqual(fake.of('completeStep')[0]!.request['instance'], sibling(0).instance);
+});
+
+test('a hand-back is retried with the same key and ends quietly when stale', async () => {
+  fake.ignoreMax = true;
+  fake.leases = [numbered(1), numbered(2), numbered(3)];
+  fake.failures['failStep'] = [{ code: grpc.status.UNAVAILABLE }, { code: grpc.status.ABORTED, reason: 'STALE_ATTEMPT' }];
+  const events: WorkerEvent[] = [];
+  const h = handBackHost({
+    maxInflight: 1, transport: 'poll',
+    onEvent: (event) => {
+      if (event.type === 'task.failed' || event.type === 'task.stale' || event.type === 'task.dropped') events.push(event);
+    },
+  });
+  h.registerActivity('charge', () => 1);
+  await h.start();
+  await until(() => events.length === 2, 'the outcome of both hand-backs');
+  await h.stop(5000);
+  const keys = new Map<string, number>();
+  for (const call of fake.of('failStep')) {
+    const key = String(call.request['idempotency_key']);
+    keys.set(key, (keys.get(key) ?? 0) + 1);
+  }
+  // Three calls for two leases: one answered UNAVAILABLE and repeated with its key, one stale.
+  assert.equal(fake.of('failStep').length, 3, `hand-back calls with keys ${JSON.stringify([...keys])}`);
+  assert.equal(keys.size, 2, `hand-back calls with keys ${JSON.stringify([...keys])}`);
+  handedBack();
+  const failed = events.filter((event) => event.type === 'task.failed' && event.code === 'TASK_NOT_STARTED' && event.retryable);
+  assert.equal(failed.length, 1, `one hand-back counted as a failure with its code: ${JSON.stringify(events)}`);
+  assert.equal(events.filter((event) => event.type === 'task.stale').length, 1, `one stale: ${JSON.stringify(events)}`);
+});
+
+test('a flood of leases is handed back at most eight at a time', async () => {
+  fake.ignoreMax = true;
+  fake.leases = Array.from({ length: 10_000 }, (_, i) => numbered(i + 1));
+  const gate = deferred();
+  fake.failStepGate = gate.promise;
+  const ran: string[] = [];
+  const h = handBackHost({ maxInflight: 1, transport: 'poll' });
+  h.registerActivity('charge', (_input, ctx) => { ran.push(ctx.taskId); return 1; });
+  await h.start();
+  try {
+    await until(() => fake.failStepsArrived >= 8, 'eight hand-backs held at the service', 20_000);
+    // While the eight are held, no ninth may arrive: this window only looks for an absence.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(fake.failStepsArrived, 8, 'at most eight hand-backs on their way at once');
+  } finally {
+    gate.resolve();
+  }
+  await until(() => fake.of('failStep').length === 9_999, 'every lease beyond the first to be handed back', 120_000);
+  await h.stop(30_000);
+  assert.ok(fake.failStepsPeak <= 8, `peak of ${fake.failStepsPeak} hand-backs at once`);
+  const ids = handedBack();
+  assert.equal(ids.length, 9_999);
+  assert.equal(new Set(ids).size, 9_999, 'each lease is handed back once');
+  assert.ok(!ids.includes('run-1/charge/1'), 'never the task that started');
+  assert.deepEqual(ran, ['run-1/charge/1']);
+});
+
+test('a lease leased again while its hand-back is on its way is ignored', async () => {
+  fake.ignoreMax = true;
+  fake.leases = [numbered(1), numbered(2)];
+  const gate = deferred();
+  fake.failStepGate = gate.promise;
+  const { lines, logger } = capturingLogger();
+  const ran: string[] = [];
+  const h = handBackHost({ maxInflight: 1, transport: 'poll', logger });
+  h.registerActivity('charge', (_input, ctx) => { ran.push(ctx.taskId); return 1; });
+  // The number of polls when the answer that leases run-2 again is read: the next poll begins after it was looked at.
+  let answers = 0;
+  let pollsAtRepeat = -1;
+  seamOf(h).frameReceived = (leases) => {
+    if (leases > 0 && ++answers === 2) pollsAtRepeat = fake.of('pollTasks').length;
+  };
+  await h.start();
+  try {
+    await until(() => fake.failStepsArrived === 1, 'the hand-back of run-2 held at the service');
+    await until(() => fake.of('completeStep').length === 1, 'run-1 to complete');
+    fake.leases.push(numbered(2));
+    await until(() => pollsAtRepeat >= 0 && fake.of('pollTasks').length > pollsAtRepeat, 'the answer that leases run-2 again to be looked at');
+    assert.deepEqual(ran, ['run-1/charge/1'], 'a lease whose hand-back is on its way is in flight: never run');
+    assert.equal(lines.filter((line) => line.level === 'warn' && line.message.includes('ignored') && line.fields['task'] === 'run-2/charge/1').length, 1,
+      'the duplicate is logged');
+  } finally {
+    gate.resolve();
+  }
+  await h.stop(5000);
+  assert.deepEqual(handedBack(), ['run-2/charge/1'], 'exactly one hand-back for it');
+  assert.deepEqual(ran, ['run-1/charge/1']);
+});
+
+test('hand-backs still on their way when the grace ends are dropped once, and stop is bounded', async () => {
+  fake.ignoreMax = true;
+  fake.leases = Array.from({ length: 13 }, (_, i) => numbered(i + 1));
+  // The first hand-back is answered UNAVAILABLE and waits five to ten seconds before it repeats, past the stop; the next seven
+  // are held at the service; the last four (run-10 to run-13) wait their turn at the host.
+  fake.failures['failStep'] = [{ code: grpc.status.UNAVAILABLE }];
+  const gate = deferred();
+  fake.failStepGate = gate.promise;
+  const { lines, logger } = capturingLogger();
+  const events: WorkerEvent[] = [];
+  const rejections: unknown[] = [];
+  const onRejection = (reason: unknown): void => { rejections.push(reason); };
+  process.on('unhandledRejection', onRejection);
+  const h = handBackHost({
+    maxInflight: 1, transport: 'poll', logger, retry: { initialDelayMs: 10_000, maxDelayMs: 10_000 },
+    onEvent: (event) => events.push(event),
+  });
+  h.registerActivity('charge', () => 1);
+  const dropped = (): Array<{ taskId: string; reason: string }> =>
+    events.flatMap((event) => (event.type === 'task.dropped' ? [{ taskId: event.taskId, reason: event.reason }] : []));
+  try {
+    await h.start();
+    await until(() => fake.failStepsArrived === 8, 'one hand-back refused and seven held at the service');
+    await until(() => fake.of('completeStep').length === 1, 'the kept task to complete');
+    const began = Date.now();
+    await h.stop(200);
+    const took = Date.now() - began;
+    // The grace and the two seconds stop gives after it.
+    assert.ok(took < 200 + 2000 + 1500, `stop took ${took} ms`);
+    await until(() => dropped().length === 12, 'every hand-back to be dropped', 20_000);
+  } finally {
+    gate.resolve();
+    process.off('unhandledRejection', onRejection);
+  }
+  // The calls held at the service end before this test does, so that none is recorded among the next test's calls.
+  await until(() => fake.failStepsOnTheirWay === 0, 'the calls held at the service to end');
+  const queued = ['run-10/charge/1', 'run-11/charge/1', 'run-12/charge/1', 'run-13/charge/1'];
+  assert.deepEqual(dropped().filter((d) => queued.includes(d.taskId)).map((d) => `${d.taskId}:${d.reason}`).sort(),
+    queued.map((id) => `${id}:CANCELLED`), 'what waited its turn when the grace ended is not made');
+  assert.deepEqual(lines.filter((line) => line.message.includes('the host has stopped')).map((line) => String(line.fields['task'])).sort(),
+    queued, 'and each is logged as not made');
+  const ends = new Map<string, number>();
+  for (const event of events) {
+    if (event.type === 'task.dropped' || event.type === 'task.failed' || event.type === 'task.stale') {
+      ends.set(event.taskId, (ends.get(event.taskId) ?? 0) + 1);
+    }
+  }
+  assert.equal(ends.size, 12, 'every lease beyond the first ends');
+  assert.ok([...ends.values()].every((n) => n === 1), `each ends once: ${JSON.stringify([...ends])}`);
+  assert.ok(!events.some((event) => event.type === 'task.failed'), 'none is reported after the stop');
+  assert.equal(fake.failStepsArrived, 8, 'nothing more reaches the service: no connection is opened again');
+  assert.deepEqual(rejections, [], 'no unhandled rejection');
+});
+
+test('a frame after the credit is used up is read and handed back whole', async () => {
+  fake.holdStream = true;
+  // One receive window: the first frame uses up the credit of one, the second carries two more.
+  fake.streamBatches = [[numbered(1)], [numbered(2), numbered(3)]];
+  const release = deferred();
+  const h = handBackHost({ maxInflight: 1 });
+  h.registerActivity('charge', () => release.promise.then(() => 1));
+  await h.start();
+  await until(() => fake.of('failStep').length === 2, 'the two hand-backs');
+  assert.equal(fake.of('completeStep').length, 0, 'run-1 is still held');
+  release.resolve();
+  await until(() => fake.of('completeStep').length === 1, 'the kept task to complete');
+  await h.stop(5000);
+  assert.deepEqual(handedBack(), ['run-2/charge/1', 'run-3/charge/1'], 'the frame after the credit is read and handed back');
+  assert.equal(fake.of('completeStep')[0]!.request['task_id'], 'run-1/charge/1');
+});
+
+test('a handler cannot say TASK_NOT_STARTED: only the host can', async () => {
+  fake.ignoreMax = true;
+  // Two forward tasks, a compensation and a reconciliation fail with the code reserved for the host; the fifth lease is
+  // beyond the credit of four and is really handed back.
+  fake.leases = [
+    numbered(1),
+    numbered(2),
+    numbered(3, { activity_name: 'refund', task_kind: 'COMPENSATION' }),
+    numbered(4, { activity_name: 'check', task_kind: 'RECONCILIATION', target_node: 'charge' }),
+    numbered(5),
+  ];
+  const h = handBackHost({ maxInflight: 4, transport: 'poll' });
+  h.registerActivity('charge', (_input, ctx) => {
+    throw ctx.taskId === 'run-1/charge/1'
+      ? ActivityFailure.retryable('TASK_NOT_STARTED', 'custom')
+      : ActivityFailure.permanent('TASK_NOT_STARTED', 'custom');
+  });
+  h.registerCompensation('refund', () => { throw ActivityFailure.retryable('TASK_NOT_STARTED', 'custom'); });
+  h.registerReconciler('check', () => { throw ActivityFailure.permanent('TASK_NOT_STARTED', 'custom'); });
+  await h.start();
+  await until(() => fake.of('failStep').length === 5, 'the four failures and the hand-back');
+  await h.stop(5000);
+  const sent = Object.fromEntries(fake.of('failStep').map((call) => [
+    String(call.request['task_id']), `${String(call.request['error_code'])}/${String(call.request['retryable'])}/${String(call.request['safe_message'])}`,
+  ]));
+  assert.deepEqual(sent, {
+    'run-1/charge/1': 'WORKER_ERROR/true/custom',
+    'run-2/charge/1': 'WORKER_ERROR/false/custom',
+    'run-3/charge/1': 'WORKER_ERROR/true/custom',
+    'run-4/charge/1': 'WORKER_ERROR/false/custom',
+    'run-5/charge/1': 'TASK_NOT_STARTED/true/the host did not start this task',
+  }, "a handler's TASK_NOT_STARTED is a WORKER_ERROR with its own message and retryable; the host's hand-back keeps it");
 });

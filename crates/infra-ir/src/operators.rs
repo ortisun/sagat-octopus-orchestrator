@@ -33,6 +33,7 @@ fn refused(
     message: impl Into<String>,
 ) -> IrError {
     IrError::Operator {
+        body: None,
         node: clipped(node),
         stage,
         operator: clipped(operator),
@@ -53,14 +54,21 @@ fn is_name(name: &str) -> bool {
 /// node whose id is a node id and a name of the operator character set are answered here, so an error never repeats
 /// other text of the document; any other shape is left to the schema.
 pub(crate) fn check_surfaces(document: &Value) -> Result<(), IrError> {
-    let roots = document.get("nodes").and_then(Value::as_array);
-    let bodies = document
-        .get("bodies")
-        .and_then(Value::as_object)
-        .into_iter()
-        .flat_map(|bodies| bodies.values())
-        .filter_map(|body| body.get("nodes").and_then(Value::as_array));
-    for node in roots.into_iter().chain(bodies).flatten() {
+    if let Some(roots) = document.get("nodes").and_then(Value::as_array) {
+        check_node_surfaces(roots, None)?;
+    }
+    if let Some(bodies) = document.get("bodies").and_then(Value::as_object) {
+        for (name, body) in bodies {
+            if let Some(nodes) = body.get("nodes").and_then(Value::as_array) {
+                check_node_surfaces(nodes, Some(name))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_node_surfaces(nodes: &[Value], body: Option<&str>) -> Result<(), IrError> {
+    for (position, node) in nodes.iter().enumerate() {
         if node.get("type").and_then(Value::as_str) != Some("forEach") {
             continue;
         }
@@ -74,38 +82,45 @@ pub(crate) fn check_surfaces(document: &Value) -> Result<(), IrError> {
         else {
             continue;
         };
-        for (index, stage) in stages.iter().enumerate() {
-            let Some((name, params)) = single_property(stage).filter(|(name, _)| is_name(name))
-            else {
-                continue;
-            };
-            let Some(operator) = OperatorName::parse(name) else {
-                return Err(refused(
-                    id,
-                    index,
-                    name,
-                    OperatorRefusal::Unknown,
-                    "not an operator",
-                ));
-            };
-            operator
-                .require_on(Surface::Collection, index)
+        check_stages(id, stages).map_err(|error| match body {
+            Some(name) => error.in_body(name, Some(position)),
+            None => error,
+        })?;
+    }
+    Ok(())
+}
+
+fn check_stages(id: &str, stages: &[Value]) -> Result<(), IrError> {
+    for (index, stage) in stages.iter().enumerate() {
+        let Some((name, params)) = single_property(stage).filter(|(name, _)| is_name(name)) else {
+            continue;
+        };
+        let Some(operator) = OperatorName::parse(name) else {
+            return Err(refused(
+                id,
+                index,
+                name,
+                OperatorRefusal::Unknown,
+                "not an operator",
+            ));
+        };
+        operator
+            .require_on(Surface::Collection, index)
+            .map_err(|error| chain_error(id, "", &error))?;
+        let count = params
+            .get("count")
+            .and_then(Value::as_u64)
+            .map(|count| u32::try_from(count).unwrap_or(u32::MAX));
+        let counted = match (operator, count) {
+            (OperatorName::Skip, Some(count)) => Some(Operator::Skip { count }),
+            (OperatorName::Take, Some(count)) => Some(Operator::Take { count }),
+            (OperatorName::Window, Some(count)) => Some(Operator::Window { count }),
+            _ => None,
+        };
+        if let Some(counted) = counted {
+            counted
+                .check_count(index)
                 .map_err(|error| chain_error(id, "", &error))?;
-            let count = params
-                .get("count")
-                .and_then(Value::as_u64)
-                .map(|count| u32::try_from(count).unwrap_or(u32::MAX));
-            let counted = match (operator, count) {
-                (OperatorName::Skip, Some(count)) => Some(Operator::Skip { count }),
-                (OperatorName::Take, Some(count)) => Some(Operator::Take { count }),
-                (OperatorName::Window, Some(count)) => Some(Operator::Window { count }),
-                _ => None,
-            };
-            if let Some(counted) = counted {
-                counted
-                    .check_count(index)
-                    .map_err(|error| chain_error(id, "", &error))?;
-            }
         }
     }
     Ok(())

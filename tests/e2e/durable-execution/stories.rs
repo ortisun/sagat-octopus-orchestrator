@@ -1,4 +1,4 @@
-//! US01–US04 of `specs/002-durable-execution/spec.md`, end to end: definitions and runs over REST,
+//! US01–US04 of `docs/specs/002-durable-execution/spec.md`, end to end: definitions and runs over REST,
 //! the worker protocol over gRPC, the scheduler as the engine runs it, real PostgreSQL.
 
 use futures_util::future::join_all;

@@ -1,0 +1,62 @@
+{
+  "release": "v0.2.0",
+  "absentFields": [
+    {
+      "field": "failureCode",
+      "scenarios": [
+        "collection-blob-source",
+        "collection-compensation",
+        "collection-fail-fast-drain",
+        "collection-limits",
+        "database-connections",
+        "failures-and-retries",
+        "loop-compensation",
+        "loop-semantics",
+        "saga-compensation",
+        "serialization",
+        "switch-builders",
+        "workflow-instance-limits"
+      ],
+      "reason": "The run an SDK returns gained failureCode after 0.2.0 (commit 47d103d06). An SDK of 0.2.0 ignores the field and returns the rest of the run."
+    }
+  ],
+  "absentOptions": [
+    {
+      "option": "reapplyOnReset",
+      "scenario": "state-operation-builders",
+      "workflow": "retained-update",
+      "reason": "The update option reapplyOnReset was added after 0.2.0 with the reset of a run. The builders of 0.2.0 have no such option and write the update without it."
+    }
+  ],
+  "changedFiles": [
+    {
+      "reason": "Breaking, in the release notes: an uncertain external effect waits for a person (feature 037, Architecture decision 0076). A run whose activity ended unknown is MANUAL_REVIEW where it was retried or FAILED, a lookup that answers not_applied no longer retries the original, and RETRY_STEP is refused with OUTCOME_UNRESOLVED.",
+      "files": {
+        "scenarios/failures-and-retries.json": "dcde5ff98bdb8bcb9d709dbefe69bcbc82e6c20c",
+        "expected/failures-and-retries.json": "3e0b5ef3ae9da5b0d4b49ac3fcbc7d94feb781b6",
+        "scenarios/lease-lost.json": "abb1eb2c932e46dbd3115ddf521781376ab87af1",
+        "expected/lease-lost.json": "c5c92b05f3c947bddd9c9d0613eb48e8b2fd02fb",
+        "expected/lease-lost.workflows.json": "e8a0d5c78771ab0eb73b9312690d437295e6735c",
+        "scenarios/saga-compensation.json": "b2e645aef38b822fb8bfcffe5a50504a65a9f79f",
+        "expected/saga-compensation.json": "e5383a39ee908fef84ca9b9e31804aef56e68fee",
+        "scenarios/worker-shutdown.json": "5503ee180dbb8a340aa6009a6dec9f42b68e57b0",
+        "expected/worker-shutdown.json": "d86d97d45e74d1a76b77e4b0e6447be37f09f3dd",
+        "expected/worker-shutdown.workflows.json": "01472cfcb54fc39b1975024ffd21706f7669d6f3"
+      }
+    },
+    {
+      "reason": "Breaking, in the release notes: publication refuses an inputSchema outside the documented subset (design 043). The fixture had a fractional multipleOf, which is outside it, and now has a default.",
+      "files": {
+        "scenarios/builders.json": "af02465333e704e764de6539b240667b397145b9",
+        "expected/builders.workflows.json": "b859385ddecf925e622d46061e3d98009bcd21b1"
+      }
+    },
+    {
+      "reason": "An addition: the workflow retained-update was added for reapplyOnReset. The workflows of 0.2.0 are unchanged.",
+      "files": {
+        "scenarios/state-operation-builders.json": "03b65675a0e9cc20a4e856dd012627a1dba7c89a",
+        "expected/state-operation-builders.workflows.json": "06f7bf87db41da8ebcb3a6498485e3e9358f8444"
+      }
+    }
+  ]
+}

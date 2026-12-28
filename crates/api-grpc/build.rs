@@ -4,7 +4,7 @@
 
 use std::error::Error;
 
-const CONTRACTS: &str = "../../specs/001-platform-foundation/contracts";
+const CONTRACTS: &str = "../../contracts";
 
 fn main() -> Result<(), Box<dyn Error>> {
     let proto = format!("{CONTRACTS}/worker.proto");
@@ -15,6 +15,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     // skipped here and replaced by a redacting one in `lib.rs`.
     let mut config = tonic_prost_build::Config::new();
     config.skip_debug([
+        "sagat_octopus_orchestrator.v1.ResolvedModelCall",
+        "sagat_octopus_orchestrator.v1.ResolvedMcpCall",
+        "sagat_octopus_orchestrator.v1.AiEndpoint",
+        "sagat_octopus_orchestrator.v1.McpEndpoint",
         "sagat_octopus_orchestrator.v1.ResolvedSecret",
         "sagat_octopus_orchestrator.v1.ResolvedDatabase",
         "sagat_octopus_orchestrator.v1.DatabaseValue",
@@ -22,6 +26,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         "sagat_octopus_orchestrator.v1.IcebergConnection",
         "sagat_octopus_orchestrator.v1.ObjectStorageConnection",
         "sagat_octopus_orchestrator.v1.ClickHouseConnection",
+        // A step-log batch carries the text a step's code logged (feature 041, FR-041-007 (d)): it
+        // never prints, and the replacements in `lib.rs` print counts only.
+        "sagat_octopus_orchestrator.v1.AppendStepLogsRequest",
+        "sagat_octopus_orchestrator.v1.StepLogCarry",
+        "sagat_octopus_orchestrator.v1.StepLogRecord",
+        "sagat_octopus_orchestrator.v1.StepLogField",
+        "sagat_octopus_orchestrator.v1.StepLogField.value",
     ]);
     // The chunks of a blob are handed on without being copied.
     config.bytes([

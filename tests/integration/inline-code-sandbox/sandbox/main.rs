@@ -6,6 +6,10 @@
 mod csharp;
 mod isolation;
 mod lifecycle;
+#[path = "../starter.rs"]
+mod starter;
+#[path = "../../../support/mod.rs"]
+mod support;
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -98,24 +102,34 @@ pub async fn run_with(
     policy: Policy,
     host: &Host,
 ) -> RunOutcome {
-    let built = build(sandbox, language, source)
-        .await
-        .expect("the script builds");
-    sandbox
-        .run(
-            RunRequest {
-                language,
-                artifact: built.artifact,
-                input: input.as_bytes().to_vec(),
-                input_schema: None,
-                output_schema: None,
-                policy,
-                secrets_to_hide: Vec::new(),
-                idempotency_key: None,
-            },
-            host,
-        )
-        .await
+    let request = prepare_run(sandbox, language, source, input, policy).await;
+    sandbox.run(request, host).await
+}
+
+async fn prepare_run(
+    sandbox: &DockerSandbox,
+    language: Language,
+    source: &str,
+    input: &str,
+    policy: Policy,
+) -> RunRequest {
+    let built = support::bounded::within(
+        "pull the sandbox image and build the script",
+        support::bounded::START_LIMIT,
+        build(sandbox, language, source),
+    )
+    .await
+    .expect("the script builds");
+    RunRequest {
+        language,
+        artifact: built.artifact,
+        input: input.as_bytes().to_vec(),
+        input_schema: None,
+        output_schema: None,
+        policy,
+        secrets_to_hide: Vec::new(),
+        idempotency_key: None,
+    }
 }
 
 pub async fn run(

@@ -17,8 +17,7 @@ use std::{
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 const ID: &str = "019b5d6e-0000-7000-8000-000000000001";
 struct Authority {
-    cert: rcgen::Certificate,
-    key: KeyPair,
+    issuer: rcgen::CertifiedIssuer<'static, KeyPair>,
 }
 impl Authority {
     fn new() -> Self {
@@ -27,8 +26,7 @@ impl Authority {
         params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
         params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
         Self {
-            cert: params.self_signed(&key).expect("CA"),
-            key,
+            issuer: rcgen::CertifiedIssuer::self_signed(params, key).expect("CA"),
         }
     }
     fn issue(&self, client: bool) -> (String, String) {
@@ -46,10 +44,7 @@ impl Authority {
             ExtendedKeyUsagePurpose::ServerAuth
         }];
         (
-            params
-                .signed_by(&key, &self.cert, &self.key)
-                .expect("leaf")
-                .pem(),
+            params.signed_by(&key, &self.issuer).expect("leaf").pem(),
             key.serialize_pem(),
         )
     }
@@ -66,6 +61,10 @@ impl Drop for Server {
 }
 async fn server(authority: &Authority, require_client: bool) -> Server {
     let (certificate, key) = authority.issue(false);
+    #[expect(
+        deprecated,
+        reason = "Keep the ring provider selected for this transport"
+    )]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let builder = rustls::ServerConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
@@ -73,7 +72,7 @@ async fn server(authority: &Authority, require_client: bool) -> Server {
     let builder = if require_client {
         let mut roots = rustls::RootCertStore::empty();
         roots
-            .add(authority.cert.der().clone())
+            .add(authority.issuer.der().clone())
             .expect("client root");
         builder.with_client_cert_verifier(
             rustls::server::WebPkiClientVerifier::builder_with_provider(Arc::new(roots), provider)
@@ -156,7 +155,7 @@ async fn custom_roots_and_configured_names_are_verified_instead_of_skipped() {
         "TRANSPORT"
     );
     let mut config = options(&server);
-    config.tls.ca_certificates = vec![ca.cert.pem().into_bytes()];
+    config.tls.ca_certificates = vec![ca.issuer.pem().into_bytes()];
     let wrong_ip = Client::new(config).expect("config");
     assert_eq!(
         wrong_ip
@@ -167,7 +166,7 @@ async fn custom_roots_and_configured_names_are_verified_instead_of_skipped() {
         "TRANSPORT"
     );
     let mut config = options(&server);
-    config.tls.ca_certificates = vec![ca.cert.pem().into_bytes()];
+    config.tls.ca_certificates = vec![ca.issuer.pem().into_bytes()];
     config.tls.server_name = Some("wrong.example".to_owned());
     let wrong_name = Client::new(config).expect("config");
     assert_eq!(
@@ -184,7 +183,7 @@ async fn custom_roots_and_configured_names_are_verified_instead_of_skipped() {
         "no bearer request before trust and name verify"
     );
     let mut config = options(&server);
-    config.tls.ca_certificates = vec![ca.cert.pem().into_bytes()];
+    config.tls.ca_certificates = vec![ca.issuer.pem().into_bytes()];
     config.tls.server_name = Some("localhost".to_owned());
     Client::new(config)
         .expect("config")
@@ -198,7 +197,7 @@ async fn mtls_requires_the_explicit_client_identity_and_redacts_its_key() {
     let ca = Authority::new();
     let server = server(&ca, true).await;
     let mut config = options(&server);
-    config.tls.ca_certificates = vec![ca.cert.pem().into_bytes()];
+    config.tls.ca_certificates = vec![ca.issuer.pem().into_bytes()];
     config.tls.server_name = Some("localhost".to_owned());
     assert!(
         Client::new(config.clone())

@@ -6,6 +6,9 @@
 
 # The images are built from infra/docker/Dockerfile (targets control-plane and execution-engine).
 image:
+  requireDigests: false         # enabled in the standard profile
+  controlPlaneDigest: ""        # sha256:... takes precedence over tag
+  executionEngineDigest: ""
   registry: ""                 # e.g. registry.example.com/team/
   controlPlane: sagat-octopus-orchestrator/control-plane
   executionEngine: sagat-octopus-orchestrator/execution-engine
@@ -21,6 +24,7 @@ environment: prod
 # runtime role (sagat_app); migrations run as the owner, in a Job that you run before an upgrade
 # (see docs/runbooks/scaling.md#upgrade) because a rolling upgrade must not race its own schema change.
 database:
+  caSecret: ""                   # optional ca.crt at /etc/sagat/postgres-ca/ca.crt
   # A Secret with the key DATABASE_URL: postgres://sagat_app:...@host:5432/sagat?sslmode=verify-full
   existingSecret: ""
   maxConnections: 20           # per replica; replicas * this must stay under max_connections of the server
@@ -35,6 +39,10 @@ oidc:
   audience: ""
   jwksUri: ""
   tenantClaim: tenant
+  # Issuers trusted for one tenant each, beside the issuer above. The tenant of their tokens is the one named here,
+  # never a claim. Each entry: {issuer: https://..., jwksUri: https://..., tenant: <slug>}. The network peers of the
+  # provider must let the API and the engine reach every jwksUri.
+  tenantIssuers: []
   # Development clusters may use the repository's HTTP-only dev IdP. The chart refuses this flag
   # outside `environment: dev`; shared environments must keep HTTPS verification.
   allowInsecureJwksHttp: false
@@ -105,7 +113,38 @@ redis:
 nats:
   url: ""
   requireTls: true
-  credentialsSecret: ""        # a Secret with the key nats.creds
+  # A Secret with the key nats.creds. Required while nats.url is set and the transport is NATS: the chart does not
+  # render a broker that takes clients without credentials.
+  credentialsSecret: ""
+  # One Secret with keys engine.creds and control-plane.creds. The identities have different
+  # permissions: engines publish and subscribe, while control planes only publish wake hints.
+  wakeCredentialsSecret: ""
+
+# Wake a parked worker after ready work commits. The local optimization is disabled until its
+# measured on/off comparison keeps it. Cross-process wake additionally needs explicit NATS
+# selection, nats.url and nats.wakeCredentialsSecret.
+wake:
+  enabled: false
+
+# Schedules (feature 018): the control plane serves the schedule routes and every engine runs the schedule pass. On by
+# default since 0.3.0 (OD-2026-11-13-8). Both read the same value, so they cannot disagree; false takes both out
+# (docs/runbooks/schedules.md, section 2).
+schedules:
+  enabled: true
+  # The automatic handover of the cron triggers after a deployment (ADR-0091; docs/runbooks/schedules.md, section 6): a plain Job of
+  # each release runs `schedule-trigger-handover --auto` as the role sagat_handover. `autoHandover: false` (or `enabled: false`)
+  # keeps the handover manual and renders neither the Job nor any reference to its Secret. The engines are given the same value only
+  # to export trigger_schedule_auto_handover_expected.
+  autoHandover:
+    enabled: true
+    # A Secret with DATABASE_URL (the role sagat_handover, without a password) and SAGAT_HANDOVER_PASSWORD; required while on.
+    databaseSecret: ""
+    # After the handover and its audit, take the login of sagat_handover away (off: the operator allows it).
+    retireRole: false
+    stable: 3
+    horizonSeconds: 600         # 600 to 3600
+    waitSeconds: 7200           # at most 86400; the Job's activeDeadlineSeconds is this plus 300
+    minLive: 0                  # 0: the engine's replicas, or the autoscaler's minimum
 
 controlPlane:
   replicas: 2

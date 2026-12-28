@@ -54,6 +54,13 @@ const created = await client.schedules.create(namespaceId, {
   policies: { overlap: 'SKIP' },
   action: { workflowId, input: { report: 'daily' } },
 });
+// Keep the input of this revision. Send input: {} instead to replace it with an empty object.
+await client.schedules.update(namespaceId, created.scheduleId, {
+  name: 'nightly-report',
+  spec: { cron: ['0 3 * * *'], timezone: 'Europe/Lisbon' },
+  policies: { overlap: 'SKIP' },
+  action: { workflowId, keepInput: true },
+}, created.revision);
 await client.schedules.pause(namespaceId, created.scheduleId, 'maintenance window');
 const action = await client.schedules.trigger(namespaceId, created.scheduleId); // action.outcome: 'STARTED', 'SKIPPED_OVERLAP', 'BUSINESS_ID_CONFLICT', ...
 
@@ -111,7 +118,11 @@ busy-polling (an empty answer is always followed by a wait). `transport` is `aut
 (`ctx.signal`) when the run is cancelled, the lease is lost or the host stops, and reports each result with
 a key that is the same on every retry. A handler fails on purpose with `ActivityFailure.retryable(code, message)`,
 `ActivityFailure.permanent(...)` or `ActivityFailure.outcomeUnknown(...)`; any other error is reported as
-`ACTIVITY_ERROR` with only its type name, never its text.
+`ACTIVITY_ERROR` with only its type name, never its text. A lease the host received and will not run (it arrived
+while the host was stopping, beyond the tasks the host asked for or has room for, or in the rest of a frame over the
+input budget) is handed back at once with `FailStep` `TASK_NOT_STARTED`, retryable, so the server gives the step back
+instead of leaving the lease to lapse into a review, from protocol 1.8; below it the lease lapses. A duplicate lease is
+ignored (sdks/SPEC.md section 6.2).
 
 When worker protocol 1.5 is accepted, `ctx.instance` is a typed copy of the lease identity: its
 `instancePath` holds ordered `{scopeNodeId, iterationIndex}` segments and `definitionNodeId` names the
@@ -199,33 +210,3 @@ Use the database builder with a logical connection created in Sagat. See the
 [five-language guide](../../docs/guides/managed-database-sdk.md) for typed parameters,
 result consumption, permissions and the shared real-service scenario. Credentials
 are resolved by the separate managed executor.
-
-<!-- EGM directory contract -->
-
-## Interface
-
-- Published entry points are @sagat-octopus-orchestrator/sdk and its opentelemetry subpath; published files include dist/src, proto, README.md and LICENSE. [package.json:exports] [package.json:files]
-- Manifest commands provide sync, build, test and conformance. Runtime dependencies are grpc-js/proto-loader; OpenTelemetry API is an optional peer. [package.json:scripts] [package.json:dependencies] [package.json:peerDependenciesMeta]
-
-- [examples](./examples/README.md) — component contract.
-- [proto](./proto/README.md) — component contract.
-- [scripts](./scripts/README.md) — component contract.
-- [src](./src/README.md) — component contract.
-
-## Invariants
-
-- The package declares ESM and Node >=20 and uses strict TypeScript compilation with declaration output. [package.json:type] [package.json:engines] [tsconfig.json:strict] [tsconfig.json:declaration]
-
-## Side Effects
-
-- Invoked build/test scripts compile TypeScript and run Node tests; sync overwrites shared generated copies. Runtime I/O is described in the source and worker contracts. [package.json:scripts] [scripts/sync-shared.mjs:writeFileSync] [src/client.ts:SagatClient] [src/worker/host.ts:WorkerHost]
-
-## Verification
-
-Run from the repository root:
-
-```sh
-cd sdks/typescript && npm test
-```
-
-These commands are documented from the existing build configuration; they were not executed during this documentation update.

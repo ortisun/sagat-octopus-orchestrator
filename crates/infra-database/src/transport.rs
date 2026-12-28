@@ -50,6 +50,10 @@ pub(crate) async fn socket(
             if roots.is_empty() {
                 return Err(ExecutionError::Tls);
             }
+            #[expect(
+                deprecated,
+                reason = "Keep the ring provider selected for this transport"
+            )]
             let config = ClientConfig::builder_with_provider(Arc::new(
                 rustls::crypto::ring::default_provider(),
             ))
