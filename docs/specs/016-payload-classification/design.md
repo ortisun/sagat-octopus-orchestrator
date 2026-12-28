@@ -181,8 +181,11 @@ tracking, a membership surface) is listed at the end of `research.md`.
 
 ## Rollout, compatibility and rollback
 
-The caller-specific receipt format must remain inactive until the mixed-version checks of
-[proposed Architecture decision 0162](../../adr/ADR-0162-caller-scoped-receipts-require-a-write-fence.md) pass.
+The caller-specific receipt format remains inactive until every control plane and execution engine is upgraded and the operator
+activates `caller-scoped-receipts-v1` under the mixed-version checks of
+[Architecture decision 0162](../../adr/ADR-0162-caller-scoped-receipts-require-a-write-fence.md). The operator command requires
+at least one live writer of each kind and every live writer compatible, then the database switches the write format in the same
+transaction. The requirement cannot be removed while any caller-scoped receipt survives.
 An actor check before a comparison prevents disclosure but does not give two callers independent Update keys.
 Update uniqueness needs the actor, with the run or chain lock retained.
 

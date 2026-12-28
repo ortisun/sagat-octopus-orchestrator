@@ -1,12 +1,12 @@
 ---
-title: "Runbook: the instance-capability registry (feature 018, shared with 029 and 031)"
+title: "Runbook: the instance-capability registry (feature 018, shared with 016, 029, 031 and 043)"
 type: runbook
 area: runbooks
 date: 2026-11-08
 summary: "For operators who upgrade or roll back the control plane and the execution engine, and who turn on a feature that every one of their processes has to honour."
 ---
 
-# Runbook: the instance-capability registry (feature 018, shared with 029 and 031)
+# Runbook: the instance-capability registry (feature 018, shared with 016, 029, 031 and 043)
 
 For operators who upgrade or roll back the control plane and the execution engine, and who turn on a feature that every one of
 their processes has to honour. It says what the registry is, what a process does when it starts and while it runs, what you see
@@ -36,11 +36,13 @@ cleanly. It uses one database connection of its own for this, besides the pool o
 | `platform_requirement_epoch` | one number, moved by one in every transaction that records or removes a requirement | only the operator functions |
 | `platform_requirement_history` | every activation and removal: who the command said, which database role did it, what, which epoch, when (append-only; the runtime role cannot read it) | only the operator functions |
 
-The capabilities are a closed list: `schedules-v1` (feature 018, the engine), `access-narrowing-v1` (029, the control plane) and
-`payload-encoding-v1` (031, both). **A process lists a capability when the process will honour it**: what its binary can do,
+The capabilities are a closed list. **A process lists a capability when the process will honour it**: what its binary can do,
 narrowed by the passes its configuration turns on. An engine lists `schedules-v1` only when it runs the schedule pass
-(`SAGAT_SCHEDULES_ENABLED`, on unless it says `false`); an engine started with `false` lists nothing, because after the handover of the cron triggers it
-would fire neither.
+(`SAGAT_SCHEDULES_ENABLED`, on unless it says `false`); an engine started with `false` does not list that capability, because
+after the handover of the cron triggers it would fire neither. Every control plane and engine of the release that introduces
+`caller-scoped-receipts-v1` lists it unconditionally: before activation it reads both receipt formats and continues to write the
+legacy format; after activation it reads both and writes the caller-scoped format. The complete closed list and process kinds
+are in [the data model](../specs/018-schedules-bulk-operations/data-model.md#instance-capability-registry).
 
 A process is **live** when it was seen in the last 30 seconds, on the database's clock (so replicas with skewed clocks agree).
 A row silent for more than a day is deleted by any heartbeat. The table holds at most 1,000 rows, and when it is full the rows
@@ -189,6 +191,26 @@ them, wait 30 seconds if you stopped them without a clean stop, and run it again
 **Before activating**, check `serving_instances_live` and the query above: an activation with no live process of the kind passes
 vacuously, and a process that starts afterwards without the capability is then refused. (The command of a feature is to refuse
 when fewer processes are live than the count the operator names, Gap 2002.)
+
+### Activating caller-scoped receipts
+
+Upgrade every control plane and execution engine before the cutover. Confirm the registry has at least one live process of each
+kind and that every live process lists `caller-scoped-receipts-v1`, then run the owner-only command with the total number of live
+processes across both kinds:
+
+```sh
+control-plane capability-activate caller-scoped-receipts-v1 --operator NAME --expect-live N --dry-run
+control-plane capability-activate caller-scoped-receipts-v1 --operator NAME --expect-live N
+```
+
+The command refuses an empty fleet, a fleet with no live control plane or no live execution engine, a changed count, or any live
+process that lacks the capability. It repeats the count and both-kind check under the requirement epoch lock. In that same
+transaction the database cuts receipt writes over to the caller-scoped format. From then on, a process without the capability is
+refused registration.
+
+Do not remove this requirement as a way to admit an old binary. The database refuses removal while any caller-scoped receipt
+survives, because the old binary cannot locate those receipts. A rollback therefore removes the requirement only after the
+feature's receipt-retention check succeeds; otherwise it keeps every process on a compatible build.
 
 **A requirement that blocks the fleet** (for example every engine is refused because the feature was activated before all of them
 were upgraded, and the new build has to be rolled back). Removing a requirement is the activation in reverse, and the feature

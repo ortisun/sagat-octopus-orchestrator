@@ -31,5 +31,7 @@ pub fn capabilities(config: &EngineConfig) -> Vec<Capability> {
     // the follow-up of pull request #260 (decisions D006-096 and D006-098): it replays every cause of the event, and serves
     // no capability call while its registry is silent
     listed.push(Capability::LeaseWithdrawalV2);
+    // feature 016 (Architecture decision 0162): every process that advertises it is safe on either side of the cutover
+    listed.push(Capability::CallerScopedReceiptsV1);
     listed
 }

@@ -142,16 +142,21 @@ pub enum Capability {
     /// capability call while its registry has been silent (request (7)). The floor that a build of protocol 1.8 rolls back
     /// to; activated only after `lease-withdrawal-v1` is recorded for both kinds.
     LeaseWithdrawalV2,
+    /// Feature 016 (Architecture decision 0162): the process reads the legacy receipt format during the rolling upgrade
+    /// and writes the caller-scoped receipt format after its fleet requirement is activated. Every control plane and
+    /// engine of a build with the dual-read/new-write implementation lists it, independent of configuration.
+    CallerScopedReceiptsV1,
 }
 
 impl Capability {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::SchedulesV1,
         Self::AccessNarrowingV1,
         Self::PayloadEncodingV1,
         Self::RunInputValidationV1,
         Self::LeaseWithdrawalV1,
         Self::LeaseWithdrawalV2,
+        Self::CallerScopedReceiptsV1,
     ];
 
     #[must_use]
@@ -163,6 +168,7 @@ impl Capability {
             Self::RunInputValidationV1 => crate::run_input::CAPABILITY,
             Self::LeaseWithdrawalV1 => "lease-withdrawal-v1",
             Self::LeaseWithdrawalV2 => "lease-withdrawal-v2",
+            Self::CallerScopedReceiptsV1 => "caller-scoped-receipts-v1",
         }
     }
 
