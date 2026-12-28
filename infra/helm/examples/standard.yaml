@@ -1,0 +1,98 @@
+# A dependency-light production profile for release name `sagat` in namespace `sagat-system`.
+# Replace the example image registry, immutable build tag, OIDC names and peer labels before use.
+environment: prod
+
+# Keep these values identical to the sagat-schema release from ../helm-migrate.
+image:
+  registry: registry.example.com/team/
+  tag: "build-123"
+  pullPolicy: IfNotPresent
+
+database:
+  existingSecret: sagat-runtime-db # DATABASE_URL for the least-privilege sagat_app role
+  maxConnections: 20
+  serverMaxConnections: 120
+  statementTimeoutMs: 5000
+
+oidc:
+  issuer: https://identity-provider.identity.svc.cluster.local/
+  audience: sagat
+  jwksUri: https://identity-provider.identity.svc.cluster.local/.well-known/jwks.json
+
+# The chart reads the key ring by reference and never renders its value.
+secrets:
+  existingSecret: sagat-secret-ring
+
+# PostgreSQL remains the authority. This profile adds no broker, autoscaler or worker Deployment.
+eventTransport: "none"
+workerPools: []
+
+schedules:
+  enabled: true
+  autoHandover:
+    enabled: true
+    databaseSecret: sagat-handover
+    retireRole: true
+    minLive: 2
+
+controlPlane:
+  replicas: 2
+  service: {type: ClusterIP, port: 8080}
+  nativeTls:
+    tlsSecret: sagat-api-tls
+    clientCaSecret: sagat-api-client-ca
+    healthcheckCaSecret: sagat-api-healthcheck-ca
+    healthcheckServerName: sagat-octopus-orchestrator-control-plane.sagat-system.svc.cluster.local
+
+engine:
+  replicas: 2
+  grpc:
+    tlsSecret: sagat-engine-tls
+  autoscaling:
+    keda:
+      enabled: false
+    hpa:
+      enabled: false
+
+# Each peer is intentional. Adapt the namespace and pod labels to the cluster. Never replace a
+# peer with a global CIDR. The separate `sagat-workers` namespace is where independently installed
+# SDK workers may run; this profile does not create any.
+networkPolicy:
+  enabled: true
+  metricsFrom:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: monitoring}
+      podSelector:
+        matchLabels: {app.kubernetes.io/name: prometheus}
+  apiFrom:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: ingress-nginx}
+      podSelector:
+        matchLabels: {app.kubernetes.io/name: ingress-nginx}
+  workersFrom:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: sagat-workers}
+      podSelector:
+        matchLabels: {app.kubernetes.io/part-of: sagat-workers}
+  egress:
+    dnsTo:
+      - namespaceSelector:
+          matchLabels: {kubernetes.io/metadata.name: kube-system}
+        podSelector:
+          matchLabels: {k8s-app: kube-dns}
+    postgres:
+      port: 5432
+      to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: database}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: postgresql}
+    oidc:
+      port: 443
+      to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: identity}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: identity-provider}
+    controlPlaneExtra: []
+    engineExtra: []
