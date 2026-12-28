@@ -2845,6 +2845,24 @@ where
         if tx.parts().1.instance(instance).is_none() {
             return Err(AppError::NotFound);
         }
+        // An unknown Iceberg write is the one repeat that has destination evidence: the next
+        // attempt searches the table history for the same effect key before it may write. It is
+        // still an outcome-bearing override, so run:operate above is necessary but not sufficient.
+        // Every other kind reaches the domain's fail-closed OutcomeUnresolved refusal below.
+        let retries_unknown_iceberg = if *action == ReviewAction::Retry {
+            let (definition, state) = tx.parts();
+            state.instance(instance).is_some_and(|step| {
+                step.failure()
+                    .is_some_and(sagat_domain::execution::FailureCode::leaves_outcome_unknown)
+            }) && definition
+                .node_for_instance(instance)
+                .is_some_and(|node| node.iceberg_write().is_some())
+        } else {
+            false
+        };
+        if retries_unknown_iceberg {
+            principal.authorize(Permission::SagaOverride)?;
+        }
         let version = tx.parts().1.version();
         if expected_version.is_some_and(|expected| expected != version) {
             return Err(AppError::RevisionConflict { current: version });

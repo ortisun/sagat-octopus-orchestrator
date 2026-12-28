@@ -202,10 +202,10 @@ pub(in crate::execution) fn apply_effect_event<S: InstanceSteps>(
             // does not want to wait for: the scheduler's own `retry_due` finds it no longer in
             // `RETRY_WAIT` and does nothing, so the two cannot both start an attempt.
             //
-            // Refusing the retry of a step whose outcome is unknown is a *decision* (feature 037),
-            // made by `retry_review` / `retry_scoped_review` under the run lock for every role. The
-            // reducer does not repeat it: v0.1/v0.2 let an operator with `saga:override` retry such
-            // a step, and those committed events must still replay.
+            // Whether a step whose outcome is unknown may retry is a *decision* (feature 037), made
+            // by `retry_review` / `retry_scoped_review` under the run lock. Feature 035 admits only
+            // an Iceberg write whose next attempt reconciles the effect key first. The reducer does
+            // not repeat the policy: older committed retry events must still replay.
             let step = state.locate_effect_step(instance, name, &[Waiting, RetryWait])?;
             if step.status == Waiting && !matches!(step.waiting, Some(WaitingOn::Operator { .. })) {
                 return Err(illegal_transition(instance, step.status, name));

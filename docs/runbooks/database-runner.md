@@ -254,9 +254,15 @@ cut an attempt that is in flight**: the attempt keeps the version it pinned unti
   SQL has not been dispatched on this attempt.
 - `DATABASE_CREDENTIAL_UNAVAILABLE`: inspect engine/OpenBao health and scoped
   workload authentication. There is no local-secret fallback.
-- `OUTCOME_UNKNOWN` or an expired write attempt: inspect the target using the
-  business idempotency/reconciliation key before approving another attempt.
-  A process restart or cancellation cannot prove rollback of a committed write.
+- `OUTCOME_UNKNOWN` on an Iceberg write: an administrator with both `run:operate` and
+  `saga:override` may use `RETRY_STEP`. The new attempt keeps the effect key and searches
+  the target ref before it writes. A found commit becomes the result. An inconclusive
+  search stays unknown and writes nothing.
+- `OUTCOME_UNKNOWN` on SQL or another activity: inspect the target using the business
+  idempotency or reconciliation key, then resolve the outcome. The platform refuses a
+  retry because those steps do not prove absence before writing.
+- An expired write attempt needs the same external check. A process restart or
+  cancellation cannot prove rollback of a committed write.
 - SIGTERM/SIGINT requests cancellation and a bounded 30-second report drain.
   A completion acknowledgment can be lost after the engine commits; identical
   terminal reports receive the original durable receipt and never execute SQL again.
@@ -276,3 +282,10 @@ environment. It covers typed and blob results, writes, lost completion acknowled
 heartbeat loss, namespace capability refusal, shared local pool limits, namespace
 fairness, policy reload, graceful shutdown and TRACE canaries. Task 017-024 tracks further
 crash/restore tests, including process interruption during active writes/reporting.
+
+## History
+
+| Date | What changed |
+|---|---|
+| 2026-12-28 | Added the Iceberg-only recovery action for an unknown outcome and its two permissions ([feature 035](../specs/035-iceberg-write-steps/spec.md)). |
+| 2026-10-17 | First written. |
