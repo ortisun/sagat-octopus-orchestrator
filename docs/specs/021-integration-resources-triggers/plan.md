@@ -10,15 +10,9 @@ summary: "The steps that build feature 021, 021 Integration resources, managed o
 
 [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md).
 
-Status: Proposed — not started; revised 2026-10-27 after the architecture and security reviews
-(Task 021-075..077 added in the phases they belong to; Task 021-078/079 after the coordinator's
-cross-feature decisions; Task 021-080 after the final verification). No task is checked; a task is closed only with the evidence it
-names, recorded in a future `verification.md`.
-
-Revised 2026-11-24 for build against `develop` at `2c94064f` ([readiness review](research.md#readiness-review-2026-11-24)):
-Tasks 021-081 to 021-088 are added in the phases they belong to, the tasks whose text the review made stale carry a
-dated note, and the tasks are cut into the [build slices](design.md#build-slices-2026-11-24) of the plan (slice 0, lane A,
-lane B, join slices), which decide who builds what and in which order.
+Status: Building the domain types of slice 0. The [resource and variable tests](../../../crates/domain/tests/integration_resources_foundation.rs)
+cover the closed catalog, credential exclusions, retry policy and variable bounds.
+The provider adapters, storage and public API require their own delivery checks.
 
 Format: `- [ ] T021-NNN [P?] [USnn?] Description — files — evidence — traces`. `[P]` = can run in
 parallel with other `[P]` tasks of the same phase (different files, no dependency). Tests are part
@@ -33,9 +27,9 @@ of each task (constitution VIII); a test is written first and seen failing.
 ## Phase 2: Foundational (blocks every story)
 
 - [ ] Task 021-004 Extract shared revision/receipt/lifecycle rules into `crates/domain/src/managed_catalog.rs`, used by `crates/domain/src/database.rs` — evidence: domain tests plus unchanged `tests/integration/database-connections` and `tests/contract/database-connections` — Requirement 021-005, Success criterion 021-003.
-- [ ] Task 021-005 [P] Resource types v1, settings, slots, status, limits in `crates/domain/src/resources.rs` and `crates/domain/src/resources/catalog.rs` — evidence: unit tests per bound and `CREDENTIAL_IN_SETTINGS` — Requirement 021-001..003.
-- [ ] Task 021-006 [P] Operations, safe/effect class, effect-key rule, failure vocabulary in `crates/domain/src/resources/{operations,failure}.rs` — evidence: unit tests — Requirement 021-010..015, Requirement 021-017.
-- [ ] Task 021-007 [P] Variables in `crates/domain/src/variables.rs` (types, levels, bounds, static references) — evidence: unit tests — Requirement 021-018, Requirement 021-019.
+- [x] Task 021-005 [P] Resource types v1, settings, slots, status, limits in `crates/domain/src/resources.rs` and `crates/domain/src/resources/catalog.rs` — evidence: unit tests per bound and `CREDENTIAL_IN_SETTINGS` — Requirement 021-001..003.
+- [x] Task 021-006 [P] Operations, safe/effect class, effect-key rule, failure vocabulary in `crates/domain/src/resources/{operations,failure}.rs` — evidence: unit tests — Requirement 021-010..015, Requirement 021-017.
+- [x] Task 021-007 [P] Variables in `crates/domain/src/variables.rs` (types, levels, bounds, static references) — evidence: unit tests — Requirement 021-018, Requirement 021-019.
 - [ ] Task 021-008 Permissions (six), role `integration-runner`, audit actions, quota resources, alert `CONNECTOR_LAGGING` in `crates/domain/src/{identity,audit,quota}.rs` — evidence: catalog and role-matrix tests — Requirement 021-031..033.
 - [ ] Task 021-009 Migration for resources, revisions, bindings, credential pins, `runs.origin`, quota values, grants, ALWAYS and retained-byte triggers in `crates/infra-postgres/migrations/` plus `crates/infra-postgres/storage-classification.json` — evidence: forward/down tests, down refuses with rows — Requirement 021-002, Requirement 021-004. (2026-11-24: timestamps after `20270119000000`; quota values `resources`, `variables` and `cdc_connectors` only, no integration-concurrency values (Decision 021-009); `runs.origin` gains `RESOURCE_PROBE` beside the three existing values.)
 - [ ] Task 021-010 [P] Migration for variables, revisions and `run_variable_bindings` — evidence: forward/down tests — Requirement 021-018, Requirement 021-019.
