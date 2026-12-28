@@ -203,6 +203,9 @@ legacy receipt to compare inputs. The marker distinguishes versions. It grants n
 permission. The [two-version test](../../../tests/integration/payload-classification/rolling_receipts.rs)
 holds the old heartbeat behind a database lock through activation and a replay.
 
+Only reset lookups read `run_resets`. Starts and signals use separate statements so that a lock on
+pending resets cannot block either operation. Each lookup checks the actor and the receipt in one snapshot.
+
 When a new process reads a receipt written by a previous release, a start receipt is replayed only
 when the referenced run's `started_by` proves the caller. A pending reset receipt is replayed only when the referenced
 register row proves the actor. An unowned legacy signal or chain-signal receipt is detected by tenant, old scope and

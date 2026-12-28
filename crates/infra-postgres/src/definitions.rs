@@ -831,6 +831,22 @@ fn caller_key(scope: &str) -> Option<(&str, &str)> {
     }
 }
 
+// PostgreSQL takes relation locks even for tables in an unused CASE arm.
+// Keep the fallback specific to the operation, and only return the hash and
+// resource to a proven owner, in the same snapshot as the receipt.
+macro_rules! legacy_receipt {
+    ($fallback:literal) => {
+        concat!(
+            "SELECT owner, CASE WHEN owner=$4 THEN request_hash END AS request_hash, \
+                           CASE WHEN owner=$4 THEN resource_id END AS resource_id \
+             FROM (SELECT d.request_hash, d.resource_id, COALESCE(d.receipt_actor, ",
+            $fallback,
+            ") AS owner FROM command_dedupe d \
+             WHERE d.tenant_id=$1 AND d.scope=$2 AND d.idempotency_key=$3) prior"
+        )
+    };
+}
+
 /// A request with the same key and contents replays the earlier resource.
 pub(crate) async fn replay(
     conn: &mut PgConnection,
@@ -857,20 +873,22 @@ pub(crate) async fn replay(
             // Read the old key again under the epoch. In particular, an old start may have
             // committed between the caller's preflight and this transaction. It is safe to
             // compare only when the owner is known. A holder is not its requester's identity.
-            let prior = sqlx::query(
-                "SELECT owner, CASE WHEN owner=$4 THEN request_hash END AS request_hash, \
-                        CASE WHEN owner=$4 THEN resource_id END AS resource_id \
-                 FROM (SELECT d.request_hash, d.resource_id, \
-                    CASE WHEN d.receipt_actor IS NOT NULL THEN d.receipt_actor \
-                         WHEN $2 LIKE 'run.start:%' AND NOT EXISTS ( \
-                             SELECT 1 FROM command_dedupe m WHERE m.tenant_id=d.tenant_id \
-                             AND m.scope=d.scope || '.served' AND m.idempotency_key=d.idempotency_key) \
-                         THEN (SELECT r.started_by FROM runs r WHERE r.tenant_id=d.tenant_id \
-                             AND r.id=d.resource_id::uuid) \
-                         WHEN $2 LIKE 'run.reset:%' THEN (SELECT r.actor FROM run_resets r \
-                             WHERE r.tenant_id=d.tenant_id AND r.id=d.resource_id::uuid) END AS owner \
-                 FROM command_dedupe d WHERE d.tenant_id=$1 AND d.scope=$2 AND d.idempotency_key=$3) prior",
-            )
+            let prior = if base.starts_with("run.start:") {
+                sqlx::query(legacy_receipt!(
+                    "CASE WHEN NOT EXISTS (SELECT 1 FROM command_dedupe m \
+                         WHERE m.tenant_id=d.tenant_id AND m.scope=d.scope || '.served' \
+                           AND m.idempotency_key=d.idempotency_key) \
+                     THEN (SELECT r.started_by FROM runs r WHERE r.tenant_id=d.tenant_id \
+                           AND r.id=d.resource_id::uuid) END"
+                ))
+            } else if base.starts_with("run.reset:") {
+                sqlx::query(legacy_receipt!(
+                    "(SELECT r.actor FROM run_resets r \
+                      WHERE r.tenant_id=d.tenant_id AND r.id=d.resource_id::uuid)"
+                ))
+            } else {
+                sqlx::query(legacy_receipt!("NULL::text"))
+            }
             .bind(tenant.as_uuid())
             .bind(base)
             .bind(&idempotency.key)
