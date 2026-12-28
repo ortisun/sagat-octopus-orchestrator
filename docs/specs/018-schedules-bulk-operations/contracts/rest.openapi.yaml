@@ -72,8 +72,9 @@ paths:
       summary: Replace spec, policies and action as a new revision
       description: >-
         Needs `schedule:write` and `run:start`. `expectedRevision` is required; a stale one is 409
-        `REVISION_CONFLICT`. A trigger-owned schedule is 409 `SCHEDULE_TRIGGER_OWNED`. The input is
-        always supplied whole. The next nominal time is the first strictly after the update.
+        `REVISION_CONFLICT`. A trigger-owned schedule is 409 `SCHEDULE_TRIGGER_OWNED`. Send either the full `action.input` or `action.keepInput: true`.
+        Reuse requires the same workflow, version selection and nominal time field as `expectedRevision`.
+        A replacement of `{}` explicitly clears the input. The next nominal time is the first strictly after the update.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -491,41 +492,65 @@ components:
   schemas:
     ScheduleSpec: {$ref: 'schedule-spec.schema.json#/$defs/ScheduleSpec'}
     SchedulePolicies: {$ref: 'schedule-spec.schema.json#/$defs/SchedulePolicies'}
-    ScheduleTarget:
+    ScheduleActionFields:
       type: object
-      additionalProperties: false
-      required: [workflowId, input]
+      required: [workflowId]
       properties:
         workflowId: {type: string, format: uuid}
         versionPolicy: {type: string, enum: [ACTIVE, PINNED], default: ACTIVE}
         versionId: {type: string, format: uuid, description: Required with PINNED, refused otherwise.}
-        input: {type: object, description: 'Run input, at most 64 KiB by default (256 KiB hard); never returned by ordinary reads.'}
         nominalTimeField: {type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$', description: Declared top-level input property set to the nominal time (RFC 3339 UTC).}
         runTimeoutMs: {type: integer, minimum: 1000, maximum: 31622400000}
         businessIdPrefix: {type: string, minLength: 1, maxLength: 160, pattern: '^[!-~]+$', description: 'Run business id = prefix + "-" + nominal time (RFC 3339 UTC, seconds).'}
         businessIdConflictPolicy: {type: string, enum: [FAIL, USE_EXISTING], default: FAIL}
         businessIdReusePolicy: {$ref: '#/components/schemas/BusinessIdReusePolicy'}
-    ScheduleFields:
+    ScheduleTarget:
+      allOf:
+        - {$ref: '#/components/schemas/ScheduleActionFields'}
+        - type: object
+          required: [input]
+          properties:
+            input: {type: object, description: 'Run input, at most 64 KiB by default (256 KiB hard); never returned by ordinary reads.'}
+      unevaluatedProperties: false
+    ScheduleRetainedAction:
+      allOf:
+        - {$ref: '#/components/schemas/ScheduleActionFields'}
+        - type: object
+          required: [keepInput]
+          properties:
+            keepInput: {type: boolean, const: true, description: 'Reuse the stored input of the expected revision without returning its contents.'}
+      unevaluatedProperties: false
+    ScheduleBase:
       type: object
-      required: [name, spec, action]
+      required: [name, spec]
       properties:
         name: {type: string, minLength: 1, maxLength: 128, pattern: '^[a-z0-9][a-z0-9-]*$'}
         spec: {$ref: '#/components/schemas/ScheduleSpec'}
         policies: {$ref: '#/components/schemas/SchedulePolicies'}
-        action: {$ref: '#/components/schemas/ScheduleTarget'}
         paused: {type: boolean, default: false}
         note: {type: string, maxLength: 512}
         remainingActions: {type: integer, minimum: 1, maximum: 1000000}
+    ScheduleFields:
+      allOf:
+        - {$ref: '#/components/schemas/ScheduleBase'}
+        - type: object
+          required: [action]
+          properties:
+            action: {$ref: '#/components/schemas/ScheduleTarget'}
     ScheduleWrite:
       allOf:
         - {$ref: '#/components/schemas/ScheduleFields'}
       unevaluatedProperties: false
     ScheduleUpdate:
       allOf:
-        - {$ref: '#/components/schemas/ScheduleFields'}
+        - {$ref: '#/components/schemas/ScheduleBase'}
         - type: object
-          required: [expectedRevision]
+          required: [action, expectedRevision]
           properties:
+            action:
+              oneOf:
+                - {$ref: '#/components/schemas/ScheduleTarget'}
+                - {$ref: '#/components/schemas/ScheduleRetainedAction'}
             expectedRevision: {type: integer, minimum: 1}
       unevaluatedProperties: false
     ScheduleNote:
@@ -573,13 +598,13 @@ components:
         policies: {$ref: '#/components/schemas/SchedulePolicies'}
         action:
           type: object
-          description: The target without its input; inputDigest and inputBytes describe it.
+          description: The target without its input; hasInput says whether it has one. No digest of the input is returned (feature 016's FR-016-030, G665).
+          required: [hasInput]
           properties:
             workflowId: {type: string, format: uuid}
             versionPolicy: {type: string, enum: [ACTIVE, PINNED]}
             versionId: {type: string, format: uuid}
-            inputDigest: {type: string, pattern: '^[0-9a-f]{64}$'}
-            inputBytes: {type: integer, minimum: 0}
+            hasInput: {type: boolean}
             nominalTimeField: {type: string}
             runTimeoutMs: {type: integer}
             businessIdPrefix: {type: string, description: 'Present when the action names a prefix; with the two policies, written out with their defaults.'}
@@ -637,7 +662,7 @@ components:
         backfillId: {type: [string, 'null'], format: uuid}
         summaryCount: {type: [integer, 'null'], minimum: 1, description: For COALESCED and MISSED_CATCHUP_WINDOW summaries.}
         summaryLastNominalTime: {type: [string, 'null'], format: date-time}
-        decidedAt: {type: string, format: date-time}
+        decidedAt: {type: string, format: date-time, description: 'Decision time, newest first in recentActions. Manual triggers use the database clock even when no run starts.'}
     ScheduleActionPage:
       type: object
       required: [items]
@@ -827,7 +852,7 @@ components:
         state: {$ref: '#/components/schemas/BatchJobState'}
         failureReason: {type: [string, 'null']}
         createdBy: {type: string}
-        payloadDigest: {type: [string, 'null'], description: Signal payload or update arguments; never the value.}
+        hasPayload: {type: boolean, description: 'Whether the job carries a signal payload or update arguments; never the value, nor a digest of it (feature 016, FR-016-030).'}
         maxItems: {type: integer}
         itemsPerSecond: {type: number}
         counts:

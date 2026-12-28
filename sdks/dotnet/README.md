@@ -87,6 +87,11 @@ var binding = await sagat.BusinessIds.GetAsync(namespaceId, "order-o-1");   // 1
   `TriggerAsync`, `BackfillAsync`, `CancelBackfillAsync`, `ListBackfillsAsync`, `ListActionsAsync`), `sagat.Batch` (`PreviewAsync`, `CreateAsync`,
   `GetAsync`, `ListAsync`, `CancelAsync`, `ListItemsAsync`) and `sagat.BusinessIds`. Ids that become path segments (a namespace, a schedule, a batch
   job, a backfill, a reset, a run) must be UUIDs; a revision is at least 1; a note is not empty: anything else is `ValidationFailed` and nothing is sent.
+- For `UpdateAsync`, use `new ScheduleAction { WorkflowId = wf, Input = ScheduleAction.KeepInput }`
+  to keep the stored input at the expected revision. Match the workflow, version selection and nominal time field.
+  Pass the marker directly to the SDK. Serializing it with `System.Text.Json` raises `JsonException`
+  to prevent replay as an empty replacement. Creation requires replacement input.
+  Use `Input = new { }` to clear the input on update.
 - A schedule's action can name a business-id prefix, so that every run it starts gets the business id `<prefix>-<nominal time>` (RFC 3339 in UTC,
   to the second): `new ScheduleAction { WorkflowId = wf, Input = input, BusinessIdPrefix = "order", BusinessIdConflictPolicy = BusinessIdConflictPolicies.UseExisting,
   BusinessIdReusePolicy = BusinessIdReusePolicies.RejectDuplicate }`. Both policies are optional and mean something only with a prefix (the server's defaults are

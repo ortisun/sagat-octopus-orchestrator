@@ -108,6 +108,17 @@ From design 038's research (`docs/specs/038-claim-transition-efficiency/research
   retry per process). The bound counts only when untried eligible candidates remain and no other ending applies (the
   session full, the consumer gone, the byte budget, `MAX_CLAIM_FAILURES`); errors count towards `MAX_CLAIM_FAILURES`
   only.
+  For a retry after both walks met the bound and leased nothing, include the
+  contended runs already probed in the same session's previous walks in the
+  second scan's exclusion set. Keep the first scan and both turn calculations
+  unchanged. This lets a lone session reach a seventeenth ready run behind
+  sixteen held locks. The hint lives in the process, keyed by tenant,
+  namespace and authenticated session. Consume it on the next second scan,
+  clear it on progress or exhaustion and expire it after two idle intervals
+  (at least one second). Keep at most 64 run ids per hint and 10,000 hints.
+  Reaching the limit starts a new pass. A discarded hint costs a repeated
+  walk. It cannot grant a lease, bypass an eligibility check or change a
+  stored order.
 - **Requirement 052-042 A spread start under contention, per process.** The polls of a namespace in a process MUST
   start as design 038's turn says, plus, while the namespace is *contended* in the process, an offset of
   `⌊rank × len / n⌋` positions, `len` being the window's length, `n` the number of live execution engines in the
@@ -362,8 +373,21 @@ parsed in the engine's and the control plane's settings with their help text, ca
 until Task 052-9 keeps it, then on by default. **Compatibility and rollback.** Nothing is added to the schema or the
 protocol; a rollback is a setting, and a mixed fleet of releases needs no capability (design 053, Requirement 053-006):
 an older process walks its window, sleeps its `idle_retry` and does not subscribe to the wake's channel, whose payload
-is the publishing instance's 16-byte identifier (a reader ignores any bytes after the 16th and drops a message whose
-subject it cannot parse).
+is the publishing instance's 16-byte identifier. Drop and count a message
+whose payload has any other length or whose subject cannot be parsed.
+
+### Local permit lifecycle
+
+For Task 052-5 a registration belongs to one stream across all its activities.
+The registry deduplicates the keys of the validated session. A stream can
+hold at most one handoff, even when two of its activities become ready.
+The registry assigns the handoff under its lock and calls the executor's
+waker only after releasing that lock. Claim accounting may debit unassigned
+permits only. Dropping the wait on timeout or cancellation unregisters all
+its keys and returns an unconsumed handoff to another registered stream
+when possible. The last registration removes the key and any permits.
+The registry does not authenticate or grant leases. The stream adapter
+must repeat the ordinary session and claim checks after every wake.
 
 ## Risks and Mitigations
 
@@ -435,22 +459,60 @@ subject it cannot parse).
 
 - [ ] Task 052-1 Amend `docs/specs/006-sdk-multilanguage/stream-completion.md`'s rule on `retry_after_ms` for a window ended by its deadline (Requirement 052-055); revise Architecture decisions 0133 (the bounded and spread poll, refining design 038's Requirement 038-004, within Owner decision 2026-11-12-3 as Owner decision 2026-11-24-526 records) and 0134 (the wake, refining Architecture decision 0002, Architecture decision 0029 and Architecture decision 0069); update the claim paragraph of `docs/architecture/execution-semantics.md`, the wake line of `docs/architecture/worker-runtime-protocol.md`, the comment of `poll_order.rs`, and add a follow-up task to design 038 noting Requirement 038-004's refinement; add rows for the new checks to `docs/contributing/architecture-checks.md`.
   Refs: Requirement 052-041, Requirement 052-042, Requirement 052-053
-- [ ] Task 052-2 Add the missing path filter to the two branches of the candidate scan and count `probed` only with a transaction begun, with the test `a_minor_four_session_reaches_its_forward_work_behind_nine_scoped_compensations` and the counters' test `probed_counts_only_a_begun_claim_transaction`, beside `a_poll_counts_each_stage_once_with_the_stage_as_its_only_label`.
+- [x] Task 052-2 Add the missing path filter to the two branches of the candidate scan and count `probed` only with a transaction begun, with the test `a_minor_four_session_reaches_its_forward_work_behind_nine_scoped_compensations` and the counters' test `probed_counts_only_a_begun_claim_transaction`, beside `a_poll_counts_each_stage_once_with_the_stage_as_its_only_label`.
   Refs: Requirement 052-040
+  Evidence (2026-12-15): At `9aab80e7b`, `SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --locked -p sagat-tests --test integration_claim_transition_efficiency -- window_order work_budget` passed all 24 selected tests. `a_minor_four_session_reaches_its_forward_work_behind_nine_scoped_compensations` fetched the one eligible root. `probed_counts_only_a_begun_claim_transaction` fetched ten candidates for a 1.5 session on a root-only replica and counted one probe and one opened run. `cargo test --locked -p sagat-application --lib -- worker::poll_order worker::claim_counters` passed all nine selected tests, including `a_poll_counts_each_stage_once_with_the_stage_as_its_only_label`.
 - [ ] Task 052-3 Bound the walk, fetch again, walk the ineligible sample uncounted (in the suite of the ChildRoot capacity guard, `tests/integration/workflow-primitives/`, since only that guard produces Architecture decision 0075's ineligible sample and it is off in production), and the 50 ms retry, with `SAGAT_POLL_BOUND`, the counters and the tests `a_poll_stops_after_eight_probes_that_met_contention` (`wanted` 3 or more, the ninth candidate still `READY`, `probed` 8), `the_second_fetch_skips_the_runs_the_first_probed` (with rank 0, set by the test constructor, and the namespace marked contended by a test hook), `two_bounded_unary_polls_in_a_row_answer_fifty_then_idle_retry`, `unreadable_runs_ahead_do_not_end_the_poll` (nine runs whose definition this build cannot read before one it can), `a_static_backlog_behind_eight_locked_runs_is_leased_within_one_hundred_milliseconds` and `the_ineligible_sample_is_walked_after_the_bound`.
   Refs: Requirement 052-041, Requirement 052-043
+  Evidence (2026-12-15): Partial at `9744d9107`. The command under Task 052-2 passed 26 tests. The separate latency check in the [engine runbook](../../runbooks/execution-engine.md) passed in 74.807 ms from poll entry to delivery with eight locks held. With twenty contended candidates the two walks probed eight each. The ninth run was served with eight locks held. The unary hints were 50 and 30,000 ms. The capacity and compatibility cases `the_ineligible_sample_is_walked_after_the_bound` and `unreadable_runs_ahead_do_not_end_the_poll` passed in `integration_workflow_primitives`. The single-walk assertion and the combined bounded and spread case remain open.
+  Evidence (2026-12-26): At `7e425d14a`, `a_retry_reaches_the_ready_run_behind_two_contended_walks`
+  leased the seventeenth run with the first sixteen still locked. The prior code returned no task.
+  Both `window_order` and `work_budget` ran together as `sagat_app` with 28 passing tests.
+  The separate 100 ms check requires an idle host and was ignored.
 - [ ] Task 052-4 Spread the start by the process while a poll of the namespace met contention, with `SAGAT_POLL_SPREAD`, a unit test of the offset on fixed ranks, `a_poll_alone_keeps_the_order_of_the_scan` and `a_lone_poll_is_served_oldest_first` kept, `k_polls_in_flight_together_probe_once_per_lease` kept unmodified, `a_third_round_after_a_spread_one_stays_spread`, `polls_that_never_drain_decide_again_within_a_second`, `a_process_missing_from_the_registry_starts_at_offset_zero`, `a_second_round_after_contention_probes_once_per_lease_in_each_of_two_instances` (two application instances on one database with ranks set by a test constructor (two of two, offsets half a window apart, at least K), round 2 started while round 1's locks are still held so that the namespace stays contended, a contended first round, then K pollers per instance asserting K probes for K leases), `one_poller_per_instance_stays_spread_within_a_second_of_contention` and `the_contended_map_drops_its_oldest_entry_past_ten_thousand`; the report of Task 052-9 records the instances' offsets.
   Refs: Requirement 052-042, Requirement 052-043
-- [ ] Task 052-5 Add the registry, the permits, the parking with its timer, the unregistered full streams, the deadline window's hint and `SAGAT_WAKE`, with, in the target `integration_hot_path_wake` of Task 052-6 (created here, run when it changes and at every full run), the tests `a_commit_between_an_empty_claim_and_the_park_wakes_the_stream` (a park probe beside the `ConsumerWatch` probes, `idle_retry` 60 s, a lease within 1 s), `one_step_made_ready_wakes_at_most_one_of_eight_streams`, `a_second_step_after_a_fan_out_is_woken_at_once`, `a_permit_added_while_a_stream_is_parked_is_handed_to_it`, `the_permits_of_a_key_never_exceed_its_registered_streams`, `a_full_stream_is_not_woken_and_a_free_one_is`, `a_stream_whose_woken_claim_leased_nothing_waits_its_idle_retry`, `a_deadline_window_asks_to_reopen_within_fifty_milliseconds` and `the_registry_holds_no_entry_without_a_registered_stream`.
+  Evidence (2026-12-15): Partial at `9744d9107`. In the same command, `unspread_polls_revisit_the_other_engines_held_runs` counted 1, 1, 3 and 3 probes. With the same barriers, `a_second_round_after_contention_probes_once_per_lease_in_each_of_two_instances` counted one per poll. Both used two engines registered in PostgreSQL. Ranks zero and one selected offsets zero and two for four candidates after contention. `one_poller_per_instance_stays_spread_within_a_second_of_contention` and `a_third_round_after_a_spread_one_stays_spread` passed. The measurements of Task 052-9 remain open.
+  Evidence (2026-12-26): Partial. Two ordering tests failed when database work took longer than
+  the one-second contention interval. The tests now use one monotonic instant for the poll offset
+  while PostgreSQL still holds the barriers. The four cases selecting `a_second_round`, `a_third_round`,
+  `one_poller_per_instance` and `unspread_polls` passed with the runtime role. All eight
+  `worker::poll_order` unit tests passed, including `contention_expires_at_one_second_even_across_separate_rounds`.
+  This does not measure throughput or latency.
+- [x] Task 052-5 Add the registry, the permits, the parking with its timer, the unregistered full streams, the deadline window's hint and `SAGAT_WAKE`, with, in the target `integration_hot_path_wake` of Task 052-6 (created here, run when it changes and at every full run), the tests `a_commit_between_an_empty_claim_and_the_park_wakes_the_stream` (a park probe beside the `ConsumerWatch` probes, `idle_retry` 60 s, a lease within 1 s), `one_step_made_ready_wakes_at_most_one_of_eight_streams`, `a_second_step_after_a_fan_out_is_woken_at_once`, `a_permit_added_while_a_stream_is_parked_is_handed_to_it`, `the_permits_of_a_key_never_exceed_its_registered_streams`, `a_full_stream_is_not_woken_and_a_free_one_is`, `a_stream_whose_woken_claim_leased_nothing_waits_its_idle_retry`, `a_deadline_window_asks_to_reopen_within_fifty_milliseconds` and `the_registry_holds_no_entry_without_a_registered_stream`.
   Refs: Requirement 052-050, Requirement 052-051, Requirement 052-055
-- [ ] Task 052-6 Collect the keys in every writer of `task.ready`, call the sink after a successful commit, add the NATS transport with its bounded queue and connections, the control plane's publish-only sink, the channel in the AsyncAPI contract, the broker users and permissions in Helm and Compose, the chart's refusal, and, in `integration_claim_transition_efficiency` (which the constitution already runs for a change of lease or completion code), the wake-off case `the_claim_suite_passes_with_the_wake_off`, with the tests `a_wake_from_another_instance_claims_at_once` (a registry per instance, the NATS-received counter asserted), `a_failed_commit_publishes_nothing`, `the_wake_prefix_is_outside_the_stream_filter`, `a_stopped_broker_does_not_slow_a_completion`, `a_wake_flood_is_limited_per_key`, `a_wake_for_an_absent_key_touches_no_state`, `a_process_drops_its_own_wake`, `a_short_wake_payload_is_dropped_as_malformed`,  `an_open_broker_keeps_the_wake_local`, `a_session_revoked_while_parked_leases_nothing_on_a_wake`, `a_lost_wake_is_bounded_by_idle_retry` (seen failing first on a park that waits for the wake alone), and the telemetry vocabulary test over the new counters; these tests, and Task 052-5's, in a new target `integration_hot_path_wake` of `tests/Cargo.toml`, run when it changes and at every full run and release, while `a_lost_wake_is_bounded_by_idle_retry` and `the_claim_suite_passes_with_the_wake_off` are in `integration_claim_transition_efficiency`, which the constitution's existing rule selects for changes of `wake.rs` and `service.rs`; and the chart's two checks, `the_control_plane_opens_no_broker_egress_without_the_nats_wake` and `the_chart_refuses_the_wake_without_its_credentials_secret`, in a checker `scripts/check-chart-wake.py` (with its tests in `scripts/tests/`) that renders the chart with `helm template` with the wake off, on NATS and on Redis and asserts the rule and the refusal, which exits non-zero when `helm` is missing or `helm template` fails and never skips, run as a step of the `documentation` job of `.github/workflows/ci.yml` (which runs on every pull request), so that a change of the chart alone is checked; that step waits for constitution 5.1.0 to admit it beside the throughput gate (Task 052-10 checks both), and until then the checker runs in the `architecture` job and at every full run and release.
+  A stream registers before its first claim and relinquishes all its keys when it fills
+  or closes. The registry tests cover the permit bound and handoff. The
+  [integration cases](../../../tests/integration/hot-path-wake/main.rs) put a commit
+  on each side of the empty claim, hold eight streams at the same barrier and check
+  that a failed claim returns to the idle timer.
+- [x] Task 052-6 Collect the keys in every writer of `task.ready`, call the sink after a successful commit, add the NATS transport with its bounded queue and connections, the control plane's publish-only sink, the channel in the AsyncAPI contract, the broker users and permissions in Helm and Compose, the chart's refusal, and, in `integration_claim_transition_efficiency` (which the constitution already runs for a change of lease or completion code), the wake-off case `the_claim_suite_passes_with_the_wake_off`, with the tests `a_wake_from_another_instance_claims_at_once` (a registry per instance, the NATS-received counter asserted), `a_failed_commit_publishes_nothing`, `the_wake_prefix_is_outside_the_stream_filter`, `a_stopped_broker_does_not_slow_a_completion`, `a_wake_flood_is_limited_per_key`, `a_wake_for_an_absent_key_touches_no_state`, `a_process_drops_its_own_wake`, `a_short_wake_payload_is_dropped_as_malformed`,  `an_open_broker_keeps_the_wake_local`, `a_session_revoked_while_parked_leases_nothing_on_a_wake`, `a_lost_wake_is_bounded_by_idle_retry` (seen failing first on a park that waits for the wake alone), and the telemetry vocabulary test over the new counters; these tests, and Task 052-5's, in a new target `integration_hot_path_wake` of `tests/Cargo.toml`, run when it changes and at every full run and release, while `a_lost_wake_is_bounded_by_idle_retry` and `the_claim_suite_passes_with_the_wake_off` are in `integration_claim_transition_efficiency`, which the constitution's existing rule selects for changes of `wake.rs` and `service.rs`; and the chart's two checks, `the_control_plane_opens_no_broker_egress_without_the_nats_wake` and `the_chart_refuses_the_wake_without_its_credentials_secret`, in a checker `scripts/check-chart-wake.py` (with its tests in `scripts/tests/`) that renders the chart with `helm template` with the wake off, on NATS and on Redis and asserts the rule and the refusal, which exits non-zero when `helm` is missing or `helm template` fails and never skips, run as a step of the `documentation` job of `.github/workflows/ci.yml` (which runs on every pull request), so that a change of the chart alone is checked; that step waits for constitution 5.1.0 to admit it beside the throughput gate (Task 052-10 checks both), and until then the checker runs in the `architecture` job and at every full run and release.
   Refs: Requirement 052-052, Requirement 052-053, Requirement 052-054
+  The [cross-instance case](../../../tests/integration/hot-path-wake/main.rs)
+  checks the counters, the trace and completion after the broker stops. The
+  [signed broker case](../../../tests/integration/hot-path-wake/broker.rs) checks the
+  payload limit and disconnection under excess traffic. Unit tests in the registry and
+  the NATS adapter cover absent keys, rate limits, the subject and malformed payloads.
+  The [fallback cases](../../../tests/integration/claim-transition-efficiency/wake.rs)
+  run with and without the wake. Task 052-9 decides whether to enable it.
 - [ ] Task 052-7 Give the in-process transitions scenario its gate configuration (workers end on completions and sleep the SDK's `receive_delay`), a JSON output, and an open-loop mode (runs started at a fixed rate, the maximum sustained rate found by stepping it) in `tests/performance/scalability-ha/`.
   Refs: Requirement 052-030, Success criterion 052-005, Success criterion 052-006
+  Evidence (2026-12-26): Partial at `cf7343b23`. The five `measured_transitions` tests and Clippy passed.
+  The historical matrix is unchanged. The [two local measurements](../../../tasks/reviews/2026-12-15-performance-studio-sdks/evidence.md#medição-de-transições-no-candidato-cf7343b23)
+  verified 3,000 and 5,400 completions respectively. The [campaign tool](../../../scripts/hot-path-campaign.py)
+  steps through offered rates and requires a server limit above a sustained rate before it
+  schedules matched runs. A generator that misses its target cannot establish that limit.
+  The reference measurement on the standard runner remains open.
 - [ ] Task 052-8 Write `scripts/throughput-gate.py` with its tests, the selector's `throughput_gate` output with its tests and the `changes` job's output, and a `workflow_dispatch`-only pilot workflow, merged to `develop` before it runs (a dispatched workflow must be on the default branch); run the pilot of 30 A/A′ pairs, A the `develop` commit it is dispatched on and A′ that commit plus a no-op commit on a branch of the pilot's own, and record sd, the false-positive rate and the power at a 15% loss in `tests/performance/reports/throughput-gate.md` and the script's constant.
   Refs: Requirement 052-030
+  Evidence (2026-12-26): Partial at `665103418`. The selector and paired calculations passed
+  `python3 -m unittest scripts.tests.test_throughput_gate scripts.tests.test_select_test_targets`.
+  Both workflow files passed actionlint. The local mutation and revert use synthetic inputs.
+  The 30-pair experiment, measured threshold and automatic enforcement remain pending.
 - [ ] Task 052-9 Measure each server remedy on and off, five benchmark runs each, on the free standard runner, Success criteria 052-005 and 052-006 with two application instances, and record the gain or the removal in `tests/performance/reports/hot-path-dispatch.md` with the runner named; when Success criterion 052-005 is missed, open the queue's design (Open Question 2).
   Refs: Success criterion 052-005, Success criterion 052-006, Success criterion 052-008
+  Evidence (2026-12-26): The [counter checks](../../../tasks/reviews/2026-12-15-performance-studio-sdks/evidence.md#sondagens-por-concessão)
+  on `5169cc4c9` completed 24 runs in each configuration. The local host could not sustain
+  the offered rate. No comparison qualifies under Success criterion 052-005 or 052-008.
 - [ ] Task 052-10 When constitution 5.1.0 merges, check that its CI gates admit the throughput gate as Requirement 052-030 writes it and the chart checker's step on every pull request (Task 052-6), and record the merge commit here.
   Refs: Requirement 052-030
   Owner-gate: pending, the merge of constitution 5.1.0 (approved by Owner decision 2026-11-25-3, point 3)
@@ -464,6 +526,106 @@ subject it cannot parse).
 
 - [ ] Task 052-13 Settle the findings left open at the approval (Owner decisions 2026-11-24-527 to 2026-11-24-529), each test first, with Tasks 052-2 to 052-8: (a) the wake's payload is exactly 16 bytes, any other length malformed, dropped and counted, as Requirement 052-054 says, and the Technical Plan's Compatibility paragraph says the same (a later payload takes a new subject version), with `a_long_wake_payload_is_dropped_as_malformed`; (b) a run failure or a timeout of the merge base's scenario against the head fails the gate; only a compile failure is "not comparable", after the head's scenario has been tried on both builds, and then passes only with a reviewer's acknowledgement recorded on the pull request, the residual risk the release benchmark's, with a `scripts/tests/` case where the head's run times out; (c) the spread keeps processes apart while each asks for at most `len / n` and reduces their overlap up to `len`; (d) statements per lease are measured as a `pg_stat_statements` delta over the benchmark run divided by its leases (Task 052-9), beside `worker_poll_statements_total` and the claim transactions' statements; (e) a permit is handed only to a parked stream not already handed one, and the check before the park and the marking as parked are one critical section under the registry's mutex, with a barrier between them; (f) the check-before-park barrier test is also in `integration_claim_transition_efficiency`; (g) a parked stream registers a `std::task::Waker` (or a waiter port `api-grpc` implements), which the registry calls under its mutex, Architecture decision 0092's check unchanged; (h) the Constitution Check's Delivery Constraints row also names the chart checker's step; (i) unit tests in `crates/infra-nats` of the subject's parse, the payload rule, a process's own message and the per-key rate limit, named in Architecture decision 0134's Enforced by; (j) the cross-instance test runs against a broker of the test support that refuses anonymous connections and carries the wake user; the development profile (`environment: dev`) skips the anonymous-connection check; in the chart, the wake is `wake.enabled`, its credentials the secret `nats.wakeCredentialsSecret` mounted as `SAGAT_NATS_WAKE_CREDENTIALS_FILE`, the broker's users the runbook's; (k) `a_commit_between_an_empty_claim_and_the_park_wakes_the_stream` commits between the empty claim and the park, and `a_commit_after_the_scan_before_the_claim_commits_wakes_the_stream` at Requirement 052-051's moment; (l) Requirement 052-054's "the chart's contract test" reads `scripts/check-chart-wake.py`, and Task 052-5 creates `integration_hot_path_wake`, which Task 052-6 extends; (m) CUJ 1 reads "fetches its window again from its turn's position without the runs it probed" and "the contended map"; (n) an error neither counts towards nor resets the run of 8; (o) Architecture decision 0134's Enforced by lists `a_permit_added_while_a_stream_is_parked_is_handed_to_it` under Task 052-5.
   Refs: Requirement 052-030, Requirement 052-041, Requirement 052-042, Requirement 052-051, Requirement 052-054, Success criterion 052-005
+
+### Running the transitions measurement for Task 052-7
+
+The `step_transitions_per_second` test keeps its historical matrix when
+`SAGAT_PERF_TRANSITION_MODE` is absent. For a single verified measurement set
+that variable to `gate` or `open` and set `SAGAT_PERF_TRANSITION_JSON` to a
+new absolute path. Run the test with a fresh disposable database each time.
+
+* `gate` preloads 1,000 runs, then starts 16 workers against one replica.
+  An explicit `SAGAT_PERF_TRANSITION_RUNS` must equal 1,000 in this mode.
+* `open` takes a positive integer `SAGAT_PERF_START_RATE` in runs per
+  second and `SAGAT_PERF_TRANSITION_SECONDS` (default 180). Use two replicas
+  with `SAGAT_PERF_POLLERS_PER_REPLICA` set to 2 or 8 (default 8). The
+  schedule uses the original start instant for every arrival. Limit concurrent
+  submissions and report lateness when the generator cannot keep up.
+  Step the rate across invocations. Compare starts and completed chains by
+  second over three minutes, separately from final drain. A short run checks
+  the fixture only. A growing backlog or late submissions invalidate a claim
+  of sustained throughput.
+
+Both modes stop on three acknowledged completions per run and respect the
+unary retry hint with the Rust SDK's delay and jitter. Measure through the last
+acknowledgement. Preserve logical poll, completion and arrival observations
+without identities or payloads. Write JSON only after the existing transition
+integrity checks pass. A timeout, storage failure or invalid setting fails the
+measurement. Do not overwrite an earlier sample. This measures one tenant,
+three external activity nodes with empty results and no script execution.
+It makes no claim about script, multi-tenant or cross-process wake latency.
+
+### Dispatch counters in the open measurement
+
+For matched open runs set `SAGAT_PERF_DISPATCH` to `baseline`, `bound` or
+`spread`. Baseline leaves both experiments off. Bound sets the probe limit
+to eight. Spread uses two live engine members with rank refreshed by real
+heartbeats. Use the same registry and sampling cost for all three. A missing
+setting preserves the original benchmark. These choices apply only to the
+fixture, never to a deployed engine or the paired gate.
+
+Record the difference in calls in `pg_stat_statements` on the test database
+from worker start through drain, including nested statements, run starts,
+completions and registry traffic. Subtract the opening sample query.
+Refuse a reset, eviction or missing lease count. Record counters for eligible
+and refused candidates together, poll statements, bounded polls, second scans
+and spread starts. Divide probes and total statements by committed leases.
+The statement total includes work outside the claim itself. For all three dispatch
+settings use a single activity, a request for up to 16 tasks per poll and
+exactly one verified completion per run. Check that its step succeeded,
+its journal has one completion and the run replays. The unconfigured
+measurement and paired gate keep the chain of three. Record the number
+of activities to distinguish the two populations.
+
+### Measuring the wake in Task 052-9
+
+Use two application instances with separate connection pools and registries in the same test
+process. Start each chain by HTTP on the first instance. Register one gRPC stream per activity
+on the second. Only the first release crosses NATS. Subsequent releases can wake a stream
+in the instance that acknowledged the preceding step. Start the measurement after all three
+streams have polled an empty queue. Use the same broker and arrival schedule with the wake off.
+
+Set `SAGAT_PERF_WAKE_MAX_RATE` to the measured sustained rate in runs per second and
+`SAGAT_PERF_WAKE_JSON` to a new absolute file name. Run the command once with `SAGAT_WAKE=false`
+and again with `SAGAT_WAKE=true` using a fresh file each time.
+
+```sh
+cargo test --locked -p sagat-tests --test integration_hot_path_wake -- --ignored --exact latency::measure_wake_latency
+```
+
+Offer one tenth of that rate for 600 seconds. A shorter `SAGAT_PERF_WAKE_SECONDS` checks
+the fixture only. Match each release with its lease in the same run and node. Report
+the median, the nearest-rank 99th percentile and the samples in microseconds for first
+and subsequent steps separately. A missing lease, duplicate completion, negative interval
+or unfinished chain invalidates the run. Report generator lateness and drain time separately.
+An isolated standard runner and five repetitions per configuration are still required.
+
+### Manual calibration for Task 052-8
+
+`throughput-pilot.yml` runs on manual dispatch from `develop` with read-only
+repository access. Build the release test twice on the same standard runner,
+at the dispatched commit and at an empty commit on a local feature branch.
+Use a fresh fixture per invocation. Keep all 60 samples in chronological
+order, alternating A B then B A. Each sample names its position and build
+(for example `01-A.json`, `02-B.json`, `03-B.json`, `04-A.json`).
+Do not reuse a partial directory or replace a failure with another sample.
+
+`python3 scripts/throughput-gate.py pilot DIRECTORY` computes the sample
+standard deviation of A minus B in transitions per second. It resamples
+whole pairs with replacement 10,000 times with a fixed seed. It applies the
+two sign rules and thresholds in Requirement 052-030 with and without a 15%
+loss injected into B. Report both false positive rates and both powers.
+If neither reaches the required power, leave comparison disabled.
+`compare DIRECTORY --pilot BASE_DIRECTORY` derives the rule from the reviewed
+base pilot. It exits 1 on a measured regression and 2 on invalid, incomplete
+or timed-out input. A timeout is a failure. Only a compile failure on both
+scenario versions with recorded reviewer acknowledgement can be considered
+incomparable by the later pull request job.
+
+The selector exposes `throughput_gate` for the statement budget paths,
+benchmark, selector and gate files. This output does not start the gate.
+The official threshold and automatic job wait for a real pilot and the
+governance checks in Tasks 052-8 and 052-10.
 
 ### Verification Plan
 

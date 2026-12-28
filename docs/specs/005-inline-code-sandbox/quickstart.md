@@ -177,3 +177,10 @@ Two independent read-only reviews (security, correctness) of the whole feature p
 - `[x]` in `tasks.md` only for what a test above proves.
 
 Native AMD64 proof subsequently passed for commit `4aeb618`: [CI startup probe and six-sample Go/Java execution](https://github.com/ortisun/sagat-octopus-orchestrator/actions/runs/38200759888/job/114653433277). Configure the deployment target explicitly even when both architecture jobs pass; a single eligible pool still cannot mix targets.
+
+### Missing image during an inline build
+
+Run `cargo test --locked -p sagat-tests --test fault_inline_code_sandbox missing_typescript_image`
+with the repository's container engine. The fixture names an absent TypeScript image
+on the loopback address at port zero. A valid script must report an unavailable sandbox
+when its image cannot be pulled. It cannot produce a ready artifact.

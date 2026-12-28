@@ -25,6 +25,103 @@ import java.util.regex.Pattern;
  * server refuses the document.
  */
 public final class WorkflowBuilder {
+    /** Return a local copy with a new build for one root script. No publication. */
+    public static ObjectNode repinScript(ObjectNode document, String stepId, String expectedDigest,
+            String replacementDigest) {
+        if (expectedDigest == null || replacementDigest == null
+                || !Flow.ARTIFACT_DIGEST.matcher(expectedDigest).matches()
+                || !Flow.ARTIFACT_DIGEST.matcher(replacementDigest).matches()) {
+            throw SagatException.invalid("script needs a sha256 artifact digest");
+        }
+        ObjectNode result = copyDocument(document);
+        ObjectNode target = rootNode(result, stepId);
+        if (!"script".equals(target.path("type").textValue())) {
+            throw SagatException.invalid("expected one root script node");
+        }
+        if (!expectedDigest.equals(target.path("artifactDigest").textValue())) {
+            throw SagatException.invalid("stale script artifact");
+        }
+        target.put("artifactDigest", replacementDigest);
+        return result;
+    }
+
+    private static ObjectNode copyDocument(ObjectNode document) {
+        if (document == null) {
+            throw SagatException.invalid("expected workflow document");
+        }
+        return document.deepCopy();
+    }
+
+    private static ObjectNode rootNode(ObjectNode document, String stepId) {
+        if (document == null || !document.path("nodes").isArray() || stepId == null || stepId.isEmpty()) {
+            throw SagatException.invalid("expected root nodes and a step id");
+        }
+        ObjectNode target = null;
+        for (JsonNode entry : document.path("nodes")) {
+            if (entry instanceof ObjectNode node && stepId.equals(node.path("id").textValue())) {
+                if (target != null) {
+                    throw SagatException.invalid("expected one root node");
+                }
+                target = node;
+            }
+        }
+        if (target == null) {
+            throw SagatException.invalid("expected one root node");
+        }
+        return target;
+    }
+
+    /** A snapshot of a linked root activity. */
+    public record ActivityBinding(String activity, String next) {}
+
+    /** Read a linked root activity without exposing mutable node data. */
+    public static ActivityBinding readActivity(ObjectNode document, String stepId) {
+        ObjectNode node = rootNode(document, stepId);
+        String activity = node.path("activity").textValue();
+        String next = node.path("next").textValue();
+        if (!"activity".equals(node.path("type").textValue())
+                || activity == null || activity.isEmpty() || next == null || next.isEmpty()) {
+            throw SagatException.invalid("expected a linked activity");
+        }
+        return new ActivityBinding(activity, next);
+    }
+
+    /** Change one activity name in a private copy of the draft. */
+    public static ObjectNode replaceActivity(ObjectNode document, String stepId, String expectedActivity,
+            String replacementActivity) {
+        ObjectNode result = copyDocument(document);
+        ObjectNode node = rootNode(result, stepId);
+        if (!"activity".equals(node.path("type").textValue()) || expectedActivity == null || expectedActivity.isEmpty()
+                || replacementActivity == null || replacementActivity.isEmpty()) {
+            throw SagatException.invalid("expected activity names");
+        }
+        if (!expectedActivity.equals(node.path("activity").textValue())) {
+            throw SagatException.invalid("stale activity");
+        }
+        node.put("activity", replacementActivity);
+        return result;
+    }
+
+    /** Move one existing activity or script edge in a private copy of the draft. */
+    public static ObjectNode reconnectStep(ObjectNode document, String stepId, String expectedNext,
+            String replacementNext) {
+        ObjectNode result = copyDocument(document);
+        ObjectNode node = rootNode(result, stepId);
+        String kind = node.path("type").textValue();
+        if (!"activity".equals(kind) && !"script".equals(kind)) {
+            throw SagatException.invalid("expected activity or script");
+        }
+        if (expectedNext == null || expectedNext.isEmpty() || !expectedNext.equals(node.path("next").textValue())) {
+            throw SagatException.invalid("stale successor");
+        }
+        if (stepId.equals(replacementNext)) {
+            throw SagatException.invalid("self-link");
+        }
+        rootNode(result, replacementNext);
+        node.put("next", replacementNext);
+        return result;
+    }
+
     private static final Pattern NAME = Pattern.compile("^[a-z][a-z0-9-]{2,63}$");
     private static final JsonNodeFactory F = JsonNodeFactory.instance;
 

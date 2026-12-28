@@ -4,6 +4,19 @@ import { countsByNode, nodeIdsOf, resolveNodeId, summaryLine, viewOf } from './v
 describe('validation model', () => {
   const ids = ['check', 'pay', undefined, 'done'];
 
+  it('a_body_problem_is_placed_in_its_body_even_with_a_colliding_root_id', () => {
+    const paths = ['/bodies/line', '/bodies/line/nodes/1', '/bodies/line/nodes/1/result'];
+    const view = viewOf({
+      valid: false,
+      problems: paths.map((path) => ({ severity: 'error', code: 'EXPRESSION', message: 'bad expression', nodeId: 'pay', path })),
+      warnings: [],
+    }, ids);
+    expect(view.problems.map((item) => item.path)).toEqual(paths);
+    expect(view.problems.map((item) => item.nodeId)).toEqual([undefined, undefined, undefined]);
+    expect(countsByNode(view.problems).size).toBe(0);
+    expect(resolveNodeId({ nodeId: 'pay', path: '/bodiesOther/line' }, ids)).toBe('pay');
+  });
+
   it('takes the node a problem names', () => {
     expect(resolveNodeId({ nodeId: 'pay', path: '/nodes/0/x' }, ids)).toBe('pay');
   });
@@ -24,7 +37,7 @@ describe('validation model', () => {
   });
 
   it('reads the order of nodes of the document that was sent', () => {
-    expect(nodeIdsOf({ nodes: [{ id: 'a' }, 'junk', { type: 'end' }, { id: 'b' }] })).toEqual(['a', undefined, undefined, 'b']);
+    expect(nodeIdsOf({ nodes: [{ id: 'a', type: 'activity' }, 'junk', { type: 'end' }, { id: 'b', type: 'end' }, { id: 'c' }] })).toEqual(['a', undefined, undefined, 'b', undefined]);
     expect(nodeIdsOf({})).toEqual([]);
   });
 
@@ -61,4 +74,10 @@ describe('validation model', () => {
     expect(summaryLine(2, 1, 3)).toBe('2 problems · 1 warning · 3 pieces of advice');
     expect(summaryLine(1, 0, 1)).toBe('1 problem · 0 warnings · 1 piece of advice');
   });
+});
+
+it('keeps a duplicate out of the links to readable nodes', () => {
+  const ids = nodeIdsOf({ nodes: [{ id: 'a', type: 'activity' }, { id: 'a', type: 'end' }, { id: 'b', type: 'return' }] });
+  expect(ids).toEqual(['a', undefined, 'b']);
+  expect(resolveNodeId({ path: '/nodes/1', nodeId: 'a' }, ids)).toBeUndefined();
 });

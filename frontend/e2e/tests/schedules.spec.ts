@@ -14,6 +14,7 @@ import { endWorkflow, namespaceIdOf, ownNamespace, setQuota, recordRefusals, uni
 test.use({ viewport: { width: 1470, height: 900 } });
 
 interface ScheduleBody {
+  action: { hasInput: boolean };
   scheduleId: string;
   state: string;
   revision: number;
@@ -227,7 +228,7 @@ test('SCHEDULES a refusal of the platform is read in words: a name in use, a quo
   await expect(page.getByLabel('Cron expressions', { exact: true })).toHaveValue('0 9 * * 1-5');
   await expect(page.getByLabel('Time zone')).toHaveValue('Europe/Lisbon');
   const theirs = await api.call<ScheduleBody>('PUT', `${base}/${made.body.scheduleId}`, {
-    name: dup, spec: { cron: ['0 8 * * *'], timezone: 'Europe/Lisbon' }, action: { workflowId: workflow.id, input: {} }, expectedRevision: made.body.revision,
+    name: dup, spec: { cron: ['0 8 * * *'], timezone: 'Europe/Lisbon' }, action: { workflowId: workflow.id, input: { region: 'west' } }, expectedRevision: made.body.revision,
   }, 200);
   expect(theirs.body.revision).toBe(made.body.revision + 1);
   await typeInto(page, page.getByLabel('Cron expressions', { exact: true }), '0 10 * * 1-5');
@@ -252,6 +253,41 @@ test('SCHEDULES a refusal of the platform is read in words: a name in use, a quo
   // and the form, opened again, starts from that revision, not from the one the person had
   await activate(page, page.getByRole('link', { name: 'Edit', exact: true }));
   await expect(page.getByLabel('Cron expressions', { exact: true })).toHaveValue('0 8 * * *');
+
+  // Saving a time change keeps the other session's input without sending it to the browser.
+  const replace = page.getByRole('checkbox', { name: 'Replace saved input' });
+  const input = page.getByLabel('Input', { exact: true });
+  await expect(replace).not.toBeChecked();
+  await expect(input).toHaveCount(0);
+  const saveAndRead = async (expectedRevision: number, preserve: boolean) => {
+    const sent = page.waitForRequest((request) => request.method() === 'PUT' && request.url().endsWith(`/schedules/${scheduleId}`));
+    await activate(page, page.getByRole('button', { name: 'Save changes' }));
+    const request = (await sent).postDataJSON() as { expectedRevision: number; action: Record<string, unknown> };
+    expect(request.expectedRevision).toBe(expectedRevision);
+    if (preserve) {
+      expect(request.action.keepInput).toBe(true);
+      expect(request.action).not.toHaveProperty('input');
+    } else {
+      expect(request.action.input).toEqual({});
+      expect(request.action).not.toHaveProperty('keepInput');
+    }
+    await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${dup}`) })).toBeVisible();
+    const { body } = await api.call<ScheduleBody>('GET', `${base}/${scheduleId}`, undefined, 200);
+    expect(body.action.hasInput).toBe(true);
+    expect(body.action).not.toHaveProperty('inputDigest');
+    expect(body.action).not.toHaveProperty('input');
+    return body;
+  };
+  await typeInto(page, page.getByLabel('Cron expressions', { exact: true }), '0 10 * * *');
+  const retained = await saveAndRead(theirs.body.revision, true);
+  expect(retained.revision).toBe(theirs.body.revision + 1);
+
+  // An explicit replacement with the empty object restores the original empty input.
+  await activate(page, page.getByRole('link', { name: 'Edit', exact: true }));
+  await activate(page, replace, 'Space');
+  await typeInto(page, input, '{}');
+  const cleared = await saveAndRead(retained.revision, false);
+  expect(cleared.revision).toBe(retained.revision + 1);
 
   expect(withoutRefusals(problems, refusals, [409, 429])).toEqual([]);
 });

@@ -160,8 +160,8 @@ pub fn spawn_pool_metrics(pool: PgPool, interval: Duration) -> tokio::task::Join
 /// in a task of its own, which finishes whatever the caller does; if the caller is gone, the
 /// transaction it returns is dropped there and rolled back as it should be.
 ///
-/// Remove this when `sqlx` begins cancel-safely (`tests/fault/events-webhooks-messaging/
-/// cancellation.rs` has a test that will say so).
+/// SQLx 0.9.1 records the depth before waiting for the reply. The cancellation suite checks
+/// the driver independently while stores keep the boundary in architecture decision 0014.
 pub trait BeginSafely {
     /// # Errors
     /// The connection could not be taken or the transaction not begun.

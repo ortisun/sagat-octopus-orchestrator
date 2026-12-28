@@ -1,14 +1,20 @@
+import { InspectorProblems } from './FieldProblems';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { FocusEvent } from 'react';
 import { isApiError } from '../../api/errors';
 import type { Workflow, WorkflowVersion } from '../../api/types';
+import { useIceberg } from './useIceberg';
 import { useApp, useCan } from '../../app/context';
-import { EditError, connect, removeNode, renameNode, setEntrypoint } from '../../model/edit';
+import { EditError, connect, redirectLinks, removeNode, renameNode, setEntrypoint } from '../../model/edit';
+import { moveOrigin, withOrigin } from '../../model/scriptOrigin';
 import { advise } from '../../model/advice';
+import { bodiesOf, bodyOf, bodyOwners, createBody, editGraph, graphOf } from '../../model/bodies';
+import { inBody, nodeIdsOf } from './validationModel';
+import { Modal } from './Modal';
 import { canonical } from '../../model/ir';
 import type { IrDocument } from '../../model/ir';
-import { kindOf } from '../../model/registry';
+import { kindOf, paletteKinds } from '../../model/registry';
 import type { Direction, Point } from '../../model/layout';
 import { Banner } from '../../ui/Banner';
 import { useAnnounce } from '../../ui/Announcer';
@@ -67,10 +73,21 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   const canWrite = useCan('definition:write');
   const canPublish = useCan('definition:publish');
 
+  const iceberg = useIceberg();
+
   const [opened] = useState(() => openDraft(workflow.ir));
-  const [extras, setExtras] = useState<readonly unknown[]>(opened.extras);
-  const { store, doc, selectedId, canUndo, canRedo } = useEditorStore(opened.doc);
-  const wire = useMemo(() => toWire(doc, extras), [doc, extras]);
+  const [extras, setExtras] = useState(opened.extras);
+  const { store, doc: root, canUndo, canRedo } = useEditorStore(opened.doc);
+  const [requested, setRequested] = useState<string>();
+  const [confirmBody, setConfirmBody] = useState<string>();
+  const confirmed = useRef(new Set<string>());
+  const activeBody = requested && bodyOf(root, requested) ? requested : undefined;
+  const kinds = useMemo(() => paletteKinds(activeBody === undefined ? 'root' : 'body', iceberg), [iceberg, activeBody]);
+  const doc = useMemo(() => graphOf(root, activeBody) ?? root, [root, activeBody]);
+  const currentGraph = useCallback(() => graphOf(store.doc(), activeBody) ?? doc, [activeBody, doc, store]);
+  const candidate = store.getSnapshot().selectedId;
+  const selectedId = candidate && doc.nodes.some(n => n.id === candidate) ? candidate : undefined;
+  const wire = useMemo(() => toWire(root, extras), [root, extras]);
   const wireKey = useMemo(() => canonical(wire), [wire]);
   const [draft] = useState(() => new DraftSession({ ep, id: workflow.id, revision: workflow.draftRevision, wire: toWire(opened.doc, opened.extras) }));
   const save = useSyncExternalStore(draft.subscribe, draft.getSnapshot);
@@ -79,7 +96,12 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   }, [draft, wire, wireKey]);
 
   // ------------------------------------------------------------------ what the checks say
-  const validation = useValidation(ep, workflow.id, wire, wireKey, timings.validateMs, canWrite);
+  const report = useValidation(ep, workflow.id, wire, wireKey, timings.validateMs, canWrite);
+  const viewReport = useMemo(() => {
+    const body = activeBody && bodyOf(root, activeBody);
+    return body && report.view ? inBody(report.view, activeBody, nodeIdsOf(body)) : report.view;
+  }, [root, activeBody, report.view]);
+  const validation = { ...report, view: viewReport };
   const deferred = useDeferredValue(doc);
   const advice = useMemo(() => advise(deferred), [deferred]);
   const problemCounts = useMemo(() => countsByNode(validation.view?.problems ?? []), [validation.view]);
@@ -91,16 +113,25 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   // ------------------------------------------------------------------ view preferences
   const [view, setView] = useState<ViewMode>(readView);
   const [direction, setDirection] = useState<Direction>(readDirection);
-  const [manual, setManual] = useState<Positions>(() => readPositions(workflow.id));
+  const [byGraph, setByGraph] = useState(() => new Map<string, Positions>([['', readPositions(workflow.id)]]));
+  const manual = useMemo(() => byGraph.get(activeBody ?? '') ?? new Map<string, Point>(), [byGraph, activeBody]);
+  const setManual = useCallback((update: Positions | ((old: Positions) => Positions)) => {
+    setByGraph(previous => {
+      const key = activeBody ?? '';
+      const value = typeof update === 'function' ? update(previous.get(key) ?? new Map<string, Point>()) : update;
+      return new Map(previous).set(key, value);
+    });
+  }, [activeBody]);
   const [showAnyway, setShowAnyway] = useState(false);
   const [fitSignal, setFitSignal] = useState(0);
   const mode = canvasMode(doc.nodes.length);
   const showList = view === 'list' || (mode === 'list' && !showAnyway);
   useEffect(() => {
+    if (activeBody) return;
     const live = new Set(['', ...doc.nodes.map((n) => n.id)]);
     const kept: Positions = new Map([...manual].filter(([id]) => live.has(id) || id.startsWith('@trigger:')));
     writePositions(workflow.id, kept);
-  }, [manual, doc.nodes, workflow.id]);
+  }, [manual, doc.nodes, workflow.id, activeBody]);
 
   // ------------------------------------------------------------------ small state
   const [notice, setNotice] = useState<Notice>({ text: '', n: 0 });
@@ -129,6 +160,29 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
   const tableHeading = useRef<HTMLHeadingElement>(null);
 
+  const switchGraph = useCallback((name?: string) => {
+    setRequested(name);
+    store.select(undefined);
+    setConnectFrom(undefined);
+    setFocusId(undefined);
+    setFitSignal(n => n + 1);
+    setShowAnyway(false);
+  }, [store, setConnectFrom, setFocusId, setFitSignal, setShowAnyway]);
+  const openBody = (name: string) => {
+    if (canWrite && !confirmed.current.has(name) && bodyOwners(store.doc(), name) > 1) setConfirmBody(name);
+    else switchGraph(name);
+  };
+  const bodyNames = Object.keys(bodiesOf(root)).filter(name => bodyOf(root, name));
+  const bodyNavigation = {
+    names: bodyNames,
+    open: openBody,
+    create: (name: string) => {
+      if (!canWrite) return;
+      if (!store.edit(d => createBody(d, name))) return say('This name or body cannot be used. Check the original document.');
+      openBody(name);
+    },
+  };
+
   const nodeExists = useCallback((id: string) => doc.nodes.some((n) => n.id === id), [doc.nodes]);
   // The card that Tab reaches: the last one visited if it is still there, else the selected one, else where the run starts.
   const rovingId = (() => {
@@ -152,7 +206,19 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
     (change: (d: IrDocument) => IrDocument, options?: { key?: string; select?: string | null }): string | undefined => {
       if (!canWrite) return 'You can read this workflow but not change it.';
       try {
-        store.edit(change, options);
+        store.edit(whole => editGraph(whole, activeBody, before => {
+          const next = change(before);
+          let kept: Map<string, IrDocument['nodes'][number]> | undefined;
+          for (const node of before.nodes) {
+            if (kinds.includes(kindOf(node.type)!)) continue;
+            kept ??= new Map(next.nodes.map(n => [n.id, n]));
+            const updated = kept.get(node.id);
+            if (updated && updated !== node && canonical(updated) !== canonical(node)) {
+              throw new EditError('RESERVED_FIELD', 'This edit would change the read-only node ' + node.id + '.');
+            }
+          }
+          return next;
+        }), options?.key ? { ...options, key: (activeBody ?? '') + '/' + options.key } : options);
         return undefined;
       } catch (error) {
         if (error instanceof EditError) {
@@ -162,30 +228,32 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
         throw error;
       }
     },
-    [canWrite, store, say],
+    [canWrite, store, say, kinds, activeBody],
   );
 
   const change = useCallback((fn: (d: IrDocument) => IrDocument, key: string) => void apply(fn, { key }), [apply]);
 
   const placeAt = useCallback((id: string, at: Point | undefined) => {
     if (at) setManual((previous) => new Map(previous).set(id, at));
-  }, []);
+  }, [setManual]);
 
   const addNodeOfKind = useCallback(
     (type: string, at?: Point) => {
-      const inserted = insertNode(store.doc(), type, at ? undefined : selectedId);
+      if (!kinds.some(kind => kind.type === type)) return;
+      const after = !at && selectedNode && kinds.includes(kindOf(selectedNode.type)!) ? selectedNode.id : undefined;
+      const inserted = insertNode(currentGraph(), type, after);
       const reason = apply(() => inserted.doc, { select: inserted.id });
       if (reason !== undefined) return;
       const place = at ?? (selectedId === undefined && !showList ? canvasApi.current?.viewportCenter() : undefined);
       placeAt(inserted.id, place);
       say(inserted.note);
     },
-    [apply, placeAt, say, selectedId, showList, store],
+    [apply, kinds, placeAt, say, selectedId, selectedNode, showList, currentGraph],
   );
 
   const deleteNode = useCallback(
     (id: string) => {
-      const label = kindOf(store.doc().nodes.find((n) => n.id === id)?.type ?? '')?.label ?? 'node';
+      const label = kindOf(currentGraph().nodes.find((n) => n.id === id)?.type ?? '')?.label ?? 'node';
       let cleared = 0;
       let reading = 0;
       const reason = apply(
@@ -193,7 +261,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
           const removed = removeNode(d, id);
           cleared = removed.cleared.length;
           reading = removed.dangling.length;
-          return removed.doc;
+          return withOrigin(removed.doc, activeBody, id, undefined);
         },
         { select: null },
       );
@@ -203,12 +271,12 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
         if (showList) tableHeading.current?.focus();
       }
     },
-    [apply, say, showList, store],
+    [apply, say, showList, currentGraph, activeBody],
   );
 
   const renameTo = useCallback(
     (from: string, to: string): string | undefined => {
-      const reason = apply((d) => renameNode(d, from, to), { select: to });
+      const reason = apply((d) => moveOrigin(renameNode(d, from, to), activeBody, from, to), { select: to });
       if (reason === undefined) {
         setManual((previous) => {
           const at = previous.get(from);
@@ -221,19 +289,19 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
       }
       return reason;
     },
-    [apply, say],
+    [apply, say, setManual, activeBody],
   );
 
   const connectNodes = useCallback(
     (from: string, field: string, to: string): string | undefined => {
       const reason = apply((d) => connect(d, from, field, to));
       if (reason === undefined) {
-        const label = kindOf(store.doc().nodes.find((n) => n.id === from)?.type ?? '')?.handles.find((h) => h.field === field)?.label ?? field;
+        const label = kindOf(currentGraph().nodes.find((n) => n.id === from)?.type ?? '')?.handles.find((h) => h.field === field)?.label ?? field;
         say(`Connected "${from}" to "${to}" (${label}).`);
       }
       return reason;
     },
-    [apply, say, store],
+    [apply, say, currentGraph],
   );
 
   const setFirst = useCallback(
@@ -251,7 +319,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
       store.select(id);
       setInspectorFocus((n) => n + 1);
     },
-    [store],
+    [store, setInspectorFocus],
   );
 
   // ------------------------------------------------------------------ saving
@@ -305,11 +373,13 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
     const snapshot = draft.getSnapshot();
     if (!snapshot.theirs) return;
     const taken = openDraft(snapshot.theirs.ir);
+    switchGraph();
+    confirmed.current.clear();
     store.reset(taken.doc);
     setExtras(taken.extras);
     draft.adopt(snapshot.theirs, toWire(taken.doc, taken.extras));
     announce(`Took the other draft, revision ${snapshot.theirs.draftRevision}. Your changes were discarded.`);
-  }, [announce, draft, store]);
+  }, [announce, draft, store, switchGraph]);
   const keepMine = useCallback(async () => {
     const snapshot = draft.getSnapshot();
     if (!snapshot.theirs) return;
@@ -335,7 +405,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
       }
     }
     throw last;
-  }, [ep, extras, queries, store, takeTheirs, workflow.name]);
+  }, [ep, extras, queries, store, takeTheirs, workflow.name, setCopied]);
 
   // ------------------------------------------------------------------ publishing
   const blockedReason = (() => {
@@ -348,7 +418,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
     setDockOpen(true);
     setDockTab('validation');
     setValidationFocus((n) => n + 1);
-  }, []);
+  }, [setDockOpen, setDockTab, setValidationFocus]);
   const onPublishClick = () => {
     if (blockedReason !== undefined) {
       announce(blockedReason);
@@ -366,16 +436,16 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
       void queries.invalidateQueries({ queryKey: ['workflow-versions'] });
       void queries.invalidateQueries({ queryKey: ['workflows'] });
     },
-    [announce, queries],
+    [announce, queries, setPublished, setPublishOpen, setActive],
   );
   const onPublishConflict = useCallback(
     (other: Workflow) => {
       draft.conflictWith(other);
       setPublishOpen(false);
     },
-    [draft],
+    [draft, setPublishOpen],
   );
-  const closePublish = useCallback(() => setPublishOpen(false), []);
+  const closePublish = useCallback(() => setPublishOpen(false), [setPublishOpen]);
   const currentKey = useCallback(() => canonical(toWire(store.doc(), extras)), [extras, store]);
 
   // ------------------------------------------------------------------ shortcuts
@@ -417,11 +487,11 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   const notes = useMemo((): NodeNote[] => {
     if (selectedId === undefined) return [];
     return [
-      ...(validation.view?.problems ?? []).filter((p) => p.nodeId === selectedId).map((p): NodeNote => ({ kind: 'problem', text: p.message })),
-      ...(validation.view?.warnings ?? []).filter((p) => p.nodeId === selectedId).map((p): NodeNote => ({ kind: 'warning', text: p.message })),
+      ...(viewReport?.problems ?? []).filter((p) => p.nodeId === selectedId).map((p): NodeNote => ({ kind: 'problem', text: p.message })),
+      ...(viewReport?.warnings ?? []).filter((p) => p.nodeId === selectedId).map((p): NodeNote => ({ kind: 'warning', text: p.message })),
       ...advice.filter((a) => a.nodeId === selectedId).map((a): NodeNote => ({ kind: 'advice', text: a.message })),
     ];
-  }, [advice, selectedId, validation.view]);
+  }, [advice, selectedId, viewReport]);
 
   // ------------------------------------------------------------------ view handlers
   const chooseView = (next: ViewMode) => {
@@ -443,12 +513,12 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   const onReady = useCallback((api: CanvasApi | null) => {
     canvasApi.current = api;
   }, []);
-  const onMoved = useCallback((id: string, at: Point) => setManual((previous) => new Map(previous).set(id, at)), []);
+  const onMoved = useCallback((id: string, at: Point) => setManual((previous) => new Map(previous).set(id, at)), [setManual]);
   const onSelectCard = useCallback((id: string | undefined) => store.select(id), [store]);
   const onOpenTriggers = useCallback(() => {
     store.select(undefined);
     setInspectorFocus((n) => n + 1);
-  }, [store]);
+  }, [store, setInspectorFocus]);
   const onStartAt = useCallback((to: string) => setFirst(to), [setFirst]);
   const onConnectCards = useCallback((from: string, field: string, to: string) => void connectNodes(from, field, to), [connectNodes]);
   const onDropKind = useCallback((type: string, at: Point | undefined) => addNodeOfKind(type, at), [addNodeOfKind]);
@@ -466,6 +536,8 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
     return { text: `Saved · revision ${save.revision}`, shape: '✓', state: 'saved' };
   })();
 
+  const returns = activeBody ? doc.nodes.filter(n => n.type === 'return').length : 0;
+  const triggeredBody = root.triggers !== undefined && root.nodes.some(n => ['forEach', 'while', 'repeatUntil'].includes(n.type));
   const addWhere =
     selectedId !== undefined
       ? `The new node goes after "${selectedId}", in its first free way out.`
@@ -476,7 +548,16 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   return (
     <div className="wf-editor" onBlur={onBlur} data-testid="editor">
       <div className="wf-head">
-        <h1>{doc.metadata.name || workflow.name}</h1>
+        <h1>{root.metadata.name || workflow.name}</h1>
+        {activeBody && <nav aria-label="Workflow path">
+          <Button onClick={() => switchGraph()}>Back to workflow</Button> › Body <strong>{activeBody}</strong>
+        </nav>}
+        {bodyNames.length > 0 && <label>Bodies{' '}
+          <select value={activeBody ?? ''} onChange={event => event.target.value ? openBody(event.target.value) : switchGraph()}>
+            <option value="">Workflow</option>
+            {bodyNames.map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>}
         {active !== undefined ? (
           <span className="badge" data-tone="ok">
             <span aria-hidden="true">✓</span>
@@ -490,6 +571,8 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
       </div>
 
       {readOnly ? <Banner tone="info">You can read this workflow but not change it: editing needs the definition:write permission.</Banner> : null}
+      {triggeredBody && <Banner tone="warn">Remove triggers in workflow settings before publishing a collection or loop.</Banner>}
+      {activeBody && returns !== 1 && <Banner tone="warn">Body {activeBody} needs exactly one Return. Found {returns}.</Banner>}
       {opened.unreadable.length > 0 ? (
         <Banner tone="warn">
           {opened.unreadable.length} {opened.unreadable.length === 1 ? 'entry' : 'entries'} of &quot;nodes&quot; in this draft cannot be read by the Studio (
@@ -578,7 +661,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
       </div>
 
       <div className="wf-body">
-        {!showList && canWrite ? <Palette onPick={(type) => addNodeOfKind(type)} /> : null}
+        {!showList && canWrite ? <Palette kinds={kinds} onPick={(type) => addNodeOfKind(type)} /> : null}
         <div className="wf-main">
           {showList ? (
             <section aria-labelledby="wf-nodes-heading">
@@ -599,6 +682,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
                 </Banner>
               ) : null}
               <NodesTable
+                available={kinds}
                 doc={doc}
                 selectedId={selectedId}
                 problems={problemCounts}
@@ -618,6 +702,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
               ) : null}
               {doc.nodes.length === 0 ? <p className="wf-empty-hint">This workflow is empty. Use Add node (Alt+N), or drag a kind from the palette onto the canvas.</p> : null}
               <WorkflowCanvas
+                available={kinds}
                 doc={doc}
                 mode={mode === 'full' ? 'full' : 'simplified'}
                 direction={direction}
@@ -645,18 +730,27 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
 
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the inspector scrolls, and for a reader who cannot edit it has nothing else to focus (WCAG 2.1.1) */}
         <aside className="wf-inspector" aria-label="Inspector" tabIndex={0}>
-          {selectedNode ? (
-            <NodeInspector
-              ref={inspectorHeading}
-              doc={doc}
-              node={selectedNode}
-              disabled={!canWrite}
-              notes={notes}
-              actions={{ change, rename: renameTo, setFirst, remove: deleteNode }}
-            />
-          ) : (
-            <WorkflowSettings ref={inspectorHeading} doc={doc} disabled={!canWrite} change={change} />
-          )}
+          <InspectorProblems problems={report.current ? viewReport?.problems : undefined} selected={selectedId}>
+            {selectedNode ? (
+              <NodeInspector
+                ref={inspectorHeading}
+                doc={doc}
+                node={selectedNode}
+                disabled={!canWrite}
+                notes={notes}
+                available={kinds.includes(kindOf(selectedNode.type)!)}
+                actions={{ body: activeBody, bodies: bodyNavigation, change, rename: renameTo, setFirst, remove: deleteNode, replaceLegacy: type => {
+                  const added = insertNode(currentGraph(), type);
+                  apply(() => redirectLinks(added.doc, selectedNode.id, added.id), { select: added.id });
+                } }}
+              />
+            ) : (
+              activeBody ? <section><h2 ref={inspectorHeading}>Body {activeBody}</h2>
+                <p>Select a node to edit it. A body finishes with one Return.</p>
+                {viewReport?.problems.filter(p => p.path === '/bodies/' + activeBody).map((p, index) => <Banner key={index} tone="warn">{p.message}</Banner>)}
+              </section> : <WorkflowSettings ref={inspectorHeading} doc={doc} disabled={!canWrite} change={change} />
+            )}
+          </InspectorProblems>
         </aside>
       </div>
 
@@ -707,7 +801,17 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
         ) : null}
       </section>
 
-      <AddNodeDialog open={addOpen} where={addWhere} onClose={() => setAddOpen(false)} onPick={(type) => addNodeOfKind(type)} />
+      <Modal open={confirmBody !== undefined} title="Shared body" onClose={() => setConfirmBody(undefined)}>
+        <p>Changes to {confirmBody} affect {confirmBody && bodyOwners(root, confirmBody)} owners in this workflow.</p>
+        <Button onClick={() => setConfirmBody(undefined)}>Cancel</Button>
+        <Button onClick={() => {
+          if (!confirmBody) return;
+          confirmed.current.add(confirmBody);
+          switchGraph(confirmBody);
+          setConfirmBody(undefined);
+        }}>Edit shared body</Button>
+      </Modal>
+      <AddNodeDialog kinds={kinds} open={addOpen} where={addWhere} onClose={() => setAddOpen(false)} onPick={(type) => addNodeOfKind(type)} />
       <KeyboardHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
       <ConnectDialog
         open={connectFrom !== undefined}

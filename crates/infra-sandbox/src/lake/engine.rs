@@ -18,11 +18,11 @@ use bollard::models::{
     ContainerCreateBody, ContainerSummary, ContainerSummaryStateEnum, ExecConfig,
     VolumeCreateRequest,
 };
-use bollard::query_parameters::CreateImageOptionsBuilder;
 use bollard::query_parameters::{
     AttachContainerOptionsBuilder, CreateContainerOptionsBuilder, KillContainerOptions,
     ListContainersOptionsBuilder, RemoveContainerOptionsBuilder, RemoveVolumeOptions,
 };
+use bollard::query_parameters::{CreateImageOptionsBuilder, InspectImageOptions};
 use futures_util::{Stream, StreamExt as _};
 
 use super::{
@@ -239,7 +239,7 @@ impl LakeEngine {
             }
         };
         match within(self.docker.start_container(&name, None)).await {
-            Some(Ok(())) => {}
+            Some(Ok(_)) => {}
             Some(Err(error)) => {
                 failed_at("start")(error);
                 self.remove_disarming(&name, guard).await;
@@ -312,7 +312,7 @@ impl LakeEngine {
         self.create(&name, body).await?;
         let guard = early.unwrap_or_else(|| Removal::new(self.docker.clone(), name.clone()));
         match within(self.docker.start_container(&name, None)).await {
-            Some(Ok(())) => {}
+            Some(Ok(_)) => {}
             Some(Err(error)) => {
                 failed_at("start")(error);
                 self.remove_disarming(&name, guard).await;
@@ -364,7 +364,11 @@ impl LakeEngine {
     /// The image is not on the engine and could not be pulled.
     pub async fn ensure_image(&self, reference: &str) -> Result<(), EngineError> {
         if matches!(
-            within(self.docker.inspect_image(reference)).await,
+            within(
+                self.docker
+                    .inspect_image(reference, None::<InspectImageOptions>)
+            )
+            .await,
             Some(Ok(_))
         ) {
             return Ok(());

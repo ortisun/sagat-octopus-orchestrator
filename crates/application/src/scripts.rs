@@ -198,6 +198,8 @@ pub struct ArtifactSummary {
 /// A trial of a draft in the sandbox, without publishing it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TestRunRecord {
+    /// Absent for trials queued before draft revision tracking.
+    pub draft_revision: Option<u64>,
     pub id: TestRunId,
     pub script_id: ScriptId,
     pub tenant_id: TenantId,
@@ -228,6 +230,8 @@ pub struct TestRunRecord {
 /// rest, one at a time, so a page is always small.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TestRunSummary {
+    /// Absent for trials queued before draft revision tracking.
+    pub draft_revision: Option<u64>,
     pub id: TestRunId,
     pub script_id: ScriptId,
     pub language: Language,
@@ -1175,8 +1179,29 @@ where
         id: ScriptId,
         ctx: &RequestContext,
     ) -> Result<Published, AppError> {
+        self.publish_at_revision(principal, namespace, id, None, ctx)
+            .await
+    }
+
+    /// Admit a publish request only for the draft the author reviewed.
+    ///
+    /// # Errors
+    /// As for [`Self::publish`], plus a revision conflict if the draft changed.
+    pub async fn publish_at_revision(
+        &self,
+        principal: &Principal,
+        namespace: NamespaceId,
+        id: ScriptId,
+        expected_revision: Option<u64>,
+        ctx: &RequestContext,
+    ) -> Result<Published, AppError> {
         principal.authorize(Permission::ScriptPublish)?;
         let script = self.load(principal, namespace, id, ctx).await?;
+        if expected_revision.is_some_and(|expected| expected != script.revision) {
+            return Err(AppError::RevisionConflict {
+                current: script.revision,
+            });
+        }
         let now = self.clock.now();
         let version = NewVersion {
             draft_revision: script.revision,
@@ -1275,15 +1300,38 @@ where
         input: Vec<u8>,
         ctx: &RequestContext,
     ) -> Result<TestRunRecord, AppError> {
+        self.test_at_revision(principal, namespace, id, input, None, ctx)
+            .await
+    }
+
+    /// Admit a test request only for the draft the author reviewed.
+    ///
+    /// # Errors
+    /// As for [`Self::test`], plus a revision conflict if the draft changed.
+    pub async fn test_at_revision(
+        &self,
+        principal: &Principal,
+        namespace: NamespaceId,
+        id: ScriptId,
+        input: Vec<u8>,
+        expected_revision: Option<u64>,
+        ctx: &RequestContext,
+    ) -> Result<TestRunRecord, AppError> {
         principal.authorize(Permission::ScriptWrite)?;
         if input.len() > MAX_INPUT_BYTES {
             return Err(AppError::PayloadTooLarge("a test input is at most 240 KiB"));
         }
         let script = self.load(principal, namespace, id, ctx).await?;
+        if expected_revision.is_some_and(|expected| expected != script.revision) {
+            return Err(AppError::RevisionConflict {
+                current: script.revision,
+            });
+        }
         let mut draft = script.draft.clone();
         // What the platform allows now, not what it allowed when the draft was written.
         draft.policy = draft.policy.within(&self.ceiling);
         let run = TestRunRecord {
+            draft_revision: Some(script.revision),
             id: TestRunId::generate(),
             script_id: id,
             tenant_id: principal.tenant_id(),

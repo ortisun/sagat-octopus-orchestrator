@@ -271,8 +271,22 @@ pub(crate) fn issues(document: &Value, mode: Mode) -> Vec<IrIssue> {
     let mut found = Vec::new();
     for error in validator.iter_errors(document).take(MAX_ISSUES) {
         let path = error.instance_path().to_string();
-        let failed_one_of = format!("{:?}", error.kind()).starts_with("OneOf");
-        if failed_one_of
+        // Only this array's contains constraint checks the number of returns.
+        if matches!(
+            error.kind().keyword(),
+            "contains" | "minContains" | "maxContains"
+        ) && let Some(body) = path.strip_suffix("/nodes")
+            && body
+                .strip_prefix("/bodies/")
+                .is_some_and(|name| !name.contains('/'))
+        {
+            found.push(IrIssue {
+                path: body.to_owned(),
+                message: "a body needs exactly one return".into(),
+            });
+            continue;
+        }
+        if error.kind().keyword() == "oneOf"
             && let Some(expected) = node_types(&path, mode)
             && let Some(node) = document.pointer(&path)
         {

@@ -24,7 +24,7 @@ uuid.workspace = true
 # No network or file resolution: a `$ref` to anything outside the document is an error, never a request. The scripts'
 # schemas (feature 005) and the classification carriers use it; the run-input validator does not (D043-074): there it is
 # the oracle of a test only.
-jsonschema = { version = "0.58", default-features = false }
+jsonschema = { version = "0.66", default-features = false }
 # The run-input validator's patterns: parsed against an allowlist, compiled with every runtime engine bounded (design 043).
 regex-automata = "0.4"
 regex-syntax = "0.8"

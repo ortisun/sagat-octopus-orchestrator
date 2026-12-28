@@ -2,6 +2,17 @@
 
 ## 0.3.0 — in development
 
+All six clients can keep the saved input when changing a schedule. The choice is
+explicit and requires a server that accepts `action.keepInput`. An older server can
+refuse it. Never retry with an empty object unless you intend to clear the input.
+Existing update calls continue to replace the input.
+
+For code that serializes schedule writes outside the client, Go decodes action
+input numbers as `json.Number` to preserve their precision. C# refuses to encode
+the special marker through `System.Text.Json` outside the update method.
+Python callers that read `ScheduleAction.input` should narrow it to a mapping
+before using dictionary methods. See the [language examples](README.md#editing-a-schedule-without-reading-its-input).
+
 Adds the native Tokio Rust SDK under `sdks/rust`: typed REST client, worker host, scoped
 secrets/blobs, compensation/reconciliation, trace/metric hooks and declarative builders using
 the canonical IR. Rust joins the common conformance matrix and local `.crate`/consumer checks.

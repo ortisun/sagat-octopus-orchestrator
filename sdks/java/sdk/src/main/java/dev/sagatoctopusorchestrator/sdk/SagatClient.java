@@ -481,6 +481,18 @@ public final class SagatClient implements AutoCloseable {
         if (opts.stepId() != null) {
             body.put("stepId", opts.stepId());
         }
+        if (opts.instancePath() != null) {
+            switch (action) {
+                case RETRY_STEP, RETRY_COMPENSATION, SKIP_COMPENSATION, RESOLVE_STEP -> {
+                    var path = body.putArray("instancePath");
+                    for (ApprovalScope segment : opts.instancePath()) {
+                        path.addObject().put("scopeNodeId", segment.scopeNodeId())
+                                .put("iterationIndex", segment.iterationIndex());
+                    }
+                }
+                default -> throw SagatException.invalid("invalid step instance path");
+            }
+        }
         if (opts.outcome() != null) {
             body.put("outcome", opts.outcome().name());
         }

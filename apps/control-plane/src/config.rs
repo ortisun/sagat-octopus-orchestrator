@@ -434,6 +434,7 @@ fn read_tenant_issuers(
 /// Extra settings for `serve`.
 #[derive(Debug, Clone)]
 pub struct ServeConfig {
+    pub wake: crate::wake::Settings,
     /// Opt in after every outbound process has been upgraded or stopped.
     pub redis_callbacks: bool,
     /// Whether the schedule routes exist (`SAGAT_SCHEDULES_ENABLED`, on by default since 0.3.0,
@@ -660,6 +661,7 @@ impl ServeConfig {
             }
         }
         Ok(Self {
+            wake: crate::wake::Settings::read(get, environment)?,
             redis_callbacks: flag(get, "SAGAT_REDIS_CALLBACKS_ENABLED")?,
             schedules_enabled: flag_or(get, "SAGAT_SCHEDULES_ENABLED", true)?,
             batches_enabled: flag(get, "SAGAT_BATCHES_ENABLED")?,

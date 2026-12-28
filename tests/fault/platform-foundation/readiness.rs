@@ -87,6 +87,7 @@ async fn the_reason_a_probe_failed_is_logged_but_not_returned() {
         },
     };
     let serve_config = ServeConfig {
+        wake: Default::default(),
         redis_callbacks: false,
         schedules_enabled: false,
         batches_enabled: false,

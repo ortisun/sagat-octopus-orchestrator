@@ -386,8 +386,10 @@ fn operations_outside_the_approved_additions_and_event_extensions_are_byte_stabl
     // Owner decision OD-2026-11-15-3 (design 043, G043-045) adds to the text of six existing operations, startRun,
     // signalWithStart, updateWithStart, operateRun, resetRun and startDatabaseExecution, the paragraph on their 422
     // RUN_INPUT_INVALID; nothing else of them changed. The digest was recomputed from those reviewed text diffs, this once.
+    // OD-2026-12-15-1 adds an optional revision body and its errors to publishScriptVersion
+    // and a conflict response to createScriptTestRun. Both operations remain covered.
     assert_eq!(
-        digest, "6416c84cc04b82f82103e450ad0bb6837fe6de1d840c843ea2c1a94cf366cffa",
+        digest, "b5ef2d2e8036a88c393427d7d808933fe5395ab5e0f3e73365798acf631fdea3",
         "an existing operation outside feature 016 changed"
     );
 }

@@ -11,6 +11,8 @@
 //! ```
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use sagat_api_http::studio::StudioConfig;
@@ -23,6 +25,18 @@ use crate::support::worker::{HUMAN, NAMESPACE, RunningEngine, TENANT, engine_env
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+/// Drop every notification and count reservations in the pinned-version journey.
+#[derive(Default)]
+struct LostReservations(AtomicUsize);
+
+impl sagat_application::worker::wake::WakeSink for LostReservations {
+    fn ready(&self, key: &sagat_application::worker::wake::WakeKey, count: usize) {
+        if key.activity == "order.reserve" {
+            self.0.fetch_add(count, Ordering::SeqCst);
+        }
+    }
 }
 
 async fn run(program: &str, args: &[&str], dir: &Path, env: &[(&str, &str)]) -> Result<(), String> {
@@ -94,6 +108,8 @@ fn token(platform: &crate::support::worker::Platform, subject: &str, tenant: &st
 #[ignore = "needs Node, the frontend's dependencies and Playwright's Chromium: the studio job of CI runs it with --ignored"]
 async fn the_studio_journeys_pass_in_a_real_browser() {
     let dist = build_studio().await;
+    let cross_sdk = std::env::var("SAGAT_STUDIO_CROSS_SDK").as_deref() == Ok("1");
+    let dropped = Arc::new(LostReservations::default());
     // The TypeScript SDK the journeys' workers use (built by the conformance suite's own script).
     run(
         "bash",
@@ -110,6 +126,15 @@ async fn the_studio_journeys_pass_in_a_real_browser() {
     // The platform of the script suites: the API, the engine's database and a sandbox runner (real
     // containers), because US02 builds and tests a script from the browser.
     let options = Options {
+        worker: sagat_application::worker::WorkerSettings {
+            wake: cross_sdk,
+            ..Default::default()
+        },
+        wake_sink: if cross_sdk {
+            Some(dropped.clone())
+        } else {
+            None
+        },
         studio: Some(StudioConfig {
             dir: dist,
             oidc: None,
@@ -121,6 +146,10 @@ async fn the_studio_journeys_pass_in_a_real_browser() {
     // An explicit partial run for machines without a working container engine. Never substitute a
     // fake sandbox: US02 is excluded below, and the default/CI path still requires real containers.
     let without_sandbox = std::env::var("SAGAT_STUDIO_NO_SANDBOX").as_deref() == Ok("1");
+    assert!(
+        !(cross_sdk && without_sandbox),
+        "the two-SDK journey requires the sandbox"
+    );
     // The runner works in the background, the way the production one does (the suites step it).
     let (platform, pump) = if without_sandbox {
         eprintln!("PARTIAL STUDIO RUN: no sandbox runner; US02 is excluded, not proven");
@@ -128,14 +157,12 @@ async fn the_studio_journeys_pass_in_a_real_browser() {
     } else {
         let lab = lab_with(options).await;
         let runner = std::sync::Arc::clone(&lab.runner);
-        let pump = tokio::spawn(async move {
-            loop {
-                let _ = runner.build_once().await;
-                let _ = runner.test_once().await;
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
-        });
-        (lab.p, Some(pump))
+        // US02 runs published workflows as well as building and trying scripts.
+        let (stop, stopping) = tokio::sync::oneshot::channel::<()>();
+        let pump = tokio::spawn(runner.serve(async move {
+            let _ = stopping.await;
+        }));
+        (lab.p, Some((stop, pump)))
     };
     let platform = &platform;
     for (subject, role) in [
@@ -153,6 +180,7 @@ async fn the_studio_journeys_pass_in_a_real_browser() {
         &platform.api.idp,
         &[
             ("SAGAT_SECRETS_KEYS", ring.as_str()),
+            ("SAGAT_WAKE", if cross_sdk { "true" } else { "false" }),
             ("SAGAT_EVENT_POLL_MS", "50"),
             ("SAGAT_DELIVERY_POLL_MS", "50"),
             // Feature 018: the schedule pass (which fires schedules and runs backfills), the batch pass and the pass
@@ -217,12 +245,23 @@ async fn the_studio_journeys_pass_in_a_real_browser() {
     .await
     .expect("the journeys finish within 90 minutes")
     .expect("playwright ran");
-    if let Some(pump) = pump {
-        pump.abort();
+    if let Some((stop, pump)) = pump {
+        let _ = stop.send(());
+        tokio::time::timeout(Duration::from_secs(30), pump)
+            .await
+            .expect("the sandbox runner drains")
+            .expect("the sandbox runner stays healthy");
     }
     assert!(
         finished.status.success(),
         "the journeys failed ({}): see the Playwright output above and frontend/e2e/test-results",
         finished.status
     );
+    if cross_sdk {
+        assert_eq!(
+            dropped.0.load(Ordering::SeqCst),
+            2,
+            "one lost notification per order"
+        );
+    }
 }

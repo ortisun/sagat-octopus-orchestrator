@@ -107,6 +107,10 @@ impl JwksFetcher for HttpJwksFetcher {
 /// Installs `ring` as the process-wide rustls provider. Idempotent: if another provider was
 /// installed first, that one is kept.
 pub fn install_crypto_provider() {
+    #[expect(
+        deprecated,
+        reason = "Keep the ring provider selected for this transport"
+    )]
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 

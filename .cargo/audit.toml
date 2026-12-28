@@ -1,70 +1,21 @@
 # cargo-audit policy. Every ignore needs a written justification in
 # docs/specs/001-platform-foundation/research.md and must be revisited when it can be removed.
-#
-# Every entry below was checked again on 2026-12-12 (research.md, gap G710) and says the date by
-# which it is looked at again; an entry past its date is a task, not a permission.
 [advisories]
 ignore = [
-  # rsa 0.9 "Marvin Attack" (timing side channel in RSA *private-key* operations). This service only
-  # VERIFIES signatures with public keys (jsonwebtoken, feature `rust_crypto`, for RS256 tokens), and
-  # never signs or decrypts with RSA. See research.md, gap G16.
-  "RUSTSEC-2023-0071",
-
-  # crypto-bigint 0.5.5 (timing variability in operations meant to be constant-time), reached only
-  # through elliptic-curve 0.13.8, which p256 0.13 and p384 0.13 pull in for jsonwebtoken 11.1.0.
-  # The control plane only VERIFIES ES256 tokens, with public keys and public inputs; the one signing
-  # path is the development identity provider (apps/dev-idp) with a throwaway key. 2026-12-12:
-  # jsonwebtoken 12.0.0 (2026-11-13) takes p256 and p384 0.14 and ed25519-dalek 3, which removes this
-  # entry and the curve25519-dalek one below; it changes the API of token verification, so it is its
-  # own change with the identity suites, not a lock update. Look again by 2027-01-12 (research.md,
-  # gaps G703 and G710).
-  "RUSTSEC-2026-0387",
-
-  # curve25519-dalek 4.1.3: wrong results of scalar multiplication in the AVX-512 backend. In 4.0.0 to
-  # 4.1.3 that backend exists only in a build made with a nightly compiler on a CPU with avx512ifma and
-  # avx512vl; this workspace builds with the stable 1.100.0 toolchain (rust-toolchain.toml), so the
-  # serial or AVX2 backend runs and the advisory's own text says those are not affected. Reached through
-  # ed25519-dalek 2 (jsonwebtoken 11.1.0, where EdDSA tokens are refused, and nkeys for the NATS
-  # credentials). The fix, 5.1.0, needs ed25519-dalek 3: jsonwebtoken 12 and nkeys 0.6 (async-nats
-  # 0.53, pull request #272). Look again by 2027-01-12 (research.md, gap G710).
+  # async-nats 0.53 still requires nkeys 0.4, which uses ed25519-dalek 2 and curve25519-dalek
+  # 4.1.3. The affected AVX-512 backend requires nightly. The pinned stable toolchain does not
+  # enable it. Remove when the NATS credentials path can use nkeys 0.6 or later. Review by
+  # 2027-01-12 (research.md, Gap 710).
   "RUSTSEC-2026-0620",
 
-  # Feature 035 independent reader (research.md, gap G035-024 and decision D035-072, owner decision
-  # 2026-11-02): `iceberg` 0.10.1 and `iceberg-storage-opendal` 0.10.1 are dev-dependencies of
-  # `sagat-tests` ONLY (scripts/check-architecture.py fails if any other package depends on an
-  # `iceberg*` crate), so nothing below is linked into a binary that ships.
-  #
-  # quick-xml 0.39.4 comes from opendal 0.57.0 (S3 service); both fixes need quick-xml >= 0.41. The
-  # reader parses only the S3 responses of the disposable fixtures of infra/docker/compose.lake.yaml.
-  # paste 1.0.15 (unmaintained, informational) and parquet 58.4.1 (bloom filters written as plaintext
-  # when WRITING encrypted Parquet; the reader never writes) come from parquet under `iceberg`.
-  # 2026-12-12: iceberg 0.11.0 (2026-11-03) and opendal 0.60.0 exist; moving the reader to them is a
-  # change of the lake suites. Look again by 2027-01-12.
-  "RUSTSEC-2026-0194", # quadratic run time checking a start tag for duplicate attribute names
-  "RUSTSEC-2026-0195", # unbounded namespace-declaration allocation in `NsReader` (memory exhaustion)
-  "RUSTSEC-2024-0436", # paste is unmaintained
-  "RUSTSEC-2026-0595", # parquet bloom filters in plaintext when writing encrypted files
+  # The independent Iceberg reader in sagat-tests uses parquet 58.4.2, which still requires
+  # paste 1.0.15. This unmaintained macro is confined to test builds. Review by 2027-01-12
+  # (feature 035, Gap 035-024).
+  "RUSTSEC-2024-0436",
 
-  # astral-tokio-tar 0.6.4 (maintenance ended 2026-11-03), reached only through `testcontainers` 0.27.3,
-  # a dev-dependency of the test crates: `cargo tree -i astral-tokio-tar -e normal,build` prints nothing,
-  # so no binary that ships links it. 2026-12-12: testcontainers 0.28.0 (2026-08-06) is still the newest
-  # and still depends on it. Look again by 2027-01-12 (research.md, gaps G706 and G710).
-  "RUSTSEC-2026-0440",
-
-  # libsqlite3-sys 0.37.0 (bundled C SQLite, CVE-2026-119375), fixed in 0.39.0. It is in Cargo.lock only
-  # because sqlx-sqlite 0.9.0 is listed there; no feature of this workspace enables SQLite and nothing
-  # compiles or links it. 2026-12-12: sqlx 0.9.1 (2026-11-18) accepts libsqlite3-sys < 0.41; moving the
-  # database driver is its own change with the database suites. Look again by 2027-01-12 (research.md,
-  # gaps G707 and G710).
-  "RUSTSEC-2026-0459",
-
-  # Three "unmaintained" notices (informational; no vulnerability is named). chrono 0.4.45 is reached
-  # through croner (cron), object_store, rskafka (vendored), sagat-infra-ir and sagat-infra-connectors;
-  # chrono-tz 0.10.4 through sagat-infra-ir (time zones of schedules); humantime 2.4.0 through
-  # object_store (sagat-infra-blobstore). Each ships, and none has a drop-in successor: moving off chrono
-  # (to jiff or time) touches croner, object_store and the IR. Look again by 2027-01-12 (research.md,
-  # gaps G708 and G710).
-  "RUSTSEC-2026-0543", # chrono is unmaintained
-  "RUSTSEC-2026-0555", # chrono-tz is unmaintained
-  "RUSTSEC-2026-0542", # humantime is unmaintained
+  # The scheduler and connectors use chrono 0.4.46 and chrono-tz 0.10.4. Replacing these
+  # unmaintained crates also involves croner, object_store and rskafka. Review by 2027-01-12
+  # (research.md, Gaps 708 and 710).
+  "RUSTSEC-2026-0543",
+  "RUSTSEC-2026-0555",
 ]

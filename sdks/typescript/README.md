@@ -54,6 +54,13 @@ const created = await client.schedules.create(namespaceId, {
   policies: { overlap: 'SKIP' },
   action: { workflowId, input: { report: 'daily' } },
 });
+// Keep the input of this revision. Send input: {} instead to replace it with an empty object.
+await client.schedules.update(namespaceId, created.scheduleId, {
+  name: 'nightly-report',
+  spec: { cron: ['0 3 * * *'], timezone: 'Europe/Lisbon' },
+  policies: { overlap: 'SKIP' },
+  action: { workflowId, keepInput: true },
+}, created.revision);
 await client.schedules.pause(namespaceId, created.scheduleId, 'maintenance window');
 const action = await client.schedules.trigger(namespaceId, created.scheduleId); // action.outcome: 'STARTED', 'SKIPPED_OVERLAP', 'BUSINESS_ID_CONFLICT', ...
 

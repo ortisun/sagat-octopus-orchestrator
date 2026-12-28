@@ -1,3 +1,4 @@
+import { isApiError } from '../../api/errors';
 import type { ApiClient } from '../../api/client';
 import { path } from '../../api/client';
 import type { components } from '../../api/schema';
@@ -51,19 +52,31 @@ export function scriptsApi(client: ApiClient, namespaceId: string) {
     namespaceId,
     list: (query: { after?: string; limit?: number } = {}, signal?: AbortSignal) => client.get<ScriptPage>(all(), { query, signal }),
     create: (body: CreateScriptRequest, key?: string) => client.post<Script>(all(), { body, ...(key ? { key } : {}) }),
-    get: (id: string, signal?: AbortSignal) => client.get<Script>(one(id), { signal }),
+    // A rejected path must reach the same error handler as a failed request.
+    get: async (id: string, signal?: AbortSignal) => client.get<Script>(one(id), { signal }),
     update: (id: string, body: UpdateScriptRequest, key?: string) => client.patch<Script>(one(id), { body, ...(key ? { key } : {}) }),
     remove: (id: string, key?: string) => client.delete<undefined>(one(id), key ? { key } : {}),
 
     versions: (id: string, query: { before?: number; limit?: number } = {}, signal?: AbortSignal) =>
       client.get<{ items: ScriptVersionSummary[] }>(versions(id), { query, signal }),
     version: (id: string, number: number, signal?: AbortSignal) => client.get<ScriptVersion>(version(id, number), { signal }),
-    publish: (id: string, key?: string) => client.post<PublishedScriptVersion>(versions(id), key ? { key } : {}),
+    publish: (id: string, key?: string, expectedRevision?: number) =>
+      client.post<PublishedScriptVersion>(versions(id), {
+        ...(expectedRevision === undefined ? {} : { body: { expectedRevision } }),
+        ...(key ? { key } : {}),
+      }),
 
     testRuns: (id: string, query: { limit?: number } = {}, signal?: AbortSignal) => client.get<{ items: ScriptTestRunSummary[] }>(testRuns(id), { query, signal }),
-    startTestRun: (id: string, input: unknown, key?: string) => client.post<ScriptTestRun>(testRuns(id), { body: input === undefined ? {} : { input }, ...(key ? { key } : {}) }),
+    startTestRun: (id: string, input: unknown, key?: string, expectedRevision?: number) =>
+      client.post<ScriptTestRun>(testRuns(id), { body: { input, expectedRevision }, ...(key ? { key } : {}) }),
     testRun: (id: string, testRunId: string, signal?: AbortSignal) => client.get<ScriptTestRun>(testRun(id, testRunId), { signal }),
   };
 }
 
 export type ScriptsApi = ReturnType<typeof scriptsApi>;
+
+/** A lost response says nothing about whether the server committed the request. */
+export function submissionUnconfirmed(error: unknown): boolean {
+  return !isApiError(error) || error.status === 0 || error.status === 408 ||
+    error.status >= 500 || (error.status >= 200 && error.status < 300);
+}

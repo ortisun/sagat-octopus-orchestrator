@@ -145,6 +145,10 @@ async fn lock_membership_roles(
             .fetch_all(conn)
             .await
             .map_err(store_error)?;
+    parse_roles(roles)
+}
+
+fn parse_roles(roles: Vec<(String, String)>) -> Result<Vec<(String, Role)>, StoreError> {
     roles
         .into_iter()
         .map(|(subject, role)| {
@@ -248,15 +252,22 @@ impl RevealGrantStore for PgRunStore {
         }
         let mut tx = self.pool.begin_safely().await.map_err(store_error)?;
 
-        // The SECURITY DEFINER helpers supplied by feature 017 take authority read locks without
-        // granting the runtime role UPDATE on authority tables. The advisory lock then serialises
-        // this namespace's grant set, making the cap exact under concurrent administrators.
+        // Keep the lock order namespace, memberships by subject, grant set. Writing the
+        // grantee forces a concurrent role change on a stale snapshot to retry (D2500).
         let namespace_exists = lock_namespace(&mut tx, tenant, namespace).await?;
         if !namespace_exists {
             return Err(StoreError::MissingReference);
         }
 
-        let roles = lock_membership_roles(&mut tx, tenant, &[actor, subject]).await?;
+        let roles = parse_roles(sqlx::query_as(
+            "SELECT subject, role FROM public.sagat_write_grant_memberships($1, $2::text[], $3)",
+        )
+        .bind(tenant.as_uuid())
+        .bind([actor.as_str(), subject.as_str()].as_slice())
+        .bind(subject.as_str())
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(store_error)?)?;
         if !actor_can_manage(&roles, actor) {
             return Ok(GrantWrite::ActorForbidden);
         }

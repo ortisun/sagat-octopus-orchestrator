@@ -1,7 +1,6 @@
 //! A future cut off while it begins a transaction must not leave its connection in one: the next
-//! user of the connection would run inside it, take its locks and never commit. `sqlx` 0.9.0 does
-//! leave it (it sends `BEGIN` and only afterwards records the transaction, so the guard that rolls
-//! back on drop has nothing to roll back); the stores begin through `BeginSafely`.
+//! user of the connection would run inside it, take its locks and never commit. Exercise both
+//! the store's `BeginSafely` and the cancellation guard in `sqlx-postgres` since 0.9.1.
 
 use std::time::Duration;
 
@@ -9,7 +8,7 @@ use sagat_infra_postgres::BeginSafely;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
-use crate::support::fresh_db;
+use crate::support::{bounded, fresh_db};
 
 const ROUNDS: u64 = 3000;
 
@@ -68,15 +67,60 @@ async fn a_transaction_that_is_cut_off_while_it_begins_leaves_nothing_open_on_th
     );
 }
 
-/// The reason for `BeginSafely`. When this test fails, `sqlx` has been fixed: remove the helper
-/// (every `begin_safely` becomes `begin` again) and this test.
 #[tokio::test]
-async fn sqlx_itself_leaves_the_connection_in_a_transaction_when_a_begin_is_cut_off() {
+async fn sqlx_also_rolls_back_when_a_begin_is_cut_off() {
     let (_db, pool) = one_connection().await;
     let open = left_open(&pool, false).await;
-    assert!(
-        open > 0,
-        "none of {ROUNDS} cut-off begins left a transaction open: sqlx may have been fixed, and \
-         BeginSafely with it"
+    assert_eq!(
+        open, 0,
+        "{open} of {ROUNDS} SQLx begins leaked a transaction"
     );
+}
+
+#[tokio::test]
+async fn cancelling_after_postgres_begins_does_not_leak_a_transaction_to_the_next_borrower() {
+    let (db, pool) = one_connection().await;
+    bounded::within("cancel PostgreSQL BEGIN", Duration::from_secs(30), async {
+        let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&pool)
+            .await
+            .expect("pooled backend");
+        let mut blocker = db.pool.begin().await.expect("independent session");
+        sqlx::query("SELECT pg_advisory_xact_lock(704)")
+            .execute(&mut *blocker)
+            .await
+            .expect("hold the lock");
+
+        // One simple query keeps the reply pending after the server has executed BEGIN.
+        // Drop the future while the lock is held, before SQLx sees ReadyForQuery.
+        tokio::select! {
+            _ = pool.begin_with("BEGIN; SELECT pg_advisory_xact_lock(704)") => {
+                panic!("the blocked BEGIN completed before cancellation");
+            }
+            () = async {
+                while !sqlx::query_scalar::<_, bool>(
+                    "SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))"
+                )
+                .bind(pid)
+                .fetch_one(&mut *blocker)
+                .await
+                .expect("check the blocked backend") {}
+            } => {}
+        }
+        blocker.rollback().await.expect("release the lock");
+
+        let mut borrower = pool.acquire().await.expect("borrow again");
+        let (reused, first): (i32, String) =
+            sqlx::query_as("SELECT pg_backend_pid(), pg_current_xact_id()::text")
+                .fetch_one(&mut *borrower)
+                .await
+                .expect("first statement");
+        let second: String = sqlx::query_scalar("SELECT pg_current_xact_id()::text")
+            .fetch_one(&mut *borrower)
+            .await
+            .expect("second statement");
+        assert_eq!(reused, pid, "the test must exercise the same backend");
+        assert_ne!(first, second, "the borrower inherited an open transaction");
+    })
+    .await;
 }

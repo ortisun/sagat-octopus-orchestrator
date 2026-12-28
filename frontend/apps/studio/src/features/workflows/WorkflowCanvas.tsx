@@ -17,6 +17,7 @@ export interface CanvasApi {
 }
 
 export interface WorkflowCanvasProps {
+  available?: readonly { type: string }[] | undefined;
   doc: IrDocument;
   mode: 'full' | 'simplified';
   direction: Direction;
@@ -77,7 +78,7 @@ const CardView = memo(function CardView({ id, data }: NodeProps<CardNode>) {
           </span>
         ) : null}
       </div>
-      <div className="wf-kind-line">{data.typeLabel}</div>
+      <div className="wf-kind-line">{data.typeLabel}{data.readOnly ? ' · Read only' : ''}</div>
       {!data.simplified ? (
         <>
           {data.detail !== '' ? <div className="wf-detail">{data.detail}</div> : null}
@@ -119,6 +120,7 @@ const CardView = memo(function CardView({ id, data }: NodeProps<CardNode>) {
         <Handle
           key={h.id}
           type="source"
+          isConnectableStart={!data.readOnly}
           id={h.id}
           position={horizontal ? Position.Right : Position.Bottom}
           style={horizontal ? { top: handleOffset(i, count) } : { left: handleOffset(i, count) }}
@@ -157,8 +159,8 @@ function CanvasInner(props: WorkflowCanvasProps) {
   const wanted = useRef<string | undefined>(undefined);
 
   const model = useMemo(
-    () => builder.build(doc, { mode, direction, manual: props.manual, selectedId, focusId, problems: props.problems, advice: props.advice }),
-    [builder, doc, mode, direction, props.manual, selectedId, focusId, props.problems, props.advice],
+    () => builder.build(doc, { available: props.available, mode, direction, manual: props.manual, selectedId, focusId, problems: props.problems, advice: props.advice }),
+    [builder, props.available, doc, mode, direction, props.manual, selectedId, focusId, props.problems, props.advice],
   );
   const initialCard = useMemo(
     () => model.nodes.find((node) => isTriggerCard(node.id)) ?? model.nodes.find((node) => node.id === doc.entrypoint) ?? model.nodes[0],

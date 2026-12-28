@@ -321,9 +321,21 @@ engines; assert one run per tick, the 004 input document and key; pause and trig
   computed on read), recent actions (default 10, ≤ 100, with kind, times, outcome, reason, run), tracked
   open runs, buffered count and per-outcome counters. Actions are retained at least for the last 1,000
   or 30 days per schedule, within the hard ceiling.
+  List recent decisions newest first by `decidedAt`. Use PostgreSQL for the decision
+  time whether an action starts a run, waits or is skipped. Clock skew between
+  the service and the database must not reverse two successive decisions.
 - **Requirement 018-014 — Revisions, update, delete.** Updates create immutable revisions; an action uses the
   revision it was decided under; after an update the next time is the first after the update. Delete
   tombstones the schedule, records buffered actions `DROPPED_DELETED`, leaves runs untouched, frees the name.
+  On update, send either a complete `action.input` or `action.keepInput: true` to reuse the input
+  of `expectedRevision`. Reuse requires the same workflow, version selection and nominal time field.
+  Check the stored input against the target again. A schema mismatch on retained input reports
+  only `/action/input` and rule `other` to protect hidden fields. Creation still requires
+  an input object. Studio keeps the input by default and requires an explicit choice to replace it.
+  All six SDKs expose an explicit choice to keep the input on update. Existing callers keep
+  their replacement semantics. A missing, null or empty value never opts a caller into reuse.
+  Updates, pauses and resumes return the record written by that operation. A concurrent
+  writer cannot replace the revision, state or note in an earlier response.
 - **Requirement 018-015 — Schedule authority.** A schedule records `authorizedBy` (last creator, updater or
   resumer). Every action MUST check that subject's current `run:start` (and 017 database authority
   where needed); otherwise record `AUTHORITY_REVOKED`, pause with a system note and audit.
@@ -468,8 +480,9 @@ engines; assert one run per tick, the 004 input document and key; pause and trig
   from the authenticated context; foreign schedules, jobs, resets, runs and business ids are opaque
   `NOT_FOUND` with the probe audited.
 - **Requirement 018-042 — Disclosure.** Schedule input, batch payloads and retained Update arguments are charged
-  content; ordinary schedule, batch and reset reads return digests and sizes only; schedule input values
-  only through an audited read with feature-016 audiences. Business ids MUST NOT appear in metric
+  content; ordinary schedule, batch and reset reads say only whether there is one (`action.hasInput`,
+  `hasPayload`), never a digest of it, which would let a reader confirm a guessed value (feature 016's Requirement 016-030,
+  Gap 665); schedule input values only through an audited read with feature-016 audiences. Business ids MUST NOT appear in metric
   labels, span attributes, logs, audit reasons or outbox payloads. Payload-referencing columns
   (`schedule_revisions.input_digest`, `batch_jobs.payload_digest`, retained Update arguments) MUST be
   registered in 020's content-store registry (`docs/specs/020-visibility-analytics-archival/data-model.md`).

@@ -12,6 +12,213 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-27 — Croner
+
+> Pode atualizar o croner para a ultima versao. nao se limite aos agendamentos existentes
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-27-3 | Use the latest Croner release (5.1.2, published on 2026-12-23) for future calculations, including those of stored cron expressions. | owner | Decided | [Cron expressions on upgrade](../runbooks/schedules.md#cron-expressions-on-upgrade) |
+
+## 2026-12-27 — Rust compiler and libraries
+
+> faça o bump do projeto para a ultima versao do rust, e também as bibliotecas
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-27-2 | Update the project to the latest stable Rust compiler and refresh its Rust dependencies. | owner | Requested | [Toolchain](../../rust-toolchain.toml), [workspace](../../Cargo.toml) and [Rust SDK](../../sdks/rust/Cargo.toml) |
+
+## 2026-12-27 — Delivery program for 1.0
+
+The owner asked to organise the fifteen areas of the comparison into a delivery program
+for 1.0, beginning with reliability and durable execution.
+
+> faca isso
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-27-1 | Group the comparison into deliveries with dependencies and acceptance criteria for the existing 0.x roadmap. | owner | Planning requested | [Delivery program](../../tasks/plan.md) |
+
+The existing rules for approving specifications and cutting releases still apply.
+
+## 2026-12-25 — Expert review and budget enforcement
+
+> Pare de me perguntar e siga o que os experts acharem melhor
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-11 | Use expert judgement for the remaining review choices. Record the rationale and report the outcome without asking for a vote on each option. | owner | Decided | [Implementation priorities](roadmap.md#implementation-priorities) |
+| Owner decision 2026-12-25-12 | Alert by default. Allow explicit, scoped controls on new work when measured spending reaches a budget. Preserve accepted work, recovery and other tenants' reservations. Critical exceptions must expire and be audited. | delegate (Owner decision 2026-12-25-11) | Selected for the design | [Budget enforcement](roadmap.md#budget-enforcement) |
+
+This review instruction does not change the [approval rules](../architecture/principles.md#how-work-is-delivered)
+or authorise a deployment, expenditure or security exception.
+
+## 2026-12-25 — Cost management
+
+The owner chose option C.
+
+> Implementar gestão completa de custos, com orçamentos por tenant, workflow e worker pool, previsões, alertas, recomendações e políticas automáticas opcionais de otimização.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-10 | "C". Manage budgets for each tenant, workflow and worker pool. Forecast spending, alert on thresholds, recommend savings and allow operators to opt into automatic optimisation. Support configurable rates for self-hosted infrastructure. | owner | Scope approved | [Cost management](roadmap.md#cost-management) |
+
+## 2026-12-25 — Predictive scaling
+
+The owner chose option C.
+
+> Escalabilidade híbrida, reativa e preditiva, com identificação de padrões históricos, sazonalidade e antecipação de demanda, permitindo ativação automática opcional dentro dos limites configurados.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-9 | "C". Combine reactive scaling with optional forecasts of recurring and seasonal demand. Operators can enable automatic action within configured limits. | owner | Scope approved | [Predictive scaling](roadmap.md#predictive-scaling) |
+
+## 2026-12-25 — Scaling in Studio
+
+The owner chose option C.
+
+> Disponibilizar gerenciamento visual completo, dashboards em tempo real, criação de políticas, simulações, histórico de decisões, recomendações e intervenções manuais auditadas.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-8 | "C". Give authorised operators real-time dashboards, visual policy management, simulation, decision history, recommendations and audited manual controls in Studio. | owner | Scope approved | [Scaling in Studio](roadmap.md#scaling-in-studio) |
+
+## 2026-12-25 — Scaling metrics
+
+The owner chose option C.
+
+> Permitir métricas internas, externas e personalizadas publicadas pelos seis SDKs, com limites, permissões, validação e auditoria.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-7 | "C". Use internal and external metrics for scaling and let authorised publishers submit custom samples through all six SDKs. Enforce permissions, limits, validation and auditing. | owner | Scope approved | [Scaling metrics](roadmap.md#scaling-metrics) |
+
+## 2026-12-25 — Scaling policies in the SDKs
+
+The owner chose option C.
+
+> Permitir configuração programática, consulta, monitoramento, simulação e gerenciamento das políticas pelos seis SDKs, com permissões administrativas específicas e auditoria.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-6 | "C". All six SDKs must let authorised operators configure, query, monitor, simulate and manage scaling policies. Keep separate permissions and audit controls. This replaces the exclusion of policy access in Owner question 1708. | owner | Scope approved | [Scaling policies in the SDKs](roadmap.md#scaling-policies-in-the-sdks) |
+
+## 2026-12-25 — Adaptive worker scaling
+
+The owner chose option C.
+
+> Escalabilidade adaptativa, com ajuste dinâmico de concorrência em Rust, limites de CPU e memória, suporte a Kubernetes e funcionamento independente dele.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-5 | "C". Use Rust to adjust worker concurrency dynamically within CPU and memory limits. Support deployments with and without Kubernetes. | owner | Scope approved | [Adaptive worker scaling](roadmap.md#adaptive-worker-scaling) |
+
+## 2026-12-25 — Defaults for new installations
+
+The owner chose option C.
+
+> PostgreSQL sozinho por padrão, com recomendações automáticas de ativação de NATS ou Redis baseadas em métricas de carga, mantendo a decisão com o operador.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-4 | "C". New installations default to PostgreSQL alone for the durable core. Sagat automatically recommends enabling NATS JetStream or Redis Streams based on measured load. Only the operator decides whether to enable a broker. | owner | Scope approved | [Defaults for new installations](roadmap.md#defaults-for-new-installations) |
+
+## 2026-12-25 — Core dependencies
+
+The owner chose option C.
+
+> PostgreSQL como única dependência obrigatória do núcleo, com NATS e Redis opcionais para aceleração e distribuição.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-3 | "C". PostgreSQL is the only required infrastructure service for the durable core in Embedded, Server and Automation. NATS JetStream and Redis Streams are optional for internal notifications. PostgreSQL remains authoritative. | owner | Scope approved | [Core dependencies](roadmap.md#core-dependencies) |
+
+## 2026-12-25 — Versioning and GitOps
+
+The owner chose option C.
+
+> Versionamento interno imutável com sincronização Git bidirecional opcional, branches, pull requests, comparação de versões e resolução de conflitos.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-2 | "C". Keep immutable published versions in Sagat. Offer optional two-way Git synchronisation with branches, pull requests, version comparisons and conflict resolution. PostgreSQL remains authoritative for execution state. | owner | Scope approved | [Versioning and GitOps](roadmap.md#versioning-and-gitops) |
+
+## 2026-12-25 — Code and Studio synchronisation
+
+The owner chose option C.
+
+> Sincronização bidirecional para estruturas compatíveis, preservando código procedural complexo em blocos próprios.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-25-1 | "C". Synchronise supported structures in both directions between source code and Studio. Preserve complex procedural code in dedicated blocks without losing its logic. | owner | Scope approved | [Code and Studio synchronisation](roadmap.md#code-and-studio-synchronisation) |
+
+## 2026-12-24 — Hybrid workflow authoring
+
+The owner chose option C.
+
+> Híbrido, combinando código, definições declarativas, editor visual e scripts inline no mesmo workflow.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-24-2 | "C". Support hybrid authoring in one workflow. Authors can combine workflow code in the six SDK languages, declarative definitions in JSON or YAML, visual editing in Studio and isolated inline scripts. | owner | Scope approved | [Hybrid authoring](roadmap.md#hybrid-authoring) |
+
+## 2026-12-24 — SDK integration with the Rust core
+
+The owner chose option C.
+
+> Núcleo Rust compartilhado via FFI no Embedded, gRPC no Sidecar e Server, com APIs idiomáticas em cada linguagem.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-24-1 | "C". Share the Rust core through a foreign function interface (FFI) for in-process Embedded execution. Use gRPC with the local sidecar and in Server mode. Give each language an idiomatic API. | owner | Scope approved | [SDK integration](roadmap.md#sdk-integration) |
+
+## 2026-12-23 — Embedded layouts
+
+The owner chose option C, “Suportar ambas as alternativas.”
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-23-8 | "C". Support both Embedded layouts. The in-process layout uses the application, SDK and PostgreSQL with no separate Sagat server. The other adds a local sidecar. | owner | Scope approved | [Embedded layouts](roadmap.md#embedded-layouts) |
+
+## 2026-12-23 — Execution modes
+
+The owner was asked whether to offer all three modes with a shared Rust core,
+durable execution model and SDK contracts, with isolation for third-party code.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-23-7 | "Sim aprovo". Offer Embedded execution in the application, Server orchestration with distributed workers and Automation for managed scripts, integrations and apps. Share the Rust core, durability rules and SDK contracts. Isolate third-party code. | owner | Scope approved | [Execution modes](roadmap.md#execution-modes) |
+
+## 2026-12-23 — Throughput and resource use
+
+The owner chose option C as an engineering target.
+
+> Buscar pelo menos 2× a vazão e 50% menos consumo de recursos por operação equivalente.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-23-6 | "C". Aim for at least 2× the throughput and 50% lower resource use per equivalent operation against Temporal, Windmill and DBOS. Verify with reproducible benchmarks that preserve durability, security and transactional consistency. | owner | Target set | [Performance target](roadmap.md#performance-target) |
+
+## 2026-12-23 — Editions covered by 1.0.0
+
+The owner chose option B on the scope of the comparison.
+
+> Todas as funcionalidades, incluindo Enterprise e Cloud, disponibilizadas também em instalação própria.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-23-5 | "B". All features of Temporal, Windmill and DBOS, across free, open-source, Enterprise and Cloud offerings, must also be available in self-hosted Sagat by 1.0.0. | owner | Decided | [Release criteria](roadmap.md#full-functional-parity-for-100) |
+
+## 2026-12-23 — Full functional parity for 1.0.0
+
+The owner chose between planning parity across releases, requiring it for 1.0.0 and
+prioritising the engine alone. Option B was “Paridade completa obrigatória na 1.0”.
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-23-4 | "B". Release 1.0.0 requires full functional parity with Temporal, Windmill and DBOS. This supersedes the 1.0 scope and deferrals in Owner decision 2026-12-12-1 wherever they conflict with parity. The 0.x release plan continues. | owner | Decided | [Release criteria](roadmap.md#full-functional-parity-for-100) |
+
 ## 2026-12-23 — Issuers trusted for one tenant each
 
 The project One needs Hodor's workload tokens to be accepted here. Hodor has one issuer per tenant and writes no tenant
@@ -32,6 +239,12 @@ does not bring back. The owner was asked whether to accept them or to guard them
 | ID | Decision | Decided by | Status | Covers |
 |---|---|---|---|---|
 | Owner decision 2026-12-19-1 | "Aceito": release 0.3.0 leaves with the four losses of a rollback to 0.2.0 that ["What a rollback loses"](../runbooks/control-plane.md#what-a-rollback-loses) names: `batch_jobs.selection_failures` (`20270116000000`), `schedule_trigger_handover_floor` (`20270117000000`), `step_log_streams` and `quota_accounting_control.step_log_enforcement_enabled` (both `20270210000000`). No guard is added for them; the runbook tells the operator what to note before the rollback. The acceptance covers these four only: a later loss needs a guard or a new decision | owner | Decided | docs/runbooks/control-plane.md, tests/integration/platform-foundation/downs.rs, docs/releases/unreleased.md |
+
+## 2026-12-15 — Joint integration of performance, Studio and SDK work
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-15-1 | “Aprovo o plano”. Implement the [review plan](../../tasks/reviews/2026-12-15-performance-studio-sdks/plan.md) in one integration campaign with the [acceptance checklist](../../tasks/reviews/2026-12-15-performance-studio-sdks/todo.md). Keep publication under platform approval. Preserve existing release boundaries, protocol gates and tenant isolation. Release and publication remain separate decisions. | owner | Decided | 005, 006, 007, 014, 016, 022, 041, 044, 050 to 052 |
 
 ## 2026-12-12 — Releases leave on a six-week train
 
@@ -1150,7 +1363,7 @@ fixture content. Immutable historical receipts retain their original recorded pa
 |---|---|---|---|---|
 | 1 | Owner question 1706, who applies replicas and resources when a scaling policy is enforced | Option B, chosen in `/speckit-clarify`: by default the environment's autoscaler or an external controller follows the platform's published desired capacity; in addition an **optional applier** (a separate component, off by default, with only the permissions to change the replicas and resources of the platform's own workloads) carries out enforced decisions in the supported orchestrator, for operators who want a closed loop. | [`docs/specs/036-elastic-scaling/spec.md`](../specs/036-elastic-scaling/spec.md) (Clarifications, Requirement 036-051 to Requirement 036-055, US12, Success criterion 036-015 and Success criterion 036-016) | Specified; not built |
 | 2 | Owner question 1707, where outside data for scaling comes from | Option B, chosen in `/speckit-clarify`, with the owner's words: “O orquestrador deve consultar as métricas (mensagens enfileiradas, cpu, memoria, etc..). Ele dará os sinais ao keda ou outro provider fazer o scaling in ou out.” The platform queries external sources declared by configuration, evaluates, and hands the signals and the decisions to the autoscaling provider. Declaring a source is an operator action (destination allowlist, credentials by reference, bounded read-only queries); tenants publish custom signals instead. | [`docs/specs/036-elastic-scaling/spec.md`](../specs/036-elastic-scaling/spec.md) (Clarifications, Requirement 036-056 to Requirement 036-061, US13, Success criterion 036-017 to Success criterion 036-019) | Specified; not built |
-| 3 | Owner question 1708, programmatic access to signals and policies and the SDKs | Option A, chosen in `/speckit-clarify`: the management interface is the documented, versioned REST contract plus the operator command line. The six official SDKs do not change in this feature (their client covers run operations only, and a new client operation must enter all six with a scenario and a golden). | [`docs/specs/036-elastic-scaling/spec.md`](../specs/036-elastic-scaling/spec.md) (Clarifications, Requirement 036-019, Assumptions, Out of scope) | Specified; not built |
+| 3 | Owner question 1708, programmatic access to signals and policies and the SDKs | Option A, chosen in `/speckit-clarify`: the management interface is the documented, versioned REST contract plus the operator command line. The original scope excluded the six official SDKs. The later decisions on [policy access](#2026-12-25--scaling-policies-in-the-sdks) and [metric publication](#2026-12-25--scaling-metrics) revise that exclusion. | [`docs/specs/036-elastic-scaling/spec.md`](../specs/036-elastic-scaling/spec.md) (Clarifications, Requirement 036-019, Assumptions, Out of scope) | Specified; not built |
 | 4 | Owner question 1703, what a tenant may do about scaling | Option B, chosen in `/speckit-clarify`: a tenant reads the lag, state and decisions of its own connectors and adjusts their in-flight parallelism and rate limit by hand within its quota; every scaling policy is operator-only; a tenant never controls replicas or resources. Consequence recorded as Owner question 1704 (not yet confirmed): a custom signal published by a tenant has no automatic effect until an operator admits it to a policy. | [`docs/specs/036-elastic-scaling/spec.md`](../specs/036-elastic-scaling/spec.md) (Clarifications, Requirement 036-023, Requirement 036-024, US05) | Specified; not built |
 | 5 | Owner question 1709, delivery order of feature 036 | Option B, chosen in `/speckit-clarify`: the first delivery is US01, US02, US03, US04, US05, US06, US10 and US13 (consumer lag, balanced Kafka partitions, scaling on lag, policies by configuration and through the management interface, explanation, safety, pulled sources, signals and desired capacity exported to the autoscaling provider). The other roles (US07), the dedicated ingestion role (US09), vertical scaling (US08), the optional applier (US12) and the benchmark on separate machines (US11) follow. | [`docs/specs/036-elastic-scaling/spec.md`](../specs/036-elastic-scaling/spec.md) (Clarifications, Context "Delivery order") | Specified; not built |
 

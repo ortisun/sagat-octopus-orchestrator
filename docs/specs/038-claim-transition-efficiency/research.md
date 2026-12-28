@@ -82,3 +82,12 @@ design the first draft expected for them has no measurement behind it now.
 **Not done.** The second half of Task 038-2, naming the contended rows with eight replicas, is moot while
 the wait is at 1%. The estimate of 14 statements per command in October was not confirmed by running the
 budget test at that commit: its test support differs.
+
+## 2026-12-15 — Candidate discovery and compatibility
+
+Requirement 052-040 applies the protocol-minor filter before each limit, including
+pool-refused forward work and eligible compensation. Count probes only on entry to
+a root or scoped claim transaction. An incompatible path never reaches that boundary.
+Preserve the window order, budget and cancellation rules of 038. Regression checks
+live in workflow-primitives/identity_storage.rs and claim-transition-efficiency/window_order.rs.
+The reference campaign is in tasks/reviews/2026-12-15-performance-studio-sdks/baseline.md.

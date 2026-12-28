@@ -3,7 +3,7 @@
 //! (`tests/integration/iceberg-writes/isolation.rs`).
 #![allow(clippy::expect_used, clippy::panic)]
 
-use bollard::models::{ContainerCreateBody, MountTypeEnum};
+use bollard::models::{ContainerCreateBody, MountType};
 use sagat_infra_sandbox::lake::{
     AttemptMount, LakeLimits, LakeProfileError, LakeSpec, MAX_SLOTS, container_config,
     host_command, uid_for_slot,
@@ -167,7 +167,7 @@ fn the_only_mount_is_the_attempts_own_directory_of_the_work_volume() {
         "nothing but the attempt directory: {mounts:?}"
     );
     let mount = &mounts[0];
-    assert_eq!(mount.typ, Some(MountTypeEnum::VOLUME));
+    assert_eq!(mount.typ, Some(MountType::VOLUME));
     assert_eq!(mount.source.as_deref(), Some("sagat-lake-work"));
     assert_eq!(
         mount.target.as_deref(),

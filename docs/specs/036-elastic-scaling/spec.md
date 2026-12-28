@@ -72,13 +72,18 @@ of Success criterion 036-004 is measured in the first delivery on the environmen
 requirement that serves several stories is delivered with the first of them; the mapping is made at planning,
 and the first delivery must be shippable on its own.
 
-**Delivery map.** *First delivery:* Requirement 036-001 to Requirement 036-003, 005 to 031, 043 to 048, 056 to 068, and Requirement 036-004
-and Requirement 036-032 in part (the signals and roles named in Requirement 036-004; the roles in use). *Later deliveries:*
+**Delivery map.** *First delivery:* Requirement 036-001 to Requirement 036-003, 005 to 018, 020 to 023, 025 to 031, 043 to 048, 056 to 068,
+the REST and command line parts of Requirement 036-019 and Requirement 036-024, and Requirement 036-004 and Requirement 036-032 in part
+(the signals and roles named in Requirement 036-004 and the roles in use). *Later deliveries:*
+the SDK parts of Requirement 036-019 and Requirement 036-024, Studio controls under
+Requirement 036-069 (User story 036-14), predictive scaling under Requirement 036-070
+(User story 036-15) and cost management under Requirement 036-071 and Requirement 036-072 (User story 036-16)
+before 1.0.0,
 Requirement 036-033 to Requirement 036-037 (User story 036-07 and User story 036-09), Requirement 036-038 and Requirement 036-040 to Requirement 036-042 (User story 036-08), Requirement 036-051 to
 Requirement 036-055 (User story 036-12), and the separate-machine part of Requirement 036-049 (User story 036-11). Requirement 036-049 in the first delivery is the
 lag control loop on the environment available, and Requirement 036-050 is carried by the failure tests of the stories.
 *Success criteria:* first delivery Success criterion 036-001 to 009, 013, 017 to 021 (Success criterion 036-004 on the environment available);
-later Success criterion 036-010 to 012, 014 to 016.
+later Success criterion 036-010 to 012, 014 to 016 and 022 to 027.
 
 **Dependencies.** 001 (foundation), 002 (execution, claim path), 004 (events, inbox and connectors),
 008 (observability), 009 (tenancy, quotas, audit), 010 (shards, pools, packaging and the benchmark harness).
@@ -107,8 +112,11 @@ registers are opened in `research.md` at planning.
   provider (KEDA or another), which scales out and in. Operator-only, bounded and fail-closed (Owner question 1707).
 - Q: Must programmatic access to signals and policies exist in the six official SDKs, or only in the documented
   REST API and the operator command line? →
-  A: Option A — the REST API and the operator command line only. The SDKs do not change in this feature
-  (Owner question 1708).
+  A: The first delivery uses REST and the operator command line (Owner question 1708).
+  [Owner decision 2026-12-25-6](../../project/owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks)
+  adds scaling policy operations to all six SDKs before 1.0.0.
+  [Owner decision 2026-12-25-7](../../project/owner-decisions.md#2026-12-25--scaling-metrics)
+  adds publication of custom samples to the same six SDKs.
 - Q: What may a tenant do about scaling: only read the lag and decisions of its own connectors, also adjust their
   consumption by hand within its quota, or also define automatic policies for that? →
   A: Option B — read, and adjust the in-flight parallelism and rate limit of its own connectors by hand within its
@@ -513,6 +521,45 @@ make each source fail in turn and verify that the signal becomes unavailable and
 
 ---
 
+### User story 036-14 — Manage scaling in Studio
+
+[Owner decision 2026-12-25-8](../../project/owner-decisions.md#2026-12-25--scaling-in-studio)
+lets a platform operator monitor capacity, understand a recommendation, simulate a
+policy and intervene from Studio.
+
+1. When a queue grows, the dashboard updates without a page reload. The operator can
+   inspect the policy version, measurements and limits behind the recommendation.
+2. A reader can simulate the policy with different samples and see the result without
+   publishing a change. The server refuses a write from that reader.
+3. An authorised operator can freeze a policy for a stated reason, inspect the audit
+   record and revoke the freeze. The dashboard reflects the resulting policy state.
+
+### User story 036-15 — Prepare for recurring demand
+
+[Owner decision 2026-12-25-9](../../project/owner-decisions.md#2026-12-25--predictive-scaling)
+lets an operator prepare workers for predictable peaks. For example, a weekday
+import can create a queue faster than new workers start.
+
+1. Compare a forecast with measured demand in observe mode. Inspect the horizon,
+   confidence and proposed capacity in Studio without changing live capacity.
+2. Enable forecast use in an enforced policy. When a reliable forecast anticipates
+   a peak, request capacity ahead of it within the configured limits.
+3. When the pattern changes and confidence falls below the policy threshold,
+   return to reactive scaling and show the reason in the decision history.
+
+### User story 036-16 — Understand and control operating costs
+
+[Owner decision 2026-12-25-10](../../project/owner-decisions.md#2026-12-25--cost-management)
+lets an operator compare the cost of running work with a budget and act on a
+projected overrun, including on self-hosted infrastructure.
+
+1. Set local resource prices and budgets for a tenant, a workflow and a worker pool.
+   Compare usage, estimated spending, remaining budget and projected period total.
+2. When a forecast crosses a configured threshold, inspect the alert, the resources
+   driving the estimate and a recommendation with its performance trade-off.
+3. Review the proposed change without applying it. With explicit automation enabled,
+   inspect the action, its reason and the resulting capacity in the audit trail.
+
 ### Edge Cases
 
 - **More replicas than partitions or shards**: the surplus holds nothing; the ceiling is visible and the
@@ -641,7 +688,10 @@ make each source fail in turn and verify that the signal becomes unavailable and
   limits of Requirement 036-064 (corrected 2026-11-24, checklist item CHK004); what a tenant can do
   programmatically about scaling is limited to Requirement 036-023. The **management interface** is the
   platform's documented, versioned REST contract, checked by contract tests like the other public contracts,
-  together with the operator command line; the official SDKs do not expose it in this feature (Owner question 1708).
+  together with the operator command line. All six official SDKs MUST expose policy configuration,
+  queries, monitoring, dry evaluation and management through that same operator contract.
+  Requirement 036-020 to Requirement 036-023 and the audit rules of Requirement 036-025 and
+  Requirement 036-065 apply to SDK calls. A simulation MUST NOT apply a decision.
 - **Requirement 036-020**: A policy MUST have exactly one owner: configuration or the management interface. The interface
   MUST NOT silently edit a configuration-owned policy; it MAY add a **time-boxed override** (hold a value, set
   a temporary minimum or maximum, or freeze), which expires by itself and is audited.
@@ -673,6 +723,10 @@ make each source fail in turn and verify that the signal becomes unavailable and
   a quota, Gap 1700). When it exists, a custom signal published by a tenant MUST have no automatic effect until an
   operator admits it to a policy, in which case its influence is capped; it stays readable by its publisher
   (Owner question 1704, following from Owner question 1703).
+  All six SDKs MUST support publishing samples of declared custom signals through the operator
+  API with `scaling:publish`. The server MUST enforce the same validation and limits as for direct
+  REST callers. It MUST audit accepted publications and refusals without logging request bodies
+  or credentials. Publishing a sample grants no permission to change the policy or its limits.
 - **Requirement 036-025**: Every definition change, override, freeze, admission of a custom signal and every decision
   applied in *enforce* mode MUST be audited with actor, reason and before and after. Changes of platform scope
   are recorded in the platform audit trail and changes of tenant scope (a connector's consumption) in the
@@ -915,6 +969,54 @@ make each source fail in turn and verify that the signal becomes unavailable and
   configurable) with a typed refusal. The tenant endpoints for lag and consumption fall under the namespace's
   existing request-rate quota.
 
+**Studio**
+
+- **Requirement 036-069**: Studio MUST give platform operators real-time dashboards,
+  policy creation, editing, deletion and version restoration, dry evaluation, decision
+  history, recommendations, temporary overrides, freezes and global scaling controls.
+  Show signal age and availability, capacity sources, policy versions, inputs, limits
+  and reasons. Mark stale views when updates stop. A recommendation MUST NOT apply
+  itself. The operator API MUST enforce permissions, policy ownership and ceilings.
+  Preserve the separate operator identity and the audit rules for changes and refusals.
+  A tenant session MUST NOT grant access to platform controls or operator data.
+
+**Predictive scaling**
+
+- **Requirement 036-070**: Policies MUST support optional forecasts from historical
+  demand and seasonal patterns alongside current signals. Existing policies remain
+  reactive. Automatic use requires explicit operator activation and enforce mode
+  under Requirement 036-017. Apply the same ceilings, overrides, freezes, change
+  windows and audit rules as for reactive decisions. Bound CPU time, memory and
+  history retention. A missing, expired, late or low-confidence forecast, insufficient
+  history or an exhausted budget MUST leave the reactive evaluation in control.
+  Without usable current signals, hold capacity and raise the condition required by
+  Requirement 036-043. Record the forecast input, horizon, confidence, version and
+  reason for use or rejection so Requirement 036-027 still holds.
+
+**Cost management**
+
+- **Requirement 036-071**: The platform MUST support monetary budgets per tenant,
+  workflow and worker pool, each with a currency, amount and period. Operators MUST
+  be able to set unit prices without a cloud provider. Report measured usage,
+  estimated spend, forecasts, threshold alerts and recommendations. Explain shared
+  costs and report unpriced usage separately. Never count the same usage twice.
+  Automatic optimisation MUST require explicit activation, respect availability
+  floors, quotas, freezes and safety ceilings, and preserve leases, timers, retries
+  and pending deliveries. Incomplete cost inputs MUST NOT trigger automatic changes.
+  Authorise access by scope, isolate tenant reports and audit budget and policy
+  changes, interventions and refusals.
+- **Requirement 036-072**: Budget thresholds MUST alert by default. Only an explicit
+  operator policy with complete, current usage and prices may restrict work when
+  accrued spending reaches the threshold. Forecasts alone MUST NOT block work.
+  Throttling, deferral and refusal apply only to new independent starts in scope.
+  Preserve accepted runs, child workflows, continuations, signals, approvals, retries,
+  timers, leases, deliveries, cancellation, compensation and reconciliation.
+  A pool policy may release only idle capacity above reservations and availability
+  floors. Apply the strictest applicable admission rule. An operator may exempt
+  critical work from a named budget for a limited time with a reason. Audit grants,
+  expiry, revocation and enforcement. Exceptions cannot bypass security or quotas.
+  Reassess restrictions at period rollover and on authorised policy changes.
+
 ### Non-functional requirements
 
 - **NFR-036-SEC**: Tenant boundary, least privilege and audit on every scaling operation; no secret, payload
@@ -1018,6 +1120,41 @@ make each source fail in turn and verify that the signal becomes unavailable and
 - **Success criterion 036-021**: A policy, source or signal version written outside the management interface that violates a
   ceiling, the database budget or the allowlist is never used by the evaluator, and a condition is raised, in
   100% of the tests.
+- **Success criterion 036-022**: All six SDKs pass the same policy scenarios against the operator API.
+  Compare policy versions, monitoring results, dry evaluations and typed refusals with the REST
+  contract using shared fixtures. Verify that simulations leave live capacity unchanged and that
+  changes and refused requests have the expected audit records.
+- **Success criterion 036-023**: All six SDKs pass shared publication scenarios against the operator API.
+  Accept a valid sample and verify its use by a policy. Reject missing permissions, invalid ranges,
+  invalid lifetimes, oversized requests and excess requests without replacing the valid sample.
+  Advance the evaluation clock beyond expiry and verify that the policy ignores the stale sample.
+  Check typed errors and audit records for accepted and rejected publications.
+- **Success criterion 036-024**: In browser tests against the operator API, change a signal
+  and observe the dashboard update without a reload. Interrupt updates, check the stale
+  indication, reconnect and compare the view with server state. Create, edit, restore and
+  remove a policy. Match a simulation and recommendation to the server response without
+  changing live capacity. Verify an override, its revocation, a freeze and global pause
+  and resume against the audit trail. Verify denials for a tenant and a read-only operator.
+- **Success criterion 036-025**: Replay a seasonal load trace in time order using only data
+  available at each decision. Demonstrate advance preparation for a recurring peak and
+  compare queue delay, idle capacity and resource usage with reactive scaling. Test a
+  cold start, an unexpected spike, a missed peak, stale data, weak confidence and a
+  forecast timeout. Verify the reactive result for identical inputs and state when a
+  forecast is rejected. Verify holds without live data, ceilings, freezes, opt-in and
+  deterministic replay of decisions after the forecast version changes.
+- **Success criterion 036-026**: With two tenants sharing a pool, reconcile the three
+  reporting views against a fixed usage and price fixture. Redeliver a usage record,
+  restart, change rates at a period boundary and verify reproducible totals. Verify
+  forecast and actual threshold alerts, tenant isolation and audit records. Compare
+  recommendations with automation disabled and enabled. Verify that missing prices
+  block automatic cost actions and that budget pressure never interrupts leased work.
+- **Success criterion 036-027**: Use a barrier to race two new starts for the last
+  admission slot while another tenant shares the pool. Crash after commit before
+  the reply. Retry the same key and verify one run, one reservation and no duplicate
+  usage. Verify the other tenant's progress and the accepted run's recovery and
+  compensation. Exercise refusal, deferred cancellation, deadline expiry, period
+  rollover and a revoked exception. Verify no automatic restriction for a forecast
+  alone or incomplete prices. Check all six SDKs and the Studio audit trail.
 
 ## Assumptions
 
@@ -1029,9 +1166,8 @@ make each source fail in turn and verify that the signal becomes unavailable and
   needed only for what the platform cannot see by itself. The first query dialect for an external metrics
   system is chosen at planning; a Prometheus-compatible interface is expected, because the packaged
   autoscaling already reads from one.
-- The SDK client today covers run operations only (start, get, list, cancel, signal, query, update, chains,
-  publishEvent, waitForCompletion) and no platform administration, which is why the management interface does
-  not enter the SDKs (Owner question 1708).
+- The SDKs keep operator access separate from workflow operations. Policy management requires
+  explicit operator credentials and the operator endpoint. A workflow client gains no new authority.
 - Parameters inside a running replica and the assignment of partitions are applied by the platform itself.
 - Kafka positions stay in the platform's database, in the same commit as the admission of the events
   (Architecture decision 0002); the platform does not adopt broker-managed consumer groups (Owner question 1701, recommended default).
@@ -1063,15 +1199,14 @@ make each source fail in turn and verify that the signal becomes unavailable and
 - Replacing the environment's own autoscaler or managing cluster nodes: the platform exposes signals and
   decisions for them to consume. The optional applier is an alternative for operators who want a closed loop,
   limited to the replicas and resources of the platform's own workloads.
-- External signal sources declared by tenants: a tenant publishes custom signals instead (Requirement 036-024).
-- Operations on signals and policies in the six official SDKs (Owner question 1708). A client can be generated from the
-  versioned contract; publishing custom signals from the SDKs is the natural follow-up if a tenant needs it.
-- Predictive or learned scaling; scaling on cost or billing data.
+- External signal sources declared by tenants. Tenant publication of custom samples follows
+  Requirement 036-024 and remains outside the first delivery.
+- Administering external signal sources through the SDKs. Operators configure those sources
+  separately and can inspect their values through the SDKs.
+- Issuing invoices or collecting payments. Requirement 036-071 covers operating costs.
 - Exactly-once effects on external systems.
 - Read replicas and partitioning or archival of the journal (feature 010, Gap 241 and Gap 242; feature 020 covers
   archival): named as future levers, and a limit of this feature's results.
-- A Studio view of signals, policies and decisions: the management interface and the operator command line
-  come first; the view is a follow-up.
 - Autoscaling of push functions and warm pools of feature 019. Feature 019 was approved for implementation on
   2026-11-11 (Owner decision 2026-11-11-1) and is not built; its own specification also leaves their autoscaling out.
 - Changing the delivery guarantees of any connector, or adopting broker-managed consumer groups.
@@ -1121,9 +1256,10 @@ Recorded with the recommended default in `research.md` at planning. Feature 036 
   external sources declared by configuration (queued messages, CPU, memory and similar measures) and hands the
   signals and the decisions to the autoscaling provider (KEDA or another). Declaring a source is an operator
   action. Recorded in `docs/project/owner-decisions.md`; specified by Requirement 036-056 to Requirement 036-061 and User story 036-13.
-- **Owner question 1708 — Programmatic access and the SDKs.** *Answered by the owner on 2026-10-28:* the management
-  interface is the documented REST contract and the operator command line; the six official SDKs do not change
-  in this feature. Recorded in `docs/project/owner-decisions.md`; specified by Requirement 036-019.
+- **Owner question 1708 — Programmatic access and the SDKs.** The owner chose REST and the operator
+  command line on 2026-10-28. On 2026-12-25 the owner added [policy access](../../project/roadmap.md#scaling-policies-in-the-sdks)
+  and [custom metric publication](../../project/roadmap.md#scaling-metrics) through all six SDKs
+  under Requirement 036-019 and Requirement 036-024.
 - **Owner question 1709 — Delivery order.** *Answered by the owner on 2026-10-28 (option B):* the first delivery is User story 036-01,
   User story 036-02, User story 036-03, User story 036-04, User story 036-05, User story 036-06, User story 036-10 and User story 036-13; User story 036-07, User story 036-09, User story 036-08, User story 036-12 and User story 036-11 follow. Recorded in
   `docs/project/owner-decisions.md`; described in the Context.
@@ -1148,3 +1284,14 @@ between processes and do not make the server's commits cheaper. A single large r
 (feature 010, Gap 254). Read replicas, journal partitioning and archival are the next levers and are not part of
 this feature: since 2026-11-24 they are designs 048 (what a standby may serve), 049 (journal partitioning) and feature
 020 (archival).
+
+## History
+
+| Date | What changed |
+|---|---|
+| 2026-12-25 | Define [budget enforcement](../../project/roadmap.md#budget-enforcement) under Requirement 036-072. |
+| 2026-12-25 | Include [cost management](../../project/owner-decisions.md#2026-12-25--cost-management) under Requirement 036-071. |
+| 2026-12-25 | Include [optional predictive scaling](../../project/owner-decisions.md#2026-12-25--predictive-scaling) under Requirement 036-070. |
+| 2026-12-25 | Include [scaling in Studio](../../project/owner-decisions.md#2026-12-25--scaling-in-studio) under Requirement 036-069. |
+| 2026-12-25 | Extend Requirement 036-024 to [custom metric publication in all six SDKs](../../project/owner-decisions.md#2026-12-25--scaling-metrics). |
+| 2026-12-25 | Extend Requirement 036-019 to [scaling policy management in all six SDKs](../../project/owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks). |

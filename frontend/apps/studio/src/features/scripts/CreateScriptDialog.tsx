@@ -8,7 +8,7 @@ import { Dialog } from '../../ui/Dialog';
 import { ErrorState } from '../../ui/ErrorState';
 import { Field } from '../../ui/Field';
 import { useAnnounce } from '../../ui/Announcer';
-import type { ScriptsApi } from './api';
+import type { ScriptsApi, Script, ScriptVersion } from './api';
 import { LANGUAGES, NOT_BUILT, SCRIPT_NAME, sampleSource } from './languages';
 
 /** The problem a refusal of `createScript` is about, for the field it belongs to. */
@@ -22,20 +22,27 @@ function refusal(error: unknown): { name?: string; language?: string; other?: un
 }
 
 /** Make a script: a name, a language, and the sample for that language to start from. */
-export function CreateScriptDialog({ open, api, onClose }: { open: boolean; api: ScriptsApi; onClose: () => void }) {
+interface CreateOptions {
+  api: ScriptsApi;
+  onClose: () => void;
+  onCreated?: (script: Script) => void;
+  copy?: ScriptVersion | undefined;
+}
+
+export function CreateScriptDialog({ open, ...options }: CreateOptions & { open: boolean }) {
   return (
-    <Dialog open={open} title="New script" onClose={onClose}>
-      <CreateForm api={api} onClose={onClose} />
+    <Dialog open={open} title={options.copy ? 'Copy version' : 'New script'} onClose={options.onClose}>
+      <CreateForm {...options} />
     </Dialog>
   );
 }
 
-function CreateForm({ api, onClose }: { api: ScriptsApi; onClose: () => void }) {
+function CreateForm({ api, onClose, onCreated, copy }: CreateOptions) {
   const queries = useQueryClient();
   const navigate = useNavigate();
   const announce = useAnnounce();
   const [name, setName] = useState('');
-  const [language, setLanguage] = useState('typescript');
+  const [language, setLanguage] = useState<string>(copy?.language ?? 'typescript');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<ReturnType<typeof refusal>>({});
   const nameInvalid = name !== '' && !SCRIPT_NAME.test(name);
@@ -45,12 +52,19 @@ function CreateForm({ api, onClose }: { api: ScriptsApi; onClose: () => void }) 
     if (busy || !SCRIPT_NAME.test(name)) return;
     setBusy(true);
     setProblem({});
-    api.create({ name, language, source: sampleSource(language) }).then(
+    const initial = copy ? {
+      source: copy.source, policy: copy.policy, retentionDays: copy.retentionDays,
+      ...(copy.lockfile === undefined ? {} : { lockfile: copy.lockfile }),
+      ...(copy.inputSchema === undefined ? {} : { inputSchema: copy.inputSchema }),
+      ...(copy.outputSchema === undefined ? {} : { outputSchema: copy.outputSchema }),
+    } : { source: sampleSource(language) };
+    api.create({ name, language, ...initial }).then(
       (script) => {
         void queries.invalidateQueries({ queryKey: ['scripts', api.namespaceId] });
         announce(`Script ${script.name} created.`);
         onClose();
-        void navigate(`/scripts/${encodeURIComponent(script.id)}`);
+        if (onCreated) onCreated(script);
+        else void navigate(`/scripts/${encodeURIComponent(script.id)}`);
       },
       (error: unknown) => {
         setBusy(false);
@@ -64,8 +78,8 @@ function CreateForm({ api, onClose }: { api: ScriptsApi; onClose: () => void }) 
       <Field label="Name" hint="3 to 63 characters: lower-case letters, digits and hyphens, starting with a letter." error={problem.name ?? (nameInvalid ? 'Use lower-case letters, digits and hyphens, starting with a letter and not ending with a hyphen.' : undefined)}>
         <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" spellCheck={false} maxLength={63} required />
       </Field>
-      <Field label="Language" hint="The platform builds and runs TypeScript, Python and C#." error={problem.language}>
-        <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+      <Field label="Language" hint="Building and testing require a runner for the selected language." error={problem.language}>
+        <select disabled={!!copy} value={language} onChange={(event) => setLanguage(event.target.value)}>
           {LANGUAGES.map((option) => (
             <option key={option.id} value={option.id} disabled={!option.built}>
               {option.built ? option.label : `${option.label} (${NOT_BUILT})`}
@@ -73,7 +87,7 @@ function CreateForm({ api, onClose }: { api: ScriptsApi; onClose: () => void }) 
           ))}
         </select>
       </Field>
-      <p className="hint">The script starts from a small sample for the language; you can change everything.</p>
+      <p className="hint">{copy ? `The new draft starts from version ${copy.number}, including its limits and network policy.` : 'The script starts from a small sample for the language.'}</p>
       {problem.other !== undefined ? <ErrorState error={problem.other} what="Creating the script" /> : null}
       <div className="dialog-actions">
         <Button onClick={onClose}>Cancel</Button>

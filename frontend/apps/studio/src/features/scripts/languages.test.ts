@@ -5,9 +5,9 @@ import { JSON_SCHEMA_META, META_SCHEMA_URI } from './jsonSchemaMeta';
 import { checkInputText } from './jsonText';
 
 describe('languages', () => {
-  it('builds TypeScript, Python and C# while Go and Java remain unavailable', () => {
-    expect(LANGUAGES.filter((language) => language.built).map((language) => language.id)).toEqual(['typescript', 'python', 'csharp']);
-    expect(LANGUAGES.filter((language) => !language.built).map((language) => language.id)).toEqual(['go', 'java']);
+  it('offers every language the platform builds', () => {
+    expect(LANGUAGES.filter((language) => language.built).map((language) => language.id)).toEqual(['typescript', 'python', 'csharp', 'go', 'java']);
+    expect(LANGUAGES.filter((language) => !language.built)).toEqual([]);
   });
 
   it('has a language service in the browser for TypeScript only, and says what the others get', () => {
@@ -22,10 +22,14 @@ describe('languages', () => {
     expect(monacoLanguage('python')).toBe('python');
   });
 
-  it('starts a script from the shape the runner expects', () => {
+  it('starts every script from the shape its runner expects', () => {
     expect(sampleSource('typescript')).toMatch(/export default/);
     expect(sampleSource('python')).toMatch(/def run\(input, octopus\)/);
     expect(sampleSource('csharp')).toContain('IInlineScript');
+    expect(sampleSource('go')).toMatch(/package main/);
+    expect(sampleSource('go')).toMatch(/func Run\(input any, client \*octopus\.Client\)/);
+    expect(sampleSource('java')).toMatch(/public (?:final )?class Script implements InlineScript/);
+    expect(sampleSource('java')).toMatch(/Object run\(Object input, Octopus octopus\)/);
     expect(checkInputText(SAMPLE_INPUT).kind).toBe('ok');
   });
 

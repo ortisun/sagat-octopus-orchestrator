@@ -98,7 +98,7 @@ impl Capabilities {
                 "the blob upload source failed",
             ));
         }
-        let digest = format!("{:x}", state.digest.clone().finalize());
+        let digest = hex::encode(state.digest.clone().finalize());
         if !state.eof
             || reply.size < 0
             || reply.size as u64 != state.size
@@ -261,7 +261,7 @@ impl Stream for BlobReader {
             Poll::Ready(None) => {
                 this.done = true;
                 if this.size != this.expected.size
-                    || format!("{:x}", this.digest.clone().finalize()) != this.expected.sha256
+                    || hex::encode(this.digest.clone().finalize()) != this.expected.sha256
                 {
                     return Poll::Ready(Some(Err(invalid())));
                 }

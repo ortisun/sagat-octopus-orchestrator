@@ -11,6 +11,42 @@ public class WorkflowBuilderTests
     private static JsonNode? Nodes(JsonObject document) => document["nodes"];
 
     [Fact]
+    public void LocalActivityEdits()
+    {
+        var doc = Workflow.Create("edit-flow").Step("a", "old").Script("s", "sha256:" + new string('a', 64)).End("end").Build();
+        doc["future"] = new JsonObject { ["v"] = 1 };
+        var before = Workflow.ReadActivity(doc, "a");
+        var changed = Workflow.ReplaceActivity(doc, "a", before.Activity, "new");
+        var moved = Workflow.ReconnectStep(changed, "a", before.Next, "end");
+        var after = Workflow.ReadActivity(moved, "a");
+        Assert.Equal(("new", "end"), (after.Activity, after.Next));
+        Assert.Equal(before, Workflow.ReadActivity(doc, "a"));
+        Assert.NotSame(doc["future"], moved["future"]);
+        Assert.Throws<SagatException>(() => Workflow.ReplaceActivity(changed, "a", "old", "new"));
+        Assert.Throws<SagatException>(() => Workflow.ReplaceActivity(doc, "s", "old", "new"));
+        Assert.Throws<SagatException>(() => Workflow.ReconnectStep(moved, "a", "s", "end"));
+        doc["nodes"]!.AsArray().Add(new JsonObject { ["id"] = "end" });
+        foreach (var target in new[] { "a", "missing", "end" })
+        {
+            var error = Assert.Throws<SagatException>(() => Workflow.ReconnectStep(doc, "a", "s", target));
+            Assert.Equal(SagatErrorCode.ValidationFailed, error.Code);
+        }
+    }
+
+    [Fact]
+    public void RepinIsLocalAndRefusesStaleBindings()
+    {
+        var before = "sha256:" + new string('a', 64);
+        var after = "sha256:" + new string('b', 64);
+        var doc = Workflow.Create("edit-flow").Script("s", before).Build();
+        doc["future"] = new JsonObject { ["v"] = 1 };
+        var edited = Workflow.RepinScript(doc, "s", before, after);
+        Assert.Equal(Canon(doc).Replace(before, after, StringComparison.Ordinal), Canon(edited));
+        Assert.NotSame(doc["future"], edited["future"]);
+        Assert.Throws<SagatException>(() => Workflow.RepinScript(edited, "s", before, after));
+    }
+
+    [Fact]
     public void ClassifiedResultSchemasAndWorkflowLimitsUseTheirTypedCarriers()
     {
         var schema = JsonNode.Parse("""{"type":"object","x-sagat-classification":"internal","properties":{"value":{"type":"string"}}}""")!.AsObject();
@@ -111,6 +147,33 @@ public class WorkflowBuilderTests
             Canon(nodes[0]));
         Assert.Equal(["tx", "notify", "reserve", "submit"], nodes.Select(n => (string?)n!["id"]));
         Assert.Null(nodes[3]!["next"]);
+    }
+
+    [Fact]
+    public void AnIndirectJoinedFlowCycleIsAValidationError()
+    {
+        var first = Workflow.Flow().Step("first", "a.first");
+        var second = Workflow.Flow().Step("second", "a.second");
+        var third = Workflow.Flow().Step("third", "a.third");
+        first.Parallel("first-join", JoinMode.All, second, Workflow.Flow().Step("first-side", "a.first-side"));
+        second.Parallel("second-join", JoinMode.All, third, Workflow.Flow().Step("second-side", "a.second-side"));
+
+        var error = Assert.Throws<SagatException>(() =>
+            third.Parallel("third-join", JoinMode.All, first, Workflow.Flow().Step("third-side", "a.third-side")));
+
+        Assert.Equal(SagatErrorCode.ValidationFailed, error.Code);
+    }
+
+    [Fact]
+    public void ABuiltDocumentOwnsNestedRetryValues()
+    {
+        var builder = Workflow.Create("owned-build")
+            .Step("attempt", "a.attempt", new StepOptions { Retry = new StepRetry { MaxAttempts = 2 } });
+        var firstRetry = builder.Build()["nodes"]!.AsArray()[0]!["retry"]!.AsObject();
+        firstRetry["maxAttempts"] = 9;
+
+        var secondRetry = builder.Build()["nodes"]!.AsArray()[0]!["retry"]!.AsObject();
+        Assert.Equal(2, (int?)secondRetry["maxAttempts"]);
     }
 
     [Fact]
@@ -275,6 +338,7 @@ public class WorkflowBuilderTests
         { "workflow name", () => Workflow.Create("Bad Name") },
         { "workflow name", () => Workflow.Create("ab") },
         { "at least one node", () => Workflow.Create("empty-flow").Build() },
+        { "invalid node id", () => Workflow.Create("bad-id").Step("item~c", "x").Build() },
         { "used twice", () => Workflow.Create("dup-ids").Step("a", "x").Step("a", "y").Build() },
         { "used twice", () => Workflow.Create("dup-nested").Step("a", "x").Parallel("p", JoinMode.All, Workflow.Flow().Step("a", "y"), Workflow.Flow().Step("b", "z")).Build() },
         { "used twice", () => Workflow.Create("dup-siblings").Parallel("p", JoinMode.All, Workflow.Flow().Step("a", "y"), Workflow.Flow().Step("a", "z")) },

@@ -49,7 +49,7 @@ pub use operation_evaluator::{
 };
 
 use sagat_application::definitions::{
-    InputValidationMode, IrCodec, IrError, MAX_IR_BYTES, ParsedDefinition,
+    BodyPositions, InputValidationMode, IrCodec, IrError, MAX_IR_BYTES, ParsedDefinition,
 };
 use sagat_application::operation_evaluation::OperationEvaluationError;
 use sagat_domain::database::RecordSource;
@@ -246,6 +246,7 @@ fn declared_state_definition(value: Value) -> Result<ParsedDeclaredState, IrErro
     let parsed = if value.get("chainPolicy").is_some() {
         let continuation = continuation::parse_published(&value)?;
         ParsedDefinition {
+            body_positions: body_positions(&value),
             definition: continuation.definition().clone(),
             canonical: continuation.canonical().to_vec(),
             digest: continuation.digest(),
@@ -263,6 +264,7 @@ fn published_definition(value: Value) -> Result<ParsedDefinition, IrError> {
         if value.get("chainPolicy").is_some() {
             let parsed = continuation::parse_published(&value)?;
             Ok(ParsedDefinition {
+                body_positions: body_positions(&value),
                 definition: parsed.definition().clone(),
                 canonical: parsed.canonical().to_vec(),
                 digest: parsed.digest(),
@@ -283,6 +285,7 @@ fn published_definition(value: Value) -> Result<ParsedDefinition, IrError> {
     {
         let parsed = continuation::parse_published(&value)?;
         Ok(ParsedDefinition {
+            body_positions: body_positions(&value),
             definition: parsed.definition().clone(),
             canonical: parsed.canonical().to_vec(),
             digest: parsed.digest(),
@@ -369,6 +372,23 @@ fn validated_stored_document_in(document: &[u8], mode: schema::Mode) -> Result<V
     Ok(value)
 }
 
+fn body_positions(value: &Value) -> BodyPositions {
+    let mut positions = BodyPositions::new();
+    if let Some(bodies) = value.get("bodies").and_then(Value::as_object) {
+        for (name, body) in bodies {
+            if let Some(nodes) = body.get("nodes").and_then(Value::as_array) {
+                let indices = nodes
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, node)| Some((node.get("id")?.as_str()?.to_owned(), index)))
+                    .collect();
+                positions.insert(name.clone(), indices);
+            }
+        }
+    }
+    positions
+}
+
 fn converted_document(
     value: &Value,
     convert: fn(&Value) -> Result<WorkflowDefinition, IrError>,
@@ -376,11 +396,13 @@ fn converted_document(
     // The levels of what an Iceberg write sends out are read from the schemas of this document, once, for publication and
     // for the restore that admission relies on; they are derived, so they never reach the canonical bytes.
     let definition = input_schema::attach(value, lake_egress::attach(value, convert(value)?));
-    check_expressions(&definition)?;
+    let body_positions = body_positions(value);
+    check_expressions(&definition, &body_positions)?;
     let canonical = canonical::canonical_json(value);
     let digest = canonical::digest_of(&canonical);
     let warnings = definition.warnings();
     Ok(ParsedDefinition {
+        body_positions,
         definition,
         canonical,
         digest,
@@ -390,6 +412,7 @@ fn converted_document(
 
 fn expression_error(node: &str, field: &'static str, error: impl ToString) -> IrError {
     IrError::Expression {
+        body: None,
         node: node.to_owned(),
         field,
         message: error.to_string(),
@@ -397,10 +420,19 @@ fn expression_error(node: &str, field: &'static str, error: impl ToString) -> Ir
 }
 
 /// Every expression must compile in the bounded subset *now*, so a run never meets a syntax error.
-fn check_expressions(definition: &WorkflowDefinition) -> Result<(), IrError> {
+fn check_expressions(
+    definition: &WorkflowDefinition,
+    positions: &BodyPositions,
+) -> Result<(), IrError> {
     check_node_expressions(definition.nodes())?;
     for body in definition.bodies() {
-        check_node_expressions(body.nodes())?;
+        check_node_expressions(body.nodes()).map_err(|error| {
+            let name = body.name().as_str();
+            let index = error
+                .body_node_id()
+                .and_then(|id| positions.get(name)?.get(&id).copied());
+            error.in_body(name, index)
+        })?;
     }
     // A trigger's filter sees the event and its data, and nothing of any run: a run does not exist
     // yet when the filter is evaluated.

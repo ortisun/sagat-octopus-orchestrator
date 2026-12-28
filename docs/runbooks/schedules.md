@@ -23,6 +23,19 @@ A schedule starts a run of a published workflow at the times its rule gives. The
 - **Pause, resume, run now, backfill.** Pausing acts on no time and catches none up afterwards. *Run now* decides one time at once, as the schedule would (`origin` `MANUAL`: it never shares an identity with a scheduled time, takes no remaining action, and works while the schedule is paused). A *backfill* acts on the times of a past range (at most 1,000), one backfill at a time per schedule; a time that already has a decision is never given a second run.
 - **Permissions.** `schedule:read` (every human role); `schedule:write` with `run:start` to create, change or delete (admin, developer); `schedule:operate` to pause (admin, developer, operator); resuming, running now and backfilling need `schedule:operate` and `run:start`.
 
+### Cron expressions on upgrade
+
+Both workflow triggers and schedules use Croner 5.1.2 when they calculate the next occurrence,
+including for expressions saved with Croner 4. Upgrading the binary leaves stored timestamps intact.
+
+- `0 0 * * SUN-SUN` now means midnight on Sundays in the schedule's time zone. Use `0 0 * * *`
+  if the intended frequency is daily.
+- Validation rejects malformed weekday fields such as `5LL`. Use `5L` for the last Friday of the month.
+
+Review these expressions before upgrading. Edit a user schedule directly. For a trigger, update the
+workflow and publish it again. Check `nextActions` in `GET /namespaces/{namespaceId}/schedules/{scheduleId}`
+after the upgrade. Paused and ended schedules have no upcoming actions.
+
 ### 1.1 The business id of the runs of a schedule (`FR-018-016`)
 
 An action may name a **prefix** (`businessIdPrefix`, 1 to 160 visible ASCII characters), with a conflict policy (`businessIdConflictPolicy`: `FAIL`, the default, or `USE_EXISTING`) and a reuse policy (`businessIdReusePolicy`: `ALLOW_DUPLICATE`, the default, `ALLOW_DUPLICATE_FAILED_ONLY`, `REJECT_DUPLICATE`), the two of a person's start ([`business-ids.md`](business-ids.md)). The run an action starts is bound to the id `<prefix>-<nominal time>`: the nominal time in RFC 3339, UTC, to the **whole second**, ending in `Z` (`order-2026-11-10T12:00:00Z`; the id never depends on the clock that read the instant, which PostgreSQL keeps to the microsecond). *Run now* takes the second of the request; a backfill, the nominal time it acts on; a schedule a cron trigger owns has no prefix. The id is claimed in the transaction that admits the run, after the schedule's row and before any run's (the lock order of the plan, row 2; the schedule's row is held while the claim waits for a competing claim of the same id), so a time acted on twice claims once, and a crash at any write leaves nothing and the retry makes one run and one binding.
@@ -120,9 +133,32 @@ What follows from it, each as measured or as an extrapolation that nobody measur
 
 ## 5. The input
 
-The input of a schedule is charged content. An ordinary read **never returns it**: it gives its SHA-256 digest only, a change must send it whole, and the Studio asks for it again on every edit.
+Schedule input counts as charged content. An ordinary read reports only whether the
+input exists (`action.hasInput`). It never returns the input or its digest.
+Studio preserves the input by default
+when you edit timing or policies. To replace it, select the replacement option and enter the
+whole JSON object. Entering `{}` deliberately clears the input. Changing the workflow,
+version selection or nominal time field requires a replacement. For a pinned schedule,
+Studio keeps the workflow and its pinned version together. Use the API to change both.
 
-Its values come out through one route, `POST /namespaces/{namespaceId}/schedules/{scheduleId}/input-disclosures`, which needs `schedule:read` and applies the audiences of feature 016 to the input as `POST /runs/{runId}/payload-disclosures` does to a run's: `public` values to every reader, `internal` ones with `payload:read-internal`, `pii` ones only when the request says `{"reveal": ["pii"]}` and the caller has the namespace's reveal grant (otherwise `403` `PII_REVEAL_NOT_GRANTED`), and `secret` ones never. The classification is that of the input schema of the version the schedule would start now: the version it pins, or the workflow's active one. A workflow with no schema to classify by gives its structure to a caller with `run:payload:inspect` and nothing to the others. Every answer is `private, no-store`, and the read is on record before the values leave: `schedule.input_disclosed` for what an internal reader or an inspector got (the same read made again within five minutes is one record), and `payload.pii_revealed` for each reveal of personal data (never collapsed). A reader who sees only public values leaves no record. Look at the trail with `GET /audit?action=schedule.input_disclosed`.
+For API updates send `action.keepInput: true` instead of `action.input` to retain the
+input of `expectedRevision`. On a revision conflict, reopen the schedule before editing.
+Upgrade the API before Studio. If an older API rejects preservation, do not retry
+with an empty input.
+
+The six typed SDKs offer an explicit way to keep the saved input on update.
+Use the retention option documented for your language. An ordinary update sends
+a replacement. In Go, Java and C#, a missing or null input can become `{}` on
+the wire. The CLI accepts the update document with `action.keepInput` and adds
+the revision you specify.
+
+The server rechecks the input against the selected workflow version. If the
+active version changed, the saved data may no longer fit. A refusal on retained
+input reports `SCHEDULE_INPUT_INVALID` at `/action/input` without naming the field.
+Supply a complete, valid replacement or keep the existing revision. Check a
+`NOMINAL_TIME_FIELD_INVALID` refusal against the workflow's declared time field.
+
+Input values come out through one route, `POST /namespaces/{namespaceId}/schedules/{scheduleId}/input-disclosures`, which needs `schedule:read` and applies the audiences of feature 016 to the input as `POST /runs/{runId}/payload-disclosures` does to a run's: `public` values to every reader, `internal` ones with `payload:read-internal`, `pii` ones only when the request says `{"reveal": ["pii"]}` and the caller has the namespace's reveal grant (otherwise `403` `PII_REVEAL_NOT_GRANTED`), and `secret` ones never. The classification is that of the input schema of the version the schedule would start now: the version it pins, or the workflow's active one. A workflow with no schema to classify by gives its structure to a caller with `run:payload:inspect` and nothing to the others. Every answer is `private, no-store`, and the read is on record before the values leave: `schedule.input_disclosed` for what an internal reader or an inspector got (the same read made again within five minutes is one record), and `payload.pii_revealed` for each reveal of personal data (never collapsed). A reader who sees only public values leaves no record. Look at the trail with `GET /audit?action=schedule.input_disclosed`.
 
 ## 6. Schedules of cron triggers, and the handover
 
@@ -248,7 +284,6 @@ There is no command to hand the triggers back: the table refuses any change that
 ## 7. What is not built yet
 
 - The six SDKs keep the field `controllable` of a trigger-owned schedule reachable in the raw resource and have no typed field for it (Gap 2009).
-- The **input schema** of the workflow is not checked at write or at action (Gap 1955: the platform enforces `inputSchema` nowhere, so a schedule that checked it would refuse what a person's start accepts).
-- A **preview** of a backfill (Gap 1966) and the validation of the input against the input schema of the workflow (Gap 1955).
+- A **preview** of a backfill (Gap 1966).
 - Replay of a write by its `Idempotency-Key` (Gap 1014): a write sent again after a lost answer is refused by what the first did (`409` for a name in use or a stale `expectedRevision`), and nothing is applied twice.
 - The schedules, decisions and revisions of a deleted schedule are kept; their retention is Gap 1954. Old decisions are purged by the maintenance pass, never one that waits.

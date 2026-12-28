@@ -24,8 +24,11 @@ public abstract partial class FlowBase<TSelf>
     [GeneratedRegex("^[a-z][a-z0-9._-]{0,63}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex SecretPattern();
 
+    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\\z", RegexOptions.CultureInvariant)]
+    private static partial Regex NodeIdPattern();
+
     [GeneratedRegex("^sha256:[0-9a-f]{64}\\z", RegexOptions.CultureInvariant)]
-    private static partial Regex ArtifactDigestPattern();
+    internal static partial Regex ArtifactDigestPattern();
 
     /// <summary>Step.Run: an activity executed by a worker.</summary>
     public TSelf Step(string id, string activity, StepOptions? options = null)
@@ -459,6 +462,7 @@ public abstract partial class FlowBase<TSelf>
             throw Invalid($"parallel {id} has an empty branch");
         }
 
+        RejectCycle(list);
         var node = new JsonObject
         {
             ["id"] = id,
@@ -492,6 +496,7 @@ public abstract partial class FlowBase<TSelf>
             throw Invalid($"saga {id} cannot hold an end node");
         }
 
+        RejectCycle([body]);
         options ??= new SagaOptions();
         var node = new JsonObject { ["id"] = id, ["type"] = "saga", ["begin"] = (string)body.Nodes[0]["id"]! };
         if (options.OnCompensationFailure is { } failure)
@@ -566,9 +571,42 @@ public abstract partial class FlowBase<TSelf>
             throw Invalid("a node needs an id");
         }
 
+        if (!NodeIdPattern().IsMatch(id))
+        {
+            throw Invalid("invalid node id");
+        }
+
         Claim(id);
         nodes.Add(node);
         return (TSelf)this;
+    }
+
+    // Each branch can grow after a join. Walk the current references before
+    // changing this flow because the ids recorded at the earlier join can be stale.
+    private void RejectCycle(IEnumerable<Flow> children)
+    {
+        if (this is not Flow owner)
+        {
+            return;
+        }
+
+        var pending = new Stack<Flow>(children);
+        var seen = new HashSet<Flow>(ReferenceEqualityComparer.Instance);
+        while (pending.TryPop(out var child))
+        {
+            if (ReferenceEquals(owner, child))
+            {
+                throw Invalid("joined flow cycle is not allowed");
+            }
+
+            if (seen.Add(child))
+            {
+                foreach (var (inner, _) in child.embedded)
+                {
+                    pending.Push(inner);
+                }
+            }
+        }
     }
 
     private void Embed(Flow flow, string? sagaId = null)
@@ -1088,6 +1126,106 @@ public sealed partial class WorkflowBuilder : FlowBase<WorkflowBuilder>
 /// <summary>Entry points of the workflow builders.</summary>
 public static class Workflow
 {
+    /// <summary>Returns a local copy with a new build for one root script. Does not publish.</summary>
+    public static JsonObject RepinScript(JsonObject document, string stepId, string expectedDigest, string replacementDigest)
+    {
+        var pattern = FlowBase<Flow>.ArtifactDigestPattern();
+        if (!pattern.IsMatch(expectedDigest ?? string.Empty) || !pattern.IsMatch(replacementDigest ?? string.Empty))
+        {
+            throw SagatException.Invalid("script needs a sha256 artifact digest");
+        }
+
+        var result = document.DeepClone().AsObject();
+        var target = RootNode(result, stepId);
+        if (Text(target["type"]) != "script")
+        {
+            throw SagatException.Invalid("expected one root script node");
+        }
+
+        if (Text(target["artifactDigest"]) != expectedDigest)
+        {
+            throw SagatException.Invalid("stale script artifact");
+        }
+
+        target["artifactDigest"] = replacementDigest;
+        return result;
+    }
+
+    private static string? Text(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    private static JsonObject RootNode(JsonObject document, string stepId)
+    {
+        if (document["nodes"] is not JsonArray nodes || string.IsNullOrEmpty(stepId))
+        {
+            throw SagatException.Invalid("expected root nodes and a step id");
+        }
+
+        var matches = nodes.OfType<JsonObject>().Where(n => Text(n["id"]) == stepId).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : throw SagatException.Invalid("expected one root node");
+    }
+
+    /// <summary>A snapshot of a linked root activity.</summary>
+    public sealed record ActivityBinding(string Activity, string Next);
+
+    /// <summary>Reads one linked root activity without exposing mutable node data.</summary>
+    public static ActivityBinding ReadActivity(JsonObject document, string stepId)
+    {
+        var node = RootNode(document, stepId);
+        var activity = Text(node["activity"]);
+        var next = Text(node["next"]);
+        if (Text(node["type"]) != "activity" || string.IsNullOrEmpty(activity) || string.IsNullOrEmpty(next))
+        {
+            throw SagatException.Invalid("expected a linked activity");
+        }
+
+        return new ActivityBinding(activity, next);
+    }
+
+    /// <summary>Changes one activity name in a private copy of the draft.</summary>
+    public static JsonObject ReplaceActivity(JsonObject document, string stepId, string expectedActivity, string replacementActivity)
+    {
+        var result = document.DeepClone().AsObject();
+        var node = RootNode(result, stepId);
+        if (Text(node["type"]) != "activity" || string.IsNullOrEmpty(expectedActivity) || string.IsNullOrEmpty(replacementActivity))
+        {
+            throw SagatException.Invalid("expected activity names");
+        }
+
+        if (Text(node["activity"]) != expectedActivity)
+        {
+            throw SagatException.Invalid("stale activity");
+        }
+
+        node["activity"] = replacementActivity;
+        return result;
+    }
+
+    /// <summary>Moves an existing activity or script edge in a private copy of the draft.</summary>
+    public static JsonObject ReconnectStep(JsonObject document, string stepId, string expectedNext, string replacementNext)
+    {
+        var result = document.DeepClone().AsObject();
+        var node = RootNode(result, stepId);
+        if (Text(node["type"]) is not ("activity" or "script"))
+        {
+            throw SagatException.Invalid("expected activity or script");
+        }
+
+        if (string.IsNullOrEmpty(expectedNext) || Text(node["next"]) != expectedNext)
+        {
+            throw SagatException.Invalid("stale successor");
+        }
+
+        if (stepId == replacementNext)
+        {
+            throw SagatException.Invalid("self-link");
+        }
+
+        RootNode(result, replacementNext);
+        node["next"] = replacementNext;
+        return result;
+    }
+
     /// <summary>Starts a workflow definition. The name is lower case letters, digits and dashes, 3 to 64, starting with a letter.</summary>
     public static WorkflowBuilder Create(string name) => new(name);
 

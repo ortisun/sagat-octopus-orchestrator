@@ -1370,3 +1370,19 @@ fn a_line_that_gives_the_switch_a_value_is_read_as_one() {
         assert_eq!(value_given(line, name).as_deref(), value, "{line}");
     }
 }
+
+#[test]
+fn contended_poll_controls_are_independent_and_opt_in() {
+    let default = parse(&[]).expect("config");
+    assert!(default.worker.poll_bound == 0 && !default.worker.poll_spread);
+    let bound = parse(&[("SAGAT_POLL_BOUND", "8")]).expect("bound");
+    assert!(bound.worker.poll_bound == 8 && !bound.worker.poll_spread);
+    let spread = parse(&[("SAGAT_POLL_SPREAD", "true")]).expect("spread");
+    assert!(spread.worker.poll_bound == 0 && spread.worker.poll_spread);
+    for invalid in ["-1", "true", "4294967296"] {
+        assert!(parse(&[("SAGAT_POLL_BOUND", invalid)]).is_err());
+    }
+    for name in ["SAGAT_POLL_SPREAD", "SAGAT_POLL_BOUND"] {
+        assert!(parse(&[(name, "invalid")]).is_err());
+    }
+}

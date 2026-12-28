@@ -102,6 +102,17 @@ tests/contract/scalability-ha/ (with fixtures/), tests/integration/scalability-h
 
 Performance reports with hardware/configuration, zero confirmed Run loss in fault injection and validated DR restore.
 
+### Recovery evidence
+
+For Task 010-031 the [recovery drill](../../runbooks/disaster-recovery.md)
+checks complete rows in the journal and both audit tables. It rejects
+incomplete evidence, a mismatch in the population at the restore point,
+a failed replay in either mode or a lost synchronous acknowledgement.
+Asynchronous loss is reported from the observed counts.
+The restore must also verify the base backup manifest, open a synthetic
+secret with a separately held test key and read the expected bytes from
+a separately restored filesystem object through the recovered catalog.
+
 ### Synthetic worker polling model (2026-10-25)
 
 The closed-loop transition benchmark follows the existing polling contract in

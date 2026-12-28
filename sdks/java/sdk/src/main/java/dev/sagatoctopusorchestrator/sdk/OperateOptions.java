@@ -1,5 +1,7 @@
 package dev.sagatoctopusorchestrator.sdk;
 
+import java.util.List;
+
 /** Options of {@link SagatClient#operate} and {@link SagatClient#cancel}. */
 public final class OperateOptions {
     /** The outcome an operator gives to a step ({@code RESOLVE_STEP}). */
@@ -11,6 +13,7 @@ public final class OperateOptions {
     private String idempotencyKey;
     private String traceparent;
     private String stepId;
+    private List<ApprovalScope> instancePath;
     private Outcome outcome;
     private String errorCode;
     private Long expectedRunVersion;
@@ -33,6 +36,22 @@ public final class OperateOptions {
     public OperateOptions stepId(String value) {
         this.stepId = value;
         return this;
+    }
+
+    /** Enclosing iterations of the step, outermost first. Omit for a root step. */
+    public OperateOptions instancePath(List<ApprovalScope> value) {
+        if (value != null && (value.size() > 8 || value.stream().anyMatch(segment -> segment == null
+                || segment.scopeNodeId() == null || segment.scopeNodeId().isEmpty()
+                || segment.scopeNodeId().codePointCount(0, segment.scopeNodeId().length()) > 64
+                || segment.iterationIndex() < 0 || segment.iterationIndex() > 9999))) {
+            throw SagatException.invalid("invalid step instance path");
+        }
+        this.instancePath = value == null ? null : List.copyOf(value);
+        return this;
+    }
+
+    public List<ApprovalScope> instancePath() {
+        return instancePath;
     }
 
     public OperateOptions outcome(Outcome value) {

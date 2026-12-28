@@ -18,5 +18,5 @@ thiserror.workspace = true
 [dev-dependencies]
 # The reference implementation of CEL, used only as a test oracle (it recurses without bound on
 # hostile input, which is exactly why production code does not use it).
-cel = "0.15"
+cel = "0.16"
 proptest = { version = "1", default-features = false, features = ["std"] }

@@ -166,6 +166,18 @@ export class DraftSaver {
     return !this.#snapshot.unsaved && this.#state.kind === 'saved';
   }
 
+  /** Cancel local edits before closing. A request already sent must finish first. */
+  discardUnsaved(): boolean {
+    if (this.#inflight !== undefined) return false;
+    this.#clearTimer();
+    this.#fields = { ...this.#server.fields };
+    this.#attempt = undefined;
+    this.#retries = 0;
+    this.#state = { kind: 'saved' };
+    this.#publish();
+    return true;
+  }
+
   /** The author chose the platform's copy: their own text is dropped. */
   adoptTheirs(theirs: Script): void {
     this.#clearTimer();

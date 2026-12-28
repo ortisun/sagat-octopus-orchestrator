@@ -33,6 +33,12 @@ schedules:
 nats:
   url: nats://nats.nats.svc:4222
   credentialsSecret: sagat-nats
+  # Set this to a Secret with engine.creds and control-plane.creds when wake.enabled is true.
+  wakeCredentialsSecret: ""
+
+wake:
+  # Keep off until the on/off measurement for this installation shows a gain.
+  enabled: false
 
 controlPlane:
   replicas: 3

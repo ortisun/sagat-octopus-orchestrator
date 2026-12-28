@@ -10,6 +10,7 @@ export const VIRTUAL_ABOVE = 200;
 const ROW_HEIGHT = 72;
 
 export interface NodesTableProps {
+  available?: readonly { type: string }[] | undefined;
   doc: IrDocument;
   selectedId: string | undefined;
   problems: ReadonlyMap<string, number>;
@@ -57,6 +58,7 @@ function Row({
   measure?: (element: HTMLTableRowElement | null) => void;
 }) {
   const spec = kindOf(node.type);
+  const readOnly = props.available !== undefined && !props.available.some(kind => kind.type === node.type);
   const first = doc.entrypoint === node.id;
   const id = clip(node.id, 64);
   return (
@@ -96,7 +98,8 @@ function Row({
             <span aria-hidden="true">⊘</span> Not run yet
           </span>
         ) : null}
-        {problems === 0 && advice === 0 && (spec?.runs ?? true) ? <span className="hint">None</span> : null}
+        {readOnly ? <span className="wf-badge">Read only</span> : null}
+        {!readOnly && problems === 0 && advice === 0 && (spec?.runs ?? true) ? <span className="hint">None</span> : null}
       </td>
       <td>
         <div className="wf-cell-actions">
@@ -107,10 +110,10 @@ function Row({
           ) : null}
           {props.editable ? (
             <>
-              <Button aria-label={`Connect ${id}…`} onClick={() => props.onConnect(node.id)} disabled={(spec?.handles ?? []).length === 0}>
+              <Button aria-label={`Connect ${id}…`} onClick={() => props.onConnect(node.id)} disabled={readOnly || (spec?.handles ?? []).length === 0}>
                 Connect…
               </Button>
-              <Button aria-label={`Set ${id} as first step`} onClick={() => props.onSetFirst(node.id)} disabled={first}>
+              <Button aria-label={`Set ${id} as first step`} onClick={() => props.onSetFirst(node.id)} disabled={first || readOnly}>
                 Set as first step
               </Button>
               <Button variant="danger" aria-label={`Delete ${id}`} onClick={() => props.onDelete(node.id)}>

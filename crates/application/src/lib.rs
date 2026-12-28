@@ -8,6 +8,7 @@ pub mod approval_progress;
 pub mod approval_scheduler;
 pub mod authz;
 pub mod bindings;
+pub mod capabilities;
 pub mod capacity_acquire;
 pub mod capacity_discovery;
 pub mod capacity_finish;
@@ -67,6 +68,7 @@ pub mod shards;
 pub mod signing;
 pub mod step_logs;
 pub mod telemetry;
+pub mod tenant_boundary;
 pub mod worker;
 
 pub mod batch;

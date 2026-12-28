@@ -1,6 +1,6 @@
 //! The REST additions of feature 035 (contracts/connections.md), merged into the canonical
 //! `contracts/openapi.yaml` by T035-008. Every change is additive: the operations
-//! that exist today keep their exact definition.
+//! predating Iceberg keep their exact definition after accounting for the explicitly tested changes below.
 //!
 //! The baseline of existing operations (`fixtures/openapi-operations.json`) is a digest of each operation and the
 //! parameters of its path. When an operation changes on purpose, read the diff and rerun with
@@ -60,9 +60,87 @@ fn blessing() -> bool {
     std::env::var_os("SAGAT_CONTRACT_BASELINE_BLESS").is_some()
 }
 
+/// Check the changes to schedule inputs, script revisions and tenant audit records before
+/// comparing the rest of each operation to its original digest, including path parameters.
+fn check_later_changes(paths: &mut Value) {
+    let list = &mut paths["/namespaces/{namespaceId}/schedules"]["get"]["description"];
+    assert_eq!(
+        list,
+        concat!(
+            "Needs `schedule:read`. Only `action.hasInput` indicates whether input exists. ",
+            "Neither its value nor its digest is returned. Every filter given has to hold. ",
+            "The order and cursor match the unfiltered listing, so a page ends where the next begins. ",
+            "An unsupported value returns `400`.\n"
+        )
+    );
+    *list = Value::String(concat!(
+        "Needs `schedule:read`. Never returns the input of the runs, only its digest. ",
+        "Every filter given has to hold; the order and the cursor are those of the listing without them, ",
+        "so a page ends where the next begins. A value that is not one of the listed ones is `400`.\n"
+    ).into());
+    let update =
+        &mut paths["/namespaces/{namespaceId}/schedules/{scheduleId}"]["put"]["description"];
+    let (before, after) = update.as_str().expect("schedule update description").split_once(concat!(
+        "Send either the full `action.input` or `action.keepInput: true`.\n",
+        "Reuse requires the same workflow, version selection and nominal time field as `expectedRevision`.\n",
+        "A replacement of `{}` explicitly clears the input."
+    )).expect("the update specifies when stored input may be reused");
+    *update = Value::String(format!("{before}The input is always sent whole.{after}"));
+
+    let publish = &mut paths["/namespaces/{namespaceId}/scripts/{scriptId}/versions"]["post"];
+    assert_eq!(
+        publish
+            .as_object_mut()
+            .expect("publish operation")
+            .remove("requestBody"),
+        Some(json!({
+            "required": false,
+            "content": {"application/json": {"schema": {
+                "type": "object", "additionalProperties": false,
+                "properties": {"expectedRevision": {"$ref": "#/components/schemas/ExpectedScriptRevision"}}
+            }}}
+        }))
+    );
+    let responses = publish["responses"]
+        .as_object_mut()
+        .expect("publish responses");
+    for (code, response) in [("400", "BadRequest"), ("422", "ValidationError")] {
+        assert_eq!(
+            responses.remove(code),
+            Some(json!({"$ref": format!("#/components/responses/{response}")}))
+        );
+    }
+    let test = &mut paths["/namespaces/{namespaceId}/scripts/{scriptId}/test-runs"]["post"];
+    assert_eq!(
+        test["responses"]
+            .as_object_mut()
+            .expect("test responses")
+            .remove("409"),
+        Some(json!({"$ref": "#/components/responses/Conflict"}))
+    );
+
+    let description = &mut paths["/audit"]["get"]["description"];
+    let (before, after) = description.as_str().expect("audit description").split_once(concat!(
+        "**A caller that names a resource not in this tenant is recorded as `access.denied.not_found`**, ",
+        "with the kind of resource and no identifier: the same record whether the resource does not exist ",
+        "or belongs to another tenant, so the trail tells no more than the `404` does; the identifier and ",
+        "the other tenant are kept by the platform's operators, outside every tenant's trail. Records ",
+        "`access.denied.cross_tenant` written before that change are not returned."
+    )).expect("audit describes identical tenant records for foreign and missing resources");
+    let original = concat!(
+        "**Denied attempts to reach another tenant's resource (`access.denied.cross_tenant`) are not returned**: ",
+        "they are written only when the identifier exists elsewhere, so listing them would tell the reader ",
+        "whether an identifier they tried exists in another tenant, which the `404` does not; ",
+        "the platform's operators keep them."
+    );
+    *description = Value::String(format!("{before}{original}{after}"));
+}
+
 #[test]
 fn existing_operations_keep_their_exact_definition() {
-    let current = operation_digests(&openapi());
+    let mut document = openapi();
+    check_later_changes(&mut document["paths"]);
+    let current = operation_digests(&document);
     let baseline_path = fixtures().join("openapi-operations.json");
     if blessing() {
         let text = serde_json::to_string_pretty(&json!({"operations": current})).expect("JSON");

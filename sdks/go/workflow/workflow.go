@@ -53,6 +53,7 @@ type ApprovalPolicy struct {
 	ExcludeInitiator *bool
 }
 
+var nodeIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
 var namePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{2,63}$`)
 var artifactDigestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
@@ -109,6 +110,9 @@ func (b *Builder) push(n node) *Builder {
 	id, _ := n["id"].(string)
 	if id == "" {
 		return b.fail(sagat.Invalid("a node needs an id"))
+	}
+	if !nodeIDPattern.MatchString(id) {
+		return b.fail(sagat.Invalid("invalid node id"))
 	}
 	// An id is checked when its node is added to its flow, and again by Build over the whole document.
 	if _, twice := b.ids[id]; twice {
@@ -629,7 +633,7 @@ func (b *Builder) Build() (map[string]any, error) {
 	}
 	// The flows inside are read now, not when they were joined: a step added to a branch or to a saga body
 	// after the join is part of the document, and a mistake in it is raised here.
-	if err := b.joinedErr(); err != nil {
+	if err := b.joinedErr(make(map[*Builder]bool), ""); err != nil {
 		return nil, err
 	}
 	if len(b.nodes) == 0 {
@@ -839,28 +843,35 @@ func (b *Builder) Build() (map[string]any, error) {
 	return clone(document).(map[string]any), nil
 }
 
-// joinedErr is the first mistake in the flows joined to this one, at any depth, as they are now.
-func (b *Builder) joinedErr() error {
-	for _, inner := range b.embedded {
-		if inner.err != nil {
-			return inner.err
-		}
-		if inner.sagaID != "" {
-			for _, n := range inner.nodes {
-				if n["type"] == "end" {
-					return sagat.Invalid("saga %s cannot hold an end node", inner.sagaID)
-				}
+// joinedErr validates live references before flattening. Track only the active
+// path so independent uses of a flow still get the usual node identity checks.
+func (b *Builder) joinedErr(active map[*Builder]bool, saga string) error {
+	if b.err != nil {
+		return b.err
+	}
+	if active[b] {
+		return sagat.Invalid("joined flow cycle is not allowed")
+	}
+	active[b] = true
+	defer delete(active, b)
+
+	if b.sagaID != "" {
+		saga = b.sagaID
+	}
+	if saga != "" {
+		for _, n := range b.nodes {
+			if n["type"] == "end" {
+				return sagat.Invalid("saga %s cannot hold an end node", saga)
 			}
 		}
-		if err := inner.joinedErr(); err != nil {
+	}
+	for _, inner := range b.embedded {
+		if err := inner.joinedErr(active, saga); err != nil {
 			return err
 		}
 	}
 	for _, body := range b.bodies {
-		if body.err != nil {
-			return body.err
-		}
-		if err := body.joinedErr(); err != nil {
+		if err := body.joinedErr(active, ""); err != nil {
 			return err
 		}
 	}
@@ -898,9 +909,114 @@ func (b *Builder) JSON() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return CanonicalDocument(document)
+}
+
+// CanonicalDocument writes the canonical JSON of a built or locally edited workflow.
+func CanonicalDocument(document map[string]any) (string, error) {
 	text, err := jsonx.Canonical(document)
 	if err != nil {
 		return "", err
 	}
 	return string(text), nil
+}
+
+// RepinScript returns a local copy of a workflow JSON document with a new
+// artifact on the specified root script. It does not publish the document.
+func RepinScript(document map[string]any, stepID, expectedDigest, replacementDigest string) (map[string]any, error) {
+	if !artifactDigestPattern.MatchString(expectedDigest) || !artifactDigestPattern.MatchString(replacementDigest) {
+		return nil, sagat.Invalid("script needs a sha256 artifact digest")
+	}
+	result := clone(document).(map[string]any)
+	target, err := rootNode(result, stepID)
+	if err != nil {
+		return nil, err
+	}
+	if target["type"] != "script" {
+		return nil, sagat.Invalid("expected one root script node")
+	}
+	if target["artifactDigest"] != expectedDigest {
+		return nil, sagat.Invalid("stale script artifact")
+	}
+	target["artifactDigest"] = replacementDigest
+	return result, nil
+}
+
+func rootNode(document map[string]any, stepID string) (node, error) {
+	nodes, _ := document["nodes"].([]any)
+	var target node
+	for _, raw := range nodes {
+		n, ok := raw.(node)
+		if !ok || n["id"] != stepID {
+			continue
+		}
+		if target != nil {
+			return nil, sagat.Invalid("expected one root node")
+		}
+		target = n
+	}
+	if target == nil || stepID == "" {
+		return nil, sagat.Invalid("expected one root node")
+	}
+	return target, nil
+}
+
+// ActivityBinding is a snapshot of a linked root activity.
+type ActivityBinding struct {
+	Activity string
+	Next     string
+}
+
+// ReadActivity reads one linked root activity without exposing mutable node data.
+func ReadActivity(document map[string]any, stepID string) (ActivityBinding, error) {
+	n, err := rootNode(document, stepID)
+	if err != nil {
+		return ActivityBinding{}, err
+	}
+	activity, _ := n["activity"].(string)
+	next, _ := n["next"].(string)
+	if n["type"] != "activity" || activity == "" || next == "" {
+		return ActivityBinding{}, sagat.Invalid("expected a linked activity")
+	}
+	return ActivityBinding{Activity: activity, Next: next}, nil
+}
+
+// ReplaceActivity changes one activity name in a private copy of the draft.
+func ReplaceActivity(document map[string]any, stepID, expectedActivity, replacementActivity string) (map[string]any, error) {
+	result := clone(document).(map[string]any)
+	n, err := rootNode(result, stepID)
+	if err != nil {
+		return nil, err
+	}
+	if n["type"] != "activity" || expectedActivity == "" || replacementActivity == "" {
+		return nil, sagat.Invalid("expected activity names")
+	}
+	if n["activity"] != expectedActivity {
+		return nil, sagat.Invalid("stale activity")
+	}
+	n["activity"] = replacementActivity
+	return result, nil
+}
+
+// ReconnectStep moves an existing activity or script edge in a private copy of the draft.
+func ReconnectStep(document map[string]any, stepID, expectedNext, replacementNext string) (map[string]any, error) {
+	result := clone(document).(map[string]any)
+	n, err := rootNode(result, stepID)
+	if err != nil {
+		return nil, err
+	}
+	if n["type"] != "activity" && n["type"] != "script" {
+		return nil, sagat.Invalid("expected activity or script")
+	}
+	if expectedNext == "" || n["next"] != expectedNext {
+		return nil, sagat.Invalid("stale successor")
+	}
+	if stepID == replacementNext {
+		return nil, sagat.Invalid("self-link")
+	}
+	if _, err = rootNode(result, replacementNext); err != nil {
+		return nil, err
+	}
+	n["next"] = replacementNext
+	return result, nil
 }

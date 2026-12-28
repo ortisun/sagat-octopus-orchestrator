@@ -22,7 +22,7 @@ use bollard::container::LogOutput;
 use bollard::models::{ContainerCreateBody, HostConfig, HostConfigLogConfig, ResourcesUlimits};
 use bollard::query_parameters::{
     AttachContainerOptionsBuilder, CreateContainerOptionsBuilder, CreateImageOptionsBuilder,
-    RemoveContainerOptionsBuilder, StatsOptionsBuilder,
+    InspectImageOptions, RemoveContainerOptionsBuilder, StatsOptionsBuilder,
 };
 use futures_util::StreamExt as _;
 use sagat_application::sandbox::{
@@ -357,7 +357,11 @@ func Run(input any, client *octopus.Client) (any, error) {
     }
 
     async fn ensure_image(&self, reference: &str) -> Result<String, ()> {
-        if let Ok(found) = self.docker.inspect_image(reference).await {
+        if let Ok(found) = self
+            .docker
+            .inspect_image(reference, None::<InspectImageOptions>)
+            .await
+        {
             return found.id.ok_or(());
         }
         let options = if reference.contains('@') {
@@ -387,7 +391,7 @@ func Run(input any, client *octopus.Client) (any, error) {
             .map_err(|_| ())?
             .insert(reference.to_owned());
         self.docker
-            .inspect_image(reference)
+            .inspect_image(reference, None::<InspectImageOptions>)
             .await
             .map_err(|_| ())?
             .id

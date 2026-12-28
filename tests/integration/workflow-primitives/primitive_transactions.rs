@@ -1003,28 +1003,35 @@ async fn collection_admission_writes_expected_journal_projection_and_usage_atomi
         NodeId::parse("work").expect("activity node"),
     );
     let admission_outbox = Uuid::now_v7();
+    let command = CollectionAdmission::new(
+        transition(
+            &w,
+            run,
+            entered.run_version,
+            owner.clone(),
+            authority.clone(),
+        ),
+        scope,
+        0,
+        activity_instance.clone(),
+        ActivityName::parse("line.process").expect("activity"),
+        item,
+        1,
+        admission_outbox,
+    )
+    .expect("admission");
+    let notices = super::wake::Notices::refuse(&w.db.pool).await;
+    let store = store.with_wake_sink(notices.clone());
+    store
+        .admit_collection_activity(&command)
+        .await
+        .expect_err("commit refused");
+    notices.allow(&w.db.pool).await;
     let admitted = store
-        .admit_collection_activity(
-            &CollectionAdmission::new(
-                transition(
-                    &w,
-                    run,
-                    entered.run_version,
-                    owner.clone(),
-                    authority.clone(),
-                ),
-                scope,
-                0,
-                activity_instance.clone(),
-                ActivityName::parse("line.process").expect("activity"),
-                item,
-                1,
-                admission_outbox,
-            )
-            .expect("admission"),
-        )
+        .admit_collection_activity(&command)
         .await
         .expect("admit activity");
+    notices.expect(1);
     assert_eq!(
         telemetry_head(&w.db.pool, tenant, run.as_uuid()).await,
         admitted.run_version

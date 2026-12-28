@@ -12,6 +12,8 @@ mod executions;
 mod log_quotas;
 mod migration;
 mod scripts;
+#[path = "../starter.rs"]
+mod starter;
 mod trials;
 
 use sagat_application::scripts::{

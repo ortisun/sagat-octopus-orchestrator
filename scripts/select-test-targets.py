@@ -34,9 +34,9 @@ Scoped selection:
                 workspace packages whose Rust sources read it, found from their string literals (Readers), and
                 nothing else; a package selected this way also selects its dependents, as a changed package does.
   SDKs, Studio  an SDK's unit tests run when a file under sdks/<language>/ changed; the Studio's when a file under
-                frontend/ changed; the scripts' when a file under scripts/ changed; the lake runtime's (Python,
+                frontend/ changed; the scripts' when scripts/ or the parity inputs changed; the lake runtime's (Python,
                 its lock and its image) when a file other than Markdown under runners/lake/ changed.
-  nothing       Markdown, docs/, .claude/, infra/ and the rest select no test.
+  nothing       other Markdown, docs/, .claude/, infra/ and the rest select no test.
 
 Shards. The selected suites do not run one after another in one CI step (with every suite selected, that step outgrew
 its 110 minutes: run 44793165198). They are spread over parallel jobs, each of which builds `sagat-tests` once and runs
@@ -48,7 +48,7 @@ a shard overflows the budget, up to MAX_SHARDS. Which suites run is decided abov
 It prints the decision and appends it to $GITHUB_OUTPUT:
 
   full=true|false   crates=<package names|ALL>   sdks=<languages>   frontend=true|false   scripts=true|false
-  lake=true|false
+  lake=true|false   throughput_gate=true|false (hot path or throughput measurement changed)
   targets=<target names>   any=true|false   all=true|false
   shards=<JSON list of {"index", "count", "targets", "seconds"}, empty when no suite is selected>
 
@@ -76,6 +76,13 @@ BUDGET_SUITES = ("integration_claim_transition_efficiency",)
 LAKE_SUITES = ("integration_iceberg_writes", "fault_iceberg_writes", "e2e_iceberg_writes", "perf_iceberg_writes")
 STEP_LOG_SUITES = ("integration_step_logs",)
 STEP_LOG_SERVER_SUITES = STEP_LOG_SUITES + BUDGET_SUITES + ("contract_platform_foundation",)
+HOT_PATH = re.compile(r"crates/infra-postgres/|crates/application/src/(worker|execution)(\.rs$|/)|crates/application/src/runs\.rs$")
+THROUGHPUT_FILES = {
+    "scripts/select-test-targets.py", "scripts/throughput-gate.py", "scripts/hot-path-campaign.py",
+    "scripts/tests/test_throughput_gate.py", "scripts/tests/test_hot_path_campaign.py",
+    "tests/performance/scalability-ha/README.md",
+    "scripts/tests/test_select_test_targets.py", ".github/workflows/throughput-pilot.yml", ".github/workflows/ci.yml",
+}
 HARNESSES = (
     (re.compile(r"frontend/e2e/"), BROWSER_SUITES),
     (re.compile(r"sdks/[a-z]+/conformance/"), SDK_SUITES),
@@ -85,8 +92,7 @@ HARNESSES = (
     # The budget of the hot path (OD-2026-11-12-4, design 038): what a lease and a completion cost the database is a
     # property of the code that runs them, not of the suite that measures it, so the code selects the suite. Every
     # statement and trigger of the adapter can add to it, and so can the claim and the command path that drive it.
-    (re.compile(r"crates/infra-postgres/|crates/application/src/(worker|execution)(\.rs$|/)|crates/application/src/runs\.rs$"),
-     BUDGET_SUITES),
+    (HOT_PATH, BUDGET_SUITES),
     # The step logs of design 041 (constitution 4.5.0, OD-2026-11-15-10; task T041-32). The server's step-log code and
     # the files that call it select the step-log suite, the isolation and budget suite that holds the quota-lease tests,
     # and the fitness tests of the domain's closed sets.
@@ -394,6 +400,7 @@ class Decision:
     def __init__(self, targets):
         self.targets = targets
         self.full = False
+        self.throughput_gate = False
         self.crates, self.sdks, self.frontend, self.scripts, self.lake = set(), set(), False, False, False
         self.chosen, self.everything, self.reasons = set(), False, []
 
@@ -418,6 +425,10 @@ def scope(root, base, head, targets, workspace):
     if files is None:
         decision.run_everything("the diff against the base could not be read")
         return decision
+    decision.throughput_gate = any(
+        HOT_PATH.match(rel) or rel in THROUGHPUT_FILES or rel.startswith("tests/performance/scalability-ha/")
+        for rel in files
+    )
     if any(rel.startswith(".github/workflows/") for rel in files):
         decision.run_everything("the workflow itself changed, so it is checked by running all of it")
         return decision
@@ -450,6 +461,9 @@ def scope(root, base, head, targets, workspace):
                     decision.reasons.append((name, f"{rel} is a contract the package reads"))
             # A harness may also be tied to a contract (the worker protocol of design 041, task T041-32).
             harnesses(rel)
+            continue
+        if rel in {"tasks/todo.md", "tasks/reviews/2026-12-27-competitive-parity/matriz.html"}:
+            decision.scripts = True
             continue
         if MARKDOWN.fullmatch(rel):
             continue
@@ -544,6 +558,7 @@ def emit(decision, durations):
         f"frontend={flag(frontend)}",
         f"scripts={flag(scripts)}",
         f"lake={flag(lake)}",
+        f"throughput_gate={flag(decision.throughput_gate)}",
         f"targets={' '.join(sorted(decision.chosen))}",
         f"any={flag(decision.chosen)}",
         f"all={flag(decision.everything)}",

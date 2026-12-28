@@ -13,8 +13,9 @@ platform: to learn what the platform does, start at [the concepts](../concepts/R
 
 | Page | What it tells you |
 |---|---|
-| [comparison.md](comparison.md) | Sagat against Temporal and Windmill, capability by capability, and the order of work that makes it a real alternative |
+| [comparison.md](comparison.md) | Known gaps against Temporal, Windmill and DBOS and the evidence needed for 1.0.0 |
 | [roadmap.md](roadmap.md) | The features in the order they are built, what each depends on, and its release |
+| [Delivery program](../../tasks/plan.md) | The work packages for 1.0, their dependencies and how to check coverage of the comparison |
 | [owner-decisions.md](owner-decisions.md) | What the owner decided, in the owner's words, and what each decision covers |
 | [traceability.md](traceability.md) | For each feature: its requirements, the tests that prove them, and what is still open |
 | [timeline.md](timeline.md) | Every brief, specification, decision and verification note under its date |

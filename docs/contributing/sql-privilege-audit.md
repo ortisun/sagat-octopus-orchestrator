@@ -14,8 +14,18 @@ as sagat_app. It also probes executable statements where its parameter model per
 is a lexical fitness function, not an interpreter for arbitrary Rust or runtime-built SQL.
 Keep the least-privilege service suites as a separate gate.
 
+For the query that orders live engines, check each column read by the projection,
+the two filters and the ordering. Probe each column as the runtime role. A change
+to any of these references must change the required permissions. More complex
+queries still require table access. Probe that access by selecting all columns.
+The role must be unable to read `serving_instances.token_hash`.
+
 The supported string forms include literals, concat!, fixed no-argument SQL predicates and
-the existing prefix/literal-tail templates. Parent predicates are read from the actual
+the existing prefix/literal-tail templates. For the candidate scan, the template
+takes two literals. Insert the exclusion in every branch before its limit and
+append the final projection. Check the resulting common table expression as a
+single statement, preserving unresolved predicates even after the first insertion.
+An unsupported argument must fail the audit. Parent predicates are read from the actual
 infra-postgres execution.rs source. Only their declarations enter the registry; parent SQL
 statements are not copied to every child file. Exact crate::execution and $crate::execution
 keys remain separate from local names. Child modules inherit the lexical parent; other files

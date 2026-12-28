@@ -70,6 +70,8 @@ pub use server::{HttpTlsConfig, ServerConfig, serve, serve_tls, serve_unix};
 pub struct AppState<S, C> {
     pub identity: Arc<IdentityService<S, C>>,
     pub verifier: Arc<TokenVerifier>,
+    /// Publication switches advertised to all authenticated tenants of this replica.
+    pub(crate) capabilities: Arc<[sagat_application::capabilities::AdvertisedCapability]>,
     /// Per-tenant request budget, checked after authentication.
     pub limiter: Arc<RateLimiter>,
     /// Per-subject request budget, checked right after the token verifies and BEFORE any database
@@ -125,6 +127,7 @@ impl<S, C> AppState<S, C> {
         Self {
             identity: Arc::new(identity),
             verifier: Arc::new(verifier),
+            capabilities: Arc::default(),
             limiter: Arc::new(limiter),
             subject_limiter: Arc::new(RateLimiter::from_valid(RateLimitConfig::subject_default())),
             tenant_concurrency: Arc::new(TenantConcurrency::new(
@@ -134,6 +137,16 @@ impl<S, C> AppState<S, C> {
             ready_refresh: Arc::new(tokio::sync::Mutex::new(())),
             serving_gate: None,
         }
+    }
+
+    /// Install the publication capabilities at startup, before cloning the state for the routers.
+    #[must_use]
+    pub fn with_capabilities(
+        mut self,
+        capabilities: Vec<sagat_application::capabilities::AdvertisedCapability>,
+    ) -> Self {
+        self.capabilities = capabilities.into();
+        self
     }
 
     /// Makes the state obey the gate of the process's registry membership: a closed gate refuses every call but
@@ -165,6 +178,7 @@ impl<S, C> Clone for AppState<S, C> {
         Self {
             identity: Arc::clone(&self.identity),
             verifier: Arc::clone(&self.verifier),
+            capabilities: Arc::clone(&self.capabilities),
             limiter: Arc::clone(&self.limiter),
             subject_limiter: Arc::clone(&self.subject_limiter),
             tenant_concurrency: Arc::clone(&self.tenant_concurrency),
@@ -231,7 +245,7 @@ where
     let slots = Arc::new(tokio::sync::Semaphore::new(limits.max_in_flight.max(1)));
     let api = Router::new()
         .route("/auth/context", get(identity::auth_context))
-        .route("/version", get(identity::platform_version))
+        .route("/version", get(identity::platform_version::<S, C>))
         .route(
             "/workspaces",
             get(identity::list_workspaces::<S, C>).post(identity::create_workspace::<S, C>),
@@ -993,7 +1007,7 @@ where
 
     let identity_routes = Router::new()
         .route("/auth/context", get(identity::auth_context))
-        .route("/version", get(identity::platform_version))
+        .route("/version", get(identity::platform_version::<S, C>))
         .route(
             "/workspaces",
             get(identity::list_workspaces::<S, C>).post(identity::create_workspace::<S, C>),

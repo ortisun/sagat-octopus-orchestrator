@@ -167,3 +167,32 @@ async fn a_wrong_credential_is_refused_and_does_nothing() {
         "{error}"
     );
 }
+
+#[tokio::test]
+async fn missing_typescript_image_reports_an_unavailable_sandbox() {
+    use crate::support::bounded::{START_LIMIT, within};
+    use sagat_application::sandbox::{BuildFailure, BuildRequest, Sandbox};
+    use sagat_domain::scripts::{Language, Policy, Source};
+    use sagat_infra_sandbox::{DockerSandbox, Images};
+
+    let images = Images {
+        typescript: "127.0.0.1:0/sagat-unavailable:missing".to_owned(),
+        ..Images::default()
+    };
+    let sandbox = DockerSandbox::connect(images).expect("container engine");
+    let request = BuildRequest {
+        language: Language::TypeScript,
+        source: Source::parse("export default () => 1;").expect("valid script"),
+        policy: Policy::default(),
+        lockfile: None,
+        input_schema: None,
+        output_schema: None,
+    };
+    let result = within(
+        "check image availability",
+        START_LIMIT,
+        sandbox.build(request),
+    )
+    .await;
+    assert!(matches!(result, Err(BuildFailure::Unavailable)));
+}

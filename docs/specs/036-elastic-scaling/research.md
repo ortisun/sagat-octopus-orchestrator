@@ -90,12 +90,37 @@ Numbering: decisions `D1700`–`D1739`, gaps `G1700`–`G1718`, owner question `
 - **Gap 1710 — The division of the event dispatcher and the delivery worker, and the claim path, are slice 2 and depend on the benchmark** (features 010, Gap 243 and Gap 246).
 - **Gap 1711 — The provider's own stabilization and cooldown add to the platform's.** The chart sets the provider's neutral in `platform` mode; whether that is enough is part of the end-to-end test.
 - **Gap 1712 — A connection-budget tunable meets a pool fixed at creation.** Slice 3 decides between a permit semaphore under a hard cap and a rebuilt pool.
-- **Gap 1713 — No Studio view of signals, policies and decisions** (out of scope of the spec); the API and the CLI are the surface.
+- **Gap 1713 — Studio scaling controls remain unverified.** [Owner decision 2026-12-25-8](../../project/owner-decisions.md#2026-12-25--scaling-in-studio)
+  brings the operator view into scope under Requirement 036-069. Close this gap with
+  the browser evidence for Success criterion 036-024.
 - **Gap 1714 — `docs/runbooks/scaling.md:102` says KEDA is not exercised, while Gap 247 is resolved.** Corrected here.
 - **Gap 1715 — Mixed-version behaviour is tested with an old and a new keeper in one process,** not with two released binaries (as feature 010's Gap 255).
 - **Gap 1716 — Policies are per unit and role, not per connector.** A tenant's lag can raise a shared unit; the cost ceiling and the step bound it, and the operator-only record flags dominance.
 - **Gap 1717 — The platform audit trail is read through the API and the CLI only.**
 - **Gap 1718 — Credential-in-text detection is a heuristic.** The declaration validator refuses user information in a destination and parameters named like a credential in the query string or the query text (Requirement 036-058); it cannot recognise a secret written as free text, and says so.
+
+- **Gap 036-001 — Forecast quality and overhead remain unmeasured.**
+  [Owner decision 2026-12-25-9](../../project/owner-decisions.md#2026-12-25--predictive-scaling)
+  adds Requirement 036-070. Compare candidate methods with a baseline that repeats
+  the last comparable period. Evaluate successive periods using only earlier data.
+  Report false peaks, missed peaks and lead time alongside the resource costs in
+  Success criterion 036-025. Select the history window, confidence threshold,
+  forecast horizon and resource budgets from these results.
+
+- **Gap 036-002 — Cost allocation and enforcement.**
+  [Owner decision 2026-12-25-10](../../project/owner-decisions.md#2026-12-25--cost-management)
+  adds Requirement 036-071. Compare ways to allocate idle and shared capacity across
+  tenants, workflows and pools. Document usage units, rounding, timing of late data,
+  currency handling and attribution of work shared across pools. For Success criterion 036-026, compare
+  savings, queue delay, throughput and accounting overhead on the same workload.
+
+- **Gap 036-003 — Budget enforcement under contention.**
+  [Delegated decision 2026-12-25-12](../../project/roadmap.md#budget-enforcement)
+  selects scoped policies under Requirement 036-072. Alerts alone cannot contain
+  new demand. A blanket reduction can slow recovery and affect other tenants.
+  Explicit rules on new starts preserve operator control. For Success criterion 036-027
+  measure queue delay, admission overhead and fairness. Verify idle capacity before
+  reducing a pool and prove that a retry cannot reserve capacity twice.
 
 ## Owner questions
 

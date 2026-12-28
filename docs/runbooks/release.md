@@ -30,8 +30,15 @@ Each archive holds the binary and `LICENSE`. Every file has a **build provenance
 1. Bump the version everywhere it is stated: `Cargo.toml` (`[workspace.package] version`) and
    `Cargo.lock` (`cargo update --workspace --offline`), `scripts/package-sdks.sh` (`SDK_VERSION`)
    with every SDK manifest and version constant, `frontend/apps/studio/package.json` and the
-   lockfile entries, the OpenAPI `info.version`, and `infra/helm` `Chart.yaml`.
-   `bash scripts/release-version.sh` prints the version, or fails naming the file that disagrees.
+   lockfile entries, both API documents' `info.version`, the lake runner and
+   the chart version and application version in `infra/helm/Chart.yaml`.
+   Run `bash scripts/release-version.sh --release` to check the complete set
+   against the Cargo workspace. Each difference names the file. The worker
+   protocol minor and API specification format numbers have their own versions.
+   The release workflow requires the full check on tags, release and hotfix
+   branches and pull requests to main. Without the flag, a development build
+   still requires workspace, packaging and Studio agreement and reports
+   other differences on standard error. It cannot authorize publication.
 2. Write `docs/releases/<version>.md`: the release job refuses to publish without it. Its first heading names the
    version, and it names every switch that is on by default now and was not at the last tag;
    `python3 scripts/check-release-notes.py` lists any it misses ([what the notes must say](../releases/README.md#what-the-notes-must-say)).

@@ -424,11 +424,7 @@ impl Builder {
         self.push(json!({"id":id,"type":"approval","policy":policy,"timeoutMs":timeout_ms,"onApprove":on_approve,"onReject":on_reject,"onExpire":on_expire}))
     }
     pub fn script(&self, id: &str, artifact_digest: &str, options: ScriptOptions) -> &Self {
-        if !artifact_digest.strip_prefix("sha256:").is_some_and(|s| {
-            s.len() == 64
-                && s.bytes()
-                    .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
-        }) {
+        if !super::valid_artifact_digest(artifact_digest) {
             return self.fail("script needs a sha256 artifact digest");
         }
         if options

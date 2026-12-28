@@ -455,3 +455,149 @@ async fn a_change_of_role_revokes_the_grants_and_a_re_promotion_does_not_revive_
         "the same role keeps the grant"
     );
 }
+
+async fn role_of(w: &World, member: &sagat_domain::identity::Principal) -> String {
+    sqlx::query_scalar("SELECT role FROM memberships WHERE tenant_id=$1 AND subject=$2")
+        .bind(w.admin.tenant_id().as_uuid())
+        .bind(member.subject().as_str())
+        .fetch_one(&w.db.pool)
+        .await
+        .expect("role")
+}
+
+/// D2500 (G2500): a role change whose snapshot was taken before a grant committed cannot keep that
+/// grant. The grant writes the grantee's membership row, so the change fails with a serialization
+/// failure and keeps role and grant; its retry, with a new snapshot, removes the grant.
+async fn a_stale_role_change_never_keeps_the_grant(isolation: &str) {
+    let w = world().await;
+    let service = grants(&w);
+    let namespace = w.namespace.id();
+    let member = w.member("stale-role-change", Role::Developer).await;
+    let scope = service
+        .prepare(&w.admin, namespace, &ctx())
+        .await
+        .expect("scope");
+    let level = match isolation {
+        "REPEATABLE READ" => "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ",
+        "SERIALIZABLE" => "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE",
+        _ => unreachable!(),
+    };
+    let change_role = || {
+        sqlx::query("UPDATE memberships SET role='viewer' WHERE tenant_id=$1 AND subject=$2")
+            .bind(w.admin.tenant_id().as_uuid())
+            .bind(member.subject().as_str())
+    };
+
+    let mut change = w.db.pool.begin().await.expect("role change");
+    sqlx::query(level)
+        .execute(&mut *change)
+        .await
+        .expect("isolation");
+    // The first statement takes the snapshot, before the grant exists.
+    sqlx::query("SELECT 1")
+        .execute(&mut *change)
+        .await
+        .expect("snapshot");
+    service
+        .grant(&scope, member.subject().as_str(), &ctx())
+        .await
+        .expect("grant");
+
+    let refused = change_role()
+        .execute(&mut *change)
+        .await
+        .expect_err("a role change older than the grant must not commit around it");
+    let code = refused
+        .as_database_error()
+        .and_then(|error| error.code())
+        .map(|code| code.into_owned());
+    assert_eq!(code.as_deref(), Some("40001"), "{isolation}: {refused}");
+    change.rollback().await.expect("roll back the change");
+    assert_eq!(role_of(&w, &member).await, "developer", "{isolation}");
+    assert_eq!(grant_count(&w, namespace).await, 1, "{isolation}");
+
+    let mut retry = w.db.pool.begin().await.expect("retry");
+    sqlx::query(level)
+        .execute(&mut *retry)
+        .await
+        .expect("isolation");
+    change_role()
+        .execute(&mut *retry)
+        .await
+        .expect("the retry changes the role");
+    retry.commit().await.expect("commit the retry");
+    assert_eq!(role_of(&w, &member).await, "viewer", "{isolation}");
+    assert_eq!(
+        grant_count(&w, namespace).await,
+        0,
+        "{isolation}: the demotion removed the grant"
+    );
+    assert!(!effective(&w, &member).await, "{isolation}");
+}
+
+#[tokio::test]
+async fn a_repeatable_read_role_change_older_than_a_grant_never_keeps_it() {
+    a_stale_role_change_never_keeps_the_grant("REPEATABLE READ").await;
+}
+
+#[tokio::test]
+async fn a_serializable_role_change_older_than_a_grant_never_keeps_it() {
+    a_stale_role_change_never_keeps_the_grant("SERIALIZABLE").await;
+}
+
+/// D2500: at READ COMMITTED a grant that waits for a role change reads the new role, so a member
+/// demoted to a role that cannot read internal values is refused, not granted.
+#[tokio::test]
+async fn a_grant_that_waits_for_a_demotion_reads_the_new_role() {
+    let w = world().await;
+    let service = Arc::new(grants(&w));
+    let namespace = w.namespace.id();
+    let member = w.member("demoted-while-granted", Role::Developer).await;
+    let scope = service
+        .prepare(&w.admin, namespace, &ctx())
+        .await
+        .expect("scope");
+
+    let mut change = w.db.pool.begin().await.expect("role change");
+    sqlx::query("UPDATE memberships SET role='viewer' WHERE tenant_id=$1 AND subject=$2")
+        .bind(w.admin.tenant_id().as_uuid())
+        .bind(member.subject().as_str())
+        .execute(&mut *change)
+        .await
+        .expect("demote");
+
+    let grant_service = Arc::clone(&service);
+    let grant_scope = scope.clone();
+    let subject = member.subject().as_str().to_owned();
+    let mut grant =
+        tokio::spawn(async move { grant_service.grant(&grant_scope, &subject, &ctx()).await });
+    crate::support::eventually("the grant waits for the role change", || async {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype IN ('transactionid', 'tuple') \
+             AND NOT granted)",
+        )
+        .fetch_one(&w.db.pool)
+        .await
+        .expect("waiting row lock")
+        .then_some(())
+    })
+    .await;
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), &mut grant)
+            .await
+            .is_err(),
+        "the grant finished while the role change still held the membership"
+    );
+    change.commit().await.expect("commit the demotion");
+
+    let refused = tokio::time::timeout(Duration::from_secs(5), grant)
+        .await
+        .expect("grant unblocked")
+        .expect("grant task")
+        .expect_err("a viewer cannot be granted");
+    assert!(
+        matches!(refused, RevealGrantError::RoleCannotReveal),
+        "{refused:?}"
+    );
+    assert_eq!(grant_count(&w, namespace).await, 0);
+}

@@ -59,9 +59,89 @@ The server still offers worker protocol 1.6, as 0.2.0 did. The six SDKs offer 1.
    [Details](#security-a-tenants-broker-connection-can-no-longer-be-led-to-the-platforms-own-services).
 7. **`helm upgrade` fails at render when `nats.url` is set without `nats.credentialsSecret`**: the platform's broker
    must take only clients with credentials. [Details](#security-a-tenants-broker-connection-can-no-longer-be-led-to-the-platforms-own-services).
+8. **Croner 5.1.2 changes how stored cron expressions are evaluated.** `SUN-SUN` matches Sundays only.
+   Review [cron expressions on upgrade](../runbooks/schedules.md#cron-expressions-on-upgrade) before deploying.
 
 No REST path was removed. 26 were added; 5 of them are only planned in the contract and not served (the step-log
 routes of design 041 and the catalog browse of feature 035).
+
+## Breaking (security): no read returns a digest of a payload (feature 016, bugfix Task 016-066, Gap 665)
+
+Two reads returned the unsalted SHA-256 of a payload the platform keeps. A reader could hash guesses (`true`, a date, a
+national identifier) and compare, offline, without a trace in the audit. That confirmed values of `pii` and `secret`
+outputs and inputs they may not see (severity High, Owner decision 2026-11-26-566). Both now return something that does not depend
+on the payload:
+
+- **`GET /runs/{runId}/events`**: `payloadRef` keeps its name and type. Its value is now `journal:<runId>:<seq>`, the
+  place of the payload, where it used to be a 64-character hexadecimal digest. It is still `null` for an event that
+  carries no payload. Two equal outputs now have different references.
+- **Schedules** (every answer that carries a schedule): `action.inputDigest` is gone and `action.hasInput` (boolean)
+  says whether the action has an input. The typed schedule action of the six SDKs changes the same way:
+  `inputDigest`/`input_digest`/`InputDigest` becomes `hasInput`/`has_input`/`HasInput`. This is a compile-time break,
+  made on purpose (see below).
+
+There is no setting that restores the digest. What to do:
+
+- *You tested `payloadRef !== null` to find the events with a payload, or showed it as an opaque label*: nothing
+  changes.
+- *You passed the event's `seq` to `payload-inspections` or `payload-disclosures`*: nothing changes. The reference now
+  names that selector, `{"source": "journal", "sequence": <seq>}`.
+- *You compared `payloadRef` values to tell whether two outputs are equal, or hashed an output to check it against
+  `payloadRef`*: read the values through `POST /runs/{runId}/payload-disclosures` (with the audiences and the audit of
+  feature 016) and compare those. An output you may not disclose is one the platform no longer lets you compare.
+- *You compared `inputDigest` across schedule revisions to learn whether the input changed*: a change of input is a new
+  revision. Read the input through `input-disclosures` if you may. The SDKs drop the field and do not leave it `null`,
+  because `null == null` would silently answer "unchanged".
+- *You keep a client of an older release*: it still parses both answers. An older Studio shows the reference where it
+  showed a short digest. An older SDK's typed `inputDigest` is empty (`null`, or `""` in Go). **Code that compares it
+  between two reads now always finds the two equal**, whatever the input: upgrade the SDK before you rely on such a
+  comparison, or remove it. Against an older server, a new SDK and the new
+  Studio report `hasInput: true` when the server still sends `inputDigest`, without keeping the value.
+
+Inside the server nothing moves: the digest is still the content address of stored payloads, and no migration runs.
+
+## Keep schedule input when editing a schedule
+
+Upgrade the API before Studio. Editing timing or policies now keeps the saved input
+by default. To replace it, select **Replace saved input** and enter the full object.
+Entering `{}` deliberately clears the saved fields.
+
+For an API update, send `action.keepInput: true` with `expectedRevision` and omit
+`action.input`. Each SDK has an explicit retention option. If the revision is stale,
+reopen the schedule. Changing workflow, version selection or nominal time field
+requires a replacement. See the [schedule input guide](../runbooks/schedules.md#5-the-input).
+
+## Security: a tenant's audit no longer tells whether an identifier exists in another tenant (Gap 041-028)
+
+What a tenant's audit trail shows changes. A caller who names a run, workflow, namespace, workspace, publication request
+or approval request that is not in its tenant (an HTTP read or admission, a worker report, a step-log batch) used to leave
+`access.denied.cross_tenant` in its own tenant's trail, with the identifier, only when the identifier existed in another
+tenant. `GET /audit` never returned that record, but it was stored in the tenant's part of the trail.
+
+- The caller's tenant now gets `access.denied.not_found` for a missing and a foreign identifier alike: the kind of
+  resource, no identifier, a fixed reason, once per actor and kind in five minutes. `GET /audit` returns it, so an
+  administrator sees a credential that keeps naming things it cannot reach.
+- The detail (the caller's tenant and actor, the identifier, the tenant that owns it) goes to a new platform-scope table,
+  `security_audit_records` (migration `20270219000000_platform_security_audit`), which no API reads; operators query it
+  with SQL (`docs/runbooks/security-governance.md`). It is bounded: in five minutes at most 100 records per caller and owning tenant, and 1000 per caller's tenant and owning tenant.
+- New metrics `cross_tenant_probes_total{resource_type}` and `security_audit_writes_total{outcome}`, and the alert
+  `SagatCrossTenantProbing`.
+- Records `access.denied.cross_tenant` written before the upgrade stay in `audit_records` and stay hidden from tenants.
+  A query or a SIEM rule that looked for that action in `audit_records` should look in `security_audit_records`.
+
+## Editing scripts in the workflow inspector
+
+- Authors can create scripts, edit shared drafts and copy a selected build. Testing and publication
+  accept an optional positive `expectedRevision`. A stale revision now returns a conflict. A script
+  test reports `draftRevision` when known. Older tests do not establish that a draft was tested.
+- Every SDK can replace one root script digest in a local copy, checking its previous digest.
+  Builders now refuse node ids outside the workflow schema, including reserved compensation suffixes.
+- Apply migrations through `20270221000000` before upgrading the control plane. Drain old grant
+  writers before relying on the concurrent demotion fix. Deploy the Studio after the server.
+  Keep the additive schema on rollback. The test revision column cannot be dropped while it
+  contains evidence. Restore a verified backup if the schema must be reverted.
+- Candidate discovery now applies the 1.5 path gate before every limit. No change to negotiated
+  protocol versions, worker retry policy or scheduling order.
 
 ## Uncertain external effects wait for a person (feature 037)
 
@@ -465,7 +545,7 @@ control plane (Gaps 2005 and 2020) describe what goes wrong if one is left runni
 
 ### Migrations
 
-43 migrations were added, from `20261221000000` to `20270211000300`, each with a down file. Each runs in one
+46 migrations were added, from `20261221000000` to `20270221000000`, each with a down file. Each runs in one
 transaction, none builds an index `CONCURRENTLY`, and none sets `lock_timeout` for its own statements. On a large
 database, schedule the migration in the stopped window and time it on the restored copy first. These take locks on the
 busiest tables:

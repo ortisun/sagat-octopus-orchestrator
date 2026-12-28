@@ -42,6 +42,7 @@ impl IrCodec for ContinuationCodec {
     fn parse(&self, document: &[u8]) -> Result<ParsedDefinition, IrError> {
         let parsed = JsonIrCodec.parse_continuation(document)?;
         Ok(ParsedDefinition {
+            body_positions: Default::default(),
             definition: parsed.definition().clone(),
             canonical: parsed.canonical().to_vec(),
             digest: parsed.digest(),

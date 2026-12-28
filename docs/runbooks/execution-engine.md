@@ -271,3 +271,57 @@ Reproduce the happy and failure cases with
 large REST upload to worker read, unused-object privacy, cross-scope refusal, schema rejection,
 concurrent duplicate start, audit rollback, deadline/version-independent replay, rerun/child reuse,
 inline body limits and expired staging cleanup.
+
+### Wake idle task streams after a commit
+
+Leave `SAGAT_WAKE=false` until the deployment has been measured with and
+without this option. To test it, set `SAGAT_WAKE=true` and restart the
+engine. An idle task stream can then claim again when a matching step
+becomes ready in the same process. The worker needs no broker access.
+
+For cross-process notifications, configure [the NATS wake channel](events.md)
+and enable the option on the control plane as well. Use a separate
+`SAGAT_NATS_WAKE_CREDENTIALS_FILE` for each role. Only the engine subscribes.
+With Redis, without a broker or without wake credentials, notifications
+stay in the process.
+
+Compare `worker_wake_claims_total` for `leased` and `empty`. An empty
+claim waits the normal idle interval before accepting another wake.
+If `worker_wake_transport_total` reports `local_only` or `check_failed`,
+check the credentials, TLS and rejection of anonymous access. The engine
+retries with a delay capped at five minutes. Dropped notifications appear
+in `worker_wake_messages_total` with outcome `dropped`.
+
+To roll back, turn the option off and restart both processes. An older
+worker can continue polling. No database change is needed.
+
+### Measuring worker contention
+
+Leave `SAGAT_POLL_BOUND=0` and `SAGAT_POLL_SPREAD=false` on normal deployments.
+In a test deployment try `SAGAT_POLL_BOUND=8` alone, then reset it to zero before
+trying `SAGAT_POLL_SPREAD=true`. The engine reads both settings on startup.
+The spread needs a heartbeat and a contended poll before it can affect the next round.
+
+Compare the rate of `worker_claim_candidates_total{stage="probed"}` with the rate
+of `worker_claim_candidates_total{stage="leased"}` over the same interval.
+An empty interval has no ratio. Check the number of scans and the time from ready
+to lease as well. Roll back by restoring the defaults and restarting the engine.
+Existing leases and versions stay valid. See [dispatch under contention](../architecture/execution-semantics.md#dispatch-under-contention).
+
+#### Check progress behind locked runs
+
+On a quiet machine with the repository's disposable PostgreSQL, run the latency check
+separately from the parallel work-budget suite. It holds the first eight runs locked
+and times one poll from entry to delivery of the ninth run. The limit is 100 ms.
+The timer excludes fixture setup and includes both scans and the committed lease.
+This checks progress for a static backlog. It does not estimate sustained throughput.
+Also run `a_retry_reaches_the_ready_run_behind_two_contended_walks` and
+`a_bounded_spread_poll_refetches_in_its_own_turn` in the same target.
+The first keeps sixteen run locks held across the retry. The second checks
+the second engine's offset with the bound on. A restart or a different engine
+loses the retry hint. The tests make no fairness guarantee across an
+unbounded set of held locks.
+
+```sh
+SAGAT_TEST_AS_RUNTIME_ROLE=1 cargo test --locked -p sagat-tests --test integration_claim_transition_efficiency -- a_static_backlog_behind_eight_locked_runs_is_leased_within_one_hundred_milliseconds --ignored --nocapture --test-threads=1
+```

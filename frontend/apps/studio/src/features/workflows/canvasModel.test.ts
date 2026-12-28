@@ -320,3 +320,12 @@ describe('keyboard navigation on the canvas', () => {
     expect(neighbour(doc, triggerCardId(0), 'ArrowRight', 'LR')).toBe('check');
   });
 });
+
+it('marks a disabled write read only until its driver becomes available', () => {
+  const doc = addNode(emptyDocument('orders'), 'icebergWrite', 'lake');
+  const builder = new CanvasBuilder();
+  const blocked = builder.build(doc, options({ available: [] })).nodes.find(n => n.id === 'lake');
+  expect(blocked?.ariaLabel).toContain('read only');
+  const allowed = builder.build(doc, options({ available: NODE_KINDS })).nodes.find(n => n.id === 'lake');
+  expect(allowed?.ariaLabel).not.toContain('read only');
+});

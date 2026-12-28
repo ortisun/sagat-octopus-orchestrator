@@ -252,7 +252,7 @@ pub(crate) fn parse(document: &Value) -> Result<ParsedContinuation, IrError> {
         document,
         crate::convert::continuation_definition(&graph, domain_policy)?,
     );
-    crate::check_expressions(&definition)?;
+    crate::check_expressions(&definition, &crate::body_positions(document))?;
     let canonical = canonical::canonical_json(document);
     let digest = canonical::digest_of(&canonical);
     let warnings = definition.warnings();
@@ -300,6 +300,7 @@ pub(crate) fn parse_published(document: &Value) -> Result<ParsedContinuation, Ir
     let wait_entry = entry_type == Some("waitEvent");
     if entry_type != Some("activity") && !wait_entry {
         return Err(IrError::Unsupported {
+            body: None,
             node: entrypoint.chars().take(64).collect(),
             kind: entry_type.unwrap_or("unknown").chars().take(32).collect(),
             reason: "a published continuation starts with an activity or an event wait",
@@ -316,6 +317,7 @@ pub(crate) fn parse_published(document: &Value) -> Result<ParsedContinuation, Ir
             || document.get("state").is_some())
     {
         return Err(IrError::Unsupported {
+            body: None,
             node: entrypoint.chars().take(64).collect(),
             kind: "waitEvent".to_owned(),
             reason: "a continuation that starts with an event wait supports no timeout route, no look-back and no declared state",
@@ -440,6 +442,7 @@ pub(crate) fn parse_published(document: &Value) -> Result<ParsedContinuation, Ir
     };
     if entry.get("onError").is_some() || !shape_allowed {
         return Err(IrError::Unsupported {
+            body: None,
             node: entrypoint.chars().take(64).collect(),
             kind: "continuation".to_owned(),
             reason: "the runtime supports an activity followed by a continuation that transfers input and, when declared, the exact state snapshot; one condition may select that continuation or an end; an input-only waitEvent after the entry activity may continue after its signal; an approval after the entry activity may route its approval to the continuation and its rejection and expiry to end nodes; an entry event wait supports only an input-only continuation, or one condition choosing between it and an end",

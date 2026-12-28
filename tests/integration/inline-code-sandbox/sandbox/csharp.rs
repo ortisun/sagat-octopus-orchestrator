@@ -6,8 +6,6 @@ use serde_json::Value;
 
 use super::{Host, quick, sandbox};
 
-const STUDIO_LANGUAGES: &str =
-    include_str!("../../../../frontend/apps/studio/src/features/scripts/languages.ts");
 const CYCLONEDX_1_5_SCHEMA: &str =
     include_str!("../../../contract/inline-code-sandbox/cyclonedx-bom-1.5.schema.json");
 const CYCLONEDX_JSF_SCHEMA: &str =
@@ -114,13 +112,9 @@ async fn roslyn_compiles_and_the_separate_dotnet_host_runs_a_framework_only_scri
 
 #[tokio::test]
 async fn the_studio_csharp_starter_compiles_and_runs_unchanged() {
-    let source = STUDIO_LANGUAGES
-        .split_once("  csharp: `")
-        .and_then(|(_, rest)| rest.split_once("\n`,"))
-        .map(|(source, _)| source)
-        .expect("Studio C# starter source");
+    let source = super::starter::source(Language::CSharp);
     let sandbox = sandbox();
-    let built = build_csharp(&sandbox, source, None)
+    let built = build_csharp(&sandbox, &source, None)
         .await
         .expect("Studio starter builds");
     let outcome = run_csharp(

@@ -36,6 +36,7 @@ jobs:
       frontend: ${{ steps.select.outputs.frontend }}
       scripts: ${{ steps.select.outputs.scripts }}
       lake: ${{ steps.select.outputs.lake }}
+      throughput_gate: ${{ steps.select.outputs.throughput_gate }}
       targets: ${{ steps.select.outputs.targets }}
       any: ${{ steps.select.outputs.any }}
       shards: ${{ steps.select.outputs.shards }}
@@ -459,6 +460,8 @@ jobs:
         run: python3 -m unittest discover -s scripts/tests -v
       - name: architecture rules
         run: python3 scripts/check-architecture.py
+      - name: wake chart contract
+        run: python3 scripts/check-chart-wake.py
       - name: documents
         run: python3 scripts/check-docs.py --strict
       - name: capacity activation

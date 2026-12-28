@@ -55,7 +55,7 @@ public final class Schedules {
         if (write == null) {
             throw SagatException.invalid("a schedule is an object");
         }
-        return Schedule.parse(send("POST", path, null, write.toJson(), options, true).body());
+        return Schedule.parse(send("POST", path, null, write.toJson(false), options, true).body());
     }
 
     public CompletableFuture<Schedule> createAsync(String namespaceId, ScheduleWrite write, CallOptions options) {
@@ -135,7 +135,7 @@ public final class Schedules {
         if (write == null) {
             throw SagatException.invalid("a schedule is an object");
         }
-        ObjectNode body = write.toJson();
+        ObjectNode body = write.toJson(true);
         body.put("expectedRevision", expectedRevision);
         return Schedule.parse(send("PUT", path, null, body, options, true).body());
     }

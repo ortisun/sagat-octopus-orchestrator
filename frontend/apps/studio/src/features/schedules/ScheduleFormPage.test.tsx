@@ -117,12 +117,83 @@ describe('Editing a schedule', () => {
     expect(await screen.findByRole('heading', { name: 'Edit nightly' })).toBeVisible();
     expect(screen.getByLabelText('Name')).toHaveValue('nightly');
     await waitFor(() => expect(screen.getByLabelText('Workflow')).toHaveValue(WORKFLOW));
-    expect(screen.getByLabelText('Input')).toHaveValue('{}');
-    expect(screen.getByText(/never returns the input of a schedule/)).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: 'Replace saved input' })).not.toBeChecked();
+    expect(screen.queryByLabelText('Input')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Every')).toHaveValue('2');
     expect(screen.getByLabelText('Unit')).toHaveValue('HOURS');
     expect(screen.getByLabelText('Actions left')).toHaveValue('12');
     expect(screen.getByLabelText('Note')).toHaveValue('for the report');
+  });
+
+  it('keeps the saved input on a time change even without a digest and never requests a disclosure', async () => {
+    const { user, platform } = await edit({
+      routes: {
+        [`GET ${BASE}/${ID}`]: () => described({ action: { workflowId: WORKFLOW, versionPolicy: 'ACTIVE', hasInput: true } }),
+        [`PUT ${BASE}/${ID}`]: () => schedule({ revision: 4 }),
+      },
+    });
+    await user.clear(await screen.findByLabelText('Every'));
+    await user.type(screen.getByLabelText('Every'), '6');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByRole('heading', { name: 'Schedule landing' });
+    expect(writes(platform)).toHaveLength(1);
+    expect(bodyOf(writes(platform)[0]!)).toMatchObject({ expectedRevision: 3, spec: { intervals: [{ everyMs: 21_600_000 }] } });
+    expect(bodyOf(writes(platform)[0]!)['action']).toEqual({ workflowId: WORKFLOW, versionPolicy: 'ACTIVE', keepInput: true });
+    expect(platform.calls.some((call) => call.url.includes('input-disclosures'))).toBe(false);
+  });
+
+  it('keeps the workflow tied to its pinned version even when replacing input', async () => {
+    const versionId = '0194f5e2-7b1c-7000-8000-000000000005';
+    const { user } = await edit({
+      routes: {
+        [`GET ${BASE}/${ID}`]: () => described({ action: { workflowId: WORKFLOW, versionPolicy: 'PINNED', versionId, hasInput: true } }),
+      },
+    });
+    const workflow = await screen.findByLabelText('Workflow');
+    await waitFor(() => expect(workflow).toHaveValue(WORKFLOW));
+    expect(workflow).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'Replace saved input' }));
+    expect(workflow).toBeDisabled();
+  });
+
+  it('requires a deliberate replacement when changing workflows, including an empty object', async () => {
+    const previous = '0194f5e2-7b1c-7000-8000-000000000005';
+    const { user, platform } = await edit({
+      routes: {
+        [`GET ${BASE}/${ID}`]: () => described({ action: { workflowId: previous, versionPolicy: 'ACTIVE', hasInput: true } }),
+        [`PUT ${BASE}/${ID}`]: () => schedule({ revision: 4 }),
+      },
+    });
+    await user.selectOptions(await screen.findByLabelText('Workflow'), await screen.findByRole('option', { name: 'nightly-report' }));
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    await user.click(save);
+    expect(screen.getByRole('alert')).toHaveTextContent(/replace.*input/i);
+    expect(writes(platform)).toHaveLength(0);
+    await user.click(screen.getByRole('checkbox', { name: 'Replace saved input' }));
+    const input = screen.getByLabelText('Input');
+    expect(input).toHaveValue('');
+    await user.click(save);
+    expect(screen.getByRole('alert')).toHaveTextContent(/JSON/);
+    expect(writes(platform)).toHaveLength(0);
+    fireEvent.change(input, { target: { value: '{}' } });
+    await user.click(save);
+    await screen.findByRole('heading', { name: 'Schedule landing' });
+    expect(bodyOf(writes(platform)[0]!)['action']).toEqual({ workflowId: WORKFLOW, versionPolicy: 'ACTIVE', input: {} });
+  });
+
+  it('discards a cancelled replacement and never falls back to an empty object on a refusal', async () => {
+    const { user, platform } = await edit({ routes: { [`PUT ${BASE}/${ID}`]: () => failure(422, 'VALIDATION_FAILED') } });
+    const replace = await screen.findByRole('checkbox', { name: 'Replace saved input' });
+    await user.click(replace);
+    fireEvent.change(screen.getByLabelText('Input'), { target: { value: '{"new":true}' } });
+    await user.click(replace);
+    expect(screen.queryByLabelText('Input')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/Saving the schedule failed/)).toBeVisible();
+    expect(writes(platform)).toHaveLength(1);
+    expect(bodyOf(writes(platform)[0]!)['action']).toEqual({ workflowId: WORKFLOW, versionPolicy: 'ACTIVE', keepInput: true });
+    await user.click(replace);
+    expect(screen.getByLabelText('Input')).toHaveValue('');
   });
 
   it('saves against the revision it was opened at, with what the form does not show kept as it was', async () => {
@@ -139,10 +210,12 @@ describe('Editing a schedule', () => {
     });
     await screen.findByRole('heading', { name: 'Edit nightly' });
     await waitFor(() => expect(screen.getByLabelText('Workflow')).toHaveValue(WORKFLOW));
+    await user.click(screen.getByRole('checkbox', { name: 'Replace saved input' }));
     fireEvent.change(screen.getByLabelText('Input'), { target: { value: '{"k":1}' } });
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByRole('heading', { name: 'Schedule landing' });
     const [put] = writes(platform);
+    expect(bodyOf(put!)['action']).not.toHaveProperty('keepInput');
     expect(bodyOf(put!)).toMatchObject({
       expectedRevision: 7,
       spec: { intervals: [{ everyMs: 3_600_000, offsetMs: 900_000 }] },
@@ -402,7 +475,7 @@ describe('The business id of the runs of a schedule', () => {
             action: {
               workflowId: WORKFLOW,
               versionPolicy: 'ACTIVE',
-              inputDigest: 'ab'.repeat(32),
+              hasInput: true,
               nominalTimeField: 'at',
               runTimeoutMs: 30_000,
               businessIdPrefix: 'order-',
@@ -423,7 +496,7 @@ describe('The business id of the runs of a schedule', () => {
     expect(bodyOf(writes(platform)[0]!)['action']).toEqual({
       workflowId: WORKFLOW,
       versionPolicy: 'ACTIVE',
-      input: {},
+      keepInput: true,
       nominalTimeField: 'at',
       runTimeoutMs: 30_000,
       businessIdPrefix: 'order-',
@@ -435,7 +508,7 @@ describe('The business id of the runs of a schedule', () => {
   it('takes the prefix off a schedule when the field is emptied: nothing is written, not even an empty string', async () => {
     const { user, platform } = await edit({
       routes: {
-        [`GET ${BASE}/${ID}`]: () => described({ action: { workflowId: WORKFLOW, versionPolicy: 'ACTIVE', businessIdPrefix: 'order-', businessIdConflictPolicy: 'USE_EXISTING', businessIdReusePolicy: 'REJECT_DUPLICATE' } }),
+        [`GET ${BASE}/${ID}`]: () => described({ action: { workflowId: WORKFLOW, versionPolicy: 'ACTIVE', hasInput: false, businessIdPrefix: 'order-', businessIdConflictPolicy: 'USE_EXISTING', businessIdReusePolicy: 'REJECT_DUPLICATE' } }),
         [`PUT ${BASE}/${ID}`]: () => schedule({ revision: 4 }),
       },
     });
@@ -445,7 +518,7 @@ describe('The business id of the runs of a schedule', () => {
     expect(screen.queryByLabelText(OPEN_RUN)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByRole('heading', { name: 'Schedule landing' });
-    expect(keysOfAction(platform)).toEqual(['input', 'versionPolicy', 'workflowId']);
+    expect(keysOfAction(platform)).toEqual(['keepInput', 'versionPolicy', 'workflowId']);
   });
 
   it('is customer text: it is neither logged nor made into markup', async () => {

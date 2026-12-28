@@ -5,6 +5,8 @@
 //! like one that does not exist.
 
 use axum::Json;
+use axum::body::{Body, Bytes};
+use axum::extract::{FromRequest, Request};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use sagat_application::api_admission::{ApiOperation, ApiTarget};
@@ -19,9 +21,9 @@ use uuid::Uuid;
 use crate::admission::admit;
 use crate::dto_scripts::{
     ArtifactSummaryBody, CreateScriptBody, ExecutionBody, ExecutionListBody, ExecutionSummaryBody,
-    PublishedBody, ScriptBody, ScriptListBody, ScriptSummaryBody, TestRunBody, TestRunListBody,
-    TestRunRequestBody, TestRunSummaryBody, UpdateScriptBody, VersionBody, VersionListBody,
-    VersionSummaryBody,
+    PublishScriptRequestBody, PublishedBody, ScriptBody, ScriptListBody, ScriptSummaryBody,
+    TestRunBody, TestRunListBody, TestRunRequestBody, TestRunSummaryBody, UpdateScriptBody,
+    VersionBody, VersionListBody, VersionSummaryBody,
 };
 use crate::error::ApiError;
 use crate::extract::{ApiJson, Caller};
@@ -216,6 +218,7 @@ pub async fn publish_version<B: Governance>(
     caller: Caller,
     State(state): State<B>,
     Path((namespace, id)): Path<(String, String)>,
+    request: Request,
 ) -> Result<(StatusCode, Json<PublishedBody>), ApiError> {
     admitted_script(
         &state,
@@ -225,11 +228,34 @@ pub async fn publish_version<B: Governance>(
         ApiOperation::ScriptPublish,
     )
     .await?;
+    // Legacy clients publish without a body. Never ignore a supplied precondition.
+    let (parts, body) = request.into_parts();
+    let bytes = Bytes::from_request(Request::new(body), &state)
+        .await
+        .map_err(|error| {
+            if crate::extract::is_body_timeout(&error) {
+                ApiError::request_timeout()
+            } else {
+                ApiError::bad_request("request body could not be read").with_status(error.status())
+            }
+        })?;
+    let expected = if bytes.is_empty() {
+        None
+    } else {
+        ApiJson::<PublishScriptRequestBody>::from_request(
+            Request::from_parts(parts, Body::from(bytes)),
+            &state,
+        )
+        .await?
+        .0
+        .expected_revision
+    };
     let published = scripts(&state)?
-        .publish(
+        .publish_at_revision(
             &caller.session.principal,
             namespace_id(&namespace)?,
             script_id(&id)?,
+            expected,
             &caller.ctx,
         )
         .await?;
@@ -308,11 +334,12 @@ pub async fn create_test_run<B: Governance>(
     let input = serde_json::to_vec(&body.input).map_err(|_| invalid("the input is not JSON"))?;
     admitted_script(&state, &caller, &namespace, &id, ApiOperation::ScriptWrite).await?;
     let run = scripts(&state)?
-        .test(
+        .test_at_revision(
             &caller.session.principal,
             namespace_id(&namespace)?,
             script_id(&id)?,
             input,
+            body.expected_revision,
             &caller.ctx,
         )
         .await?;

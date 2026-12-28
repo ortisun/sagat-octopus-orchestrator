@@ -20,6 +20,20 @@ platform's own, a diff against the active version before publishing), **Runs** (
 live; the operator's decisions) and **Scripts** (a code editor, the sandbox test, publishing a version). It keeps no data of its own: it
 reads and writes what the API already offers.
 
+### Check which workflow fields the server accepts
+
+Call `GET /v1/version` with an authenticated session. The response lists the serving replica's
+workflow capabilities. Every tenant sees the same names. The list grants no permission.
+During an upgrade, check the switches on every replica before relying on a name.
+
+| Capability | Field enabled for publication |
+|---|---|
+| `workflow.collection-operators` | Operator stages on a `forEach` node |
+| `workflow.reset-reapply` | `reapplyOnReset` on a declared Update |
+
+If the list is absent, treat both names as unavailable. Ignore unknown names. Keep existing
+values when editing an older draft. Validation and publication still check the document on the server.
+
 ## 2. Serving it
 
 Build once (`npm ci --ignore-scripts && npm run build` in `frontend/`; the output is `frontend/apps/studio/dist`) and point the control plane at it:
@@ -58,7 +72,7 @@ memory until restart). A browser-cache purge cannot correct that old server beha
 
 ## 3. Using it (short)
 
-The menu follows the hierarchy: **Namespaces** (the tenant's page) and the namespace selector come first, and Workflows, Runs, Operations,
+The menu starts with **Namespaces**, **Audit log** for people with `audit:read`, and the namespace selector. Workflows, Runs, Operations,
 Scripts and Integrations appear under the selector only once a namespace is chosen. On a first visit nothing is chosen (the Studio opens the
 namespace list): choose one in the selector or with **Use namespace**. The choice is remembered in the browser as a slug (`studio.namespace`) and
 dropped if the tenant does not list it.
@@ -96,7 +110,35 @@ dropped if the tenant does not list it.
 | Streams and connections | An open stream holds its connection. `SAGAT_STREAMS_MAX` (open streams in the whole process; default the lesser of 2 000 and half of `SAGAT_MAX_CONNECTIONS`, and the server refuses to start with more than half) leaves the rest of the connections to the API, the health probe and the Studio's files. `SAGAT_STREAMS_PER_TENANT` (200) and `SAGAT_STREAMS_PER_SUBJECT` (20) bound them further. |
 | A stream that "never connects" | A proxy that buffers or times out `text/event-stream`; the Studio falls back to polling after three failures, so it works but is less prompt. |
 | Sessions | A token's life is the platform's (at most one hour). When it ends the Studio says so and asks again; nothing is stored to refresh it. |
-| Audit | Reads are not audited; every decision on a run is, with the reason; publishing and draft changes are, as before. |
+| Audit | The platform records reads of the audit trail, decisions on runs, publications and draft changes. |
+
+### Investigate a change in the audit log
+
+Open **Audit log** with `audit:read`. The page covers the whole tenant, including
+namespaces other than the one selected in the sidebar. Without that permission
+the menu hides the page and a direct visit shows **Page not found**.
+
+For a policy change, enter `publication.policy_changed` under **Action**.
+You can also enter an action missing from the suggestions. Add an actor, resource
+type or identifier to narrow the results. Times are local. **From** includes the
+instant you enter and **Until** excludes it. Choose **Apply filters**. The filters
+stay off the Studio address bar. The API receives them as query parameters, so
+keep query strings out of proxy logs. Repeated reads with the same caller and
+filters within five minutes share an `audit.read` record.
+
+Select the action on a row for the record identifier and trace. The trace link
+requires a configured trace service. The record has no namespace field. To open
+a scoped resource, choose its namespace in the dialog. Following the link changes
+the current namespace. If the resource cannot be found, check the namespace and
+your permissions. Connections and namespaces open their lists.
+
+**Download JSON lines** starts at the first page with the applied filters.
+Protect the file as personal data. The first of 10,000 records, 250 pages
+or 32 MiB limits the download. A message distinguishes a complete download
+from a partial one. Use smaller time ranges to retrieve the rest. After a
+rate limit response the client waits as directed, up to a minute. The third
+refusal, a failed page or leaving the results cancels the download without
+saving a partial file.
 
 ## 5. Accessibility
 
@@ -184,3 +226,50 @@ dialog; the platform audits the decision. Resume enables new claims again. A fai
 its retry identity while the input is unchanged. Changing namespace or authentication context
 clears confirmation and ignores late responses. Runbook links require safe HTTP(S) destinations;
 repository-relative paths are shown as text to locate in the project documentation.
+
+### Structured workflow editing
+
+The Add node menu, drag and drop, and the palette share the same list for the current graph.
+Use **For each**, **While**, or **Repeat until** to name a body. **Return** belongs to a body,
+**Continue as new** to the root. Publication notes describe the supported shapes. The server
+validates the actual combination. An Iceberg write requires the Iceberg driver in the active namespace.
+Without that driver the draft keeps existing writes read-only. An unavailable collection operator
+capability leaves existing stages intact. The names of bodies and the ids of steps are separate.
+
+A legacy node remains in place until its author deletes it. Its replacement starts with the
+new kind's defaults. Incoming links and the first step move to the replacement. Check its fields
+and outgoing links before deleting the old node. Undo reverts the replacement in one action.
+
+### Body navigation and saving
+
+In the inspector, select or create a named body, then open it. The breadcrumb returns to the
+workflow. A body referenced by multiple owners asks for confirmation before editing. Renames,
+connections and validation highlights stay within the open graph. Undo and redo follow the
+whole workflow. Saving, conflict handling and publishing always use the complete document.
+Body edits preserve unknown fields, duplicate ids and entries the editor could not read.
+
+### Limits, state and Iceberg writes
+
+Use **Limits and continuation** to lower the instance and depth ceilings and edit the segment
+limit and timeout. In **Declared state**, set an initial expression and schema. Add named queries
+and updates with argument and result schemas. A server without reset support leaves existing
+reapply settings untouched. Only declare a business result that callers may read.
+
+For **Iceberg write**, choose an active lake connection. Enter the namespace as dot-separated
+components and the table name separately. Review the write mode and its options. The structured
+fields use JSON. Invalid input stays in the draft for validation. The server decides which
+tables, operations and record sources the connection permits.
+
+### Checks while editing a body
+
+The active body shows its return count whenever it differs from one, including while a step
+is selected. It can still be saved. The server decides whether the workflow can be published.
+Each server problem with a matching JSON pointer appears beside the affected field or field
+group. The full report keeps the original pointer. Unreadable entries keep their positions
+and do not link to a different step that has the same name.
+
+For a collection or loop, remove the default manual trigger from workflow settings
+before publishing. The editor warns when a trigger is present and leaves the choice
+to the author. Put an activity before the return, link it to the return and finish the
+root chain with an end. For example, a body that runs `line.work` in `activity_1`
+can return `steps.activity_1.output`.

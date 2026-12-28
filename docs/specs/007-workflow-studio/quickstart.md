@@ -476,3 +476,39 @@ passed 3/3 and isolated foreign access passed 1/1. Root then reran the full real
 suite: **35 passed, zero failed, two opt-in performance skips**, 96.98 s including harness, with
 local User story 007-02 explicitly excluded. E2E types passed; fresh review found no C1/C2 issue. This final
 rerun used the already-built journey binary because Rust application/test sources were unchanged.
+
+## A running order keeps its original script
+
+In the Chromium journey `US02`, the TypeScript SDK builds an order with a switch, an
+activity and a script. The Studio renames the activity and publishes the definition.
+Start an order with the activity worker stopped. Publish a second version with the new
+script and start another order. Restart the worker. The production sandbox runner serves
+builds, tests and workflow steps. Check both run versions and both artifact digests in
+the namespace's execution summaries. No script source or run payload is needed in logs.
+
+```sh
+bash sdks/typescript/conformance/prepare.sh
+SAGAT_STUDIO_GREP=US02 cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys
+```
+
+In the two-version script journey, rename the activity, change its binding
+from `order.preview` to `order.reserve` and temporarily connect it to `done`.
+Compare the saved draft with the TypeScript SDK edits. Reconnect `calculate`
+and compare again before running the two versions.
+
+To start the second order twice with the same idempotency key from the Python SDK,
+install the SDK in `sdks/python/.venv` and run the journey below. The server drops
+the ready notifications for both orders. Check that polling still delivers both
+reservations and the retry keeps the same run and version.
+
+The TypeScript worker records the second reservation and reports a lost reply.
+The order waits in `MANUAL_REVIEW`. The Python operator gets HTTP 403 when
+trying to resolve it. Once the fixture confirms the reservation, the administrator
+records success and repeats the decision with the same key. Check for one audit
+record, one decision and one lease for that reservation in the paginated history.
+Both orders finish on their original versions. For a real provider, verify its
+record before resolving an uncertain effect.
+
+```sh
+SAGAT_STUDIO_CROSS_SDK=1 SAGAT_STUDIO_GREP=US02 cargo test --offline --locked -p sagat-tests --test e2e_workflow_studio -- --ignored journeys
+```

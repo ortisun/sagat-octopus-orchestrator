@@ -795,11 +795,20 @@ async fn a_reader_without_the_capability_leaves_an_active_structured_run_untouch
 /// answered `Internal`.
 #[tokio::test]
 async fn runs_a_reader_cannot_read_do_not_starve_the_ones_it_can() {
+    reader_skips_newer_definitions(false, 4).await;
+}
+
+#[tokio::test]
+async fn unreadable_runs_ahead_do_not_end_the_poll() {
+    reader_skips_newer_definitions(true, 9).await;
+}
+
+async fn reader_skips_newer_definitions(bound: bool, count: usize) {
     let collector = crate::support::collector::Collector::start().await;
     let (_telemetry_guard, sink, logs) = collector.install_with_logs(1.0);
     let w = world().await;
     let mut unreadable = Vec::new();
-    for n in 0..4 {
+    for n in 0..count {
         // `limits` is a field the rolled-back reader refuses (see `ReaderWithoutPrimitives`).
         let mut doc = document(
             &format!("compat-newer-{n}"),
@@ -844,6 +853,7 @@ async fn runs_a_reader_cannot_read_do_not_starve_the_ones_it_can() {
         SystemEntropy,
         WorkerSettings::default(),
     )
+    .with_poll_bound(if bound { 8 } else { 0 })
     .with_vault(w.keys.cipher());
     let registered = old_workers
         .register(

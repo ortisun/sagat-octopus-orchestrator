@@ -488,11 +488,18 @@ impl HttpTlsConfig {
                 .add(root.map_err(|_| "invalid HTTP TLS client roots")?)
                 .map_err(|_| "invalid HTTP TLS client roots")?;
         }
-        let client_verifier = rustls::server::WebPkiClientVerifier::builder(Arc::new(roots))
-            .allow_unauthenticated()
-            .build()
-            .map_err(|_| "invalid HTTP TLS client roots")?;
-        let mut server = rustls::ServerConfig::builder()
+        let provider =
+            rustls::crypto::CryptoProvider::get_default().ok_or("HTTP TLS provider unavailable")?;
+        let client_verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
+            Arc::new(roots),
+            provider.clone(),
+        )
+        .allow_unauthenticated()
+        .build()
+        .map_err(|_| "invalid HTTP TLS client roots")?;
+        let mut server = rustls::ServerConfig::builder_with_provider(provider.clone())
+            .with_safe_default_protocol_versions()
+            .map_err(|_| "invalid HTTP TLS protocol configuration")?
             .with_client_cert_verifier(client_verifier.clone())
             .with_single_cert(chain, key)
             .map_err(|_| "invalid HTTP TLS certificate and key")?;

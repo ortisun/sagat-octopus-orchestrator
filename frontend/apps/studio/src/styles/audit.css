@@ -1,0 +1,50 @@
+.audit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.audit header p,
+.audit-controls span {
+  color: var(--fg-muted);
+}
+
+.audit-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.audit-fields input,
+.audit-fields .field {
+  min-width: 0;
+}
+
+.audit-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.audit-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+
+.audit-scroll td,
+.audit-detail {
+  overflow-wrap: anywhere;
+}
+
+.audit-scroll td {
+  min-width: 9rem;
+  vertical-align: top;
+}
+
+.audit-scroll td:last-child {
+  min-width: 14rem;
+  white-space: pre-wrap;
+}

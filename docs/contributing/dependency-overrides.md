@@ -17,8 +17,9 @@ Kafka topics using that compression. No advisory ignore is added.
 
 The root workspace temporarily patches rskafka to `vendor/rskafka`. Its 84 files are the exact
 registry archive contents, except that the normalized Cargo.toml requires zstd 0.14.3 instead
-of 0.13. There are no upstream Rust source changes. The root lock pins zstd 0.14.3,
-zstd-safe 8.2.0 and zstd-sys 2.1.2; standalone SDK dependencies remain independent.
+of 0.13. There are no upstream Rust source changes. The Kafka client resolves zstd 0.14.5,
+zstd-safe 8.4.0 and zstd-sys 2.2.0. The independent Iceberg reader in the test suite also
+resolves zstd 0.13.6. Use `cargo tree --locked -i zstd@0.14.5` to check the Kafka path.
 This is a security update to the affected codec, without a Kafka protocol or public API change.
 
 Upstream archive: [rskafka 0.6.0](https://crates.io/api/v1/crates/rskafka/0.6.0/download),

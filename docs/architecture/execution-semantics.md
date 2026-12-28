@@ -134,3 +134,45 @@ replacement commits. The test `session_replacement_revalidates_the_token_and_low
 exercises that ordering; mixed unary/stream and concurrent service-instance tests exercise the cap.
 No transaction or ordinary request permit spans an idle receive wait. Response-body cancellation
 never immediately requeues a committed lease: expiry/reaping and fencing remain authoritative.
+
+### Dispatch under contention
+
+[Design 052](../specs/052-hot-path-dispatch/design.md) and [Architecture decision 0133](../adr/ADR-0133-a-poll-ends-after-a-run-of-contended-probes-and-starts-spread-by-its-process-under-contention.md)
+define two independent execution engine settings. Both default to off. Changing them requires
+restarting the engine. Neither changes the authority of a lease or any stored state.
+
+- `SAGAT_POLL_BOUND` is the number of consecutive contended probes before the walk
+  stops with eligible work left. Zero disables the bound. Use eight in the experiment.
+  The poll makes one more scan excluding the runs it probed, ahead of each SQL limit. The second
+  walk starts with a new count and the same turn. A lease resets the count. Refusals and errors
+  leave the count alone. The capacity guard's ineligible sample comes last and never triggers a
+  new scan. A failed second scan still delivers leases already committed.
+  If both walks stopped at the bound without a lease, the next second scan
+  can also skip runs that were contended in those walks. The first scan
+  still sees the oldest work. This short-lived hint belongs to one authenticated
+  session in one tenant and namespace and is consumed once. A successful poll
+  or a fully walked window ends the hint. The cap is 64 run ids per session and
+  10,000 entries per process. See Requirement 052-041 for expiry.
+- `SAGAT_POLL_SPREAD=true` rotates the window by the process's position among live engines.
+  Each heartbeat refreshes the position on the registry pool. Missing or stale membership gives
+  zero offset. Only namespaces with contention in the past second rotate. Simultaneous polls
+  share a decision for up to one second. At most 10,000 recent namespaces are retained.
+  The contention timestamp and the decision use the same monotonic clock. At exactly
+  one second after the last contention the offset expires. The ordering tests control
+  this clock across database calls. Lease deadlines, transactions and the separate
+  latency measurement keep their real clocks.
+- Count `worker_poll_bounded_total` once per stopped poll, `worker_poll_refetched_total` once
+  per second scan and `worker_poll_spread_total` once per poll using a nonzero process offset.
+  `worker_poll_statements_total` counts the two identity lookups per successful gRPC
+  authentication, each worker session statement and each candidate scan. It excludes transaction
+  control, the separate per-run claim and incomplete authentication attempts. Use
+  `pg_stat_statements` for the end-to-end cost including claims.
+  These counters have no labels. Compare them with the fetched, probed, opened and leased stages
+  of `worker_claim_candidates_total` before changing a deployment. Keep both settings off until
+  the measurements required by success criteria 052-005 and 052-008 are available.
+
+The bound and the starting offset refine Requirement 038-004. Neither
+changes the claim transaction. The optional wake after commit only shortens
+the wait before another claim. It must never run on rollback or bypass
+the session, capacity or binding checks. See the
+[worker protocol](worker-runtime-protocol.md#as-implemented-feature-002).

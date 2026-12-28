@@ -1,7 +1,7 @@
 #![allow(clippy::expect_used)]
 use sagat_octopus_orchestrator_sdk::{
     json,
-    workflow::{Builder, Join, StepOptions, canonical_json},
+    workflow::{Builder, Join, RetryOptions, StepOptions, canonical_json},
 };
 
 #[test]
@@ -29,6 +29,40 @@ fn typed_activity_timer_and_terminal_emit_the_common_ir() {
             ]
         })
     );
+}
+
+#[test]
+fn a_built_document_owns_nested_retry_values() {
+    let workflow = Builder::new("owned-build");
+    workflow.step(
+        "attempt",
+        "a.attempt",
+        StepOptions {
+            retry: Some(RetryOptions {
+                max_attempts: Some(2),
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    );
+    let mut first = workflow.build().expect("first document");
+    first["nodes"][0]["retry"]["maxAttempts"] = json!(9);
+    let second = workflow.build().expect("second document");
+    assert_eq!(second["nodes"][0]["retry"]["maxAttempts"], 2);
+}
+
+#[test]
+fn an_indirect_cycle_is_a_validation_error() {
+    let first = Builder::flow();
+    let second = Builder::flow();
+    let third = Builder::flow();
+    first.step("one", "a.one", StepOptions::default());
+    second.step("two", "a.two", StepOptions::default());
+    third.step("three", "a.three", StepOptions::default());
+    first.saga("first", &second, Default::default());
+    second.saga("second", &third, Default::default());
+    third.saga("third", &first, Default::default());
+    assert_eq!(first.build().expect_err("cycle").code, "VALIDATION_FAILED");
 }
 
 #[test]
@@ -242,4 +276,55 @@ fn an_update_that_opts_in_writes_reapply_on_reset() {
 #[test]
 fn the_default_is_not_written_so_a_document_that_does_not_opt_in_is_the_one_made_before() {
     assert!(declared_update(false).get("reapplyOnReset").is_none());
+}
+
+#[test]
+fn reserved_node_identity_is_invalid() {
+    let flow = Builder::new("bad-id");
+    flow.step("item~c", "x", StepOptions::default());
+    let error = flow.build().expect_err("engine-reserved id");
+    assert!(error.message.contains("invalid node id"));
+}
+
+#[test]
+fn repin_is_local_and_refuses_stale_bindings() {
+    use sagat_octopus_orchestrator_sdk::workflow::repin_script;
+    let old = format!("sha256:{}", "a".repeat(64));
+    let new = format!("sha256:{}", "b".repeat(64));
+    let doc = json!({"nodes":[{"type":"script","id":"s","artifactDigest":old}],"future":{"v":1}});
+    let updated = repin_script(&doc, "s", &old, &new).expect("local edit");
+    assert_eq!(updated["future"], doc["future"]);
+    assert_eq!(doc["nodes"][0]["artifactDigest"], old);
+    assert_eq!(updated["nodes"][0]["artifactDigest"], new);
+    assert!(repin_script(&updated, "s", &old, &new).is_err());
+}
+
+#[test]
+fn local_activity_edits() {
+    use sagat_octopus_orchestrator_sdk::workflow::{
+        read_activity, reconnect_step, replace_activity,
+    };
+    let doc = json!({"nodes":[{"id":"a","type":"activity","activity":"old","next":"s"},{"id":"s","type":"script","next":"end"},{"id":"end","type":"end"}],"future":{"v":1}});
+    let before = read_activity(&doc, "a").unwrap();
+    let changed = replace_activity(&doc, "a", &before.activity, "new").unwrap();
+    let mut moved = reconnect_step(&changed, "a", &before.next, "end").unwrap();
+    let after = read_activity(&moved, "a").unwrap();
+    assert_eq!(
+        (after.activity.as_str(), after.next.as_str()),
+        ("new", "end")
+    );
+    assert_eq!(read_activity(&doc, "a").unwrap(), before);
+    moved["future"]["v"] = json!(2);
+    assert_eq!(doc["future"]["v"], 1);
+    assert!(replace_activity(&changed, "a", "old", "new").is_err());
+    assert!(replace_activity(&doc, "s", "old", "new").is_err());
+    assert!(reconnect_step(&moved, "a", "s", "end").is_err());
+    let mut duplicate = doc.clone();
+    duplicate["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"end"}));
+    for target in ["a", "missing", "end"] {
+        assert!(reconnect_step(&duplicate, "a", "s", target).is_err());
+    }
 }

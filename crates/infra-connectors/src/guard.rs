@@ -669,6 +669,19 @@ pub(crate) mod fakes {
         }
     }
 
+    impl sagat_application::tenant_boundary::BoundaryAudit for Store {
+        async fn record_boundary_denial(
+            &self,
+            denial: &sagat_domain::audit::BoundaryDenial,
+        ) -> Result<(), StoreError> {
+            sagat_application::authz::NamespaceDirectory::record_denial(
+                self,
+                denial.tenant_record(),
+            )
+            .await
+        }
+    }
+
     impl sagat_application::authz::NamespaceDirectory for Store {
         async fn namespace_exists(&self, _: TenantId, _: NamespaceId) -> Result<bool, StoreError> {
             Ok(true)

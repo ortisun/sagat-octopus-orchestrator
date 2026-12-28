@@ -1,11 +1,10 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { Button } from '../ui/Button';
-import { useApp, useNamespace, useSession } from './context';
+import { useApp, useCan, useNamespace, useSession } from './context';
 import { useQuery } from '@tanstack/react-query';
 
-/** What belongs to the tenant, whatever namespace is chosen: the namespaces themselves. */
-const TENANT = [{ to: '/namespaces', label: 'Namespaces' }] as const;
+const TENANT = [{ to: '/namespaces', label: 'Namespaces' }, { to: '/audit', label: 'Audit log' }] as const;
 
 /** What belongs to one namespace: it is in the menu only while a namespace is chosen (UX review 2026-10-14, owner request). */
 export const SCOPED = [
@@ -31,11 +30,12 @@ function pageName(pathname: string): string {
  * The frame of every page: skip link, header with the namespace and the session, navigation, main.
  * The menu follows the hierarchy: the tenant's *Namespaces*, then the chosen namespace and, under it,
  * what lives in it. The Studio never chooses a namespace for the person, so until one is chosen the menu
- * offers only the namespaces.
+ * offers only the tenant pages.
  */
 export function Shell() {
   const { session, ep, namespace } = useApp();
   const { info } = useSession();
+  const canAudit = useCan('audit:read');
   const current = useNamespace();
   const location = useLocation();
   const namespaces = useQuery({ queryKey: ['namespaces'], queryFn: ({ signal }) => ep.namespaces(signal) });
@@ -69,7 +69,7 @@ export function Shell() {
         </div>
         <nav aria-label="Main">
           <ul>
-            {TENANT.map((item) => (
+            {TENANT.filter(item => item.to !== '/audit' || canAudit).map((item) => (
               <li key={item.to}>
                 <NavLink to={item.to}>{item.label}</NavLink>
               </li>

@@ -36,6 +36,22 @@ channels:
     messages:
       taskReady:
         $ref: '#/components/messages/TaskReady'
+  # Core NATS only. This hint is deliberately outside sagat.v1.>, so JetStream does not store it.
+  workerWake:
+    address: sagat.wake.v1.{tenant}.{namespace}.{activityToken}
+    description: A best-effort hint that ready work committed. It grants no lease and carries only the publishing process identifier.
+    servers: [{$ref: '#/servers/internal'}]
+    x-stored: false
+    parameters:
+      tenant:
+        description: Tenant id (UUID).
+      namespace:
+        description: Namespace id (UUID).
+      activityToken:
+        description: Lowercase hexadecimal SHA-256 prefix containing the first 16 bytes of the activity name's digest.
+    messages:
+      workerWake:
+        $ref: '#/components/messages/WorkerWake'
   runFinished:
     address: sagat.v1.run.finished.{tenant}
     description: A run reached a terminal status.
@@ -272,6 +288,14 @@ channels:
       brokerMessage:
         $ref: '#/components/messages/BrokerMessage'
 operations:
+  publishWorkerWake:
+    action: send
+    channel: {$ref: '#/channels/workerWake'}
+    messages: [{$ref: '#/channels/workerWake/messages/workerWake'}]
+  receiveWorkerWake:
+    action: receive
+    channel: {$ref: '#/channels/workerWake'}
+    messages: [{$ref: '#/channels/workerWake/messages/workerWake'}]
   publishTaskReady:
     action: send
     channel: {$ref: '#/channels/taskReady'}
@@ -378,6 +402,18 @@ operations:
     messages: [{$ref: '#/channels/brokerMessages/messages/brokerMessage'}]
 components:
   messages:
+    WorkerWake:
+      name: WorkerWake
+      contentType: application/octet-stream
+      headers:
+        type: object
+        additionalProperties: false
+      payload:
+        type: string
+        format: binary
+        minLength: 16
+        maxLength: 16
+        description: The publishing process identifier as exactly 16 bytes. Any other length is malformed.
     TaskReady:
       name: TaskReady
       contentType: application/json

@@ -67,6 +67,7 @@ pub fn optional_passes(config: &EngineConfig) -> Vec<&'static str> {
 /// Everything `serve` needs beyond the shared database settings.
 #[derive(Debug, Clone)]
 pub struct EngineConfig {
+    pub wake: sagat_control_plane::wake::Settings,
     pub grpc_addr: SocketAddr,
     /// Where `/metrics`, `/livez` and `/readyz` are served; `None` disables the listener.
     pub admin_addr: Option<SocketAddr>,
@@ -499,6 +500,7 @@ impl EngineConfig {
         };
         let blobs = read_blobs(get, environment)?;
         let worker_defaults = WorkerSettings::default();
+        let wake = sagat_control_plane::wake::Settings::read(get, environment)?;
         let worker = WorkerSettings {
             lease_ttl: Duration::from_secs(positive(
                 "SAGAT_LEASE_TTL_SECS",
@@ -524,6 +526,9 @@ impl EngineConfig {
                     u64::try_from(worker_defaults.idle_retry.as_millis()).unwrap_or(500),
                 )?,
             )?),
+            poll_spread: flag_or(get, "SAGAT_POLL_SPREAD", worker_defaults.poll_spread)?,
+            poll_bound: optional(get, "SAGAT_POLL_BOUND", worker_defaults.poll_bound)?,
+            wake: wake.enabled,
             step_logs_enabled: flag_or(
                 get,
                 "SAGAT_STEP_LOGS_ENABLED",
@@ -1027,6 +1032,7 @@ impl EngineConfig {
             telemetry,
             monitor,
             nats,
+            wake,
             redis,
             secrets,
             openbao,

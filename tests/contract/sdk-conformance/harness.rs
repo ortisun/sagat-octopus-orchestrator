@@ -258,6 +258,7 @@ fn canonical(value: &Value) -> String {
 
 /// A platform of one scenario and one language: nothing a language did is left for the next to find.
 struct Run {
+    starts: StartTimes,
     platform: Arc<Platform>,
     /// The execution engine, started the way the binary is: worker API, scheduler, event router, outbox.
     engine: RunningEngine,
@@ -328,6 +329,50 @@ fn token(platform: &Platform, subject: &str, tenant: &str) -> String {
         .build()
 }
 
+type StartTimes =
+    Arc<std::sync::Mutex<std::collections::HashMap<String, chrono::DateTime<chrono::Utc>>>>;
+
+/// Remember only the run identifier and the first request instant. A replay cannot
+/// restart a duration, and admission time must not shorten the SDK's observation.
+fn observe_starts(app: axum::Router, starts: StartTimes) -> axum::Router {
+    use axum::body::{Body, to_bytes};
+    use axum::extract::Request;
+    use axum::middleware::{Next, from_fn};
+    app.layer(from_fn(move |request: Request, next: Next| {
+        let starts = starts.clone();
+        async move {
+            if request.method() != Method::POST || request.uri().path() != "/v1/runs" {
+                return next.run(request).await;
+            }
+            let arrival = chrono::Utc::now();
+            let response = next.run(request).await;
+            if response.status() != axum::http::StatusCode::ACCEPTED {
+                return response;
+            }
+            let (parts, body) = response.into_parts();
+            let bytes = to_bytes(body, 1024 * 1024)
+                .await
+                .expect("bounded run response");
+            let run: Value = serde_json::from_slice(&bytes).expect("start response");
+            let id = run["runId"].as_str().expect("run identifier");
+            starts
+                .lock()
+                .expect("start times")
+                .entry(id.to_owned())
+                .or_insert(arrival);
+            axum::response::Response::from_parts(parts, Body::from(bytes))
+        }
+    }))
+}
+
+fn deadline_steps(scenario: &Value) -> impl Iterator<Item = &Value> {
+    scenario["steps"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|s| s["deadlineInMs"].is_number())
+}
+
 async fn boot(scenario: &Value) -> Run {
     let lease = scenario["server"]["leaseTtlSeconds"].as_u64().unwrap_or(30);
     let blob_dir = TempBlobDir::create();
@@ -336,7 +381,8 @@ async fn boot(scenario: &Value) -> Run {
     } else {
         None
     };
-    let platform = platform_with(Options {
+    let starts = StartTimes::default();
+    let mut options = Options {
         secret_provider: database.as_ref().map(|db| db.provider()),
         worker: WorkerSettings {
             lease_ttl: Duration::from_secs(lease),
@@ -355,8 +401,22 @@ async fn boot(scenario: &Value) -> Run {
         // by the flag below (`server.resetCancelSource`), the control plane of the scenario by this setting.
         reset_cancel_source: scenario["server"]["resetCancelSource"] == true,
         ..Options::default()
-    })
-    .await;
+    };
+    if deadline_steps(scenario).next().is_some() {
+        let times = starts.clone();
+        options.observe_http = Some(Box::new(move |app| observe_starts(app, times)));
+    }
+    let platform = platform_with(options).await;
+    if scenario["auditEvidence"] == true || scenario["reviewEvidence"] == true {
+        // This database belongs to one scenario in one language. Its serial
+        // calls can use different clocks. Observe the writes themselves.
+        sqlx::query(
+            "ALTER TABLE audit_records ADD COLUMN fixture_write_order bigint GENERATED ALWAYS AS IDENTITY",
+        )
+        .execute(&platform.api.db.pool)
+        .await
+        .expect("observe audit insertion order in the conformance fixture");
+    }
     if let Some(limit) = scenario["server"]
         .as_object()
         .and_then(|settings| settings.get("iterationConcurrency"))
@@ -432,6 +492,7 @@ async fn boot(scenario: &Value) -> Run {
     let platform = Arc::new(platform);
     let (control, serving) = control::serve(Arc::clone(&platform)).await;
     Run {
+        starts,
         client_token: token(&platform, HUMAN, TENANT),
         worker_token: token(&platform, "conformance-worker", TENANT),
         other_token: token(&platform, "bob", "globex"),
@@ -743,6 +804,42 @@ async fn source_evidence(run: &Run, state: &Value) -> Result<Value, String> {
     Ok(Value::Array(runs))
 }
 
+#[tokio::test]
+async fn audit_evidence_follows_writes_across_clock_skew_and_uuid_ties() {
+    let run = boot(&json!({"auditEvidence":true, "reviewEvidence":true})).await;
+    // Earlier wall time on the second write, then equal time and decreasing UUIDs.
+    for (id, action, seconds) in [
+        (4, "approval.opened", 2),
+        (3, "approval.denied", 1),
+        (2, "saga.step_review", 1),
+        (1, "saga.step_retry", 1),
+    ] {
+        sqlx::query(
+            "INSERT INTO audit_records (id, tenant_id, actor, action, resource_type, resource_id, created_at) \
+             VALUES ($1, $2, 'fixture', $3, 'test', 'row', to_timestamp($4))"
+        ).bind(uuid::Uuid::from_u128(id)).bind(run.platform.tenant.as_uuid())
+        .bind(action).bind(f64::from(seconds))
+        .execute(&run.platform.api.db.pool).await.expect("insert audit observation");
+    }
+    let approvals = audit_evidence(&run).await.expect("approval evidence");
+    let reviews = review_evidence(&run).await.expect("review evidence");
+    run.stop().await;
+    let actions = |rows: &Value| {
+        rows.as_array()
+            .expect("rows")
+            .iter()
+            .map(|row| row["action"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        (actions(&approvals), actions(&reviews)),
+        (
+            vec![json!("approval.opened"), json!("approval.denied")],
+            vec![json!("saga.step_review"), json!("saga.step_retry")],
+        )
+    );
+}
+
 /// The approval audit rows of the tenant, in the order they were written, from the audit trail itself:
 /// who was refused or allowed, with the trace of the call that caused it. A scenario asks for it with
 /// `"auditEvidence": true`.
@@ -751,7 +848,7 @@ async fn audit_evidence(run: &Run) -> Result<Value, String> {
     type AuditRow = (String, String, String, Option<String>, Option<String>);
     let rows: Vec<AuditRow> = sqlx::query_as(
         "SELECT action, actor, resource_type, reason, trace_id FROM audit_records \
-         WHERE tenant_id = $1 AND action LIKE 'approval.%' ORDER BY created_at, id",
+         WHERE tenant_id = $1 AND action LIKE 'approval.%' ORDER BY fixture_write_order",
     )
     .bind(run.platform.tenant.as_uuid())
     .fetch_all(&run.platform.api.db.pool)
@@ -774,7 +871,7 @@ async fn audit_evidence(run: &Run) -> Result<Value, String> {
 async fn review_evidence(run: &Run) -> Result<Value, String> {
     let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
         "SELECT action, actor, reason FROM audit_records \
-         WHERE tenant_id = $1 AND action LIKE 'saga.step_%' ORDER BY created_at, id",
+         WHERE tenant_id = $1 AND action LIKE 'saga.step_%' ORDER BY fixture_write_order",
     )
     .bind(run.platform.tenant.as_uuid())
     .fetch_all(&run.platform.api.db.pool)
@@ -787,6 +884,43 @@ async fn review_evidence(run: &Run) -> Result<Value, String> {
             })
             .collect(),
     ))
+}
+
+/// Compare the fixture's immutable revisions independently of the runner. Only the
+/// comparison results may enter the normalized output, never the payload or its digest.
+async fn schedule_input_evidence(
+    run: &Run,
+    out: &Value,
+    scenario: &Value,
+) -> Result<Value, String> {
+    let id = out["observations"][0]["result"]["scheduleId"]
+        .as_str()
+        .and_then(|id| uuid::Uuid::parse_str(id).ok())
+        .ok_or("missing created schedule id")?;
+    let original = &scenario["steps"][0]["write"]["action"]["input"];
+    if !original
+        .as_object()
+        .is_some_and(|fields| !fields.is_empty())
+    {
+        return Err("the retention fixture needs a nonempty input".into());
+    }
+    let rows: Vec<(i32, bool)> = sqlx::query_as(
+        "SELECT r.revision, convert_from(p.content, 'UTF8')::jsonb = \
+         CASE WHEN r.revision = 3 THEN '{}'::jsonb ELSE $3::jsonb END \
+         FROM schedule_revisions r JOIN payloads p \
+         ON p.tenant_id = r.tenant_id AND p.digest = r.input_digest \
+         WHERE r.tenant_id = $1 AND r.schedule_id = $2 ORDER BY r.revision",
+    )
+    .bind(run.platform.tenant.as_uuid())
+    .bind(id)
+    .bind(original)
+    .fetch_all(&run.platform.api.db.pool)
+    .await
+    .map_err(|_| "could not verify schedule revisions")?;
+    if rows != [(1, true), (2, true), (3, true)] {
+        return Err(format!("unexpected schedule revision matches: {rows:?}"));
+    }
+    Ok(json!({"created": true, "retained": true, "cleared": true}))
 }
 
 /// The JSON payload stored under a hex SHA-256 digest.
@@ -1402,6 +1536,12 @@ async fn play(
                             Err(error) => failures.push(format!("{name}/{lang}: {error}")),
                         }
                     }
+                    if name == "schedules-keep-input" {
+                        match schedule_input_evidence(&run, &out, &scenario).await {
+                            Ok(evidence) => out["scheduleInputEvidence"] = evidence,
+                            Err(e) => failures.push(format!("{name}/{lang}: {e}")),
+                        }
+                    }
                     if name == "blobs" {
                         match blob_evidence(&run).await {
                             Ok(evidence) => out["blobEvidence"] = evidence,
@@ -1418,6 +1558,22 @@ async fn play(
                         failures.push(format!("{name}/{lang}: {appearance}"));
                     }
                     let mut normalizer = Normalizer::new(&unique, given_traces(&scenario));
+                    normalizer.starts = run.starts.lock().expect("start times").clone();
+                    for step in deadline_steps(&scenario) {
+                        let result = out["observations"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .find(|o| o["id"] == step["id"] && o["ok"] == true);
+                        if let Some(observation) = result
+                            && let Some(id) = observation["result"]["runId"].as_str()
+                            && !normalizer.starts.contains_key(id)
+                        {
+                            failures.push(format!(
+                                "{name}/{lang}: no start request observed for the deadline"
+                            ));
+                        }
+                    }
                     let doc = compared(&out, &mut normalizer);
                     if name == "blobs"
                         && let Err(e) = validate_blob_result(&doc)
@@ -2160,4 +2316,61 @@ pub async fn run_mode(path: &Path, language: &'static str, mode: &str) -> Result
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .ok_or_else(|| format!("{language} wrote no readable {}", out_path.display()))
+}
+
+/// Run each client against one platform. Keep raw identifiers so callers can compare
+/// the run and provider keys from different processes before normalization.
+pub async fn shared_platform(workflows: Value, phases: &[(&'static str, Value)]) -> (Value, Value) {
+    let _alone = ONE_AT_A_TIME.lock().await;
+    let _database = crate::support::hold_server();
+    let names: Vec<_> = phases.iter().map(|(name, _)| *name).collect();
+    let roots = languages(Some(&names));
+    assert_eq!(
+        roots.len(),
+        phases.len(),
+        "each phase needs its own SDK, clear SAGAT_SDK_LANGS"
+    );
+    let failures = ensure_prepared(&names).await;
+    assert!(failures.is_empty(), "{failures:?}");
+    let dir = tempfile::tempdir().expect("private runner directory");
+    let (run, config, _, _) = stage(&json!({}), &json!({"workflows":workflows}), "shared").await;
+    let config_path = dir.path().join("config.json");
+    write_private(&config_path, &serde_json::to_vec(&config).expect("config"))
+        .expect("private config");
+    let mut results = Map::new();
+    for (name, scenario) in phases {
+        let (_, root) = roots.iter().find(|(lang, _)| lang == name).expect("SDK");
+        let path = dir.path().join(format!("{name}.json"));
+        let out = dir.path().join(format!("{name}.out.json"));
+        std::fs::write(&path, serde_json::to_vec(scenario).expect("scenario")).expect("phase");
+        let args = [
+            "run",
+            path.to_str().expect("path"),
+            config_path.to_str().expect("config path"),
+            out.to_str().expect("output path"),
+        ];
+        let result = script(root, "run.sh", &args, Duration::from_secs(120)).await;
+        assert!(
+            result.is_ok(),
+            "{name} runner failed or exceeded 120 seconds"
+        );
+        let doc: Value =
+            serde_json::from_slice(&std::fs::read(out).expect("output")).expect("runner JSON");
+        assert!(
+            leaks(&doc, &config, scenario).is_empty(),
+            "{name} leaked credentials or protected values"
+        );
+        for step in doc["observations"].as_array().expect("observations") {
+            assert_eq!(
+                step["ok"], true,
+                "{name} step {} failed with {}",
+                step["id"], step["error"]["code"]
+            );
+        }
+        results.insert((*name).to_owned(), doc);
+    }
+    (
+        Value::Object(results),
+        server_state(&run).await.expect("server state"),
+    )
 }

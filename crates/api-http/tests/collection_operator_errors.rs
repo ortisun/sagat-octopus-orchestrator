@@ -18,6 +18,7 @@ fn details_of(error: IrError) -> serde_json::Value {
 #[test]
 fn switched_off_collection_operators_name_their_reason_and_the_node() {
     let details = details_of(IrError::CollectionOperatorsDisabled {
+        body: None,
         node: "lines".to_owned(),
     });
     assert_eq!(
@@ -29,6 +30,7 @@ fn switched_off_collection_operators_name_their_reason_and_the_node() {
 #[test]
 fn a_refused_stage_names_the_node_the_stage_the_operator_and_the_refusal() {
     let details = details_of(IrError::Operator {
+        body: None,
         node: "lines".to_owned(),
         stage: 2,
         operator: "debounce".to_owned(),

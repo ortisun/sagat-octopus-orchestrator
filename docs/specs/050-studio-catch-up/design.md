@@ -671,7 +671,12 @@ it is given the index map the conversion builds from the raw document), `publish
 `/bodies/{name}` pointer), and `DefinitionService::refused_collection_operator_node`
 (`crates/application/src/definitions.rs`), which works on the converted definition and is given the index map the
 codec returns with it. The `IrError` variants they raise gain an optional body scope (the name,
-and the index when the problem is about a node); `problems_of` writes the pointer when the scope is set and keeps
+and the index when the problem is about a node). Indices follow the submitted array, even when the runtime
+visits nodes in a different order. A duplicate points to the repeated occurrence. A missing or extra return
+belongs to the whole body. The schema checks the return count before graph conversion. Its
+`SCHEMA` code stays the same and its pointer names the body. For a graph error that names a node,
+the node id stays available to existing clients. These positions are validation
+metadata only and never contribute to the artifact digest. In particular, `problems_of` writes the pointer when the scope is set and keeps
 `nodeId` as today. In `validationModel.ts`, `resolveNodeId` reads a `/bodies/{name}/nodes/{i}` pointer before `nodeId`,
 so a colliding root id never wins, and places a `/bodies/{name}` pointer on the body itself; no field is added. The codec reports its first
 structural refusal only, so a draft with two refused combinations shows the second after the first is fixed. As feature 014's remaining tasks and design 039 widen the subset during the release, the
@@ -690,7 +695,7 @@ Today every operation of `model/edit.ts` works on the root document, and `readDo
 untouched; a body-document adapter (`model/bodies.ts`, Task 050-16) reads a body as a graph of its own (its nodes and
 its `entrypoint`), applies the same edit operations to it, and writes it back in place, so the body canvas reuses the
 root editor. The capability list is read by one hook, `useCapabilities` in `src/api/capabilities.ts` (query key
-`['version']`, the Studio's first call of `GET /version`).
+`['platform', 'version']`, the Studio's first call of `GET /version`).
 
 **Bodies.** The document's `bodies` map is listed in a side panel. A loop's `body` field picks a body by name or
 creates one. Opening a body replaces the canvas with the body's graph and shows a breadcrumb (`orders` › `lines`
@@ -1005,8 +1010,10 @@ identifier or a resource identifier can never move a request to another route. F
 action (a picker that suggests the known actions, without `access.denied.cross_tenant`, which `GET /audit` never
 returns, and accepts any text), resource type and id, actor, from and to. The table shows time, actor, action,
 resource and reason; a record view adds the trace link (the existing `TraceLink`). A resource link is made for the
-types that have a page (run, workflow, schedule, script, connection, namespace). The download reads pages until 10,000
-records or the end and saves JSON lines, saying which. The known actions are in `frontend/apps/studio/src/api/audit-actions.json`, which the picker imports (Decision
+types that have a page (run, workflow, schedule, script, connection, namespace). The record does not identify a namespace.
+The reader chooses one before following a scoped link. Connection and namespace links lead to the lists.
+The download saves complete JSON lines and reports whether it reached the end or a bound of 10,000 records,
+250 pages or 32 MiB. The known actions are in `frontend/apps/studio/src/api/audit-actions.json`, which the picker imports (Decision
 050-006). `crates/domain/src/audit.rs` builds `AuditAction`, its codes and `AuditAction::ALL` from one table with a
 macro, as `crates/domain/src/database/failure.rs` does with `failures!`, so a variant cannot exist outside `ALL`. The
 contract test `the_known_audit_actions_equal_the_domain_actions` in `contract_rest_workflow_studio` compares the JSON
@@ -1147,7 +1154,7 @@ primitive goes in a new file of `src/ui/`.
   `cargo test -p sagat-tests --test contract_iceberg_writes --test contract_payload_classification`;
   `(cd frontend/apps/studio && npm run check:api)`; the docs checks.
   Refs: Requirement 050-002, Requirement 050-010, Requirement 050-011, Requirement 050-013
-- [ ] Task 050-3 Server builder: `AdvertisedCapability` (its two names) and `advertised_capabilities` in
+- [x] Task 050-3 Server builder: `AdvertisedCapability` (its two names) and `advertised_capabilities` in
   `crates/application/src/capabilities.rs`; the `AppState` field and `platform_version` on both routers; the control
   plane and the harness call the function.
   Red tests: `capabilities_follow_the_switches_a_server_was_started_with` and `a_reader_ignores_an_unknown_capability`
@@ -1156,6 +1163,12 @@ primitive goes in a new file of `src/ui/`.
   Verification: `cargo test -p sagat-application capabilities`;
   `cargo test -p sagat-tests --test contract_rest_workflow_studio capabilities`.
   Refs: Requirement 050-002
+  Evidence (2026-12-26): `cargo test -p sagat-tests --test contract_rest_workflow_studio --locked capabilities`
+  passed all three tests. Two tenants saw the same list on each server. Before the change the version
+  response lacked the list. `cargo test -p sagat-application --locked --lib capabilities` passed all
+  four switch combinations in one test. `cargo check --locked -p sagat-control-plane` passed.
+  The Studio reader and endpoint tests passed five cases, including a failed refresh followed by
+  recovery. Type checking, lint and `npm run check:api` passed.
 - [ ] Task 050-4 Server builder: first the probe `every_run_end_cancels_its_pending_approvals`; then
   `ApprovalRequest::may_decide`, called by `decide` (`crates/domain/src/execution/approval.rs`); the port
   `InboxCursorSealer`, its adapter `crates/infra-postgres/src/inbox_cursor.rs`, the table `inbox_cursor_keys` in the
@@ -1208,14 +1221,21 @@ primitive goes in a new file of `src/ui/`.
   `cargo test -p sagat-tests --test integration_studio_catch_up --test contract_rest_workflow_studio`, and again with
   `SAGAT_TEST_AS_RUNTIME_ROLE=1`.
   Refs: Requirement 050-011
-- [ ] Task 050-6 Server builder: the body scope on the `IrError` variants of Technical Plan 4 and the
+- [x] Task 050-6 Server builder: the body scope on the `IrError` variants of Technical Plan 4 and the
   `/bodies/{name}/nodes/{index}` pointer in `problems_of`.
   Red tests: `a_body_problem_names_its_body_and_index`, `a_body_problem_keeps_its_node_id` and
   `a_body_without_its_return_is_placed_in_the_body_even_when_its_entrypoint_id_is_a_root_id` (`crates/application`
   unit tests of `definitions.rs`).
   Verification: `cargo test -p sagat-application definitions`; `cargo test -p sagat-infra-ir`.
   Refs: Requirement 050-003
-- [ ] Task 050-15 Studio builder, after Task 050-6: modify `model/registry.ts`, `features/workflows/AddNode.tsx`
+  Evidence (2026-12-26): `cargo test --locked -p sagat-application --lib definitions` passed the three
+  named tests. In the codec, `body_locations_follow_the_document_even_when_node_ids_collide` and
+  `body_locations_report_a_missing_return_at_the_body` first returned no pointer and the array pointer
+  respectively. Both passed after the change, together with `body_locations_cover_graph_errors_and_prechecks`.
+  `cargo test --locked -p sagat-infra-ir` passed 347 tests with one separate performance measurement ignored.
+  In the Studio, `a_body_problem_is_placed_in_its_body_even_with_a_colliding_root_id` failed with three
+  incorrect root selections and then passed. The panel keeps the path. Opening a body canvas is still Task 050-8.
+- [x] Task 050-15 Studio builder, after Task 050-6: modify `model/registry.ts`, `features/workflows/AddNode.tsx`
   (`Palette`, `AddNodeDialog`), `NodeInspector.tsx` and `NodesTable.tsx` (which read today's `runs` flag), create
   `src/api/capabilities.ts`: the registry (`requires`, scope, nested handles, new edge kinds, the
   new kinds of Technical Plan 4), the schema drift test, `useCapabilities`, the palette filtered by capability, legacy
@@ -1228,15 +1248,23 @@ primitive goes in a new file of `src/ui/`.
   `an_unreadable_entry_between_two_nodes_keeps_its_index` (`src/features/workflows/documentIO.test.ts`, fails today);
   `a_body_problem_is_placed_in_its_body_even_with_a_colliding_root_id` (`validationModel.test.ts`).
   Verification: `(cd frontend/apps/studio && npm test -- registry documentIO validationModel Palette && npm run lint && npm run typecheck)`.
+  Evidence (2026-12-26): 86 tests passed with `npm test -- --maxWorkers=1 registry documentIO validationModel
+  Palette.test NodesTable WorkflowAdvanced WorkflowSettings StructuredEditor canvasModel.test WorkflowEditor.canvas`.
+  The disabled write first exposed an enabled connection in the table and no read-only marker on its card.
+  Both regression tests passed, as did `npm run lint` and `npm run typecheck`.
   Refs: Requirement 050-001, Requirement 050-003, Requirement 050-004
-- [ ] Task 050-16 Studio builder, after Task 050-15: the body-document adapter `src/model/bodies.ts` (read a body as a
+- [x] Task 050-16 Studio builder, after Task 050-15: the body-document adapter `src/model/bodies.ts` (read a body as a
   graph with its `entrypoint`, apply the edit operations of `edit.ts` to it, write it back in place).
   Red tests: `an_edit_inside_a_body_changes_only_that_body`, `a_body_entrypoint_moves_with_its_node`,
   `an_unreadable_entry_in_a_body_keeps_its_index` (`src/model/bodies.test.ts`).
   Guard: `a_duplicate_id_entry_in_a_body_keeps_its_index` (passes today, since bodies are carried untouched).
   Verification: `(cd frontend/apps/studio && npm test -- bodies)`.
+  Evidence (2026-12-26): `npm test -- --maxWorkers=1 model/bodies documentIO StructuredEditor` passed
+  16 tests, including the four cases above. The inspector tests first failed because neither body action
+  existed. The rename check now locates the return by id. A preserved duplicate becomes readable when its
+  former namesake takes a different id.
   Refs: Requirement 050-004, Requirement 050-007
-- [ ] Task 050-7 Studio builder, after Task 050-15: the inspectors of `switch`, `approval`, `forEach` (with the stage
+- [x] Task 050-7 Studio builder, after Task 050-15: the inspectors of `switch`, `approval`, `forEach` (with the stage
   list), `while`, `repeatUntil`, `return`, `continueAsNew`, `icebergWrite`; the workflow settings for `state`,
   `limits` and `chainPolicy` (and the `inputSchema` editor's problems by pointer); server problems at their fields; the
   read-only inspector of legacy nodes with its "add here" action.
@@ -1245,12 +1273,20 @@ primitive goes in a new file of `src/ui/`.
   `add_here_moves_every_incoming_link_to_the_new_node` (two predecessors, and an entrypoint). Publication of each kind
   in a publishable shape is a journey case of Task 050-13.
   Verification: `(cd frontend/apps/studio && npm test -- inspectors)`.
+  Evidence (2026-12-26): all nine cases of `inspectors/FieldProblems.test.tsx` first failed to find
+  the problem at its field. The same nine passed after indexing current pointers for the selected
+  inspector. The 630 focused Studio tests also passed, including `StructuredEditor.test.tsx` for legacy
+  values, replacement and stages and `WorkflowAdvanced.test.tsx` for state, limits and the chain policy.
   Refs: Requirement 050-005, Requirement 050-006
-- [ ] Task 050-8 Studio builder, after Tasks 050-16 and 050-7: the body canvas (bodies panel, breadcrumb, body palette,
+- [x] Task 050-8 Studio builder, after Tasks 050-16 and 050-7: the body canvas (bodies panel, breadcrumb, body palette,
   exactly one `return`, shared-body confirmation).
   Red tests: `a_body_without_its_return_shows_the_problem`, `a_shared_body_asks_once_before_a_change`
   (`src/features/workflows/BodyCanvas.test.tsx`).
   Verification: `(cd frontend/apps/studio && npm test -- BodyCanvas)`.
+  Evidence (2026-12-26): `npm test -- --maxWorkers=1 BodyCanvas validationModel StructuredEditor useValidation`
+  passed 17 tests. Initially the return count and trigger warning were absent and a duplicate id
+  selected another node. The three body cases cover a saved draft without a return, two returns,
+  shared confirmation and preserving the manual trigger until the author removes it.
   Refs: Requirement 050-007
 - [ ] Task 050-9 Server builder, read-only: the counts in `GraphSnapshot` and on owner nodes, from the progress tables
   and their drain columns; `RunStore::iteration_page`, the use
@@ -1287,17 +1323,20 @@ primitive goes in a new file of `src/ui/`.
   `a_lost_permission_clears_the_inbox`.
   Verification: `(cd frontend/apps/studio && npm test -- inbox)`.
   Refs: Requirement 050-012
-- [ ] Task 050-11 Server builder: `AuditAction` and `AuditAction::ALL` built from one table (`crates/domain/src/audit.rs`);
+- [x] Task 050-11 Server builder: `AuditAction` and `AuditAction::ALL` built from one table (`crates/domain/src/audit.rs`);
   `the_known_audit_actions_equal_the_domain_actions` in `contract_rest_workflow_studio`.
   Verification: `cargo test -p sagat-domain audit`;
   `cargo test -p sagat-tests --test contract_rest_workflow_studio audit`.
   Refs: Requirement 050-013
-- [ ] Task 050-18 Studio builder, after Task 050-11: the audit page (`src/features/audit/`).
+  Evidence in `b559f7de8`. The domain audit suite passed 12 cases. The contract test compared 128 unique codes.
+- [x] Task 050-18 Studio builder, after Task 050-11: the audit page (`src/features/audit/`).
   Red tests (`src/features/audit/AuditPage.test.tsx`): `the_filters_never_reach_the_address`,
   `a_path_segment_of_dot_or_dot_dot_is_refused` (`src/api/client.test.ts`), `the_download_stops_at_ten_thousand_and_says_so`,
   `the_page_is_absent_without_audit_read`, `the_picker_suggests_the_known_actions_and_accepts_any_text`.
   Verification: `(cd frontend/apps/studio && npm test -- audit)`.
   Refs: Requirement 050-013
+  Evidence in `caf2f5e51`. The tests cover the filters, permissions, resource links, action list,
+  pagination, rate limits, cancellation and download bounds. The Studio suite passed 1,625 tests.
 - [ ] Task 050-12 Studio builder, after Task 050-5: the versions page, the settings page, the events page, Go and Java
   marked built in `languages.ts` with a Go and a Java sample in `SAMPLE_SOURCE` (taken from `runners/go/README.md` and
   the Java runner's), the command palette.
@@ -1305,6 +1344,10 @@ primitive goes in a new file of `src/ui/`.
   `a_language_not_built_answer_of_create_is_shown_at_the_picker`; `the_palette_never_calls_a_route_the_person_cannot_call`.
   Verification: `(cd frontend/apps/studio && npm test -- versions settings events scripts CommandPalette)`.
   Refs: Requirement 050-016, Requirement 050-017, Requirement 050-018, Requirement 050-019, Requirement 050-020
+  Evidence (2026-12-19): Partial for Requirement 050-019 in edf6374e4. The five cases of
+  `creates a %s draft with the matching starter` passed. The three Studio starter container tests
+  returned 42 for input 21 in all five languages. `studio_starters_require_a_runner_for_their_own_language`
+  passed with the runtime database role. Other sections of this task remain open.
 - [ ] Task 050-19 Server builder, before Task 050-13: the journey harness. `tests/e2e/workflow-studio/studio_journeys.rs`
   starts the server with `Options.collection_operators` and the engine with the matching environment, and sets the
   tenant's collection capacity through `PUT /quotas/iteration_concurrency` (a collection admits no iteration while it
@@ -1321,6 +1364,12 @@ primitive goes in a new file of `src/ui/`.
   and one publication per kind in a publishable shape; axe in three themes and reflow at 320 pixels on every new page.
   Verification: `cargo test -p sagat-tests --test e2e_workflow_studio --locked -- --ignored journeys`, with its result
   recorded.
+  Partial evidence (2026-12-26): five Chromium journeys passed, including a collection with an activity and a return
+  and a script reopened after a fresh sign-in. Three more journeys passed with the same build and the sandbox
+  disabled. See the [commands and results](../../../tasks/reviews/2026-12-15-performance-studio-sdks/evidence.md#jornadas-e-falhas). They published a shared body for both loop kinds, a bounded continuation and a switch with approval.
+  The first collection attempt had a manual trigger and the server refused it. The journey now removes the
+  trigger explicitly. All eight passed together with the production runner in `0792a1638`.
+  Lake publication and the other journeys remain open.
   Refs: Requirement 050-006, Requirement 050-009, Requirement 050-012, Requirement 050-014, Requirement 050-016, Requirement 050-018, Requirement 050-022
 - [ ] Task 050-14 Server builder, with the Studio builder's browser part: the performance journey. A new target
   `perf_studio_catch_up` (`tests/performance/studio-catch-up/main.rs`) seeds 10,000 pending approvals and a run of

@@ -21,6 +21,9 @@ use sagat_infra_postgres::{PoolConfig, connect};
 
 use super::*;
 
+#[path = "recovery_probe.rs"]
+mod recovery_probe;
+
 fn dir() -> PathBuf {
     PathBuf::from(std::env::var("SAGAT_DR_DIR").expect("SAGAT_DR_DIR names the drill's directory"))
 }
@@ -69,7 +72,9 @@ async fn dr_workload() {
     std::fs::write(dir().join("db"), &w.db.name).expect("name the database");
     let wf = sleeper(&w, "dr-flow").await;
 
-    start_runs(&w, wf, "dr-a", 0, n).await;
+    let key = std::env::var("SAGAT_DR_PROBE_KEY").expect("a disposable key");
+    recovery_probe::seed(&w, wf, &dir(), &key).await;
+    start_runs(&w, wf, "dr-a", 1, n).await;
     progress(&w, n / 3).await;
     signal("a.done");
 
@@ -97,7 +102,7 @@ async fn dr_acked_workload() {
         .append(true)
         .open(dir().join("acked"))
         .expect("the file of acknowledged runs");
-    signal("workload.ready");
+
     let counter = std::sync::atomic::AtomicUsize::new(0);
     let failures = std::sync::atomic::AtomicUsize::new(0);
     let (acked_tx, mut acked_rx) = tokio::sync::mpsc::unbounded_channel::<RunId>();
@@ -114,7 +119,7 @@ async fn dr_acked_workload() {
                 {
                     // The platform said yes: from now on the run must exist, whatever happens.
                     Ok(run) => {
-                        let _ = tx.send(run);
+                        tx.send(run).expect("acknowledgement writer is present");
                     }
                     Err(_) => {
                         failures.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -125,8 +130,13 @@ async fn dr_acked_workload() {
     }));
     drop(acked_tx);
     let writer = async {
+        let mut ready = false;
         while let Some(run) = acked_rx.recv().await {
             writeln!(acked, "{run}").expect("record an acknowledged run");
+            if !ready {
+                signal("workload.ready");
+                ready = true;
+            }
         }
     };
     tokio::join!(callers, writer);
@@ -146,36 +156,35 @@ async fn dr_verify() {
         .fetch_all(&pool)
         .await
         .expect("the runs");
-    let results: Vec<Result<(), String>> = stream::iter(runs.iter().copied())
+    let results: Vec<bool> = stream::iter(runs.iter().copied())
         .map(|(tenant, run)| {
             let store = store.clone();
             async move {
                 store
                     .verify_run(TenantId::new(tenant), RunId::new(run))
                     .await
-                    .map_err(|why| format!("run {run}: {why}"))
+                    .is_ok()
             }
         })
         .buffer_unordered(16)
         .collect()
         .await;
-    let failed: Vec<&String> = results.iter().filter_map(|r| r.as_ref().err()).collect();
-    println!("verified={} failed={}", results.len(), failed.len());
-    for why in failed.iter().take(10) {
-        println!("  {why}");
-    }
-    assert!(
-        failed.is_empty(),
-        "{} runs do not replay to their projections",
-        failed.len()
+    let failed = results.iter().filter(|ok| !**ok).count();
+    println!("verified={} failed={failed}", results.len());
+    assert_eq!(
+        failed, 0,
+        "restored runs do not replay to their projections"
     );
 
-    if let Ok(path) = std::env::var("SAGAT_DR_ACKED") {
-        let acked: Vec<uuid::Uuid> = std::fs::read_to_string(path)
-            .expect("the file of acknowledged runs")
-            .lines()
-            .filter_map(|l| l.trim().parse().ok())
-            .collect();
+    if let Ok(key) = std::env::var("SAGAT_DR_PROBE_KEY") {
+        recovery_probe::check(&store, &pool, &dir(), &key)
+            .await
+            .expect("restore test data");
+        println!("external_probe=ok");
+    }
+    if let Some(path) = std::env::var_os("SAGAT_DR_ACKED") {
+        let rows = std::fs::read_to_string(path).expect("the file of acknowledged runs");
+        let acked = acknowledgements(&rows).expect("valid acknowledgement file");
         let present: std::collections::HashSet<uuid::Uuid> =
             runs.iter().map(|(_, run)| *run).collect();
         let lost = acked.iter().filter(|run| !present.contains(run)).count();
@@ -188,4 +197,89 @@ async fn dr_verify() {
             assert_eq!(lost, 0, "{lost} acknowledged runs are gone");
         }
     }
+}
+
+fn acknowledgements(rows: &str) -> Result<std::collections::HashSet<uuid::Uuid>, &'static str> {
+    if !rows.ends_with('\n') {
+        return Err("missing or incomplete acknowledgement");
+    }
+    let mut ids = std::collections::HashSet::new();
+    for row in rows.lines() {
+        let id = uuid::Uuid::parse_str(row).map_err(|_| "invalid acknowledgement")?;
+        if !ids.insert(id) {
+            return Err("duplicate acknowledgement");
+        }
+    }
+    Ok(ids)
+}
+
+#[test]
+fn recovery_requires_complete_distinct_acknowledgements() {
+    let first = "ccbe5fbd-7140-4a4c-b049-626b460384b1";
+    let second = "3119b547-e528-48ad-b19e-9c634a17e700";
+    assert_eq!(
+        acknowledgements(&format!("{first}\n{second}\n"))
+            .expect("two runs")
+            .len(),
+        2
+    );
+    for (case, rows) in [
+        ("bad row", format!("{first}\ninvalid\n")),
+        ("duplicate", format!("{first}\n{first}\n")),
+        ("empty", String::new()),
+        ("incomplete", format!("{first}\n{second}")),
+        ("blank row", format!("{first}\n\n")),
+    ] {
+        assert!(acknowledgements(&rows).is_err(), "{case}");
+    }
+}
+
+async fn digest(connection: &mut sqlx::PgConnection) -> Vec<String> {
+    use sqlx::Row;
+    sqlx::raw_sql(include_str!("../../../infra/dr/journal_digest.sql"))
+        .fetch_all(connection)
+        .await
+        .expect("journal and audit digest")
+        .iter()
+        .map(|row| row.get(0))
+        .collect()
+}
+
+#[tokio::test]
+async fn recovery_checks_complete_rows_in_both_audit_trails_and_the_journal() {
+    let db = support::fresh_db().await;
+    let mut conn = db.pool.acquire().await.expect("connection");
+    sqlx::raw_sql("
+        CREATE TEMP TABLE runs (id int);
+        CREATE TEMP TABLE run_events (tenant_id int, run_id int, seq int, event_type text,
+          node text, attempt int, detail jsonb, payload_digest bytea, actor text, occurred_at timestamptz);
+        CREATE TEMP TABLE audit_records (id int, tenant_id int, action text, resource_type text,
+          resource_id text, actor text, created_at timestamptz, reason text);
+        CREATE TEMP TABLE security_audit_records (id int, actor text);
+        INSERT INTO run_events VALUES (1,1,1,'event',NULL,1,'{}',NULL,'caller',now());
+        INSERT INTO audit_records VALUES (1,1,'a','b','c','caller',now(),NULL);
+        INSERT INTO security_audit_records VALUES (1,'caller');")
+        .execute(&mut *conn).await.expect("temporary rows");
+    let before = digest(&mut conn).await;
+    sqlx::query("UPDATE audit_records SET reason='changed'")
+        .execute(&mut *conn)
+        .await
+        .expect("audit");
+    let audit = digest(&mut conn).await;
+    assert_ne!(before, audit, "audit reason missing from digest");
+    sqlx::query("UPDATE security_audit_records SET actor='other'")
+        .execute(&mut *conn)
+        .await
+        .expect("security audit");
+    let security = digest(&mut conn).await;
+    assert_ne!(audit, security, "security audit missing from digest");
+    sqlx::query("UPDATE run_events SET node=''")
+        .execute(&mut *conn)
+        .await
+        .expect("journal");
+    assert_ne!(
+        security,
+        digest(&mut conn).await,
+        "null and empty must differ"
+    );
 }

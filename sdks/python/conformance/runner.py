@@ -27,10 +27,12 @@ from urllib.parse import urlsplit
 import httpx
 
 from sagat_octopus_orchestrator import (
+    KEEP_INPUT,
     SDK_VERSION,
     ActivityContext,
     ActivityFailure,
     ApprovalPolicy,
+    ApprovalScope,
     BatchFilter,
     BatchJob,
     BatchRequest,
@@ -70,9 +72,13 @@ from sagat_octopus_orchestrator import (
     WorkerConfig,
     WorkerHost,
     body,
+    canonical_json,
     flow,
     format_instant,
     ops,
+    reconnect_step,
+    repin_script,
+    replace_activity,
     trace_id_of,
     workflow,
 )
@@ -304,6 +310,20 @@ def build(scenario: Obj) -> Obj:
     canonical: Obj = {}
     for key, definition in (scenario.get("workflows") or {}).items():
         builder = builder_of(definition)
+        edit = definition.get("repinScript")
+        activity = definition.get("editActivity")
+        if edit or activity:
+            edited = builder.build()
+            if activity:
+                step = activity["stepId"]
+                edited = replace_activity(edited, step, activity["expectedActivity"], activity["replacementActivity"])
+                edited = reconnect_step(edited, step, activity["expectedNext"], activity["via"])
+                edited = reconnect_step(edited, step, activity["via"], activity["expectedNext"])
+            if edit:
+                edited = repin_script(edited, edit["stepId"], edit["expectedDigest"], edit["replacementDigest"])
+            workflows[key] = edited
+            canonical[key] = canonical_json(edited)
+            continue
         workflows[key] = builder.build()
         canonical[key] = builder.to_json()  # RFC 8785 text, compared byte for byte
     errors: Obj = {}
@@ -409,7 +429,7 @@ def schedule_action_json(action: ScheduleActionSummary) -> Obj:
         "workflowId": action.workflow_id,
         "versionPolicy": action.version_policy,
         "versionId": action.version_id,
-        "inputDigest": action.input_digest,
+        "hasInput": action.has_input,
         "nominalTimeField": action.nominal_time_field,
         "runTimeoutMs": number(action.run_timeout_ms),
     }
@@ -584,12 +604,14 @@ def spec_of(raw: Obj) -> ScheduleSpec:
 def write_of(raw: Obj) -> ScheduleWrite:
     policies = raw.get("policies")
     action = raw["action"]
+    if "keepInput" in action and (action["keepInput"] is not True or "input" in action):
+        raise ValueError("keepInput requires true and no input")
     return ScheduleWrite(
         name=raw["name"],
         spec=spec_of(raw["spec"]),
         action=ScheduleAction(
             workflow_id=action["workflowId"],
-            input=action["input"],
+            input=KEEP_INPUT if "keepInput" in action else action["input"],
             version_policy=action.get("versionPolicy"),
             version_id=action.get("versionId"),
             nominal_time_field=action.get("nominalTimeField"),
@@ -1487,6 +1509,11 @@ async def run(scenario: Obj, config: Obj) -> Obj:
                         step["action"],
                         step["reason"],
                         step_id=step.get("stepId"),
+                        expected_run_version=step.get("expectedRunVersion"),
+                        instance_path=[
+                            ApprovalScope(segment["scopeNodeId"], segment["iterationIndex"])
+                            for segment in step["instancePath"]
+                        ] if "instancePath" in step else None,
                         outcome=step.get("outcome"),
                         error_code=step.get("errorCode"),
                     )

@@ -1804,7 +1804,7 @@ export interface paths {
         };
         /**
          * Read the audit trail of the tenant, newest first
-         * @description Needs `audit:read`, which only administrators have. The trail is append-only and kept per tenant; this reads it, narrowed by what the caller asks for (an action by its dotted name such as `run.rerun`, a resource, an actor, a time range). Free text an operator wrote in a reason is returned with anything that has the shape of a credential (a web token, a `Bearer` or `Basic` credential, the password of a URL, a key with a well-known prefix) replaced; the trail itself is kept as it was written. **Denied attempts to reach another tenant's resource (`access.denied.cross_tenant`) are not returned**: they are written only when the identifier exists elsewhere, so listing them would tell the reader whether an identifier they tried exists in another tenant, which the `404` does not; the platform's operators keep them. **Reading the trail is itself recorded** (`audit.read`, with the filters in its reason; the same reading by the same person again within five minutes adds nothing).
+         * @description Needs `audit:read`, which only administrators have. The trail is append-only and kept per tenant; this reads it, narrowed by what the caller asks for (an action by its dotted name such as `run.rerun`, a resource, an actor, a time range). Free text an operator wrote in a reason is returned with anything that has the shape of a credential (a web token, a `Bearer` or `Basic` credential, the password of a URL, a key with a well-known prefix) replaced; the trail itself is kept as it was written. **A caller that names a resource not in this tenant is recorded as `access.denied.not_found`**, with the kind of resource and no identifier: the same record whether the resource does not exist or belongs to another tenant, so the trail tells no more than the `404` does; the identifier and the other tenant are kept by the platform's operators, outside every tenant's trail. Records `access.denied.cross_tenant` written before that change are not returned. **Reading the trail is itself recorded** (`audit.read`, with the filters in its reason; the same reading by the same person again within five minutes adds nothing).
          */
         get: operations["listAuditRecords"];
         put?: never;
@@ -2985,7 +2985,7 @@ export interface paths {
         };
         /**
          * List the schedules of a namespace, newest first
-         * @description Needs `schedule:read`. Never returns the input of the runs, only its digest. Every filter given has to hold; the order and the cursor are those of the listing without them, so a page ends where the next begins. A value that is not one of the listed ones is `400`.
+         * @description Needs `schedule:read`. Only `action.hasInput` indicates whether input exists. Neither its value nor its digest is returned. Every filter given has to hold. The order and cursor match the unfiltered listing, so a page ends where the next begins. An unsupported value returns `400`.
          */
         get: operations["listSchedules"];
         put?: never;
@@ -3015,7 +3015,9 @@ export interface paths {
         get: operations["getSchedule"];
         /**
          * Replace the spec, the policies and the action as a new revision
-         * @description Needs `schedule:write` and `run:start`; the caller becomes `authorizedBy`. `expectedRevision` is required: a stale one is `409` with `details.reason` `REVISION_CONFLICT` and `details.currentRevision`. A schedule a cron trigger owns is `409` `SCHEDULE_TRIGGER_OWNED`. The input is always sent whole. The next time is the first one strictly after the update.
+         * @description Needs `schedule:write` and `run:start`; the caller becomes `authorizedBy`. `expectedRevision` is required: a stale one is `409` with `details.reason` `REVISION_CONFLICT` and `details.currentRevision`. A schedule a cron trigger owns is `409` `SCHEDULE_TRIGGER_OWNED`. Send either the full `action.input` or `action.keepInput: true`.
+         *     Reuse requires the same workflow, version selection and nominal time field as `expectedRevision`.
+         *     A replacement of `{}` explicitly clears the input. The next time is the first one strictly after the update.
          */
         put: operations["updateSchedule"];
         post?: never;
@@ -3101,7 +3103,7 @@ export interface paths {
         put?: never;
         /**
          * Disclose the values of the input of a schedule under the classification of its target
-         * @description Needs `schedule:read`. The input of a schedule is customer content: an ordinary read returns its digest and size, never its values. This is the one read that returns them. They are projected exactly as `discloseRunPayload` projects the input of a run, under the classification carrier of the input schema of the version the schedule would start now (the version it pins, or the workflow's active one) and for the same audiences: `public` is visible to every reader, `internal` also needs `payload:read-internal`, `pii` is returned only when `reveal: [pii]` is explicit and the caller has a namespace reveal grant, and `secret` is never returned. A workflow with no version to classify against, or an input the carrier does not fit, is answered with the structure only (to a caller with `run:payload:inspect`) or as not disclosable. The read is audited `schedule.input_disclosed` in the transaction that reads, before any value leaves; a refused reveal is audited `payload.reveal_denied`. The request is limited to 1 KiB and every response is `Cache-Control: private, no-store`. A schedule that is deleted, of another namespace or of another tenant is `404`.
+         * @description Needs `schedule:read`. Ordinary schedule reads indicate only whether input exists. This operation returns the values the caller may inspect. They are projected exactly as `discloseRunPayload` projects the input of a run, under the classification carrier of the input schema of the version the schedule would start now (the version it pins, or the workflow's active one) and for the same audiences: `public` is visible to every reader, `internal` also needs `payload:read-internal`, `pii` is returned only when `reveal: [pii]` is explicit and the caller has a namespace reveal grant, and `secret` is never returned. A workflow with no version to classify against, or an input the carrier does not fit, is answered with the structure only (to a caller with `run:payload:inspect`) or as not disclosable. The read is audited `schedule.input_disclosed` in the transaction that reads, before any value leaves; a refused reveal is audited `payload.reveal_denied`. The request is limited to 1 KiB and every response is `Cache-Control: private, no-store`. A schedule that is deleted, of another namespace or of another tenant is `404`.
          */
         post: operations["discloseScheduleInput"];
         delete?: never;
@@ -3543,6 +3545,8 @@ export interface components {
             version: string;
             /** @constant */
             apiVersion: "v1";
+            /** @description Workflow capabilities enabled for publication on this replica, common to all tenants. Ignore unknown names. Older servers may omit this list, which means no advertised capabilities. */
+            capabilities?: string[];
             workerProtocol: {
                 minimum: string;
                 maximum: string;
@@ -4026,7 +4030,7 @@ export interface components {
             /** @description user:<sub>, worker:<id> or system:<component>. */
             actor: string;
             traceId?: string | null;
-            /** @description SHA-256 of the output payload the event refers to. */
+            /** @description Where the payload this event carries is kept: `journal:<runId>:<seq>`, the run and this event's sequence, which payload inspection and disclosure accept as `{"source": "journal", "sequence": <seq>}` (disclosure gives values for a step output, a wait's or a reconciliation's result and a child's finish, and structure only for `state.updated`, `run.continued` and `continuation.selected`). Null when the event carries none. It is not derived from the payload, so two equal payloads have different references, and it is no digest: no read returns a digest of a payload (FR-016-030, G665). Until T016-066 it was the SHA-256 of the payload. */
             payloadRef?: string | null;
             /** @description Why it happened, when the event is the result of something going wrong, a person's choice or the clock. */
             cause?: components["schemas"]["Cause"] | null;
@@ -4114,7 +4118,7 @@ export interface components {
             message: string;
             /** @description The node the problem is about, when a rule names one. */
             nodeId?: string | null;
-            /** @description A JSON pointer into the document, for a schema problem. */
+            /** @description A JSON pointer into the submitted document. A body path takes precedence over nodeId and uses the original node index. */
             path?: string | null;
         };
         ClassificationReportEntry: {
@@ -5949,11 +5953,16 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /** @description The saved revision to test or publish. A stale revision returns 409 without admitting work. */
+        ExpectedScriptRevision: number;
         TestRunRequest: {
+            expectedRevision?: components["schemas"]["ExpectedScriptRevision"];
             /** @description Any JSON value; at most 240 KiB. */
             input?: unknown;
         };
         ScriptTestRun: {
+            /** @description Saved revision tested. Absent on historical runs. */
+            draftRevision?: number;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -5982,6 +5991,8 @@ export interface components {
         };
         /** @description A test run as a listing shows it: how it went. `getScriptTestRun` has what it said and returned. */
         ScriptTestRunSummary: {
+            /** @description Saved revision tested. Absent on historical runs. */
+            draftRevision?: number;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -6541,7 +6552,7 @@ export interface components {
              */
             bufferLimit: number;
         };
-        ScheduleAction: {
+        ScheduleActionFields: {
             /** Format: uuid */
             workflowId: string;
             /**
@@ -6554,8 +6565,6 @@ export interface components {
              * @description Required with PINNED, refused otherwise.
              */
             versionId?: string;
-            /** @description The input of every run, at most 64 KiB; never returned. */
-            input: Record<string, never>;
             /** @description A top-level input property set to the nominal time of the action (RFC 3339, UTC). */
             nominalTimeField?: string;
             runTimeoutMs?: number;
@@ -6574,18 +6583,32 @@ export interface components {
              */
             businessIdReusePolicy: "ALLOW_DUPLICATE" | "ALLOW_DUPLICATE_FAILED_ONLY" | "REJECT_DUPLICATE";
         };
-        ScheduleFields: {
+        ScheduleAction: components["schemas"]["ScheduleActionFields"] & {
+            /** @description The input of every run, at most 64 KiB; never returned. */
+            input: Record<string, never>;
+        };
+        ScheduleRetainedAction: components["schemas"]["ScheduleActionFields"] & {
+            /**
+             * @description Reuse the stored input of the expected revision without returning its contents.
+             * @constant
+             */
+            keepInput: true;
+        };
+        ScheduleBase: {
             name: string;
             spec: components["schemas"]["ScheduleSpec"];
             policies?: components["schemas"]["SchedulePolicies"];
-            action: components["schemas"]["ScheduleAction"];
             /** @default false */
             paused: boolean;
             note?: string;
             remainingActions?: number;
         };
+        ScheduleFields: components["schemas"]["ScheduleBase"] & {
+            action: components["schemas"]["ScheduleAction"];
+        };
         ScheduleWrite: components["schemas"]["ScheduleFields"];
-        ScheduleUpdate: components["schemas"]["ScheduleFields"] & {
+        ScheduleUpdate: components["schemas"]["ScheduleBase"] & {
+            action: components["schemas"]["ScheduleAction"] | components["schemas"]["ScheduleRetainedAction"];
             expectedRevision: number;
         };
         ScheduleTriggerRequest: {
@@ -6766,7 +6789,7 @@ export interface components {
             revision: number;
             spec?: components["schemas"]["ScheduleSpec"];
             policies?: components["schemas"]["SchedulePolicies"];
-            /** @description The action without its input; `inputDigest` (SHA-256, hex) describes the input. */
+            /** @description The action without its input. `hasInput` says whether it has one; its values come out only through `input-disclosures`. No digest of the input is returned (FR-016-030, G665); until T016-066 the read carried `inputDigest`, its SHA-256. */
             action?: {
                 /** Format: uuid */
                 workflowId?: string;
@@ -6774,7 +6797,8 @@ export interface components {
                 versionPolicy?: "ACTIVE" | "PINNED";
                 /** Format: uuid */
                 versionId?: string;
-                inputDigest?: string;
+                /** @description Whether the action has an input. */
+                hasInput: boolean;
                 nominalTimeField?: string;
                 runTimeoutMs?: number;
                 /** @description Present when the action names a prefix; with the two policies below, which are written out with their defaults. Customer text. */
@@ -6851,7 +6875,10 @@ export interface components {
             summaryCount?: number | null;
             /** Format: date-time */
             summaryLastNominalTime?: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Decision time, newest first in recentActions. Manual triggers use the database clock even when no run starts.
+             */
             decidedAt: string;
         };
     };
@@ -12380,7 +12407,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    expectedRevision?: components["schemas"]["ExpectedScriptRevision"];
+                };
+            };
+        };
         responses: {
             /** @description The draft was already the latest version */
             200: {
@@ -12404,10 +12437,12 @@ export interface operations {
                     "application/json": components["schemas"]["PublishedScriptVersion"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
             429: components["responses"]["TooManyRequests"];
             503: components["responses"]["Unavailable"];
             default: components["responses"]["InternalError"];
@@ -12509,6 +12544,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["ValidationError"];
             429: components["responses"]["TooManyRequests"];

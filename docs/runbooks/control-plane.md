@@ -93,7 +93,34 @@ control-plane serve              # runtime role
   (default 30). Set the orchestrator's termination grace period higher than that.
 - **Rollback of a migration:** each migration has a `.down.sql`; see below.
 
+### Check an existing database before an upgrade
+
+Use a connection that already has read access to the migration table.
+The runtime role has no such access. For each destination, export only
+the version, success flag and SQLx checksum in version order.
+
+```bash
+inventory="$(mktemp)"
+psql -XAtq -v ON_ERROR_STOP=1 -c "
+  SELECT json_build_object('total', count(*), 'rows',
+    json_agg(json_build_array(version, success, encode(checksum, 'hex')) ORDER BY version))
+  FROM _sqlx_migrations" > "$inventory" &&
+python3 scripts/check-migration-order.py --head HEAD --applied "$inventory"
+```
+
+The checker reports how many applied migrations match the selected commit.
+It accepts pending newer versions and checks gaps against the hotfix rules.
+An empty or incomplete inventory, an unknown version, a failed migration or
+a checksum mismatch stops the check. Verify the destination and compare
+its release with the selected commit before attempting an upgrade.
+The export alone cannot prove that the schema or the data are intact.
+
 ### Rolling a migration back
+
+The rollback of `20270220000000` refuses while a script test retains a draft revision.
+The rollback of `20270219000000` refuses while security audit records exist.
+Both report SQLSTATE `55000`. Preserve those records and rehearse recovery from the
+pre-upgrade backup on an isolated database before choosing a rollback.
 
 1. Stop every process, and take a backup (section 6).
 2. Thirty seconds after the last process stopped, remove as the database owner the registrations that killed processes
@@ -214,7 +241,7 @@ logs for that value to follow one request.
 | `401` for the tokens of one tenant's own issuer | The entry is missing from this process, `iss` differs by a character (a trailing slash counts), or the `sub` has no membership | `auth_failures_total{reason}`: `unknown_key` or `issuer` is the list, `token_type` or `unsupported_claim` is the kind of token. With none of them rising, look at the membership |
 | `503` only for the tokens of one tenant's own issuer | Its `jwksUri` cannot be read, or hangs. At most 16 requests wait for one issuer, and a quarter of `SAGAT_MAX_IN_FLIGHT` for all; the rest are refused at once | The log line `JWKS refresh failed` names the tenant in `tenant` (empty for the deployment issuer). Test the address from inside the pod, then the network policy. With no such line for this tenant, the issuers of others hold the places: fix those |
 | `401` only for tokens with a new `kid` | JWKS not refreshed yet | Refresh is rate-limited and stale keys keep serving; wait one refresh interval, check `outcome="error"` |
-| Authenticated user gets `404` for a tenant's resource | Resource belongs to another tenant, or does not exist (deliberately the same answer) | Look for `access.denied.cross_tenant` audit rows in the caller's tenant |
+| Authenticated user gets `404` for a tenant's resource | Resource belongs to another tenant, or does not exist (deliberately the same answer) | The caller's tenant has `access.denied.not_found` (the same for both); when it was another tenant's, `security_audit_records` names the identifier and its tenant (`docs/runbooks/security-governance.md`, section 4) |
 | `429 RATE_LIMITED` | The tenant exceeded `SAGAT_RATE_LIMIT_RPS`/`BURST` (`scope="tenant"`), or one token subject exceeded `SAGAT_SUBJECT_RATE_LIMIT_RPS`/`BURST` (`scope="subject"`, default 20 req/s, burst 40, charged before any database lookup), or one tenant's own issuer named too many subjects without a membership (`scope="tenant_issuer"`, 100 a second, burst 200; its members are refused too until it refills) | The response carries `Retry-After` and `retryable: true`; clients should honour it. A burst of `scope="subject"` from an unknown or non-member subject is a probe or a misconfigured client, not a reason to raise limits. Check `http_rate_limited_total{scope}` before raising anything |
 | `503` `UNAVAILABLE` on API routes, `/v1/ready` fine | Load shedding: more than `SAGAT_MAX_IN_FLIGHT` requests at once (the response carries `Retry-After`) | `http_load_shed_total`, `db_pool_connections{state="in_use"}`; scale out or raise the pool |
 | `429` right after authenticating, with `http_tenant_concurrency_rejected_total` rising | One tenant already has `SAGAT_MAX_IN_FLIGHT_PER_TENANT` requests in flight (default a quarter of `SAGAT_MAX_IN_FLIGHT`, at least 1): slow or stalled uploads, or slow handlers. The other tenants are unaffected by design | Find the tenant's clients holding requests open; the stalled ones end by themselves after `SAGAT_BODY_IDLE_TIMEOUT_SECS`. Raise the cap only if the tenant's real concurrency needs it |

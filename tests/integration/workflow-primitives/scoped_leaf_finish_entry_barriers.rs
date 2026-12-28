@@ -350,7 +350,7 @@ async fn applicable_chain_precedes_run_and_context_refusal_precedes_source_or_re
     .expect("hold explicitly labelled member chain");
 
     let store = PgScopedLeafFinishStore::new(pool);
-    let mut pending = Box::pin(store.finish_scoped_leaf(&command));
+    let mut pending = std::pin::pin!(store.finish_scoped_leaf(&command));
     tokio::select! {
         result = pending.as_mut() => panic!("native Finish bypassed applicable chain: {result:?}"),
         observed = timeout(ENTRY_WAIT, native_chain_waiter(&f.api.db.pool, gate_pid)) => {

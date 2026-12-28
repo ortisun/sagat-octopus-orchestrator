@@ -168,3 +168,40 @@ The owner requested an official Rust SDK during the active 0.3 delivery. Feature
 extend the same SDK semantic contract, canonical protocol, errors, conformance and package gates to
 Rust. Existing five-language evidence stays intact. This authorizes the dependency; the new SDK's
 actual acceptance is tracked by T034 tasks and is not supplied by this note.
+
+## Joined flows (2026-12-15)
+
+A saga body is live until build. Recheck the prohibition on end nodes at build, including
+descendants, even after the original join succeeded. Refuse a cyclic composition with
+a validation error. Editing a returned document must leave subsequent builds unchanged.
+
+### Builder regression cases for Task 006-030
+
+Apply [builder isolation and composition](../../../sdks/SPEC.md#builder-isolation-and-composition-2026-12-15)
+in each of the six SDKs. A second build after local edits to the first result
+must preserve the original nested options. Cover invalid node identifiers,
+indirect joins back to an ancestor and an end added to a parallel branch inside
+a saga. The refusal code is `VALIDATION_FAILED`. The shared builders scenario
+covers the canonical document and saga composition. Language tests exercise the
+mutable references and the point at which each API can reject an invalid join.
+
+### Local activity edits for Task 006-030
+
+The six SDKs read the activity and successor of a linked root activity from a
+workflow document. Editors can replace its activity name or reconnect one root
+activity or script under the [local edit contract](../../../sdks/SPEC.md#local-activity-edits).
+An edit checks the expected field before returning a new document. The shared
+`authoring-edits` case must retain schemas, classifications and limits byte
+for byte after canonicalization. Studio must save the same node changes. The
+platform still owns graph validation, approval, publication and tenant checks.
+
+### Scoped operations for Task 006-007
+
+Expose the existing OpenAPI OperationRequest.instancePath in all six clients.
+Use the graph's ordered path for an iteration and omit the field for a root
+step. Refuse malformed paths and paths on whole-run actions before sending.
+In the shared `scoped-retry` scenario the same compensation id can occur in
+different iterations. Check omission, a different iteration, a stale version
+a viewer, a different tenant and one audited retry after losing the response. Preserve the idempotency
+key and version across transport retries. The platform checks permission,
+tenant, revision, audit and whether the effect can be repeated.

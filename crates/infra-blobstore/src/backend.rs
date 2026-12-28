@@ -66,6 +66,10 @@ pub fn build_backend(
 ) -> Result<Arc<dyn BlobBackend>, ConfigError> {
     // HTTPS to a store goes through reqwest with rustls and no provider of its own: the same `ring`
     // provider the rest of the workspace uses. Installing it twice is harmless.
+    #[expect(
+        deprecated,
+        reason = "Keep the ring provider selected for this transport"
+    )]
     let _ = rustls::crypto::ring::default_provider().install_default();
 
     let (provider, store): (&'static str, Arc<dyn ObjectStore>) = match config {

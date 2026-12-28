@@ -81,11 +81,21 @@ The diagram above illustrates claim and delivery in the same chain; the implemen
 
 ### Final V1 decision
 
-**The V1 choice is:** the engine writes `READY` + outbox; NATS wakes the worker; the Worker API grants `LEASED` under row lock/CAS and returns the token. The worker executes, renews the heartbeat and confirms. The reconciler re-notifies READY without an active hint and releases expired leases. The "SCH claim READY" step in the diagram above must be interpreted as scheduler validation, not as a lease grant prior to the worker API.
+The engine writes `READY` and the outbox row in the same transaction.
+A broker hint grants no authority. Workers can poll without one. The Worker API
+grants `LEASED` under the row lock and returns the token. The worker executes, renews the heartbeat and confirms. The reconciler re-notifies READY without an active hint and releases expired leases. The "SCH claim READY" step in the diagram above must be interpreted as scheduler validation, not as a lease grant prior to the worker API.
 
 ## As implemented (feature 002)
 
-The V1 decision above is what the engine does. The details that the diagrams leave open are fixed by `contracts/worker.proto`, which the Rust server (`crates/api-grpc`) and every SDK are generated from, and by `docs/specs/002-durable-execution/research.md` (D27, D31, D32, D34).
+The outbox hint in the diagram is distinct from the optional
+[stream wake after commit](../specs/052-hot-path-dispatch/design.md).
+With `SAGAT_WAKE=true`, an eligible stream registers before scanning.
+A commit can interrupt the wait for its tenant, namespace and activity.
+The next claim repeats the authorization, session and capacity checks.
+The engine owns the Core NATS subscription. SDKs keep calling the Worker API
+and need no broker credentials. A lost wake leaves the idle timer in charge.
+
+The details that the diagrams leave open are fixed by `contracts/worker.proto`, which the Rust server (`crates/api-grpc`) and every SDK are generated from, and by `docs/specs/002-durable-execution/research.md` (D27, D31, D32, D34).
 
 - **Identity.** Every call carries `authorization: Bearer <jwt>`; the token is verified exactly as for the REST API and the caller must be a member of the tenant with the `worker` role (or `admin`). `RegisterWorker` returns a session token (stored hashed, bound to the identity that opened it, expiring when idle); `PollTasks` needs it. There is one live session per worker name and identity: registering again under the same name replaces the session (the old token stops working, so a worker that reconnects registers again), and an identity holds at most 32 sessions (`RESOURCE_EXHAUSTED` beyond that). `languages` and `pools` take at most 16 entries of 1 to 64 letters, digits or `. _ - : +`.
 - **Connections.** The server closes a connection that sends nothing for 10 s after it is opened (or whose TLS handshake takes longer than 10 s), closes an established one that is silent for 300 s, asks every connection to finish its calls and reconnect after 30 minutes, and lets one address (an IPv6 peer counts as its /64) hold at most 256 connections. A client must therefore treat `UNAVAILABLE` on a connection that was idle as "reconnect and retry", not as an outage, and must not open a connection before it has something to say. Every limit is an environment variable of the engine (`docs/runbooks/execution-engine.md`).
@@ -179,3 +189,12 @@ database clock sampled after acquisition. Expiry during the wait refuses owner a
 including heartbeat renewal. It preserves the current dedicated role, binding, namespace,
 protocol and lease checks; session renewal remains a separate operation. See the
 [managed executor contract](../specs/017-database-connections/contracts/managed-executor.md).
+
+### Retrying a bounded claim
+
+When the execution engine enables `SAGAT_POLL_BOUND`, an empty unary response after the
+contention limit with untried work carries `retry_after_ms = 50`. Each process sends at most
+one such short hint per authenticated worker session per idle interval. Other empty responses
+keep the configured idle hint. A stream can retry an empty bounded claim once after 50 ms before
+resuming the idle wait. Every retry passes the usual authorization, admission and lease checks.
+A response with leases always carries zero. See [dispatch under contention](execution-semantics.md#dispatch-under-contention).

@@ -18,6 +18,44 @@ summary: "The steps that build feature 036, elastic scaling driven by telemetry 
 **Numbers:** migrations at the next free timestamps at build time (the numbers first planned, `20261226000000` to `20261226000200`, are taken; see `plan.md`, "Readiness against `develop` (2026-11-24)"); Architecture decision 0072 to Architecture decision 0074; Decision 1700–Decision 1739 and, from 2026-11-24, the feature-scoped Decision 036-001 on, Gap 1700–Gap 1718, Owner question 1700–Owner question 1710 (re-checked by Task 036-001).
 **Readiness of 2026-11-24:** `plan.md` lists the corrections and the build slices; where a task below names a stale number, path or chart key, that section is right.
 
+[Owner decision 2026-12-25-6](../../project/owner-decisions.md#2026-12-25--scaling-policies-in-the-sdks)
+adds [SDK policy access](design.md#sdk-policy-access-after-the-first-delivery) after this
+first delivery. Closing Task 036-088 leaves Success criterion 036-022 open. Run the
+shared scenarios against the operator API in all six languages to close it.
+
+[Owner decision 2026-12-25-7](../../project/owner-decisions.md#2026-12-25--scaling-metrics)
+adds [custom metric publication](design.md#custom-metrics-through-the-sdks) to the
+SDK delivery. Keep Success criterion 036-023 open until all six clients pass the same
+publication, rejection, expiry and audit scenarios against the operator API.
+
+[Owner decision 2026-12-25-8](../../project/owner-decisions.md#2026-12-25--scaling-in-studio)
+adds [Studio operator access](design.md#studio-operator-access) after the first delivery.
+For User story 036-14 and Requirement 036-069, first write failing browser tests for
+session isolation, dashboard refresh and recovery, policy changes, simulation,
+recommendations and audited interventions. Keep Success criterion 036-024 and Gap 1713
+open until the tests pass against the operator API.
+
+[Owner decision 2026-12-25-9](../../project/owner-decisions.md#2026-12-25--predictive-scaling)
+adds [predictive scaling](design.md#predictive-scaling-after-the-first-delivery)
+after the first delivery. For User story 036-15 and Requirement 036-070, write
+failing replay and fallback tests before adding forecast inputs. Compare the same
+traces under both strategies. Test operator opt-in, API and SDK compatibility and
+the Studio explanation. Keep Success criterion 036-025 open until the measurements
+and failure tests resolve Gap 036-001.
+
+[Owner decision 2026-12-25-10](../../project/owner-decisions.md#2026-12-25--cost-management)
+adds [cost management](design.md#cost-management-after-the-first-delivery) after
+the first delivery. For User story 036-16 and Requirement 036-071, write failing
+tests for attribution, duplicate usage, prices, alerts, tenant isolation and
+opt-in actions. Measure overhead and queue delay under load. Keep
+Success criterion 036-026 open until the reporting and safety checks pass.
+
+For [budget enforcement](design.md#budget-enforcement), cover Requirement 036-072
+with failing tests for alert deduplication, period changes, overlapping limits,
+critical exceptions and duplicate starts. Use held locks or barriers. Keep
+Success criterion 036-027 open until recovery, shared-pool isolation, SDK conformance and
+operator audit tests pass.
+
 ## Phase 1: Setup
 
 - [ ] Task 036-001 Re-grep `origin/*` and every sibling worktree (`git worktree list`) for the next free migration timestamp, ADR number and D/G/O ids before writing any file. If `20261226000000`, `20261226000100`, `20261226000200`, Architecture decision 0072 to Architecture decision 0074, Decision 1700–Decision 1734, Gap 1700–Gap 1718 or Owner question 1700–Owner question 1710 has been taken by another branch, renumber this feature's files and record it at the top of `docs/specs/036-elastic-scaling/research.md`; never renumber an id that is already published.
@@ -146,7 +184,7 @@ summary: "The steps that build feature 036, elastic scaling driven by telemetry 
 
 - [ ] Task 036-094 [User story 036-05] Extend the remediation table `ErrorCode::remediation` in `crates/api-http/src/error.rs` with one sentence for each scaling reason (`OWNED_BY_CONFIG`, `SAMPLE_OUT_OF_RANGE`, `DESTINATION_NOT_ALLOWED`, `CREDENTIAL_NOT_MOUNTED`, `CREDENTIAL_NEEDS_TLS`, `TOKEN_AUDIENCE_REFUSED`, `TOKEN_LIFETIME_EXCEEDED`) that names no data and no tenant, and extend the test that every reason has one (Success criterion 008-004, Decision 1738).
 
-**Checkpoint:** Success criterion 036-005, Success criterion 036-013 and Success criterion 036-020 green; the SDKs are untouched (Owner question 1708).
+**Checkpoint:** Success criterion 036-005, Success criterion 036-013 and Success criterion 036-020 green; the first delivery leaves SDKs untouched.
 
 ## Phase 8: User story 036-06 — Understand why capacity changed (P1)
 
@@ -193,7 +231,7 @@ summary: "The steps that build feature 036, elastic scaling driven by telemetry 
 - [ ] Task 036-085 [P] Update `docs/runbooks/security-governance.md` (the operator listener, the platform audit trail, the configuration-only limits, the source allowlist) and `docs/runbooks/control-plane.md` (the new settings).
 - [ ] Task 036-086 [P] Update `docs/project/traceability.md` with the FR and SC of feature 036 against their tasks and tests, and `docs/project/roadmap.md` with the status.
 - [ ] Task 036-087 Run the scenarios S1 to S10 of `quickstart.md` on the merged tree yourself and write `docs/specs/036-elastic-scaling/validation-report.md` with the real results, including what failed, was skipped or was not reached; a subagent's report is a claim.
-- [ ] Task 036-088 Run the gates and report the output: `cargo fmt --check`; `cargo clippy --workspace --all-targets --locked -- -D warnings`; `python3 scripts/check-architecture.py && python3 scripts/check-agent-config.py`; `RUST_TEST_THREADS=2 cargo test --workspace --locked --no-fail-fast`; the sweep with `SAGAT_TEST_AS_RUNTIME_ROLE=1`; Redocly lint of both OpenAPI documents; `helm lint infra/helm -f infra/helm/examples/ha.yaml`; the Studio check; the suites of features 004 and 010 run unchanged and the names of the existing metrics and alerts are diffed against `develop` (Success criterion 036-009); and `git diff --stat -- sdks` empty (Owner question 1708).
+- [ ] Task 036-088 Run the gates and report the output: `cargo fmt --check`; `cargo clippy --workspace --all-targets --locked -- -D warnings`; `python3 scripts/check-architecture.py && python3 scripts/check-agent-config.py`; `RUST_TEST_THREADS=2 cargo test --workspace --locked --no-fail-fast`; the sweep with `SAGAT_TEST_AS_RUNTIME_ROLE=1`; Redocly lint of both OpenAPI documents; `helm lint infra/helm -f infra/helm/examples/ha.yaml`; the Studio check; the suites of features 004 and 010 run unchanged and the names of the existing metrics and alerts are diffed against `develop` (Success criterion 036-009); and `git diff --stat -- sdks` empty for this first delivery.
 - [ ] Task 036-089 Give the diff and the spec — not the conclusions — to `security-reviewer`, `correctness-reviewer` and `architecture-reviewer`; fix or record each finding as a `D` or `G` in `docs/specs/036-elastic-scaling/research.md`.
 - [ ] Task 036-090 Owner step: the owner answers Owner question 1700, Owner question 1701, Owner question 1702, Owner question 1704 and Owner question 1710, accepts Architecture decision 0072 to Architecture decision 0074 (Status to Accepted, with the evidence sections filled) and `docs/project/owner-decisions.md` records each answer. An agent does not accept an ADR.
   Note 2026-11-24 (done in part, so unticked): the owner delegated both acts (Owner decision 2026-11-20-6 for the questions, Owner decision 2026-11-24-4 for the ADRs); the answers are Owner decisions 2026-11-24-500 to 2026-11-24-504 and the acceptance of Architecture decisions 0072 to 0074 is Owner decision 2026-11-24-505. What remains is the evidence sections of the three ADRs, filled when the tests they name have run.

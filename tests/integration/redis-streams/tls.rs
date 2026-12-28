@@ -52,12 +52,12 @@ async fn real_tls_authentication_checks_ca_hostname_acl_and_database_isolation()
     let mut params = CertificateParams::new(Vec::new()).expect("params");
     params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
-    let ca = params.self_signed(&ca_key).expect("CA");
+    let ca = rcgen::CertifiedIssuer::self_signed(params, ca_key).expect("CA");
     let key = KeyPair::generate().expect("server key");
     // Only localhost is signed: connecting by IP must fail hostname verification.
     let leaf = CertificateParams::new(vec!["localhost".to_owned()])
         .expect("leaf params")
-        .signed_by(&key, &ca, &ca_key)
+        .signed_by(&key, &ca)
         .expect("leaf");
     let image = GenericImage::new("redis", "8.6.8-alpine")
         .with_exposed_port(6379.tcp())

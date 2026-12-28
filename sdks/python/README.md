@@ -138,6 +138,11 @@ await client.reset(run.run_id, sequence=points.items[0].sequence, reason="start 
 * A business identifier is sent as given (no trimming, no case folding). `business_ids.get` percent-encodes it and
   refuses locally only a value that is not 1 to 200 visible ASCII characters, and `.` or `..` alone (a whole dot
   segment is a step in the path for every URL resolver, `%2E` too); `...` and `a..b` are valid.
+* On update, use `ScheduleAction(workflow_id=workflow_id, input=KEEP_INPUT)` to keep the input of
+  the expected revision. Import `KEEP_INPUT` from `sagat_octopus_orchestrator`. Creation requires
+  an input object. Sending `input={}` replaces the input with an empty object.
+  When reading a write in typed code, check `isinstance(action.input, Mapping)` from
+  `collections.abc` before using dictionary methods. The other choice is the retention marker.
 * A schedule's action can name a business-id prefix, so that every run it starts gets the identifier
   `<prefix>-<nominal time>` (RFC 3339 in UTC to the second): `ScheduleAction(workflow_id=..., input=...,
   business_id_prefix="order", business_id_conflict_policy="USE_EXISTING", business_id_reuse_policy="REJECT_DUPLICATE")`.

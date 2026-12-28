@@ -28,7 +28,7 @@ public sealed class ConformanceRunnerTests : IAsyncLifetime
         if (request.Method is "POST" or "PUT")
         {
             var given = ((JsonObject)request.Body!)["action"] as JsonObject;
-            var action = new JsonObject { ["workflowId"] = Wf, ["versionPolicy"] = "ACTIVE", ["inputDigest"] = new string('a', 64) };
+            var action = new JsonObject { ["workflowId"] = Wf, ["versionPolicy"] = "ACTIVE", ["hasInput"] = true };
             if (given?["businessIdPrefix"] is { } prefix)
             {
                 action["businessIdPrefix"] = prefix.DeepClone();
@@ -83,6 +83,33 @@ public sealed class ConformanceRunnerTests : IAsyncLifetime
 
     private static JsonObject Observed(JsonObject output, string id) =>
         output["observations"]!.AsArray().Select(o => o!.AsObject()).Single(o => (string)o["id"]! == id);
+
+    [Fact]
+    public async Task AnUpdateScenarioCanKeepInput()
+    {
+        server.Handler = Platform;
+        await PlayAsync(
+            new JsonObject
+            {
+                ["id"] = "create",
+                ["op"] = "scheduleCreate",
+                ["idempotencyKey"] = "create-key-0001",
+                ["write"] = Write(new JsonObject { ["workflowId"] = Wf, ["input"] = new JsonObject() }),
+            },
+            new JsonObject
+            {
+                ["id"] = "update",
+                ["op"] = "scheduleUpdate",
+                ["schedule"] = "create",
+                ["expectedRevision"] = 1L,
+                ["idempotencyKey"] = "update-key-0001",
+                ["write"] = Write(new JsonObject { ["workflowId"] = Wf, ["keepInput"] = true }),
+            });
+
+        var action = server.Requests.Single(request => request.Method == "PUT").Body!["action"]!.AsObject();
+        Assert.True((bool)action["keepInput"]!);
+        Assert.False(action.ContainsKey("input"));
+    }
 
     [Fact]
     public async Task AScenarioActionWithTheThreeFieldsReachesTheTypedWriteOfACreateAndOfAnUpdateAndTheRunnerPrintsWhatTheSdkReadBack()
@@ -161,9 +188,9 @@ public sealed class ConformanceRunnerTests : IAsyncLifetime
             Assert.False(printed.ContainsKey("businessIdConflictPolicy"), printed.ToJsonString());
             Assert.False(printed.ContainsKey("businessIdReusePolicy"), printed.ToJsonString());
 
-            // Every other key is what it was before the three existed, so a golden written before them stays byte-identical.
+            // Every other key is what it was before the three existed; hasInput replaced the input's digest (T016-066).
             Assert.Equal(
-                ["workflowId", "versionPolicy", "versionId", "inputDigest", "nominalTimeField", "runTimeoutMs"],
+                ["workflowId", "versionPolicy", "versionId", "hasInput", "nominalTimeField", "runTimeoutMs"],
                 printed.Select(pair => pair.Key).ToArray());
         }
 

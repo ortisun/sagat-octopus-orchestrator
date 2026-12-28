@@ -250,6 +250,16 @@ const CASES: &[Case] = &[
         "run_events",
         &[WITHDRAWN, NOT_ACKNOWLEDGED],
     ),
+    (
+        20_270_219_000_000,
+        "security_audit_records",
+        &[("action", "'access.denied.cross_tenant'")],
+    ),
+    (
+        20_270_220_000_000,
+        "script_test_runs",
+        &[("draft_revision", "1")],
+    ),
 ];
 
 /// The quota resources a down takes away. Each is a case in the limits and in the ceilings.
@@ -721,6 +731,7 @@ pub const NOTHING_STORED: &[(i64, &str)] = &[
     (20_270_211_000_000, "functions"),
     (20_270_211_000_200, "constraints stay valid"),
     (20_270_211_000_300, "a function"),
+    (20_270_221_000_000, "a function"),
 ];
 
 /// The downs after 0.2.0, without comments, by version.

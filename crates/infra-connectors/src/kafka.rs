@@ -72,22 +72,21 @@ pub(crate) fn sasl(credentials: &Credentials) -> Result<Option<SaslConfig>, &'st
     ))
 }
 
-pub(crate) fn tls() -> Arc<rustls::ClientConfig> {
+pub(crate) fn tls() -> Result<Arc<rustls::ClientConfig>, &'static str> {
     let roots = rustls::RootCertStore {
         roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
     };
-    Arc::new(
-        rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
-        ))
+    #[expect(
+        deprecated,
+        reason = "Keep the ring provider selected for this transport"
+    )]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let builder = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
-        .map(|builder| builder.with_root_certificates(roots).with_no_client_auth())
-        .unwrap_or_else(|_| {
-            rustls::ClientConfig::builder()
-                .with_root_certificates(rustls::RootCertStore::empty())
-                .with_no_client_auth()
-        }),
-    )
+        .map_err(|_| "invalid Kafka TLS protocol configuration")?;
+    Ok(Arc::new(
+        builder.with_root_certificates(roots).with_no_client_auth(),
+    ))
 }
 
 /// Why a reader stops when the guard refused a broker the cluster sent it to (ADR-0157).
@@ -217,7 +216,11 @@ pub async fn run_with<R: ConnectorRuntime + 'static, G: BrokerGuard>(
     }
     let tls = servers.iter().any(Server::tls);
     if tls {
-        builder = builder.tls_config(self::tls());
+        let config = match self::tls() {
+            Ok(config) => config,
+            Err(why) => return Stopped::Failed(why),
+        };
+        builder = builder.tls_config(config);
     }
     let owner = Owner {
         tenant: connector.tenant_id,

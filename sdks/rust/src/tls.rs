@@ -81,6 +81,10 @@ pub(crate) fn configuration(options: &TlsOptions) -> Result<rustls::ClientConfig
     if options.ca_certificates.len() > 16 {
         return Err(invalid());
     }
+    #[expect(
+        deprecated,
+        reason = "Keep the ring provider selected for this transport"
+    )]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut roots = Vec::new();
     for pem in &options.ca_certificates {

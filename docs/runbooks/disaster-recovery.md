@@ -87,7 +87,28 @@ Quarterly, and after any change to backups, replication or the platform's major 
 1. **Point-in-time recovery.** A workload runs while a base backup is taken; a restore point is named; more work is done; the schema is destroyed (an operator's mistake); a cluster is restored from the base backup and the archive to the restore point. It checks that the **journal digest** (`infra/dr/journal_digest.sql`: counts and a sha256 of the journal and of the audit trail) is identical before and after, and that the journal of **every run replays to its projections** (`PgRunStore::verify_run`). It reports the time to restore and what the restore discarded.
 2. **Failover.** A primary with a standby is killed with `kill -9` while the platform acknowledges runs as fast as it can, the standby is promoted, and every acknowledged run is looked for. With a synchronous standby none may be missing (the script fails otherwise); with an asynchronous one the loss is reported. It reports the time to promote.
 
+Accept a result only after the workload and verifier both finish successfully.
+The restore must replay the two complete phases, with the expected number of
+runs. Compare every column of each journal, tenant audit and platform security
+audit row in stable order, including nulls. A failed query invalidates the
+drill. The report contains counts and digests only.
+
+Before killing the test primary, confirm that the standby is streaming in the
+requested mode and that the workload has acknowledged work. The file of
+acknowledgements must contain a nonempty list of distinct run identifiers,
+one per complete line. Both promoted databases must replay every remaining
+run. Report the measured loss separately for each mode. A synchronous loss
+fails the drill. An asynchronous loss is a measurement for this run only.
+
+
 To drill your own deployment, do the same by hand with your tools and keep the evidence: the digest before and after (`psql -X -At -f infra/dr/journal_digest.sql <database>`), the count and result of `verify_run` for every run (the `dr_verify` test does it for a database URL: `SAGAT_DR_URL=... cargo test -p sagat-tests --test perf_scalability_ha --release -- --ignored dr_verify`), the time from the decision to restore to the first successful `GET /v1/health` through the platform, and one secret opened with the restored key ring. With delivery acknowledgement (Architecture decision 0099), also read `SELECT pg_postmaster_start_time()` before and after your own restore and failover tools: it must change, because a mark of a lease counts only on the server it was written on; after a tool that does not change it (a logical restore into the same running server, a virtual machine reverted with its memory, a storage snapshot rolled back under a running server), stop the engines first and restart PostgreSQL as step 5 of section 7 says.
+
+The drill runs `pg_verifybackup` before recovery. It holds a disposable key
+outside the backup, starts the first run with a blob input, saves the blob
+separately and removes its live copy.
+After recovery it checks the tenant and namespace, decrypts a test value and
+reads the blob through the restored catalog from a fresh directory. A missing
+or failed check blocks the report. Only synthetic data is used.
 
 **What the drill does not cover** (Gap 250, Gap 251): the object store and its replication; the broker; the key ring's escrow; a standby in another zone; the time to fetch a base backup from remote storage; engines reconnecting through *your* address indirection. Add those to yours.
 

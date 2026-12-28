@@ -560,6 +560,14 @@ Format: `- [ ] T018-NNN [P?] [USn?] Description — files — evidence — trace
 
 ## Phase 4: User story 018-02 — Operate a schedule (P1)
 
+- [x] Task 018-089 [User story 018-02] Verify updates that preserve input under
+  Requirement 018-014 and Requirement 018-042 in `crates/infra-postgres/src/schedules.rs`,
+  `frontend/e2e/tests/schedules.spec.ts` and `tests/contract/sdk-conformance/harness.rs`. Edit an interval
+  in Studio and check the next worker receives the original input. Reject stale revisions
+  and changed targets over REST. Interrupt each write and verify that revision and audit
+  roll back together. Run `schedules-keep-input` in all six SDKs and compare the three
+  stored revisions. Ordinary reads must return neither the input nor its digest.
+
 - [x] Task 018-023 [User story 018-02] Pause/resume with note and audit — `crates/application/src/schedules.rs`,
   `crates/api-http/src/routes/schedules.rs` — paused times not caught up — Requirement 018-009.
   *Done 2026-10-30.* The service has paused and resumed since Task 018-016 (the note, actor and time stored with the schedule;
@@ -2111,5 +2119,7 @@ Decision 2263 to Decision 2275).*
 3. User story 018-04, User story 018-05, User story 018-06 as dependencies allow; User story 018-07 after the rolling-upgrade test.
 4. Polish and gates; nothing is advertised to SDK users before Task 018-068.
 
-Task count: 88 (80 published + Task 018-081 added by Decision 1040 + Task 018-082 to Task 018-087 added by Owner decision 2026-11-14-4 + Task 018-088 added by Owner decision 2026-11-15-14; Setup 2, Foundational 10,
-User story 018-01 10, User story 018-02 11, User story 018-03 6, User story 018-04 5, User story 018-05 7, User story 018-06 8, User story 018-07 9, Polish and cross-feature 19).
+The 89 tasks cover setup (2), foundations (10), User story 018-01 (10),
+User story 018-02 (12), User story 018-03 (6), User story 018-04 (5),
+User story 018-05 (7), User story 018-06 (8), User story 018-07 (9)
+and work across features (20).

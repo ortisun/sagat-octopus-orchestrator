@@ -5,6 +5,7 @@
 
 #[path = "../../support/mod.rs"]
 mod support;
+mod wake;
 
 mod api_reopen;
 mod approval_combinations;

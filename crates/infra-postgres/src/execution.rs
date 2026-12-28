@@ -99,8 +99,8 @@ use sagat_application::execution::{
 };
 use sagat_application::primitives::CollectionFinish;
 use sagat_application::runs::{
-    Admitted, ApprovalView, ChainView, GraphSnapshot, JournalEntry, Lock, NewRun, RunFilter,
-    RunStore, SagaView, StepView,
+    Admitted, ApprovalView, ChainView, GraphSnapshot, JournalEntry, JournalPayloadRef, Lock,
+    NewRun, RunFilter, RunStore, SagaView, StepView,
 };
 use sagat_domain::audit::{AuditAction, AuditRecord, ResourceType};
 use sagat_domain::definition::{Workflow, WorkflowId, WorkflowVersion, WorkflowVersionId};
@@ -131,6 +131,7 @@ use crate::event_codec::{decode, encode};
 use crate::identity::{PgIdentityStore, col, corrupt, insert_audit, store_error};
 use crate::quotas::ensure_room_for_run;
 use crate::signals::{Signal, of_event};
+use crate::wake::{WakeBatch, WakeSinkSlot};
 
 /// PostgreSQL-backed run store.
 #[derive(Debug, Clone)]
@@ -146,6 +147,7 @@ pub struct PgRunStore {
     verify_skipped_loads: bool,
     /// The deployment's `lake.enabled` (feature 035): whether a run may carry an Iceberg write. Off unless set.
     pub(crate) lake_enabled: bool,
+    pub(crate) wake_sink: WakeSinkSlot,
     /// Design 041's spike only: the hook a report transaction runs before its commit.
     #[cfg(feature = "perf-spike")]
     report_hook: crate::report_hook::HookSlot,
@@ -163,6 +165,7 @@ impl PgRunStore {
             scoped_worker_protocol: false,
             verify_skipped_loads: false,
             lake_enabled: false,
+            wake_sink: WakeSinkSlot::default(),
             #[cfg(feature = "perf-spike")]
             report_hook: crate::report_hook::HookSlot::default(),
         }
@@ -190,6 +193,20 @@ impl PgRunStore {
     pub const fn with_lake_enabled(mut self, enabled: bool) -> Self {
         self.lake_enabled = enabled;
         self
+    }
+
+    /// Delivers best-effort ready hints only after the transaction that created the work commits.
+    #[must_use]
+    pub fn with_wake_sink(
+        mut self,
+        sink: Arc<dyn sagat_application::worker::wake::WakeSink>,
+    ) -> Self {
+        self.wake_sink = WakeSinkSlot::of(sink);
+        self
+    }
+
+    pub(crate) const fn wake_enabled(&self) -> bool {
+        self.wake_sink.is_some()
     }
 
     /// When the compensations of a provider operation stop being leased (FR-003-003).
@@ -464,6 +481,7 @@ impl PgRunStore {
             event_wait_read_states,
             breaker: self.breaker,
             lake_enabled: self.lake_enabled,
+            wakes: WakeBatch::new(self.wake_sink.clone()),
             script_retention: BTreeMap::new(),
             signals: Vec::new(),
             chain_lock,
@@ -893,6 +911,7 @@ impl PathExecutionStore for PgRunStore {
             snapshot,
             now,
             self.breaker,
+            self.wake_sink.clone(),
         )))
     }
 
@@ -933,6 +952,7 @@ impl PathExecutionStore for PgRunStore {
             snapshot,
             now,
             self.breaker,
+            self.wake_sink.clone(),
         )))
     }
 }
@@ -953,6 +973,7 @@ pub struct PgPathExecutionTx {
     event_wait_read_states: BTreeMap<ExecutionInstanceId, EventWaitReadState>,
     signals: Vec<Signal>,
     script_retention: BTreeMap<ExecutionInstanceId, ScriptRetentionPins>,
+    wakes: WakeBatch,
 }
 
 impl PgPathExecutionTx {
@@ -961,6 +982,7 @@ impl PgPathExecutionTx {
         snapshot: PathExecutionSnapshot,
         now: OffsetDateTime,
         breaker: BreakerPolicy,
+        wake_sink: WakeSinkSlot,
     ) -> Self {
         let persisted = snapshot.state.global().version();
         let stored = snapshot
@@ -1017,6 +1039,7 @@ impl PgPathExecutionTx {
             event_wait_read_states,
             signals: Vec::new(),
             script_retention: BTreeMap::new(),
+            wakes: WakeBatch::new(wake_sink),
         }
     }
 }
@@ -1538,6 +1561,7 @@ impl RunStore for PgRunStore {
                     stored: BTreeSet::new(),
                     breaker: self.breaker,
                     lake_enabled: self.lake_enabled,
+                    wakes: WakeBatch::new(self.wake_sink.clone()),
                     script_retention: BTreeMap::new(),
                     signals: Vec::new(),
                     chain_lock: None,
@@ -1700,9 +1724,11 @@ impl RunStore for PgRunStore {
         if !exists {
             return Ok(None);
         }
+        // Whether an event carries a payload, never its digest: the digest is the payload's content address
+        // inside the server and an oracle for a guessed value outside it (FR-016-030, G665).
         let rows = sqlx::query(
             "SELECT seq, event_type, node, attempt, actor, trace_id, occurred_at, detail, \
-                    encode(payload_digest, 'hex') AS payload_ref, instance_path_nodes, \
+                    payload_digest IS NOT NULL AS carries_payload, instance_path_nodes, \
                     instance_path_indices \
              FROM run_events WHERE tenant_id = $1 AND run_id = $2 AND seq > $3 \
              ORDER BY seq LIMIT $4",
@@ -1769,8 +1795,9 @@ impl RunStore for PgRunStore {
                         .and_then(|instance| steps.get(instance))
                         .map(|step| sagat_telemetry::attempt_span_id(*step, attempt).to_string())
                 });
+                let seq = u64::try_from(seq).map_err(|_| corrupt("sequence"))?;
                 Ok(JournalEntry {
-                    seq: u64::try_from(seq).map_err(|_| corrupt("sequence"))?,
+                    seq,
                     event_type,
                     node,
                     touched,
@@ -1780,7 +1807,8 @@ impl RunStore for PgRunStore {
                     actor: col(row, "actor")?,
                     trace_id: col(row, "trace_id")?,
                     occurred_at: col(row, "occurred_at")?,
-                    payload_ref: col(row, "payload_ref")?,
+                    payload: col::<bool>(row, "carries_payload")?
+                        .then_some(JournalPayloadRef { run, seq }),
                 })
             })
             .collect::<Result<Vec<_>, StoreError>>()
@@ -2054,6 +2082,19 @@ impl RunStore for PgRunStore {
         let mut tx = self.pool.begin_safely().await.map_err(store_error)?;
         crate::identity::insert_audit(&mut tx, audit).await?;
         tx.commit().await.map_err(store_error)
+    }
+}
+
+impl sagat_application::tenant_boundary::BoundaryAudit for PgRunStore {
+    async fn record_boundary_denial(
+        &self,
+        denial: &sagat_domain::audit::BoundaryDenial,
+    ) -> Result<(), StoreError> {
+        sagat_application::tenant_boundary::BoundaryAudit::record_boundary_denial(
+            &self.identity,
+            denial,
+        )
+        .await
     }
 }
 
@@ -3851,6 +3892,7 @@ pub struct PgRunTx {
     breaker: BreakerPolicy,
     /// The store's `lake.enabled`, for the admission of a claim.
     lake_enabled: bool,
+    wakes: WakeBatch,
     /// Pins selected under the retention-policy fence before a lease is granted. `persist` adds
     /// them to the matching immutable `step.leased` detail in this transaction.
     script_retention: BTreeMap<NodeId, ScriptRetentionPins>,
@@ -5692,6 +5734,7 @@ impl RunTx for PgRunTx {
             }
         }
         self.tx.commit().await.map_err(store_error)?;
+        self.wakes.committed();
         #[cfg(feature = "perf-spike")]
         if let Some((hook, xid, sent)) = timed {
             hook.on_committed(xid, sent, crate::report_hook::now_us());
@@ -6587,12 +6630,14 @@ impl PgRunTx {
             "namespaceId": self.info.namespace_id.to_string(),
             "runId": self.info.run_id.to_string(),
             "node": node.as_str(),
-            "activity": activity,
+            "activity": &activity,
             "traceId": self.info.trace_id,
         }))
         .execute(&mut *self.tx)
         .await
         .map_err(store_error)?;
+        self.wakes
+            .record(self.info.tenant_id, self.info.namespace_id, &activity);
         Ok(())
     }
 
@@ -6644,12 +6689,14 @@ impl PgRunTx {
             "runId": self.info.run_id.to_string(),
             "node": instance.node().as_str(),
             "instancePath": path,
-            "activity": activity,
+            "activity": &activity,
             "traceId": self.info.trace_id,
         }))
         .execute(&mut *self.tx)
         .await
         .map_err(store_error)?;
+        self.wakes
+            .record(self.info.tenant_id, self.info.namespace_id, &activity);
         Ok(())
     }
 

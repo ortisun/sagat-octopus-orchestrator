@@ -42,7 +42,7 @@ fn bytes(document: &Value) -> Vec<u8> {
 fn switched_off(result: Result<impl std::fmt::Debug, AppError>) {
     match result {
         Err(AppError::InvalidDefinition(error)) => assert!(
-            matches!(*error, IrError::CollectionOperatorsDisabled { ref node } if node == "lines"),
+            matches!(*error, IrError::CollectionOperatorsDisabled { ref node, body: None } if node == "lines"),
             "{error:?}"
         ),
         other => panic!("expected COLLECTION_OPERATORS_DISABLED, got {other:?}"),

@@ -7,7 +7,7 @@ members = ["crates/domain", "crates/application", "crates/infra-postgres", "crat
 license = "MIT"
 version = "0.2.0"
 edition = "2024"
-rust-version = "1.100"
+rust-version = "1.101"
 repository = "https://github.com/ortisun/sagat-octopus-orchestrator"
 publish = false
 
@@ -38,18 +38,18 @@ sagat-dev-idp = { path = "apps/dev-idp" }
 sagat-execution-engine = { path = "apps/execution-engine" }
 sagat-sandbox-runner = { path = "apps/sandbox-runner" }
 sagat-database-runner = { path = "apps/database-runner" }
-sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "migrate", "macros", "uuid", "time", "json"] }
-testcontainers-modules = { version = "0.15", features = ["postgres", "nats", "kafka", "elasticmq", "watchdog"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "migrate", "macros", "uuid", "time", "json"] }
+testcontainers-modules = { version = "0.16", features = ["postgres", "nats", "kafka", "elasticmq", "watchdog"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query", "matched-path"] }
 hyper = { version = "1", default-features = false, features = ["http1", "server"] }
 hyper-util = { version = "0.1", default-features = false, features = ["tokio", "service", "server", "http1"] }
-metrics = "0.24"
-metrics-exporter-prometheus = { version = "0.18", default-features = false }
+metrics = "0.25"
+metrics-exporter-prometheus = { version = "0.19", default-features = false }
 # Only for `MetricKindMask` (idle expiry of series); the exporter already depends on it.
-metrics-util = { version = "0.20", default-features = false }
-jsonwebtoken = { version = "11", default-features = false, features = ["rust_crypto"] }
+metrics-util = { version = "0.21", default-features = false }
+jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
-rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
@@ -60,8 +60,8 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["s
 time = { version = "0.3", default-features = false, features = ["std"] }
 # gRPC (worker protocol). The .proto is compiled by `protox` (pure Rust) so builds need no `protoc`.
 # NATS JetStream (outbox hints). Only the JetStream client is needed.
-redis = { version = "=1.7.1", default-features = false, features = ["tokio-rustls-comp", "tls-rustls-webpki-roots"] }
-async-nats = { version = "0.50", default-features = false, features = ["jetstream", "ring", "nkeys", "server_2_10"] }
+redis = { version = "=1.8.5", default-features = false, features = ["tokio-rustls-comp", "tls-rustls-webpki-roots"] }
+async-nats = { version = "0.53", default-features = false, features = ["jetstream", "ring", "nkeys", "server_2_10"] }
 tonic = { version = "0.14", features = ["tls-ring"] }
 tonic-prost = "0.14"
 tonic-prost-build = "0.14"

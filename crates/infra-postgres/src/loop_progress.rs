@@ -28,17 +28,37 @@ use sqlx::{PgConnection, PgPool, Postgres, Row, Transaction};
 use crate::PgRunStore;
 use crate::identity::{insert_audit, store_error};
 use crate::pool::BeginSafely;
+use crate::wake::{WakeBatch, WakeSinkSlot};
 
 #[derive(Debug, Clone)]
 pub struct PgLoopProgressStore {
     pool: PgPool,
     definitions: DefinitionCache,
+    wake_sink: WakeSinkSlot,
 }
 
 impl PgLoopProgressStore {
     #[must_use]
     pub fn new(pool: PgPool, definitions: DefinitionCache) -> Self {
-        Self { pool, definitions }
+        Self {
+            pool,
+            definitions,
+            wake_sink: WakeSinkSlot::default(),
+        }
+    }
+
+    #[must_use]
+    pub fn with_wake_sink(
+        mut self,
+        sink: std::sync::Arc<dyn sagat_application::worker::wake::WakeSink>,
+    ) -> Self {
+        self.wake_sink = WakeSinkSlot::of(sink);
+        self
+    }
+
+    pub(crate) fn with_wake_sink_slot(mut self, sink: WakeSinkSlot) -> Self {
+        self.wake_sink = sink;
+        self
     }
 
     /// Whether the loop being transitioned declares an `onError` route (D294).
@@ -516,6 +536,7 @@ async fn insert_task_outbox(
     transition: &LoopTransition,
     next: &LoopNextActivity,
     outbox_id: uuid::Uuid,
+    wakes: &mut WakeBatch,
 ) -> Result<(), LoopProgressError> {
     sqlx::query(
         "INSERT INTO event_outbox \
@@ -538,6 +559,11 @@ async fn insert_task_outbox(
     .execute(&mut *conn)
     .await
     .map_err(store_error)?;
+    wakes.record(
+        transition.tenant_id(),
+        transition.namespace_id(),
+        next.activity.as_str(),
+    );
     Ok(())
 }
 
@@ -657,6 +683,7 @@ async fn append_run_event(
 /// An `onError` successor (`LoopSuccessor::error_route`) means the loop ended in failure: the hint
 /// for a non-activity successor then reports `FAILED`, since the loop did. Returns the last
 /// journal sequence written and whether the run finished.
+#[allow(clippy::too_many_arguments)] // The pending hints must follow the caller's transaction through every route.
 async fn route_loop_successor(
     conn: &mut PgConnection,
     transition: &LoopTransition,
@@ -665,6 +692,7 @@ async fn route_loop_successor(
     successor: &LoopSuccessor,
     routed_sequence: u64,
     outbox_id: uuid::Uuid,
+    wakes: &mut WakeBatch,
 ) -> Result<(u64, bool), LoopProgressError> {
     let (nodes, indices) = path_parts(&successor.instance);
     let step_id = instance_step_id(run.version_id, transition.run_id(), &successor.instance);
@@ -751,7 +779,7 @@ async fn route_loop_successor(
                 .ok_or(LoopProgressError::InvalidTransition)?,
             reserved_instances: 1,
         };
-        insert_task_outbox(conn, transition, &next, outbox_id).await?;
+        insert_task_outbox(conn, transition, &next, outbox_id, wakes).await?;
         Ok((routed_sequence + 1, false))
     } else if successor.is_end {
         append_instance_event(
@@ -1279,6 +1307,7 @@ impl LoopProgressStore for PgLoopProgressStore {
         check_audit(&command.transition)?;
 
         let mut tx = self.pool.begin_safely().await.map_err(store_error)?;
+        let mut wakes = WakeBatch::new(self.wake_sink.clone());
         let run = lock_run(&mut tx, &command.transition).await?;
         check_scheduler_fence(&mut tx, &command.transition).await?;
         let usage = lock_usage(&mut tx, &command.transition, false).await?;
@@ -1584,7 +1613,14 @@ impl LoopProgressStore for PgLoopProgressStore {
                 "step.released",
             )
             .await?;
-            insert_task_outbox(&mut tx, &command.transition, first, command.outbox_id).await?;
+            insert_task_outbox(
+                &mut tx,
+                &command.transition,
+                first,
+                command.outbox_id,
+                &mut wakes,
+            )
+            .await?;
             (released_sequence, false)
         } else {
             let successor = terminal
@@ -1598,6 +1634,7 @@ impl LoopProgressStore for PgLoopProgressStore {
                 successor,
                 entered_sequence + 1,
                 command.outbox_id,
+                &mut wakes,
             )
             .await?
         };
@@ -1608,6 +1645,7 @@ impl LoopProgressStore for PgLoopProgressStore {
         }
         mark_telemetry_pending(&mut tx, &command.transition, committed_version).await?;
         tx.commit().await.map_err(store_error)?;
+        wakes.committed();
         Ok(LoopWrite {
             applied: true,
             run_version: committed_version,
@@ -1620,6 +1658,7 @@ impl LoopProgressStore for PgLoopProgressStore {
     ) -> Result<LoopWrite, LoopProgressError> {
         check_audit(&command.transition)?;
         let mut tx = self.pool.begin_safely().await.map_err(store_error)?;
+        let mut wakes = WakeBatch::new(self.wake_sink.clone());
         let run = lock_run(&mut tx, &command.transition).await?;
         check_scheduler_fence(&mut tx, &command.transition).await?;
         let usage = lock_usage(
@@ -2153,7 +2192,14 @@ impl LoopProgressStore for PgLoopProgressStore {
                 "step.released",
             )
             .await?;
-            insert_task_outbox(&mut tx, &command.transition, next, command.outbox_id).await?;
+            insert_task_outbox(
+                &mut tx,
+                &command.transition,
+                next,
+                command.outbox_id,
+                &mut wakes,
+            )
+            .await?;
         } else if let Some(timer_id) = command.timer_id {
             let due_at = delay_due_at.ok_or(LoopProgressError::InvalidTransition)?;
             sqlx::query(
@@ -2205,6 +2251,7 @@ impl LoopProgressStore for PgLoopProgressStore {
                 successor,
                 checkpoint_sequence + 1,
                 command.outbox_id,
+                &mut wakes,
             )
             .await?;
             if routed_version != committed_version {
@@ -2242,6 +2289,7 @@ impl LoopProgressStore for PgLoopProgressStore {
         }
         mark_telemetry_pending(&mut tx, &command.transition, committed_version).await?;
         tx.commit().await.map_err(store_error)?;
+        wakes.committed();
         Ok(LoopWrite {
             applied: true,
             run_version: committed_version,
@@ -2255,6 +2303,7 @@ impl LoopProgressStore for PgLoopProgressStore {
     ) -> Result<LoopWrite, LoopProgressError> {
         check_audit(&command.transition)?;
         let mut tx = self.pool.begin_safely().await.map_err(store_error)?;
+        let mut wakes = WakeBatch::new(self.wake_sink.clone());
         let run = lock_run(&mut tx, &command.transition).await?;
         check_scheduler_fence(&mut tx, &command.transition).await?;
         let usage = lock_usage(&mut tx, &command.transition, true).await?;
@@ -2467,11 +2516,13 @@ impl LoopProgressStore for PgLoopProgressStore {
             &command.transition,
             &command.next_activity,
             command.outbox_id,
+            &mut wakes,
         )
         .await?;
         finish_version(&mut tx, &command.transition, released_sequence).await?;
         mark_telemetry_pending(&mut tx, &command.transition, released_sequence).await?;
         tx.commit().await.map_err(store_error)?;
+        wakes.committed();
         Ok(LoopWrite {
             applied: true,
             run_version: released_sequence,
@@ -3120,6 +3171,7 @@ impl LoopProgressStore for PgLoopProgressStore {
     ) -> Result<LoopWrite, LoopProgressError> {
         check_audit(&command.transition)?;
         let mut tx = self.pool.begin_safely().await.map_err(store_error)?;
+        let mut wakes = WakeBatch::new(self.wake_sink.clone());
         let run = lock_run(&mut tx, &command.transition).await?;
         check_scheduler_fence(&mut tx, &command.transition).await?;
         let owner_id = instance_step_id(
@@ -3390,6 +3442,7 @@ impl LoopProgressStore for PgLoopProgressStore {
                 successor,
                 finish_sequence + 1,
                 command.outbox_id,
+                &mut wakes,
             )
             .await?;
             if finished {
@@ -3464,6 +3517,7 @@ impl LoopProgressStore for PgLoopProgressStore {
         };
         mark_telemetry_pending(&mut tx, &command.transition, final_sequence).await?;
         tx.commit().await.map_err(store_error)?;
+        wakes.committed();
         Ok(LoopWrite {
             applied: true,
             run_version: final_sequence,
@@ -3488,12 +3542,14 @@ impl LoopProgressStore for PgRunStore {
         window: &Window,
     ) -> Result<Vec<LoopCandidate>, LoopProgressError> {
         PgLoopProgressStore::new(self.pool.clone(), self.cache.clone())
+            .with_wake_sink_slot(self.wake_sink.clone())
             .loop_candidates(window)
             .await
     }
 
     async fn enter_loop(&self, command: &LoopEntryCommand) -> Result<LoopWrite, LoopProgressError> {
         PgLoopProgressStore::new(self.pool.clone(), self.cache.clone())
+            .with_wake_sink_slot(self.wake_sink.clone())
             .enter_loop(command)
             .await
     }
@@ -3503,6 +3559,7 @@ impl LoopProgressStore for PgRunStore {
         command: &LoopCheckpointCommand,
     ) -> Result<LoopWrite, LoopProgressError> {
         PgLoopProgressStore::new(self.pool.clone(), self.cache.clone())
+            .with_wake_sink_slot(self.wake_sink.clone())
             .checkpoint(command)
             .await
     }
@@ -3512,6 +3569,7 @@ impl LoopProgressStore for PgRunStore {
         command: &LoopDelayElapsedCommand,
     ) -> Result<LoopWrite, LoopProgressError> {
         PgLoopProgressStore::new(self.pool.clone(), self.cache.clone())
+            .with_wake_sink_slot(self.wake_sink.clone())
             .fire_delay(command)
             .await
     }
@@ -3521,6 +3579,7 @@ impl LoopProgressStore for PgRunStore {
         command: &LoopDrainCommand,
     ) -> Result<LoopWrite, LoopProgressError> {
         PgLoopProgressStore::new(self.pool.clone(), self.cache.clone())
+            .with_wake_sink_slot(self.wake_sink.clone())
             .start_drain(command)
             .await
     }
@@ -3530,6 +3589,7 @@ impl LoopProgressStore for PgRunStore {
         command: &LoopIterationDrainCommand,
     ) -> Result<LoopWrite, LoopProgressError> {
         PgLoopProgressStore::new(self.pool.clone(), self.cache.clone())
+            .with_wake_sink_slot(self.wake_sink.clone())
             .drain_iteration(command)
             .await
     }
@@ -3539,6 +3599,7 @@ impl LoopProgressStore for PgRunStore {
         command: &LoopDrainFinishCommand,
     ) -> Result<LoopWrite, LoopProgressError> {
         PgLoopProgressStore::new(self.pool.clone(), self.cache.clone())
+            .with_wake_sink_slot(self.wake_sink.clone())
             .finish_drain(command)
             .await
     }

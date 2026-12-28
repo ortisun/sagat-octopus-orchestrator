@@ -167,12 +167,26 @@ impl Flow {
         lines: Value,
         statement_timeout: StdDuration,
     ) -> Self {
-        let api = super::api::start_with(super::api::Options {
-            runtime_role: true,
-            statement_timeout,
-            ..super::api::Options::default()
-        })
-        .await;
+        Self::start_with_options(
+            name,
+            document,
+            lines,
+            super::api::Options {
+                statement_timeout,
+                ..super::api::Options::default()
+            },
+        )
+        .await
+    }
+
+    pub async fn start_with_options(
+        name: &str,
+        document: Value,
+        lines: Value,
+        mut options: super::api::Options,
+    ) -> Self {
+        options.runtime_role = true;
+        let api = super::api::start_with(options).await;
         let tenant = api.tenant("acme", "alice").await;
         let workspace = api.create_workspace("alice", "acme", "compensation").await;
         let namespace = api

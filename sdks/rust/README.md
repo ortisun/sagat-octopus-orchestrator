@@ -4,7 +4,7 @@
 
 The native Tokio SDK uses the same public REST and worker gRPC contracts as the other official
 SDKs. It does not connect to PostgreSQL, NATS, Redis or OpenBao directly. The server owns durable
-workflow execution and scoped secret authorization. Rust 1.98 is the declared minimum (checked to build) and 1.100 the tested toolchain;
+workflow execution and scoped secret authorization. Rust 1.98 is the declared minimum (checked to build) and 1.101 the tested toolchain;
 the package is MIT licensed.
 
 This is an implementation candidate tracked by feature 034. The current increment provides
@@ -108,6 +108,32 @@ async fn operations(client: &Client, namespace_id: &str) -> Result<(), Box<dyn s
             Some(OverlapPolicy::Skip),
             CallOptions::default(),
         )
+        .await?;
+    Ok(())
+}
+```
+
+To keep the input stored at the expected revision, call `update_keeping_input`. Supply the same
+workflow, version selection and nominal time field. This method requires `json!(null)` as a
+placeholder and sends only `keepInput: true` in place of the input. A replacement value causes
+a local validation error. Use `update` with an object to replace the input, including `json!({})`
+to clear it.
+
+```rust,no_run
+use sagat_octopus_orchestrator_sdk::{CallOptions, Client, ScheduleAction, ScheduleSpec, ScheduleWrite, json};
+
+async fn reschedule(client: &Client, namespace: &str, id: &str, revision: u64)
+    -> Result<(), Box<dyn std::error::Error>>
+{
+    let spec = ScheduleSpec {
+        cron: vec!["0 8 * * *".into()],
+        timezone: Some("UTC".into()),
+        ..ScheduleSpec::default()
+    };
+    let action = ScheduleAction::new("019b5d6e-0000-7000-8000-000000000002", json!(null));
+    let write = ScheduleWrite::new("nightly", spec, action);
+    client.schedules()
+        .update_keeping_input(namespace, id, &write, revision, CallOptions::default())
         .await?;
     Ok(())
 }

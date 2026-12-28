@@ -7,14 +7,15 @@
 #   docker build -f infra/docker/Dockerfile --target dev-idp          -t sagat-octopus-orchestrator/dev-idp:dev .
 # Without --target the last stage (the control plane) is built.
 
-ARG RUST_VERSION=1.100.0
-
-FROM rust:${RUST_VERSION}-slim-bookworm AS builder
+# The image supplies rustup. The repository pins the compiler independently of Docker Hub releases.
+FROM rust:1.100.0-slim-bookworm AS builder
 # Keep the five-process release build usable on the documented local Docker memory budget.
 ARG CARGO_BUILD_JOBS=3
 WORKDIR /src
+COPY rust-toolchain.toml ./
+RUN rustup toolchain install --no-self-update && rustc --version
 # The whole workspace is needed to resolve member manifests; the lock file keeps the build exact.
-COPY rust-toolchain.toml Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock ./
 COPY crates crates
 COPY vendor vendor
 COPY apps apps
@@ -51,8 +52,9 @@ COPY frontend/tools/minimatch.test.mjs tools/minimatch.test.mjs
 RUN npm ci --ignore-scripts --no-audit --no-fund --workspace @sagat/studio
 RUN npm run test:tooling
 COPY frontend/apps/studio apps/studio
-# The generated API types are committed; the build only needs the contract to have been read once.
-COPY contracts contracts
+# TypeScript checks the Studio tests against the same schema and SDK examples as the host build.
+COPY contracts/workflow.schema.json /src/contracts/workflow.schema.json
+COPY tests/contract/sdk-conformance/expected/*-builders.workflows.json /src/tests/contract/sdk-conformance/expected/
 RUN npm run build --workspace @sagat/studio
 
 FROM debian:bookworm-slim AS runtime

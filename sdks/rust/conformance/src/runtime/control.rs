@@ -5,6 +5,10 @@ pub(super) fn client() -> Result<reqwest::Client, sagat_octopus_orchestrator_sdk
             "cannot configure fixture control transport",
         )
     };
+    #[expect(
+        deprecated,
+        reason = "Keep the ring provider selected for this transport"
+    )]
     let tls = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(
         rustls::crypto::ring::default_provider(),
     ))

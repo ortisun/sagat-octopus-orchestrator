@@ -479,6 +479,31 @@ class Scope(unittest.TestCase):
         self.assertIn("select fault_b: tests/fault/b/x.rs", result.stdout)
 
     # -- the budget of the hot path (OD-2026-11-12-4) --------------------------------------
+    def test_throughput_gate_follows_the_budget_and_its_measurement(self):
+        for rel, expected in [
+            ("crates/infra-postgres/src/workers.rs", "true"),
+            ("crates/application/src/worker/poll_order.rs", "true"),
+            ("crates/application/src/execution.rs", "true"),
+            ("crates/application/src/runs.rs", "true"),
+            ("scripts/throughput-gate.py", "true"),
+            ("scripts/hot-path-campaign.py", "true"),
+            ("scripts/select-test-targets.py", "true"),
+            ("tests/performance/scalability-ha/transition_load.rs", "true"),
+            ("tests/performance/scalability-ha/README.md", "true"),
+            ("scripts/tests/test_throughput_gate.py", "true"),
+            ("scripts/tests/test_hot_path_campaign.py", "true"),
+            (".github/workflows/throughput-pilot.yml", "true"),
+            ("frontend/src/main.ts", "false"),
+            ("README.md", "false"),
+        ]:
+            with self.subTest(rel=rel):
+                self.write(rel, f"// {rel} changed\n")
+                self.commit()
+                result = self.run_select()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("throughput_gate=" + expected, result.stdout.splitlines())
+                self.base = git(self.root, "rev-parse", "HEAD")
+
     def test_a_change_of_the_postgresql_adapter_selects_the_budget_suite_only(self):
         # The execution module of the adapter also selects the step-log suite (the report path that stores a carry):
         # test_the_report_path_that_stores_a_carry_selects_the_step_log_suite_and_the_budget.
@@ -586,6 +611,16 @@ class Scope(unittest.TestCase):
         self.commit()
         decision = self.decide()
         self.assertEqual((decision["frontend"], decision["scripts"]), ("true", "true"))
+
+    def test_parity_work_selects_scripts_even_for_markdown(self):
+        self.write("tasks/todo.md", "# Work\n")
+        self.commit()
+        self.assertEqual(self.decide()["scripts"], "true")
+
+    def test_parity_comparison_selects_scripts(self):
+        self.write("tasks/reviews/2026-12-27-competitive-parity/matriz.html", "<table></table>\n")
+        self.commit()
+        self.assertEqual(self.decide()["scripts"], "true")
 
     def test_a_change_elsewhere_flags_neither(self):
         self.write("crates/leaf/src/lib.rs", "// changed\n")

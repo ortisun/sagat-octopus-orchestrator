@@ -1,3 +1,5 @@
+import { FieldProblems } from './FieldProblems';
+import { WorkflowAdvanced } from './WorkflowAdvanced';
 import { forwardRef, useEffect, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { useParams } from 'react-router';
@@ -256,6 +258,7 @@ export const WorkflowSettings = forwardRef(function WorkflowSettings(
         </select>
       </Field>
       <Triggers doc={doc} disabled={disabled} change={change} />
+      <FieldProblems at="triggers" />
       <section aria-label="Data contract">
         <h3>Data contract</h3>
         <JsonField
@@ -266,6 +269,7 @@ export const WorkflowSettings = forwardRef(function WorkflowSettings(
           disabled={disabled}
           onCommit={(value) => change((d) => setSchema(d, 'inputSchema', value), 'inputSchema')}
         />
+        <FieldProblems at="inputSchema" />
         <JsonField
           model="workflowOutputSchema"
           label="Output schema"
@@ -274,7 +278,9 @@ export const WorkflowSettings = forwardRef(function WorkflowSettings(
           disabled={disabled}
           onCommit={(value) => change((d) => setSchema(d, 'outputSchema', value), 'outputSchema')}
         />
+        <FieldProblems at="outputSchema" />
       </section>
+      <WorkflowAdvanced doc={doc} disabled={disabled} change={change} />
       <ClassificationReport doc={doc} />
     </div>
   );

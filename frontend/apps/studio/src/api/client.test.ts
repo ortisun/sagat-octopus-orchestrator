@@ -27,6 +27,11 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 
 describe('ApiClient', () => {
+  it('a_path_segment_of_dot_or_dot_dot_is_refused', () => {
+    for (const id of ['.', '..']) expect(() => path`/runs/${id}/events`).toThrow();
+    expect(path`/runs/${'job.1'}`).toBe('/runs/job.1');
+  });
+
   it('refuses an unsafe numeric draft before it can be edited and autosaved with rounded values', async () => {
     const { api } = client(() => new Response('{"ir":{"nodes":[{"parameters":[{"literal":{"type":"json","value":{"id":9007199254740993}}}]}]}}', { headers: { 'content-type': 'application/json' } }));
     await expect(api.get('/workflows/id', { safeNumbers: true })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });

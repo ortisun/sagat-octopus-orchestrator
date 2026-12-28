@@ -106,6 +106,10 @@ pub(crate) fn pin(
     let roots = rustls::RootCertStore {
         roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
     };
+    #[expect(
+        deprecated,
+        reason = "Keep the ring provider selected for this transport"
+    )]
     let tls = rustls::ClientConfig::builder_with_provider(Arc::new(
         rustls::crypto::ring::default_provider(),
     ))
@@ -118,6 +122,13 @@ pub(crate) fn pin(
         .ignore_discovered_servers()
         .retain_servers_order()
         .tls_client_config(tls);
+    // A custom verifier otherwise requires TLS for the entire pool. Keep the scheme of
+    // each pinned address. Both callers reject secret-bearing auth on a non-TLS address.
+    let options = if checked.iter().any(|(server, _)| !server.tls()) {
+        options.tls_optional()
+    } else {
+        options
+    };
     let mut addresses: Vec<ServerAddr> = Vec::new();
     for (server, resolved) in checked {
         for address in resolved.iter().take(ADDRESSES_PER_SERVER) {
@@ -322,6 +333,10 @@ fn verifier(
     checked: &[(Server, Vec<SocketAddr>)],
     roots: rustls::RootCertStore,
 ) -> Result<PinnedNames, &'static str> {
+    #[expect(
+        deprecated,
+        reason = "Keep the ring provider selected for this transport"
+    )]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let inner =
         rustls::client::WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider)
@@ -515,15 +530,11 @@ mod tests {
         Vec<rustls::pki_types::CertificateDer<'static>>,
         rustls::pki_types::CertificateDer<'static>,
     ) {
-        let (ca, ca_key, roots) = authority();
-        let certificates = names
-            .iter()
-            .map(|name| leaf(name, &ca, &ca_key, None))
-            .collect();
+        let (ca, roots) = authority();
+        let certificates = names.iter().map(|name| leaf(name, &ca, None)).collect();
         let expired = leaf(
             names[0],
             &ca,
-            &ca_key,
             // 2000-01-01 to 2001-01-01.
             Some((
                 time::OffsetDateTime::from_unix_timestamp(946_684_800).unwrap(),
@@ -533,20 +544,22 @@ mod tests {
         (roots, certificates, expired)
     }
 
-    fn authority() -> (rcgen::Certificate, rcgen::KeyPair, rustls::RootCertStore) {
+    fn authority() -> (
+        rcgen::CertifiedIssuer<'static, rcgen::KeyPair>,
+        rustls::RootCertStore,
+    ) {
         let ca_key = rcgen::KeyPair::generate().unwrap();
         let mut ca = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
         ca.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
-        let ca = ca.self_signed(&ca_key).unwrap();
+        let ca = rcgen::CertifiedIssuer::self_signed(ca, ca_key).unwrap();
         let mut roots = rustls::RootCertStore::empty();
         roots.add(ca.der().clone()).unwrap();
-        (ca, ca_key, roots)
+        (ca, roots)
     }
 
     fn leaf(
         name: &str,
-        ca: &rcgen::Certificate,
-        ca_key: &rcgen::KeyPair,
+        ca: &rcgen::Issuer<'_, rcgen::KeyPair>,
         validity: Option<(time::OffsetDateTime, time::OffsetDateTime)>,
     ) -> rustls::pki_types::CertificateDer<'static> {
         let key = rcgen::KeyPair::generate().unwrap();
@@ -555,7 +568,7 @@ mod tests {
             params.not_before = not_before;
             params.not_after = not_after;
         }
-        params.signed_by(&key, ca, ca_key).unwrap().der().clone()
+        params.signed_by(&key, ca).unwrap().der().clone()
     }
 
     /// A certificate authority, and a certificate it signed for each of `names`.
@@ -565,24 +578,8 @@ mod tests {
         rustls::RootCertStore,
         Vec<rustls::pki_types::CertificateDer<'static>>,
     ) {
-        let ca_key = rcgen::KeyPair::generate().unwrap();
-        let mut ca = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
-        ca.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
-        let ca = ca.self_signed(&ca_key).unwrap();
-        let mut roots = rustls::RootCertStore::empty();
-        roots.add(ca.der().clone()).unwrap();
-        let certificates = names
-            .iter()
-            .map(|name| {
-                let key = rcgen::KeyPair::generate().unwrap();
-                rcgen::CertificateParams::new(vec![(*name).to_owned()])
-                    .unwrap()
-                    .signed_by(&key, &ca, &ca_key)
-                    .unwrap()
-                    .der()
-                    .clone()
-            })
-            .collect();
+        let (ca, roots) = authority();
+        let certificates = names.iter().map(|name| leaf(name, &ca, None)).collect();
         (roots, certificates)
     }
 
@@ -640,6 +637,7 @@ mod tests {
             assert!(read > 0, "the client hung up during the handshake");
             seen.extend_from_slice(&buffer[..read]);
         }
+        assert!(seen.starts_with(b"CONNECT "));
         socket.write_all(b"PONG\r\n").await.unwrap();
     }
 
@@ -665,6 +663,71 @@ mod tests {
                 result.map(|r| r.map(|_| ()))
             ),
         }
+    }
+
+    async fn expect_no_plaintext_connect(listener: &TcpListener) {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        socket
+            .write_all(b"INFO {\"server_id\":\"plain\",\"proto\":1}\r\n")
+            .await
+            .unwrap();
+        assert_eq!(socket.read(&mut [0]).await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_mixed_pool_keeps_the_transport_of_each_address() {
+        let secure = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let plain = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (options, addresses) = pin(
+            ConnectOptions::new(),
+            &[
+                (
+                    server("tls://secure.example.com:4222"),
+                    vec![secure.local_addr().unwrap()],
+                ),
+                (
+                    server("nats://plain.example.com:4222"),
+                    vec![plain.local_addr().unwrap()],
+                ),
+            ],
+        )
+        .unwrap();
+        let serving = async {
+            expect_no_plaintext_connect(&secure).await;
+            let (mut socket, _) = plain.accept().await.unwrap();
+            handshake(&mut socket, &[]).await;
+            socket
+        };
+        tokio::time::timeout(Duration::from_secs(10), async {
+            let (_, connected) = tokio::join!(serving, options.connect(addresses));
+            connected.unwrap();
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_tls_address_rejects_a_plain_server_before_sending_connect() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (options, addresses) = pin(
+            ConnectOptions::new(),
+            &[(
+                server("tls://broker.example.com:4222"),
+                vec![listener.local_addr().unwrap()],
+            )],
+        )
+        .unwrap();
+        let connecting = async {
+            let result = options.connect(addresses).await;
+            assert!(
+                matches!(result, Err(error) if error.kind() == async_nats::ConnectErrorKind::Tls)
+            );
+        };
+        tokio::time::timeout(Duration::from_secs(10), async {
+            tokio::join!(expect_no_plaintext_connect(&listener), connecting);
+        })
+        .await
+        .unwrap();
     }
 
     #[tokio::test]
