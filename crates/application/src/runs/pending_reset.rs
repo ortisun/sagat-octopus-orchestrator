@@ -184,6 +184,7 @@ pub(super) fn request_receipt(
     source: &ResetSource,
     request: &ResetRequest<'_>,
     key: &str,
+    principal: &Principal,
 ) -> Idempotency {
     // the justification as it is judged, audited and kept: trimmed (D2010)
     let reason = request.reason.trim();
@@ -196,7 +197,10 @@ pub(super) fn request_receipt(
     // privileges of the runtime role reads every literal as a possible statement)
     let drops = [u8::from(matches!(request.business, RerunBusinessId::Drop))];
     Idempotency {
-        scope: format!("run.reset:{}", record.info.namespace_id),
+        scope: caller_idempotency_scope(
+            format_args!("run.reset:{}", record.info.namespace_id),
+            principal,
+        ),
         key: key.to_owned(),
         fingerprint: fingerprint(&[
             b"run.reset.request",
@@ -234,7 +238,11 @@ where
         ctx: &RequestContext,
     ) -> Result<Option<ResetMade>, AppError> {
         let tenant = principal.tenant_id();
-        let Some(stored) = self.store.reset_receipt(tenant, receipt).await? else {
+        let Some(stored) = self
+            .store
+            .reset_receipt(tenant, principal.subject().as_str(), receipt)
+            .await?
+        else {
             return Ok(None);
         };
         self.made_from_receipt(principal, source, &stored, ctx)

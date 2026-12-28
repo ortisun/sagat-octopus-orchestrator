@@ -181,6 +181,20 @@ tracking, a membership surface) is listed at the end of `research.md`.
 
 ## Rollout, compatibility and rollback
 
+Caller-selected keys for starts, signals, signal-with-start, reset and chain signals add the authenticated subject to
+the receipt scope. Declared Update receipts already store their actor; the transaction compares that actor before the
+operation or request hash while holding the existing run or chain lock. This makes a different actor's right and wrong
+guesses the same conflict without changing the additive schema or weakening Update serialization.
+
+The new process remains compatible with receipts written by the previous release. A start receipt is replayed only
+when the referenced run's `started_by` proves the caller. A pending reset receipt is replayed only when the referenced
+register row proves the actor. An unowned legacy signal or chain-signal receipt is detected by tenant, old scope and
+key without reading its request hash, then refused uniformly before a second effect. The signal receipt of a legacy
+signal-with-start can be compared only after the start receipt proves the same caller; the two receipts and the run
+were committed together. A paired `.served` marker distinguishes a legacy receipt written for a pre-existing
+business-id holder; `started_by` does not prove who made that later request, so such a receipt is not replayed through
+the legacy fallback. The subject suffix is data in the existing `scope` column, so rollback loses no rows.
+
 The inbox records the authenticated subject of an API publisher in the admission
 transaction. The key remains tenant, namespace, source and event id. Within the
 deduplication window only that subject can detect a changed body. An API caller

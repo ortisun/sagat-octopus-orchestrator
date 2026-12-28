@@ -624,16 +624,40 @@ pub(super) async fn register_pending(
 pub(super) async fn receipt(
     pool: &PgPool,
     tenant: TenantId,
+    subject: &str,
     idempotency: &sagat_application::definitions::Idempotency,
 ) -> Result<Option<String>, StoreError> {
     let mut tx = pool.begin_safely().await.map_err(store_error)?;
-    let stored = crate::definitions::replay(
-        &mut tx,
-        tenant,
-        idempotency,
-        &hash(&idempotency.fingerprint),
-    )
-    .await?;
+    let request_hash = hash(&idempotency.fingerprint);
+    let mut stored =
+        crate::definitions::replay(&mut tx, tenant, idempotency, &request_hash).await?;
+    let caller_suffix = format!(":caller:{subject}");
+    if stored.is_none()
+        && let Some(legacy_scope) = idempotency.scope.strip_suffix(&caller_suffix)
+    {
+        // A pending reset has durable actor evidence in its register row. Check it before the
+        // request hash so a different caller learns nothing about the legacy request.
+        let row = sqlx::query(
+            "SELECT d.request_hash, d.resource_id FROM command_dedupe d \
+             JOIN run_resets r ON r.tenant_id = d.tenant_id AND r.id::text = d.resource_id \
+             WHERE d.tenant_id = $1 AND d.scope = $2 AND d.idempotency_key = $3 \
+               AND r.actor = $4",
+        )
+        .bind(tenant.as_uuid())
+        .bind(legacy_scope)
+        .bind(&idempotency.key)
+        .bind(subject)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(store_error)?;
+        if let Some(row) = row {
+            let legacy_hash: Vec<u8> = col(&row, "request_hash")?;
+            if legacy_hash != request_hash {
+                return Err(StoreError::IdempotencyKeyReused);
+            }
+            stored = Some(col::<String>(&row, "resource_id")?);
+        }
+    }
     tx.rollback().await.map_err(store_error)?;
     Ok(stored)
 }

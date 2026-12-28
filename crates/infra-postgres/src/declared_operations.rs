@@ -990,7 +990,8 @@ where
             let head = lock_chain_head(tx, request.scope(), *chain_id, true).await?;
             let prior = find_receipt(tx, update).await?;
             if prior.as_ref().is_some_and(|receipt| {
-                receipt.operation() != request.operation()
+                receipt.actor() != request.actor()
+                    || receipt.operation() != request.operation()
                     || receipt.request_hash() != request.request_hash()
             }) {
                 return Err(OperationError::UpdateKeyReused.into());
@@ -1010,7 +1011,10 @@ where
         }
     };
     if prior.as_ref().is_some_and(|receipt| {
-        receipt.operation() != request.operation()
+        // Compare the durable actor before the request hash so another caller's right and wrong
+        // argument guesses receive the same conflict.
+        receipt.actor() != request.actor()
+            || receipt.operation() != request.operation()
             || receipt.request_hash() != request.request_hash()
             || receipt.resolved_run_id() != resolved_run_id
     }) {

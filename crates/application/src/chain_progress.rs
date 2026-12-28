@@ -859,7 +859,10 @@ where
         }
         let expected = expected_head.map_or([0_u8; 16], |run| *run.as_uuid().as_bytes());
         let idempotency = Idempotency {
-            scope: format!("chain.signal:{chain_id}"),
+            scope: crate::runs::caller_idempotency_scope(
+                format_args!("chain.signal:{chain_id}"),
+                principal,
+            ),
             key: key.to_owned(),
             fingerprint: fingerprint(&[&expected, name.as_bytes(), payload]),
         };
@@ -869,6 +872,14 @@ where
         };
         if let Some(delivered) = tx.replay(&idempotency).await? {
             return Ok(parse_nodes(&delivered));
+        }
+        let legacy = Idempotency {
+            scope: format!("chain.signal:{chain_id}"),
+            key: idempotency.key.clone(),
+            fingerprint: idempotency.fingerprint.clone(),
+        };
+        if tx.receipt_exists(&legacy).await? {
+            return Err(AppError::IdempotencyKeyReused);
         }
         let chain = *tx.locked_chain()?;
         ensure_open_head(chain, expected_head)?;

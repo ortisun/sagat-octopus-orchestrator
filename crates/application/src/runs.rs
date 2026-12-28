@@ -194,6 +194,27 @@ enum WithStart<'a> {
 /// What a signal to a run that waits for nothing is refused with.
 const NOT_WAITING_FOR_SIGNAL: &str = "the run is not waiting for that signal";
 
+/// The durable scope of a key chosen by an authenticated caller. A key is reusable by another
+/// subject without consulting the first subject's request fingerprint (Task 016-067, Gap 016-002).
+pub(crate) fn caller_idempotency_scope(
+    operation: impl std::fmt::Display,
+    principal: &Principal,
+) -> String {
+    format!("{operation}:caller:{}", principal.subject().as_str())
+}
+
+fn legacy_idempotency(idempotency: &Idempotency, principal: &Principal) -> Option<Idempotency> {
+    let suffix = format!(":caller:{}", principal.subject().as_str());
+    idempotency
+        .scope
+        .strip_suffix(&suffix)
+        .map(|scope| Idempotency {
+            scope: scope.to_owned(),
+            key: idempotency.key.clone(),
+            fingerprint: idempotency.fingerprint.clone(),
+        })
+}
+
 /// What becomes of the receipt of a start that an existing holder served (feature 018, `FR-018-026`).
 /// The holder is not created by the request, so `create` leaves no receipt of its own; without one a
 /// retry made after the holder closed would claim the free identifier and take effect a second time.
@@ -573,6 +594,7 @@ pub trait RunStore:
     fn reset_receipt(
         &self,
         tenant: TenantId,
+        subject: &str,
         idempotency: &Idempotency,
     ) -> impl Future<Output = Result<Option<String>, StoreError>> + Send;
 
@@ -1390,7 +1412,10 @@ where
             .ok_or(AppError::NotFound)?
             .workflow;
         let blob_idempotency = input_blob.map(|id| Idempotency {
-            scope: format!("run.start:{}", namespace.id()),
+            scope: caller_idempotency_scope(
+                format_args!("run.start:{}", namespace.id()),
+                principal,
+            ),
             key: request.key.to_owned(),
             fingerprint: fingerprint(&[
                 b"run.input.blob",
@@ -1556,7 +1581,10 @@ where
             .with_reason(format!("started again from {}: {}", rerun.of, rerun.reason)),
         };
         let mut idempotency = Idempotency {
-            scope: format!("run.start:{}", namespace.id()),
+            scope: caller_idempotency_scope(
+                format_args!("run.start:{}", namespace.id()),
+                principal,
+            ),
             key: request.key.to_owned(),
             fingerprint: fingerprint(&[
                 rerun
@@ -1641,7 +1669,10 @@ where
             // the platform's own, `reset:{id}` (the prefix is reserved), given by `complete_reset`, so nobody retries
             // it, and a replay is another engine that completed the entry first
             idempotency = Idempotency {
-                scope: format!("run.start:{}", namespace.id()),
+                scope: caller_idempotency_scope(
+                    format_args!("run.start:{}", namespace.id()),
+                    principal,
+                ),
                 key: request.key.to_owned(),
                 fingerprint: fingerprint(&[
                     b"run.reset.completion",
@@ -1795,6 +1826,30 @@ where
                     "the run input does not produce a valid declared initial state",
                 )
             })?;
+        // A receipt from the release before caller-scoped keys still replays for its own starter.
+        // The store filters by `runs.started_by` before comparing the fingerprint, so consulting
+        // the legacy scope cannot become an oracle for another caller's input.
+        if scheduled.is_none()
+            && let Some(existing) = self
+                .replay_start_authorized(principal, workflow.id(), &idempotency, ctx)
+                .await?
+        {
+            let start_receipt = idempotency.clone();
+            return Box::pin(self.finish_start(
+                principal,
+                run_id,
+                Admitted::Replayed(existing),
+                false,
+                false,
+                None,
+                with.map(|with| (with, &start_receipt)),
+                reset,
+                rerun.and_then(|rerun| rerun.item),
+                None,
+                ctx,
+            ))
+            .await;
+        }
         let new = NewRun {
             retained: None,
             limits,
@@ -2098,7 +2153,10 @@ where
                     // the signal goes in the creation transaction, to every step that waits for it
                     // after the initial reduction; if none does, nothing is created at all
                     let idempotency = Idempotency {
-                        scope: format!("run.signal:{run_id}"),
+                        scope: caller_idempotency_scope(
+                            format_args!("run.signal:{run_id}"),
+                            principal,
+                        ),
                         key: start.key.clone(),
                         fingerprint: fingerprint(&[signal.name.as_bytes(), signal.payload]),
                     };
@@ -2320,7 +2378,7 @@ where
         idempotency: &Idempotency,
         ctx: &RequestContext,
     ) -> Result<Option<String>, AppError> {
-        let result = self
+        let mut result = self
             .store
             .replay_start(
                 principal.tenant_id(),
@@ -2328,6 +2386,14 @@ where
                 idempotency,
             )
             .await;
+        if matches!(result, Ok(None))
+            && let Some(legacy) = legacy_idempotency(idempotency, principal)
+        {
+            result = self
+                .store
+                .replay_start(principal.tenant_id(), principal.subject().as_str(), &legacy)
+                .await;
+        }
         if let Err(error) = &result {
             self.audit_database_denial(principal, workflow, error, ctx)
                 .await;
@@ -2994,7 +3060,7 @@ where
             ));
         }
         let idempotency = Idempotency {
-            scope: format!("run.signal:{id}"),
+            scope: caller_idempotency_scope(format_args!("run.signal:{id}"), principal),
             key: key.to_owned(),
             fingerprint: fingerprint(&[name.as_bytes(), payload]),
         };
@@ -3006,6 +3072,14 @@ where
             return Err(self.missing(principal, id, ctx).await);
         };
         let replayed = tx.replay(&idempotency).await?;
+        if replayed.is_none()
+            && let Some(legacy) = legacy_idempotency(&idempotency, principal)
+            && tx.receipt_exists(&legacy).await?
+        {
+            // Legacy signal receipts carry no actor evidence. Refuse before comparing the payload
+            // or applying the signal, even when the caller happens to be the original actor.
+            return Err(AppError::IdempotencyKeyReused);
+        }
         let replay = replayed.is_some();
         let woken = match replayed {
             Some(delivered) => delivered
@@ -3041,7 +3115,7 @@ where
         start: &Idempotency,
     ) -> Result<(Vec<NodeId>, bool), AppError> {
         let idempotency = Idempotency {
-            scope: format!("run.signal:{id}"),
+            scope: caller_idempotency_scope(format_args!("run.signal:{id}"), principal),
             key: start.key.clone(),
             fingerprint: fingerprint(&[signal.name.as_bytes(), signal.payload]),
         };
@@ -3054,7 +3128,15 @@ where
         };
         // The receipt of the signal is written with the start's, in one transaction: a start that
         // is replayed and has none is a broken invariant, not an empty answer.
-        let Some(delivered) = tx.replay(&idempotency).await? else {
+        let mut delivered = tx.replay(&idempotency).await?;
+        if delivered.is_none()
+            && let Some(legacy) = legacy_idempotency(&idempotency, principal)
+        {
+            // The legacy start was already proven to belong to this caller through
+            // `runs.started_by`; its signal receipt committed in the same transaction.
+            delivered = tx.replay(&legacy).await?;
+        }
+        let Some(delivered) = delivered else {
             tracing::error!("a replayed with-start request has no signal receipt");
             return Err(AppError::Internal);
         };

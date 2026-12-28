@@ -451,6 +451,17 @@ viewer, an operator, a developer without a grant and a developer with a grant, w
   the input's digest (`action.inputDigest`). The server keeps the digest inside, where it identifies the stored
   content (the `payloads` table is addressed by it). It never leaves through the API, the event stream, the CLI, the
   Studio, the SDKs, an export or an example of the contracts.
+  A start, run or chain signal, signal-with-start, reset and declared Update MUST likewise never let one caller use
+  another caller's idempotency key or Update key to compare a guessed input, signal payload or Update argument. New
+  `command_dedupe` receipts include the authenticated subject in their idempotency scope; declared Update receipts
+  compare their durable actor before their request hash. A retry whose stored actor is proven to be the same caller
+  replays.
+  During a rolling upgrade, a legacy start is owned only when the created run's `started_by` proves it, and a pending
+  reset only when its register actor proves it. A legacy signal receipt has no trustworthy actor evidence: every
+  caller receives the same idempotency conflict without a payload comparison or another signal effect. A legacy
+  signal-with-start may replay only after its start receipt proves the caller, because both receipts committed in one
+  transaction. A legacy start receipt left by an existing business-id holder is not owned by that holder's starter;
+  its paired served marker identifies it and the upgraded process refuses to infer ownership from `started_by`.
 - **Requirement 016-017**: Telemetry, structured logs, metrics, spans, audit records, error bodies and the
   `Debug` output of every type that carries a payload MUST NOT contain a value, a key of a payload or a
   schema fragment, at any level. Metric labels MUST come from closed sets and never include a tenant,
