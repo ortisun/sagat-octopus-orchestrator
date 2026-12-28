@@ -46,6 +46,11 @@ fn the_api_reference_is_what_the_openapi_document_gives() {
         .sum();
     assert!(operations > 100, "{operations}");
     assert_eq!(page.matches("\n| `").count(), operations);
+    let reference = &openapi["components"]["schemas"]["JournalEvent"]["properties"]["payloadRef"];
+    assert_eq!(reference["pattern"], "^journal:[0-9a-f-]{36}:[1-9][0-9]*$");
+    assert!(page.contains("Breaking change to `JournalEvent.payloadRef`"));
+    assert!(page.contains("`journal:<runId>:<seq>`"));
+    assert!(page.contains("digest"));
     check("api.md", &page);
 }
 

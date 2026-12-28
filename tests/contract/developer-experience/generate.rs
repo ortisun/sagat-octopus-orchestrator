@@ -106,6 +106,17 @@ pub fn api_reference(openapi: &Value, source: &str) -> String {
             format!("these, which take no bearer token: {}", open.join(", "))
         }
     );
+    if let Some(operation) = openapi["paths"]["/runs/{runId}/events"]["get"]["operationId"].as_str()
+    {
+        let _ = writeln!(
+            out,
+            "## Breaking change to `JournalEvent.payloadRef`\n\n\
+             In `{operation}`, `payloadRef` now identifies a location as `journal:<runId>:<seq>`. \
+             It is null for an event without a payload. Clients that compared the old digest must \
+             use [authorized disclosure](../runbooks/payload-classification.md) to compare values. Two events \
+             with equal payloads have distinct references.\n"
+        );
+    }
     for (tag, mut rows) in by_tag {
         rows.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
         let _ = writeln!(out, "## {tag}\n");

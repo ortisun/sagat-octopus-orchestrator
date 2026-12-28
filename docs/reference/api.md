@@ -4,6 +4,10 @@
 
 Made from `contracts/openapi.yaml` (version 0.2.0): 192 operations in 11 groups. The full contract (parameters, bodies, schemas, errors) is that file; this page is the map of it. Every call takes `Authorization: Bearer <token>` (the tenant is the token's) except these, which take no bearer token: `GET /health`, `GET /ready`. The operations that take an `Idempotency-Key` are marked: a repeat with the same key and body answers the first result.
 
+## Breaking change to `JournalEvent.payloadRef`
+
+In `listRunJournalEvents`, `payloadRef` now identifies a location as `journal:<runId>:<seq>`. It is null for an event without a payload. Clients that compared the old digest must use [authorized disclosure](../runbooks/payload-classification.md) to compare values. Two events with equal payloads have distinct references.
+
 ## Batch operations
 
 | Operation | Request | Summary | OK | Idempotency-Key | Feature |

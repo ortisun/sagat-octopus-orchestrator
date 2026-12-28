@@ -15,9 +15,13 @@ const SOURCE: &str = "01a12aca-0d9d-7589-bf01-bc7b7cc0a7aa";
 const TOKEN: &str = "secret-cli-token-must-never-appear";
 
 fn inspect(run_body: &str) -> (u8, String, Vec<String>) {
+    inspect_with_journal(run_body, r#"{"items":[]}"#)
+}
+
+fn inspect_with_journal(run_body: &str, journal: &str) -> (u8, String, Vec<String>) {
     let (server, requests) = server(vec![
         Reply::ok(run_body),
-        Reply::ok(r#"{"items":[]}"#),
+        Reply::ok(journal),
         Reply::ok(r#"{"items":[]}"#),
     ]);
     let env = Env {
@@ -154,6 +158,21 @@ fn a_kind_longer_than_forty_characters_is_clipped_where_the_studio_clips_it() {
         "{out}"
     );
     assert!(!out.contains(kind), "{out}");
+}
+
+#[test]
+fn inspection_prints_the_event_without_echoing_current_or_legacy_payload_references() {
+    for reference in [format!("journal:{RUN}:3"), "a".repeat(64)] {
+        let journal = serde_json::json!({"items": [{
+            "seq": 3, "eventType": "step.completed", "stepId": "decide",
+            "actor": "worker:example", "occurredAt": "2026-11-04T02:00:04Z",
+            "payloadRef": reference
+        }]});
+        let (code, out, _) = inspect_with_journal(&run_with(""), &journal.to_string());
+        assert_eq!(code, 0, "{out}");
+        assert!(out.contains("step.completed  decide"), "{out}");
+        assert!(!out.contains(&reference));
+    }
 }
 
 #[test]
