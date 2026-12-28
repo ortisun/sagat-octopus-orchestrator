@@ -260,6 +260,11 @@ const CASES: &[Case] = &[
         "script_test_runs",
         &[("draft_revision", "1")],
     ),
+    (
+        20_270_222_000_000,
+        "inbox_events",
+        &[("publisher", "'alice'")],
+    ),
 ];
 
 /// The quota resources a down takes away. Each is a case in the limits and in the ceilings.
@@ -282,6 +287,13 @@ const RESOURCES: &[(i64, &[&str])] = &[
 /// it, so no down may refuse it unless its guard protects the whole table. A column that the table does not have yet at
 /// some version is left out there.
 pub const VALID: &[(&str, &[(&str, &str)])] = &[
+    (
+        "inbox_events",
+        &[
+            ("source", "'api'"),
+            ("payload_digest", "decode(repeat('00', 32), 'hex')"),
+        ],
+    ),
     (
         "batch_jobs",
         &[

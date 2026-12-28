@@ -181,6 +181,20 @@ tracking, a membership surface) is listed at the end of `research.md`.
 
 ## Rollout, compatibility and rollback
 
+The inbox records the authenticated subject of an API publisher in the admission
+transaction. The key remains tenant, namespace, source and event id. Within the
+deduplication window only that subject can detect a changed body. An API caller
+whose subject differs, or whose event was stored by a previous writer without a
+subject, receives the ordinary duplicate answer regardless of content. A trace
+or an audit record cannot establish ownership. Webhooks and connectors retain
+their source-specific comparisons.
+
+Migration `20270222000000` adds a nullable column without a default or a new index.
+It needs a short exclusive table lock and no rewrite. Older writers omit the
+column. All API instances must be upgraded before relying on the new comparison
+rule. The publisher expires with its inbox row. Downgrade refuses to discard
+publisher evidence while any such row remains.
+
 Expand first: the migration adds a defaulted `NOT NULL` column and a table, both ignored by the
 previous release (an older engine never reads `classification_rules` and never touches the grant table).
 Publish and disclosure ship together behind the same release; there is no feature flag because the

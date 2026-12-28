@@ -1587,6 +1587,24 @@
     },
     {
       "table": "inbox_events",
+      "column": "publisher",
+      "sql_type": "text",
+      "class": "protected_system",
+      "tenant_key": {
+        "kind": "column",
+        "column": "tenant_id"
+      },
+      "measurement": {
+        "kind": "protected_bound",
+        "expression": null,
+        "evidence": "Authenticated publisher validated by Subject, at most 255 non-control characters. Writer/source: `crates/infra-postgres/src/events.rs`."
+      },
+      "owner_paths": [
+        "crates/infra-postgres/src/events.rs"
+      ]
+    },
+    {
+      "table": "inbox_events",
       "column": "source",
       "sql_type": "text",
       "class": "content",
