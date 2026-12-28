@@ -12,6 +12,20 @@ Decisions that only the product owner could take, with what each one unblocks. E
 recorded where the open item lived (gap register, ADR, runbook or specification). "Not built"
 means the decision is taken and the implementation is still to be done; it is not evidence.
 
+## 2026-12-28 — Legacy signal receipts
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-28-5 | When a legacy signal receipt cannot prove the caller's identity, return the same conflict for equal and different content. Disclose no prior result and do not repeat the effect. | owner | Accepted | Task 016-067, Gap 016-002 |
+
+## 2026-12-28 — Iceberg staging, retries and connection checks
+
+| ID | Decision | Decided by | Status | Covers |
+|---|---|---|---|---|
+| Owner decision 2026-12-28-2 | Set both the attempt directory and its input directory to 0750. Keep the relay socket accessible to the runner's group. | owner | Accepted | Owner question 035-006, Gap 035-060 |
+| Owner decision 2026-12-28-3 | A manual retry after an unknown outcome requires both `run:operate` and `saga:override` and applies only to Iceberg writes. Reconcile the original effect key before writing. | owner | Accepted | Owner question 035-007, Gap 035-077 |
+| Owner decision 2026-12-28-4 | Keep distinct probe results for a destination denied by policy and a name that does not resolve. The caller can distinguish these two conditions. | owner | Accepted | Owner question 035-009, Gap 035-092 |
+
 ## 2026-12-28 — Access for external agents
 
 > Seguir a sequência completa do plano 025
