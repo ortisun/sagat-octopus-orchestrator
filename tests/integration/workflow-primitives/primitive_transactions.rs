@@ -489,6 +489,7 @@ async fn populated_schema_upgrades_and_backfills_root_usage() {
     let w = world().await;
     let (workflow, workflow_version) = w.publish(chain("collection-migration")).await;
     let run = w.start(workflow, &json!({})).await;
+    crate::legacy_starts(&w.db).await;
     let tenant = w.admin.tenant_id().as_uuid();
 
     MIGRATOR

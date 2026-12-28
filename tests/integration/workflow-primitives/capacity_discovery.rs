@@ -259,6 +259,7 @@ async fn retained_finished_members_are_not_scan_input_and_the_index_reverses() {
     assert!(page.candidates.is_empty());
     assert!(page.scanned_through.is_none());
     assert!(!page.has_more);
+    crate::legacy_starts(&f.w.db).await;
     sagat_infra_postgres::MIGRATOR
         .undo(&f.w.db.pool, 20261224000000)
         .await

@@ -115,6 +115,7 @@ async fn child_root_native_finish_survives_down_and_up_with_legacy_grants() {
         .await
         .expect("actual native ChildRoot Finish applies");
     assert!(!applied.replayed);
+    crate::legacy_starts(&n.f.w.db).await;
     let core = legacy_capacity_snapshot(&n.f.w.db.pool, &n.f).await;
 
     MIGRATOR
@@ -315,6 +316,7 @@ async fn active_member_and_finished_tombstone_receipt_each_refuse_downgrade() {
         let before = retained_scoped_state(&f).await;
         assert_eq!(before.0, head_version());
         assert_eq!(before.5, f.original_run);
+        crate::legacy_starts(&f.base.w.db).await;
         retained_scoped_downgrade(
             MIGRATOR
                 .undo(&f.base.w.db.pool, BEFORE_SCOPED_FINISH)
@@ -339,6 +341,7 @@ async fn downgrade_waits_on_original_run_then_observes_committed_scoped_member()
         )))
         .await;
     let original_run = f.w.start(workflow, &serde_json::json!({})).await.as_uuid();
+    crate::legacy_starts(&f.w.db).await;
     // Isolate the scoped Finish down migration's Run-first protocol. Later independent
     // index reversals may legitimately wait on their own relation before this migration starts.
     MIGRATOR
