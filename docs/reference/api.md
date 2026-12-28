@@ -4,6 +4,10 @@
 
 Made from `contracts/openapi.yaml` (version 0.2.0): 213 operations in 12 groups. The full contract (parameters, bodies, schemas, errors) is that file; this page is the map of it. Every call takes `Authorization: Bearer <token>` (the tenant is the token's) except these, which take no bearer token: `GET /health`, `GET /ready`. The operations that take an `Idempotency-Key` are marked: a repeat with the same key and body answers the first result.
 
+## Breaking change to `JournalEvent.payloadRef`
+
+In `listRunJournalEvents`, `payloadRef` now identifies a location as `journal:<runId>:<seq>`. It is null for an event without a payload. Clients that compared the old digest must use [authorized disclosure](../runbooks/payload-classification.md) to compare values. Two events with equal payloads have distinct references.
+
 ## Agents
 
 | Operation | Request | Summary | OK | Idempotency-Key | Feature |
@@ -29,10 +33,6 @@ Made from `contracts/openapi.yaml` (version 0.2.0): 213 operations in 12 groups.
 | `mintMcpToken` | `POST /namespaces/{namespaceId}/mcp-tokens` | Mint a scoped MCP token | 200 | yes | 025 (planned) |
 | `revokeMcpToken` | `DELETE /namespaces/{namespaceId}/mcp-tokens/{tokenId}` | Revoke a scoped MCP token | 204 |  | 025 (planned) |
 | `getAgentTranscript` | `GET /namespaces/{namespaceId}/runs/{runId}/agent-transcripts/{nodeId}` | Read a page of an agent transcript | 200 |  | 025 (planned) |
-
-## Breaking change to `JournalEvent.payloadRef`
-
-In `listRunJournalEvents`, `payloadRef` now identifies a location as `journal:<runId>:<seq>`. It is null for an event without a payload. Clients that compared the old digest must use [authorized disclosure](../runbooks/payload-classification.md) to compare values. Two events with equal payloads have distinct references.
 
 ## Batch operations
 
