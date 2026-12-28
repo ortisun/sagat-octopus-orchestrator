@@ -23,6 +23,7 @@ pub mod operations;
 pub mod operators;
 pub mod outbound;
 pub mod quota;
+pub mod resources;
 pub mod saga;
 pub mod schedules;
 pub mod scripts;
@@ -30,6 +31,7 @@ pub mod secrets;
 pub mod sharding;
 pub mod step_logs;
 pub mod triggers;
+pub mod variables;
 pub mod versioning;
 pub mod workflow;
 
