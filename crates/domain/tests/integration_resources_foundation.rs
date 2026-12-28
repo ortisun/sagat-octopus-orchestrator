@@ -195,7 +195,7 @@ fn operation_class_is_derived_from_the_closed_operation_contract() {
 }
 
 #[test]
-fn effects_retry_only_with_a_declared_or_built_in_mechanism() {
+fn effects_retry_only_with_idempotency_or_the_s3_built_in_mechanism() {
     let effect = Operation::HttpRequest(HttpMethod::Post);
     assert!(!effect.automatic_retry_allowed(None));
     assert!(
@@ -203,7 +203,6 @@ fn effects_retry_only_with_a_declared_or_built_in_mechanism() {
             "Idempotency-Key".to_owned()
         )))
     );
-    assert!(effect.automatic_retry_allowed(Some(IdempotencyMechanism::DeclaredReconciliation)));
     assert!(
         Operation::S3PutObject
             .automatic_retry_allowed(Some(IdempotencyMechanism::BuiltInReconciliation))
@@ -213,6 +212,20 @@ fn effects_retry_only_with_a_declared_or_built_in_mechanism() {
             .automatic_retry_allowed(Some(IdempotencyMechanism::BuiltInReconciliation))
     );
     assert!(Operation::HttpRequest(HttpMethod::Get).automatic_retry_allowed(None));
+}
+
+#[test]
+fn declared_reconciliation_handles_unknown_outcomes_without_authorizing_blind_retry() {
+    for effect in [
+        Operation::HttpRequest(HttpMethod::Post),
+        Operation::GraphqlMutation,
+        Operation::S3DeleteObject,
+    ] {
+        assert!(
+            !effect.automatic_retry_allowed(Some(IdempotencyMechanism::DeclaredReconciliation)),
+            "{effect:?}"
+        );
+    }
 }
 
 #[test]

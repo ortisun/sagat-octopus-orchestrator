@@ -111,22 +111,21 @@ impl Operation {
         }
     }
 
-    /// Effects get one automatic attempt unless the author declares a mechanism or the operation
-    /// owns a built-in reconciliation. This says nothing about provider-side exactly-once behavior.
+    /// Effects get one automatic attempt unless the author declares an idempotency header or S3
+    /// owns checksum reconciliation. A declared reconciliation handles an unknown outcome after
+    /// the attempt; it never makes blind retry safe. This says nothing about provider-side
+    /// exactly-once behavior.
     #[must_use]
     pub fn automatic_retry_allowed(self, mechanism: Option<IdempotencyMechanism>) -> bool {
         match (self.class(), mechanism) {
             (OperationClass::Safe, _) => true,
-            (
-                OperationClass::Effect,
-                Some(
-                    IdempotencyMechanism::Header(_) | IdempotencyMechanism::DeclaredReconciliation,
-                ),
-            ) => true,
+            (OperationClass::Effect, Some(IdempotencyMechanism::Header(_))) => true,
             (OperationClass::Effect, Some(IdempotencyMechanism::BuiltInReconciliation)) => {
                 matches!(self, Self::S3PutObject)
             }
-            (OperationClass::Effect, None) => false,
+            (OperationClass::Effect, Some(IdempotencyMechanism::DeclaredReconciliation) | None) => {
+                false
+            }
         }
     }
 }
