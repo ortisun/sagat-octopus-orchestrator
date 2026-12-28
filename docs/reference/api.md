@@ -30,6 +30,10 @@ Made from `contracts/openapi.yaml` (version 0.2.0): 213 operations in 12 groups.
 | `revokeMcpToken` | `DELETE /namespaces/{namespaceId}/mcp-tokens/{tokenId}` | Revoke a scoped MCP token | 204 |  | 025 (planned) |
 | `getAgentTranscript` | `GET /namespaces/{namespaceId}/runs/{runId}/agent-transcripts/{nodeId}` | Read a page of an agent transcript | 200 |  | 025 (planned) |
 
+## Breaking change to `JournalEvent.payloadRef`
+
+In `listRunJournalEvents`, `payloadRef` now identifies a location as `journal:<runId>:<seq>`. It is null for an event without a payload. Clients that compared the old digest must use [authorized disclosure](../runbooks/payload-classification.md) to compare values. Two events with equal payloads have distinct references.
+
 ## Batch operations
 
 | Operation | Request | Summary | OK | Idempotency-Key | Feature |

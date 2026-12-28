@@ -1062,6 +1062,7 @@ async fn a_full_backlog_refuses_new_events_and_still_answers_duplicates() {
         };
         NewEvent {
             trace: None,
+            publisher: None,
             tenant_id: endpoint.tenant_id,
             namespace_id: endpoint.namespace_id,
             envelope: EventEnvelope::new(key, EventType::parse("a.b").expect("type"), None, None)

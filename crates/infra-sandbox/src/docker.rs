@@ -1044,10 +1044,14 @@ fn parse_artifact(
 
 impl Sandbox for DockerSandbox {
     async fn probe_language(&self, language: Language) -> Result<(), BuildFailure> {
-        if language == Language::Go {
-            self.probe_go().await
-        } else {
-            Ok(())
+        match language {
+            Language::Go => self.probe_go().await,
+            Language::Bash
+            | Language::PowerShell
+            | Language::Php
+            | Language::Rust
+            | Language::PythonData => Err(BuildFailure::Unsupported),
+            Language::TypeScript | Language::Python | Language::CSharp | Language::Java => Ok(()),
         }
     }
 
@@ -1112,6 +1116,11 @@ impl Sandbox for DockerSandbox {
                 "/opt/sagat/host:/opt/sagat/lib/*",
                 "sagat.host.BuildHost",
             ],
+            Language::Bash
+            | Language::PowerShell
+            | Language::Php
+            | Language::Rust
+            | Language::PythonData => return Err(BuildFailure::Unsupported),
         };
         let job = Job {
             image,
@@ -1288,6 +1297,16 @@ impl Sandbox for DockerSandbox {
                 "/opt/sagat/host:/opt/sagat/api/sagat-inline-api.jar:/opt/sagat/lib/*",
                 "sagat.host.RuntimeHost",
             ],
+            Language::Bash
+            | Language::PowerShell
+            | Language::Php
+            | Language::Rust
+            | Language::PythonData => {
+                return failed(
+                    Failure::Unavailable,
+                    "no runner for this language".to_owned(),
+                );
+            }
         };
         if self.ensure_image(&image).await.is_err() {
             return failed(

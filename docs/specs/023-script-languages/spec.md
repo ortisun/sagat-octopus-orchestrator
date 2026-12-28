@@ -3,14 +3,14 @@ title: "Additional script languages"
 type: specification
 area: specs
 number: 023
-status: approved
+status: building
 date: 2026-10-27
 summary: "What feature 023 does, additional script languages: who it is for, the requirements and how success is measured."
 ---
 
 # Additional script languages
 
-**Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); not implemented. Part of release 0.3.0 (Owner decision 2026-11-24-1). Prepared for build on 2026-11-24 against `develop` at `2c94064f`: stale items corrected, the three owner questions answered and Architecture decision 0057 accepted, each as delegate (Owner decision 2026-11-24-4) ([research.md](research.md) sections 1a, 3 and 6)
+**Status**: Specification, plan and tasks approved for implementation by the owner on 2026-11-11 (Owner decision 2026-11-11-1, "Aprovo os rascunhos 019–032 e 036, pode implementar"); domain and schema work in progress. See the [release roadmap](../../project/roadmap.md). Prepared for build on 2026-11-24 against `develop` at `2c94064f`: stale items corrected, the three owner questions answered and Architecture decision 0057 accepted, each as delegate (Owner decision 2026-11-24-4) ([research.md](research.md) sections 1a, 3 and 6)
 
 ## In short
 

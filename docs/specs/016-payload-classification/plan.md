@@ -203,7 +203,7 @@ the phases; existing IDs were kept so that references stay valid.
 
 ## Bugfixes after the release
 
-- [ ] Task 016-066 Withhold the payload digest from the journal read (Gap 665, severity High, Owner decision 2026-11-26-566). Tests first, seen
+- [x] Task 016-066 Withhold the payload digest from the journal read (Gap 665, severity High, Owner decision 2026-11-26-566). Tests first, seen
   failing: a contract test that a `run:read` caller without a reveal grant reads no `payloadRef` from which the SHA-256 of a
   guessed step output can be compared (a run whose step outputs `true`, classified `pii`), on the event list, the event stream,
   the CLI's events and the Studio's run view, and that the six SDK clients still parse the answer. Then replace the digest with a
@@ -213,14 +213,22 @@ the phases; existing IDs were kept so that references stay valid.
   and add the event list to the canary of Task 016-049. Design 054 already withholds it for `signal.buffered` (its Requirement
   054-014); design 044's history export (its Task 044-24) follows the same rule.
   Refs: Requirement 016-007, Requirement 016-016, Gap 665
+  The [journal test](../../../tests/integration/payload-classification/journal_reference.rs) checks a classified boolean
+  on the list, graph and stream. The [CLI](../../../apps/cli/tests/inspect_provenance.rs) and
+  [Studio](../../../frontend/apps/studio/src/features/runs/display.test.ts) keep a legacy digest out of the view.
+  All six clients read the journal after a completed activity in
+  [the chain commands scenario](../../../tests/contract/sdk-conformance/scenarios/chain-commands.json).
 - [ ] Task 016-067 Put the caller into the idempotency scope of a start, a signal (and signal-with-start, reset, chain) and a declared
   Update (Gap 016-002, severity High). Tests first, seen failing: un-ignore
   `write_oracles::another_caller_reusing_a_start_key_learns_nothing_of_the_input` and add the signal and Update cases; a retry
   by the same caller still replays, also across the upgrade (a record written before the change). Refs: Requirement 016-030, Gap 016-002
-- [ ] Task 016-068 Deduplicate an API event per publisher, or answer a collision from another subject without regard to its content
+- [x] Task 016-068 Deduplicate an API event per publisher, or answer a collision from another subject without regard to its content
   (Gap 016-003, severity High). Tests first, seen failing: un-ignore
   `write_oracles::another_publisher_reusing_an_event_id_learns_nothing_of_the_data`; a publisher's own retry is still a duplicate.
   Refs: Requirement 016-026, Requirement 016-030, Gap 016-003
+  The [inbox migration](../../../crates/infra-postgres/migrations/20270222000000_inbox_publisher.up.sql) stores
+  publisher identity in the same transaction. The [API tests](../../../tests/integration/payload-classification/write_oracles.rs)
+  cover a second publisher, a missing trace and the original publisher's retry.
 
 - [x] Task 016-080 A change of role removes every reveal grant at every isolation level (Gap 2500, Decision 2500). Tests first, seen failing:
   in `tests/integration/payload-classification/grants.rs`, a role change in a REPEATABLE READ transaction whose snapshot was
