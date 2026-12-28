@@ -19,13 +19,10 @@ no dependency on an unfinished task. Tests are written first and must fail befor
 
 ## Phase 1: Setup
 
-- [ ] Task 023-001 Obtain owner acceptance of Architecture decision 0057 and answers to Owner question 1200–Owner question 1202; record them in
-  `docs/specs/023-script-languages/research.md` §6 and the ADR status line — files
-  `docs/adr/ADR-0057-additional-script-languages-reuse-the-sandbox-and-signed-artifacts.md`, `research.md`
-  — evidence: dated owner decision. Blocks every later task. Status 2026-11-24: Architecture decision
-  0057 accepted with an amendment and Owner questions 1200 to 1202 answered, each as delegate
-  (Owner decision 2026-11-24-4), in the ADR status block and `research.md` section 6; the row of
-  `docs/project/owner-decisions.md` is the coordinator's. The task is ticked when that row exists.
+- [x] Task 023-001 Confirm the language catalogs, namespace defaults and Deno and Bun scope.
+  [Owner decisions 2026-11-24-303 and 2026-11-24-304](../../project/owner-decisions.md)
+  record the amendment to [Architecture decision 0057](../../adr/ADR-0057-additional-script-languages-reuse-the-sandbox-and-signed-artifacts.md) and [answers 1200 to 1202](research.md).
+  A language still needs its own verified runner before it can be enabled.
 - [ ] Task 023-002 [P] Add test targets `integration_script_languages`, `integration_script_languages_containers`,
   `e2e_script_languages`, `fault_script_languages`, `contract_rest_script_languages`, `perf_script_languages`
   and their directories under `tests/{integration,e2e,fault,contract,performance}/script-languages/` in
