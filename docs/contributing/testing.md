@@ -169,6 +169,14 @@ unlock; returning that connection to a pool can block a later probe. The fixture
 unlock and closes the session before reporting its outcome, with bounded waits and database-scoped
 lock assertions. This regression runs first in the capacity/migration CI preflight.
 
+The cancellation tests in `fault_events_webhooks_messaging` check both the store's
+`BeginSafely` and the SQLx driver. The workspace requires SQLx 0.9.1 or later in the 0.9
+series for PostgreSQL rollback during a cancelled `BEGIN`. One test holds an advisory lock
+until PostgreSQL reports that the pooled session is blocked after starting a transaction.
+It cancels the request, releases the lock and checks that two statements on the same backend
+receive distinct transaction identifiers. A shared identifier means the next borrower inherited
+an open transaction. Investigate the driver and pool before deploying that version.
+
 Scoped event quota tests separate a claimed event's durable retry from a mixed lookback/claim
 tick. A controlled inbox SHARE permits native lookback while making UPDATE SKIP LOCKED defer
 the claim; that tick need not increment a retry counter. The held-source case requires a
