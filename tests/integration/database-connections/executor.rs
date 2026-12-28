@@ -8,6 +8,7 @@ use sagat_application::{
     clock::SystemClock,
     database::{ConnectionService, ConnectionWrite},
     error::AppError,
+    maintenance::MaintenanceStore,
     managed_secrets::{ManagedSecretService, ManagedSecretWrite},
     secret_provider::SecretProvider,
     worker::{Capabilities, StepAck},
@@ -552,6 +553,9 @@ pub async fn run(provider: Arc<dyn SecretProvider>) {
         1,
         "put back, the same runner resolves again"
     );
+    // End the retry window in this isolated fixture. The newer receipt guard would
+    // otherwise refuse the rollback before it reaches the credential pin.
+    assert!(w.store.purge_idempotency(Duration::ZERO).await.unwrap() >= 2);
     // The rollback is refused while a role other than `primary` is pinned (on a connection of its own: a refused revert leaves
     // sqlx's migration lock behind, and the next rollback would wait for it).
     let mut connection = w.db.pool.acquire().await.unwrap();
@@ -570,6 +574,9 @@ pub async fn run(provider: Arc<dyn SecretProvider>) {
             .contains("cannot roll back step credential roles"),
         "{refused}"
     );
+    // Undo commits each later migration independently. Restore the current
+    // schema before the remaining provider and worker operations.
+    sagat_infra_postgres::migrate(&w.db.pool).await.unwrap();
     let drained = sqlx::query("DELETE FROM step_database_credentials WHERE secret_role<>'primary'")
         .execute(&w.db.pool)
         .await
