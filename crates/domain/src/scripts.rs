@@ -330,12 +330,12 @@ impl PackagePolicy {
         }
     }
 
-    fn is_narrower_than(&self, previous: &Self) -> bool {
-        match (self, previous) {
+    fn is_within(&self, deployment: &Self) -> bool {
+        match (self, deployment) {
             (Self::Catalog, Self::Catalog) | (Self::None, _) => true,
             (Self::Catalog, Self::None | Self::Allow(_)) => false,
             (Self::Allow(_), Self::Catalog) => true,
-            (Self::Allow(packages), Self::Allow(previous)) => packages.is_subset(previous),
+            (Self::Allow(packages), Self::Allow(available)) => packages.is_subset(available),
             (Self::Allow(packages), Self::None) => packages.is_empty(),
         }
     }
@@ -364,13 +364,11 @@ impl RuntimePolicy {
         &self.packages
     }
 
-    /// Whether this policy grants no more execution or package access than `previous`.
+    /// Whether this namespace policy grants no more than the deployment makes available.
+    /// A later update may restore language or package access up to this boundary.
     #[must_use]
-    pub fn is_narrower_than(&self, previous: &Self) -> bool {
-        if !self.enabled {
-            return true;
-        }
-        previous.enabled && self.packages.is_narrower_than(&previous.packages)
+    pub fn is_within(&self, deployment: &Self) -> bool {
+        (!self.enabled || deployment.enabled) && self.packages.is_within(&deployment.packages)
     }
 }
 
@@ -1301,28 +1299,34 @@ mod tests {
     }
 
     #[test]
-    fn runtime_policy_only_moves_towards_disabled_languages_and_fewer_packages() {
+    fn administrator_may_restore_policy_only_up_to_the_deployment_boundary() {
         let serde = PackageRef::parse("serde").expect("package");
         let serde_json = PackageRef::parse("serde_json").expect("package");
-        let catalog = RuntimePolicy::default();
-        let two = RuntimePolicy::new(
+        let deployment = RuntimePolicy::new(
             true,
             PackagePolicy::allow([serde.clone(), serde_json.clone()]).expect("two packages"),
         );
-        let one = RuntimePolicy::new(
+        let restricted = RuntimePolicy::new(
             true,
-            PackagePolicy::allow([serde_json]).expect("one package"),
+            PackagePolicy::allow([serde_json.clone()]).expect("one package"),
         );
         let none = RuntimePolicy::new(true, PackagePolicy::None);
-        let disabled = RuntimePolicy::new(false, PackagePolicy::Catalog);
+        let disabled = RuntimePolicy::new(false, PackagePolicy::None);
+        let restored = RuntimePolicy::new(
+            true,
+            PackagePolicy::allow([serde, serde_json]).expect("restored packages"),
+        );
 
-        assert!(two.is_narrower_than(&catalog));
-        assert!(one.is_narrower_than(&two));
-        assert!(none.is_narrower_than(&one));
-        assert!(disabled.is_narrower_than(&catalog));
-        assert!(!catalog.is_narrower_than(&two));
-        assert!(!two.is_narrower_than(&one));
-        assert!(!catalog.is_narrower_than(&disabled));
+        assert!(restricted.is_within(&deployment));
+        assert!(none.is_within(&deployment));
+        assert!(disabled.is_within(&deployment));
+        assert!(restored.is_within(&deployment));
+
+        let wider_packages = RuntimePolicy::new(true, PackagePolicy::Catalog);
+        let disabled_but_wider = RuntimePolicy::new(false, PackagePolicy::Catalog);
+        assert!(!wider_packages.is_within(&deployment));
+        assert!(!disabled_but_wider.is_within(&deployment));
+        assert!(!restored.is_within(&RuntimePolicy::new(false, deployment.packages().clone())));
     }
 
     #[test]

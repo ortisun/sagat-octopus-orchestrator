@@ -419,6 +419,16 @@ pub fn decoded_files(bytes: &[u8], language: Language) -> Option<Vec<BundleFile>
             Language::TypeScript | Language::Python | Language::Bash | Language::PowerShell
         ) =>
         {
+            let mandatory_entry = match language {
+                Language::Bash => Some("main.sh"),
+                Language::PowerShell => Some("main.ps1"),
+                _ => None,
+            };
+            if mandatory_entry
+                .is_some_and(|entry| value.get("entry").and_then(Value::as_str) != Some(entry))
+            {
+                return None;
+            }
             files
                 .iter()
                 .map(|(name, content)| {
@@ -1089,6 +1099,37 @@ mod tests {
                 .check(&csharp_v1, &csharp_expected(&policy))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn bash_and_powershell_refuse_any_entry_other_than_their_mandatory_main_file() {
+        let policy = Policy::default();
+        for (language, wrong_entry) in [
+            (Language::Bash, "other.sh"),
+            (Language::PowerShell, "other.ps1"),
+        ] {
+            let bytes = serde_json::to_vec(&json!({
+                "v": 1, "language": language.as_str(), "policy": policy.canonical(),
+                "inputSchema": null, "outputSchema": null, "entry": wrong_entry,
+                "files": {wrong_entry: "source"}
+            }))
+            .expect("json");
+            let expected = Expected {
+                language,
+                policy: &policy,
+                input_schema: None,
+                output_schema: None,
+            };
+
+            assert!(
+                Bundles.check(&bytes, &expected).is_err(),
+                "{language} before signing"
+            );
+            assert!(
+                decoded_files(&bytes, language).is_none(),
+                "{language} at runner load"
+            );
+        }
     }
 
     #[test]
