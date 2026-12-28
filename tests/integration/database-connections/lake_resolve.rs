@@ -1032,7 +1032,7 @@ pub async fn run(
                 permission: Permission::SagaOverride
             })
         ),
-        "the ready state cannot bypass the override permission: {replay_without_override:?}"
+        "the ready state cannot bypass the override permission"
     );
     let retried = lease(unknown).await;
     assert_eq!(retried.fence.attempt, 2);
@@ -1040,6 +1040,32 @@ pub async fn run(
     let retry_input: Value = serde_json::from_slice(&retried.input).unwrap();
     assert_eq!(retry_input["effectKey"], task.idempotency_key);
     assert_eq!(retry_input["priorAttemptMayHaveLeftFiles"], true);
+
+    // Retrying the command after a new lease must not derive authority from the new attempt.
+    for actor in [&operator, &w.admin] {
+        let replay = runs
+            .review(
+                actor,
+                unknown,
+                &save,
+                &ReviewAction::Retry,
+                "reconcile before another write",
+                None,
+                "lake-retry-with-both-permissions",
+                &ctx(),
+            )
+            .await;
+        if actor.subject() == operator.subject() {
+            assert!(matches!(
+                replay,
+                Err(sagat_application::error::AppError::Forbidden {
+                    permission: Permission::SagaOverride
+                })
+            ));
+        } else {
+            replay.expect("the authorized caller can replay the same receipt after a lease");
+        }
+    }
 
     // The operator decision is auditable without copying the table, effect key, credentials or values into the trail.
     let audit: (String, String, Option<String>) = sqlx::query_as(

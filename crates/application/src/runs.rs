@@ -2833,7 +2833,13 @@ where
         else {
             return Err(self.missing(principal, id, ctx).await);
         };
-        if tx.replay(&idempotency).await?.is_some() {
+        // A later lease can clear the failure. Retain the authority required by the original
+        // decision in its receipt, so a replay checks the present caller even after that lease.
+        const ICEBERG_OVERRIDE: &str = "iceberg.retry_unknown";
+        if let Some(decision) = tx.replay(&idempotency).await? {
+            if decision == ICEBERG_OVERRIDE {
+                principal.authorize(Permission::SagaOverride)?;
+            }
             // an effect of this key committed before its item's record existed: the item takes it now
             if item.is_some() {
                 commit_with_item(tx, item, ItemOutcome::Succeeded { new_run: None }, true).await?;
@@ -2893,7 +2899,12 @@ where
             )
             .with_reason(audited),
         );
-        effects.idempotency = Some((idempotency, action.name()));
+        let decision = if retries_unknown_iceberg {
+            ICEBERG_OVERRIDE.to_owned()
+        } else {
+            action.name()
+        };
+        effects.idempotency = Some((idempotency, decision));
         let action = action.clone();
         if instance.path().is_root() {
             let step = node.clone();
