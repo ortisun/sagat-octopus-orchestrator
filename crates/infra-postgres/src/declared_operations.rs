@@ -1018,7 +1018,7 @@ where
         Permission::RunUpdate,
     )
     .await?;
-    let caller_scoped = crate::definitions::caller_receipts_active(&mut **tx).await?;
+    let caller_scoped = crate::definitions::caller_receipts_active(tx).await?;
     let (resolved_run_id, run, prior) = match request.scope().address() {
         OperationAddress::Run(run_id) => {
             crate::execution::lock_member_chain(
@@ -1223,7 +1223,7 @@ pub(crate) async fn update_result_in_tx(
         Permission::RunUpdate,
     )
     .await?;
-    let caller_scoped = crate::definitions::caller_receipts_active(&mut **tx).await?;
+    let caller_scoped = crate::definitions::caller_receipts_active(tx).await?;
     let (resolved_run_id, run, receipt) = match request.scope().address() {
         OperationAddress::Run(run_id) => {
             let run = lock_run(tx, request.scope(), *run_id, false).await?;
