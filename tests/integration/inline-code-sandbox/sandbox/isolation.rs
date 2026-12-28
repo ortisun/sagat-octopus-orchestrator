@@ -219,23 +219,14 @@ async fn a_fork_bomb_cannot_exceed_the_process_limit_and_does_not_hurt_the_host(
 
 #[tokio::test]
 async fn a_cpu_burn_is_stopped_at_the_wall_clock() {
-    let sandbox = sandbox();
-    let began = std::time::Instant::now();
-    let outcome = run_with(
-        &sandbox,
+    let outcome = ends_in(
         Language::TypeScript,
+        Duration::from_secs(20),
+        Duration::from_secs(3),
         "export default function () { for (;;) {} }\n",
-        "{}",
-        quick(Duration::from_secs(3), 128),
-        &Host::default(),
     )
     .await;
     assert_eq!(result_of(&outcome), "FAILED SCRIPT_TIMEOUT");
-    assert!(
-        began.elapsed() < Duration::from_secs(20),
-        "stopped in {:?}",
-        began.elapsed()
-    );
 }
 
 #[tokio::test]
@@ -334,22 +325,24 @@ async fn a_script_in_a_loop_cannot_make_its_supervisor_work_without_end() {
 
 /// A run must end in about its wall clock plus the time to take the container down, whatever the
 /// script does with the channel; a supervisor that hangs here holds a runner slot for ever.
-async fn ends_in(limit: Duration, wall: Duration, source: &'static str) -> super::RunOutcome {
+async fn ends_in(
+    language: Language,
+    limit: Duration,
+    wall: Duration,
+    source: &'static str,
+) -> super::RunOutcome {
+    use sagat_application::sandbox::Sandbox;
+
     let sandbox = sandbox();
+    // A cold image pull and compilation have their own deadline. Measure execution through teardown.
+    let request = super::prepare_run(&sandbox, language, source, "{}", quick(wall, 128)).await;
     let began = std::time::Instant::now();
-    let outcome = tokio::time::timeout(
+    let outcome = super::support::bounded::within(
+        "run the script and remove its container",
         limit,
-        run_with(
-            &sandbox,
-            Language::Python,
-            source,
-            "{}",
-            quick(wall, 128),
-            &Host::default(),
-        ),
+        sandbox.run(request, &Host::default()),
     )
-    .await
-    .expect("the run ended: a script cannot hold its supervisor");
+    .await;
     assert!(began.elapsed() < limit, "stopped in {:?}", began.elapsed());
     outcome
 }
@@ -359,6 +352,7 @@ async fn a_script_that_never_reads_its_replies_cannot_hold_its_supervisor() {
     // 1 200 000 asks, none of them answered by reading, then it sleeps: the replies fill every buffer
     // between the two, and a supervisor that waits for room to write waits for ever.
     let outcome = ends_in(
+        Language::Python,
         Duration::from_secs(45),
         Duration::from_secs(4),
         "import os, time\ndef run(input, octopus):\n    line = b'{\"op\":\"fetch\",\"id\":1,\"url\":\"x\"}\\n'\n    for _ in range(2400):\n        os.write(1, line * 500)\n    time.sleep(3600)\n",
@@ -370,6 +364,7 @@ async fn a_script_that_never_reads_its_replies_cannot_hold_its_supervisor() {
 #[tokio::test]
 async fn a_script_that_floods_the_channel_with_short_lines_is_stopped() {
     let outcome = ends_in(
+        Language::Python,
         Duration::from_secs(45),
         Duration::from_secs(20),
         "import os\ndef run(input, octopus):\n    while True:\n        os.write(1, b'x\\n' * 100000)\n",
