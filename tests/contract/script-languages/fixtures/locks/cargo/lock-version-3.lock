@@ -1,0 +1,13 @@
+# Generated fixture. Do not edit.
+version = 3
+
+[[package]]
+name = "sagat-script"
+version = "0.0.0"
+dependencies = ["approved"]
+
+[[package]]
+name = "approved"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1111111111111111111111111111111111111111111111111111111111111111"

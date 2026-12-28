@@ -1,0 +1,1 @@
+{"entry":"main.php","files":{"main.php":"<?php return null;"},"inputSchema":null,"language":"php","lockDigest":"sha256:0000000000000000000000000000000000000000000000000000000000000000","outputSchema":null,"policy":"v1;memory=268435456;cpu=1000;wall=30;pids=64;output=65536;scratch=33554432;egress=none","runtimeCatalog":null,"v":4}

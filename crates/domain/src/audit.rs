@@ -236,6 +236,11 @@ audit_actions! {
     ScriptBuilt => "script.built",
     /// A draft was tried in the sandbox.
     ScriptTested => "script.tested",
+    /// An administrator narrowed the languages or packages a namespace may use.
+    ScriptPolicyChanged => "script.policy_changed",
+    /// A script operation was refused by the namespace's language policy. Identical attempts by
+    /// one actor against one resource and reason add no new evidence.
+    ScriptPolicyDenied => "script.policy_denied",
     /// A script asked for something it may not have (a request the egress policy refuses, a secret
     /// it did not declare). Written once per script, kind and reason, and at most a hundred
     /// different ones per script: a script in a loop can ask as often as it likes.
@@ -300,6 +305,7 @@ impl AuditAction {
                 | Self::DatabaseDenied
                 | Self::EventRejected
                 | Self::ScriptViolation
+                | Self::ScriptPolicyDenied
                 | Self::AuditRead
                 | Self::PublicationDenied
                 | Self::PayloadInspected

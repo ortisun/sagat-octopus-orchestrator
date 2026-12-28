@@ -143,13 +143,22 @@ pub struct RunOutcome {
 /// Builds and runs scripts without trusting them.
 pub trait Sandbox: Send + Sync {
     /// Prove capabilities that need a production-path startup check before advertisement.
-    /// An adapter must explicitly implement the native Go proof; unknown adapters fail closed.
+    /// An adapter must explicitly implement the native Go proof and every language added after
+    /// feature 005; unknown adapters fail closed.
     fn probe_language(
         &self,
         language: Language,
     ) -> impl Future<Output = Result<(), BuildFailure>> + Send {
         async move {
-            if language == Language::Go {
+            if matches!(
+                language,
+                Language::Go
+                    | Language::Bash
+                    | Language::PowerShell
+                    | Language::Php
+                    | Language::Rust
+                    | Language::PythonData
+            ) {
                 Err(BuildFailure::Unsupported)
             } else {
                 Ok(())
