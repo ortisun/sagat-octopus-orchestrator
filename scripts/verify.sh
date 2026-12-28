@@ -98,7 +98,31 @@ if [ "$full" = true ] || [ "$scripts_changed" = true ]; then
   check "tests of the scripts" python3 -m unittest discover -s scripts/tests
 fi
 
+selected_suite() {
+  [ "$full" = true ] || [[ " $targets " == *" $1 "* ]]
+}
+
+prepare_dotnet_image() {
+  local kind="$1" image="$2"
+  docker image inspect "$image" >/dev/null 2>&1 ||
+    docker build -f "runners/dotnet/Dockerfile.$kind" -t "$image" .
+}
+
 if [ "$tests" = true ]; then
+  # Process tests launch real binaries outside the Rust test harness. Cargo test alone
+  # does not place those executables in the target profile directory.
+  if selected_suite integration_database_runner || selected_suite e2e_database_connections; then
+    check "database runner" cargo build -p sagat-database-runner --bin database-runner --locked
+  fi
+  if selected_suite integration_schedules_bulk_operations; then
+    check "handover processes" cargo build -p sagat-control-plane --bin control-plane \
+      -p sagat-execution-engine --bin execution-engine --locked
+  fi
+  if selected_suite integration_inline_code_sandbox || selected_suite e2e_inline_code_sandbox ||
+     selected_suite fault_inline_code_sandbox; then
+    check "C# builder" prepare_dotnet_image builder sagat/dotnet-builder:10.0.401
+    check "C# runtime" prepare_dotnet_image runtime sagat/dotnet-runtime:10.0.12
+  fi
   if [ "$full" = true ]; then
     check "every test" cargo test --workspace --locked --no-fail-fast
   else
